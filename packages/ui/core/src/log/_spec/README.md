@@ -3,11 +3,12 @@
 `packages/ui/core/src/log/`: a generic log any app or view keeps (a console's output, an import's report, an agent's
 actions), and its view. Code comments cite its sections (`log §2`).
 
-| File           | What                                                                               |
-| -------------- | ---------------------------------------------------------------------------------- |
-| `log-model.ts` | `LogModel`, `LogEntry`, `LogFilter`, `boundLog`, `passesLog`, `isProblem` (§1, §2) |
-| `log-view.tsx` | `LogView` (§3)                                                                     |
-| `log-icons.ts` | `LogKindIcons` (§3: apart, so a status line names them without loading the view)   |
+| File            | What                                                                               |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `log-model.ts`  | `LogModel`, `LogEntry`, `LogFilter`, `boundLog`, `passesLog`, `isProblem` (§1, §2) |
+| `log-view.tsx`  | `LogView` (§3)                                                                     |
+| `log-entry.tsx` | `LogEntryWhole`: an entry read whole, under the list (§3)                          |
+| `log-icons.ts`  | `LogKindIcons` (§3: apart, so a status line names them without loading the view)   |
 
 ## 1. The model
 
@@ -32,6 +33,9 @@ actions), and its view. Code comments cite its sections (`log §2`).
   ask, and a kind is what a person scans for. It and a text `query` (case-insensitive, over the text, the detail and the
   source) are the model's, one for every view of it, so a status line can open the log at its problems. `filtered` is
   derived from them.
+- `read(id)` opens an entry to be read whole, `reading` is that entry as it is now (undefined: none, or the bound
+  dropped it), one for every view, so a status line opens the log at its message; `latest(text)` finds the newest entry
+  of a message's words (one shown but logged by what failed).
 - `clear()` forgets the entries and the sources; a filter that named a source goes back to every source.
 
 ## 2. Writing and the bound
@@ -68,11 +72,20 @@ actions), and its view. Code comments cite its sections (`log §2`).
   filter set otherwise is not. Then the entries.
 - **The entries are a `RecycledList` of `ViewRow`s**: one line each, a kind icon (its color by kind), the text fading
   where cut, the detail, code, source and time as the description, the whole in the row's side tooltip (`data-tip-row`);
-  trailing, a repeat's count (`×3`) and, with `onAction`, the entry's action as a quiet button (the app runs its
-  command). The text filter finds the code too. Why: a long session's log costs a screenful of rows, and scrolling
-  re-points them.
-- **Kept at the bottom**: while the list ends in view, a change scrolls to its new end once a frame (`frames`, the
-  scope's); scrolled up, it stays. The scroll is heard in the capture phase on the view's root (read only).
+  trailing, clear of the details, a repeat's count (`×3`) and, with `onAction`, the entry's action as a quiet button
+  (the app runs its command). The text filter finds the code too. Why: a long session's log costs a screenful of rows,
+  and scrolling re-points them.
+- **An entry whole**: a press on a row (its action apart), by mouse or touch, or Enter on it, opens its entry under the
+  list: its text and detail wrapped and selectable, its code, source, full time and count, its action, a close; at most
+  half the view, then it scrolls. Again, its close or Escape closes it, the focus in it back on the row. A row carries
+  its entry's id (`data-log-entry`). **By keyboard** the list is one Tab stop (the row last focused, else the one read,
+  else the newest made; then its action): ↑ ↓ Home End go between rows, also those not made, and what is read goes
+  along. Why under the list and not in it: rows of one height are what keeps a long log cheap, and an entry stays in its
+  place while others come. **Said once**: the row's button has all the words of the entry, the drawn text is hidden from
+  a reader, and what is read whole is no live region.
+- **Kept at the bottom**: while the list ends in view, no row has the focus and no entry is read, a change scrolls to
+  its new end once a frame (`frames`, the scope's); scrolled up, it stays. The scroll is heard in the capture phase on
+  the view's root (read only).
 - `role="log"` with `aria-live="off"`: a log is live by default, but each message is said once, by a status line's
   polite region.
 - Empty: "Nothing is logged yet." or "Nothing matches the filter." (`ViewEmpty`).

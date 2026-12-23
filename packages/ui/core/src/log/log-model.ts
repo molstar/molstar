@@ -150,6 +150,9 @@ export class LogModel {
   #serial = 0;
   #disposed = false;
   readonly filtered: ReadonlyState<readonly LogEntry[]>;
+  readonly #reading = new State<number | undefined>(undefined);
+  /** The entry read whole (log §1: `read`), as it is now; none, or gone (the bound dropped it): undefined. */
+  readonly reading: ReadonlyState<LogEntry | undefined>;
 
   constructor(options: LogModelOptions = {}) {
     this.size = Math.max(1, options.size ?? 300);
@@ -160,6 +163,9 @@ export class LogModel {
       const query = q.trim().toLowerCase();
       return isLogAll(filter) && !query ? list : list.filter((e) => passesLog(e, filter, query));
     });
+    this.reading = derive([this.#entries, this.#reading], (list, id) =>
+      id === undefined ? undefined : list.find((e) => e.id === id),
+    );
   }
 
   /** The entries, oldest first (newest last), within `size`. */
@@ -209,6 +215,19 @@ export class LogModel {
 
   setQuery(query: string): void {
     this.#query.set(query);
+  }
+
+  /** Opens an entry to be read whole (`reading`), in every view of the log; none: closes it. */
+  read(id: number | undefined): void {
+    this.#reading.set(id);
+  }
+
+  /** The newest entry of these words: a message shown but logged by what failed finds its entry. */
+  latest(text: string): LogEntry | undefined {
+    this.flush();
+    const list = this.#entries.value;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].text === text) return list[i];
+    return undefined;
   }
 
   /**
@@ -308,6 +327,7 @@ export class LogModel {
     this.#known.clear();
     batch(() => {
       this.#entries.set([]);
+      this.#reading.set(undefined);
       this.#sources.set([]);
       if (typeof this.#filter.value.source === 'string') this.setSource(undefined);
     });

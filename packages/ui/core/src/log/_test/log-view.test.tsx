@@ -217,7 +217,7 @@ describe('LogView', () => {
     expect(ran).toEqual(['data.load-entry Could not load 1XYZ']);
     // none of it on a plain entry
     expect(plain.textContent).not.toContain('×');
-    expect([...plain.querySelectorAll('button')].every((b) => b.hidden)).toBe(true);
+    expect([...plain.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.textContent)).toEqual(['']);
   });
 
   it('a few icons in the toolbar (All, Errors, Warnings, Info), each with its count; the rest under More filters', () => {
@@ -357,6 +357,118 @@ describe('LogView', () => {
     expect(texts(el)).toEqual(['x']);
     // cleared, it is gone from the menu (nothing writes it)
     expect(row(more(el), 'gone')).toBeUndefined();
+  });
+
+  describe('an entry whole (log §3)', () => {
+    const three = () => {
+      const log = new LogModel();
+      const { el } = mount(log);
+      const [a, b, c] = ['one', 'two', 'three'].map((text) =>
+        log.write({ text, detail: `${text} in full`, code: `c.${text}`, source: 'Plugin' }),
+      );
+      log.flush();
+      tick();
+      const line = (id: number) => el.querySelector<HTMLElement>(`[data-log-entry="${id}"]`)!;
+      const open = (id: number) => line(id).querySelector<HTMLButtonElement>('button')!;
+      const whole = () => el.querySelector<HTMLElement>('[data-log-whole]');
+      const key = (k: string) => {
+        document.activeElement!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }),
+        );
+        tick();
+      };
+      return { log, el, a, b, c, line, open, whole, key };
+    };
+
+    it('each row carries its entry’s id, also as the rows are pointed at others', () => {
+      const t = three();
+      expect(shownInOrder(t.el, '[data-log-entry]').map((r) => Number(r.dataset.logEntry))).toEqual([
+        t.a.id,
+        t.b.id,
+        t.c.id,
+      ]);
+      t.log.setQuery('two');
+      tick();
+      expect(shownInOrder(t.el, '[data-log-entry]').map((r) => Number(r.dataset.logEntry))).toEqual([t.b.id]);
+    });
+
+    it('a press on the row’s text (mouse, touch) opens it under the list; again, or its ✕, closes it', () => {
+      const t = three();
+      t.line(t.b.id).querySelector<HTMLElement>('[data-tip-part]')!.click();
+      tick();
+      expect(t.whole()!.textContent).toContain('two in full');
+      expect(t.whole()!.textContent).toContain('c.two · Plugin');
+      expect(t.open(t.b.id).getAttribute('aria-expanded')).toBe('true');
+      expect(t.open(t.b.id).getAttribute('aria-controls')).toBe(t.whole()!.id);
+      expect(t.open(t.a.id).getAttribute('aria-expanded')).toBe('false');
+      t.line(t.b.id).querySelector<HTMLElement>('[data-tip-part]')!.click();
+      tick();
+      expect(t.whole()).toBeNull();
+      t.line(t.a.id).click();
+      tick();
+      const close = button(t.whole()!, 'Close');
+      close.focus();
+      close.click();
+      tick();
+      expect(t.whole()).toBeNull();
+      expect(document.activeElement).toBe(t.open(t.a.id));
+    });
+
+    it('by keyboard: one Tab stop, the newest; the arrows go between rows and what is read goes along; Escape closes', () => {
+      const t = three();
+      const stops = () =>
+        [...t.el.querySelectorAll<HTMLElement>('[data-log-entry] button[tabindex="0"]')].map((b) =>
+          Number(b.closest<HTMLElement>('[data-log-entry]')!.dataset.logEntry),
+        );
+      expect(stops()).toEqual([t.c.id]);
+      t.open(t.c.id).focus();
+      t.key('ArrowUp');
+      expect(document.activeElement).toBe(t.open(t.b.id));
+      expect(stops()).toEqual([t.b.id]);
+      expect(t.whole()).toBeNull();
+      t.open(t.b.id).click();
+      tick();
+      t.key('Home');
+      expect(document.activeElement).toBe(t.open(t.a.id));
+      expect(t.whole()!.textContent).toContain('one in full');
+      expect([...t.el.querySelectorAll<HTMLElement>('[data-reading]')].map((x) => Number(x.dataset.logEntry))).toEqual([
+        t.a.id,
+      ]);
+      t.key('ArrowUp');
+      expect(document.activeElement).toBe(t.open(t.a.id));
+      t.key('End');
+      expect(t.whole()!.textContent).toContain('three in full');
+      t.key('Escape');
+      expect(t.whole()).toBeNull();
+      expect(document.activeElement).toBe(t.open(t.c.id));
+    });
+
+    it('is said once: the row’s button has all its words, its text is not read again; what is read is no live region', async () => {
+      const t = three();
+      expect(t.open(t.a.id).getAttribute('aria-label')).toMatch(/^one\. one in full · c\.one · Plugin/);
+      expect(t.line(t.a.id).querySelector('[data-tip-part]')!.closest('[aria-hidden="true"]')).not.toBeNull();
+      t.open(t.a.id).click();
+      tick();
+      expect(t.whole()!.closest('[aria-live]')).toBeNull();
+      expect(t.whole()!.querySelector('[aria-live]')).toBeNull();
+      expect(await axeViolations(t.el.querySelector('[role=log]')!)).toBe('');
+      expect(await axeViolations(t.whole()!)).toBe('');
+    });
+
+    it('follows its entry in place (a repeat), and goes with it (cleared)', () => {
+      const t = three();
+      t.log.read(t.a.id);
+      tick();
+      const was = t.whole();
+      t.log.repeat(t.a.id);
+      t.log.flush();
+      tick();
+      expect(t.whole()).toBe(was);
+      expect(was!.textContent).toContain('Written 2 times');
+      t.log.clear();
+      tick();
+      expect(t.whole()).toBeNull();
+    });
   });
 
   it('says when nothing is logged yet', () => {

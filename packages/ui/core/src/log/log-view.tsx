@@ -13,10 +13,11 @@ import { type MenuItem, openMenuBelow } from '../components/context-menu/context
 import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
-import { effect, frames, on, onCleanup, setAttr, Show } from '../dom/index.js';
+import { deepActiveElement, effect, frames, on, onCleanup, setAttr, Show, uniqueId, watch } from '../dom/index.js';
 import { ViewEmpty, ViewToolbar } from '../components/view/blocks.js';
 import { ViewRow } from '../components/view/row.js';
 import { classes } from './_generated/log-view.module.css.js';
+import { LogEntryWhole } from './log-entry.js';
 import { LogKindIcons } from './log-icons.js';
 import {
   isLogAll,
@@ -31,6 +32,7 @@ import {
 // The kinds' icons live apart (`log-icons.ts`): the status line names them without loading this view.
 export { LogKindIcons } from './log-icons.js';
 
+const logDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
 const logTime = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
 /**
@@ -69,6 +71,10 @@ export interface LogViewLabels {
   readonly noMatch: string;
   /** An entry's description: its detail, its code, its source, its time (the time format and separators are the app's). */
   readonly description: (entry: LogEntry) => string;
+  /** An entry read whole (log §3): the region's name, its close, and where the entry comes from (code, source, time). */
+  readonly entry: string;
+  readonly close: string;
+  readonly facts: (entry: LogEntry) => string;
   /** A repeated entry's count (log §3), and its tooltip. */
   readonly count: (count: number) => string;
   readonly countTip: (count: number) => string;
@@ -99,6 +105,12 @@ export const DefaultLogViewLabels: LogViewLabels = {
   empty: 'Nothing is logged yet.',
   noMatch: 'Nothing matches the filter.',
   description: (e) => [e.detail, e.code, e.source, logTime.format(e.time)].filter((x) => !!x).join(' · '),
+  entry: 'Log entry',
+  close: 'Close',
+  facts: (e) =>
+    [e.code, e.source, logDate.format(e.time), (e.count ?? 1) > 1 ? `Written ${e.count} times` : '']
+      .filter((x) => !!x)
+      .join(' · '),
   count: (n) => `×${n}`,
   countTip: (n) => `Written ${n} times`,
 };
@@ -128,8 +140,8 @@ export interface LogViewProps {
  * status line opens it at `LogProblems`, the warnings and errors toggled), the rest in a More filters menu (Success,
  * Debug; Messages and one per source), each named in its tooltip, a choice told to `onFilter` (the app keeps it); a text
  * filter (Escape empties it) over a recycled list of one-line rows (a kind icon, the text fading where cut, the detail,
- * source and time as its description, the whole in the row's side tooltip). Newest last, kept at the bottom while
- * entries come unless scrolled up. `role="log"` but not live: a status line speaks. It fills its parent (a flex column).
+ * source and time as its description, the whole in the row's side tooltip). A press on a row, or Enter, reads its entry
+ * whole under the list. Newest last, kept at the bottom while entries come unless scrolled up, focused or read. `role="log"` but not live: a status line speaks. It fills its parent (a flex column).
  */
 export function LogView(props: LogViewProps) {
   const { log } = props;
@@ -221,24 +233,107 @@ export function LogView(props: LogViewProps) {
   let atEnd = true;
   const toEnd = frames(() => {
     const n = log.filtered.value.length;
-    if (atEnd && n) handle?.scrollToIndex(n - 1);
+    if (atEnd && n && !log.reading.value && !focusedRow()) handle?.scrollToIndex(n - 1);
   });
   effect(log.filtered, () => {
     if (atEnd) toEnd.request();
   });
+  // An entry whole (log §3): the list one Tab stop (its row's action after it), ↑ ↓ Home End between its rows, a press or Enter to read one.
+  let list: HTMLElement | undefined;
+  let root: HTMLElement | undefined;
+  const wholeId = uniqueId('msui-log-entry');
+  const rows = new Set<LogRow>();
+  // the row Tab comes to: the one last focused, else the one read, else the newest
+  const stop = new State<number | undefined>(undefined);
+  const mark = () => {
+    const read = log.reading.value?.id;
+    const made = [...rows].map((row) => row.id()).filter((id) => id !== undefined);
+    // one that is not made (scrolled away) cannot take the focus: the newest made in its place
+    const at = [stop.value, read].find((id) => id !== undefined && made.includes(id)) ?? Math.max(...made);
+    for (const row of rows) row.mark(at, read);
+  };
+  // once a frame, however many rows a scroll points at others
+  const marking = frames(mark);
+  watch([log.filtered, stop, log.reading], mark);
+  const focusedRow = () => {
+    const el = list && deepActiveElement(list.ownerDocument);
+    return el && list?.contains(el) ? el.closest<HTMLElement>('[data-log-entry]') : null;
+  };
+  /** Brings an entry's row into view, rendered; the focus on it when asked. */
+  const reveal = (id: number, focus?: boolean) => {
+    const i = log.filtered.value.findIndex((e) => e.id === id);
+    if (i < 0) return;
+    handle?.scrollToIndex(i);
+    if (focus)
+      list?.querySelector<HTMLElement>(`[data-log-entry="${id}"] .${classes.open}`)?.focus({ preventScroll: true });
+  };
+  // the row read stays in view: the list is laid out shorter in the frame its entry opens, so again in the next
+  let settling = 0;
+  const settle = frames(() => {
+    const id = log.reading.value?.id;
+    if (id === undefined) return;
+    reveal(id);
+    if (--settling > 0) settle.request();
+  });
+  effect(
+    derive(log.reading, (e) => e?.id),
+    (id) => {
+      settling = 2;
+      if (id !== undefined) settle.request();
+    },
+  );
+  const ended = frames(() => {
+    const viewport = list?.parentElement;
+    if (viewport) atEnd = isAtEnd(viewport);
+  });
+  const close = () => {
+    const id = log.reading.value?.id;
+    const active = root && deepActiveElement(root.ownerDocument);
+    // the focus in what goes: back to its row
+    const inside = !!active && !!root?.querySelector('[data-log-whole]')?.contains(active);
+    log.read(undefined);
+    // it stands where it was read, and goes on with the end only if it is there
+    ended.request();
+    if (inside && id !== undefined) reveal(id, true);
+  };
+  const onListKey = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const row = focusedRow();
+    // a row's own action keeps its keys
+    if (!row || !(e.target as HTMLElement).classList.contains(classes.open)) return;
+    const shown = log.filtered.value;
+    const at = shown.findIndex((x) => x.id === Number(row.dataset.logEntry));
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: shown.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = shown[Math.max(0, Math.min(to, shown.length - 1))];
+    if (!next || at < 0) return;
+    // read as it goes, while one is open
+    if (log.reading.value) log.read(next.id);
+    reveal(next.id, true);
+  };
+  const onEscape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !log.reading.value) return;
+    e.preventDefault();
+    close();
+  };
+
   // The list's viewport scrolls (a scroll does not bubble: heard in the capture phase, on the view's root).
-  const follow = (root: HTMLElement) =>
+  const follow = (el: HTMLElement) => {
+    root = el;
+    on(el, 'keydown', onEscape);
     on(
-      root,
+      el,
       'scroll',
       (e: Event) => {
         const viewport = e.target as HTMLElement;
         if (!viewport.querySelector?.(':scope > [role="log"]')) return;
-        // Read only (no write in this handler): within half a row of the end is at the end.
-        atEnd = viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 12;
+        // Read only (no write in this handler).
+        atEnd = isAtEnd(viewport);
       },
       { capture: true, passive: true },
     );
+  };
 
   return (
     <div class={props.class ? `${classes.log} ${props.class}` : classes.log} ref={follow}>
@@ -301,21 +396,60 @@ export function LogView(props: LogViewProps) {
           handle = h;
         }}
         contentRef={(el) => {
+          list = el;
+          on(el, 'keydown', onListKey);
+          on(el, 'focusin', () => {
+            const row = focusedRow();
+            if (row) stop.set(Number(row.dataset.logEntry));
+          });
           el.setAttribute('aria-live', 'off');
           // At the end once laid out: the newest entry shows first.
           toEnd.request();
         }}
-        slot={() => logRow(l, props.onAction)}
+        slot={() => {
+          const row = logRow(l, props.onAction, wholeId, (e) =>
+            log.reading.value?.id === e.id ? close() : log.read(e.id),
+          );
+          rows.add(row);
+          onCleanup(() => rows.delete(row));
+          return {
+            el: row.el,
+            show(e) {
+              row.show(e);
+              marking.request();
+            },
+          };
+        }}
       />
+      <Show when={derive(log.reading, (e) => !!e)}>
+        {() => <LogEntryWhole entry={log.reading} id={wholeId} labels={l} onAction={props.onAction} onClose={close} />}
+      </Show>
     </div>
   );
 }
 
+/** Within half a row of the end is at the end. */
+const isAtEnd = (viewport: HTMLElement) => viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 12;
+
+interface LogRow extends VirtualSlot<LogEntry> {
+  /** The entry it shows now; none: put away. */
+  id(): number | undefined;
+  /** Whether Tab comes to it, and whether its entry is read whole. */
+  mark(stop: number | undefined, read: number | undefined): void;
+}
+
 /**
- * A recycled row of the log: made once, shown one entry, then another as the list scrolls or grows. What trails, a
+ * A recycled row of the log: made once, shown one entry, then another as the list scrolls or grows. A button under its
+ * text opens its entry whole: it says all the row does (the text is not read again), and the row's own action stays a
+ * button beside it. What trails, a
  * repeated entry's count and its action, is made once and hidden when the entry has none.
  */
-function logRow(l: LogViewLabels, onAction: LogViewProps['onAction']): VirtualSlot<LogEntry> {
+function logRow(
+  l: LogViewLabels,
+  onAction: LogViewProps['onAction'],
+  wholeId: string,
+  onRead: (entry: LogEntry) => void,
+): LogRow {
   const label = new State('');
   const description = new State('');
   const countText = document.createTextNode('');
@@ -323,12 +457,14 @@ function logRow(l: LogViewLabels, onAction: LogViewProps['onAction']): VirtualSl
   count.append(countText);
   const actionText = document.createTextNode('');
   let shown: LogEntry | undefined;
+  let away = false;
   const action = onAction
     ? ((
         <Button
           variant="ghost"
           size="xs"
           rowState
+          class={classes.action}
           onClick={() => {
             if (shown?.action) onAction(shown.action, shown);
           }}
@@ -357,12 +493,38 @@ function logRow(l: LogViewLabels, onAction: LogViewProps['onAction']): VirtualSl
       }
     />
   ) as HTMLElement;
+  const open = (<button type="button" class={classes.open} tabIndex={-1} />) as HTMLElement;
+  el.prepend(open);
+  setAttr(el.querySelector('[data-tip-part]')!.parentElement!, 'aria-hidden', 'true');
+  // a press anywhere on the row but on its action; the button's own (Enter, Space) comes here too
+  on<MouseEvent>(el, 'click', (e) => {
+    const button = (e.target as Element).closest('button');
+    if (shown && (!button || button === open)) onRead(shown);
+  });
   return {
     el,
+    id: () => (away ? undefined : shown?.id),
+    mark(stop, read) {
+      const mine = shown !== undefined && read === shown.id;
+      const tab = shown !== undefined && stop === shown.id ? '0' : '-1';
+      setAttr(open, 'tabindex', tab);
+      // its action after it: a log of failures is not a Tab each
+      if (action) setAttr(action, 'tabindex', tab);
+      setAttr(open, 'aria-expanded', mine ? 'true' : 'false');
+      setAttr(open, 'aria-controls', mine ? wholeId : undefined);
+      setAttr(el, 'data-reading', mine ? '' : false);
+    },
     show(e) {
+      away = !e;
       if (!e || e === shown) return;
       shown = e;
       setAttr(el, 'data-kind', e.kind);
+      setAttr(el, 'data-log-entry', String(e.id));
+      setAttr(
+        open,
+        'aria-label',
+        [e.text, l.description(e), (e.count ?? 1) > 1 ? l.countTip(e.count!) : ''].filter((x) => !!x).join('. '),
+      );
       let next = icons.get(e.kind);
       if (!next) icons.set(e.kind, (next = Icon({ name: LogKindIcons[e.kind], class: classes.kind })));
       if (next !== icon) {

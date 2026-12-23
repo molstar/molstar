@@ -40,6 +40,17 @@
 
 /* A row (`ViewRow`): the kind's color on its icon; a debug entry muted. */
 .row {
+  position: relative;
+  isolation: isolate;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &[data-reading] {
+    background: var(--msui-control-active);
+  }
+
   &[data-kind="error"] .kind {
     color: var(--msui-danger);
   }
@@ -59,6 +70,89 @@
 
 .kind {
   color: var(--msui-text-subtle);
+}
+
+/* What opens the entry whole: the row's box, under its text (so the text keeps its tip), the ring inside it. */
+.open {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* What trails keeps clear of the details before it. */
+.count,
+.action {
+  margin-inline-start: var(--msui-space-2);
+}
+
+/* An entry read whole (log §3), under the list: its text and detail wrap and can be selected; at most half the log,
+   then it scrolls. */
+.whole {
+  flex: none;
+  max-height: 50%;
+  overflow: auto;
+  padding: var(--msui-space-1) var(--msui-inner) var(--msui-space-2);
+  border-top: 1px solid var(--msui-line);
+  user-select: text;
+
+  &[data-kind="error"] .kind {
+    color: var(--msui-danger);
+  }
+
+  &[data-kind="warning"] .kind {
+    color: var(--msui-warning);
+  }
+
+  &[data-kind="success"] .kind {
+    color: var(--msui-success);
+  }
+
+  & p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+.wholeHead {
+  --msui-icon-size: var(--msui-icon);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--msui-icon-gap);
+
+  & > .kind {
+    flex: none;
+    margin-top: var(--msui-space-1);
+  }
+}
+
+.wholeText {
+  flex: 1;
+  min-width: 0;
+  padding-block: calc((var(--msui-row) - 1lh) / 2);
+}
+
+.wholeDetail,
+.wholeFacts {
+  color: var(--msui-text-muted);
+}
+
+.wholeFacts {
+  font-size: var(--msui-text-xs);
+}
+
+.wholeAction {
+  margin-top: var(--msui-space-2);
 }
 
 /* A repeated entry's count (log §3): a quiet badge before its action. */
