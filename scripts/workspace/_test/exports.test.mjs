@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import {
   compactExports,
   expandExports,
+  publishedExports,
   resolveExport,
   exportFiles,
   sourceOutputs,
@@ -197,4 +198,17 @@ test('no public package in the workspace exports a .tsx through a ./* to .ts sou
     for (const found of tsxBehindTsWildcard(exports, list(src))) problems.push(tsxExportMessage(pkg.name, found));
   }
   assert.deepEqual(problems, []);
+});
+
+test('a pattern for the workspace alone may have no file in the package; any other may not', () => {
+  const helpers = { '.': moduleEntry('index'), './testing/*': { 'molstar-src': './src/testing/*.ts' } };
+  const files = ['src/index.ts', 'lib/index.js', 'lib/index.d.ts'];
+  assert.throws(() => expandExports(helpers, files), /no matching files/);
+  assert.deepEqual(Object.keys(expandExports(publishedExports(helpers, files), files)), ['.']);
+  // packed after all: offered, and checked, as any other
+  const packed = [...files, 'src/testing/axe.ts'];
+  assert.deepEqual(Object.keys(expandExports(publishedExports(helpers, packed), packed)), ['.', './testing/axe']);
+  // a pattern for users that lacks its files is still an error
+  const broken = { './parts/*': moduleEntry('parts/*') };
+  assert.throws(() => expandExports(publishedExports(broken, files), files), /no matching files/);
 });
