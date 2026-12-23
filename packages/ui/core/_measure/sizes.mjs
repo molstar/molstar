@@ -60,8 +60,8 @@ const AllCases = [
   { name: 'shell, core', entry: 'shell-view-core.ts', target: 288_000 },
   // 293.4 kB: 13.6 more for the windows, their model and view
   { name: 'shell, core, windows', entry: 'shell-view-windows.ts', target: 302_000 },
-  // 286.9 kB, every part drawn (each its own sheet: 2.4 of names; a folded edge at either side: 0.8), the scroll area and the cut text with it, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
-  { name: 'shell view', entry: 'shell-view.ts', target: 289_000, lazy: true },
+  // 289.4 kB, every part drawn (each its own sheet: 2.4 of names; a folded edge at either side: 0.8; a band's buttons kept off other bands, Put back and the compact bar's room: 2.2), the scroll area and the cut text with it, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
+  { name: 'shell view', entry: 'shell-view.ts', target: 292_000, lazy: true },
   // 223.3 kB, the scroll area and the cut text with it: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
   { name: 'stage view', entry: 'stage-view.ts', target: 226_000 },
 ];
