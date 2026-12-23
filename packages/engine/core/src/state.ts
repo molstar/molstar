@@ -59,6 +59,22 @@ const StructureFromTrajectoryId = 'ms-plugin.structure-from-trajectory';
 /** How long a scrubbed transition (`setAnimationSnapshot`) rests before it emits `canvas3d.settingsUpdated`. */
 const SettingsUpdatedDebounceMs = 100;
 
+/**
+ * The canvas props a snapshot holds: not the stats display's (a tool of the device it is drawn on, not of the scene;
+ * set again it starts over)
+ */
+function getSnapshotCanvasProps(props: Canvas3DProps | undefined) {
+  if (!props) return props;
+  const { stats: _, ...rest } = props;
+  return rest as Canvas3DProps;
+}
+
+/** A snapshot's canvas props applied: the stats display left as it is (in a snapshot made before it: none, or on) */
+function withoutStats(settings: Partial<Canvas3DProps>) {
+  settings.stats = undefined;
+  return settings;
+}
+
 /** The transformer ids and the provider names (by scope and kind) that some trees use */
 interface UsedNames {
   readonly transformers: ReadonlySet<string>;
@@ -211,7 +227,7 @@ class PluginState extends PluginComponent {
           }
         : void 0,
       canvas3dContext: p.canvas3dContext ? { props: this.plugin.canvas3dContext?.props } : void 0,
-      canvas3d: p.canvas3d ? { props: this.plugin.canvas3d?.props } : void 0,
+      canvas3d: p.canvas3d ? { props: getSnapshotCanvasProps(this.plugin.canvas3d?.props) } : void 0,
       interactivity: p.interactivity ? { props: this.plugin.managers.interactivity.props } : void 0,
       structureFocus: this.plugin.managers.structure.focus.getSnapshot(),
       structureSelection: p.structureSelection ? this.plugin.managers.structure.selection.getSnapshot() : void 0,
@@ -288,7 +304,7 @@ class PluginState extends PluginComponent {
     if (snapshot.data) await this.plugin.runTask(this.data.setSnapshot(snapshot.data));
     await this.setCustomState(snapshot);
     if (snapshot.canvas3d?.props) {
-      const settings = normalizeCanvas3DProps(this.plugin.canvas3dEffects, snapshot.canvas3d.props);
+      const settings = withoutStats(normalizeCanvas3DProps(this.plugin.canvas3dEffects, snapshot.canvas3d.props));
       if (snapshot.camera?.current || snapshot.camera?.focus) {
         // Avoid multiple camera transitions (creates ugly cases when camera in old and new snapshot is the same)
         settings.camera = undefined;
@@ -379,7 +395,7 @@ class PluginState extends PluginComponent {
     if (frame.canvas3d?.props && this.plugin.canvas3d) {
       // A scrubbed transition sets every frame's props silently and says so once the scrubbing settles: emitting per
       // frame would wake every settings reader at the scrub's rate.
-      const settings = normalizeCanvas3DProps(this.plugin.canvas3dEffects, frame.canvas3d.props);
+      const settings = withoutStats(normalizeCanvas3DProps(this.plugin.canvas3dEffects, frame.canvas3d.props));
       this.plugin.canvas3d.setProps(settings);
       this.cancelSettingsUpdated?.();
       this.cancelSettingsUpdated = this.plugin.pendingWork.schedule(

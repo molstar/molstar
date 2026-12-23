@@ -4,6 +4,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import type { Box3D } from '@molstar/core/math/geometry';
 import { Vec3, Vec4 } from '@molstar/core/math/linear-algebra';
 import { ValueCell } from '@molstar/core/util';
 import {
@@ -21,6 +22,8 @@ import type { Texture } from '../texture.js';
 import { createPrefixSum, getDispatchSize, type PrefixSum, PrefixSumKernels } from './prefix-sum.js';
 import { KeptKernels } from './kept-kernels.js';
 import { getScratchBuffer } from './scratch.js';
+import type { PackedAtomStore } from './packed-atoms.js';
+import { GatherAtomsKernel, GatherAtomsSchema, type PackedAtomsUnit, writePackedAtoms } from './packed-atoms-gather.js';
 // the kernels' WGSL, registered there: bundled only with the GPU molecular surface
 import '../extend/molecular-surface-wgsl.js';
 
@@ -424,6 +427,31 @@ export interface MolecularSurfaceAtoms {
   groups: Float32Array;
 }
 
+/** As `MolecularSurfaceAtoms`, of units of packed atoms (their radii the SAS ones): decoded on the GPU */
+export interface PackedMolecularSurfaceAtoms {
+  count: number;
+  units: readonly PackedMolecularSurfaceUnit[];
+  /** where the units' atoms are kept on the GPU; without, or without room there, uploaded for this field */
+  store: PackedAtomStore | undefined;
+}
+
+/** What is read of the atoms on the CPU, told instead */
+export interface PackedMolecularSurfaceUnit extends PackedAtomsUnit {
+  /** around its positions, not placed (`min`, `z`) */
+  readonly box: Box3D;
+  /** of its SAS radii */
+  readonly maxRadius: number;
+  readonly meanRadius: number;
+}
+
+/** The largest SAS radius of `atoms` */
+export function getMolecularSurfaceMaxRadius(atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms) {
+  let max = 0;
+  if ('units' in atoms) for (const unit of atoms.units) max = Math.max(max, unit.maxRadius);
+  else for (let i = 0; i < atoms.count; ++i) max = Math.max(max, atoms.radii[i]);
+  return max;
+}
+
 export interface MolecularSurfaceGrid {
   /** position of the first cell */
   min: Vec3;
@@ -525,19 +553,28 @@ function getPrefixSum(compute: ComputeContext) {
  * The coarse grid of the neighbour search: cells of at least twice the largest SAS radius (a neighbour is in the 27
  * cells around an atom), larger where the atoms are sparse (not many more cells than atoms)
  */
-function getCellGrid(atoms: MolecularSurfaceAtoms) {
+function getCellGrid(atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms) {
   const n = atoms.count;
   const min = Vec3.create(Infinity, Infinity, Infinity);
   const max = Vec3.create(-Infinity, -Infinity, -Infinity);
-  let maxRadius = 0;
-  for (let i = 0; i < n; ++i) {
-    for (let k = 0; k < 3; ++k) {
-      const v = atoms.positions[3 * i + k];
-      if (v < min[k]) min[k] = v;
-      if (v > max[k]) max[k] = v;
+  if ('units' in atoms) {
+    for (const unit of atoms.units) {
+      for (let k = 0; k < 3; ++k) {
+        const d = (k === 2 ? unit.z : 0) - unit.min[k];
+        min[k] = Math.min(min[k], unit.box.min[k] + d);
+        max[k] = Math.max(max[k], unit.box.max[k] + d);
+      }
     }
-    if (atoms.radii[i] > maxRadius) maxRadius = atoms.radii[i];
+  } else {
+    for (let i = 0; i < n; ++i) {
+      for (let k = 0; k < 3; ++k) {
+        const v = atoms.positions[3 * i + k];
+        if (v < min[k]) min[k] = v;
+        if (v > max[k]) max[k] = v;
+      }
+    }
   }
+  const maxRadius = getMolecularSurfaceMaxRadius(atoms);
   if (n === 0) {
     Vec3.set(min, 0, 0, 0);
     Vec3.set(max, 0, 0, 0);
@@ -575,6 +612,9 @@ function dispatchThreads(kernel: ComputeKernel, threads: number) {
 export function getSegmentBrickSlack(bricks: number) {
   return Math.ceil(Math.cbrt(bricks) ** 2);
 }
+
+/** Slots a small segment has at least, where it can mark as many: a single atom's sphere may touch 8 bricks */
+const LeastSegmentBricks = 32;
 
 /**
  * The slots of a batch's bricks by segment (`ranges` in order, each its bricks of the grid; its slots `capacities`,
@@ -662,6 +702,8 @@ export interface MolecularSurfaceSegment {
   key?: object;
   brickStart: number;
   brickEnd: number;
+  /** the most bricks it can mark, reserved up to `LeastSegmentBricks` */
+  mostBricks?: number;
 }
 
 /** Bytes of a segment's record (`ses-brick-segments`): read back by its extraction, its check */
@@ -678,26 +720,39 @@ type SegmentPlan = {
   reason?: string;
 };
 
+/** The mean SAS radius of the `count` atoms from `first` on, those of the `index`-th unit of packed ones */
+function getMeanRadius(
+  atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms,
+  first: number,
+  count: number,
+  index: number,
+) {
+  if ('units' in atoms) return atoms.units[index].meanRadius;
+  let sum = 0;
+  for (let i = first, il = first + count; i < il; ++i) sum += atoms.radii[i];
+  return sum / Math.max(1, count);
+}
+
 /**
  * The capacities of a segment: from what the last field of its key needed per atom (with `Headroom`, rescaled where
  * the radii or the resolution changed), else estimates
  */
 function planSegment(
-  atoms: MolecularSurfaceAtoms,
+  atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms,
   segment: MolecularSurfaceSegment,
   resolution: number,
+  /** the segment's place in the field's: its unit of packed atoms */
+  index = 0,
   stacked = false,
 ): SegmentPlan {
   const { first, count: n, key } = segment;
-  let radiusSum = 0;
-  for (let i = first, il = first + n; i < il; ++i) radiusSum += atoms.radii[i];
+  const meanRadius = getMeanRadius(atoms, first, n, index);
   const last = key && lastNeeds.get(key);
   // neighbours (an atom's, a circle's) grow with the cube of the SAS radius (proteins, probe 1.4 Å: about 3.1 Å, at most
   // 66 neighbours an atom and 44 a circle; 3 Å: 205 and 121; 4 Å: 334 and 207), arcs and points an atom fall with its
   // square (7qpd: 2.4, 0.95, 0.7 arcs an atom), the band's bricks grow with the inverse square of the resolution: the
   // last needs of `key` rescaled where the probe (the radii) or the resolution changed, else each such change ran
   // every unit's field twice
-  const meanRadius = radiusSum / Math.max(1, n);
   const volumeScale = (meanRadius / 3.1) ** 3;
   const radiusScale = last ? meanRadius / last.meanRadius : 1;
   const resolutionScale = last ? (last.resolution / resolution) ** 2 : 1;
@@ -722,12 +777,21 @@ function planSegment(
       : last?.bandTooLarge && !rescaled
         ? "the band's bricks exceed a storage buffer"
         : undefined;
+  // of a batch each segment its own slots (`writeSegmentSlots`): slack for what a unit moved a little gains
+  let bricks = Math.ceil(n * bricksPerAtom);
+  if (stacked) {
+    bricks = Math.max(
+      bricks + getSegmentBrickSlack(n * bricksPerAtom),
+      Math.min(segment.mostBricks ?? 0, LeastSegmentBricks),
+    );
+    // no more than its own: the slots are at most the grid's bricks, the last segments' cut by what others had over
+    bricks = Math.min(bricks, segment.brickEnd - segment.brickStart);
+  }
   return {
     neighbours: estimate((last?.neighbours ?? 0) * radiusScale ** 3, 64 * volumeScale),
     arcs: estimate((last?.arcs ?? 0) / radiusScale ** 2, 4),
     points: estimate((last?.points ?? 0) / radiusScale ** 2, 4),
-    // of a batch each segment its own slots (`writeSegmentSlots`): slack for what a unit moved a little gains
-    bricks: Math.ceil(n * bricksPerAtom) + (stacked ? getSegmentBrickSlack(n * bricksPerAtom) : 0),
+    bricks,
     meanRadius,
     reason,
   };
@@ -739,7 +803,7 @@ function planSegment(
  * such a key computed alone (`computeMolecularSurfaceField` `segments` fails with any)
  */
 export function getMolecularSurfaceFieldUnfitReason(
-  atoms: MolecularSurfaceAtoms,
+  atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms,
   key: object | undefined,
   resolution: number,
 ) {
@@ -759,7 +823,7 @@ export function getMolecularSurfaceFieldUnfitReason(
  */
 export function computeMolecularSurfaceField(
   compute: ComputeContext,
-  atoms: MolecularSurfaceAtoms,
+  atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms,
   grid: MolecularSurfaceGrid,
   probeRadius: number,
   texture?: Texture,
@@ -795,13 +859,6 @@ export function computeMolecularSurfaceField(
   const coarse = getCellGrid(atoms);
   const maxRadius = coarse.maxRadius;
 
-  const atomData = new Float32Array(Math.max(1, n) * 4);
-  for (let i = 0; i < n; ++i) {
-    atomData[4 * i] = atoms.positions[3 * i];
-    atomData[4 * i + 1] = atoms.positions[3 * i + 1];
-    atomData[4 * i + 2] = atoms.positions[3 * i + 2];
-    atomData[4 * i + 3] = atoms.radii[i];
-  }
   // the commands of an earlier field submitted: the buffers below are kept between fields, and a write goes ahead of
   // commands not yet submitted (`StorageBuffer.write`)
   compute.submit();
@@ -809,13 +866,20 @@ export function computeMolecularSurfaceField(
   // frames, a structure's many units) binds the same buffers, its kernels' bind groups reused (`KeptKernels`); what
   // a kernel reads before writing is cleared below
   const buffer = (byteLength: number, label: string) => getScratchBuffer(compute, label, Math.max(4, byteLength));
-  const upload = (data: Float32Array, label: string) => {
-    const b = buffer(data.byteLength, label);
-    b.write(data);
-    return b;
-  };
-  const atomBuffer = upload(atomData, 'molecular surface atoms');
-  const groupBuffer = upload(atoms.groups.length ? atoms.groups : new Float32Array(1), 'molecular surface groups');
+  const atomBuffer = buffer(n * 16, 'molecular surface atoms');
+  const groupBuffer = buffer(n * 4, 'molecular surface groups');
+  const packed = 'units' in atoms && n > 0 ? writePackedAtoms(compute, atoms.units, atoms.store, buffer) : undefined;
+  if (!('units' in atoms) && n > 0) {
+    const atomData = new Float32Array(n * 4);
+    for (let i = 0; i < n; ++i) {
+      atomData[4 * i] = atoms.positions[3 * i];
+      atomData[4 * i + 1] = atoms.positions[3 * i + 1];
+      atomData[4 * i + 2] = atoms.positions[3 * i + 2];
+      atomData[4 * i + 3] = atoms.radii[i];
+    }
+    atomBuffer.write(atomData);
+    groupBuffer.write(atoms.groups);
+  }
 
   // the neighbour search: the atoms counted and sorted by coarse cell, then each atom's neighbours counted, offset
   // (a prefix sum) and written
@@ -906,7 +970,7 @@ export function computeMolecularSurfaceField(
   // last field of its key needed (a trajectory's frames: the same atoms), else estimates
   const parts = options?.segments ?? [{ first: 0, count: n, key: options?.key, brickStart: 0, brickEnd: 0 }];
   const segmented = !!options?.segments;
-  const plans = parts.map((p) => planSegment(atoms, p, resolution, segmented));
+  const plans = parts.map((p, i) => planSegment(atoms, p, resolution, i, segmented));
   const failed = plans.find((p) => p.reason);
   if (failed) return { ok: false, reason: failed.reason! };
   const sum = (get: (p: SegmentPlan) => number) => plans.reduce((a, p) => a + get(p), 0) + 64;
@@ -985,6 +1049,17 @@ export function computeMolecularSurfaceField(
   // three passes, timed apart (`GpuTimer`)
   if (n > 0) {
     compute.beginComputePass({ label: 'molecular surface neighbours' });
+    if (packed) {
+      const gather = kernel(GatherAtomsKernel, GatherAtomsSchema, {
+        ...packed,
+        dGroups: ValueCell.create(true),
+        dQuads: ValueCell.create(false),
+        uAtomCount: ValueCell.create(n),
+        atoms: ValueCell.create(atomBuffer),
+        groups: ValueCell.create(groupBuffer),
+      });
+      dispatchThreads(gather, n);
+    }
     dispatchThreads(bin, n);
     prefixSum.run(cellCounts, cellStarts, coarse.cells);
     dispatchThreads(scatter, n);

@@ -12,7 +12,10 @@ import type { ComputeBatchRun } from '@molstar/graphics/gl/compute/batch';
 import {
   computeMolecularSurfaceField,
   getMolecularSurfaceFieldUnfitReason,
+  getMolecularSurfaceMaxRadius,
   type MolecularSurfaceAtoms,
+  type PackedMolecularSurfaceAtoms,
+  type PackedMolecularSurfaceUnit,
   type MolecularSurfaceFieldResult,
   type MolecularSurfaceGrid,
   type MolecularSurfaceSegment,
@@ -21,6 +24,7 @@ import {
 } from '@molstar/graphics/gl/compute/molecular-surface';
 import { IsosurfaceBrickSize } from '@molstar/graphics/gl/compute/marching-cubes/compute';
 import type { ArenaExtractionResult } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import type { PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import {
   extractIsosurface,
@@ -32,7 +36,7 @@ import { type BatchRequestEntry, collectBatchRequest, settleBatchRequest } from 
 /** A unit's GPU field and the extraction of its isosurface into `target` */
 export interface MolecularSurfaceFieldRequest {
   readonly graphics: GraphicsContext & { compute: ComputeContext };
-  readonly atoms: MolecularSurfaceAtoms;
+  readonly atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms;
   readonly grid: MolecularSurfaceGrid;
   /** grid to model space */
   readonly transform: Mat4;
@@ -56,6 +60,8 @@ export type MolecularSurfaceFieldOutcome =
  * thousandth of a cell, as a unit's own
  */
 const MaxBatchCells = 16384;
+/** The cells past its grid a field may mark bricks in: its band's two, and one for the test's slack */
+const MarkedCells = 3;
 /** The most bricks of a batch's grid: its bricks' flags, their prefix sum */
 const MaxBatchBricks = 1 << 22;
 
@@ -78,7 +84,7 @@ type BatchEntry = BatchRequestEntry<MolecularSurfaceFieldRequest, MolecularSurfa
 const settle = settleBatchRequest<MolecularSurfaceFieldRequest, MolecularSurfaceFieldOutcome>;
 
 /**
- * A batch's fields: those of one probe and resolution, not ruled out by their last fields
+ * A batch's fields: those of one probe and resolution, their atoms packed or not, not ruled out by their last fields
  * (`getMolecularSurfaceFieldUnfitReason`), stacked into one field (`computeStacked`) by as many as its grid holds;
  * the others alone
  */
@@ -90,13 +96,16 @@ async function computeBatch(entries: readonly BatchEntry[]) {
     if (target.isCurrent && !target.isCurrent()) entry.resolve({ skipped: true });
     else if (atoms.count === 0 || getMolecularSurfaceFieldUnfitReason(atoms, key, grid.resolution)) alone.push(entry);
     else {
-      const set = `${probeRadius} ${grid.resolution}`;
+      const set = `${probeRadius} ${grid.resolution} ${'units' in atoms}`;
       const list = sets.get(set);
       if (list) list.push(entry);
       else sets.set(set, [entry]);
     }
   }
   for (const list of sets.values()) {
+    // larger ones first: a field marks bricks a little below its grid, in the slab before it, whose unit then ran short
+    // where much smaller
+    list.sort((a, b) => b.request.atoms.count - a.request.atoms.count);
     for (const chunk of chunkStacks(list)) {
       if (chunk.length === 1) await settle(chunk[0], () => computeAlone(chunk[0].request));
       else await computeStacked(chunk);
@@ -114,7 +123,7 @@ function getStack(requests: readonly MolecularSurfaceFieldRequest[]) {
   let maxX = 1;
   let maxY = 1;
   for (const { atoms, grid } of requests) {
-    for (let i = 0, il = atoms.count; i < il; ++i) maxSas = Math.max(maxSas, atoms.radii[i]);
+    maxSas = Math.max(maxSas, getMolecularSurfaceMaxRadius(atoms));
     maxX = Math.max(maxX, grid.dim[0]);
     maxY = Math.max(maxY, grid.dim[1]);
   }
@@ -149,6 +158,44 @@ function chunkStacks(list: BatchEntry[]) {
 }
 
 /**
+ * The atoms of `requests` stacked, each grid's first cell at its `zs` (Å): packed ones to be read on the GPU, else
+ * copied (all of one kind, `computeBatch`)
+ */
+function stackAtoms(
+  requests: readonly MolecularSurfaceFieldRequest[],
+  zs: readonly number[],
+  count: number,
+): MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms {
+  const units: PackedMolecularSurfaceUnit[] = [];
+  const stores = new Set<PackedAtomStore | undefined>();
+  requests.forEach(({ atoms, grid }, s) => {
+    if (!('units' in atoms)) return;
+    units.push({ ...atoms.units[0], min: grid.min, z: zs[s] });
+    stores.add(atoms.store);
+  });
+  // of several lists: one binding reads one store
+  if (units.length > 0) return { count, units, store: stores.size === 1 ? [...stores][0] : undefined };
+
+  const positions = new Float32Array(3 * count);
+  const radii = new Float32Array(count);
+  const groups = new Float32Array(count);
+  let first = 0;
+  requests.forEach(({ atoms, grid }, s) => {
+    if ('units' in atoms) throw new Error('expected atoms of one kind in a batch');
+    const n = atoms.count;
+    for (let i = 0; i < n; ++i) {
+      positions[3 * (first + i)] = atoms.positions[3 * i] - grid.min[0];
+      positions[3 * (first + i) + 1] = atoms.positions[3 * i + 1] - grid.min[1];
+      positions[3 * (first + i) + 2] = atoms.positions[3 * i + 2] - grid.min[2] + zs[s];
+    }
+    radii.set(atoms.radii, first);
+    groups.set(atoms.groups.subarray(0, n), first);
+    first += n;
+  });
+  return { count, positions, radii, groups };
+}
+
+/**
  * The fields of `chunk` as one: their atoms stacked along z (`getStack`: a unit's grid at its slab's first brick, its
  * cells those of its own field), a segment each (`MolecularSurfaceSegment`: its atoms, its slab's bricks, its key);
  * their isosurfaces extracted together (`extractIsosurfaces`: each unit from its segment's bricks), each unit's record
@@ -163,43 +210,33 @@ async function computeStacked(chunk: readonly BatchEntry[]) {
   const { slabs, bx, by } = getStack(requests);
   let total = 0;
   for (const { atoms } of requests) total += atoms.count;
-  const positions = new Float32Array(3 * total);
-  const radii = new Float32Array(total);
-  const groups = new Float32Array(total);
   const segments: MolecularSurfaceSegment[] = [];
   const origins: number[] = [];
   let first = 0;
   let z = 0;
   for (let s = 0; s < requests.length; ++s) {
-    const { atoms, grid, key } = requests[s];
-    const n = atoms.count;
-    // a unit's grid's first cell at its slab's first brick
-    const dz = z * B * resolution;
-    for (let i = 0; i < n; ++i) {
-      positions[3 * (first + i)] = atoms.positions[3 * i] - grid.min[0];
-      positions[3 * (first + i) + 1] = atoms.positions[3 * i + 1] - grid.min[1];
-      positions[3 * (first + i) + 2] = atoms.positions[3 * i + 2] - grid.min[2] + dz;
-    }
-    radii.set(atoms.radii, first);
-    groups.set(atoms.groups.subarray(0, n), first);
-    segments.push({ first, count: n, key, brickStart: z * bx * by, brickEnd: (z + slabs[s]) * bx * by });
+    const { atoms, key, grid } = requests[s];
+    // what it may mark: its grid and a few cells about it, a layer for the next one's below its own
+    const [mx, my, mz] = grid.dim.map((d) => Math.ceil((d + MarkedCells) / B));
+    const mostBricks = mx * my * (mz + 1);
+    const brickEnd = (z + slabs[s]) * bx * by;
+    segments.push({ first, count: atoms.count, key, brickStart: z * bx * by, brickEnd, mostBricks });
     origins.push(z);
-    first += n;
+    first += atoms.count;
     z += slabs[s];
   }
+  // a unit's grid's first cell at its slab's first brick
+  const atoms = stackAtoms(
+    requests,
+    origins.map((o) => o * B * resolution),
+    total,
+  );
   const grid: MolecularSurfaceGrid = { min: Vec3.create(0, 0, 0), dim: Vec3.create(bx * B, by * B, z * B), resolution };
 
   if (isTimingMode) graphics.timer.group('createMolecularSurfaceTextureMesh');
   let field: MolecularSurfaceFieldResult;
   try {
-    field = computeMolecularSurfaceField(
-      compute,
-      { count: total, positions, radii, groups },
-      grid,
-      probeRadius,
-      undefined,
-      { bricks: true, segments },
-    );
+    field = computeMolecularSurfaceField(compute, atoms, grid, probeRadius, undefined, { bricks: true, segments });
   } finally {
     if (isTimingMode) graphics.timer.groupEnd('createMolecularSurfaceTextureMesh');
   }

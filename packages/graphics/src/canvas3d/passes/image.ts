@@ -35,6 +35,7 @@ import type { IlluminationPass } from './illumination.js';
 import type { RuntimeContext } from '@molstar/core/task';
 import { isDebugMode, isTimingMode } from '@molstar/core/util/debug';
 import { printTimerResults } from '@molstar/graphics/gl/timer';
+import { settleLevels } from '../helper/settle-levels.js';
 import { ShaderManager } from '../helper/shader-manager.js';
 import type { RenderContext } from '../util.js';
 import { createPrepareBuilder, type PassBuilder } from './pass-builder.js';
@@ -90,6 +91,11 @@ export type ImageProps = PD.Values<typeof ImageParams>;
 
 /** Renders of `ImagePass.render` after the first one, while renders start pending work */
 const MaxRerenders = 3;
+/**
+ * The times an image waits (ms): `levelsMs`, for the finer levels of detail its view wants (`Scene.whenViewMade`), at
+ * most, before it is rendered (`primeLevels`). Shorter in a test that waits for it (and set back after)
+ */
+export const ImageWaitTimes = { levelsMs: 10_000 };
 /** context changes (`setContext`) a render or read starts over for, before it gives up */
 const MaxContextChanges = 3;
 /**
@@ -338,7 +344,43 @@ export class ImagePass {
    * `PassTargets.scheduleRelease`), so that an image pass kept for later screenshots takes no memory meanwhile
    */
   async render(runtime: RuntimeContext) {
-    return this.holdingTargets(() => this.renderUnreleased(runtime));
+    return this.holdingTargets(async () => {
+      await this.primeLevels(runtime, this._width, this._height);
+      await this.renderUnreleased(runtime);
+    });
+  }
+
+  /**
+   * The image's view (the whole `width` × `height` frame's) told what it wants of the finer levels of detail, nothing
+   * drawn (`Renderer.primeView`), again till what it wants is made (`Scene.whenViewMade`), within
+   * `ImageWaitTimes.levelsMs` (`settleLevels`): the image then rendered once, of the settled view; its renders
+   * tell nothing (`LodView.still`: a tile's part of the view would have what the others want let go)
+   * (`levels-of-detail.md §5`)
+   */
+  private async primeLevels(runtime: RuntimeContext, width: number, height: number) {
+    const settled = await settleLevels(
+      async () => {
+        // what was made committed, the culling's kernels compiled (a cull on the GPU of none drawn: no records)
+        this.commitScene?.();
+        await this.prepare();
+        this.renderer.primeView(this.getPrimeCamera(width, height), this.scene);
+        return { made: this.scene.whenViewMade() };
+      },
+      ImageWaitTimes.levelsMs,
+      async () => {
+        if (runtime.shouldUpdate) await runtime.update({ message: 'Making levels of detail...' });
+      },
+    );
+    if (!settled && isDebugMode) console.warn('ImagePass: the levels of detail its view wants not made in time');
+  }
+
+  /** the camera of the whole `width` × `height` frame (no tile's crop): the view an image primes */
+  private getPrimeCamera(width: number, height: number) {
+    Camera.copySnapshot(this._camera.state, this.camera.state);
+    Viewport.set(this._camera.viewport, 0, 0, width, height);
+    this._camera.crop.enabled = false;
+    this._camera.update();
+    return this._camera;
   }
 
   /**
@@ -378,7 +420,15 @@ export class ImagePass {
       if (this.commitScene?.()) await this.prepare();
       const { pending } = this.graphics.resources;
       const trackedCount = pending.trackedCount;
-      if (version === this.contextVersion) await this.renderOnce(runtime, version);
+      if (version === this.contextVersion) {
+        // its view primed before (`primeLevels`): its renders tell nothing (`LodView.still`)
+        this.renderer.setStillViews(true);
+        try {
+          await this.renderOnce(runtime, version);
+        } finally {
+          this.renderer.setStillViews(false);
+        }
+      }
       if (version !== this.contextVersion) {
         if (++changes > MaxContextChanges) {
           console.warn('ImagePass: the context kept changing during the render, the image may be incomplete');
@@ -856,6 +906,8 @@ export class ImagePass {
 
     return this.holdingTargets(async () => {
       let context: FrameContext | undefined;
+      // the whole frame's view, once: its context's and tiles' renders tell nothing
+      await this.primeLevels(runtime, width, height);
       try {
         if (depths || gather) {
           context = this.frameContext ??= new FrameContext(this.targets, this.drawPass.packedDepth);
@@ -1090,6 +1142,7 @@ export class ImagePass {
       // the part
       this.setSize(width, height);
       output.setSize(w, h);
+      if (changes === 0) await this.primeLevels(runtime, width, height);
       await this.renderUnreleased(runtime);
       if (version !== this.contextVersion && changes < MaxContextChanges) continue;
       // the copy's pipeline for the canvas's format ready (its texture taken again to draw: one taken before an await

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { OrderedSet, SortedArray } from '@molstar/core/data/int';
 import type { Theme } from '@molstar/graphics/theme/theme';
-import { createTargetColors, getTargetTheme } from '../../repr/particles/representation/target/common.js';
+import { createTargetColors, getTargetTheme } from '../../repr/particles/representation/target/values.js';
 import { LocationIterator } from '../../geo/util/location-iterator.js';
 import { createValueColor } from '../../geo/geometry/color-data.js';
 import { Color } from '@molstar/core/util/color';

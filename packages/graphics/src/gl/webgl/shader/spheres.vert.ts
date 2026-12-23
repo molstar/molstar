@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { lod_instance_distance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { common } from './chunks/common.glsl.js';
 import { assign_quad_position_group } from './chunks/assign-quad-position-group.glsl.js';
 import { read_from_texture } from './chunks/read-from-texture.glsl.js';
@@ -38,6 +39,13 @@ ${common_animation}
     flat out vec4 vSphere;
 #endif
 varying vec3 vPoint;
+// a band's side dithered (\`lodFade\`, \`fade_level\`)
+#if __VERSION__ == 100
+    varying float vLevelFade;
+#else
+    flat out float vLevelFade;
+#endif
+${lod_instance_varying('out')}
 
 #if !defined(dClipPrimitive) && defined(dClipVariant_pixel) && defined(dClipObjects)
     #define dClipSphere
@@ -144,6 +152,8 @@ void main(void){
 
     ${assign_lod_factor}
     vSphere.w *= lodFactor;
+    vLevelFade = lodFade;
+    ${lod_instance_distance('applyTumble(aTransform)')}
 
     vec4 mvPosition = uModelView * position4;
     ${assign_site_color}

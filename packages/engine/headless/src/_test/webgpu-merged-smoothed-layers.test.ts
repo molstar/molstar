@@ -37,8 +37,9 @@ import {
   GaussianSurfaceMeshParams,
   GaussianSurfaceMeshVisual,
 } from '@molstar/graphics/repr/structure/visual/gaussian-surface-mesh';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import type { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Size = 128;
@@ -52,20 +53,16 @@ const TwoChainsPdb = `${Array.from({ length: 48 }, (_, i) => {
 
 const Smooth = { name: 'on', params: { resolutionFactor: 2, sampleStride: 3 } };
 
-async function createPlugin() {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+/** a plugin on a context of its own, or the worker's (`own` false: one plugin on it at a time) */
+async function createPlugin(own = true) {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own });
   await plugin.init();
   return plugin;
 }
 
-/** one plugin for the tests that need no context of their own: its device's pipelines compiled once */
+/** one plugin for the tests that need no context of their own, on the worker's: what earlier files compiled ready */
 let shared: Promise<HeadlessPluginContext> | undefined;
-const sharedPlugin = () => (shared ??= createPlugin());
+const sharedPlugin = () => (shared ??= createPlugin(false));
 afterAll(async () => (await shared)?.dispose());
 
 async function setup(plugin: HeadlessPluginContext) {

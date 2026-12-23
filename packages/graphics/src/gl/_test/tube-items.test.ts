@@ -21,6 +21,7 @@ import {
   TubeRadial,
   TubeRing,
   getTubeListLevels,
+  getTubeWidthScale,
 } from '../quad-indices.js';
 
 describe('tube items', () => {
@@ -67,6 +68,17 @@ describe('tube items', () => {
     expect(getTubeListLevels(2)).toEqual([2, 3, 4, 5]);
     expect(getTubeListLevels(4)).toEqual([4, 5]);
     expect(getTubeListLevels(5)).toEqual([5]);
+  });
+
+  it("scales a coarser grid's round profile to the finest's mean width, corners and strips as they are", () => {
+    // a regular polygon of n around, its vertices on a circle: mean width its perimeter over π
+    const mean = (n: number) => (n * Math.sin(Math.PI / n)) / Math.PI;
+    expect(getTubeWidthScale(0, 0)).toBe(1);
+    expect(getTubeWidthScale(1, 0)).toBeCloseTo(mean(32) / mean(16), 12);
+    expect(getTubeWidthScale(2, 1)).toBeCloseTo(mean(16) / mean(8), 12);
+    expect(getTubeWidthScale(2, 1)).toBeGreaterThan(1.019);
+    // four around (the corners' rectangle), two (a strip across) and the far level's strips: none
+    for (const p of [3, 4, TubeLevels]) expect(getTubeWidthScale(p, 0)).toBe(1);
   });
 
   it('is one pattern a grid and level, and refuses a grid a level does not divide', () => {

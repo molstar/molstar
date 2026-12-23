@@ -6,6 +6,7 @@
 
 import { OrderedSet, SortedArray } from '@molstar/core/data/int';
 import { GridPositions } from '@molstar/core/math/geometry/grid-positions';
+import { Result } from '@molstar/core/math/geometry/lookup3d/common';
 import { GridLookup3D } from '@molstar/core/math/geometry/lookup3d/grid';
 import { Box3D } from '@molstar/core/math/geometry/primitives/box3d';
 import { Sphere3D } from '@molstar/core/math/geometry/primitives/sphere3d';
@@ -102,6 +103,12 @@ const inverse = Mat4();
 
 /** the copies from which a target's are looked up by a grid over them, not read each (`getNearIndices`) */
 const LookupCopies = 2048;
+/**
+ * the one result the copies' grids are queried into: not each grid's own, which keeps as many plain numbers as it once
+ * found (a grid kept per target: their millions of copies on the JS heap); emptied past `FoundKept`
+ */
+const found = Result.create<number>();
+const FoundKept = 1 << 16;
 
 type CopyLookup = { readonly indices: OrderedSet<number>; readonly lookup: GridLookup3D<number> };
 /** by list and key (a target's): a grid over its copies' positions, made once */
@@ -143,6 +150,8 @@ export function getNearIndices(
   transform: Mat4,
   /** what the indices are kept by (a target's id): a grid over many copies made once for it, not all read each time */
   key?: number,
+  /** none where none is within (a far-only target's surface: let go then), not the nearest one */
+  noneOutside = false,
 ): OrderedSet<number> {
   if (region === 'all') return indices;
   const n = OrderedSet.size(indices);
@@ -158,15 +167,24 @@ export function getNearIndices(
   if (key !== undefined && n >= LookupCopies) {
     // made again as a view moves on: by the cells the region covers
     const lookup = getCopyLookup(particles, key, indices);
-    const found = lookup.find(local[0], local[1], local[2], radius);
-    if (found.count === n) return indices;
-    if (found.count === 0) {
-      const one = lookup.nearest(local[0], local[1], local[2], 1);
-      return SortedArray.ofSortedArray(Int32Array.of(OrderedSet.getAt(indices, one.count > 0 ? one.indices[0] : 0)));
+    lookup.find(local[0], local[1], local[2], radius, found);
+    let out: Int32Array | undefined;
+    if (found.count === 0 && noneOutside) {
+      out = new Int32Array(0);
+    } else if (found.count === 0) {
+      lookup.nearest(local[0], local[1], local[2], 1, undefined, found);
+      out = Int32Array.of(OrderedSet.getAt(indices, found.count > 0 ? found.indices[0] : 0));
+    } else if (found.count < n) {
+      out = new Int32Array(found.count);
+      for (let i = 0; i < found.count; ++i) out[i] = OrderedSet.getAt(indices, found.indices[i]);
+      out.sort();
     }
-    const out = new Int32Array(found.count);
-    for (let i = 0; i < found.count; ++i) out[i] = OrderedSet.getAt(indices, found.indices[i]);
-    return SortedArray.ofSortedArray(out.sort());
+    if (found.indices.length > FoundKept) {
+      found.indices.length = 0;
+      found.squaredDistances.length = 0;
+    }
+    Result.reset(found);
+    return out ? SortedArray.ofSortedArray(out) : indices;
   }
   const r2 = radius * radius;
   const near: number[] = [];
@@ -196,6 +214,6 @@ export function getNearIndices(
     }
   }
   if (near.length === n) return indices;
-  if (near.length === 0) near.push(nearest);
+  if (near.length === 0 && !noneOutside) near.push(nearest);
   return SortedArray.ofSortedArray(Int32Array.from(near));
 }

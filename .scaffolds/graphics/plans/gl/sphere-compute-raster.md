@@ -521,12 +521,13 @@
        whole `auto` 1.63 → 0.81, `off` 1.43 → 0.87, zoomed to 0.03 `auto` 2.28 → 2.01; PetWorld whole `auto` 0.79 → 0.67,
        `off` 0.75 → 0.68. So at rest `auto` ahead of `off` whole too. Recordings follow the records
        (`recordsVersion` among the inputs of a replay without a walk).
-     - **Multi-draw indirect while moving** (done, `chromium-experimental-multi-draw-indirect`, Chrome with
+     - **Multi-draw indirect while moving** (removed, `chromium-experimental-multi-draw-indirect`, Chrome with
        `--enable-unsafe-webgpu`, capability `multiDrawIndirect`; the loop of draws without): one call per run of
        records. On render passes only (Chrome 156: not on bundle encoders), so a chunk with an object culled on the GPU
        whose lists hold all records is drawn directly, at rest recorded as other draws. MG_1184 whole rotating, frame, ms:
        `auto` 1.73 → 1.16, `off` 2.11 → 1.21; zoomed to 0.3 2.63 → 2.60; at rest as before (CPU submission swings 0.4-0.6
-       ms from run to run with the feature or without). Not for users yet.
+       ms from run to run with the feature or without). Removed since: with the empty draws left out (below) its runs are
+       short, about 7,000 calls a frame of the yeast cell, which turned at 31 frames a second with it, 58 without.
      - The raster pass by stage, zoomed to 0.3 (a probe switching a stage off once the culler stopped dispatching: a
        pyramid missing the spheres otherwise lets more instances through; ms, at 1280×720 and at 2560×1440): the spheres
        (reading, transforming, bounds) 0.52, 0.77; the pixel loop's ray tests 0.56, 2.21; the atomics 0.48, 1.79; of all

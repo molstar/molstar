@@ -45,7 +45,7 @@ export function structureTargetUseImpostor(props: StructureTargetProps, graphics
 }
 
 /** The scale a size theme contributes to the target's own radii. */
-export function getSizeScale(theme: Theme): number {
+export function getSizeScale(theme: Pick<Theme, 'size'>): number {
   const scale = (theme.size.props as { scale?: number }).scale;
   return typeof scale === 'number' ? scale : 1;
 }
@@ -53,10 +53,12 @@ export function getSizeScale(theme: Theme): number {
 /**
  * The size theme applied to the elements of a target structure. The representation's size theme
  * assigns sizes to particles, not to the elements of their targets, so only its scale is used;
- * a uniform size theme however overrides the physical radii.
+ * a uniform size theme however overrides the physical radii. `offset`: added to each size (Å)
  */
-export function getStructureTargetSizeTheme(theme: Theme): SizeTheme<any> {
-  return theme.size.granularity === 'uniform' ? theme.size : PhysicalSizeTheme({}, { scale: getSizeScale(theme) });
+export function getStructureTargetSizeTheme(theme: Theme, offset = 0): SizeTheme<any> {
+  const size =
+    theme.size.granularity === 'uniform' ? theme.size : PhysicalSizeTheme({}, { scale: getSizeScale(theme) });
+  return offset === 0 ? size : { ...size, size: (location) => size.size(location) + offset };
 }
 
 /** Elements of a target structure are never filtered, the target is rendered as given. */

@@ -12,10 +12,15 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
 import { createTubeMesh } from '@molstar/graphics/geo/geometry/tubes/tube-mesh';
+import { getTubeOctahedronFrame, writeTubeOctahedron } from '@molstar/graphics/geo/geometry/tubes/tube-octahedron';
+import { octahedronIndices } from '@molstar/graphics/geo/primitive/octahedron';
 import { Tubes, TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
 import { createTransform } from '@molstar/graphics/geo/geometry/transform-data';
 import {
+  TubeFarShift,
+  TubeFarStride,
   TubeHidden,
+  TubeLevels,
   TubeProfile,
   TubeRoundCaps,
   TubeShortSpan,
@@ -36,6 +41,7 @@ import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { describe, expect, it } from 'vitest';
+import { getUnspreadPlacements } from './level-spread.js';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -77,7 +83,39 @@ function createTubeData(n: number) {
   return data;
 }
 
-function createTube(kind: Kind, boundary: number) {
+/** the tube of `createTubeData` with its octahedron the first point: its grid, then from `boundary` on the octahedron */
+function createOctahedronTube(boundary: number) {
+  const n = 6;
+  const data = new Float32Array((n + 1) * TubeStride);
+  data.set(createTubeData(n), TubeStride);
+  writeTubeOctahedron(data, n, TubeStride, 0, 0.1);
+  const tube = Tubes.create(data, n + 1, undefined, true);
+  // the levels between (a coarser grid, the strips) past its start: none drawn
+  return Tubes.setLevels(tube, [100, 100], 1, 0, undefined, boundary);
+}
+
+/** the octahedron as a mesh, read from its point */
+function createOctahedronMesh() {
+  const data = createOctahedronTube(1).pointData.ref.value.array;
+  const a = Vec3.create(data[4], data[5], data[6]);
+  const [u, v] = getTubeOctahedronFrame(a);
+  const b = Vec3.scaleAndAdd(Vec3(), Vec3.scale(Vec3(), u, Math.cos(data[11])), v, Math.sin(data[11]));
+  const vertices = new Float32Array(18);
+  const normals = new Float32Array(18);
+  [a, b, Vec3.cross(Vec3(), a, b)].forEach((d, k) => {
+    for (const end of [0, 1]) {
+      for (let i = 0; i < 3; ++i) {
+        const n = (end === 0 ? 1 : -1) * d[i];
+        normals[(k * 2 + end) * 3 + i] = n;
+        vertices[(k * 2 + end) * 3 + i] = data[i] + n * [data[7], data[8], data[10]][k];
+      }
+    }
+  });
+  return Mesh.create(vertices, new Uint32Array(octahedronIndices), normals, new Uint32Array(6), 6, 8);
+}
+
+function createTube(kind: Kind, boundary: number, octahedron: boolean) {
+  if (octahedron && kind === 'levels') return createOctahedronTube(boundary);
   const n = 6;
   const tube = Tubes.create(createTubeData(n), n);
   // the coarse grid from where a pixel covers `boundary` Å
@@ -85,20 +123,24 @@ function createTube(kind: Kind, boundary: number) {
   return tube;
 }
 
-/** `copies` instances along y at `offset` of the tube with its two levels, or at one of its grids alone */
-function createMember(kind: Kind, boundary: number, copies: number, offset: Vec3) {
-  const tube = createTube(kind, boundary);
+/** instances at `at` of the tube with its two levels, or at one of its grids alone */
+function createMember(kind: Kind, boundary: number, at: readonly Vec3[], octahedron = false) {
+  const copies = at.length;
+  const tube = createTube(kind, boundary, octahedron);
   const transforms = new Float32Array(copies * 16);
   for (let i = 0; i < copies; ++i) {
-    Mat4.toArray(
-      Mat4.fromTranslation(Mat4(), Vec3.add(Vec3(), offset, Vec3.create(0, i * 2.4, 0))),
-      transforms,
-      i * 16,
-    );
+    Mat4.toArray(Mat4.fromTranslation(Mat4(), at[i]), transforms, i * 16);
   }
   const props = PD.getDefaultValues(Tubes.Params);
   const sphere = Sphere3D.create(Vec3(), MemberRadius);
   const transform = createTransform(transforms, copies, sphere, props.cellSize, props.batchSize);
+  if (octahedron && kind === 'coarse') {
+    const mesh = createOctahedronMesh();
+    mesh.setBoundingSphere(sphere);
+    const meshProps = PD.getDefaultValues(Mesh.Params);
+    const meshValues = Mesh.Utils.createValuesSimple(mesh, meshProps, Color(0xff8800), 1, transform);
+    return createRenderObject('mesh', meshValues, Mesh.Utils.createRenderableState(meshProps), -1);
+  }
   tube.setBoundingSphere(sphere);
   const values = Tubes.Utils.createValuesSimple(tube, props, Color(0xff8800), 1, transform);
   ValueCell.update(
@@ -108,20 +150,27 @@ function createMember(kind: Kind, boundary: number, copies: number, offset: Vec3
   return createRenderObject('tubes', values, Tubes.Utils.createRenderableState(props), -1);
 }
 
+/** where the members are, about `Center`: all changing level at one distance, not spread over a range */
+const { center: Center, placed: Placed } = getUnspreadPlacements([
+  Vec3.create(-1.5, -1.2, 0),
+  Vec3.create(-1.5, 1.2, 0),
+  Vec3.create(1.5, 0, 0),
+]);
+
 /** two members: one of two instances, one of one (drawn without an instance grid) */
-const createMembers = (kind: Kind, boundary: number) => [
-  createMember(kind, boundary, 2, Vec3.create(-1.5, -1.2, 0)),
-  createMember(kind, boundary, 1, Vec3.create(1.5, 0, 0)),
+const createMembers = (kind: Kind, boundary: number, octahedron = false) => [
+  createMember(kind, boundary, Placed.slice(0, 2), octahedron),
+  createMember(kind, boundary, Placed.slice(2), octahedron),
 ];
 
 type Drawn = 'unmerged' | 'merged' | 'gpu';
 
-async function expectLevelsByDistance(drawn: readonly Drawn[]) {
+async function expectLevelsByDistance(drawn: readonly Drawn[], octahedron = false) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   try {
     await plugin.init();
     const graphics = plugin.canvas3d!.graphics;
-    const center = Vec3();
+    const center = Center;
     const radius = 4;
     const camera = new Camera();
     Viewport.set(camera.viewport, 0, 0, Size, Size);
@@ -144,15 +193,15 @@ async function expectLevelsByDistance(drawn: readonly Drawn[]) {
       s.commit();
       return s;
     };
-    expect(canMergeRenderObjects(createMembers('levels', boundary))).toBe(true);
+    expect(canMergeRenderObjects(createMembers('levels', boundary, octahedron))).toBe(true);
     const create: Record<Drawn, () => GraphicsRenderObject[]> = {
-      unmerged: () => createMembers('levels', boundary),
-      merged: () => [createMergedRenderObject(createMembers('levels', boundary))],
-      gpu: () => [createMergedRenderObject(createMembers('levels', boundary), { gpuCulling: true })],
+      unmerged: () => createMembers('levels', boundary, octahedron),
+      merged: () => [createMergedRenderObject(createMembers('levels', boundary, octahedron))],
+      gpu: () => [createMergedRenderObject(createMembers('levels', boundary, octahedron), { gpuCulling: true })],
     };
     const scenes: Record<string, Scene> = {
-      fine: scene(createMembers('fine', boundary)),
-      coarse: scene(createMembers('coarse', boundary)),
+      fine: scene(createMembers('fine', boundary, octahedron)),
+      coarse: scene(createMembers('coarse', boundary, octahedron)),
     };
     const layouts = MergedCullerCounts.layouts;
     for (const name of drawn) scenes[name] = scene(create[name]());
@@ -212,10 +261,23 @@ async function expectLevelsByDistance(drawn: readonly Drawn[]) {
     for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, near`).toBe(nearFine);
 
     look(3);
-    const farCoarse = picture(await image(scenes.coarse));
+    const farPixels = await image(scenes.coarse);
+    const farCoarse = picture(farPixels);
     expect(farCoarse).toMatch(/[a-z]/);
     expect(picture(await image(scenes.fine))).not.toBe(farCoarse);
-    for (const name of drawn) expect(picture(await image(scenes[name])), `${name}, far`).toBe(farCoarse);
+    for (const name of drawn) {
+      const pixels = await image(scenes[name]);
+      if (!octahedron) expect(picture(pixels), `${name}, far`).toBe(farCoarse);
+      // as the mesh: the same pixels, the same shading but at its edges (a tube's normals there not away from the view)
+      else {
+        const shape = (p: string) => p.replace(/[a-z]/g, '#');
+        expect(shape(picture(pixels)), `${name}, far`).toBe(shape(farCoarse));
+        expect(pixels.filter((c, i) => c < farPixels[i] - 8).length, `${name}, far: darker`).toBe(0);
+        const covered = shape(farCoarse).split('#').length - 1;
+        const same = pixels.filter((c, i) => i % 4 === 0 && c !== pixels[0] && Math.abs(c - farPixels[i]) <= 8).length;
+        expect(same, `${name}, far: shaded alike`).toBeGreaterThan(covered * 0.6);
+      }
+    }
 
     // across the boundary: each instance once, at the level of its nearest point, the finer
     look(Math.sqrt(3));
@@ -460,7 +522,176 @@ async function expectMeshAsTube() {
   }
 }
 
+/**
+ * A tube's coarser level drawn with its width scale (`Tubes.setLevels`' `scales`): its round profiles that much wider,
+ * drawn alone and merged (the level from any distance: a boundary of a hair)
+ */
+async function expectWidthScaled() {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  try {
+    await plugin.init();
+    const graphics = plugin.canvas3d!.graphics;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState(camera.getFocus(Vec3(), 2.5), 0);
+    camera.update();
+    const member = (scale: number) => {
+      const tube = Tubes.create(createTubeData(6), 6);
+      Tubes.setLevels(tube, [1e-6], 1, 0, [1, scale]);
+      const props = PD.getDefaultValues(Tubes.Params);
+      const sphere = Sphere3D.create(Vec3(), MemberRadius);
+      const transform = createTransform(new Float32Array(Mat4.identity()), 1, sphere, props.cellSize, props.batchSize);
+      tube.setBoundingSphere(sphere);
+      const values = Tubes.Utils.createValuesSimple(tube, props, Color(0xff8800), 1, transform);
+      // 16 around, the coarser level 8
+      ValueCell.update((values as unknown as { itemLevel: ValueCell<number> }).itemLevel, 1);
+      return createRenderObject('tubes', values, Tubes.Utils.createRenderableState(props), -1);
+    };
+    const renderer = Renderer.create(graphics);
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    /** the pixels the tube covers */
+    const covered = async (object: GraphicsRenderObject) => {
+      const s = Scene.create(graphics);
+      s.add(object);
+      s.commit();
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+      );
+      let pixels = new Uint8Array(0);
+      for (let i = 0; i < 3; ++i) {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.flush();
+        pixels = new Uint8Array(await graphics.readRenderTarget(target, 0, 0, Size, Size));
+        await graphics.resources.pending.whenReady();
+      }
+      let n = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] !== pixels[0] || pixels[i + 1] !== pixels[1] || pixels[i + 2] !== pixels[2]) n++;
+      }
+      return n;
+    };
+    const plain = await covered(member(1));
+    expect(plain).toBeGreaterThan(100);
+    // its silhouette half as wide again (the profile's vertex across the view on the grid of 8 too)
+    expect((await covered(member(1.5))) / plain).toBeGreaterThan(1.35);
+    const merged = await covered(createMergedRenderObject([member(1.5), member(1.5)]));
+    expect(merged / plain).toBeGreaterThan(1.35);
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
+/**
+ * The ghost of what a clip plane removes of near copies, culled on the GPU: the strips', of every copy, as of a tube of
+ * the strips alone; with bands by instance and by each fragment's distance.
+ */
+async function expectGhostByStrips() {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
+  try {
+    await plugin.init();
+    const graphics = plugin.canvas3d!.graphics;
+    const camera = new Camera();
+    Viewport.set(camera.viewport, 0, 0, Size, Size);
+    camera.setState(camera.getFocus(Center, 4), 0);
+    camera.update();
+    const clip = {
+      variant: 'pixel' as const,
+      objects: [
+        {
+          type: 'plane' as const,
+          invert: false,
+          position: Center,
+          rotation: { axis: Vec3.create(0, 0, 1), angle: 20 },
+          scale: Vec3.create(1, 1, 1),
+          transform: Mat4.identity(),
+        },
+      ],
+    };
+    /** a copy at each place, a member of two and one of one: in levels (the octahedron far off), or strips alone */
+    const members = (fadeBy?: 'instance' | 'fragment') =>
+      [Placed.slice(0, 2), Placed.slice(2)].map((at) => {
+        const tube = createOctahedronTube(100);
+        // the points the strips run over, every fourth (`createTubeData` has none)
+        const data = tube.pointData.ref.value.array;
+        for (let i = 0; i < 6; ++i) {
+          data[(i + 1) * TubeStride + 9] +=
+            ((i % TubeFarStride) << TubeFarShift) + (Math.min(TubeFarStride, 5 - i) << (TubeFarShift + 2));
+        }
+        if (!fadeBy) ValueCell.update(tube.lodLevels, [] as never);
+        else {
+          Tubes.setLevels(tube, [50, 60], 1, 0.2, undefined, 100);
+          ValueCell.update(tube.lodLevels, Object.assign(tube.lodLevels.ref.value, { fadeBy }));
+        }
+        const transforms = new Float32Array(at.length * 16);
+        at.forEach((p, i) => Mat4.toArray(Mat4.fromTranslation(Mat4(), p), transforms, i * 16));
+        const props = { ...PD.getDefaultValues(Tubes.Params), clip };
+        const sphere = Sphere3D.create(Vec3(), MemberRadius);
+        const transform = createTransform(transforms, at.length, sphere, props.cellSize, props.batchSize);
+        tube.setBoundingSphere(sphere);
+        const values = Tubes.Utils.createValuesSimple(tube, props, Color(0xff8800), 1, transform);
+        const { itemLevel } = values as unknown as { itemLevel: ValueCell<number> };
+        ValueCell.update(itemLevel, fadeBy ? Fine : TubeLevels);
+        return createRenderObject('tubes', values, Tubes.Utils.createRenderableState(props), -1);
+      });
+    const renderer = Renderer.create(graphics);
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    const ghostTarget = graphics.createRenderTarget(Size, Size, 'depth-stencil', 'uint8', 'nearest');
+    const ghost = async (objects: GraphicsRenderObject[]) => {
+      const s = Scene.create(graphics);
+      for (const o of objects) s.add(o);
+      s.commit();
+      await graphics.resources.preparePipelines([
+        ...renderer.collect({ name: 'opaque' }, s, graphics.describeTarget(target)),
+        ...renderer.collect({ name: 'clipGhost' }, s, graphics.describeTarget(ghostTarget)),
+      ]);
+      let pixels: number[] = [];
+      for (let i = 0; i < 4; ++i) {
+        renderer.update(camera, s, createFrame());
+        renderer.prepareCull(s, false, true);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(s, camera);
+        graphics.beginRenderPass(ghostTarget);
+        renderer.clearDepth(true);
+        renderer.renderClipGhost(s, camera);
+        graphics.flush();
+        pixels = Array.from(await graphics.readRenderTarget(ghostTarget, 0, 0, Size, Size));
+        await graphics.resources.pending.whenReady();
+      }
+      return pixels;
+    };
+    const strips = await ghost(members());
+    const covered = strips.filter((c, i) => i % 4 === 0 && strips.slice(i, i + 4).some((v, k) => v !== strips[k]));
+    expect(covered.length).toBeGreaterThan(40);
+    for (const fadeBy of ['instance', 'fragment'] as const) {
+      const culled = await ghost([createMergedRenderObject(members(fadeBy), { gpuCulling: true })]);
+      expect(culled, fadeBy).toEqual(strips);
+    }
+    target.destroy();
+    ghostTarget.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  } finally {
+    plugin.dispose();
+  }
+}
+
 describe.skipIf(!WebGPU.module)("a tube's levels of detail", () => {
+  it(
+    "draws the ghost of near copies' clipped parts by their strips, culled on the GPU",
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectGhostByStrips(),
+  );
+
+  it("draws a coarser level's round profiles by its width scale, alone and merged", () => expectWidthScaled(), 60_000);
+
   it("draws a tube's mesh (an export's) as the tube", { tags: ['medium'], timeout: 120_000 }, () => expectMeshAsTube());
 
   it('draws the grid of its distance', () => expectLevelsByDistance(['unmerged']), 60_000);
@@ -469,6 +700,16 @@ describe.skipIf(!WebGPU.module)("a tube's levels of detail", () => {
     'draws the grid of its distance merged, on the CPU cull and on the GPU cull',
     { tags: ['medium'], timeout: 120_000 },
     () => expectLevelsByDistance(['merged', 'gpu']),
+  );
+
+  it("draws a tube's octahedron from its start on, as the mesh of its axes", () => {
+    return expectLevelsByDistance(['unmerged'], true);
+  }, 60_000);
+
+  it(
+    "draws a tube's octahedron merged, on the CPU cull and on the GPU cull",
+    { tags: ['medium'], timeout: 120_000 },
+    () => expectLevelsByDistance(['merged', 'gpu'], true),
   );
 
   it('draws a tube cut into pieces as the tube whole', { tags: ['medium'], timeout: 120_000 }, () =>

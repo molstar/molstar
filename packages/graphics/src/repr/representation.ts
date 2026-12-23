@@ -215,6 +215,12 @@ interface Representation<D, P extends PD.Params = PD.Params, S extends Represent
    * view wants it), in place of `updated` (what draws it synced by hand does not hear that)
    */
   setObjectsChanged?: (changed: (() => void) | undefined) => void;
+  /**
+   * Called by what draws it (`Canvas3D`) as it takes `renderObjects`: what it returns is called once they are drawn in
+   * place of those before, so what an update replaced is kept till then (an update's objects are taken only once all of
+   * its state's update is done)
+   */
+  takeObjects?: () => (() => void) | undefined;
   setState: (state: Partial<S>) => void;
   setTheme: (theme: Theme) => void;
   getLoci: (pickingId: PickingId) => ModelLoci;
@@ -622,6 +628,10 @@ namespace Representation {
       },
       setObjectsChanged: (changed) => {
         for (let i = 0, il = reprList.length; i < il; ++i) reprList[i].setObjectsChanged?.(changed);
+      },
+      takeObjects: () => {
+        const taken = reprList.map((r) => r.takeObjects?.()).filter((t) => t !== undefined);
+        return taken.length > 0 ? () => taken.forEach((t) => t()) : undefined;
       },
       getStructureRootHashes: () => {
         // all of `reprList`, as `mark` marks all of them (also those of visuals left out by the props)

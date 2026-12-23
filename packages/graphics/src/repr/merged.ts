@@ -12,14 +12,10 @@ import {
   createMergedRenderObject,
   hasForeignResources,
 } from '@molstar/graphics/gl/render-object';
-import { type GpuCullingValue, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
+import { getCulledDrawCount, type GpuCullingValue, resolveGpuCulling } from '@molstar/graphics/geo/geometry/base';
 import type { PickingId } from '@molstar/graphics/geo/geometry/picking';
-import {
-  getMergeArena,
-  getMergeLodKey,
-  type MergedWants,
-  type MergeRecord,
-} from '@molstar/graphics/gl/renderable/merged';
+import { getItemLevel, getMergeArena, getMergeLodKey, type MergeRecord } from '@molstar/graphics/gl/renderable/merged';
+import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { type Loci, EmptyLoci } from '@molstar/model/model/loci';
 import type { ValueCell } from '@molstar/core/util/value-cell';
 import type { LodLevelsValue } from '@molstar/graphics/geo/geometry/lod-levels';
@@ -51,7 +47,10 @@ const MergeTypeKeys = new Set([
 
 function isMergeRelevantKey(k: string) {
   return (
-    (k.length > 1 && k[0] === 'd' && k[1] >= 'A' && k[1] <= 'Z') || MergeTypeKeys.has(k) || k === 'uInstanceGranularity'
+    (k.length > 1 && k[0] === 'd' && k[1] >= 'A' && k[1] <= 'Z') ||
+    MergeTypeKeys.has(k) ||
+    k === 'uInstanceGranularity' ||
+    k === 'itemLevel'
   );
 }
 
@@ -120,7 +119,7 @@ function isMergeFingerprintUnchanged(ro: GraphicsRenderObject) {
 
 /**
  * Whether members `records` of `type` merge (two or more, or `merged`: the caller merges them whatever, a units
- * visual's) and are culled on the GPU (`gpuCulling`: where many instances per draw, a segment and level; then merged
+ * visual's) and are culled on the GPU (`gpuCulling`: where many instances per draw, `getCulledDrawCount`; then merged
  * for it, also one alone), and for the sphere raster alone (`rasterOnly`: the renderer culls them on the CPU where the
  * raster does not take them). Spheres merged anyway, with `auto`, are culled for the raster alone at any count where the
  * device has it: the raster takes merged objects culled on the GPU only, and `'on'` and `'only'` take all of them
@@ -138,7 +137,7 @@ export function resolveMergedCulling(
   let instances = 0;
   for (const r of records) instances += r.instanceCount.ref.value;
   const levels = records[0]?.lodLevels as { ref: { value: unknown[] } } | undefined;
-  const draws = records.length * Math.max(1, levels?.ref.value.length ?? 0);
+  const draws = getCulledDrawCount(type, records.length, levels?.ref.value.length ?? 0);
   let rasterSpheres = 0;
   if (type === 'spheres' && graphics?.capabilities.atomicMinMax64) {
     for (const r of records) rasterSpheres += r.instanceCount.ref.value * r.uVertexCount.ref.value;
@@ -155,9 +154,15 @@ export function resolveMergedCulling(
 
 /**
  * One visual and its renderObject, ready to be grouped/merged by `mergeRenderObjectsByType`; `group`: merged with the
- * ones of the same group alone (a level of detail that is an object of its own: its range another)
+ * ones of the same group alone (a level of detail that is an object of its own: its range another); `gpuCulling`: its
+ * group's own in place of the representation's, the same for all of a group
  */
-export type MergeableEntry<V> = { visual: V; renderObject: GraphicsRenderObject; group?: string };
+export type MergeableEntry<V> = {
+  visual: V;
+  renderObject: GraphicsRenderObject;
+  group?: string;
+  gpuCulling?: GpuCullingValue;
+};
 
 /**
  * A currently-merged group of render objects, keyed by their shared geometry type (and vertex arena): the visuals and their objects' ids,
@@ -207,6 +212,9 @@ export function mergeRenderObjectsByType<V>(
     // a group a set of ranges, not one of them all unmerged (targets of two qualities: two finest grids)
     const lodLevels = (e.renderObject.values as { lodLevels?: ValueCell<LodLevelsValue | undefined> }).lodLevels;
     if (lodLevels?.ref.value?.ranges) typeKey += `|${getMergeLodKey(lodLevels)}`;
+    // items with levels by patterns merge by their finest grid (`getMergeKey`): members of two qualities two groups
+    const itemLevel = getItemLevel(e.renderObject.values);
+    if (itemLevel !== undefined) typeKey += `|il:${itemLevel}`;
     const groupKey = e.group === undefined ? typeKey : `${typeKey}|${e.group}`;
     const group = byType.get(groupKey);
     if (group) group.push(e);
@@ -218,7 +226,7 @@ export function mergeRenderObjectsByType<V>(
     const { merge, gpu, rasterOnly } = resolveMergedCulling(
       type,
       group.map((e) => e.renderObject.values as unknown as MergeRecord),
-      gpuCulling,
+      group[0].gpuCulling ?? gpuCulling,
       gpuSupported,
       graphics,
       leveled,

@@ -10,7 +10,7 @@ import { common_frag_params } from './chunks/common-frag-params.glsl.js';
 import { color_frag_params } from './chunks/color-frag-params.glsl.js';
 import { light_frag_params } from './chunks/light-frag-params.glsl.js';
 import { common_clip } from './chunks/common-clip.glsl.js';
-import { fade_lod } from './chunks/fade-lod.glsl.js';
+import { fade_level, fade_lod_instance, lod_instance_varying } from './chunks/fade-lod.glsl.js';
 import { clip_pixel } from './chunks/clip-pixel.glsl.js';
 import { assign_material_color } from './chunks/assign-material-color.glsl.js';
 import { check_transparency } from './chunks/check-transparency.glsl.js';
@@ -41,6 +41,13 @@ ${common_clip}
     flat in vec4 vSphere;
 #endif
 varying vec3 vPoint;
+// a band's side dithered (\`lodFade\`, \`fade_level\`)
+#if __VERSION__ == 100
+    varying float vLevelFade;
+#else
+    flat in float vLevelFade;
+#endif
+${lod_instance_varying('in')}
 
 #if !defined(dClipPrimitive) && defined(dClipVariant_pixel) && defined(dClipObjects)
     #define dClipSphere
@@ -194,7 +201,8 @@ void main(void){
         vec3 vViewPosition = cameraPos;
     #endif
 
-    ${fade_lod}
+    ${fade_lod_instance}
+    ${fade_level}
     #if defined(dClipSphere)
         if (!isCap && vClipSome > 0.5) {
             ${clip_pixel}

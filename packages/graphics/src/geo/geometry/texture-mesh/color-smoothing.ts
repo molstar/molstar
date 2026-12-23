@@ -5,6 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { getInstanceMatrices } from '../transform-data.js';
 import { setColorType } from '../color-data.js';
 import { setEmissiveType } from '../emissive-data.js';
 import { setOverpaintType } from '../overpaint-data.js';
@@ -841,7 +842,7 @@ export function applyTextureMeshColorSmoothing(
       vertexCount: values.uVertexCount.ref.value,
       instanceCount: values.uInstanceCount.ref.value,
       groupCount: values.uGroupCount.ref.value,
-      transformBuffer: values.aTransform.ref.value,
+      transformBuffer: getInstanceMatrices(values),
       instanceBuffer: values.aInstance.ref.value,
       positionTexture: values.tPosition.ref.value,
       groupTexture: values.tGroup.ref.value,
@@ -921,7 +922,7 @@ function applyLayerSmoothing(
       vertexCount: values.uVertexCount.ref.value,
       instanceCount: values.uInstanceCount.ref.value,
       groupCount: values.uGroupCount.ref.value,
-      transformBuffer: values.aTransform.ref.value,
+      transformBuffer: getInstanceMatrices(values),
       instanceBuffer: values.aInstance.ref.value,
       positionTexture: values.tPosition.ref.value,
       groupTexture: values.tGroup.ref.value,

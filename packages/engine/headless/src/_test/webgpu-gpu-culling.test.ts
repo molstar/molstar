@@ -23,10 +23,11 @@ import {
   type TransformData,
 } from '@molstar/graphics/geo/geometry/transform-data';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
+import { AutoItemClass } from '@molstar/graphics/gl/compute/cell-cull';
 import { DenoiseKernels, isComputeDenoiseSupported } from '@molstar/graphics/gl/compute/denoise';
 import { SphereRasterKernels } from '@molstar/graphics/gl/compute/sphere-raster';
 import { Renderer } from '@molstar/graphics/gl/renderer';
-import { createFrame } from '@molstar/graphics/gl/renderable';
+import { createFrame, type LodLevelsValue } from '@molstar/graphics/gl/renderable';
 import type { MultiDrawBaseData } from '@molstar/graphics/gl/render-item';
 import {
   createMergedRenderObject,
@@ -41,6 +42,7 @@ import {
   MergedCullKernels,
 } from '@molstar/graphics/gl/renderable/merged-culler';
 import { createMergedValues } from '@molstar/graphics/gl/renderable/merged';
+import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { moveInstanceGrid } from '@molstar/core/math/geometry/instance-grid';
 import { Scene } from '@molstar/graphics/gl/scene';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
@@ -91,16 +93,25 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
       true,
     );
     const n = members.length * Copies * Copies;
+    const own = Array.from({ length: n }, (_, i) => i);
     const region = async () => {
       const buffer = culler.values.sCulledIndices.ref.value;
+      // past the buffer's end the instances in their own order, without memory
+      if (culler.identityBase * 4 === buffer.byteLength) return own;
+      // an order in a buffer of its own
+      expect([culler.identityBase, buffer.byteLength]).toEqual([0, n * 4]);
       return Array.from(new Uint32Array(await buffer.readAsync(culler.identityBase * 4, n * 4)));
     };
-    const own = Array.from({ length: n }, (_, i) => i);
     expect(await region()).toEqual(own);
     // each member's instances reversed (a grid's order of instances written in another)
     const order = Uint32Array.from(own, (i) => (i < n / 2 ? n / 2 - 1 - i : n - 1 - (i - n / 2)));
     culler.setIdentityOrder(order);
+    culler.bindRegions!(false);
     expect(await region()).toEqual(Array.from(order));
+    const bound = culler.values.sCulledIndices.ref.value;
+    culler.bindRegions!(true);
+    expect(culler.values.sCulledIndices.ref.value).not.toBe(bound);
+    culler.bindRegions!(false);
     // laid out again (the members' grids changed: the cells and regions anew): the order kept
     const layouts = MergedCullerCounts.layouts;
     ValueCell.update(members[1].values.instanceGrid, { ...members[1].values.instanceGrid.ref.value });
@@ -109,6 +120,7 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     expect(await region()).toEqual(Array.from(order));
     culler.setIdentityOrder(undefined);
     expect(await region()).toEqual(own);
+    expect(culler.identityBase * 4).toBe(culler.values.sCulledIndices.ref.value.byteLength);
     culler.destroy();
     expect(graphics.takeErrors?.() ?? []).toEqual([]);
   }, 60_000);
@@ -773,6 +785,43 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     }
   });
 
+  it('prepares the programs of items drawn by class by a precompile list, recorded where they are', {
+    tags: ['medium'],
+    timeout: 60_000,
+  }, async () => {
+    const { members } = AutoItemClass;
+    AutoItemClass.members = 1;
+    const a = await createPlugin();
+    const b = await createPlugin();
+    try {
+      const add = async (plugin: HeadlessPluginContext) => {
+        const structure = await copiesStructure(plugin);
+        await plugin.builders.structure.representation.addRepresentation(structure, {
+          type: 'spacefill',
+          typeParams: { gpuCulling: true },
+        });
+        plugin.canvas3d!.commit(true);
+      };
+      await add(a);
+      const list = a.canvas3d!.getPrecompileList();
+      expect(list.objects.map((s) => !!s.itemClasses)).toEqual([true]);
+      // not the builds' own preparing (`prepareObjects`): the list's alone
+      b.canvas3d!.prepareObjects = () => {};
+      const { pending } = b.canvas3d!.graphics.resources;
+      await b.canvas3d!.prepare({ interaction: true });
+      await b.canvas3d!.precompile(list);
+      const before = pending.trackedCount;
+      await add(b);
+      await b.canvas3d!.prepare({ interaction: true });
+      await pending.whenReady();
+      expect(pending.trackedSince(before).filter((label) => label.startsWith('pipeline '))).toEqual([]);
+    } finally {
+      AutoItemClass.members = members;
+      a.dispose();
+      b.dispose();
+    }
+  });
+
   it('prepares the culling kernels by a precompile list naming a GPU-culled object, in a context without one', {
     tags: ['medium'],
     timeout: 60_000,
@@ -1379,6 +1428,137 @@ describe.skipIf(!WebGPU.module)('GPU culling of merged render objects', () => {
     }
   }, 60_000);
 
+  it('tells the levels its members want by the nearest instances it drew, read back, as the search of them on the CPU', async () => {
+    const plugin = await sharedPlugin();
+    const graphics = plugin.canvas3d!.graphics;
+    // members one behind the other, every other off to a side: in view whole, in part and not at all
+    const members = Array.from({ length: 12 }, (_, i) =>
+      createMember(Vec3.create((i % 4) * 45 - 70, (i % 3) * 40 - 55, i * -30), 0xff0000 + i * 20),
+    );
+    const levels = Object.assign(
+      [0, 60, 120, 200, 300].map((min, j, all): LodLevelsValue[0] => [min, all[j + 1] ?? 1e9, 0, 1, 1]),
+      { ranges: true },
+    ) as LodLevelsValue;
+    const renderer = Renderer.create(graphics, { sphereRaster: 'off' });
+    const target = graphics.createRenderTarget(Size, Size, 'depth-stencil');
+    const tell = async (drawn: boolean) => {
+      const told: Map<number, [level: number, distance: number]>[] = [];
+      let last = new Map<number, [number, number]>();
+      let count = 0;
+      const wants: MergedWants = {
+        finest: new Uint8Array(members.length),
+        count: members.length,
+        version: 0,
+        made: false,
+        levels,
+        byInstance: true,
+        drawn,
+        want(ids, wanted, distances) {
+          count += 1;
+          last = new Map(ids.map((id, k) => [id, [wanted[k], distances[k]]]));
+        },
+      };
+      const scene = Scene.create(graphics);
+      scene.add(createMergedRenderObject(members, { gpuCulling: true, wants }));
+      scene.commit();
+      await graphics.resources.preparePipelines(
+        renderer.collect({ name: 'opaque' }, scene, graphics.describeTarget(target)),
+      );
+      const draw = async (camera: Camera) => {
+        const frame = createFrame();
+        renderer.update(camera, scene, frame);
+        renderer.prepareCull(scene);
+        graphics.beginRenderPass(target);
+        renderer.setViewport(0, 0, Size, Size);
+        renderer.clear(true);
+        renderer.renderOpaque(scene, camera);
+        graphics.flush();
+        await graphics.resources.pending.whenReady();
+      };
+      /** from the front, `offset` to the side and `distance` from the first members, the whole depth in view */
+      const cameraAt = (offset: number, distance: number) => {
+        const camera = new Camera();
+        Viewport.set(camera.viewport, 0, 0, Size, Size);
+        camera.setState(
+          {
+            target: Vec3.create(offset, 0, -165),
+            position: Vec3.create(offset, 0, distance),
+            up: Vec3.create(0, 1, 0),
+            radius: 600,
+            radiusMax: 600,
+            clipFar: false,
+          },
+          0,
+        );
+        camera.update();
+        return camera;
+      };
+      for (const camera of [cameraAt(0, 200), cameraAt(40, 60), cameraAt(-30, -90)]) {
+        await draw(camera);
+        await scene.renderables[0].whenViewMade!();
+        // the search's: told at most once in `byInstanceMs`
+        wants.version += 1;
+        await draw(camera);
+        // told, or read back and told: nothing to make either way
+        expect((await scene.renderables[0].whenViewMade!()) ?? false).toBe(false);
+        told.push(last);
+      }
+      const camera = cameraAt(0, 150);
+      await draw(camera);
+      await scene.renderables[0].whenViewMade!();
+      const moved = count;
+      // a still view tells none again
+      for (let i = 0; i < 3; ++i) await draw(camera);
+      expect(count).toBe(moved);
+      // a view primed, a frame of another drawn while it is waited for: the primed one told, not the frame's alone
+      if (drawn) {
+        const primed = cameraAt(40, 60);
+        const history: string[] = [];
+        const { want } = wants;
+        wants.want = (ids, wanted, distances) => {
+          history.push(ids.map((id, k) => `${id}:${wanted[k]}`).join());
+          want(ids, wanted, distances);
+        };
+        // one alone, then with the read of the frame before it in flight
+        renderer.primeView(primed, scene);
+        await scene.renderables[0].whenViewMade!();
+        const alone = history[history.length - 1];
+        await draw(cameraAt(-30, -90));
+        await scene.renderables[0].whenViewMade!();
+        expect(history[history.length - 1]).not.toBe(alone);
+        await draw(camera);
+        wants.version += 1;
+        history.length = 0;
+        renderer.primeView(primed, scene);
+        const made = scene.renderables[0].whenViewMade!();
+        await draw(cameraAt(-30, -90));
+        await made;
+        expect(history).toContain(alone);
+      }
+      scene.clear();
+      return told;
+    };
+    const read = await tell(true);
+    const searched = await tell(false);
+    const seen = new Set<number>();
+    for (let v = 0; v < searched.length; ++v) {
+      const levelsOf = (m: Map<number, [number, number]>) => [...m].map(([id, [level]]) => `${id}:${level}`).sort();
+      expect(levelsOf(read[v])).toEqual(levelsOf(searched[v]));
+      for (const [id, [level, distance]] of searched[v]) {
+        seen.add(level);
+        // the search stops at the first instance of the finest level
+        if (level > 0) expect(read[v].get(id)![1]).toBeCloseTo(distance, 1);
+        else expect(read[v].get(id)![1]).toBeLessThanOrEqual(distance + 0.1);
+      }
+    }
+    // members of several levels, some views without some members
+    expect(seen.size).toBeGreaterThan(2);
+    expect(Math.min(...searched.map((m) => m.size))).toBeLessThan(members.length);
+    renderer.dispose();
+    target.destroy();
+    expect(graphics.takeErrors?.() ?? []).toEqual([]);
+  }, 60_000);
+
   it('updates pending members whose poses changed alone without a layout: the cells and the poses again', async () => {
     const plugin = await sharedPlugin();
     const graphics = plugin.canvas3d!.graphics;
@@ -1744,16 +1924,17 @@ function createPosedMembers(pendingGrid = false, shift?: Vec3) {
   };
 }
 
-async function createPlugin() {
-  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own: true });
+async function createPlugin(own = true) {
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own });
   await plugin.init();
   return plugin;
 }
 
-// one context for the tests that draw with its graphics alone (their own scenes, renderers and targets)
+// one context for the tests that draw with its graphics alone (their own scenes, renderers and targets): the worker's,
+// what earlier files compiled ready (the file's other plugins on contexts of their own while it lives)
 let shared: Promise<HeadlessPluginContext> | undefined;
 function sharedPlugin() {
-  shared ??= createPlugin();
+  shared ??= createPlugin(false);
   return shared;
 }
 afterAll(async () => {

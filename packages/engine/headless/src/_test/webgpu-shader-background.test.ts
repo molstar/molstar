@@ -11,7 +11,6 @@ import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { effectProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import {
@@ -24,6 +23,7 @@ import {
   type ShaderBackgroundValues,
 } from '@molstar/shader-backgrounds-extension';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a block of 3 × 3 × 3 carbons in the middle of the view */
@@ -82,12 +82,7 @@ async function setup(
   multiSample: 'off' | 'temporal' | 'on' = 'off',
   effect: ScreenEffect<ShaderBackgroundProps> = ShaderBackgroundEffect,
 ) {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
     vi.stubGlobal(

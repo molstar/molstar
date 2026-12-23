@@ -20,6 +20,19 @@ const Pdb = `${Array.from({ length: 16 }, (_, i) => {
   return `ATOM  ${serial}  CA  ALA A${residue}    ${f(x)}${f(y)}${f(z)}  1.00  0.00           C`;
 }).join('\n')}\nEND\n`;
 
+/** The pipelines `graphics` compiles from here on held back until the returned function is called */
+function holdPipelines(graphics: unknown) {
+  const { device } = graphics as { device: GPUDevice };
+  const create = device.createRenderPipelineAsync;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  device.createRenderPipelineAsync = (descriptor) => held.then(() => create.call(device, descriptor));
+  return () => {
+    device.createRenderPipelineAsync = create;
+    release();
+  };
+}
+
 // an update of a representation whose new defines need programs not compiled yet (here another color type) holds the
 // frames until they are ready, as a props change does: the last frame stays shown, instead of frames without the
 // representation (its draws skipped while the pipelines compile)
@@ -52,7 +65,9 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
       frame();
       await pending.whenReady();
 
-      // another color type: programs (and pipelines) the representation has not drawn with yet
+      // another color type: programs (and pipelines) the representation has not drawn with yet; held back, a fast
+      // compile is done before the frame, which is then drawn
+      const compile = holdPipelines(canvas.graphics);
       await plugin
         .build()
         .to(repr)
@@ -65,6 +80,7 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
       expect(pending.trackedCount).toBeGreaterThan(0);
       expect(stats.skippedDraws).toBe(skipped);
       expect(drawn).toBe(drawnBefore);
+      compile();
       await pending.whenReady();
       frame();
       expect(stats.skippedDraws).toBe(skipped);
@@ -101,6 +117,7 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
       frame();
       await pending.whenReady();
 
+      const compile = holdPipelines(canvas.graphics);
       await plugin
         .build()
         .to(repr)
@@ -112,6 +129,7 @@ describe.skipIf(!WebGPU.module)('frames after a representation update on WebGPU'
       const drawnBefore = drawn;
       frame();
       expect(drawn).toBe(drawnBefore);
+      compile();
       await prepared;
       await Promise.resolve();
       // drawn once its own work settled, not after the hold's limit (a second)

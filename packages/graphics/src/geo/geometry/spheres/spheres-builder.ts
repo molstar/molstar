@@ -13,8 +13,8 @@ const caAdd4 = ChunkedArray.add4;
 
 export interface SpheresBuilder {
   add(x: number, y: number, z: number, group: number): void;
-  /** `base`: the spheres every `base`-th of a whole's (`Spheres.fromPositionGroup`) */
-  getSpheres(base?: number): Spheres;
+  /** `base`: the spheres every `base`-th of a whole's; `dimension`: their layout's (`Spheres.fromPositionGroup`) */
+  getSpheres(base?: number, dimension?: number): Spheres;
 }
 
 export namespace SpheresBuilder {
@@ -32,9 +32,9 @@ export namespace SpheresBuilder {
         // the group as its bits (`rgb32f-i32`: exact past 2^24)
         caAdd4(positionGroup, x, y, z, int32ToFloatBits(group));
       },
-      getSpheres: (base?: number) => {
+      getSpheres: (base?: number, dimension?: number) => {
         const array = ChunkedArray.compactTrimmed(positionGroup) as Float32Array;
-        return Spheres.fromPositionGroup(array, positionGroup.elementCount, spheres, base);
+        return Spheres.fromPositionGroup(array, positionGroup.elementCount, spheres, base, dimension);
       },
     };
   }

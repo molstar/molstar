@@ -306,6 +306,11 @@ export function UnitsRepresentation<P extends StructureParams>(
     } finally {
       building.delete(mv);
     }
+    // the representation destroyed meanwhile: a new one not published (`destroy` reached the ones it held)
+    if (destroyed) {
+      if (created) mv.destroy();
+      return false;
+    }
     if (!mv.mergeable) {
       // the per-group visuals kept (updated, not made again): the merged one ends at a part found not to merge
       mv.destroy();

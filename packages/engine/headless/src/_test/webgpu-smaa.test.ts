@@ -14,8 +14,8 @@ import type { Canvas3D, PartialCanvas3DProps } from '@molstar/graphics/canvas3d/
 import { CasParams, SmaaParams } from '@molstar/graphics/canvas3d/passes/params';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { BufferUsage, MapMode, TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a grid of atoms */
@@ -47,12 +47,7 @@ describe.skipIf(!WebGPU.module)('SMAA on WebGPU in Node', () => {
     tags: ['medium'],
     timeout: 120_000,
   }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: Size, height: Size },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     let texture: GPUTexture | undefined;
     try {
       await plugin.init();

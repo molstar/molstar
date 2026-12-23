@@ -12,8 +12,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StereoCamera } from '@molstar/graphics/canvas3d/camera/stereo';
 import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import { MarkingPass } from '@molstar/graphics/canvas3d/passes/marking';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a block of 3 × 3 × 3 carbons: an object to highlight */
@@ -27,12 +27,7 @@ const Pdb = `${Array.from({ length: 27 }, (_, i) => {
 
 describe.skipIf(!WebGPU.module)('marking of a stereo view under multi-sampling on WebGPU', () => {
   it("is presented per eye after the chain's output effects, not inside the samples", { timeout: 60_000 }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: 64, height: 32 },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 64, height: 32 });
     // what ran, in order: the output effect (per eye) and marking's presents (by their camera)
     const log: string[] = [];
     const Last: ScreenEffect = {

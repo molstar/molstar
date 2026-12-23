@@ -4,6 +4,9 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import type { LodFadeBy } from '@molstar/graphics/gl/lod-pixels';
+import type { VertexArena } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import type { PackedAtoms, PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import { type Box3D, Sphere3D } from '@molstar/core/math/geometry';
 import type { PositionData } from '@molstar/core/math/geometry/common';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
@@ -25,8 +28,14 @@ import {
 } from '../../../structure/visual/util/gaussian.js';
 import type { VisualContext } from '../../../visual.js';
 import { getStructureTargetSizeTheme } from './structure.js';
-import { getStructureSurfaceMaxGrid, setTargetSurfaceLevels } from './surface-levels.js';
-import { applySurfaceLevel, SurfaceLevelError } from '../../../structure/visual/util/surface-levels.js';
+import {
+  getAtomSurface,
+  getAtomSurfaceFit,
+  getStructureSurfaceMaxGrid,
+  setTargetSurfaceLevels,
+} from './surface-levels.js';
+import { getStructureSurfacePoints } from './surface-points.js';
+import { applySurfaceLevel } from '../../../structure/visual/util/surface-levels.js';
 
 /** The subset of representation props needed to build a Gaussian surface target geometry. */
 export interface GaussianSurfaceTargetProps {
@@ -35,63 +44,31 @@ export interface GaussianSurfaceTargetProps {
   smoothness: number;
   /** the pixels a coarser level of the surface is off it at most where drawn; 0: no levels */
   lodTolerance: number;
+  /** the band before a coarser level's start (its share) and where its share is taken (`LodLevelsValue.fadeBy`) */
+  lodFade?: number;
+  lodFadeBy?: LodFadeBy;
   /** extracted on the GPU where it can be (`gaussianSurfaceTargetUseGpu`): a level a surface of its own */
   tryUseGpu?: boolean;
   /** the MiB of the finer levels of the surfaces extracted on the GPU kept (0: all) */
   lodMemory?: number;
   /** a level's of a surface extracted on the GPU: the Å a pixel covers it is drawn from and to */
-  lodRange?: readonly [min: number, max: number];
+  lodRange?: readonly [min: number, max: number, level?: number];
+  /** a coarser level's of a surface extracted on the GPU: the finest level's grid (Å), its offset's (`getSurfaceLevelPropsOffset`) */
+  lodFinest?: number;
+  /** a coarser level's: what its atoms' radii are offset by besides (Å), so that its grid holds them (`getAtomSurfaceFit`) */
+  lodRadiusOffset?: number;
+  /** the vertex arena a level's surface is first made in: its target's others' (`resident-levels.ts`) */
+  lodArena?: () => VertexArena | undefined;
+  /** where a level's target's packed atoms are kept on the GPU (`resident-levels.ts`) */
+  lodAtoms?: PackedAtomStore;
+  /** the first of the grids its list has a level of (`getSurfaceTargetGpuFirst`) */
+  lodFirst?: number;
   quality?: string;
 }
 
-/** What the levels of a target's surface extracted on the GPU read of its props: a Gaussian's, a molecular one's */
-export interface SurfaceTargetGpuLevelProps {
-  resolution: number;
-  lodTolerance: number;
-  tryUseGpu?: boolean;
-  quality?: string;
-}
-
-/**
- * The grids (Å) of the levels of a target's surface extracted on the GPU, the finest first, the same for every target
- * (a level's merge): the coarsest of every target, a finer one of the targets a view draws a copy of within its
- * distances, made as it does (`ParticleTargetRepresentation`). So the finest is what the targets near a view afford,
- * whatever the model's size
- */
-export const GaussianSurfaceTargetGpuLevelGrids: readonly number[] = [1, 2, 4, 8];
-/**
- * The finest grid (Å) with the quality by a target's size (`auto`): a level finer is four times the triangles of the
- * copies at a view (a surface in the vertex arena shares no vertices), for a difference seen only with a copy filling
- * the view
- */
-export const GaussianSurfaceTargetGpuAutoGrid = 2;
-
-/**
- * The props of the levels of a target's surface extracted on the GPU (`GaussianSurfaceTargetGpuLevelGrids`), each
- * with its grid and the range it is drawn over (as `getSurfaceLevels`); none without a tolerance
- */
-export function getGaussianSurfaceTargetGpuLevels<P extends SurfaceTargetGpuLevelProps>(props: P): P[] | undefined {
-  if (!(props.lodTolerance > 0) || !props.tryUseGpu) return;
-  const grids = GaussianSurfaceTargetGpuLevelGrids;
-  const boundary = (j: number) => (SurfaceLevelError * grids[j]) / props.lodTolerance;
-  return grids.map((resolution, j) => ({
-    ...props,
-    resolution,
-    lodRange: [j === 0 ? 0 : boundary(j), j === grids.length - 1 ? Infinity : boundary(j + 1)] as const,
-  }));
-}
-
-/**
- * The finest level a target's surface is made at: the first of its quality's grid or coarser; with the quality by
- * the target's size (`auto`) of `GaussianSurfaceTargetGpuAutoGrid`, whatever the target's size (made for the targets
- * a view is near alone)
- */
-export function getGaussianSurfaceTargetGpuFinest(props: SurfaceTargetGpuLevelProps) {
-  const grids = GaussianSurfaceTargetGpuLevelGrids;
-  const grid = props.quality === 'auto' ? GaussianSurfaceTargetGpuAutoGrid : props.resolution;
-  let finest = 0;
-  while (finest < grids.length - 1 && grids[finest] < grid * 0.999) finest++;
-  return finest;
+/** What the atoms' radii of the surface of `props` are offset by (Å): the props' own, and its level's */
+export function getGaussianSurfaceTargetOffset(props: GaussianSurfaceTargetProps) {
+  return props.radiusOffset + (props.lodRadiusOffset ?? 0);
 }
 
 /**
@@ -112,14 +89,20 @@ export async function createGaussianSurfaceTargetGeometry(
   existing?: Mesh,
 ): Promise<Mesh> {
   const { surface, resolution } = await createGaussianSurfaceTargetLevel(ctx, target, theme, props, existing);
+  const points = getStructureSurfacePoints(target);
+  const fit = getAtomSurfaceFit(points, getStructureSurfaceMaxGrid(target), getAtomSurface('gaussian', theme, props));
   return setTargetSurfaceLevels(
     surface,
     resolution,
     props.lodTolerance,
     GaussianSurfaceTargetLevelGrids,
-    async (grid) =>
-      (await createGaussianSurfaceTargetLevel(ctx, target, theme, { ...props, resolution: grid })).surface,
-    getStructureSurfaceMaxGrid(target),
+    async (grid) => {
+      const level = { ...props, resolution: grid, lodRadiusOffset: fit.getOffset(grid) };
+      return (await createGaussianSurfaceTargetLevel(ctx, target, theme, level)).surface;
+    },
+    fit.maxGrid,
+    props,
+    points,
   );
 }
 
@@ -131,7 +114,8 @@ async function createGaussianSurfaceTargetLevel(
   props: GaussianSurfaceTargetProps,
   existing?: Mesh,
 ) {
-  const { radiusOffset, smoothness } = props;
+  const { smoothness } = props;
+  const radiusOffset = getGaussianSurfaceTargetOffset(props);
   // every element of the target, as it is (`ElementProps` of the sphere targets)
   const density = await computeStructureGaussianDensity(target, getStructureTargetSizeTheme(theme), {
     ...DefaultGaussianDensityProps,
@@ -150,7 +134,8 @@ export async function createGaussianDensitySurface(
   props: GaussianSurfaceTargetProps,
   existing?: Mesh,
 ) {
-  const { radiusOffset, smoothness } = props;
+  const { smoothness } = props;
+  const radiusOffset = getGaussianSurfaceTargetOffset(props);
   const { transform, field, idField, radiusFactor, resolution, maxRadius } = density;
 
   const isoLevel = Math.exp(-smoothness) / radiusFactor;
@@ -182,27 +167,35 @@ export function gaussianSurfaceTargetUseGpu(props: GaussianSurfaceTargetProps, g
  */
 export function createGaussianSurfaceTargetTextureMesh(
   ctx: VisualContext,
-  position: PositionData,
+  getPosition: () => PositionData,
   box: Box3D,
   sphere: Sphere3D,
   radius: (index: number) => number,
   count: number,
   props: GaussianSurfaceTargetProps,
   existing?: TextureMesh,
+  packed?: { readonly atoms: PackedAtoms; readonly maxRadius: number },
 ): Promise<TextureMesh> {
-  const { resolution, radiusOffset, smoothness } = props;
+  const { resolution, smoothness } = props;
+  const radiusOffset = getGaussianSurfaceTargetOffset(props);
+  // its bounds out by its atoms' spheres and their offset, as a structure's (`sphere` of their centers)
+  let maxRadius = packed ? packed.maxRadius - radiusOffset : 0;
+  if (!packed) for (let i = 0; i < count; ++i) maxRadius = Math.max(maxRadius, radius(i));
+  const reach = maxRadius + radiusOffset * (1 + Math.exp(-smoothness));
   const surface = createPositionGaussianSurfaceTextureMesh(
     ctx.graphics,
-    position,
+    getPosition,
     box,
-    sphere,
+    Sphere3D.expand(Sphere3D(), sphere, Math.max(0, reach)),
     radius,
     count,
-    { ...DefaultGaussianDensityProps, resolution, radiusOffset, smoothness },
+    { ...DefaultGaussianDensityProps, resolution, radiusOffset, smoothness, lodFinest: props.lodFinest },
     existing,
+    props.lodArena,
+    packed && { ...packed, store: props.lodAtoms },
   );
   if (!surface) throw new Error('expected compute kernels to extract a Gaussian surface target');
-  return surface.then((mesh) => applySurfaceLevel(mesh, props));
+  return surface.then((mesh) => applySurfaceLevel(mesh, props, 'gaussian'));
 }
 
 /** As `createGaussianSurfaceTargetTextureMesh`, of a structure's elements */
@@ -221,7 +214,7 @@ export function createStructureGaussianSurfaceTargetTextureMesh(
   const { box, sphere } = boundary;
   return createGaussianSurfaceTargetTextureMesh(
     ctx,
-    position,
+    () => position,
     box,
     sphere,
     radius,
@@ -241,8 +234,13 @@ export function gaussianSurfaceTargetGeometryPropsChanged(
     newProps.radiusOffset !== oldProps.radiusOffset ||
     newProps.smoothness !== oldProps.smoothness ||
     newProps.lodTolerance !== oldProps.lodTolerance ||
+    newProps.lodFade !== oldProps.lodFade ||
+    newProps.lodFadeBy !== oldProps.lodFadeBy ||
+    (newProps as { lodFarPixels?: number }).lodFarPixels !== (oldProps as { lodFarPixels?: number }).lodFarPixels ||
     newProps.lodRange?.[0] !== oldProps.lodRange?.[0] ||
     newProps.lodRange?.[1] !== oldProps.lodRange?.[1] ||
+    newProps.lodFinest !== oldProps.lodFinest ||
+    newProps.lodRadiusOffset !== oldProps.lodRadiusOffset ||
     !!newProps.tryUseGpu !== !!oldProps.tryUseGpu
   );
 }

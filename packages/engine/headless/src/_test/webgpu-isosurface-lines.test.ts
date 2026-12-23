@@ -51,6 +51,8 @@ import {
 import { DxProvider } from '@molstar/engine/state/formats/volume/dx';
 import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
 import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { type AddMeshInput, MeshExporter } from '@molstar/geo-export-extension/mesh-exporter';
+import type { RenderObjectExportData } from '@molstar/geo-export-extension/render-object-exporter';
 import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
@@ -166,6 +168,39 @@ async function loadBall(plugin: HeadlessPluginContext) {
   ].join('\n');
   const data = await plugin.builders.data.rawData({ data: dx, label: 'ball.dx' });
   return (await DxProvider.parse(plugin, data)).volume;
+}
+
+/** What a mesh exporter is given: per drawn vertex (of the triangles or the lines' ends) its position and group */
+class CapturingExporter extends MeshExporter<RenderObjectExportData> {
+  readonly fileExtension = 'test';
+  readonly positions: number[][] = [];
+  readonly groups: number[] = [];
+  modes: string[] = [];
+
+  protected async addMeshWithColors(input: AddMeshInput) {
+    const { mesh, isGeoTexture, mode } = input;
+    if (!mesh) return;
+    this.modes.push(mode);
+    const stride = isGeoTexture ? 4 : 3;
+    const count = mesh.indices ? mesh.drawCount : mesh.vertexCount;
+    for (let i = 0; i < count; ++i) {
+      const v = mesh.indices ? mesh.indices[i] : i;
+      this.positions.push(Array.from(mesh.vertices.subarray(v * stride, v * stride + 3)));
+      this.groups.push(
+        isGeoTexture
+          ? CapturingExporter.getGroup(mesh.groups as Uint8Array, v)
+          : CapturingExporter.getVertexGroup(input.values, v),
+      );
+    }
+  }
+
+  async getData() {
+    return {};
+  }
+
+  async getBlob(): Promise<Blob> {
+    throw new Error('not exported');
+  }
 }
 
 async function withCompute(fn: (graphics: GraphicsContext & { compute: ComputeContext }) => Promise<void>) {
@@ -563,6 +598,73 @@ describe.skipIf(!WebGPU.module)('isosurface lines on WebGPU', () => {
       expect(cpu.count).toBeGreaterThan(0);
       // the same values and cells: the same lines
       expect(gpu.count).toBe(cpu.count);
+      expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it("exports a volume isosurface and its wireframe from the arena as the CPU's (geo-export)", {
+    tags: ['medium'],
+  }, async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 }, { own: true });
+    try {
+      await plugin.init();
+      const canvas = plugin.canvas3d!;
+      const volume = await loadBall(plugin);
+      /** by geometry type what the exporter is given, and whether drawn from the arena */
+      const exported = async (tryUseGpu: boolean) => {
+        const repr = await plugin
+          .build()
+          .to(volume)
+          .apply(
+            VolumeRepresentation3D,
+            createVolumeRepresentationParams(plugin, volume.data, {
+              type: IsosurfaceRepresentationProvider,
+              typeParams: { isoValue: Volume.IsoValue.absolute(0), visuals: ['solid', 'wireframe'], tryUseGpu },
+            }),
+          )
+          .commit();
+        canvas.commit(true);
+        await canvas.graphics.resources.pending.whenReady();
+        const out: { [type: string]: { exporter: CapturingExporter; arena: boolean } } = {};
+        for (const o of canvas.getRenderObjects()) {
+          const exporter = new CapturingExporter();
+          await exporter.add(o, canvas.graphics, RuntimeContext.Synchronous);
+          const values = o.values as typeof o.values & { dIsoArena?: { ref: { value: boolean } } };
+          out[o.type] = { exporter, arena: !!values.dIsoArena?.ref.value };
+        }
+        await plugin.build().delete(repr).commit();
+        return out;
+      };
+      const gpu = await exported(true);
+      const cpu = await exported(false);
+      expect(Object.keys(gpu).sort()).toEqual(['lines', 'texture-mesh']);
+      expect(Object.keys(cpu).sort()).toEqual(['lines', 'mesh']);
+      expect(gpu.lines.arena && gpu['texture-mesh'].arena).toBe(true);
+
+      /** sorted per axis: as far apart as the furthest pair */
+      const furthest = (a: number[][], b: number[][]) => {
+        let d = 0;
+        for (let k = 0; k < 3; ++k) {
+          const x = a.map((p) => p[k]).sort((u, v) => u - v);
+          const y = b.map((p) => p[k]).sort((u, v) => u - v);
+          for (let i = 0; i < x.length; ++i) d = Math.max(d, Math.abs(x[i] - y[i]));
+        }
+        return d;
+      };
+      const sortedGroups = (e: CapturingExporter) => [...e.groups].sort((u, v) => u - v);
+      for (const [g, c] of [
+        [gpu['texture-mesh'].exporter, cpu.mesh.exporter],
+        [gpu.lines.exporter, cpu.lines.exporter],
+      ]) {
+        expect(g.modes).toEqual(c.modes);
+        expect(c.positions.length).toBeGreaterThan(0);
+        // the drawn lines and triangles, not the upper bound
+        expect(g.positions.length).toBe(c.positions.length);
+        expect(furthest(g.positions, c.positions)).toBeLessThan(1e-3);
+        expect(sortedGroups(g)).toEqual(sortedGroups(c));
+      }
       expect(canvas.graphics.takeErrors?.() ?? []).toEqual([]);
     } finally {
       plugin.dispose();

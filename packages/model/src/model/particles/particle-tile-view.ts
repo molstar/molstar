@@ -255,6 +255,13 @@ export namespace ParticleTileView {
    */
   /** per tile-ordered list its slot list of all its tiles (`ofWhole`) */
   const wholes = new WeakMap<ParticleList, ParticleList>();
+  /** per slot list of all tiles (`ofWhole`) the list it is of */
+  const wholeLists = new WeakMap<ParticleList, ParticleList>();
+
+  /** the tile-ordered list `whole` is the slot list of (`ofWhole`), else undefined */
+  export function getWholeList(whole: ParticleList): ParticleList | undefined {
+    return wholeLists.get(whole);
+  }
 
   /**
    * Tile-ordered `list` (`ParticleTiles.getDirectory`: a pack written with tiles) as a slot list of all its tiles: a
@@ -276,6 +283,7 @@ export namespace ParticleTileView {
     };
     whole = createSlots(set, source, set.tiles.keys(), 0).list;
     wholes.set(list, whole);
+    wholeLists.set(whole, list);
     return whole;
   }
 

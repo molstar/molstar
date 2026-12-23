@@ -37,6 +37,8 @@ export interface SolidInteriorCapsHost {
   readonly near: number;
   /** objects whose second phase of GPU culling is to come */
   readonly cullSecondPending: number;
+  /** drawing the opaque pass's second part (what the second phase found) */
+  readonly drawingSecond: boolean;
   /** draws `r` (visible, `boundingSphere` set) with `flag` in `passState`, its `segments` only where given */
   drawObject: (
     r: GraphicsRenderable,
@@ -161,7 +163,7 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
     if (!spheres) return true;
     for (let i = 0, il = spheres.length; i < il; ++i) if (cuts(spheres[i], objectIndex)) segments.push(i);
     if (segments.length === 0) return false;
-    // whole also where it cuts all while a second phase of GPU culling is to come: its part draws no caps, and the
+    // whole also where it cuts all while a second phase of GPU culling is to come: its part draws no caps of an object with segments, and the
     // object's lists hold the first phase's instances only
     if (segments.length === spheres.length && host.cullSecondPending === 0) segments.length = 0;
     return true;
@@ -208,6 +210,8 @@ export function createSolidInteriorCaps(host: SolidInteriorCapsHost): SolidInter
     mode: SolidInteriorMode,
     passState: RenderState,
   ) => {
+    // drawn with the first part's: every instance a cap cuts (`setCapSegments`)
+    if (host.drawingSecond && (r.renderSegments || !r.renderSecond)) return;
     const caps = getSolidInteriorCaps(r, mode, solidInteriorCapList);
     for (let j = 0, jl = caps.length; j < jl; ++j) {
       renderSolidInteriorMark(r, variant, caps[j], passState, capSegments[j]);

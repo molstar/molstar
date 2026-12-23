@@ -16,7 +16,12 @@ import {
 } from './common.js';
 import { type PositionData, Box3D } from '@molstar/core/math/geometry';
 import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
-import type { MolecularSurfaceAtoms, MolecularSurfaceGrid } from '@molstar/graphics/gl/compute/molecular-surface';
+import type {
+  MolecularSurfaceAtoms,
+  MolecularSurfaceGrid,
+  PackedMolecularSurfaceAtoms,
+} from '@molstar/graphics/gl/compute/molecular-surface';
+import type { PackedAtoms, PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import {
   MolecularSurfaceCalculationParams,
   type MolecularSurfaceCalculationProps,
@@ -161,7 +166,7 @@ async function MolecularSurface(
 
 /** The atoms and grid of the compute path's field: those of the CPU's (`calcMolecularSurface`), the same cells */
 export interface MolecularSurfaceComputeInput {
-  atoms: MolecularSurfaceAtoms;
+  atoms: MolecularSurfaceAtoms | PackedMolecularSurfaceAtoms;
   grid: MolecularSurfaceGrid;
   /** grid to model space */
   transform: Mat4;
@@ -197,6 +202,31 @@ export function getMolecularSurfaceComputeInput(
     radii[i] = r + probeRadius;
     groups[i] = id[i];
   }
+  return { atoms: { count: n, positions, radii, groups }, ...getComputeGrid(box, maxRadius, props) };
+}
+
+/** As `getMolecularSurfaceComputeInput`, of packed `atoms` (their radii the van der Waals ones) within `box` */
+export function getPackedMolecularSurfaceComputeInput(
+  atoms: PackedAtoms,
+  radii: { readonly max: number; readonly mean: number },
+  probeRadius: number,
+  box: Box3D,
+  props: { resolution: number },
+  /** where the atoms are kept on the GPU */
+  store: PackedAtomStore | undefined,
+): MolecularSurfaceComputeInput {
+  const unit = {
+    atoms: { ...atoms, radii: atoms.radii.map((r) => r + probeRadius) },
+    min: Vec3(),
+    z: 0,
+    box,
+    maxRadius: radii.max + probeRadius,
+    meanRadius: radii.mean + probeRadius,
+  };
+  return { atoms: { count: atoms.count, units: [unit], store }, ...getComputeGrid(box, radii.max, props) };
+}
+
+function getComputeGrid(box: Box3D, maxRadius: number, props: { resolution: number }) {
   const resolution = getReasonableResolution(box, props.resolution);
   // as `calcMolecularSurface` lays out its grid
   const pad = maxRadius + resolution;
@@ -208,7 +238,6 @@ export function getMolecularSurfaceComputeInput(
   Mat4.fromScaling(transform, Vec3.create(resolution, resolution, resolution));
   Mat4.setTranslation(transform, expandedBox.min);
   return {
-    atoms: { count: n, positions, radii, groups },
     grid: { min: Vec3.clone(expandedBox.min), dim, resolution },
     transform,
     resolution,

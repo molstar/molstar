@@ -20,6 +20,7 @@ import { ColorNames } from '@molstar/core/util/color/names';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { Points } from '@molstar/graphics/geo/geometry/points/points';
 import { ValueCell } from '@molstar/core/util';
 import { Color } from '@molstar/core/util/color/color';
@@ -34,6 +35,7 @@ import { SegmentTexels } from '../renderable/schema.js';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { getDataWords } from '../../geo/geometry/center-group.js';
+import type { LodLevelsValue } from '../../geo/geometry/lod-levels.js';
 
 /** `count` items of a position group's array: xyz and the group (an int32 as its bits) */
 function items(array: Float32Array, count: number) {
@@ -451,6 +453,102 @@ describe('merged', () => {
     expect(SegmentedArray.flatten(segmentedPositions)[6 * 3]).toBe(200);
   });
 
+  it("draws by the first member's ranges where member 0 has no levels, the others' conformed to them", () => {
+    const ranges = (boundary: number, scales: [number, number]) =>
+      Object.assign(
+        [
+          [0, boundary, 0, scales[0], 1],
+          [boundary, Infinity, 0, scales[1], 1],
+        ],
+        { pixelSize: 1, ranges: true },
+      ) as unknown as LodLevelsValue;
+    const members = [createMeshRenderObject(6, 0), createMeshRenderObject(6, 10), createMeshRenderObject(6, 20)];
+    // member 0 without levels yet (a list's target made later), the others with ranges
+    ValueCell.update(members[0].values.lodLevels, undefined);
+    for (const m of members.slice(1)) ValueCell.update(m.values.lodLevels, ranges(50, [2, 3]));
+    const merged = createMergedRenderObject(members);
+    expect(merged.merged.levelsMember()).toBe(1);
+
+    // member 2's of other ranges, as members' levels change one by one
+    ValueCell.update(members[2].values.lodLevels, ranges(200, [7, 9]));
+    merged.merged.sync();
+    expect(merged.merged.levelsMember()).toBe(1);
+    // member 2's scales as levels of member 1's ranges: both ranges start in its first
+    const segment = (merged.values.tSegment.ref.value as { array: Float32Array }).array;
+    const o = (2 * SegmentTexels + 1) * 4;
+    expect(Array.from(segment.subarray(o, o + 2))).toEqual([7, 7]);
+  });
+
+  it("culls spheres of other ranges by all members' together, each member's own starts in its segment data", () => {
+    const centers = new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0]);
+    const groups = new Float32Array([0, 1, 2, 3]);
+    const a = createSpheresRenderObject(centers, groups, 4);
+    const b = createSpheresRenderObject(centers, groups, 4);
+    const levels = (starts: number[]) =>
+      Object.assign(
+        starts.map((s, j) => [s, starts[j + 1] ?? Infinity, 4, 1 + j, 1 << j, 0]),
+        { pixelSize: 3 },
+      ) as unknown as LodLevelsValue;
+    ValueCell.update(a.values.lodLevels, levels([0, 1, 2.4, 6]));
+    ValueCell.update(b.values.lodLevels, levels([0, 1.2, 2.6, 6.3]));
+    const merged = createMergedRenderObject([a, b]);
+    // each level from the members' earliest start to their latest end
+    const cull = merged.merged.cullLevels()!.ref.value;
+    expect(cull.map((l) => [l[0], l[1]])).toEqual([
+      [0, 1.2],
+      [1, 2.6],
+      [2.4, 6.3],
+      [6, Infinity],
+    ]);
+    expect(cull.pixelSize).toBe(3);
+    // each member's own starts of levels 1 to 3 in its segment data
+    const segment = (merged.values.tSegment.ref.value as { array: Float32Array }).array;
+    const own = (i: number) => Array.from(segment.subarray((i * SegmentTexels + 7) * 4, (i * SegmentTexels + 8) * 4));
+    expect(own(0)).toEqual([1, Math.fround(2.4), 6, 0]);
+    expect(own(1)).toEqual([Math.fround(1.2), Math.fround(2.6), Math.fround(6.3), 0]);
+
+    // members of the same ranges: the levels member's, its starts the same as the object's
+    ValueCell.update(b.values.lodLevels, levels([0, 1, 2.4, 6]));
+    merged.merged.sync();
+    expect(merged.merged.cullLevels()).toBe(merged.merged.lodLevels[0] ?? a.values.lodLevels);
+  });
+
+  it("culls surfaces of their own ranges by all members' together, a level drawn where any member draws it", () => {
+    const surface = () => {
+      const props = PD.getDefaultValues(TextureMesh.Params);
+      const values = TextureMesh.Utils.createValuesSimple(TextureMesh.createEmpty(), props, ColorNames.orange, 1);
+      return createRenderObject('texture-mesh', values, TextureMesh.Utils.createRenderableState(props), -1);
+    };
+    // a target's coarsest grid: drawn from 4 to its own far start, none past it
+    const own = (end: number, count: number) =>
+      Object.assign(
+        [
+          [0, 4, 0, 1, 1, 0],
+          [4, end, count, 1, 1, 0],
+          [end, Infinity, 0, 1, 1, 0],
+        ],
+        { pixelSize: 4, ranges: true, own: true },
+      ) as unknown as LodLevelsValue;
+    const a = surface();
+    const b = surface();
+    ValueCell.update(a.values.lodLevels, own(5, 0));
+    ValueCell.update(b.values.lodLevels, own(19, 7));
+    const merged = createMergedRenderObject([a, b]);
+    // not the first member's: its copies past 5 would not be drawn at all
+    const cull = () => merged.merged.cullLevels()!.ref.value.map((l) => [l[0], l[1], l[2]]);
+    expect(cull()).toEqual([
+      [0, 4, 0],
+      [4, 19, 7],
+      [5, Infinity, 0],
+    ]);
+    // a count written in place as a member's level is made: read again by the next sync
+    const value = a.values.lodLevels.ref.value as unknown as number[][];
+    value[1][2] = 9;
+    ValueCell.update(a.values.lodLevels, value as unknown as LodLevelsValue);
+    merged.merged.sync();
+    expect(cull()[1]).toEqual([4, 19, 9]);
+  });
+
   it("appends a member's mesh of other counts, the others' data where it was; laid out whole where more is unused than used", () => {
     const a = createMeshRenderObject(30, 0);
     const b = createMeshRenderObject(9, 100);
@@ -644,7 +742,7 @@ describe('merged', () => {
       // a representation's update: all of it read
       update.mockClear();
       scene.update([merged], false);
-      expect(update).toHaveBeenCalledExactlyOnceWith();
+      expect(update).toHaveBeenCalledExactlyOnceWith(undefined);
       ctx.destroy();
     },
   );

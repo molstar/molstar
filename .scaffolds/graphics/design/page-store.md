@@ -33,6 +33,16 @@ object culled and composed on the GPU, so a step of the view writes the pages it
 - **A slot given another target**: the member's record filled again and its geometry replaced in place
   (`Merged.replaceGeometry`), the object kept.
 
+### As a list drawn off the store
+
+- **Comparable cost and the same features** (the author); a difference is explained and inherent to the two methods (the
+  store picks a level by copy where spacefill off it picks by sphere; it predicts stages to make them on demand).
+- **Draws by size class**: small surfaces, and spheres and tubes from 500 targets on, a draw a class and level, not one a
+  target; off the store the GPU's cull the same. Why: a draw a target and level was tens of thousands a frame.
+- **A copy past its region's room is drawn in the same frame**: the regions laid out again by the counts on the GPU, the
+  cull run once more. Why: a copy missing for a frame is a hole.
+- **Its bounds are the list's own sphere**, so switching the store keeps the camera.
+
 ### What makes it all again
 
 - **A reset** (`reset()`): a new store, the pages, the pool, the object dropped. It happens where the props, the size
@@ -81,6 +91,8 @@ That world explains a reset on a changed target and a marker average over every 
 |---|---|
 | Pages by start; layers by store index | particle-store › 1. The store |
 | Members and the pool; a slot given another target | particle-store › 2. Members |
+| Draws by size class; a region's room in the frame | particle-store › 2. Members |
+| Caps, layers of a loci, copies for a CPU reader | particle-store › 5. State |
 | What makes it all again; what the store drops is disposed | particle-store › 3. Resets |
 | Markers by store index | particle-store › 4. Marking |
 | The object's state | particle-store › 5. State |

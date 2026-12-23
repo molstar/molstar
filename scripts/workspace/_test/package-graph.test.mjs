@@ -68,7 +68,8 @@ describe('package graph', () => {
 });
 
 describe('release rules', () => {
-  const check = (graph) => checkReleaseRules(graph, { version, catalog: { immutable: '5.1.9', rxjs: '^7.8.2' } });
+  const check = (graph, options = {}) =>
+    checkReleaseRules(graph, { version, catalog: { immutable: '5.1.9', rxjs: '^7.8.2' }, ...options });
 
   it('passes a well-formed graph', () => {
     const graph = graphOf([
@@ -111,6 +112,10 @@ describe('release rules', () => {
       ]);
     expect(check(cyclic('dependencies'))).toEqual(['package dependency cycle: a -> b -> a']);
     expect(check(cyclic('devDependencies'))).toEqual(['package dependency cycle: a -> b -> a']);
+    // one named with its reason, as a dev dependency only
+    const devCycles = { a: { b: 'why' } };
+    expect(check(cyclic('devDependencies'), { devCycles })).toEqual([]);
+    expect(check(cyclic('dependencies'), { devCycles })).toEqual(['package dependency cycle: a -> b -> a']);
   });
 
   it('leaves optional peers to the dependent', () => {

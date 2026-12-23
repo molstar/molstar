@@ -10,6 +10,7 @@ import {
   getNextMaterialId,
   getMergedMembers,
   isMergedRenderObject,
+  type MergedGraphicsRenderObject,
 } from '@molstar/graphics/gl/render-object';
 import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
 import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
@@ -44,6 +45,13 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
   private _props: BoundingSphereHelperProps;
   private objectsData = new Map<GraphicsRenderObject, BoundingSphereData>();
   private instancesData = new Map<GraphicsRenderObject, BoundingSphereData>();
+  /**
+   * the members of the merged objects as last read (`update`): `syncVisibility` runs in every frame and doesn't read
+   * them again (a page store's are written out as read)
+   */
+  private mergedMembers = new Map<GraphicsRenderObject, readonly GraphicsRenderObject[]>();
+  /** the objects whose members couldn't be written out, told once */
+  private readonly unread = new WeakSet<GraphicsRenderObject>();
   private sceneData: BoundingSphereData | undefined;
   private visibleSceneData: BoundingSphereData | undefined;
 
@@ -73,6 +81,7 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
     if (newVisibleSceneData) this.visibleSceneData = newVisibleSceneData;
 
     const live = new Set<GraphicsRenderObject>();
+    const mergedMembers = new Map<GraphicsRenderObject, readonly GraphicsRenderObject[]>();
     this.parent.forEach((r, ro) => {
       const objectData = this.objectsData.get(ro);
       const newObjectData = updateBoundingSphereData(
@@ -87,7 +96,11 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
       live.add(ro);
       if (isMergedRenderObject(ro)) {
         // one instance-spheres entry per merged segment
-        for (const member of getMergedMembers(ro)) {
+        // (a page store's written out for it: where shown alone)
+        if (ro.merged.source && !this._props.instanceBoundingSpheres) return;
+        const members = this.readMembers(ro);
+        mergedMembers.set(ro, members);
+        for (const member of members) {
           this.updateInstancesData(member);
           live.add(member);
         }
@@ -95,6 +108,8 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
         this.updateInstancesData(ro);
       }
     });
+
+    this.mergedMembers = mergedMembers;
 
     this.objectsData.forEach((objectData, ro) => {
       if (!this.parent.has(ro)) {
@@ -111,6 +126,18 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
 
     this.scene.update(void 0, false);
     this.scene.commit();
+  }
+
+  /** `ro`'s members, none where there are too many copies to write out (thrown: a helper doesn't break a commit) */
+  private readMembers(ro: MergedGraphicsRenderObject): readonly GraphicsRenderObject[] {
+    if (this.unread.has(ro)) return [];
+    try {
+      return getMergedMembers(ro);
+    } catch (e) {
+      this.unread.add(ro);
+      console.warn('No instance bounding spheres:', e);
+      return [];
+    }
   }
 
   private updateInstancesData(ro: GraphicsRenderObject) {
@@ -157,7 +184,7 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
       if (objectData) objectData.renderObject.state.visible = ro.state.visible && this._props.objectBoundingSpheres;
 
       if (isMergedRenderObject(ro)) {
-        for (const member of getMergedMembers(ro)) {
+        for (const member of this.mergedMembers.get(ro) ?? []) {
           const instanceData = this.instancesData.get(member);
           if (instanceData)
             instanceData.renderObject.state.visible = ro.state.visible && this._props.instanceBoundingSpheres;
@@ -173,6 +200,7 @@ export class BoundingSphereHelper implements DebugHelper<BoundingSphereHelperPro
   clear() {
     this.sceneData = undefined;
     this.objectsData.clear();
+    this.mergedMembers.clear();
     this.scene.clear();
   }
 

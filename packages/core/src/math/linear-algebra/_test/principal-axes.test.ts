@@ -81,4 +81,23 @@ describe('PrincipalAxes', () => {
     expect(Math.abs(axes.dirB[1])).toBeCloseTo(Math.sqrt(3), 5);
     expect(Vec3.magnitude(axes.dirC)).toBeCloseTo(0, 5);
   });
+
+  it('box axes: the tight box of the points along their moments axes', () => {
+    const pcg = new PCG(5);
+    const positions = Float32Array.from({ length: 900 }, (_, i) => (pcg.float() - 0.3) * [40, 15, 6][i % 3] + 50);
+    const { boxAxes } = PrincipalAxes.ofPositions(positions);
+    for (const dir of [boxAxes.dirA, boxAxes.dirB, boxAxes.dirC]) {
+      const half = Vec3.magnitude(dir);
+      const unit = Vec3.normalize(Vec3(), dir);
+      let min = Infinity;
+      let max = -Infinity;
+      for (let i = 0; i < positions.length; i += 3) {
+        const d = Vec3.dot(unit, Vec3.sub(Vec3(), Vec3.fromArray(Vec3(), positions, i), boxAxes.origin));
+        min = Math.min(min, d);
+        max = Math.max(max, d);
+      }
+      expect(max).toBeCloseTo(half, 3);
+      expect(min).toBeCloseTo(-half, 3);
+    }
+  });
 });

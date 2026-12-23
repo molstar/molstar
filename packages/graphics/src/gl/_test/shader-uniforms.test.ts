@@ -62,7 +62,14 @@ const Guards: [string, 'u' | 't' | 'a', RenderableSchema['k']['type'], Set<strin
     'attributes',
     'a',
     'attribute',
-    new Set(['aSegmentSphere', 'aSegmentLod', 'aSegmentStride', 'aSegmentItem', 'aSegmentSites']),
+    new Set([
+      'aSegmentSphere',
+      'aSegmentLod',
+      'aSegmentStride',
+      'aSegmentItem',
+      'aSegmentSites',
+      'aSegmentLevelStarts',
+    ]),
   ],
 ];
 
@@ -350,7 +357,12 @@ describe('wgsl uniforms', () => {
       'uSolidInteriorPass',
       'uSolidInteriorClip',
       'uLod',
+      'uLodIndex',
+      'uLodStride',
+      'uLodOffset',
+      'uLodFade',
       'uLodLevel',
+      'uLodView',
     ]);
     expect(getWgslOffsets(code, 'Draw')).toEqual(layout.members.map((m) => [m.name, m.offset]));
     expect(code).toContain(`@group(2) @binding(${getWgslDrawBinding(schema)}) var<uniform> uDraw: Draw;`);

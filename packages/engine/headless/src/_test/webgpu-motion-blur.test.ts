@@ -13,11 +13,11 @@ import type { now } from '@molstar/core/util/now';
 import { type Canvas3D, effectProps, type PartialCanvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { BufferUsage, MapMode, TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { ChromaticAberrationEffect, MotionBlurEffect } from '@molstar/screen-effects-extension';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CameraHelperParams } from '@molstar/graphics/canvas3d/helper/camera-helper';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a grid of atoms */
@@ -54,12 +54,7 @@ describe.skipIf(!WebGPU.module)('screen effects of the extension on WebGPU', () 
     tags: ['medium'],
     timeout: 120_000,
   }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: Size, height: Size },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     let texture: GPUTexture | undefined;
     try {
       await plugin.init();

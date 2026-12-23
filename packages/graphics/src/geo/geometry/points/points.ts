@@ -259,7 +259,6 @@ export namespace Points {
     return {
       dGeometryType: ValueCell.create('points'),
       ...BaseGeometry.createPropValues(props),
-      uLodStride: ValueCell.create(1),
       uSizeFactor: ValueCell.create(props.sizeFactor),
       dPointSizeUnit: ValueCell.create(props.pointSizeUnit),
       dPointStyle: ValueCell.create(props.pointStyle),

@@ -148,7 +148,7 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
           canvas.requestDraw();
           canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
           await graphics.waitForGpuCommandsComplete();
-          await new Promise((r) => setTimeout(r, 0));
+          await new Promise((r) => setImmediate(r));
           await pending.whenReady();
           const next = Array.from((await graphics.readDrawingBuffer()).data);
           const same = pending.trackedCount === tracked && next.every((v, k) => v === image[k]);
@@ -186,7 +186,9 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         return n;
       };
       const near: [Vec3, number] = [Vec3.create(0, 0, 0), 30];
-      const far: [Vec3, number] = [Vec3.create(150, 0, 0), 180];
+      // far: the template's spacing (about 5 Å) twice over allowed from 2.5 Å a pixel (at 4 px), its
+      // copies' coarse level, whatever their spread
+      const far: [Vec3, number] = [Vec3.create(150, 0, 0), 420];
 
       const flat = await draw(ParticleNesting.flatten(createNested()));
       const flatNear = await frame(...near);
@@ -249,7 +251,7 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
             // the cull's read-backs landed (the leaf pages it wants, a room overflowed: tracked once read, on a slow
             // device, a software Vulkan's, after the frame), then the work they asked for
             await graphics.waitForGpuCommandsComplete();
-            await new Promise((r) => setTimeout(r, 0));
+            await new Promise((r) => setImmediate(r));
             await graphics.resources.pending.whenReady();
           }
           return Array.from((await graphics.readDrawingBuffer()).data);
@@ -295,7 +297,9 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         };
         // near: a copy's particles 4 Å apart about 6 px; far: all four, about a pixel apart
         const near: [Vec3, number] = [Vec3.create(0, 0, 0), 30];
-        const far: [Vec3, number] = [Vec3.create(150, 0, 0), 180];
+        // far: the template's spacing (about 5 Å) twice over allowed from 2.5 Å a pixel (at 4 px), its
+        // copies' coarse level, whatever their spread
+        const far: [Vec3, number] = [Vec3.create(150, 0, 0), 420];
 
         const flat = await draw(ParticleNesting.flatten(createNested()));
         const flatNear = await frame(...near);
@@ -339,8 +343,9 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
             expect(sampled.has(local)).toBe(true);
             const index = ParticleNesting.getExpandedIndex(nested, top, local);
             const at = Vec3.fromArray(Vec3(), reference.coordinates as Float32Array, index * 3);
-            // the hit on its sphere, drawn larger (by the level's scale, a few times the 1.5 Å)
-            expect(Vec3.distance(at, hit.position)).toBeLessThan(20);
+            // the hit on its sphere, drawn larger (by the level's scale, a few times the 1.5 Å), within a few pixels
+            // of the far view (its hit's depth read back): 20 Å at a distance of 180, as far again a pixel's share more
+            expect(Vec3.distance(at, hit.position)).toBeLessThan(20 * (far[1] / 180));
             picked = { top, local };
           }
         }
@@ -430,7 +435,7 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
             // the cull's read-backs landed (the leaf pages it wants, a room overflowed: tracked once read, on a slow
             // device, a software Vulkan's, after the frame), then the work they asked for
             await graphics.waitForGpuCommandsComplete();
-            await new Promise((r) => setTimeout(r, 0));
+            await new Promise((r) => setImmediate(r));
             await graphics.resources.pending.whenReady();
           }
           const image = (await graphics.readDrawingBuffer()).data;
@@ -444,6 +449,102 @@ describe.skipIf(!WebGPU.module)("a list with templates' far copies on WebGPU", (
         // (2 or 4 times); blended from 0.2 px red, from 1.2 px not (its own size below it, whatever its level's scale)
         expect(await red([0.2, 0.4])).toBeGreaterThan(100);
         expect(await red([1.2, 1.4])).toBe(0);
+        expect(graphics.takeErrors?.() ?? []).toEqual([]);
+      } finally {
+        plugin.dispose();
+      }
+    },
+    120_000,
+  );
+  it(
+    "blends a target's sites' element color by their own size on screen, not their level of detail's scale",
+    { tags: ['medium'] },
+    async () => {
+      const spec = DefaultPluginSpec();
+      const plugin = await createWebGPUPlugin(
+        { ...spec, registry: [...(spec.registry ?? []), ...ParticlesRegistry] },
+        { width: Size, height: Size },
+      );
+      if (typeof ImageData === 'undefined') {
+        vi.stubGlobal(
+          'ImageData',
+          class {
+            constructor(
+              readonly data: Uint8ClampedArray,
+              readonly width: number,
+              readonly height: number,
+            ) {}
+          },
+        );
+      }
+      try {
+        await plugin.init();
+        const canvas = plugin.canvas3d!;
+        canvas.setProps({
+          camera: { mode: 'orthographic' } as never,
+          cameraFog: { name: 'off', params: {} },
+          multiSample: { mode: 'off' } as never,
+          postprocessing: { occlusion: { name: 'off', params: {} }, outline: { name: 'off', params: {} } },
+          marking: { enabled: false } as never,
+        });
+        const graphics = canvas.graphics as WebGPUContext;
+        let time = now();
+        // one copy of a sheet of oxygens, 128² sites of 3 Å, 4 Å apart (512 Å across), drawn with levels of detail
+        const n = 128 * 128;
+        const positions = new Float32Array(n * 3);
+        for (let i = 0; i < n; ++i) positions.set([(i % 128) * 4, Math.floor(i / 128) * 4, 0], i * 3);
+        const sheet: ParticleTarget = {
+          kind: 'sites',
+          sites: {
+            count: n,
+            positions,
+            radii: new Float32Array(n).fill(3),
+            elements: new Uint8Array(n).fill(8),
+          },
+        };
+        const list = createList({
+          label: 'sheet',
+          count: 1,
+          coordinates: Float32Array.of(0, 0, 0),
+          targets: new Int32Array(1),
+          targetInfo: new Map([[0, { name: 'sheet' }]]),
+          targetMapping: new Map([[0, sheet]]),
+        });
+        /** the red pixels (an oxygen's color blended in) of the sheet whole in view, the second color from `radius` px */
+        const red = async (radius: [number, number]) => {
+          const data = await plugin.build().toRoot().apply(ListOf, { list }).commit();
+          const structure = {
+            ...PD.getDefaultValues(ParticleTargetRepresentationParams).structure,
+            siteColor: { name: 'element', params: { carbonColor: 'particle', radius } },
+          };
+          await plugin
+            .build()
+            .to(data.ref)
+            .apply(ParticlesRepresentation3D, {
+              type: { name: 'target', params: { lodPixelSize: 1, structure } },
+              colorTheme: { name: 'particle-entity', params: {} },
+            } as never)
+            .commit();
+          for (let i = 0; i < 12; ++i) {
+            canvas.commit(true);
+            canvas.camera.setState(canvas.camera.getFocus(Vec3.create(254, 254, 0), 400), 0);
+            canvas.requestDraw();
+            canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
+            await graphics.waitForGpuCommandsComplete();
+            await new Promise((r) => setImmediate(r));
+            await graphics.resources.pending.whenReady();
+          }
+          const image = (await graphics.readDrawingBuffer()).data;
+          await plugin.build().delete(data.ref).commit();
+          let n = 0;
+          for (let i = 0; i < image.length; i += 4)
+            if (image[i] > 150 && image[i + 1] < 60 && image[i + 2] < 60) n += 1;
+          return n;
+        };
+        // whole in view, a site of 3 Å about a third of a pixel in radius, a coarse level's drawn several times larger;
+        // blended from 0.05 px red, from 0.6 px not (its own size below it, whatever its level's scale)
+        expect(await red([0.05, 0.1])).toBeGreaterThan(100);
+        expect(await red([0.6, 0.8])).toBe(0);
         expect(graphics.takeErrors?.() ?? []).toEqual([]);
       } finally {
         plugin.dispose();

@@ -65,7 +65,7 @@ by changing what it measures (§performance-tested).
 One a lane, by an agent that did not write it, given the diff, the design and what the change is for, never the lane's
 conclusions. It looks for what tests cannot say: the wrong thing built, a rule of the design or a spec broken or
 rewritten to match, code that need not exist. Of an optimization it asks what is now skipped, and tries the case where
-that changes. It asks for no polish. Its fixes are reviewed again on core only.
+that changes; of a limit or option, that a test forces its ends. It asks for no polish. Its fixes are reviewed again on core only.
 
 ## Findings, and when to stop
 
@@ -82,8 +82,8 @@ that changes. It asks for no polish. Its fixes are reviewed again on core only.
 ## Seeing it
 
 What is drawn is looked at on real examples, as an app composes it, at every size it supports, playing where it moves,
-from clean settings, in <the tool>, never the maintainer's own browser. A gesture is made as a person makes it. A look
-is evidence, a reading of the code is not. Why: faults of composition pass every part's own tests.
+from clean settings, in <the tool>, never the maintainer's own browser. A gesture is made as a person makes it; a build looked at is newer than the change. A look
+is evidence, reading code is not. Why: faults of composition pass every part's own tests.
 
 ## The maintainer's words
 
@@ -93,8 +93,7 @@ twice, and a guessed cure can undo a design.
 
 ## Gates
 
-A gate stands in the checklist after everything it judges, never before work that goes on without it. Why: work behind
-it looks undone.
+A gate stands in the checklist after everything it judges, never before work that goes on without it.
 
 It brings the close check, a short report (what merged, the figures, what is open) and one sheet of every decision
 needed, the real choices first, each with a recommendation. The maintainer uses what was built. What they decide is
@@ -105,7 +104,7 @@ decision listed.
 
 `state.md` (where it stands, one screen), `checklist.md` (a tick means merged, made in the merge's commit),
 `findings.md` (a row a lane, the open items, the questions). Specs and designs change in the commit that changes the
-behaviour. Nothing else is written while the work runs.
+behaviour.
 
 ## Always
 
@@ -113,7 +112,7 @@ behaviour. Nothing else is written while the work runs.
 - A package the work does not own is not edited: the need is a row in <the upstream list>, with its evidence.
 - At most <n> agents (3), one wide or slow command at a time: `check` holds its lock, and has a limit;
   a lane waiting over ten minutes says so. Hourly the orchestrator looks at a long lane, and reports one that mostly
-  waits. Why: together they make flakes look real; waits hide.
+  waits. Why: together they make flakes look real.
 - Two lanes never write one file. The orchestrator alone writes <the hot files>. No `git stash`: worktrees share it.
 - No push, pull request, download or fetch without the maintainer's word; a refused permission goes to them.
 - What was started here (an agent, a server, a worktree, a watcher, always with a limit) is stopped and removed here; nothing

@@ -72,6 +72,8 @@ export class ArenaSurface {
   readCount: number | undefined = undefined;
   /** bytes of the surface's pages and page table, once read back */
   byteCount: number | undefined = undefined;
+  /** by its count read back: part of it left out, its field's or for want of room in the arenas (drawn as far as it holds) */
+  incomplete = false;
   /** settles once the surface is final: after the count check and any re-extraction */
   extracted: Promise<void> | undefined = undefined;
 
@@ -83,8 +85,16 @@ export class ArenaSurface {
   private local: ArenaSurfaceVertices | undefined;
   /** bumped by each extraction: a read back of an earlier one is not kept */
   private generation = 0;
+  /** the readers holding it (`hold`), and whether it was destroyed meanwhile */
+  private holds = 0;
+  private destroyWanted = false;
 
   constructor(readonly primitive: IsosurfacePrimitive) {}
+
+  /** Another number once extracted anew or again (`bind`, `reextracted`): what was derived from it is of an earlier one */
+  get extraction() {
+    return this.generation;
+  }
 
   /** The vertex arena the surface's pages are in (a merged object's members are of one, its key) */
   get vertexArena(): object | undefined {
@@ -128,9 +138,11 @@ export class ArenaSurface {
       this.allocation.surface = surface;
     }
     this.generation += 1;
+    this.destroyWanted = false;
     this.groupCount = groupCount;
     this.readCount = undefined;
     this.byteCount = undefined;
+    this.incomplete = false;
     this.extracted = undefined;
     this.data = undefined;
     this.local = undefined;
@@ -215,11 +227,31 @@ export class ArenaSurface {
     ValueCell.update(this.drawIndirect, undefined);
   }
 
-  /** Returns the surface's pages to its arena (in queue order); its draw arguments are destroyed with it */
+  /**
+   * Keeps the surface's pages till the function returned is called, `destroy` meanwhile done then: for a reader of
+   * many surfaces one after another, whose owner may let one go before its turn (a level of detail, geo-export)
+   */
+  hold() {
+    this.holds += 1;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.holds -= 1;
+      if (this.holds === 0 && this.destroyWanted) this.destroy();
+    };
+  }
+
+  /**
+   * Returns the surface's pages to its arena (in queue order), once no reader holds it (`hold`); its draw arguments
+   * are destroyed with it
+   */
   destroy() {
     this.data = undefined;
     this.local = undefined;
     if (!this.allocation) return;
+    this.destroyWanted = this.holds > 0;
+    if (this.destroyWanted) return;
     destroyArenaAllocation(this.allocation.compute, this.allocation.surface);
     this.allocation.unsubscribe();
     this.allocation = undefined;

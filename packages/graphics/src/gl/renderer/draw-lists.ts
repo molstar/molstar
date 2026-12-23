@@ -392,6 +392,8 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     outcome: ChunkOutcome;
     /** the draw calls it issued when last drawn directly or recorded (`FewChunkDraws`) */
     draws: number;
+    /** of `draws`, those indirect */
+    indirect: number;
   };
   type ChunkOutcome = 'unplanned' | 'replayed' | 'flushed' | 'empty' | 'recorded' | 'rebound' | 'direct';
   /**
@@ -430,8 +432,17 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
   /** `part` of `pass` drawn by `draw` (directly or recorded), its draw calls counted into `chunk` */
   const drawCounted = (chunk: Chunk, draw: () => void) => {
     const before = getDrawCalls();
+    const indirectBefore = ctx.stats.calls.indirect;
     draw();
     chunk.draws = getDrawCalls() - before;
+    chunk.indirect = ctx.stats.calls.indirect - indirectBefore;
+  };
+  /** `chunk`'s recording replayed: true, its draw calls counted as replayed (`GraphicsStats.calls.replayed`) */
+  const replayCounted = (chunk: Chunk) => {
+    if (!chunk.list.replay(globals)) return false;
+    ctx.stats.calls.replayed += chunk.draws;
+    ctx.stats.calls.replayedIndirect += chunk.indirect;
+    return true;
   };
   /** The caps drawn after all objects, a chunk of their own */
   const CapsPart: PassPart = { begin: 0, end: Infinity, objects: false, caps: true };
@@ -465,6 +476,7 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
     changedAt: -Infinity,
     outcome: 'empty',
     draws: 0,
+    indirect: 0,
   });
   /**
    * Whether the draws of a row (`facts`) follow the view besides whether it is visible: instances culled
@@ -593,7 +605,7 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
       const current = isChunkInputsCurrent(chunk, table);
       if (current && snapshot.valid) {
         if (isEmptySnapshot(snapshot)) return 'empty';
-        if (list.replay(globals)) return 'unplanned';
+        if (replayCounted(chunk)) return 'unplanned';
       } else if (
         current
           ? submit - chunk.changedAt < StableSubmissions && chunk.outcome === 'direct'
@@ -612,7 +624,7 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
       }
     } else if (isChunkCurrent(chunk, table)) {
       if (isEmptySnapshot(snapshot)) return 'empty';
-      if (list.replay(globals)) return 'unplanned';
+      if (replayCounted(chunk)) return 'unplanned';
     }
     // a recording binding a replaced resource (`DrawLists.resourcesVersion`) does not replay, whatever the
     // walk finds
@@ -624,7 +636,7 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
         setChunkInputs(chunk, table, inlineCaps);
         return 'empty';
       }
-      if (list.replay(globals)) {
+      if (replayCounted(chunk)) {
         setChunkInputs(chunk, table, inlineCaps);
         return match === 'data' ? 'flushed' : 'replayed';
       }
@@ -655,12 +667,12 @@ export function createRendererDrawLists(host: DrawListHost): RendererDrawLists {
   const replayChunks = (drawList: PassDrawList) => {
     const { chunks, caps } = drawList;
     for (let c = 0, il = chunks.length; c < il; ++c) {
-      const { snapshot, list } = chunks[c];
+      const { snapshot } = chunks[c];
       // drawn directly last (`drawChunk`): no recording, its snapshot not of the draws
       if (!snapshot.valid) return c;
-      if (!isEmptySnapshot(snapshot) && !list.replay(globals)) return c;
+      if (!isEmptySnapshot(snapshot) && !replayCounted(chunks[c])) return c;
     }
-    if (caps && !isEmptySnapshot(caps.snapshot) && !caps.list.replay(globals)) return chunks.length;
+    if (caps && !isEmptySnapshot(caps.snapshot) && !replayCounted(caps)) return chunks.length;
     return -1;
   };
 

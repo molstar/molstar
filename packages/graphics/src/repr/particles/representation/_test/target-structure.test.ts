@@ -4,7 +4,9 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { TubeHidden } from '@molstar/graphics/gl/quad-indices';
+import { ValueCell } from '@molstar/core/util/value-cell';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { TubeHidden, TubeOctahedron } from '@molstar/graphics/gl/quad-indices';
 import { createStructureSiteTrace } from '@molstar/model/formats/particles/site-trace';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,18 +40,25 @@ import {
   createCartoonSitesTargetGeometry,
   createCartoonTargetGeometry,
   getCartoonTargetFinest,
+  setCartoonTargetLevel,
+  isCartoonTargetGeometry,
 } from '../target/cartoon.js';
-import { TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
+import { createTargetGeometry } from '../target/geometry.js';
+import { Tubes, TubeStride } from '@molstar/graphics/geo/geometry/tubes/tubes';
+import { BlobSurfaceCoreParams } from '../../../structure/visual/util/blob-surface.js';
 import { PolymerFrameCap, PolymerFrameKind } from '@molstar/model/props/computed/polymer-trace/frames';
 import { BlobSurfaceTargetLevelGrids, createBlobSurfaceTargetGeometry } from '../target/blob-surface.js';
+import { capSurfaceLevels, getTargetFarStart } from '../target/surface-levels.js';
+import { getSitesSurfacePoints, getStructureSurfacePoints } from '../target/surface-points.js';
+import { GaussianSurfaceTargetLevelGrids, createGaussianSurfaceTargetGeometry } from '../target/gaussian-surface.js';
 import {
   GaussianSurfaceTargetGpuAutoGrid,
   GaussianSurfaceTargetGpuLevelGrids,
-  GaussianSurfaceTargetLevelGrids,
-  createGaussianSurfaceTargetGeometry,
-  getGaussianSurfaceTargetGpuFinest,
-  getGaussianSurfaceTargetGpuLevels,
-} from '../target/gaussian-surface.js';
+  getSurfaceTargetGpuFinest,
+  getSurfaceTargetGpuFirst,
+  getSurfaceTargetGpuLevelGrids,
+  getSurfaceTargetGpuLevels,
+} from '../target/surface-gpu-levels.js';
 import { createMolecularSurfaceTargetGeometry, MolecularSurfaceTargetLevelGrids } from '../target/molecular-surface.js';
 import {
   createSitesBlobSurfaceGeometry,
@@ -82,6 +91,13 @@ async function _load1cbs() {
   const trajectory = await trajectoryFromMmCIF(parsed.result.blocks[0], parsed.result).run();
   return Structure.ofModel(trajectory.representative);
 }
+
+/**
+ * a target surface's level `j`'s start at a tolerance of 2: half its grid's cell, the coarsest's (one octahedron) `far`
+ * (`getTargetFarStart`), none later than it
+ */
+const levelStart = (grids: readonly number[], j: number, far: number) =>
+  j === grids.length ? far : Math.min((0.5 * grids[j - 1]) / 2, far);
 
 describe('createStructureTargetSizes', () => {
   it("writes each element's physical radius in the structure's serial order", async () => {
@@ -254,6 +270,8 @@ describe('sites targets', () => {
     const radiusOf = (s: ParticleSites) =>
       createSitesTargetGeometry(s, theme(1), props(false), graphics).boundingSphere.radius;
     expect(radiusOf(coarse) - radiusOf(whole)).toBeCloseTo(1.5 * 1.2 * (Math.cbrt(4) - 1), 4);
+    // a fiber's coarse sites too: a mesh has no levels, its spheres so at every distance (not 4 times as large)
+    expect(radiusOf({ ...coarse, dimension: 1 }) - radiusOf(whole)).toBeCloseTo(1.5 * 1.2 * (Math.cbrt(4) - 1), 4);
   });
 
   it('declares the defines its impostors take from its data, for the precompile', () => {
@@ -446,19 +464,25 @@ describe('sites targets', () => {
       for (let j = 0; j < levels.length; ++j) {
         if (j > 0) {
           expect(levels[j][2]).toBeLessThanOrEqual(levels[j - 1][2]);
-          // from where a pixel covers half its grid's cell over the tolerance
-          expect(levels[j][0]).toBeCloseTo((0.5 * grids[j - 1]) / 2, 6);
+          // from where a pixel covers half its grid's cell over the tolerance (the octahedra's the grid after it)
+          expect(levels[j][0]).toBeCloseTo(
+            levelStart(grids, j, getTargetFarStart(getSitesSurfacePoints(sitesOf(chain)))),
+            6,
+          );
         }
         end = Math.max(end, levels[j][5]! + levels[j][2]);
       }
       expect(levels[levels.length - 1][2]).toBeLessThan(levels[0][2]);
       expect(leveled.triangleCount * 3).toBe(end);
-      // its bounds the finest's
-      expect(leveled.boundingSphere.radius).toBeCloseTo(plain.boundingSphere.radius, 5);
+      // its bounds the finest's, out by a coarser level's offset to the finest's volume (within half its cell)
+      expect(leveled.boundingSphere.radius).toBeGreaterThanOrEqual(plain.boundingSphere.radius - 1e-5);
+      expect(leveled.boundingSphere.radius).toBeLessThan(plain.boundingSphere.radius + 0.5 * grids[grids.length - 1]);
 
-      // the same ranges at another quality and blob size, the levels it has no surface for the one before's
+      // as many levels at another quality and blob size (its far start its own), the levels it has no surface for
+      // the one before's
       const other = (await create({ lodTolerance: 2, resolution: 3, blobSize: 30 })).lodLevels.ref.value;
-      expect(other.map((l) => [l[0], l[1]])).toEqual(levels.map((l) => [l[0], l[1]]));
+      expect(other.length).toBe(levels.length);
+      expect(other.own).toBe(true);
       expect(other[1][5]).toBe(0);
       expect(other[1][2]).toBe(other[0][2]);
     }
@@ -488,11 +512,12 @@ describe('sites targets', () => {
     for (let j = 1; j < levels.length; ++j) {
       // a surface of its own a grid, of fewer triangles, from where a pixel covers half its cell over the tolerance
       expect(levels[j][2]).toBeLessThan(levels[j - 1][2]);
-      expect(levels[j][0]).toBeCloseTo((0.5 * grids[j - 1]) / 2, 6);
+      expect(levels[j][0]).toBeCloseTo(levelStart(grids, j, getTargetFarStart(getStructureSurfacePoints(chain))), 6);
     }
-    // the same ranges from a coarser finest grid: the first level the finest's
+    // as many levels from a coarser finest grid (its far start its own): the first level the finest's
     const other = (await create({ lodTolerance: 2, resolution: 3 })).lodLevels.ref.value;
-    expect(other.map((l) => [l[0], l[1]])).toEqual(levels.map((l) => [l[0], l[1]]));
+    expect(other.length).toBe(levels.length);
+    expect(other.own).toBe(true);
     expect(other[1][5]).toBe(0);
     expect(other[1][2]).toBe(other[0][2]);
   });
@@ -524,36 +549,119 @@ describe('sites targets', () => {
     expect(levels[1][2]).toBeLessThan(levels[0][2]);
     for (let j = 1; j < levels.length; ++j) {
       expect(levels[j][2]).toBeLessThanOrEqual(levels[j - 1][2]);
-      expect(levels[j][0]).toBeCloseTo((0.5 * grids[j - 1]) / 2, 6);
+      expect(levels[j][0]).toBeCloseTo(levelStart(grids, j, getTargetFarStart(getStructureSurfacePoints(chain))), 6);
     }
     // a wider probe: another surface
     expect((await create({ probeRadius: 3 })).triangleCount).not.toBe(plain.triangleCount);
   });
 
+  it('have the levels of a blob surface made on the GPU by the size of its blobs', () => {
+    const { blobSize, blobMethod, blobShape } = PD.getDefaultValues(BlobSurfaceCoreParams);
+    const props = { type: 'blob-surface', resolution: 1, blobSize, blobMethod, blobShape, adjustResolution: true };
+    const grids = getSurfaceTargetGpuLevelGrids(props);
+    expect(grids.length).toBe(4);
+    expect(grids[0]).toBeCloseTo(2.6, 1);
+    expect(grids[1]).toBeCloseTo(2 * grids[0], 6);
+    expect(grids[2]).toBeCloseTo(4 * grids[0], 6);
+    expect(grids[3]).toBe(20);
+    const leveled = { ...props, lodTolerance: 2, tryUseGpu: true };
+    const levels = getSurfaceTargetGpuLevels(leveled)!;
+    expect(levels.map((l) => l.resolution)).toEqual([...grids]);
+    // a level's grid made as it is, not made coarser by the blobs again
+    expect(levels.every((l) => l.adjustResolution === false)).toBe(true);
+    expect(levels[1].lodRange).toEqual([(0.5 * grids[1]) / 2, (0.5 * grids[2]) / 2, 1]);
+    // the quality's grid as the blobs make it; by the target's size the finest
+    expect(getSurfaceTargetGpuFinest({ ...leveled, quality: 'low', resolution: 2 })).toBe(2);
+    expect(getSurfaceTargetGpuFinest({ ...leveled, quality: 'auto', resolution: 8 })).toBe(0);
+    // small blobs: finer; large ones: two grids still; the grid as it is without the adjustment
+    expect(getSurfaceTargetGpuLevelGrids({ ...props, blobSize: 4 }).length).toBeGreaterThan(4);
+    expect(getSurfaceTargetGpuLevelGrids({ ...props, blobSize: 400 })).toEqual([10, 20]);
+    expect(getSurfaceTargetGpuLevelGrids({ ...props, adjustResolution: false })).toEqual([0.5, 1, 2, 4, 8, 20]);
+  });
+
+  it('have two levels at least of a blob surface made on the GPU, ever coarser, at any of its options', () => {
+    const { blobMethod } = PD.getDefaultValues(BlobSurfaceCoreParams);
+    const shapes = [0, 2, 12].map((degree) => ({
+      name: 'sphericalHarmonics' as const,
+      params: { degree, regularization: 0.05 },
+    }));
+    for (const blobSize of [4, 30, 200]) {
+      for (const method of [blobMethod, { name: 'grid' as const, params: {} }]) {
+        for (const blobShape of [{ name: 'ellipsoid' as const, params: {} }, ...shapes]) {
+          for (const adjustResolution of [true, false]) {
+            const base = { type: 'blob-surface', blobSize, blobMethod: method, blobShape, adjustResolution };
+            for (const quality of ['lowest', 'highest', 'auto']) {
+              const props = { ...base, quality, resolution: quality === 'lowest' ? 10 : 0.1, tryUseGpu: true };
+              const lodFirst = getSurfaceTargetGpuFirst(props, () => false);
+              const levels = getSurfaceTargetGpuLevels({ ...props, lodTolerance: 0.5, lodFirst })!;
+              const label = JSON.stringify(props);
+              expect(levels.length, label).toBeGreaterThan(1);
+              levels.forEach(({ resolution, lodRange }, j) => {
+                expect(resolution, label).toBeGreaterThan(j === 0 ? 0 : levels[j - 1].resolution * 1.4);
+                expect(lodRange![0], label).toBe(j === 0 ? 0 : levels[j - 1].lodRange![1]);
+              });
+              expect(levels[levels.length - 1].resolution, label).toBe(20);
+              expect(levels[levels.length - 1].lodRange![1], label).toBe(Infinity);
+            }
+          }
+        }
+      }
+    }
+  });
+
   it('have the levels of a Gaussian surface made on the GPU: the same grids and ranges for every target', () => {
     const props = { resolution: 0.7, radiusOffset: 0, smoothness: 1.5, lodTolerance: 2, tryUseGpu: true };
     const grids = GaussianSurfaceTargetGpuLevelGrids;
-    const levels = getGaussianSurfaceTargetGpuLevels(props)!;
+    const levels = getSurfaceTargetGpuLevels(props)!;
     expect(levels.map((l) => l.resolution)).toEqual([...grids]);
     // a level from where a pixel covers half its grid over the tolerance, to the next one's start
-    expect(levels[0].lodRange).toEqual([0, (0.5 * grids[1]) / 2]);
+    expect(levels[0].lodRange).toEqual([0, (0.5 * grids[1]) / 2, 0]);
     expect(levels[1].lodRange![0]).toBe(levels[0].lodRange![1]);
     expect(levels[grids.length - 1].lodRange![1]).toBe(Infinity);
     // of another target's quality: the same
-    expect(getGaussianSurfaceTargetGpuLevels({ ...props, resolution: 5 })!.map((l) => l.lodRange)).toEqual(
+    expect(getSurfaceTargetGpuLevels({ ...props, resolution: 5 })!.map((l) => l.lodRange)).toEqual(
       levels.map((l) => l.lodRange),
     );
     // none without a tolerance, or made on the CPU (levels of the one mesh)
-    expect(getGaussianSurfaceTargetGpuLevels({ ...props, lodTolerance: 0 })).toBeUndefined();
-    expect(getGaussianSurfaceTargetGpuLevels({ ...props, tryUseGpu: false })).toBeUndefined();
+    expect(getSurfaceTargetGpuLevels({ ...props, lodTolerance: 0 })).toBeUndefined();
+    expect(getSurfaceTargetGpuLevels({ ...props, tryUseGpu: false })).toBeUndefined();
 
     // a target made no finer than its quality's grid; by its size: no finer than the grid for that
-    expect(getGaussianSurfaceTargetGpuFinest({ ...props, quality: 'custom', resolution: 0.7 })).toBe(0);
-    expect(getGaussianSurfaceTargetGpuFinest({ ...props, quality: 'custom', resolution: 3 })).toBe(grids.indexOf(4));
-    expect(getGaussianSurfaceTargetGpuFinest({ ...props, quality: 'custom', resolution: 20 })).toBe(grids.length - 1);
-    expect(getGaussianSurfaceTargetGpuFinest({ ...props, quality: 'auto' })).toBe(
+    expect(getSurfaceTargetGpuFinest({ ...props, quality: 'custom', resolution: 0.7 })).toBe(0);
+    expect(getSurfaceTargetGpuFinest({ ...props, quality: 'custom', resolution: 3 })).toBe(grids.indexOf(4));
+    expect(getSurfaceTargetGpuFinest({ ...props, quality: 'custom', resolution: 20 })).toBe(grids.length - 1);
+    expect(getSurfaceTargetGpuFinest({ ...props, quality: 'auto' })).toBe(
       grids.indexOf(GaussianSurfaceTargetGpuAutoGrid),
     );
+
+    // a list's levels from the finest grid any target of its quality is made at
+    const first = (quality: string, resolution: number, sites = false) =>
+      getSurfaceTargetGpuFirst({ quality, resolution }, () => sites);
+    expect(first('auto', 1)).toBe(grids.indexOf(GaussianSurfaceTargetGpuAutoGrid));
+    // sites: each by its count
+    expect(first('auto', 1, true)).toBe(0);
+    expect(first('low', 1.3, true)).toBe(grids.indexOf(2));
+    expect(first('lowest', 8)).toBe(grids.indexOf(8));
+    expect(first('custom', 0.3)).toBe(0);
+    // two grids at least: one is not drawn in levels
+    expect(first('custom', 50)).toBe(grids.length - 2);
+    const lodFirst = grids.indexOf(4);
+    const fewer = getSurfaceTargetGpuLevels({ ...props, lodFirst })!;
+    expect(fewer.map((l) => l.resolution)).toEqual(grids.slice(lodFirst));
+    // the first from 0 on, the others' starts as with all of them
+    expect(fewer[0].lodRange).toEqual([0, levels[lodFirst].lodRange![1], 0]);
+    expect(fewer.slice(1).map((l) => l.lodRange!.slice(0, 2))).toEqual(
+      levels.slice(lodFirst + 1).map((l) => l.lodRange!.slice(0, 2)),
+    );
+    const custom = { ...props, quality: 'custom', lodFirst };
+    expect(getSurfaceTargetGpuFinest({ ...custom, resolution: 3 })).toBe(0);
+    expect(getSurfaceTargetGpuFinest({ ...custom, resolution: 8 })).toBe(1);
+    // a target thinner than the first of them: the grid of all that holds it
+    const of = (levels: readonly { resolution: number }[]) => levels.map((l) => l.resolution);
+    expect(of(capSurfaceLevels(fewer, 2.5, grids))).toEqual(fewer.map(() => 2));
+    expect(of(capSurfaceLevels(fewer, 0.5, grids))).toEqual(fewer.map(() => 1));
+    expect(of(capSurfaceLevels(fewer, 10, grids))).toEqual([4, 8, 8, 8]);
+    expect(capSurfaceLevels(fewer, 100, grids)).toBe(fewer);
   });
 
   it('are the blob surface of a target structure', async () => {
@@ -583,13 +691,16 @@ describe('a cartoon target', () => {
       lodTolerance: 0,
     });
     expect(tube.kind).toBe('tubes');
-    // 1cbs: 137 residues, one chain
-    expect(tube.pointCount).toBe(structure.polymerResidueCount);
-    const data = tube.pointData.ref.value.array;
+    // 1cbs: 137 residues, one chain; its octahedron the first point, hidden in the grids
+    const pointCount = tube.pointCount - 1;
+    expect(pointCount).toBe(structure.polymerResidueCount);
+    const whole = tube.pointData.ref.value.array;
+    expect(whole[9]).toBe(TubeHidden | TubeOctahedron);
+    const data = whole.subarray(TubeStride);
     const words = new Int32Array(data.buffer, data.byteOffset, data.length);
     const elements = Array.from(structure.units[0].elements);
     let ends = 0;
-    for (let i = 0; i < tube.pointCount; ++i) {
+    for (let i = 0; i < pointCount; ++i) {
       // its trace atom's index in the structure's elements (what a pick names): a residue each, in their order
       const group = words[i * TubeStride + 3];
       expect(group).toBeLessThan(structure.elementCount);
@@ -602,7 +713,7 @@ describe('a cartoon target', () => {
     expect(ends).toBe(1);
     // helices and sheets: wider than high somewhere (the secondary structure attached)
     let wide = 0;
-    for (let i = 0; i < tube.pointCount; ++i) if (data[i * TubeStride + 7] > data[i * TubeStride + 8]) wide += 1;
+    for (let i = 0; i < pointCount; ++i) if (data[i * TubeStride + 7] > data[i * TubeStride + 8]) wide += 1;
     expect(wide).toBeGreaterThan(20);
     expect(tube.lodLevels.ref.value.length).toBe(0);
     expect(tube.boundingSphere.radius).toBeGreaterThan(10);
@@ -612,7 +723,17 @@ describe('a cartoon target', () => {
       linearSegments: 8,
       lodTolerance: 2,
     });
-    expect(leveled.lodLevels.ref.value.length).toBe(4);
+    // the grids and strips, then the octahedron from where its reach covers 6 pixels, or as many as set
+    const levels = leveled.lodLevels.ref.value;
+    expect(levels.length).toBe(5);
+    expect(levels[4][1]).toBe(Infinity);
+    expect(levels[3][1]).toBe(levels[4][0]);
+    expect(levels[4][0] * 6).toBeGreaterThan(15);
+    expect(levels[4][0] * 6).toBeLessThanOrEqual(leveled.boundingSphere.radius + 1e-3);
+    const later = { type: 'cartoon', linearSegments: 8, lodTolerance: 2, lodFarPixels: 3 };
+    const started = await createCartoonTargetGeometry(ctx, structure, later);
+    expect(started.lodLevels.ref.value[4][0]).toBeCloseTo(levels[4][0] * 2, 5);
+    expect(cartoonTargetGeometryPropsChanged({ ...later, lodFarPixels: 6 }, later)).toBe(true);
     // from the grid of its quality on
     expect(getCartoonTargetFinest({ type: 'cartoon', linearSegments: 8, lodTolerance: 2 })).toBe(0);
     expect(getCartoonTargetFinest({ type: 'cartoon', linearSegments: 1, lodTolerance: 2 })).toBe(3);
@@ -624,6 +745,18 @@ describe('a cartoon target', () => {
     expect(getCartoonTargetFinest(limited, 10_000)).toBe(2);
     expect(getCartoonTargetFinest(limited, 100_000_000)).toBe(4);
     expect(getCartoonTargetFinest({ ...limited, lodMemory: 0 }, 100_000)).toBe(0);
+    // the grid drawn by the trace's points, as the levels are made by: its octahedron's not counted
+    expect(getCartoonTargetFinest(limited, 2_570)).toBe(0);
+    expect(getCartoonTargetFinest(limited, 2_571)).toBe(1);
+    for (const [octahedron, finest] of [
+      [true, 0],
+      [false, 1],
+    ] as const) {
+      const tubes = Tubes.create(new Float32Array(2_571 * TubeStride), 2_571, undefined, octahedron);
+      const values = { itemLevel: ValueCell.create(4), drawCount: ValueCell.create(0) };
+      setCartoonTargetLevel(tubes, limited, values);
+      expect(values.itemLevel.ref.value).toBe(finest);
+    }
     expect(cartoonTargetGeometryPropsChanged(limited, { ...limited, lodMemory: 64 })).toBe(true);
     expect(
       cartoonTargetGeometryPropsChanged(
@@ -676,8 +809,8 @@ describe('a cartoon target', () => {
       return { array, groups };
     };
     expect(withoutGroups(fromTrace).array).toEqual(withoutGroups(fromStructure).array);
-    expect(withoutGroups(fromTrace).groups).toEqual(Array.from({ length: trace.count }, (_, i) => i));
-    expect(fromTrace.lodLevels.ref.value.length).toBe(4);
+    expect(withoutGroups(fromTrace).groups).toEqual([0, ...Array.from({ length: trace.count }, (_, i) => i)]);
+    expect(fromTrace.lodLevels.ref.value.length).toBe(5);
 
     // as a pack holds it: the points within a step of the sites' grid, the directions about a degree
     const origin = Vec3.clone(structure.boundary.sphere.center);
@@ -685,7 +818,7 @@ describe('a cartoon target', () => {
     const read = ParticleSiteTrace.unpack(ParticleSiteTrace.pack(trace, origin, scale), origin, scale);
     const packed = createCartoonSitesTargetGeometry(read, props).pointData.ref.value.array;
     const exact = fromStructure.pointData.ref.value.array;
-    for (let i = 0; i < fromStructure.pointCount; ++i) {
+    for (let i = 1; i < fromStructure.pointCount; ++i) {
       const o = i * TubeStride;
       for (let d = 0; d < 3; ++d) {
         expect(Math.abs(packed[o + d] - exact[o + d])).toBeLessThan(scale);
@@ -718,20 +851,49 @@ describe('a cartoon target', () => {
     const props = { type: 'cartoon', linearSegments: 8, lodTolerance: 2 };
     expect(trace.count).toBeGreaterThan(2048);
     const tube = createCartoonSitesTargetGeometry(trace, props);
-    expect(tube.pointCount).toBe(trace.count);
-    expect(tube.lodLevels.ref.value.length).toBe(4);
-    const data = tube.pointData.ref.value.array;
+    expect(tube.pointCount).toBe(trace.count + 1);
+    expect(tube.lodLevels.ref.value.length).toBe(5);
+    const data = tube.pointData.ref.value.array.subarray(TubeStride);
     let hidden = 0;
-    for (let i = 0; i < tube.pointCount; ++i) if ((data[i * TubeStride + 9] & TubeHidden) !== 0) hidden += 1;
+    for (let i = 0; i < trace.count; ++i) if ((data[i * TubeStride + 9] & TubeHidden) !== 0) hidden += 1;
     expect(hidden).toBe(0);
     // each copy of the trace the same points but their groups (a point's index in them all)
-    const single = createCartoonSitesTargetGeometry(one, props).pointData.ref.value.array;
+    const single = createCartoonSitesTargetGeometry(one, props).pointData.ref.value.array.subarray(TubeStride);
     const n = one.count * TubeStride;
     for (const k of [1, times - 1]) {
       for (let i = 0; i < n; ++i) {
         if (i % TubeStride !== 3) expect(data[k * n + i]).toBe(single[i]);
       }
     }
+  });
+
+  it("leaves its mesh (a context without tubes) to the cartoon: another type's geometry not made into it", async () => {
+    const structure = await load1cbs();
+    const ctx = { runtime: SyncRuntimeContext } as any;
+    const theme = {
+      color: {} as any,
+      size: { granularity: 'group', props: { scale: 1 }, size: () => 1 } as any,
+    } as any;
+    const target = { kind: 'structure', structure } as any;
+    const cartoon = (await createTargetGeometry(ctx, target, theme, {
+      type: 'cartoon',
+      linearSegments: 8,
+      lodTolerance: 0,
+    } as any)) as Mesh;
+    expect(cartoon.kind).toBe('mesh');
+    expect(isCartoonTargetGeometry(cartoon)).toBe(true);
+    const spacefill = (await createTargetGeometry(
+      ctx,
+      target,
+      theme,
+      { type: 'spacefill', sizeFactor: 1, detail: 0, tryUseImpostor: false } as any,
+      undefined,
+      cartoon,
+    )) as Mesh;
+    expect(spacefill.kind).toBe('mesh');
+    // not drawn as a cartoon's (without its solid interior)
+    expect(isCartoonTargetGeometry(spacefill)).toBe(false);
+    expect(spacefill).not.toBe(cartoon);
   });
 
   it('is drawn as spacefill without a context that draws tubes', () => {

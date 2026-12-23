@@ -121,13 +121,17 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
     told,
     retell() {
       const repr = reprs[coarsest()];
-      repr.setView({ levels: levels.getViewLevels(levelProps)!, tell: onDemand.tell });
+      repr.setView({ levels: levels.getViewLevels(levelProps)!, tell: onDemand.tell, whenMade, letGoAll });
       repr.valuesWritten();
       told();
     },
     run: (turn) => serialize(Task.create(`Updating '${label}' levels`, (runtime) => turn(runtime))).run(),
     isLive: () => !destroyed && !!currentData,
   });
+
+  /** what the views told want made (`UnitsView.whenMade`): the finer levels' units, read as drawing */
+  const whenMade = () => onDemand.whenSettled();
+  const letGoAll = () => onDemand.letGoAll();
 
   return {
     label,
@@ -165,32 +169,36 @@ export function UnitsLevelsRepresentation<P extends StructureParams>(
         // the coarsest level draws every unit whole while the levels are made again, one after another
         // (`levels-of-detail.md §1`)
         onDemand.setPaused(true);
-        // other levels, or another structure (its units'): the finer levels' units as a view draws them, anew
-        if (next.length !== reprs.length || newData) onDemand.reset();
         let removed = false;
-        // the finest ones: the coarsest, of every unit, is kept as that
-        while (reprs.length > next.length) {
-          const dropped = reprs.shift()!;
-          stateless.delete(dropped);
-          dropped.destroy();
-          removed = true;
+        try {
+          // other levels, or another structure (its units'): the finer levels' units as a view draws them, anew
+          if (next.length !== reprs.length || newData) onDemand.reset();
+          // the finest ones: the coarsest, of every unit, is kept as that
+          while (reprs.length > next.length) {
+            const dropped = reprs.shift()!;
+            stateless.delete(dropped);
+            dropped.destroy();
+            removed = true;
+          }
+          while (reprs.length < next.length) add();
+          onDemand.setCount(next.length - 1);
+          levelProps = next;
+          const c = coarsest();
+          const view = c > 0 ? levels.getViewLevels(next) : undefined;
+          for (let j = 0; j <= c; ++j) {
+            const repr = reprs[j];
+            repr.setUnits(j < c ? new Set(onDemand.getHeld(j)) : undefined);
+            repr.setView(j === c && view ? { levels: view, tell: onDemand.tell, whenMade, letGoAll } : undefined);
+            await repr.createOrUpdate(next[j], currentData).runInContext(runtime);
+            if (stateless.delete(repr) && currentData) repr.setState(currentState);
+            geometryState.add(j, repr.geometryVersion);
+          }
+          geometryState.snapshot();
+        } finally {
+          // also where an update threw: a level made again read anew before it draws (`refreshAll`)
+          onDemand.setPaused(false);
+          onDemand.refreshAll();
         }
-        while (reprs.length < next.length) add();
-        onDemand.setCount(next.length - 1);
-        levelProps = next;
-        const c = coarsest();
-        const view = c > 0 ? levels.getViewLevels(next) : undefined;
-        for (let j = 0; j <= c; ++j) {
-          const repr = reprs[j];
-          repr.setUnits(j < c ? new Set(onDemand.getHeld(j)) : undefined);
-          repr.setView(j === c && view ? { levels: view, tell: onDemand.tell } : undefined);
-          await repr.createOrUpdate(next[j], currentData).runInContext(runtime);
-          if (stateless.delete(repr) && currentData) repr.setState(currentState);
-          geometryState.add(j, repr.geometryVersion);
-        }
-        geometryState.snapshot();
-        onDemand.setPaused(false);
-        onDemand.refreshAll();
         if (removed) objectsChanged?.();
         updated.next(version++);
       });

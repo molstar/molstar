@@ -11,8 +11,8 @@ import { now } from '@molstar/core/util/now';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { BloomParams, type BloomProps } from '@molstar/graphics/canvas3d/passes/bloom';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 const Pdb = 'ATOM      1  C   ALA A   1       0.000   0.000   0.000  1.00  0.00           C\nEND\n';
@@ -22,12 +22,7 @@ describe.skipIf(!WebGPU.module)('bloom on WebGPU', () => {
   // a canvas drawn at the size it was created with (never resized: headless, an export), its luminosity read at that
   // size, not the placeholder's
   it('glows around a bright atom on black, farther the larger the reach', { timeout: 60_000 }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: Size, height: Size },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
     // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
     if (typeof ImageData === 'undefined') {
       vi.stubGlobal(

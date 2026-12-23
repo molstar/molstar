@@ -94,7 +94,7 @@ export const DeviceParams = {
   stereoCamera: PD.Group(onParams(group(C.camera).stereo)),
   /** Hover and click handling: their rate, atoms over bonds, a pick by ray. */
   interaction: C.interaction as PD.Group<PD.Params>,
-  /** The renderer's device items: time-based animations, draw lists, the sphere raster. */
+  /** The renderer's device items: time-based animations, draw lists, the sphere raster, levels frozen or tinted. */
   rendering: PD.Group(
     pickOf(group(C.renderer), [
       'enableAnimation',
@@ -102,6 +102,8 @@ export const DeviceParams = {
       'sphereRaster',
       'sphereRasterRadius',
       'sphereRasterObjects',
+      'freezeLevels',
+      'debugLevels',
     ]),
   ),
   /** Where in the canvas the scene is drawn. */

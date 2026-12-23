@@ -19,6 +19,7 @@ import { SphereRasterKernels } from './compute/sphere-raster.js';
 import { Mat4, Vec3, Vec4, Vec2 } from '@molstar/core/math/linear-algebra';
 import { type GraphicsRenderable, type Frame, createFrame, LodView } from './renderable.js';
 import { getDrawnBoundingSphere } from './renderable/util.js';
+import { type DrawnLevels, type ObjectDraws, readDrawnLevels } from './drawn-levels.js';
 import {
   DrawFact,
   DrawRow,
@@ -246,6 +247,24 @@ interface Renderer {
   setDrawingBufferSize: (width: number, height: number) => void;
   setPixelRatio: (value: number) => void;
   setOcclusionTest: (f: ((s: Sphere3D) => boolean) | null) => void;
+  /**
+   * The views updated from here on an image's renders (`LodView.still`): they tell nothing of what they want, the
+   * image's view primed before them (`primeView`); set back by the caller
+   */
+  setStillViews: (still: boolean) => void;
+  /**
+   * `camera`'s view told the objects of `scene` that make finer levels as a view wants them, nothing drawn: the
+   * objects that go by the view (`Scene.tellView`), the CPU's wants of every visible object whatever the time since the
+   * last (`Renderable.tellWants`), and a cull on the GPU of those culled there (`prepareCullView`: a page store's
+   * records, read back for `Renderable.whenViewMade`). An image's view, before it is drawn (`levels-of-detail.md §5`)
+   */
+  primeView: (camera: RenderCamera, scene: Scene) => void;
+  /**
+   * The copies of `scene`'s objects `camera`'s view draws at each level of detail, nothing drawn: the view culled as a
+   * frame's but not by what hides them (no occlusion), so their sum is of the copies in view; it tells nothing of what
+   * it wants. The levels as made now (`levels-of-detail.md §9`)
+   */
+  readDrawnLevels: (camera: RenderCamera, scene: Scene) => Promise<DrawnLevels>;
   /** The test of `setOcclusionTest`, e.g. to draw what the scene's depth does not hide (an overlay) and restore it */
   readonly occlusionTest: ((s: Sphere3D) => boolean) | null;
   /**
@@ -331,6 +350,16 @@ export const RendererParams = {
   sphereRaster: PD.Select('auto', PD.arrayToOptions(['off', 'auto', 'on', 'only'] as const), {
     description:
       'Draw small opaque spheres by compute kernels instead of impostor quads (WebGPU with 64-bit atomics, perspective views). "auto" draws those of objects culled on the GPU (merged, many instances: their instances split), where measured faster; "on" also those of unmerged objects (split per sphere, their quads drawn all the same: no faster); merged objects need GPU culling either way (`gpuCulling`); "only" (for testing) draws all spheres of the eligible objects by the kernels, whatever their size, and none as quads of the objects it draws whole (their spheres through the near plane are missing; an instance of a merged object through it drawn as quads).',
+  }),
+  freezeLevels: PD.Boolean(false, {
+    isHidden: true,
+    description:
+      'For measurements: the levels of detail stay those of the view when this was set (its camera plane and level scales: the level of an instance, the fade of a level), while the frustum and the occlusion follow the camera (the sphere raster split by the frozen plane, within the camera near plane itself). An image drawn so against one drawn without is what the levels changed between the two views (the popping).',
+  }),
+  debugLevels: PD.Boolean(false, {
+    label: 'Debug Levels',
+    description:
+      'For debugging: each draw tinted by its level of detail, red the finest (level 0) through orange, yellow, green, cyan to blue for level 5 and coarser; spheres, cylinders, meshes and tubes, the sphere raster too. A geometry that is one level of several (a surface level) by that level; points not tinted.',
   }),
   sphereRasterRadius: PD.Numeric(
     24,
@@ -565,6 +594,7 @@ namespace Renderer {
       frame: undefined as unknown as Frame,
     };
     const lodView = LodView();
+    lodView.spread = ctx.capabilities.integerArithmetic;
     /** the culling view of the last update (camera plane, frustum, level scales), see `LodView.version` */
     const lastView = new Float64Array(30);
     let viewVersions = 0;
@@ -603,6 +633,7 @@ namespace Renderer {
      * own, its levels coarser (`ClipGhostLevelScale`), a version of its own
      */
     const ghostLodView = LodView();
+    ghostLodView.spread = ctx.capabilities.integerArithmetic;
     let ghostLodOf = -1;
     const updateGhostCull = () => {
       if (ghostLodOf !== lodView.version || lodView.version === 0) {
@@ -684,6 +715,7 @@ namespace Renderer {
       uDimStrength: ValueCell.create(p.dimStrength),
       uMarkerPriority: ValueCell.create(p.markerPriority),
       uMarkerAverage: ValueCell.create(0),
+      uDebugLevels: ValueCell.create(p.debugLevels),
 
       uXrayEdgeFalloff: ValueCell.create(p.xrayEdgeFalloff),
       uCssHeight: ValueCell.create(1),
@@ -1084,6 +1116,9 @@ namespace Renderer {
       get cullSecondPending() {
         return culling.secondPending;
       },
+      get drawingSecond() {
+        return drawingSecond;
+      },
       drawObject,
       isVisible,
     });
@@ -1092,6 +1127,11 @@ namespace Renderer {
     let drawingSecond = false;
     /** drawing the marking mask: objects draw their marked instances (`Renderable.renderMarked`) */
     let drawingMarked = false;
+    /** the camera's own plane, the levels' frozen or not (`RendererProps.freezeLevels`), and unscaled */
+    const ownPlane = Plane3D();
+    const cullOwnPlane = Plane3D();
+    /** the level scales and the camera plane of each camera's last update not frozen (`RendererProps.freezeLevels`) */
+    const levelViews = new WeakMap<RenderCamera, { depthScale: number; pixelSize: number; cameraPlane: Plane3D }>();
     const culling = createGpuCulling({
       ctx,
       props: p,
@@ -1111,7 +1151,6 @@ namespace Renderer {
         countedFrame = frame;
       }
       currentFrame = frame;
-      culling.setView(camera);
 
       updateArray(globalUniforms.uView, camera.view);
       updateArray(globalUniforms.uInvView, Mat4.invert(invView, camera.view));
@@ -1160,19 +1199,36 @@ namespace Renderer {
         ValueCell.update(globalUniforms.uFrameRect, Vec4.set(frameRect, fx, fy, fw, fh));
       }
       Vec2.set(frameOffset, fx, fy);
-      // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target)
-      LodView.set(
-        lodView,
-        camera.projection,
-        camera.viewport.height / ctx.pixelRatio,
-        camera.state.mode === 'orthographic',
-      );
-
+      // `freezeLevels`: the level scales and the camera plane (what an instance's level and a level's fade are by, on the
+      // CPU, in the kernels and in the shaders: `uCameraPlane`) stay those of this camera's last update before it was
+      // set (per camera: a frame updates for several, the helper's among them)
+      const levelView = p.freezeLevels ? levelViews.get(camera) : undefined;
+      // the camera's own, frozen or not: the raster's near test by it (`MergedRasterParams.plane`)
       if (cullView) {
-        Plane3D.copy(cameraPlane, cullView.cameraPlane);
+        Plane3D.copy(ownPlane, cullView.cameraPlane);
       } else {
-        Plane3D.copy(cameraPlane, frustum[Frustum3D.PlaneIndex.Near]);
-        cameraPlane.constant -= Plane3D.distanceToPoint(cameraPlane, cameraPosition);
+        Plane3D.copy(ownPlane, frustum[Frustum3D.PlaneIndex.Near]);
+        ownPlane.constant -= Plane3D.distanceToPoint(ownPlane, cameraPosition);
+      }
+      if (levelView) {
+        lodView.depthScale = levelView.depthScale;
+        lodView.pixelSize = levelView.pixelSize;
+        Plane3D.copy(cameraPlane, levelView.cameraPlane);
+      } else {
+        // levels of detail by size on screen: in CSS pixels, of the camera's viewport (not a pass's target)
+        LodView.set(
+          lodView,
+          camera.projection,
+          camera.viewport.height / ctx.pixelRatio,
+          camera.state.mode === 'orthographic',
+        );
+
+        Plane3D.copy(cameraPlane, ownPlane);
+        let view = levelViews.get(camera);
+        if (!view) levelViews.set(camera, (view = { depthScale: 0, pixelSize: 0, cameraPlane: Plane3D() }));
+        view.depthScale = lodView.depthScale;
+        view.pixelSize = lodView.pixelSize;
+        Plane3D.copy(view.cameraPlane, cameraPlane);
       }
       Plane3D.copy(cullPlane, cameraPlane);
       Frustum3D.copy(cullFrustum, frustum);
@@ -1181,8 +1237,14 @@ namespace Renderer {
         cullPlane.constant /= s;
         for (let i = 0; i < 6; ++i) cullFrustum[i as Frustum3D.PlaneIndex].constant /= s;
       }
+      // the raster's near test by the camera's own plane (unscaled, as the culls'): the raster draws by it, a sphere the
+      // frozen plane puts past the near plane and the camera's own not none's
+      Plane3D.copy(cullOwnPlane, ownPlane);
+      cullOwnPlane.constant /= camera.scale;
+      culling.setView(camera, cullOwnPlane);
       // before anything is culled for the view: what the objects that go by it change is drawn in its frame
-      if (tellView) scene.tellView(cullPlane, cullFrustum, lodView);
+      // an image's render none: its view primed before it (`primeView`)
+      if (tellView && !lodView.still) scene.tellView(cullPlane, cullFrustum, lodView);
       // compared at the first cull after this update: updates of other cameras between (picking) don't cull
       viewChecked = false;
       setViewPlanes();
@@ -1824,6 +1886,11 @@ namespace Renderer {
           if (p.sphereRaster === 'off') culling.rasterOff();
         }
         if (props.sphereRasterRadius !== undefined) p.sphereRasterRadius = props.sphereRasterRadius;
+        if (props.freezeLevels !== undefined) p.freezeLevels = props.freezeLevels;
+        if (props.debugLevels !== undefined && props.debugLevels !== p.debugLevels) {
+          p.debugLevels = props.debugLevels;
+          ValueCell.update(globalUniforms.uDebugLevels, p.debugLevels);
+        }
         if (props.sphereRasterObjects !== undefined) p.sphereRasterObjects = props.sphereRasterObjects;
 
         if (props.colorMarker !== undefined && props.colorMarker !== p.colorMarker) {
@@ -1933,6 +2000,53 @@ namespace Renderer {
       },
       setOcclusionTest: (f: ((s: Sphere3D) => boolean) | null) => {
         isOccluded = f;
+      },
+      setStillViews: (still: boolean) => {
+        lodView.still = still;
+      },
+      primeView: (camera: RenderCamera, scene: Scene) => {
+        const still = lodView.still;
+        lodView.still = false;
+        try {
+          update(camera, scene, createFrame(), true, true);
+          culling.prepareView(scene.primitives);
+          const { renderables } = scene.primitives;
+          for (let i = 0, il = renderables.length; i < il; ++i) {
+            const r = renderables[i];
+            if (r.state.visible) r.tellWants?.(cullPlane, cullFrustum, lodView, true);
+          }
+        } finally {
+          lodView.still = still;
+        }
+      },
+      readDrawnLevels: (camera: RenderCamera, scene: Scene) => {
+        const still = lodView.still;
+        const occluded = isOccluded;
+        lodView.still = true;
+        isOccluded = null;
+        const draws: ObjectDraws[] = [];
+        try {
+          update(camera, scene, createFrame(), true, false);
+          culling.prepareView(scene.primitives);
+          const { renderables } = scene.primitives;
+          for (let i = 0, il = renderables.length; i < il; ++i) {
+            const r = renderables[i];
+            if (!isVisible(r, 'color')) continue;
+            cullObject(r);
+            const { dGeometryType, uInstanceCount } = r.values;
+            draws.push({
+              kind: dGeometryType.ref.value,
+              lists: r.getDrawnLists?.(),
+              segments: r.drawnSegments,
+              instanceCount: uInstanceCount.ref.value,
+            });
+          }
+          // its lists read before it returns: the next view's cull writes them
+          return readDrawnLevels(draws);
+        } finally {
+          lodView.still = still;
+          isOccluded = occluded;
+        }
       },
       get occlusionTest() {
         return isOccluded;

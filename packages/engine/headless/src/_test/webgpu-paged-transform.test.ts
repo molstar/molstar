@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { until } from '@molstar/test-harness/wait';
@@ -127,7 +128,7 @@ describe.skipIf(!WebGPU.module)('a page store under a transform on WebGPU', () =
             canvas.requestDraw();
             canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
             await graphics.waitForGpuCommandsComplete();
-            await new Promise((r) => setTimeout(r, 0));
+            await new Promise((r) => setImmediate(r));
             await pending.whenReady();
             const next = Array.from((await graphics.readDrawingBuffer()).data);
             const same = pending.trackedCount === tracked && next.every((v, k) => v === image[k]);

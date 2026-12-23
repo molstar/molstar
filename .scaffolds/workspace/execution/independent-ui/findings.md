@@ -46,9 +46,9 @@
 - What a page from outside met (BRIDGE), each for the lane named; done when `examples/ui-react` needs no way around:
   - `Icon` brings the whole set, 22 kB, into a page whose icons are few: `Button` draws through it, since a name may be any icon (FIX).
   - `Tree` always carries its rows' moving, 8 kB (kept: measured, small).
-- **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
-  base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
-  one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
+- **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, on the base too (7 of 7
+  runs). Done when: the pull request's WebGPU job is read; its message says so.
+- With `c2149e220` merged, graphics' WebGPU tests lie in the headless engine again, above its extensions: named in `DevCycles`.
 - **failure**, on the base too: the genome ring's story at 420 px usually has no legend, now and then it has (0 of 4 loads over ten
   seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
   the cause is named, and the legend is there on every load, or never by a rule (done, SEQDOM: every load).

@@ -12,8 +12,8 @@ import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d';
 import type { FrameProducts } from '@molstar/graphics/canvas3d/passes/products';
 import { SsaoParams } from '@molstar/graphics/canvas3d/passes/ssao';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** a grid of atoms */
@@ -35,12 +35,7 @@ const Ssao = { ...Plain, occlusion: { name: 'on' as const, params: PD.getDefault
 
 /** A canvas with the grid as spacefill; `frame` draws one (its products after) */
 async function setup() {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   await plugin.init();
   const data = await plugin.builders.data.rawData({ data: GridPdb, label: 'test' });
   const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');

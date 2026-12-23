@@ -158,7 +158,7 @@ describe.skipIf(!WebGPU.module)('a nested pack read by range on WebGPU', () => {
           canvas.requestDraw();
           canvas.tick((time += 100) as now.Timestamp, { isSynchronous: true });
           await graphics.waitForGpuCommandsComplete();
-          await new Promise((r) => setTimeout(r, 0));
+          await new Promise((r) => setImmediate(r));
           await pending.whenReady();
           const next = Array.from((await graphics.readDrawingBuffer()).data);
           const same = pending.trackedCount === tracked && next.every((v, k) => v === image[k]);

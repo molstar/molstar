@@ -119,6 +119,9 @@ function clearStats(stats: GraphicsStats) {
   stats.calls.drawInstancedBase = 0;
   stats.calls.multiDrawInstancedBase = 0;
   stats.calls.counts = 0;
+  stats.calls.indirect = 0;
+  stats.calls.replayed = 0;
+  stats.calls.replayedIndirect = 0;
 
   stats.culled.lod = 0;
   stats.culled.frustum = 0;

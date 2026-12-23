@@ -2065,6 +2065,12 @@ importers:
         specifier: 'catalog:'
         version: 2.8.1
     devDependencies:
+      '@molstar/debug-helpers-extension':
+        specifier: workspace:^
+        version: link:../../extensions/debug-helpers
+      '@molstar/geo-export-extension':
+        specifier: workspace:^
+        version: link:../../extensions/geo-export
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
@@ -2417,18 +2423,12 @@ importers:
       '@molstar/engine':
         specifier: workspace:^
         version: link:../../engine/core
-      '@molstar/engine-headless':
-        specifier: workspace:^
-        version: link:../../engine/headless
       '@molstar/graphics':
         specifier: workspace:^
         version: link:../../graphics
       '@molstar/io':
         specifier: workspace:^
         version: link:../../io
-      '@molstar/model':
-        specifier: workspace:^
-        version: link:../../model
       '@molstar/plugin-ui-v5':
         specifier: workspace:^
         version: link:../../ui/v5

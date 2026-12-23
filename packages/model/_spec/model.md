@@ -92,7 +92,9 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
 - **ParticleList** (`model/particles/`): packed coordinates (float32 or on a grid, `Positions`: loops over all branch on
   the kind once, the others read `GridPositions.get`), optional rotations (unit float32 or snorm16 quaternions,
   `ParticleRotations`: readers rotate by `2 / |q|²`, no decoded copy), radii, fibers and attributes; targets (a
-  structure, shape, volume or template per particle); lazily derived transforms and target groups.
+  structure, shape, volume or template per particle); lazily derived transforms and target groups. Made by hand by
+  `Particle.create` (of coordinates and what is wanted of the rest; lengths and target ids checked), never by filling
+  the fields: its caches (`_propertyData`) are a list's own.
 - **Particle tiles** (`model/particles/particle-tiles.ts`): a list subdivided on a regular grid, a particle in the tile
   of its center; a light catalog of what the tiles share known up front (a target's kind and what decides its programs,
   the targets' info, entities, compartments), the tiles' particles and the targets' data served on demand (sync or a

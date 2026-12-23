@@ -97,17 +97,19 @@ export namespace Spheres {
   /**
    * From center xyz and group per sphere (`PositionGroupStride` floats), kept as the geometry's array; `base`: the
    * spheres every `base`-th of a whole's (coarse sites, `ParticleSites.stride`), their levels of detail of the whole, as
-   * quantized sites' (`SphereSites.stride`)
+   * quantized sites' (`SphereSites.stride`); `dimension`: their layout's, the levels' strides by it
+   * (`SphereSites.dimension`)
    */
   export function fromPositionGroup(
     positionGroup: Float32Array,
     sphereCount: number,
     spheres?: Spheres,
     base = 1,
+    dimension = Lod.LodCompactDimension,
   ): Spheres {
     return spheres && !spheres.sites
-      ? update(positionGroup, sphereCount, spheres, base)
-      : fromData(positionGroup, undefined, sphereCount, base);
+      ? update(positionGroup, sphereCount, spheres, base, dimension)
+      : fromData(positionGroup, undefined, sphereCount, base, dimension);
   }
 
   /**
@@ -133,10 +135,12 @@ export namespace Spheres {
     sites: SphereSites | undefined,
     sphereCount: number,
     base = 1,
+    dimension = Lod.LodCompactDimension,
   ): Spheres {
     const sitesCell = sites ? ValueCell.create(sites) : undefined;
     // the levels' base of centers not quantized (`fromPositionGroup`'s), quantized ones' their stride
     const baseCell = ValueCell.create(base);
+    const dimensionCell = ValueCell.create(dimension);
     const getCount = () => spheres.sphereCount;
     const centerGroup = positionGroup ? createCenterGroupData(positionGroup, sphereCount, getCount) : undefined;
     const data = centerGroup ?? createSitesData(sitesCell!, getCount);
@@ -145,7 +149,11 @@ export namespace Spheres {
     const lodLevels = ValueCell.create([] as LodLevelsValue);
     const sizeFactor = ValueCell.create(0);
 
-    const spheres: Spheres & { sitesCell?: ValueCell<SphereSites>; baseCell: ValueCell<number> } = {
+    const spheres: Spheres & {
+      sitesCell?: ValueCell<SphereSites>;
+      baseCell: ValueCell<number>;
+      dimensionCell: ValueCell<number>;
+    } = {
       kind: 'spheres' as const,
       sphereCount,
       positionGroup: positionGroupCell,
@@ -162,6 +170,7 @@ export namespace Spheres {
       hasBoundingSphere: data.hasBoundingSphere,
       sitesCell,
       baseCell,
+      dimensionCell,
       shaderData: {
         positionGroup: positionGroupCell,
         sites: ValueCell.create(sites ? getSitesDataArray(sites, sphereCount) : createDataArray(1, 4, Int16Array)),
@@ -174,13 +183,20 @@ export namespace Spheres {
           const sizeFactorProp = props?.sizeFactor ?? sizeFactor.ref.value;
           const pixelSizeProp = props?.lodPixelSize ?? lodLevels.ref.value.pixelSize ?? 0;
           const radiusProp = props?.lodRadius ?? lodLevels.ref.value.radius ?? LodNominalRadius;
+          const chainProp = {
+            strideStep: props?.lodStrideStep ?? lodLevels.ref.value.strideStep,
+            overcover: props?.lodOvercover ?? lodLevels.ref.value.overcover,
+          };
           const base = sitesCell ? (sitesCell.ref.value.stride ?? 1) : baseCell.ref.value;
+          const dimension = sitesCell ? sitesCell.ref.value.dimension : dimensionCell.ref.value;
           const value = Lod.getLodPixelLevelsValue(
             spheres.sphereCount,
             pixelSizeProp,
             sizeFactorProp,
             radiusProp,
             base,
+            dimension,
+            chainProp,
           );
           ValueCell.update(lodLevels, value);
           ValueCell.update(sizeFactor, sizeFactorProp);
@@ -191,9 +207,11 @@ export namespace Spheres {
     return spheres;
   }
 
-  function update(positionGroup: Float32Array, sphereCount: number, spheres: Spheres, base: number) {
+  function update(positionGroup: Float32Array, sphereCount: number, spheres: Spheres, base: number, dimension: number) {
     spheres.sphereCount = sphereCount;
-    ValueCell.updateIfChanged((spheres as unknown as { baseCell: ValueCell<number> }).baseCell, base);
+    const cells = spheres as unknown as { baseCell: ValueCell<number>; dimensionCell: ValueCell<number> };
+    ValueCell.updateIfChanged(cells.baseCell, base);
+    ValueCell.updateIfChanged(cells.dimensionCell, dimension);
     setPositionGroup(spheres.positionGroup, positionGroup, sphereCount);
     spheres.shaderData.update();
     return spheres;
@@ -221,7 +239,13 @@ export namespace Spheres {
   const { LodNominalRadius } = Lod;
 
   /** `lodRadius` the radius the pixel boundaries assume (`getLodRadius`) */
-  type LodProps = { sizeFactor: number; lodPixelSize?: number; lodRadius?: number };
+  type LodProps = {
+    sizeFactor: number;
+    lodPixelSize?: number;
+    lodRadius?: number;
+    lodStrideStep?: number;
+    lodOvercover?: number;
+  };
 
   /**
    * The radius the pixel boundaries assume at size factor 1: `lodRadius`, or with 0 the largest of the size data (dots,
@@ -285,6 +309,24 @@ export namespace Spheres {
     animation: getAnimationParam(),
     lodPixelSize: getLodPixelSizeParam(),
     lodRadius: getLodRadiusParam(),
+    lodStrideStep: PD.Numeric(
+      Lod.LodChainDefaults.strideStep,
+      { min: 2, max: 20, step: 1 },
+      {
+        ...BaseGeometry.CullingLodCategory,
+        description:
+          'With levels of detail: each level draws every this-many-th sphere of the finer one (7, the default: 1, 7, 49, 343).',
+      },
+    ),
+    lodOvercover: PD.Numeric(
+      Lod.LodChainDefaults.overcover,
+      { min: 0, max: 1, step: 0.05 },
+      {
+        ...BaseGeometry.CullingLodCategory,
+        description:
+          "With levels of detail: how far a coarser level's spheres grow past keeping the volume (0: the volume kept, the default; 1: larger at the coarsest levels).",
+      },
+    ),
   };
   export type Params = typeof Params;
 
@@ -374,6 +416,8 @@ export namespace Spheres {
       sizeFactor: props.sizeFactor,
       lodPixelSize: props.lodPixelSize,
       lodRadius: getLodRadius(props.lodRadius, size),
+      lodStrideStep: props.lodStrideStep,
+      lodOvercover: props.lodOvercover,
     });
     const color = createColors(locationIt, positionIt, theme.color);
     const marker = resolveInstanceGranularity(props.instanceGranularity, groupCount, instanceCount)
@@ -437,7 +481,6 @@ export namespace Spheres {
       dBump: ValueCell.create(BaseGeometry.hasBump(props)),
       uBumpFrequency: ValueCell.create(props.bumpFrequency),
       uBumpAmplitude: ValueCell.create(props.bumpAmplitude),
-      uLodStride: ValueCell.create(1),
 
       ...createInteriorValues(props.interior),
       ...createAnimationValues(props.animation),
@@ -485,7 +528,12 @@ export namespace Spheres {
     if (
       props.sizeFactor !== (lodValue.sizeFactor ?? prevSizeFactor) ||
       props.lodPixelSize !== (lodValue.pixelSize ?? 0) ||
-      (props.lodPixelSize > 0 && lodRadius !== lodValue.radius)
+      (props.lodPixelSize > 0 && lodRadius !== lodValue.radius) ||
+      (props.lodPixelSize > 0 &&
+        ((props.lodStrideStep ?? Lod.LodChainDefaults.strideStep) !==
+          (lodValue.strideStep ?? Lod.LodChainDefaults.strideStep) ||
+          (props.lodOvercover ?? Lod.LodChainDefaults.overcover) !==
+            (lodValue.overcover ?? Lod.LodChainDefaults.overcover)))
     ) {
       const count = values.uVertexCount.ref.value;
       const value = Lod.getLodPixelLevelsValue(
@@ -494,6 +542,8 @@ export namespace Spheres {
         props.sizeFactor,
         lodRadius,
         lodValue.base ?? 1,
+        lodValue.dimension,
+        { strideStep: props.lodStrideStep, overcover: props.lodOvercover },
       );
       ValueCell.update(values.lodLevels, value);
     }

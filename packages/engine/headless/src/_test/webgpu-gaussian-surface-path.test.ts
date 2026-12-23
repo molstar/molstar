@@ -5,17 +5,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { OrderedSet } from '@molstar/core/data/int';
+import { getBoundary } from '@molstar/core/math/geometry/boundary';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
+import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import { createPackedAtomStore, type PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
+import { openComputeBatch } from '@molstar/graphics/gl/compute/batch';
+import { DefaultGaussianDensityProps } from '@molstar/graphics/repr/structure/visual/util/gaussian';
 import {
+  createPositionGaussianSurfaceTextureMesh,
   GaussianSurfaceMeshParams,
   getGaussianSurfaceGpuFallbackReason,
 } from '@molstar/graphics/repr/structure/visual/gaussian-surface-mesh';
 import type { Structure, Unit } from '@molstar/model/model/structure';
-import type { StorageBuffer } from '@molstar/graphics/gl/compute';
+import type { ComputeContext, StorageBuffer } from '@molstar/graphics/gl/compute';
 import { readArenaVertices } from '@molstar/graphics/gl/compute/marching-cubes/arena';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 import { getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
 
@@ -69,12 +78,7 @@ function latticePdb(n: number, spacing: number) {
 
 describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () => {
   it('computes small surfaces on the CPU, others on the GPU at any resolution', async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: 16, height: 16 },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
       const graphics = plugin.canvas3d!.graphics;
@@ -126,15 +130,184 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
     }
   });
 
+  it('extracts position sets in a batch as each alone, an empty surface among them', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+      // `count` points on a lattice `spacing` Å apart
+      const create = (count: number, spacing: number, resolution: number) => {
+        const n = Math.ceil(Math.cbrt(count));
+        const at = (d: number) =>
+          Float32Array.from(
+            { length: count },
+            (_, i) => spacing * (Math.floor(i / n ** d) % n) + Math.sin(i * (d + 1)),
+          );
+        const position = { x: at(0), y: at(1), z: at(2), indices: OrderedSet.ofBounds(0, count) };
+        const sphere = getBoundary(position).sphere;
+        const props = { ...DefaultGaussianDensityProps, resolution, radiusOffset: 1 };
+        const { box } = getBoundary(position);
+        return createPositionGaussianSurfaceTextureMesh(
+          graphics,
+          () => position,
+          box,
+          sphere,
+          () => 1.7,
+          count,
+          props,
+        )!;
+      };
+      // of two grids, one alone at its own; points too far apart for a surface at theirs
+      const sets: [count: number, spacing: number, resolution: number][] = [
+        [200, 3, 1],
+        [900, 3, 1],
+        [50, 3, 1],
+        [400, 3, 2],
+        [27, 60, 30],
+        [8, 60, 30],
+      ];
+      const read = async (mesh: TextureMesh) => {
+        await mesh.arena.extracted;
+        const { vertexCount, vertices } = (await mesh.arena.read(graphics.compute, mesh.vertexCount))!;
+        const sum = Vec3();
+        for (let i = 0; i < vertexCount; ++i) {
+          for (let k = 0; k < 3; ++k) sum[k] += vertices[4 * i + k] / vertexCount;
+        }
+        return { vertexCount, center: sum };
+      };
+      const alone = [];
+      for (const s of sets) alone.push(await read(await create(...s)));
+      const passes = vi.spyOn(graphics.compute, 'beginComputePass');
+      const scope = openComputeBatch(graphics.compute);
+      const all = sets.map((s) => create(...s));
+      scope.close();
+      const batched = await Promise.all((await Promise.all(all)).map(read));
+      // a stack of each grid of several sets
+      const stacks = passes.mock.calls.filter(([props]) => props?.label === 'gaussian density bricks');
+      expect(stacks).toHaveLength(2);
+      expect(alone.slice(0, 4).every((s) => s.vertexCount > 0)).toBe(true);
+      expect(alone[4].vertexCount).toBe(0);
+      for (let i = 0; i < sets.length; ++i) {
+        // the dense density's half floats move a corner across the isolevel now and then
+        const { vertexCount, center } = alone[i];
+        expect(Math.abs(batched[i].vertexCount - vertexCount), `${i}`).toBeLessThanOrEqual(vertexCount * 0.005);
+        expect(Vec3.distance(batched[i].center, center), `${i}`).toBeLessThan(0.05);
+      }
+      passes.mockRestore();
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  it('reads packed atoms on the GPU as those gathered on the CPU, alone and in a batch, each uploaded once', async () => {
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
+    try {
+      await plugin.init();
+      const graphics = plugin.canvas3d!.graphics as GraphicsContext & { compute: ComputeContext };
+      const store = createPackedAtomStore();
+      // radii of their own, as many as their types
+      const tables = [[1.2, 1.7, 2.4], [1.9], [1.5, 2], [1.2, 1.7, 2.4, 1.6]].map((t) => Float32Array.from(t));
+      const offset = 1;
+      // quantized, negative values and an origin of its own among them
+      const sets = [200, 900, 50, 3000].map((count, s) => {
+        const radii = tables[s];
+        const n = Math.ceil(Math.cbrt(count));
+        const origin = Vec3.create(500 * s, -70, 3);
+        const scale = 0.01;
+        const data = new Int16Array(4 * count);
+        for (let i = 0; i < count; ++i) {
+          for (let d = 0; d < 3; ++d) {
+            data[4 * i + d] = Math.round((3 * ((Math.floor(i / n ** d) % n) - n / 2) + Math.sin(i * (d + 1))) / scale);
+          }
+          data[4 * i + 3] = i % radii.length;
+        }
+        const at = (d: number) => Float32Array.from({ length: count }, (_, i) => origin[d] + scale * data[4 * i + d]);
+        const position = { x: at(0), y: at(1), z: at(2), indices: OrderedSet.ofBounds(0, count) };
+        const atoms = { count, data, origin, scale, radii: radii.map((r) => r + offset) };
+        return { count, position, boundary: getBoundary(position), atoms, radii };
+      });
+      type Source = PackedAtomStore | undefined | 'gathered';
+      const create = ({ count, position, boundary, atoms, radii }: (typeof sets)[0], source: Source) => {
+        const isPacked = source !== 'gathered';
+        const props = { ...DefaultGaussianDensityProps, resolution: 1, radiusOffset: offset };
+        const packed = isPacked ? { atoms, maxRadius: Math.max(...radii) + offset, store: source } : undefined;
+        const getPosition = () => {
+          if (isPacked) throw new Error('read on the CPU');
+          return position;
+        };
+        const radius = (i: number) => radii[i % radii.length];
+        const { box, sphere } = boundary;
+        return createPositionGaussianSurfaceTextureMesh(
+          graphics,
+          getPosition,
+          box,
+          sphere,
+          radius,
+          count,
+          props,
+          undefined,
+          undefined,
+          packed,
+        )!;
+      };
+      const read = async (mesh: TextureMesh) => {
+        await mesh.arena.extracted;
+        const { vertexCount, vertices, groups } = (await mesh.arena.read(graphics.compute, mesh.vertexCount))!;
+        const center = Vec3();
+        let group = 0;
+        for (let i = 0; i < vertexCount; ++i) {
+          for (let k = 0; k < 3; ++k) center[k] += vertices[4 * i + k] / vertexCount;
+          // packed as group + 1
+          group += (groups[i * 4] * 65536 + groups[i * 4 + 1] * 256 + groups[i * 4 + 2] - 1) / vertexCount;
+        }
+        return { vertexCount, center, group };
+      };
+      const batch = async (source: Source) => {
+        const scope = openComputeBatch(graphics.compute);
+        const all = sets.map((s) => create(s, source));
+        scope.close();
+        return Promise.all((await Promise.all(all)).map(read));
+      };
+      const alone = async (source: Source) => {
+        const all = [];
+        for (const s of sets) all.push(await read(await create(s, source)));
+        return all;
+      };
+      const uploads = vi.spyOn(store, 'get');
+      // without a store, or room in it, uploaded for each density
+      const full = { ...createPackedAtomStore(), get: vi.fn(() => undefined) };
+      for (const make of [alone, batch]) {
+        const expected = await make('gathered');
+        for (const source of [store, undefined, full]) {
+          const actual = await make(source);
+          sets.forEach((s, i) => {
+            const { vertexCount, center, group } = expected[i];
+            expect(vertexCount).toBeGreaterThan(0);
+            // float32 sums in another order move a corner across the isolevel now and then
+            expect(Math.abs(actual[i].vertexCount - vertexCount), `${i}`).toBeLessThanOrEqual(vertexCount * 0.005);
+            expect(Vec3.distance(actual[i].center, center), `${i}`).toBeLessThan(0.05);
+            expect(group).toBeGreaterThan(s.count * 0.3);
+            expect(Math.abs(actual[i].group - group), `${i}`).toBeLessThan(s.count * 0.005);
+          });
+        }
+        expect(full.get).toHaveBeenCalled();
+        full.get.mockClear();
+      }
+      // of the store all along, its buffer kept: each set's atoms where first put
+      const results = uploads.mock.results.map((r) => r.value);
+      expect(results.length).toBeGreaterThan(sets.length);
+      expect(new Set(results.map((r) => r.buffer)).size).toBe(1);
+      expect([...new Set(results.flatMap((r) => r.starts))].sort((a, b) => a - b)).toEqual([0, 200, 1100, 1150]);
+      store.dispose();
+    } finally {
+      plugin.dispose();
+    }
+  });
+
   // a cell's group is its first corner's; at coarse resolutions that corner may lie beyond the range the density records
   // the nearest atom in (no group: drawn black), as for the separate atoms of a trace-only surface of a large structure
   it('gives every vertex of a coarse GPU surface a group', { tags: ['medium'] }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: 16, height: 16 },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
       const data = await plugin.builders.data.rawData({ data: latticePdb(18, 12), label: 'lattice' });
@@ -183,12 +356,7 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
   });
 
   it('chooses the GPU or the CPU per unit, and again when the props change', { tags: ['medium'] }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: 16, height: 16 },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
       const data = await plugin.builders.data.rawData({ data: chainsPdb([6000, 300, 300], 100), label: 'chains' });
@@ -228,12 +396,7 @@ describe.skipIf(!WebGPU.module)('Gaussian surfaces on WebGPU: CPU or GPU', () =>
   it('draws the GPU wireframe with about the lines of the CPU wireframe, the WebGL-only path not for lines', {
     tags: ['medium'],
   }, async () => {
-    const plugin = await HeadlessPluginContext.create(
-      { webgpu: WebGPU.module! },
-      DefaultPluginSpec(),
-      { width: 16, height: 16 },
-      { backend: 'webgpu' },
-    );
+    const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: 16, height: 16 });
     try {
       await plugin.init();
       const data = await plugin.builders.data.rawData({ data: globulePdb(6000), label: 'globule' });

@@ -3,6 +3,8 @@
 ## Status
 
 - **Current**: proposed, nothing built. Decisions open (see Open).
+- Refined for the page store by [lod-ladder.md](lod-ladder.md): levels and stages, sphere strides by dimension, size
+  corrections a stage.
 - What the meso\* viewer adapter needs from graphics to draw a whole scene (its render IR: a list a placement set,
   instanced targets, transient looks a frame) at every zoom, from a cell in view to a protein's atoms, scalable,
   holding each datum once, without popping, within a frame budget.

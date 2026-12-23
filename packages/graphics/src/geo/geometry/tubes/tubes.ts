@@ -47,6 +47,8 @@ export interface Tubes {
 
   /** Number of control points */
   pointCount: number;
+  /** Whether the first point is the whole tube's octahedron (`tube-octahedron.ts`), its coarsest level */
+  octahedron: boolean;
   /**
    * Per point (`TubeStride` floats, the only copy; the shaders read it as `tTube`): its position and group; the
    * direction across the tube halfway from the point before (the frame's normal there) and half the width along it;
@@ -73,15 +75,16 @@ export interface Tubes {
 
 export namespace Tubes {
   /** From the data of `pointCount` control points (`TubeStride` floats each), kept as the geometry's array */
-  export function create(pointData: Float32Array, pointCount: number, tubes?: Tubes): Tubes {
+  export function create(pointData: Float32Array, pointCount: number, tubes?: Tubes, octahedron = false): Tubes {
     const data = createDataArray(pointCount * 3, 4, Float32Array, pointData);
     if (tubes) {
       tubes.pointCount = pointCount;
+      tubes.octahedron = octahedron;
       if (tubes.lodLevels.ref.value.length > 0) ValueCell.update(tubes.lodLevels, [] as LodLevelsValue);
       ValueCell.update(tubes.pointData, data);
       return tubes;
     }
-    return fromData(data, pointCount);
+    return fromData(data, pointCount, octahedron);
   }
 
   /**
@@ -94,29 +97,46 @@ export namespace Tubes {
 
   /**
    * The levels of detail by the distance: level `j` (of `errors.length + 1`, the finest first) drawn from where a
-   * pixel covers `errors[j - 1]` over `tolerance` in Å, fading over `fade` of a boundary's distance before it; none
-   * with `errors` empty or `tolerance` 0
+   * pixel covers `errors[j - 1]` over `tolerance` in Å, fading over `fade` of a boundary's distance before it, its round
+   * profiles' width times `scales[j]` (1 without: `getTubeWidthScale`); none with `errors` empty or `tolerance` 0.
+   * `octahedronStart` (Å a pixel covers): the tube's octahedron (`octahedron`) one more level from there on, the
+   * others ended there, its starts its own (`LodLevelsValue.own`)
    */
-  export function setLevels(tubes: Tubes, errors: readonly number[], tolerance: number, fade = 0) {
-    if (errors.length === 0 || !(tolerance > 0)) {
+  export function setLevels(
+    tubes: Tubes,
+    errors: readonly number[],
+    tolerance: number,
+    fade = 0,
+    scales?: readonly number[],
+    octahedronStart?: number,
+  ) {
+    const own = octahedronStart !== undefined;
+    if ((errors.length === 0 && !own) || !(tolerance > 0)) {
       if (tubes.lodLevels.ref.value.length > 0) ValueCell.update(tubes.lodLevels, [] as LodLevelsValue);
       return tubes;
     }
     const count = getDrawCount(tubes);
     const value: LodLevelsValue[0][] = [];
+    const end = octahedronStart ?? Infinity;
     for (let j = 0; j <= errors.length; ++j) {
       value.push([
-        j === 0 ? 0 : errors[j - 1] / tolerance,
-        j === errors.length ? Infinity : errors[j] / tolerance,
+        j === 0 ? 0 : Math.min(errors[j - 1] / tolerance, end),
+        j === errors.length ? end : Math.min(errors[j] / tolerance, end),
         count,
-        1,
+        scales?.[j] ?? 1,
         1,
         0,
       ]);
     }
+    if (own) value.push([end, Infinity, count, 1, 1, 0]);
     ValueCell.update(
       tubes.lodLevels,
-      Object.assign(value, { pixelSize: tolerance, ranges: true, fade }) as LodLevelsValue,
+      Object.assign(value, {
+        pixelSize: tolerance,
+        ranges: true,
+        fade,
+        ...(own ? { own } : {}),
+      }) as LodLevelsValue,
     );
     return tubes;
   }
@@ -129,7 +149,7 @@ export namespace Tubes {
     return hashFnv32a([tubes.pointCount, tubes.pointData.ref.version]);
   }
 
-  function fromData(data: DataArray<Float32Array>, pointCount: number): Tubes {
+  function fromData(data: DataArray<Float32Array>, pointCount: number, octahedron: boolean): Tubes {
     const boundingSphere = Sphere3D();
     let groupMapping: GroupMapping;
 
@@ -139,6 +159,7 @@ export namespace Tubes {
     const tubes = {
       kind: 'tubes' as const,
       pointCount,
+      octahedron,
       pointData: ValueCell.create(data),
       lodLevels: ValueCell.create([] as LodLevelsValue),
       get boundingSphere() {
@@ -169,8 +190,10 @@ export namespace Tubes {
     return tubes;
   }
 
-  /** The points moved by `t` (their directions across with it: a rigid motion's) */
+  /** The points moved by `t` (their directions across with it: a rigid motion's); of a tube without an octahedron */
   export function transform(tubes: Tubes, t: Mat4) {
+    // its second axis' angle is from a direction that does not turn with the first (`getTubeOctahedronFrame`)
+    if (tubes.octahedron) throw new Error('a tube with an octahedron is not transformed');
     const data = tubes.pointData.ref.value;
     transformPositionArray(t, data.array, 0, tubes.pointCount, TubeStride);
     const d = Vec3();
@@ -311,7 +334,7 @@ export namespace Tubes {
       ...createEmptyLayersMember(),
       ...transform,
 
-      itemPatterns: ValueCell.create(getTubePatterns()),
+      itemPatterns: ValueCell.create(getTubePatterns(tubes.octahedron)),
       itemLevel: ValueCell.create(0),
       lodLevels: tubes.lodLevels,
 

@@ -14,8 +14,8 @@ import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { BufferUsage, MapMode, TextureUsage } from '@molstar/graphics/gl/webgpu/constants';
-import { HeadlessPluginContext } from '@molstar/engine-headless/context';
 import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createWebGPUPlugin } from './webgpu-plugin.js';
 import { WebGPU } from './webgpu-module.js';
 
 /** two chains of a grid of atoms, side by side: an object each */
@@ -48,13 +48,9 @@ async function readTexture(graphics: WebGPUContext, texture: GPUTexture) {
  * A canvas with two chains as spacefill, `props` set; `frame` draws one and reads where it went (the drawing buffer, or
  * a wrapped texture once `toTexture` is called)
  */
-async function setup(props: (p: Canvas3DProps) => Partial<Canvas3DProps>) {
-  const plugin = await HeadlessPluginContext.create(
-    { webgpu: WebGPU.module! },
-    DefaultPluginSpec(),
-    { width: Size, height: Size },
-    { backend: 'webgpu' },
-  );
+async function setup(props: (p: Canvas3DProps) => Partial<Canvas3DProps>, own = false) {
+  // the worker's context unless `own` (a test that loses its device)
+  const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size }, { own });
   // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
     vi.stubGlobal(
@@ -268,9 +264,10 @@ describe.skipIf(!WebGPU.module)('frames drawn into a wrapped texture on WebGPU',
   it("go back to the drawing buffer when the context changes: the texture was the old device's", {
     timeout: 60_000,
   }, async () => {
-    const { canvas, graphics, frame, toTexture, dispose } = await setup((p) => ({
-      multiSample: { ...p.multiSample, mode: 'off' },
-    }));
+    const { canvas, graphics, frame, toTexture, dispose } = await setup(
+      (p) => ({ multiSample: { ...p.multiSample, mode: 'off' } }),
+      true,
+    );
     try {
       toTexture();
       expect(countForeground(await frame())).toBeGreaterThan(200);

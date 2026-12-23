@@ -367,9 +367,10 @@ or a load does the same from each.
 - **Options** (`StructHostOptions`, v5's `ViewerOptions` by what they do here): `hostPluginSpec` writes
   `config.data.providers.pdb` (`pdbProvider`), `config.volume.streaming.server` (`volumeStreamingServer`),
   `config.canvas.lookDefaults` (`illumination`, `backgroundColor`, over the spec's own), `config.settings.overrides`'
-  `device` (`pixelScale`, `pickScale`, `transparency`, `resolutionMode`, `graphicsBackend`, `powerPreference`: a host's
-  values for the run, over the person's kept values, never kept, plugin › Configuration), `config.reporting.log.debug`
-  (`debug`); `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
+  `device` (`pixelScale`, `pickScale`, `pickPadding`, `transparency`, `resolutionMode`, `graphicsBackend`,
+  `powerPreference`, `stats`, the canvas's display of frame times and memory for development: a host's values for the
+  run, over the person's kept values, never kept, plugin › Configuration), `config.reporting.log.debug` (`debug`);
+  `hostViewerSpec` the layout (`embedded`), `theme`, `splash`, and `backgroundFollowsTheme: false` with a
   `backgroundColor`; `hostCanvasHost` v5's `webgl` backend and `allowMajorPerformanceCaveat`; `applyHostOptions`
   `view.set-layout { panel, controls }` (v5's `layoutShowControls`, `collapseLeftPanel`, `layoutControlsDisplay`;
   controls never under `embedded`), `view.expand` (`layoutIsExpanded`), the core's debug and timing modes
@@ -470,14 +471,13 @@ order: the snapshot, the structure URL, MolViewSpec, the database ids (v5's orde
 | `hide-controls`, `collapse-left-panel`                                                                 | `view.set-layout { panel: 'hidden' }`: every control (the rail, the panel, the compact bar; Show controls brings them back); `{ panel: 'collapsed' }` (the one panel is the rail's) |
 | `show-toggle-fullscreen`                                                                               | accepted: the toolbar's Fullscreen is always there (`core.toolbar.fullscreen`)                                                                                                      |
 | `pdb-provider`, `emdb-provider`, `map-provider`                                                        | `config.data.providers.pdb`; the EMDB load's `provider`; `config.volume.streaming.server` (v5's two servers)                                                                        |
-| `pixel-scale`, `pick-scale`, `transparency`, `resolution-mode`                                         | the device settings for the visit (`config.settings.overrides.device`: over the kept ones, never kept)                                                                              |
+| `pixel-scale`, `pick-scale`, `pick-padding`, `transparency`, `resolution-mode`                         | the device settings for the visit (`config.settings.overrides.device`: over the kept ones, never kept)                                                                              |
 | `graphics-backend` (the v6 viewers', not 5.x's), `prefer-webgl1` (5.x's: `webgl1`), `power-preference` | the device's backend and power preference (`webgl`: the canvas host's own)                                                                                                          |
 | `allow-major-performance-caveat`                                                                       | the canvas host's; off by default as in v5 (a slow, software context refused)                                                                                                       |
 | `illumination`                                                                                         | the look's illumination on in a new view (`config.canvas.lookDefaults`)                                                                                                             |
 | `debug-mode`, `timing-mode`                                                                            | the core's debug and timing modes; the log's debug lines                                                                                                                            |
 | `stats` (the app's)                                                                                    | the canvas's display of frame times and memory on, a device setting for the visit (for development)                                                                                 |
 | `embedded`, `theme` (the app's)                                                                        | the embedded layout; the UI theme for this visit (the kept one untouched)                                                                                                           |
-| `pick-padding`                                                                                         | **not applied**, said: the engine's `pickPadding` is a device prop with no device setting here (a setting to add)                                                                   |
 
 ## The app
 

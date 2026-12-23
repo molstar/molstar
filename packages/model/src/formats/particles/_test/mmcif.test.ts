@@ -465,6 +465,30 @@ describe('mmCIF particle targets', () => {
     for (let k = 0; k < 3; ++k) expect(center[k]).toBeCloseTo([11 / 3, 0, 0][k], 5);
   });
 
+  it("are in a spatial order where asked, not the rows': a level's every stride-th site spread over them", async () => {
+    // the rows from x 10 down to 0: read from 0 up (Morton order along a line)
+    const reversed = placementCif
+      .replace('ATOM 1 C CA ALA A 1 1 0 0 0 1', 'ATOM 1 C CA ALA A 1 1 10 0 0 1')
+      .replace('ATOM 3 C CA ALA A 1 3 10 0 0 1', 'ATOM 3 C CA ALA A 1 3 0 0 0 1');
+    const parsed = await CIF.parseText(reversed).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const read = async (spatialOrder?: boolean) => {
+      const list = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, parsed.result, {
+        assemblyId: '1',
+        variant: 'standard',
+        spatialOrder,
+      });
+      const target = list.targetMapping!.get(0)!;
+      if (target.kind !== 'sites') throw new Error('expected a sites target');
+      expect(Array.from(target.sites.chains!.offsets)).toEqual([0, 3]);
+      return Array.from(target.sites.positions);
+    };
+    expect(await read(true)).toEqual([0, 0, 0, 1, 0, 0, 10, 0, 0]);
+    // off by default: the rows' order
+    expect(await read()).toEqual([10, 0, 0, 1, 0, 0, 0, 0, 0]);
+    expect(await read(false)).toEqual([10, 0, 0, 1, 0, 0, 0, 0, 0]);
+  });
+
   it("are a chain's sites as one run, labelled by its label_asym_id", async () => {
     const parsed = await CIF.parseText(placementCif).run();
     if (parsed.isError) throw new Error(parsed.message);
@@ -540,6 +564,88 @@ describe('mmCIF particle targets', () => {
       nearest = Math.min(nearest, d);
     }
     expect(nearest).toBeLessThan(1e-3);
+  });
+
+  it("have their own model's trace where the assembly names some of the models: a target's id not a frame's", async () => {
+    // three models of a chain each, apart and of 5, 4 and 3 residues; the assembly of models 2 and 3 alone (its
+    // targets 0 and 1), the file's frames of all three
+    const lengths = [5, 4, 3];
+    const atoms = lengths.flatMap((n, m) =>
+      Array.from(
+        { length: n },
+        (_, r) => `ATOM ${m * 10 + r + 1} C CA ALA A 1 ${r + 1} ${r * 3.8} ${m * 50} 0 ${m + 1}`,
+      ),
+    );
+    const text = `data_petworld_models
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.pdbx_PDB_model_num
+${atoms.join('\n')}
+
+loop_
+_pdbx_struct_assembly_gen.assembly_id
+_pdbx_struct_assembly_gen.oper_expression
+_pdbx_struct_assembly_gen.asym_id_list
+_pdbx_struct_assembly_gen.PDB_model_num
+1 '(1)' A 2
+1 '(1)' A 3
+
+loop_
+_pdbx_struct_oper_list.id
+_pdbx_struct_oper_list.matrix[1][1]
+_pdbx_struct_oper_list.matrix[1][2]
+_pdbx_struct_oper_list.matrix[1][3]
+_pdbx_struct_oper_list.matrix[2][1]
+_pdbx_struct_oper_list.matrix[2][2]
+_pdbx_struct_oper_list.matrix[2][3]
+_pdbx_struct_oper_list.matrix[3][1]
+_pdbx_struct_oper_list.matrix[3][2]
+_pdbx_struct_oper_list.matrix[3][3]
+_pdbx_struct_oper_list.vector[1]
+_pdbx_struct_oper_list.vector[2]
+_pdbx_struct_oper_list.vector[3]
+1 1 0 0 0 1 0 0 0 1 0 0 0
+`;
+    const parsed = await CIF.parseText(text).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const list = await createParticleListFromMmcifAssembly(RuntimeContext.Synchronous, parsed.result, {
+      assemblyId: '1',
+      traces: true,
+    });
+    for (const [id, model] of [
+      [0, 1],
+      [1, 2],
+    ]) {
+      const sites = sitesOf(list, id);
+      expect(sites.count).toBe(lengths[model]);
+      // the trace of the target's model: its points at its sites (another model's are apart)
+      const trace = sites.trace!;
+      expect(trace).toBeDefined();
+      for (let k = 0; k < trace.count; ++k) {
+        let nearest = Infinity;
+        for (let i = 0; i < sites.count; ++i) {
+          nearest = Math.min(
+            nearest,
+            Math.hypot(
+              sites.positions[i * 3] - trace.positions[k * 3],
+              sites.positions[i * 3 + 1] - trace.positions[k * 3 + 1],
+              sites.positions[i * 3 + 2] - trace.positions[k * 3 + 2],
+            ),
+          );
+        }
+        expect(nearest).toBeLessThan(4);
+      }
+    }
   });
 
   it('are none without resolving targets', async () => {

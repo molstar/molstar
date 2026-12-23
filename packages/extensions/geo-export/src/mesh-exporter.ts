@@ -6,7 +6,11 @@
  */
 
 import { sort, arraySwap } from '@molstar/core/data/util';
-import { type GraphicsRenderObject, getMergedMembers, isMergedRenderObject } from '@molstar/graphics/gl/render-object';
+import {
+  type GraphicsRenderObject,
+  getFinestMergedMembers,
+  isMergedRenderObject,
+} from '@molstar/graphics/gl/render-object';
 import type { MeshValues } from '@molstar/graphics/gl/renderable/mesh';
 import { type LodLevelsValue, LodWholeCount } from '@molstar/graphics/gl/renderable';
 import type { LinesValues } from '@molstar/graphics/gl/renderable/lines';
@@ -24,7 +28,7 @@ import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
 import type { TextureMeshValues } from '@molstar/graphics/gl/renderable/texture-mesh';
 import type { BaseValues, SizeValues } from '@molstar/graphics/gl/renderable/schema';
 import { createDataArray, type DataArray, readGpuDataArrays } from '@molstar/graphics/gl/renderable/util';
-import type { GraphicsContext } from '@molstar/graphics/gl/context';
+import type { GraphicsContext, TextureData } from '@molstar/graphics/gl/context';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { getTrilinearlyInterpolated } from '@molstar/graphics/geo/geometry/mesh/color-smoothing';
 import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
@@ -54,9 +58,16 @@ const v3sub = Vec3.sub;
 const v3dot = Vec3.dot;
 const v3unitY = Vec3.unitY;
 
+/** The textures of captured values (`capture`), by their cells: read when captured, their owner may destroy them */
+const CapturedTextures = new WeakMap<ValueCell<Texture>, Promise<TextureData>>();
+
+function readTexture(graphics: GraphicsContext, cell: ValueCell<Texture>) {
+  return CapturedTextures.get(cell) ?? graphics.readTextureData(cell.ref.value);
+}
+
 /** The bytes of a texture (the color, overpaint and transparency grids of smoothed colors are rgba8 or r8) */
-async function readTextureBytes(graphics: GraphicsContext, texture: Texture) {
-  const { array } = await graphics.readTextureData(texture);
+async function readTextureBytes(graphics: GraphicsContext, cell: ValueCell<Texture>) {
+  const { array } = await readTexture(graphics, cell);
   if (!(array instanceof Uint8Array)) throw new Error('expected a ubyte texture');
   return array;
 }
@@ -144,6 +155,83 @@ function getFinestLevelRange(levels: LodLevelsValue | undefined) {
     if (count > 0 && count !== LodWholeCount) return { first: levels[j][5] ?? 0, count };
   }
   return undefined;
+}
+
+type ArrayCopies = Map<ArrayBufferView, ArrayBufferView>;
+
+function copyArray<T extends ArrayBufferView>(array: T, copies: ArrayCopies): T {
+  let copy = copies.get(array);
+  if (!copy) copies.set(array, (copy = (array as unknown as Uint8Array).slice()));
+  return copy as T;
+}
+
+function isTypedArray(v: unknown): v is ArrayBufferView {
+  return ArrayBuffer.isView(v) && !(v instanceof DataView);
+}
+
+/**
+ * `values` (a merged member's inherited ones too) as they are now, whatever becomes of them: in cells of their own,
+ * their arrays copied (what makes a geometry or its data anew writes into the same ones), one of several values once
+ */
+function copyValues<V extends object>(values: V, copies: ArrayCopies): V {
+  const now: { [k: string]: unknown } = {};
+  for (const k in values) {
+    const cell = values[k] as ValueCell<unknown> | undefined;
+    if (!cell || typeof cell !== 'object' || !('ref' in cell)) {
+      now[k] = cell;
+      continue;
+    }
+    let { ref } = cell;
+    const { value } = ref;
+    if (isTypedArray(value)) {
+      ref = { ...ref, value: copyArray(value, copies) };
+    } else if (value && typeof value === 'object' && 'array' in value && isTypedArray(value.array)) {
+      // of one written on the GPU the array is not read
+      if (!(value as DataArray<any>).gpu) ref = { ...ref, value: { ...value, array: copyArray(value.array, copies) } };
+    }
+    now[k] = { ref };
+  }
+  return now as V;
+}
+
+/** What is written of an object, as it was when taken */
+interface Capture {
+  /** the object, its values the live ones */
+  readonly object: GraphicsRenderObject;
+  readonly values: Promise<GraphicsRenderObject['values']>;
+  /** its surface in the vertex arena, its pages kept till `release`, and the extraction `values` are of */
+  readonly arena: ArenaSurface | undefined;
+  readonly generation: number | undefined;
+  readonly release: (() => void) | undefined;
+}
+
+/** Copies `object`'s values and begins to read what of them is on the GPU, before it returns */
+function capture(object: GraphicsRenderObject, graphics: GraphicsContext, copies: ArrayCopies): Capture {
+  const arena = 'meta' in object.values ? ArenaSurface.fromValues(object.values) : undefined;
+  const values = copyValues(object.values, copies) as BaseValues & Partial<TextureMeshValues>;
+  const reads: Promise<unknown>[] = [];
+  const take = (cell: ValueCell<Texture> | undefined) => {
+    if (!cell?.ref.value) return;
+    const read = graphics.readTextureData(cell.ref.value);
+    CapturedTextures.set(cell, read);
+    reads.push(read);
+  };
+  if (values.colorType?.ref.value.startsWith('volume')) take(values.tColorGrid);
+  if (values.overpaintType?.ref.value === 'volumeInstance') take(values.tOverpaintGrid);
+  if (values.transparencyType?.ref.value === 'volumeInstance') take(values.tTransparencyGrid);
+  if (object.type === 'texture-mesh' && !arena) {
+    take(values.tPosition);
+    take(values.tNormal);
+    take(values.tGroup);
+  }
+  const read = readGpuDataArrays(values);
+  return {
+    object,
+    values: Promise.all([read, ...reads]).then(([v]) => v as GraphicsRenderObject['values']),
+    arena,
+    generation: arena?.extraction,
+    release: arena?.hold(),
+  };
 }
 
 export abstract class MeshExporter<D extends RenderObjectExportData> implements RenderObjectExporter<D> {
@@ -249,7 +337,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const aTransform = getInstanceMatricesById(values);
     const instanceCount = values.uInstanceCount.ref.value;
 
-    const colorGrid = await readTextureBytes(graphics, values.tColorGrid.ref.value);
+    const colorGrid = await readTextureBytes(graphics, values.tColorGrid);
     const interpolated = getTrilinearlyInterpolated({
       vertexCount,
       instanceCount,
@@ -284,7 +372,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const aTransform = getInstanceMatricesById(values);
     const instanceCount = values.uInstanceCount.ref.value;
 
-    const overpaintGrid = await readTextureBytes(graphics, values.tOverpaintGrid.ref.value);
+    const overpaintGrid = await readTextureBytes(graphics, values.tOverpaintGrid);
     const interpolated = getTrilinearlyInterpolated({
       vertexCount,
       instanceCount,
@@ -319,7 +407,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const aTransform = getInstanceMatricesById(values);
     const instanceCount = values.uInstanceCount.ref.value;
 
-    const transparencyGrid = await readTextureBytes(graphics, values.tTransparencyGrid.ref.value);
+    const transparencyGrid = await readTextureBytes(graphics, values.tTransparencyGrid);
     const interpolated = getTrilinearlyInterpolated({
       vertexCount,
       instanceCount,
@@ -511,6 +599,12 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       let overpaintColor: Color;
       let overpaintAlpha: number;
       switch (overpaintType) {
+        case 'instance': {
+          const idx = instanceIndex * 4;
+          overpaintColor = Color.fromArray(tOverpaint, idx);
+          overpaintAlpha = tOverpaint[idx + 3] / 255;
+          break;
+        }
         case 'groupInstance': {
           const idx = (instanceIndex * groupCount + group) * 4;
           overpaintColor = Color.fromArray(tOverpaint, idx);
@@ -577,6 +671,9 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     let transparency: number = 0;
     if (dTransparency) {
       switch (transparencyType) {
+        case 'instance':
+          transparency = tTransparency[instanceIndex] / 255;
+          break;
         case 'groupInstance': {
           const idx = instanceIndex * groupCount + group;
           transparency = tTransparency[idx] / 255;
@@ -835,6 +932,23 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     }
   }
 
+  /** the items of a surface in the vertex arena, kept till they are read; said where there is nothing to read */
+  private static async readArena(
+    arena: ArenaSurface,
+    values: { drawCount: ValueCell<number> },
+    graphics: GraphicsContext,
+  ) {
+    const release = arena.hold();
+    try {
+      await graphics.resources.pending.whenReady();
+      const read = await arena.read(graphics.compute!, values.drawCount.ref.value);
+      if (!read) console.warn('geo-export: a surface with nothing to read (let go meanwhile?), left out');
+      return read;
+    } finally {
+      release();
+    }
+  }
+
   /**
    * The values of lines with their lines in `tLine` and their count: of lines in pages of the vertex arena (WebGPU,
    * `tLine` empty) the drawn ones read back from the pages (the count read back, as the texture mesh's), each its start
@@ -844,8 +958,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
   private static async getLines(values: LinesValues, graphics: GraphicsContext) {
     const arena = ArenaSurface.fromValues(values);
     if (!arena || !graphics.compute) return { values, lineCount: values.uVertexCount.ref.value / 2 };
-    await graphics.resources.pending.whenReady();
-    const read = await arena.read(graphics.compute, values.drawCount.ref.value);
+    const read = await MeshExporter.readArena(arena, values, graphics);
     if (!read) return { values, lineCount: 0 };
     const { vertices, groups, vertexCount } = read;
     const lineCount = vertexCount / 2;
@@ -1145,8 +1258,7 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     const arena = ArenaSurface.fromValues(values);
     if (arena && graphics.compute) {
       // in pages of the vertex arena (WebGPU): the count read back, the vertices gathered from the pages
-      await graphics.resources.pending.whenReady();
-      const read = await arena.read(graphics.compute, values.drawCount.ref.value);
+      const read = await MeshExporter.readArena(arena, values, graphics);
       if (!read) return;
       const { vertices, normals, groups, vertexCount, localIndices } = read;
       // data by vertex by a vertex's index in its surface, its capacity per instance (`uIsoVertexCapacity`)
@@ -1172,9 +1284,9 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
       return;
     }
     const [position, normal, group] = await Promise.all([
-      graphics.readTextureData(values.tPosition.ref.value),
-      graphics.readTextureData(values.tNormal.ref.value),
-      graphics.readTextureData(values.tGroup.ref.value),
+      readTexture(graphics, values.tPosition),
+      readTexture(graphics, values.tNormal),
+      readTexture(graphics, values.tGroup),
     ]);
     // positions and normals are float textures, groups rgba8 or float
     const vertices = position.array as Float32Array;
@@ -1195,12 +1307,61 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     });
   }
 
-  async add(renderObject: GraphicsRenderObject, graphics: GraphicsContext, ctx: RuntimeContext): Promise<void> {
+  add(renderObject: GraphicsRenderObject, graphics: GraphicsContext, ctx: RuntimeContext): Promise<void> {
+    return this.addAll([renderObject], graphics, ctx);
+  }
+
+  /**
+   * Adds `renderObjects` as they are now: what is written of all of them is copied, or its read from the GPU begun,
+   * before the first wait, so that one gone or made anew, or a level of detail let go, while others are written is
+   * neither lost nor written twice. But of a surface in the vertex arena extracted again meanwhile: written as it is
+   * at its turn. `onObject` called before each is written (a merged object's members each)
+   */
+  async addAll(
+    renderObjects: readonly GraphicsRenderObject[],
+    graphics: GraphicsContext,
+    ctx: RuntimeContext,
+    onObject?: (index: number, count: number) => Promise<void> | void,
+  ): Promise<void> {
+    const objects: GraphicsRenderObject[] = [];
+    for (const o of renderObjects) this.collect(o, objects);
+    const copies: ArrayCopies = new Map();
+    const captures: (Capture | undefined)[] = [];
+    try {
+      for (const o of objects) captures.push(capture(o, graphics, copies));
+      copies.clear();
+      await Promise.all(captures.map((c) => c!.values));
+      for (let i = 0, il = captures.length; i < il; ++i) {
+        await onObject?.(i, il);
+        const { object, arena, generation, release, values } = captures[i]!;
+        // its count read back first: too large for the room made, the surface is extracted again
+        if (arena) await graphics.resources.pending.whenReady();
+        const current =
+          arena && arena.extraction !== generation && arena.active.ref.value
+            ? capture(object, graphics, new Map())
+            : undefined;
+        try {
+          const v = await (current?.values ?? values);
+          await this.addObject({ ...object, values: v } as GraphicsRenderObject, graphics, ctx);
+        } finally {
+          current?.release?.();
+        }
+        // not kept past its turn
+        release?.();
+        captures[i] = undefined;
+      }
+    } finally {
+      for (const c of captures) c?.release?.();
+    }
+  }
+
+  /** the objects written of `renderObject` into `out` */
+  private collect(renderObject: GraphicsRenderObject, out: GraphicsRenderObject[]) {
     if (!renderObject.state.visible && !this.options.includeHidden) return;
     // a merged object's values are its members' in segments (group and layer offsets per member): its members are
     // exported, each with its own values
     if (isMergedRenderObject(renderObject)) {
-      for (const member of getMergedMembers(renderObject)) await this.add(member, graphics, ctx);
+      for (const member of getFinestMergedMembers(renderObject)) this.collect(member, out);
       return;
     }
     if (renderObject.values.drawCount.ref.value === 0) return;
@@ -1208,10 +1369,10 @@ export abstract class MeshExporter<D extends RenderObjectExportData> implements 
     // a level of detail that is a geometry of its own: the finest one made of what it shows alone
     const levels = (renderObject.values as { lodLevels?: ValueCell<LodLevelsValue> }).lodLevels?.ref.value;
     if (isCoarserLevelGeometry(levels)) return;
-    // data written on the GPU (smoothed colors and layers, `DataArray.gpu`, merged or not) read back as drawn
-    const values = await readGpuDataArrays(renderObject.values);
-    if (values !== renderObject.values) renderObject = { ...renderObject, values } as GraphicsRenderObject;
+    out.push(renderObject);
+  }
 
+  private async addObject(renderObject: GraphicsRenderObject, graphics: GraphicsContext, ctx: RuntimeContext) {
     switch (renderObject.type) {
       case 'mesh':
         return this.addMesh(renderObject.values as MeshValues, graphics, ctx);

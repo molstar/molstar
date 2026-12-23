@@ -241,7 +241,7 @@ const BlobRadiusPerSize = 0.5;
  */
 const BlobResolutionScale = 0.5;
 /** Hard ceiling on the adjusted resolution (also re-guarded by box size in `getReasonableResolution`). */
-const BlobMaxResolution = 20;
+export const BlobMaxResolution = 20;
 
 /** The grid's resolution of a blob surface of `box`: `resolution` adjusted to the blobs' size (`adjustResolution`) */
 export function getBlobSurfaceResolution(box: Box3D, props: BlobDensityProps) {
@@ -288,7 +288,7 @@ export function adjustBlobSurfaceResolution(
 }
 
 /** The passes of the blobs' grouping: `clustering`'s iterations, `emeans`' epochs, none for `grid` */
-export function getBlobClusterIterations({ blobMethod }: BlobDensityProps) {
+export function getBlobClusterIterations({ blobMethod }: Pick<BlobDensityProps, 'blobMethod'>) {
   return blobMethod.name === 'clustering'
     ? blobMethod.params.iterations
     : blobMethod.name === 'emeans'

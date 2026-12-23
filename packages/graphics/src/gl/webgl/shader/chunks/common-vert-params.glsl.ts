@@ -4,8 +4,10 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
+import { LevelSpread } from '../../../renderable.js';
 import { InstanceDataVec4s } from '../../../renderable/merged.js';
 import { SegmentTexels } from '../../../renderable/schema.js';
+import { level_band } from './level-dither.glsl.js';
 import {
   CopyLayerBlock,
   CopyLayerKinds,
@@ -163,10 +165,29 @@ vec3 gridModelPosition;
     // (spheres', points') by the instance's
     // segment (\`aSegment.w\`), see SegmentSchema
     #define aSegmentSphere read_tSegment(int(aSegment.w) * ${SegmentTexels})
-    #define aSegmentLod read_tSegment(int(aSegment.w) * ${SegmentTexels} + 1)
-    #define aSegmentStride read_tSegment(int(aSegment.w) * ${SegmentTexels} + 2)
     #define aSegmentItem read_tSegment(int(aSegment.w) * ${SegmentTexels} + 3)
     #define aSegmentSites read_tSegment(int(aSegment.w) * ${SegmentTexels} + 4)
+    // a level's value of a pair of texels: levels 0 to 3 in texel \`low\`, 4 to 7 in \`high\` (\`SegmentSchema.tSegment\`)
+    float segmentLevelComponent(const in vec4 v, const in int j) {
+        int k = j < 4 ? j : j - 4;
+        return k == 0 ? v.x : (k == 1 ? v.y : (k == 2 ? v.z : v.w));
+    }
+    #define segmentLevelValue(low, high, j) segmentLevelComponent(read_tSegment(int(aSegment.w) * ${SegmentTexels} + ((j) < 4 ? (low) : (high))), (j))
+    // the level's scale, stride (quads') and a mesh's offset along its normals (\`LodLevelsValue\`'s \`offset\`)
+    #define segmentLod(j) segmentLevelValue(1, 8, j)
+    #define segmentStride(j) segmentLevelValue(2, 9, j)
+    #define segmentLevelOffset(j) segmentLevelValue(6, 10, j)
+    /**
+     * the start of level \`k\` (0 to 8) of a member's own starts of levels 1 to 7 (\`a\` xyz levels 1 to 3, \`b\` 4 to 7;
+     * Å a pixel covers): 0 for level 0, past the last level infinite
+     */
+    float segmentLevelStartOf(const in vec4 a, const in vec4 b, const in int k) {
+        if (k <= 0) return 0.0;
+        if (k >= 8) return 3.0e38;
+        return k < 4 ? segmentLevelComponent(vec4(0.0, a.xyz), k) : segmentLevelComponent(b, k);
+    }
+    #define aSegmentLevelStarts read_tSegment(int(aSegment.w) * ${SegmentTexels} + 7)
+    #define segmentLevelStartsHigh() read_tSegment(int(aSegment.w) * ${SegmentTexels} + 11)
     #define groupInstanceIndex(inst, grp) (int(aSegment.y) + int(inst) * int(aSegment.x) + int(grp))
     #define groupIndex(grp) (int(aSegment.z) + int(grp))
     #define InvariantBoundingSphere aSegmentSphere
@@ -184,4 +205,28 @@ vec3 gridModelPosition;
 // the index of the marker and layer data, per instance or group instance (uInstanceGranularity); integers: the instance
 // ids (\`aInstance\`) and offsets past 2^24 exact (WebGL2; floats on WebGL1)
 #define granularityIndex(inst, grp) (uInstanceGranularity ? int(inst) : groupInstanceIndex(inst, grp))
+
+// an instance's factor on its distance for its level (\`LevelSpread\`), by its placement \`t\` (its transform's
+// translation): WebGPU's \`levelSpreadAt\`, the same hash (the CPU's \`getLevelSpread\`); none on WebGL1 (no integers:
+// its culls none either, \`LodView.spread\`)
+#if __VERSION__ == 100
+    #define levelSpreadAt(t) 1.0
+#else
+    float levelSpreadOf(const in uint key) {
+        // none for a key of 0
+        if (key == 0u) return 1.0;
+        uint x = key * 747796405u + 2891336453u;
+        x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+        x = (x >> 22u) ^ x;
+        // by 2^-24 multiplied (exact: a division may be approximate in a shader)
+        return 1.0 + ${LevelSpread} * (float(x >> 8u) * (1.0 / 16777216.0) - 0.5);
+    }
+    float levelSpreadAt(const in vec3 t) {
+        // in eighths of an Å, made positive (to 2^17 Å either way)
+        uvec3 q = uvec3(ivec3(floor(t * 8.0)) + ivec3(1048576));
+        return levelSpreadOf((q.x * 73856093u) ^ (q.y * 19349663u) ^ (q.z * 83492791u));
+    }
+#endif
+
+${level_band}
 `;

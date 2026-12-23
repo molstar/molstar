@@ -26,8 +26,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## Workspace and tooling
 
-- `version:check` refuses a dependency cycle of any kind, dev dependencies included; the headless engine no longer
-  depends on the geometry export extension
+- `version:check` refuses a dependency cycle of any kind, dev dependencies included, but those it names with a reason
+  (the headless engine's WebGPU tests)
 
 ## Seq\*
 

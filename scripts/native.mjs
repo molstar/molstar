@@ -77,7 +77,8 @@ async function main() {
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
-    const dependencies = { gl: '8.1.6' };
+    // gl's release candidate: prebuilt binaries for current Node (8.1.6 has none past Node 22 on Windows)
+    const dependencies = { gl: '10.0.0-rc.2' };
     if (args.includes('--canvas') || previous?.dependencies?.canvas) dependencies.canvas = '2.11.2';
     // Dawn's Node.js bindings (prebuilt), for the headless WebGPU backend
     if (args.includes('--webgpu') || previous?.dependencies?.webgpu) dependencies.webgpu = '0.6.2';

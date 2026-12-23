@@ -22,6 +22,7 @@ The rules behind it are the principles package's ([`_core`](../principles/_core/
 | [checklist.md](checklist.md) | one line an item, ticked in the commit that merges it | `execution/<work-id>/checklist.md` |
 | [state.md](state.md) | the current state only, rewritten in place, about a screen | `execution/<work-id>/state.md` |
 | [findings.md](findings.md) | a row a merged lane and gate; the open items, the maintainer's words first among them; the questions for the next gate | `execution/<work-id>/findings.md` |
+| [thread.md](thread.md) | work the maintainer drives step by step in one session: the question, the tries with their verdicts, the decisions, the measures, the close | `execution/<work-id>/threads/<id>.md` |
 | [brief.md](brief.md) | a normal or core lane's instructions, at most a page | `execution/<work-id>/briefs/<lane>.md` |
 | [foldback.md](foldback.md) | what the work taught, each proposal with the rule it changes and its cost | `execution/<work-id>/foldback.md` |
 | [record.md](record.md) | the permanent record: asked, decided, delivered, what it cost, learned, left open | `records/<work-id>/<date>-<name>.md` |
