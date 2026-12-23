@@ -8,7 +8,7 @@
 // takes alone (a button, a tree): `Icon` with the set, 23 kB, is `icon.ts`. A name of the set draws at once where
 // anything of the page has it (`Icon`, `set.ts`), else the set loads when a name first needs it.
 
-import { type IconGlyph, type IconName, registeredIcon, reserveIcons } from '../../icons.js';
+import { type IconGlyph, type IconName, registeredIcon } from '../../icons.js';
 import { LoadOnce } from '../../load-once.js';
 import { Glyph, type IconLook, strokeSvg, withLook } from './glyph.js';
 
@@ -21,8 +21,15 @@ export interface IconProps extends IconLook {
 
 /** The set's markup by name, once it is here. */
 let markups: Readonly<Record<string, string>> | undefined;
-/** The set's module, for a page that did not import it. */
-const setModule = new LoadOnce(() => import('./set.js'));
+/** The set's module, for a page that did not import it; a load that fails is warned once, the next icon asks again. */
+const setModule = new LoadOnce(() =>
+  import('./set.js').catch((e) => {
+    console.warn('The icons did not load', e);
+    throw e;
+  }),
+);
+/** The icons drawn as their box, for the set to fill however it comes; held weakly, as one may be gone before it does. */
+let waiting: { readonly svg: WeakRef<SVGSVGElement>; readonly name: string }[] = [];
 /** The parsed `<svg>` by a name of the set. */
 const templates = new Map<string, SVGSVGElement>();
 /** The unknown names already warned about (`Icon` draws `circle-help` for them). */
@@ -30,11 +37,23 @@ const warnedUnknown = new Set<string>();
 /** What an unknown name draws. */
 const UnknownIcon = 'circle-help';
 
-/** The set's icons (`set.ts` gives them as it loads): from now on every name of it draws at once. */
+/** The set's icons (`set.ts` gives them as it loads): the boxes are filled, and from now on every name draws at once. */
 export function provideIconSet(set: Readonly<Record<string, string>>): void {
   if (markups) return;
   markups = set;
-  reserveIcons(set);
+  const boxes = waiting;
+  waiting = [];
+  for (const { svg, name } of boxes) {
+    const box = svg.deref();
+    if (!box) continue;
+    try {
+      // as it would be drawn now: an app may have registered the name since
+      box.append(...IconOnDemand({ name: name as IconName }).childNodes);
+    } catch (e) {
+      // an app's glyph that is refused: its own box stays empty, not the others'
+      console.warn(`The icon "${name}" is not drawn`, e);
+    }
+  }
 }
 
 /** An icon of the set, parsed once a name; one of no name of it is `circle-help`, warned once a name. */
@@ -58,10 +77,8 @@ function ofSet(set: Readonly<Record<string, string>>, name: string): SVGSVGEleme
 /** A name's icon while the set is on its way: its box, at its size and with its name, the shapes put in as it comes. */
 function later(props: IconProps): SVGSVGElement {
   const svg = withLook(strokeSvg(), props);
-  setModule.load().then(
-    () => svg.append(...ofSet(markups!, String(props.name)).cloneNode(true).childNodes),
-    (e) => console.warn('The icons did not load', e),
-  );
+  waiting.push({ svg: new WeakRef(svg), name: String(props.name) });
+  setModule.load().catch(() => {});
   return svg;
 }
 
@@ -71,8 +88,8 @@ function later(props: IconProps): SVGSVGElement {
  */
 export function IconOnDemand(props: IconProps): SVGSVGElement {
   const { name } = props;
-  if (markups && Object.hasOwn(markups, name)) return withLook(ofSet(markups, name), props);
-  // an app's glyph is found by its markup, so a name removed and registered again draws what it names now
+  // an app's glyph goes before the set's of its name, so what is drawn does not depend on whether the set is here; it
+  // is found by its markup, so a name removed and registered again draws what it names now
   const glyph = String(name).startsWith('<') ? (name as IconGlyph) : registeredIcon(name);
   if (glyph !== undefined) return Glyph({ ...props, glyph });
   return markups ? withLook(ofSet(markups, name), props) : later(props);

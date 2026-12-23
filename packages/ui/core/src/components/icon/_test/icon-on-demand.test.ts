@@ -46,11 +46,52 @@ describe('IconOnDemand, on a page without the set', () => {
     expect(early).toContain('<circle');
     await import('../set.js');
     expect(icon.IconOnDemand({ name: 'eye' }).outerHTML).toBe(early);
-    // another glyph under a name of the set: the set's kept, warned
-    expect(icon.IconOnDemand({ name: 'x' }).innerHTML).not.toContain('M0 0h1');
-    expect(warn.mock.calls.map((c) => String(c[0]))).toEqual([expect.stringMatching(/"x" is taken/)]);
-    // and once more, as an app composed twice
-    registerIcons({ eye: lucideEye });
+    // an app's own glyph under a name of the set stays the app's, and nothing is said
+    expect(icon.IconOnDemand({ name: 'x' }).innerHTML).toContain('M0 0h1');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('draws the glyph an app registers under a name of the set, whichever came first', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const early = icon.IconOnDemand({ name: 'x' });
+    // drawn as a box, registered, then the set comes: the app's too; one it cannot draw keeps no other from it
+    const boxes = [icon.IconOnDemand({ name: 'eye-off' }), icon.IconOnDemand({ name: 'eye' })];
+    const removeEye = registerIcons({ 'eye-off': '<image href="x"/>', eye: '<path d="M0 0h2"/>' });
+    await import('../set.js');
+    expect(boxes.map((b) => b.innerHTML)).toEqual(['', expect.stringContaining('M0 0h2')]);
     expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockClear();
+    removeEye();
+    expect(early.innerHTML).not.toContain('M0 0h1');
+    const remove = registerIcons({ x: '<path d="M0 0h1"/>' });
+    expect(icon.IconOnDemand({ name: 'x' }).innerHTML).toContain('M0 0h1');
+    remove();
+    expect(icon.IconOnDemand({ name: 'x' }).innerHTML).toBe(early.innerHTML);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a load that failed is warned once, and its icons are drawn when a later one succeeds', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let fails = true;
+    vi.doMock('../set.js', async (original) => {
+      if (fails) throw new Error('offline');
+      return original();
+    });
+    try {
+      const drawn = [icon.IconOnDemand({ name: 'eye' }), icon.IconOnDemand({ name: 'x' })];
+      await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r));
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(drawn.map((d) => d.children.length)).toEqual([0, 0]);
+      fails = false;
+      vi.doUnmock('../set.js');
+      const next = icon.IconOnDemand({ name: 'eye' });
+      await vi.waitFor(() => expect(next.children.length).toBeGreaterThan(0));
+      expect(drawn[0].innerHTML).toBe(next.innerHTML);
+      expect(drawn[1].children.length).toBeGreaterThan(0);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('../set.js');
+    }
   });
 });
