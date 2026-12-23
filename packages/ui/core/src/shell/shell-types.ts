@@ -11,7 +11,7 @@ import type { MenuItem } from '../components/context-menu/context-menu.js';
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child, MaybeReactive } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { BandMode, DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
+import type { AreaCorner, BandMode, DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { CardAt } from '../components/card/floating-card.js';
 import type { ShellModel } from './shell-model.js';
@@ -288,13 +288,15 @@ export interface ShellViewDef {
   readonly band?: {
     readonly mode?: BandMode;
     readonly end?: number;
+    /** No padding around the view in its band: it draws from edge to edge and insets itself. */
+    readonly bare?: boolean;
     // a band's header (shell §2.1, A band's header)
     /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
     readonly header?: BandHeader;
   };
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
-  /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */
+  /** False: its geometry is not kept (it opens at its default place and size each time; shell §2, A place kept). */
   readonly remember?: boolean;
   /** A card that stays on a press outside it (Escape or its ✕ close it). */
   readonly persistent?: boolean;
@@ -302,6 +304,7 @@ export interface ShellViewDef {
    * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
    * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip from its
    * `show` until it is closed (another view shown over it keeps it there: Settings never closes a plot); its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
+   * It opens where it was left (shell §2, A place kept); a band leaves the layout as it closes, its kept size remembered.
    */
   readonly onDemand?: boolean;
   /**
@@ -401,12 +404,10 @@ export interface NamedLayout {
 
 /** What the app says of the corners new windows take (`ShellOptions.windowCorners`). */
 export interface WindowCorners {
-  /** The parts that lie over the main area now (relative to it). */
-  readonly occupied: () => readonly Rect[];
-  /** Px a window keeps from the area's edges (default 16). */
+  /** What lies over the main area now: a corner by name, or rectangles relative to the area. */
+  readonly occupied: () => readonly (Rect | AreaCorner)[];
+  /** Px a window keeps from the edges (default 16). */
   readonly inset?: number;
-  /** Px of the area's top that a band takes: the top corners lie under it. */
-  readonly top?: number;
 }
 
 export interface ShellOptions {
@@ -428,7 +429,7 @@ export interface ShellOptions {
    */
   readonly layouts?: readonly NamedLayout[];
   /**
-   * Where a new window with no kept place opens (shell §2, Window geometry): at the first free corner of the main area
+   * Where a new window with no kept place opens (shell §2, Window geometry): at the first free corner of the free rectangle
    * (`freeCorner`: top right, top left, bottom left, bottom right), what `occupied` returns (rectangles relative to the
    * main area) taking a corner. Without it, the cascade.
    */

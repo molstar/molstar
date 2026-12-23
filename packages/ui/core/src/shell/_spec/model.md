@@ -236,8 +236,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   (`person-acts.ts`). A view moved by the person has its new place as its home: its place in the layout is it. An
   instance, and a view whose home places it at `show` (`float`, `stage`, `band`), leave the layout (shown again, at
   their home: the app placed them); a `band` view in its band is hidden there instead (its edge, mode and kept size kept
-  for Put back; with `remember: false` it leaves); an on-demand view keeps its rule (below). Why: a view closed in one
-  place came back and in another was lost for good.
+  for Put back; on demand or with `remember: false` it leaves); any other on-demand view keeps its rule (below). Why: a
+  view closed in one place came back and in another was lost for good.
 - **Every layout write** (`#setLayout`, one place) keeps what refers to the layout true in the same batch: the windows
   fitted (each at least its views' `minSize`, inside the main area); the maximize and the active pane (§2.1); what was
   kept for a ref that left the layout and every layer goes (its port's states, its own title, its subject and section
@@ -268,24 +268,35 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   shown over again while that one shows there (`#over`, kept for the session), else folds. The rail's menu offers no
   Show for it. Why: a panel opened from another (Settings over a plot, a note's editor over a list of notes) docked as a
   card layer could not be resized, hid the panel under it, and closed when another panel opened.
-- **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle this session
-  (`remember` not false), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it),
-  else cascaded from the main area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its
-  `minSize`. Every layout write fits every window (`#fitWindows`): at least its views' `minSize`, then clamped
-  (`clampRect`): no larger than the main area and inside it (the area wins over `minSize`). Before the main area is
-  measured (headless), windows are placed in `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable
-  however the shell shrinks. `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px
-  in (a plot floated at the stage's top right), clamped the same; the app keeps a person's box per pane if it wants it
-  (§5). **A place kept** (`ShellLayout.places`: ref → `Rect`, relative to the main area): `save()` writes each view's
-  last rectangle (the open windows', the session's last ones) unless its `remember` is false; a stored layout's places
-  are read back like the session's last rectangles (`newWindowRect`: this session's, else the layout's, else below), and
-  a reset forgets them. A layout holds `places` only once a window was placed. A stored entry that is no rectangle is
-  dropped (the layout and the other entries are kept). **A free corner**
-  (`freeCorner(area, size, occupied, { inset, top })`): the first corner of the main area, top right, top left, bottom
-  left, bottom right, that no rectangle of `occupied` overlaps, the top corners under `top` px (a band) and `inset` px
-  in (default `WindowMargin`); undefined when all four are taken. `ShellOptions.windowCorners` (`occupied()`, `inset`,
-  `top`) makes a new window with no kept place and no anchor use it, else it cascades. Why: an app with parts over its
-  content opened windows under them.
+- **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle (A place
+  kept, below), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it), else
+  cascaded from the free rectangle's top-left (16 px in, 24 px a step, inside it while it has the room); embedded, at
+  0.8 of its size; at least its `minSize`. Every layout write fits every window (`#fitWindows`): at least its views'
+  `minSize`, then clamped (`clampRect`): no larger than the main area and inside it (the area wins over `minSize`).
+  Before the main area is measured (headless), windows are placed in `UnmeasuredArea` (1200 × 800). Why: a window's
+  header stays reachable however the shell shrinks. `cornerRect(area, size, corner, inset)` places one at a corner of
+  the main area, `inset` px in (a plot floated at the stage's top right), clamped the same. **A free corner**
+  (`freeCorner(area, size, occupied, { inset, within })`): the first corner of `within` (default the whole main area),
+  top right, top left, bottom left, bottom right, that nothing in `occupied` takes (a corner by name, a rectangle it
+  would overlap), `inset` px in (default `WindowMargin`); undefined when all four are taken.
+  `ShellOptions.windowCorners` (`occupied()`, `inset`) makes a new window with no kept place and no anchor use the
+  corners of the free rectangle (§2.1: below the bands, beside the docked parts in `over`), the open windows taking
+  theirs, else (all four taken too) it cascades there. Why: an app with parts over its content opened windows under
+  them.
+- **A place kept** (`ShellLayout.places`: ref → `KeptPlace` `{ floating?, rect?, edge?, mode?, at?, size? }`;
+  `view-places.ts`): where a view was left, part of the layout. Written by the move or the close that takes it from a
+  window (its rectangle, `floating`), docks it (`floating: false`, its rectangle kept) or takes it out of a band (its
+  edge, mode, order there and kept size; a fitted band no size), and by `save()` for the open windows' views and the
+  on-demand ones it leaves out; never what a hold made of it, never for a view whose `remember` is false. Read as a view
+  opens: any window at its rectangle; a band shown at its home where it was (at its view's first edge once the view does
+  not take that one; `at` counts the bands left there too, so several come back in their order however they closed);
+  **an on-demand view where it was left**, in a window or docked, whatever its home. **Only a reset forgets places**
+  (the reset's undo brings them back): a named layout's own win, the others stay; an undo gives back the ones its step
+  changed, what was remembered since stays. A `restore` is another layout: its places are its own. Of instances
+  (`id#key`) the last `MaxInstancePlaces` (32) are kept. Why bounded: an instance closed may be shown again by its key,
+  and the shell never learns that it will not. A stored entry of a wrong shape is dropped (the layout and the other
+  entries are kept); a rectangle alone reads as `{ rect }`. Why: every app with plots kept where each was beside the
+  layout, and had to follow resets and undos to keep the two together.
 - **Persistence**: the app stores the layout; the shell never touches storage. `save()` hands the value out (views with
   `remember: false` taken out, so they open at their home and default size each session); `restore(value)` takes one
   back: validated field by field (`validateLayout`: another version, or any field of a wrong shape or missing, is
@@ -310,9 +321,9 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   every app's and undoable.
 - **Reset** (`resetLayout(options?)`, in `layout-store.ts`): the default layout, every registered view at its place in
   it (those it lacks at their homes, late ones included), nothing hidden but the on-demand views, no windows, the rail
-  shown, the session's last window rectangles forgotten. The person's is one undo step (never a clear of the steps),
-  refused while locked (`layoutLocked`) and when nothing would change (`unchanged`). Reset and restore also drop a grid
-  asked for before the main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
+  shown, the places kept forgotten. The person's is one undo step (never a clear of the steps), refused while locked
+  (`layoutLocked`) and when nothing would change (`unchanged`). Reset and restore also drop a grid asked for before the
+  main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
 - **Reset location** (`resetLocation(ref, options?)`, `atHome(ref)`): one view back at its place in the default layout,
   shown (unhidden, its group open and active, the column it is under unfolded, as `show`), the rest kept: into its group
   there when that group is in the layout, else to its def's `home` (`dock`). `atHome` is true when it is shown in that
@@ -350,15 +361,24 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   layout, makes its two new values only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it
   is the app's (a camera's centre slides to its middle, a document pads by its insets); the shell does not know what the
   content is.
+- **The panes' rectangles** (`ShellModel.paneRects: ReadonlyState<ReadonlyMap<string, Rect>>`; `pane-rects.ts`): where
+  each pane of the region lies, by `content` or the ref of the view it shows, in the main area's px, header and all (the
+  content's pane under the bands over it: `contentRect` is what is clear). Computed from the region's tree and its box
+  (the docked rectangle inside the pushing bands), never measured; a pane as long as its content across its side has the
+  whole of its place; hidden panes and windows have none, a pane maximized in the region the whole box. A new map only
+  when a pane moves, comes or goes; nothing computed by a write that keeps the tree. The region's left and right are the
+  screen's in a right-to-left page too (its rows are laid left to right there), as every rectangle and band is. What
+  draws over the whole main area, whatever its panes, is a part's `content` place (§2.2). Why: a line from one pane to
+  another, or an overlay over a grid, measured the panes and followed each splitter by hand.
 - **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`;
   `setStageChrome({ top, bottom })`, given by the stage's `onStageChrome`, and its state `stageChrome`): from the
-  content's own box (its pane in `beside`, the main area in `over`, each inside the pushing bands) to its rectangle
-  clear of every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two
-  bottom covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the
-  content port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it
-  lies in that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a
-  card, not a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by
-  hand to centre a camera.
+  content's own box (its pane in `beside`, the main area inside the pushing bands in `over`) to its rectangle clear of
+  every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two bottom
+  covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the content
+  port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it lies in
+  that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a card, not
+  a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to
+  centre a camera.
 - **A stage's slot insets** (`ShellModel.stageInsets: ReadonlyState<StageInsets>`): `contentInsets` less the stage's own
   line and bottom row (`stageChrome`), the value a stage on the content takes as its `insets`: its slots inside the
   content's clear rectangle, its own chrome not counted twice, under `beside` (the content port's insets) and `over`
@@ -500,13 +520,13 @@ work needs the rest live.
   person works with.
 
 - **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
-  under `over` the free rectangle the docked parts leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
-  (columns × rows) places the content and `refs` as the cells in one call and one undo step, the content first, then
-  `refs` in their order; every view of the panes beside the content not among them is closed (its background tabs too).
-  Refused with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`:
-  `gridViews`), a view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or
-  `removable: false` for the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main
-  area came out unequal under `over`.
+  what the docked parts and the pushing bands leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')` (columns ×
+  rows) places the content and `refs` as the cells in one call and one undo step, the content first, then `refs` in
+  their order; every view of the panes beside the content not among them is closed (its background tabs too). Refused
+  with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`: `gridViews`), a
+  view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or `removable: false` for
+  the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main area came out unequal
+  under `over`.
 
 **A view's handle** (`viewHandle(el, ref)`, `view-handle.ts`, or `data-msui-view-handle="<ref>"` on an element the app
 draws: a grip in a body, a chip on the line): a press on it moved past the slop starts the shell's drag of that view
@@ -547,10 +567,11 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   move (`DockTarget` `{ kind: 'band', edge, size? }`, checked as a move into the region). A view says where it may lie
   (`placements.edges`, default `DefaultBandEdges`: the top and the bottom) and refuses the rest with its reason
   (`placements.offEdge`, else `notAtEdge`); a refusal changes nothing. `home: 'band'` places it at its first edge at
-  `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view with
-  `remember: false` leaves the layout instead). Why: the person's Hide must not lose a band for good. Placed `over`, it
-  stays hidden in its band; placed `replace`, it leaves for a pane and its band is kept: placed `off` it goes back there
-  (hidden), laid at that edge again its mode and kept size come back.
+  `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view on
+  demand leaves the layout instead, its kept size remembered; one with `remember: false`, nothing of it). Why: the
+  person's Hide must not lose a band for good. Placed `over`, it stays hidden in its band; placed `replace`, it leaves
+  for a pane and its band is kept: placed `off` it goes back there (hidden), laid at that edge again its mode and kept
+  size come back.
 - **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
   goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer,
   past a band of its own mode only (pushing bands lie nearer the edge than those over the content, whatever the order),
@@ -558,17 +579,21 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 - **Over or pushing** (`band.mode`: the view's default, `over` unless it says; the person's in its menu,
   `bands.setMode`): `over` lies on the content, its backdrop the content's colour at 70 % (`--msui-stage-color`) fading
   past its inner edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; `push` is a pane at that
-  edge, opaque in the content's colour, a hairline on its inner edge, the content's own box inset by it, never a pane
-  beside it (`--msui-shell-push-*` on the main area, the content's margins: in `beside` the pushing insets, in `over`
-  the bands' inner edges from the main area's). Where they lie is the model's (`bands.geometry`, `band-view.tsx` draws
-  it): along the content's own box (the docked rectangle less the panes beside the content), in both dockings, so a band
-  never covers a pane beside the content; the pushing bands first from its edges (nearer the edge than the bands over
-  the content), then the bands over the content from what they leave; at an edge in their order; top and bottom the
-  box's whole width, the sides the height between. `contentRect` is that box less the bands that show (folded or hidden:
-  none); the free rectangle (`free`, `freeInsets`) is the docked one less their insets. The shell's own layers keep to
-  the docked parts (`--msui-shell-free-*`, `bands.dockedInsets`). Under a `replace` the content is away (paused under
-  the view) and so are its bands and their stack, back when it ends. A layout write that moves no band computes no
-  geometry (`_test/free.quick.ts`).
+  edge, opaque in the content's colour, a hairline on its inner edge, the region (the content and the panes beside it)
+  inside it: a frame around them all (`--msui-shell-push-*` on the main area, the region's inset: in `beside` the
+  pushing insets, in `over` the bands' inner edges from the main area's). Where they lie is the model's
+  (`bands.geometry`, `band-view.tsx` draws it), in both dockings: the pushing bands from the docked rectangle's edges,
+  then the bands over the content from the edges of its pane inside them, so a band over the content never covers a pane
+  beside it; at an edge in their order; top and bottom the box's whole width, the sides the height between. Why a frame:
+  a strip that takes room (a track, a transport) belongs to every pane, and a header under it would not line up.
+  `contentRect` is the content's pane less the bands over it (folded or hidden: none); the free rectangle (`free`,
+  `freeInsets`) is the docked one less their insets. The shell's own layers keep to the docked parts
+  (`--msui-shell-free-*`, `bands.dockedInsets`). Under a `replace` the content is away (paused under the view) and so
+  are its bands and their stack, back when it ends. A layout write that moves no band computes no geometry
+  (`_test/free.quick.ts`).
+- **A bare band** (`band.bare`): no padding around the view, which draws from the band's edges and insets itself (a view
+  that is part of the content: a track on its colour). Why: an app took the padding off by reaching into the shell's
+  elements.
 - **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
   own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
   `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole
@@ -587,16 +612,16 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   is in it (`data-shown`), in the tab order. They wait, 800 ms at most (`BandChromeLingerMs`), for a pointer that left
   the band across its inner edge within 96 px of them, only while it comes nearer (and for a finger): the way to them
   may lead over the content, and a press there must never land on a button the pointer did not go to. **Where another
-  band lies past the inner edge at its end** (a stack at one edge, a corner), they have room of their own at the band's
-  end instead (`chromeInside`), the content that much shorter: over no band's content, theirs or the other's. The folded
-  bands' stack at that corner lies 20 px further in, past them (`stackShift`): neither covers the other. Why past the
-  edge: on the band it covered what the content ends with (a ruler's last label), and room kept for it would take the
-  band's width for good. Why no title and no Fold row: the band reads as content; a label and a menu repeating the
-  button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or the menu key with
-  the focus in it): Unfold (a folded band's button only); Over the content or Pushing it (a choice, `bandOver`,
-  `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge (not for
-  the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout rows only
-  where the person may move it.
+  band lies past the inner edge at its end** (a stack at one edge, a corner), or a pane's header does (a pushing band
+  spans the panes), they have room of their own at the band's end instead (`chromeInside`), the content that much
+  shorter: over no band's content, theirs or the other's, and no header. The folded bands' stack at that corner lies 24
+  px further in, past them (`stackShift`): neither covers the other. Why past the edge: on the band it covered what the
+  content ends with (a ruler's last label), and room kept for it would take the band's width for good. Why no title and
+  no Fold row: the band reads as content; a label and a menu repeating the button beside it are noise. Its menu
+  (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or the menu key with the focus in it): Unfold (a folded
+  band's button only); Over the content or Pushing it (a choice, `bandOver`, `bandPush`); Move to › its other edges
+  (`bandEdge`, a refused one greyed with its reason); Nearer the edge (not for the nearest, `bands.nearest`); Hide (a
+  view the person may remove: hidden in place); Put back ›. The layout rows only where the person may move it.
 - **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
   step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
   (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
@@ -677,11 +702,12 @@ into the other):
 - **Invariants** (`normalize`, the main area's rule one level down): exactly one `content` in a region with a tree, none
   outside it, put back at the left when lost; the node holding it takes the rest; a tree that is only the content is
   none; panes are at least `MinPaneSize` (64: a strip above the content is a few rows, not a panel).
-- **Sizes within the main area** (every layout write: `setArea`, `resize`, `split`, `move`, a restore; `clampRegion`
-  runs in `ShellModel`'s one write path): in each split, the sized panes leave the one taking the rest its least (its
-  even share of the room, at most `MinMainSize`); over it, the pane being resized (and its grid peers) gives way first,
-  then the rest shrink in proportion, each at least `MinPaneSize`. Why: a main area made smaller must not squeeze the
-  content to nothing; a lined-up grid shrinks line by line and stays one.
+- **Sizes within the frame** (the region's box: the main area less what is docked over it and the pushing bands; every
+  layout write: `setArea`, `resize`, `split`, `move`, a restore; `clampRegion` runs in `ShellModel`'s one write path,
+  and again as the frame changes, what a band took of a pane given back with its room): in each split, the sized panes
+  leave the one taking the rest its least (its even share of the room, at most `MinMainSize`); over it, the pane being
+  resized (and its grid peers) gives way first, then the rest shrink in proportion, each at least `MinPaneSize`. Why: a
+  main area made smaller must not squeeze the content to nothing; a lined-up grid shrinks line by line and stays one.
 - **Canvas views** (`ShellViewDef.canvas`): a canvas, not a panel: alone in its pane it has no header (the frame is
   named by its title); with tabs, its tabs. One canvas a stage view or viewports of one canvas is the app's choice (a
   page has about 16 WebGL contexts); the shell only gives each its body and size.

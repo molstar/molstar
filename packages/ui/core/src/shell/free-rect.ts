@@ -20,9 +20,12 @@ import {
   type Rect,
   type ShellLayout,
   type SplitNode,
+  type ViewRef,
 } from './layout.js';
 import { foldsContainer } from './fold-place.js';
+import { paneNodeIn } from './region-sizes.js';
 import { type Docking, type Insets, type ShellMode, type ShellViewDef, UnmeasuredArea } from './shell-types.js';
+import { type PaneRects, paneRectsOf, samePaneRects } from './pane-rects.js';
 import { insetRect, NoInsets, NoPartInsets, type PartInsets, sumInsets } from './part-insets.js';
 
 /** A column folded to its edge (px; `--msui-shell-edge`, shell §3.3): the left strip of its views' buttons. */
@@ -214,7 +217,8 @@ export interface FreeSources {
  * edge (an unrelated write, a drag's frame keep the same object), the content's share likewise. Expanded or compact,
  * nothing is docked over the main area. A group shows by `groupShows` (the model's), read again as the views registered
  * and those flagged off change. The bands (shell §2.1, Bands) lie in the part no docked part covers (`docked`): the
- * pushing ones take its edges (the region's box), the ones over the content what is left (`free`).
+ * pushing ones take its edges (`frame`: the region's box, every pane inside them), the ones over the content lie on its
+ * pane (`free`: what is left).
  */
 export class FreeRect {
   readonly insets: ReadonlyState<Insets>;
@@ -224,11 +228,15 @@ export class FreeRect {
   /** The part of the main area no docked part covers, and its insets (the bands lie in it). */
   readonly docked: ReadonlyState<Rect>;
   readonly dockedInsets: ReadonlyState<Insets>;
+  /** The region's box (shell §2.1, Bands): `docked` inside the pushing bands. */
+  readonly frame: ReadonlyState<Rect>;
+  /** Each pane's rectangle in it (`paneRectsOf`). */
+  readonly paneRects: ReadonlyState<PaneRects>;
   /** What the parts along the content's edges take of it, together (`PartModel.insets`: the bands). */
   readonly parts: ReadonlyState<PartInsets>;
   /**
    * The content's rectangle from the content's own box (shell §2.1, The content share's insets): the box the app's
-   * content fills (in `beside` its pane, in `over` the main area), each inside the pushing bands, to the content's share
+   * content fills (in `beside` its pane, in `over` the main area inside the pushing bands), to the content's share
    * (the panes beside it and the docked parts in `over`, the bands over it). Under a maximize, as without it.
    */
   readonly contentBoxInsets: ReadonlyState<Insets>;
@@ -247,6 +255,7 @@ export class FreeRect {
     },
     groupShows: GroupShows,
     maximized: ReadonlyState<string | undefined>,
+    paneOf: (g: GroupNode) => ViewRef | undefined,
     along: (within: Pick<FreeRect, 'docked' | 'dockedInsets'>) => readonly ReadonlyState<PartInsets>[],
   ) {
     const docking = options.docking ?? 'beside';
@@ -275,40 +284,44 @@ export class FreeRect {
               push: sumInsets(...all.map((x) => x.push)),
               over: sumInsets(...all.map((x) => x.over)),
             }));
-    // the free rectangle: the docked parts' less what the parts along the content take (what pushes it, then what lies over it)
-    this.free = derive([docked, this.parts], (d, g) => insetRect(insetRect(d, g.push), g.over), sameRect);
+    this.frame = derive([docked, this.parts], (d, g) => insetRect(d, g.push), sameRect);
+    // the region's tree and what is hidden kept while unchanged: a write that moves no pane computes nothing
+    const root = derive(layout, (l) => mainNode(l).root);
+    const hidden = derive(layout, (l) => l.hidden);
+    this.paneRects = derive(
+      [root, this.frame, maximized, hidden, views, absent],
+      (r, box, m) => paneRectsOf(r, box, groupShows, paneOf, m && paneNodeIn(layout.value, m)),
+      samePaneRects,
+    );
+    // the free rectangle: the frame less what lies over the content
+    this.free = derive([this.frame, this.parts], (f, g) => insetRect(f, g.over), sameRect);
     this.insets = derive(
       [this.dockedInsets, this.parts],
       (di, g) => (g.push === NoInsets && g.over === NoInsets ? di : sumInsets(di, g.push, g.over)),
       sameInsets,
     );
-    // the content's share: its box less the bands along it; under a `replace`, the free rectangle
+    // the content's share: its pane less the bands over it; under a `replace`, the free rectangle
     this.contentRect = derive(
-      [this.free, docked, beside, alone, this.parts],
-      (f, d, b, a, g) => {
-        if (a) return f;
-        const c = contentRectOf(d, b);
-        return insetRect(insetRect(c, g.push), g.over);
-      },
+      [this.free, this.frame, beside, alone, this.parts],
+      (f, box, b, a, g) => (a ? f : insetRect(contentRectOf(box, b), g.over)),
       sameRect,
     );
     // The content share's insets (shell §2.1): `beside`, the bands over the content (its pane is its box); `over`, the
     // content fills the main area: the distance from each edge to its share, an edge with a pushing band from its
-    // inner edge (the content's box ends there).
+    // inner edge (the region's box ends there).
     this.contentBoxInsets =
       docking === 'over'
         ? derive(
-            [docked, beside, this.parts, chrome.areaState],
-            (d, b, g, area) => {
+            [docked, this.frame, beside, this.parts, chrome.areaState],
+            (d, f, b, g, area) => {
               const width = area.width > 0 ? area.width : UnmeasuredArea.width;
               const height = area.height > 0 ? area.height : UnmeasuredArea.height;
-              const box = contentRectOf(d, b);
-              const c = insetRect(insetRect(box, g.push), g.over);
-              const of = (push: number, over: number, far: number) => (push > 0 ? over : far);
-              const top = of(g.push.top, g.over.top, c.y);
-              const left = of(g.push.left, g.over.left, c.x);
-              const right = of(g.push.right, g.over.right, Math.max(0, width - c.x - c.width));
-              const bottom = of(g.push.bottom, g.over.bottom, Math.max(0, height - c.y - c.height));
+              const c = insetRect(contentRectOf(f, b), g.over);
+              const { push } = g;
+              const top = c.y - (push.top && d.y + push.top);
+              const left = c.x - (push.left && d.x + push.left);
+              const right = Math.max(0, (push.right ? f.x + f.width : width) - c.x - c.width);
+              const bottom = Math.max(0, (push.bottom ? f.y + f.height : height) - c.y - c.height);
               return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
             },
             sameInsets,

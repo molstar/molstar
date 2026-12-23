@@ -167,15 +167,14 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       const tell = () => {
         if (viewer.height > 0) wanted.set(viewer.height + legend + inset);
       };
-      // the band's room (its pane's height, else its host's) less its inset and legend: what a text fills (Seq*'s
+      // the band's room (its host's height) less its inset and legend: what a text fills (Seq*'s
       // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
-      const pane = host.closest('[data-pane]') ?? host;
       roomChanged = () => {
-        const room = (pane as HTMLElement).clientHeight;
+        const room = host.clientHeight;
         viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - legend) : undefined);
       };
       const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
-      resized?.observe(pane);
+      resized?.observe(host);
       roomChanged();
       offs.push(() => {
         resized?.disconnect();

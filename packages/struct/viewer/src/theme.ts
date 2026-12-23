@@ -67,20 +67,6 @@ export const ViewerCss = `@layer msui.components {
     position: absolute;
     inset: 0;
   }
-  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band])::after,
-  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band])::before,
-  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) + [data-pane]::before,
-  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has([data-struct-sequence-band]) ~ [data-pane]::after,
-  [${ViewerRoot}] [data-dir] > [data-pane][data-pane]:has(+ [data-pane] [data-struct-sequence-band])::after {
-    display: none;
-  }
-  [${ViewerRoot}] [data-group]:has([data-struct-sequence-band]) {
-    background: none;
-    box-shadow: none;
-  }
-  [${ViewerRoot}] [data-view-body] :has(> * > [data-struct-sequence-band]) {
-    padding: 0;
-  }
   [${ViewerRoot}] [data-struct-looks] {
     display: grid;
     justify-items: end;

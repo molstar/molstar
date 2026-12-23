@@ -26,7 +26,7 @@
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
 
-/* The header: the title on the inset, what trails it ending on the trailing column (styles §8.2: a sm button's icon
+/* The header: the title on the inset, what trails it ending on the trailing column (styles §8.2: a button's icon
    ends where a section's chevron and a field's chevron do). 32 high, or a rail button tall beside the rail
    (`data-head="rail"`), so the content starts where the rail's first button ends. */
 .header {
@@ -72,9 +72,16 @@
   gap: var(--msui-space-1);
 }
 
+/* 24 px to press, its icon a small control's; half a unit of it in the gaps, so the icons stand as small buttons' do. */
 .headerButton {
   display: inline-flex;
   flex: none;
+  margin-inline: calc(-0.5 * var(--msui-unit));
+}
+
+.header button.headerButton,
+.header .headerButton > button {
+  --msui-button-icon: var(--msui-icon-sm);
 }
 
 /* The body: one scroll (styles §8.4). Its content pads the view's padding at the sides and the bottom (so a section's
@@ -111,6 +118,11 @@
   flex-direction: column;
   min-height: 100%;
   padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
+}
+
+/* A bare band's view (shell §2.1, Bands: `band.bare`) draws from edge to edge. */
+[data-band][data-bare] .bodyContent {
+  padding: 0;
 }
 
 /* Under a strip of tabs, two units: the open tab's accent line is an edge, and the first row would sit on it. */

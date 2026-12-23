@@ -483,14 +483,13 @@ code: `@molstar/struct-plugin/testing-picks`).
   Why a tint of the canvas's color: the well is that color a little lifted, whatever the background (the author, Gate 1:
   text at 8 %); why the mix a token of the surfaces: a dark theme needs more (the author, 2026-12-01: dark wells "really
   bad").
-- **Join**: seamless with the canvas below it: no hairline on either side of its pane, no active-pane line on it or its
-  split's other panes (whatever their order), its pane no panel's surface, shadow or padding (the viewer's styles, by
-  the band's element); the band's element pads nothing: Seq\*'s frame insets the wells 8 px from its edges, the stage
-  toolbar's inset from the canvas's edges (the author: "the padding/margin around the sequence is bigger than for the
-  toolbar"); any padding it is given is counted in `bandContentHeight`. Its element fills its pane however tall it is
-  resized (it grows, never shrinks): one background, the band's, below its tracks too. The splitter between them still
-  resizes it. Why: the band is the canvas's, as the stage's overlaid band is (`@molstar/ui`'s Stage › Split › Sequence
-  Overlay).
+- **Join**: the canvas's, as the stage's overlaid band is: on the stage's color, no panel's surface or shadow, its view
+  bare (the band's `band.bare`, ui shell §2.1: no padding around it); the band's element pads nothing: Seq\*'s frame
+  insets the wells 8 px from its edges, the stage toolbar's inset from the canvas's edges (the author: "the
+  padding/margin around the sequence is bigger than for the toolbar"); any padding it is given is counted in
+  `bandContentHeight`. Its element fills its pane however tall it is resized (it grows, never shrinks): one background,
+  the band's, below its tracks too. The splitter between them still resizes it. Why: the band is the canvas's, as the
+  stage's overlaid band is (`@molstar/ui`'s Stage › Split › Sequence Overlay).
 - **Hover label**: a residue hovered in the band shows the canvas's hover label (its lines the plugin's hover from the
   `sequence` surface), at the stage's corner or beside the pointer as the label's setting says (beside it: kept inside
   the stage, under the band). The band's pane is outside the stage's element, so its pointer is relayed by the shell's

@@ -31,6 +31,7 @@ import { LayoutChanges } from './layout-changes.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { FreeRect, type GroupShows } from './free-rect.js';
+import type { PaneRects } from './pane-rects.js';
 import { paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
@@ -204,6 +205,12 @@ export class ShellModel {
   readonly drawnByParts: readonly ReadonlyState<unknown>[];
   /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
+  /**
+   * Where each pane of the main area lies (shell §2.1, The panes' rectangles), by `content` or the ref of the view it
+   * shows, in the main area's px: a new map only when a pane moves, comes or goes. A pane
+   * maximized in it is alone.
+   */
+  readonly paneRects: ReadonlyState<PaneRects>;
   // The content share's insets (shell §2.1)
   /**
    * The content's rectangle clear of every part and of the stage's chrome (shell §2.1, The content share's insets), from
@@ -219,8 +226,8 @@ export class ShellModel {
    * A new value only when an edge moves (a change of the stage's chrome moves none of them).
    */
   readonly stageInsets: ReadonlyState<ContentInsets>;
-  /** The part of the main area no docked part covers (the region's box: a grid is even over it). */
-  readonly #docked: ReadonlyState<Rect>;
+  /** The region's box (`FreeRect.frame`): its panes are kept within it, a grid is even over it. */
+  readonly #frame: ReadonlyState<Rect>;
   readonly #stageChrome = new State<ContentChrome>(NoChrome, (a, b) => a.top === b.top && a.bottom === b.bottom);
 
   constructor(options: ShellOptions = {}) {
@@ -279,7 +286,7 @@ export class ShellModel {
       personAct: () => (this.#acts?.inStep ?? false) && !this.#holding,
       desktop: () => this.#chrome.modeState.value === 'desktop',
       unmaximize: () => this.#maximized.set(undefined),
-      gridArea: () => this.#docked.value,
+      frame: () => this.#frame,
     });
     this.#panes = new PaneState({
       layout: this.#layout,
@@ -302,6 +309,7 @@ export class ShellModel {
       this.#registry,
       this.#groupShows,
       this.#maximized,
+      (g) => (g.active && this.shows(g.active) ? g.active : g.views.find((v) => this.shows(v))),
       ({ docked, dockedInsets }) =>
         parts.start({
           shell: this,
@@ -316,8 +324,8 @@ export class ShellModel {
           },
         }),
     );
-    ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
-    this.#docked = f.docked;
+    ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets, paneRects: this.paneRects } = f);
+    this.#frame = f.frame;
     this.dockedInsets = f.dockedInsets;
     this.#panes.setBandsOver(derive(f.parts, (g) => g.over));
     this.stageInsets = derive(
@@ -353,7 +361,6 @@ export class ShellModel {
         dock: (ref, rules) => this.#moves.dock(ref, undefined, rules),
         clearSteps: () => this.#acts.clear(),
         forgetSession: () => {
-          this.#windows()?.forget();
           this.#moves.clearOver();
           this.#maximized.set(undefined);
         },
@@ -657,6 +664,7 @@ export class ShellModel {
         this.#viewState.forget(ref);
       }
     });
+    this.#sizing.follow(next);
   }
 
   /** The layout as a value to keep (shell §2, Persistence; `LayoutStore.save`): the app stores it. */

@@ -292,12 +292,14 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   tries again. Why: every app wrote the same debounce around `save`. The layout is a preference of the person, not part of
   what they view: the port is the app's preference storage, never a saved session or snapshot of the content. Why: a
   shared session opens in the receiver's own layout.
-- **A window's place is kept** (`ShellLayout.places?: Record<ref, Rect>`): a view's last window rectangle, saved with
-  the layout (not only for this visit, shell › 2 Window geometry), unless `remember` is false. **A free corner**
-  (`freeCorner(area, size, occupied, { inset, top })`, `layout.ts`): the first corner, top right then top left, bottom
-  left, bottom right, that no occupied corner takes, under a top inset (a band). Window placement with no kept place
-  uses it when the app gives `occupied` (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is
-  dropped and the layout kept: a window's place is secondary to the layout.
+- **A view's place is kept** (`ShellLayout.places?: Record<ref, KeptPlace>`, `{ floating?, rect?, edge?, mode?, at?, size? }`): where a view
+  was left (in a window or docked, its last window rectangle, the edge, mode, order and kept size of a band it left),
+  part of the layout, unless `remember` is false: only a reset forgets it, the reset's undo brings it back; a named
+  layout's own places win over it, an undo gives back what its step changed. **A free corner**
+  (`freeCorner(area, size, occupied, { inset, within })`, `layout.ts`): the first corner, top right then top left, bottom
+  left, bottom right, that nothing takes, of the free rectangle. Window placement with no kept place uses it when the app
+  says what is taken (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is dropped and the layout
+  kept: a view's place is secondary to the layout.
 - **A conditional view gives way to the one before**: when the active view of a group becomes absent (`visible` false),
   the group shows the view it showed before it that is still there (a short history per group, kept for the session),
   else its first; a folded group stays folded.
@@ -336,7 +338,7 @@ under a chart). It is one concept for every edge and every app, in place of the 
 - **Little chrome**: no frame header and no title; at its end, on hover or focus, its fold and, when it has rows, its
   menu (Over or Push, Move to another edge, Nearer the edge, Hide: hidden in place, Put back returns it, docking L2;
   never Fold, the button beside it), also on a right-click; they lie past the band's inner edge, `band.end` px from its end (in line
-  with the view's content), or in room of their own at its end where another band or the folded ones' stack is there. Why: a band reads as part of the content, not as a panel; the authors at
+  with the view's content), or in room of their own at its end where another band, a pane's header or the folded ones' stack is there. Why: a band reads as part of the content, not as a panel; the authors at
   GATE 2: "we don't need to be this verbose about the panel", "if we are showing the fold button, we don't need the
   fold in ...", and the button "aligned with the sequence bar".
 - **Folded, it takes no room**: the content gets its height (or width) back, the free rectangle is not inset, and its

@@ -21,7 +21,9 @@ import { followChangedViews } from './changed-marks.js';
 import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { FoldedBands } from '@molstar/ui/shell/parts/bands';
+import { keepLayout } from '@molstar/ui/shell/keep';
 import { ShellView } from '@molstar/ui/shell/shell-view';
+import { StageCanvas } from '@molstar/ui/stage/stage-canvas';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import { focusBack } from '@molstar/ui/status/focus';
@@ -39,7 +41,7 @@ import { bindBand } from './bands.js';
 import type { DomCanvasOptions } from './dom-canvas-host.js';
 import type { KeptItem } from './views/settings/settings-model.js';
 import { viewerExtension } from './commands.js';
-import { PanePlaces } from './layout.js';
+import { layoutStore } from './layout.js';
 import { CornerOverlays } from './overlays.js';
 import { StagePanes } from './panes.js';
 import { composePlaces, partIdsOf, placeEditors, placeState, type ResolvedPlaces, sectionWhen } from './places.js';
@@ -188,7 +190,19 @@ export async function createStructViewer(
       foldTo: 'app' as const,
       maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
     };
-    const shell = new ShellModel({ parts: standardParts(), mode, compactWidth, band, source: plugin.commands });
+    // the views given no spec (the Scene menu's Show legend) read the same default: set before any reads it
+    undo.push(setLegendsDefault(plugin, spec.legends?.show ?? false));
+    // a window opens at a free corner of the canvas, below the bands: what shows at its top right (the legends) takes that
+    const pane = spec.stagePane?.floating ?? DefaultStagePaneBox;
+    const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
+    const shell = new ShellModel({
+      parts: standardParts(),
+      mode,
+      compactWidth,
+      band,
+      source: plugin.commands,
+      windowCorners: { occupied: () => (topRight() ? ['top-right'] : []), inset: pane.inset },
+    });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -227,28 +241,11 @@ export async function createStructViewer(
     };
     root.classList.add('msui-root');
     let view: StructView | undefined;
-    // the views given no spec (the Scene menu's Show legend) read the same default: set before any reads it
-    undo.push(setLegendsDefault(plugin, spec.legends?.show ?? false));
-    // The kept layout (not embedded), and the panes' places; restored before the views register (they land where the
-    // person left them).
-    const topRight = topRightOccupied(plugin, spec.legends, spec.hoverLabel === 'top-right');
-    const keeper = new PanePlaces(plugin, shell, {
-      ephemeral: embedded,
-      floating: spec.stagePane?.floating ?? DefaultStagePaneBox,
-      occupied: () => (topRight() ? ['top-right'] : []),
-      // the bands over the canvas (`stage-top` parts) drawn now: a floating pane opens below the lowest of them, as the
-      // shell lays them (folded: none; its capped or fitted size)
-      top: () => {
-        let bottom = 0;
-        for (const b of shell.bands.geometry.value.boxes) {
-          if (b.edge === 'top' && places.tops.some((t) => t.id === b.ref))
-            bottom = Math.max(bottom, b.rect.y + b.rect.height);
-        }
-        return bottom;
-      },
-      ...(options.timers ? { timers: options.timers } : {}),
-    });
-    undo.push(() => keeper.dispose());
+    // The kept layout (not embedded), restored before the views register (they land where the person left them).
+    const keeper = embedded
+      ? undefined
+      : keepLayout(shell, layoutStore(plugin), options.timers ? { timers: options.timers } : {});
+    undo.push(() => keeper?.dispose());
     // The command menu's model: the plugin's menu model (formats, groups from `groupMin`), held while the viewer lives.
     const menu = new CommandMenuModel(
       plugin,
@@ -281,10 +278,10 @@ export async function createStructViewer(
       run,
       settle: async () => {
         await plugin.settle();
-        await keeper.flush();
+        await keeper?.flush();
       },
       dispose: async () => {
-        await keeper.flush();
+        await keeper?.flush();
         await disposeAll();
       },
     };
@@ -293,10 +290,9 @@ export async function createStructViewer(
     // viewer's own tabs, pages and bands are `removable: false`; the on-demand cards and panes stay removable.
     const panes = new StagePanes({
       shell,
-      keeper,
       parts: places.panes,
       fallback: spec.stagePane?.open ?? 'panel',
-      box: spec.stagePane?.floating ?? DefaultStagePaneBox,
+      box: pane,
       run: (id, args) => void run(id, args),
       context: (ctx) => Object.assign(Object.create(ctx) as ShellViewContext, { plugin, viewer }),
       when: (p) => placeState(plugin, p.id, p.when && (() => p.when!(viewer))),
@@ -367,19 +363,18 @@ export async function createStructViewer(
           }),
         ),
       // the bands above the canvas: the shell's bands at the top, pushing it (the camera never framed under them), no
-      // header (viewer › Sequence); out of the layout while not shown (its view unmounted, its brush with it), its kept
-      // size in the `layout` store (bands.ts)
+      // header (viewer › Sequence); on demand: out of the layout while not shown (its view unmounted, its brush with it)
       ...places.tops.map(
         (t): ShellViewDef => ({
           id: t.id,
           title: t.label,
           icon: t.icon,
           home: 'band',
-          band: { mode: 'push', ...(t.endInset ? { end: t.endInset } : {}) },
+          band: { mode: 'push', bare: true, ...(t.endInset ? { end: t.endInset } : {}) },
           placements: { edges: ['top'] },
           removable: false,
           canvas: true,
-          remember: false,
+          onDemand: true,
           ...(t.heightPx ? { region: { size: t.heightPx } } : {}),
           render: wrap(t.view, viewer),
         }),
@@ -390,7 +385,7 @@ export async function createStructViewer(
     const tabIds = new Set(places.tabs.map((t) => t.id));
     undo.push(followChangedViews(plugin, shell, (id) => tabIds.has(id)));
     // each band shows while its part says so, at its kept size, its content's height told to the shell (viewer › Stage)
-    for (const t of places.tops) undo.push(bindBand(plugin, shell, t, viewer, options.timers));
+    for (const t of places.tops) undo.push(bindBand(shell, t, viewer));
     // a section's `when` asked with the view's subject, a state answer followed (viewer › Places, sections)
     const whens = places.sections.map((s) => (s.when ? sectionWhen(plugin, s.id, s.when.bind(s)) : undefined));
     undo.push(() => whens.forEach((w) => w?.dispose()));
@@ -470,7 +465,6 @@ export async function createStructViewer(
         isPane: (id) => panes.isPane(id),
         popOut: (id, act) => panes.popOut(id, act),
         dock: (id, act) => panes.dock(id, act),
-        forgetPlaces: (before) => keeper.forget(before),
         legendsOn,
         async legends(show) {
           const next = show ?? !legendsOn.value;
@@ -604,7 +598,7 @@ export async function createStructViewer(
       rungs: [{ id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() }],
       menu: { open: menu.opened, close: () => menu.close(), command: 'view.open-commands' },
       // the canvas's keys are the plugin's (the engine's listener), its click with the menu open too (`canvasClicks`)
-      content: '[data-msui-stage-canvas]',
+      content: StageCanvas,
     });
     undo.push(() => keys.dispose());
     element.append(root);

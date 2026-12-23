@@ -97,7 +97,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   controls keep a gap and their text sits where a row's text does; a header is 32px; an icon 16px. Why: a list beside a
   form lines up row by row.
 - **A press target is a line of text at least** (16px both ways: a fold's label, a switch, a legend's title, a dot); a
-  control's box is 20px. Why: a smaller target is missed, more so by a finger.
+  control's box is 20px; what the shell draws to press (a header's ✕, fold and menu, a band's, a tab) is 24px at least,
+  its icon a control's (12px). For a finger each is 44px (`--msui-touch-target`). Why: a smaller target is missed, more
+  so by a finger.
 
 ### 4.1 Icon sizing
 

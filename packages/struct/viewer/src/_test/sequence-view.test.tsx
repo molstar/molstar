@@ -10,7 +10,7 @@
 import { listHeight } from '@molstar/ui/components/virtual-list/virtual-list';
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { BandMaxShare, findView } from '@molstar/ui/shell/layout';
+import { BandMaxShare, findView, type ShellLayout } from '@molstar/ui/shell/layout';
 import { flush } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -295,7 +295,8 @@ describe('the band', () => {
     expect(drawn()).toBe(content);
     // the band's own fits are no person's resize: past the write's wait, nothing kept
     const kept = () =>
-      (plugin.models.settings.group('layout').value.bands as Record<string, number> | undefined)?.['core.top.sequence'];
+      (plugin.models.settings.group('layout').value.shell as ShellLayout | undefined)?.places?.['core.top.sequence']
+        ?.size;
     for (const fn of pending.splice(0)) fn();
     await settle();
     expect(kept()).toBeUndefined();
@@ -325,7 +326,7 @@ describe('the band', () => {
     await settle();
     expect(drawn()).toBe(content);
     expect(kept()).toBeUndefined();
-    await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
+    await plugin.commands.run('settings.set', { area: 'layout', values: { shell: undefined } } as never);
   });
 
   it("the legend's wrapped lines: its row's laid-out height, told by its observer, makes the band taller", async () => {
@@ -396,7 +397,8 @@ describe('the band', () => {
     runTimers();
     await settle();
     const kept = () =>
-      (plugin.models.settings.group('layout').value.bands as Record<string, number> | undefined)?.['core.top.sequence'];
+      (plugin.models.settings.group('layout').value.shell as ShellLayout | undefined)?.places?.['core.top.sequence']
+        ?.size;
     expect(kept()).toBe(150);
     // hidden (EC-124: chains none), shown again: at its kept height
     await m.viewer.run('sequence.set-chains', { chains: [] });
@@ -410,7 +412,7 @@ describe('the band', () => {
     m = await mountViewer(plugin, undefined, { timers });
     await settle();
     expect(group()?.size).toBe(150);
-    await plugin.commands.run('settings.set', { area: 'layout', values: { bands: {} } } as never);
+    await plugin.commands.run('settings.set', { area: 'layout', values: { shell: undefined } } as never);
   });
 
   it('a band unmounted before its brush is registered: the brush registered, then undone (never left on the viewer)', async () => {
