@@ -91,7 +91,7 @@ export const AnimateStateSnapshots = PluginStateAnimation.create({
     if (entries.size < 1) {
       return { canApply: false, reason: 'At least 1 state required.' };
     }
-    if (entries.some((e) => !!e?.snapshot.startAnimation)) {
+    if (entries.find((e) => !!e.snapshot.startAnimation)) {
       return { canApply: false, reason: 'Nested animations not supported.' };
     }
     return { canApply: plugin.managers.snapshot.state.entries.size > 0 };

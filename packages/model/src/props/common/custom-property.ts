@@ -5,7 +5,6 @@
  * @author Adam Midlik <midlik@gmail.com>
  */
 
-import { OrderedMap } from 'immutable';
 import type { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import type { RuntimeContext } from '@molstar/core/task';
 import type { ValueBox } from '@molstar/core/util';
@@ -46,7 +45,7 @@ namespace CustomProperty {
   }
 
   export class Registry<Data> {
-    private providers = OrderedMap<string, Provider<Data, any, any>>().asMutable();
+    private providers = new Map<string, Provider<Data, any, any>>();
     private defaultAutoAttachValues = new Map<string, boolean>();
 
     /** Get params for all applicable property providers */

@@ -424,7 +424,7 @@ export class SnapshotsModel {
         undefined,
         { key: to },
       );
-    if (to !== key && this.#manager.state.entries.some((x) => x.key === to))
+    if (to !== key && this.#manager.state.entries.find((x) => x.key === to))
       throw codedError('struct.snapshot.key-taken', `A step "${to}" is there already`, undefined, undefined, {
         key: to,
       });

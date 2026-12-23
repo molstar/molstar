@@ -5,7 +5,6 @@
  * @author Adam Midlik <midlik@gmail.com>
  */
 
-import { OrderedSet } from 'immutable';
 import { StateTransform } from '../transform.js';
 import { StateTree } from './immutable.js';
 import { shallowEqual } from '@molstar/core/util/object';
@@ -21,12 +20,8 @@ class TransientTree implements StateTree {
   private changedNodes = false;
   private changedChildren = false;
   private changedDependencies = false;
-  /** a map that had deletes takes a new owner before its next write (`renewOwner`, tree.md §2) */
-  private deletedNodes = false;
-  private deletedChildren = false;
-  private deletedDependencies = false;
 
-  private _childMutations: Map<StateTransform.Ref, OrderedSet<StateTransform.Ref>> | undefined = void 0;
+  private _childMutations: Map<StateTransform.Ref, StateTree.MutableChildSet> | undefined = void 0;
   private _dependencyMutations: Map<StateTransform.Ref, StateTree.MutableChildSet> | undefined = void 0;
   private _stateUpdates: Set<StateTransform.Ref> | undefined = void 0;
 
@@ -61,56 +56,24 @@ class TransientTree implements StateTree {
     return this._dependencyMutations;
   }
 
-  // Every write to a map goes through its `change*` gate and every delete through its `delete*`: the map turns
-  // mutable on the first write or delete, and a write after deletes renews its owner (tree.md §2); deletes in a row
-  // stay in place.
+  // Every write to a map, a delete too, goes through its `change*` gate: the map turns mutable on the first (tree.md §2).
 
   private changeNodes() {
-    if (this.deletedNodes) {
-      this.deletedNodes = false;
-      this.transforms = renewOwner(this.transforms);
-    } else if (!this.changedNodes) {
-      this.changedNodes = true;
-      this.transforms = this.transforms.asMutable();
-    }
+    if (this.changedNodes) return;
+    this.changedNodes = true;
+    this.transforms = this.transforms.asMutable();
   }
 
   private changeChildren() {
-    if (this.deletedChildren) {
-      this.deletedChildren = false;
-      this.children = renewOwner(this.children);
-    } else if (!this.changedChildren) {
-      this.changedChildren = true;
-      this.children = this.children.asMutable();
-    }
+    if (this.changedChildren) return;
+    this.changedChildren = true;
+    this.children = this.children.asMutable() as StateTree.MutableChildren;
   }
 
   private changeDependencies() {
-    if (this.deletedDependencies) {
-      this.deletedDependencies = false;
-      this.dependencies = renewOwner(this.dependencies);
-    } else if (!this.changedDependencies) {
-      this.changedDependencies = true;
-      this.dependencies = this.dependencies.asMutable();
-    }
-  }
-
-  private deleteNode(ref: StateTransform.Ref) {
-    if (!this.deletedNodes) this.changeNodes();
-    this.transforms.delete(ref);
-    this.deletedNodes = true;
-  }
-
-  private deleteChildren(ref: StateTransform.Ref) {
-    if (!this.deletedChildren) this.changeChildren();
-    this.children.delete(ref);
-    this.deletedChildren = true;
-  }
-
-  private deleteDependencies(ref: StateTransform.Ref) {
-    if (!this.deletedDependencies) this.changeDependencies();
-    this.dependencies.delete(ref);
-    this.deletedDependencies = true;
+    if (this.changedDependencies) return;
+    this.changedDependencies = true;
+    this.dependencies = this.dependencies.asMutable() as StateTree.MutableDependencies;
   }
 
   get root() {
@@ -125,7 +88,7 @@ class TransientTree implements StateTree {
     if (this.childMutations.has(parent)) {
       this.childMutations.get(parent)!.add(child);
     } else {
-      const set = (this.children.get(parent) as OrderedSet<StateTransform.Ref>).asMutable();
+      const set = this.children.get(parent).asMutable();
       set.add(child);
       this.changeChildren();
       this.children.set(parent, set);
@@ -135,10 +98,10 @@ class TransientTree implements StateTree {
 
   private removeChild(parent: StateTransform.Ref, child: StateTransform.Ref) {
     if (this.childMutations.has(parent)) {
-      this.childMutations.get(parent)!.remove(child);
+      this.childMutations.get(parent)!.delete(child);
     } else {
-      const set = (this.children.get(parent) as OrderedSet<StateTransform.Ref>).asMutable();
-      set.remove(child);
+      const set = this.children.get(parent).asMutable();
+      set.delete(child);
       this.changeChildren();
       this.children.set(parent, set);
       this.childMutations.set(parent, set);
@@ -152,7 +115,7 @@ class TransientTree implements StateTree {
     this.changeChildren();
 
     // mutable: later `addChild`s to the root write into it
-    const set = OrderedSet<StateTransform.Ref>().asMutable();
+    const set = StateTree.EmptyChildSet.asMutable();
     this.children.set(parent, set);
     this.childMutations.set(parent, set);
   }
@@ -164,7 +127,7 @@ class TransientTree implements StateTree {
       const src = this.dependencies.get(parent);
       if (!src && action === 'remove') return;
       this.changeDependencies();
-      set = src ? src.asMutable() : OrderedSet<string>().asMutable();
+      set = src ? src.asMutable() : StateTree.EmptyChildSet.asMutable();
       this.dependencyMutations.set(parent, set);
       this.dependencies.set(parent, set);
     }
@@ -172,7 +135,7 @@ class TransientTree implements StateTree {
     if (action === 'add') {
       set.add(child);
     } else {
-      set.remove(child);
+      set.delete(child);
     }
   }
 
@@ -220,7 +183,7 @@ class TransientTree implements StateTree {
 
     if (!this.children.has(transform.ref)) {
       this.changeChildren();
-      this.children.set(transform.ref, OrderedSet());
+      this.children.set(transform.ref, StateTree.EmptyChildSet as StateTree.MutableChildSet);
     }
 
     this.changeNodes();
@@ -325,9 +288,11 @@ class TransientTree implements StateTree {
 
     this.removed(ref);
 
+    this.changeNodes();
+    this.changeChildren();
     for (const n of st) {
-      this.deleteNode(n.ref);
-      this.deleteChildren(n.ref);
+      this.transforms.delete(n.ref);
+      this.children.delete(n.ref);
       if (this._childMutations) this._childMutations.delete(n.ref);
     }
 
@@ -342,7 +307,8 @@ class TransientTree implements StateTree {
 
       if (this.dependencies.has(n.ref)) {
         const deps = this.dependencies.get(n.ref).toArray();
-        this.deleteDependencies(n.ref);
+        this.changeDependencies();
+        this.dependencies.delete(n.ref);
         if (this._dependencyMutations) this._dependencyMutations.delete(n.ref);
 
         for (const dep of deps) {
@@ -358,8 +324,8 @@ class TransientTree implements StateTree {
   }
 
   /**
-   * The result becomes this tree's new base (tree.md §2): `asImmutable()` freezes the mutable maps in place, so later
-   * writes start from fresh mutable copies, and flags merged in place (`_stateUpdates`) never reach the snapshot.
+   * The result becomes this tree's new base (tree.md §2): the mutable maps end with `asImmutable()`, so later writes
+   * start from fresh mutable copies, and flags merged in place (`_stateUpdates`) never reach the snapshot.
    */
   asImmutable() {
     if (!this.changedNodes && !this.changedChildren && !this.changedDependencies && !this._childMutations) {
@@ -386,9 +352,6 @@ class TransientTree implements StateTree {
     this.changedNodes = false;
     this.changedChildren = false;
     this.changedDependencies = false;
-    this.deletedNodes = false;
-    this.deletedChildren = false;
-    this.deletedDependencies = false;
     this._childMutations = void 0;
     this._dependencyMutations = void 0;
     this._stateUpdates = void 0;
@@ -411,35 +374,20 @@ namespace TransientTree {
 }
 
 function fixChildMutations(
-  mutations: Map<StateTransform.Ref, OrderedSet<StateTransform.Ref>>,
+  mutations: Map<StateTransform.Ref, StateTree.MutableChildSet>,
   children: StateTree.MutableMap<StateTree.ChildSet>,
 ) {
   mutations.forEach((m, k) => children.set(k, m.asImmutable()));
 }
 
-/** the sets, then the deletes: the map is frozen right after them, so no write follows a delete (`renewOwner`) */
 function fixDependencyMutations(
   mutations: Map<StateTransform.Ref, StateTree.MutableChildSet>,
   dependencies: StateTree.MutableMap<StateTree.ChildSet>,
 ) {
-  const empty: StateTransform.Ref[] = [];
   mutations.forEach((m, k) => {
-    if (m.size === 0) empty.push(k);
+    if (m.size === 0) dependencies.delete(k);
     else dependencies.set(k, m.asImmutable());
   });
-  for (const k of empty) dependencies.delete(k);
-}
-
-/**
- * A new owner for a mutable map, before a write that follows deletes (tree.md §2). Deleting one of two keys with equal
- * hashes leaves the other in a node of the map's owner that shares its `[key, value]` entry with the source tree's
- * node, and Immutable writes a later `set` of that key into the entry in place: into the source tree
- * (`HashCollisionNode.update`; seen in immutable 4.3.9, 5.1.9 and 6.0.0-beta.1; fixed by immutable-js#2279, see the
- * core TODO). Under a new owner, that `set` copies the node instead; the writes after it copy their paths once more.
- * Generated refs collide this way often.
- */
-function renewOwner<M extends StateTree.MutableMap<any>>(map: M): M {
-  return map.asImmutable().asMutable() as M;
 }
 
 function alreadyPresent(ref: StateTransform.Ref) {

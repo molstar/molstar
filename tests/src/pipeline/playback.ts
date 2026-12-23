@@ -313,7 +313,8 @@ async function loadMvs(plugin: PluginContext, mvsx: string, snapshot?: number) {
   await plugin.managers.animation.stop();
   // the snapshot's start without its autoplay: the bench starts the transition itself
   const entries = plugin.managers.snapshot.state.entries;
-  const index = snapshot ?? (mvsSnapshotArg ? +mvsSnapshotArg : entries.findIndex((e) => !!e.snapshot.transition));
+  const index =
+    snapshot ?? (mvsSnapshotArg ? +mvsSnapshotArg : entries.toArray().findIndex((e) => !!e.snapshot.transition));
   const entry = entries.get(index)!;
   plugin.managers.snapshot.setCurrent(entry.snapshot.id);
   const { transition } = entry.snapshot;

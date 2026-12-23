@@ -154,7 +154,7 @@ class StateTreeNode extends PluginUIComponent<
       if (children.size === 0) return null;
       return (
         <>
-          {children.map((c) => (
+          {children.toArray().map((c) => (
             <StateTreeNode cell={cell.parent!.cells.get(c!)!} key={c} depth={this.props.depth} />
           ))}
         </>
@@ -169,7 +169,7 @@ class StateTreeNode extends PluginUIComponent<
           void 0
         ) : (
           <div style={{ display: this.state.isCollapsed ? 'none' : 'block' }}>
-            {children.map((c) => (
+            {children.toArray().map((c) => (
               <StateTreeNode cell={cell.parent!.cells.get(c!)!} key={c} depth={newDepth} />
             ))}
           </div>

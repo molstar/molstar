@@ -144,7 +144,7 @@ export async function getMVSSource(plugin: PluginContext, read: ReadFile): Promi
     } catch {
       // applying the first snapshot fails without its data; the snapshots are made by then
     }
-    const snapshots = plugin.managers.snapshot.state.entries.map((e) => e.snapshot).toArray();
+    const snapshots = plugin.managers.snapshot.state.entries.toArray().map((e) => e.snapshot);
     if (snapshots.length === 0) throw new Error(`no snapshots from '${name}'`);
     const derived = getSnapshotsPrecompileList(plugin, snapshots);
     signatures.push(...derived.list.objects);

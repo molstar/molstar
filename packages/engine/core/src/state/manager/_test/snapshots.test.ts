@@ -60,7 +60,7 @@ describe('PluginStateSnapshotManager.setStateSnapshot', () => {
     );
 
     expect(manager.state).toBe(before);
-    expect(manager.state.entries.map((e) => e.snapshot.id).toArray()).toEqual(['old-1', 'old-2']);
+    expect(manager.state.entries.toArray().map((e) => e.snapshot.id)).toEqual(['old-1', 'old-2']);
     expect(manager.getEntry('old-1')).toBeDefined();
     expect(manager.getEntry('new-1')).toBeUndefined();
     expect(changed).not.toHaveBeenCalled();

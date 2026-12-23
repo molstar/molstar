@@ -210,7 +210,7 @@ export class StateSnapshotViewportControls extends PluginUIComponent<
       <div className="msp-state-snapshot-viewport-controls">
         <select className="msp-form-control" value={current || 'none'} onChange={this.change} disabled={disabled}>
           {!current && <option key="none" value="none"></option>}
-          {snapshots.state.entries.valueSeq().map((e, i) => (
+          {snapshots.state.entries.toArray().map((e, i) => (
             <option key={e!.snapshot.id} value={e!.snapshot.id}>
               {`[${i! + 1}/${count}]`} {e!.name || new Date(e!.timestamp).toLocaleString()}
             </option>

@@ -62,7 +62,6 @@
     "@molstar/model": "workspace:^",
     "@molstar/struct-query-language": "workspace:^",
     "@types/webxr": "catalog:",
-    "immutable": "catalog:",
     "rxjs": "catalog:",
     "tslib": "catalog:"
   },

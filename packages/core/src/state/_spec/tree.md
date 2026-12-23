@@ -6,7 +6,7 @@
 ## 1. Structure
 
 - `transforms`: ref → transform.
-- `children`: ref → child set, in insertion order (a `ChildSet`: `size`, `has`, `first`, `values`, `forEach`, `map`,
+- `children`: ref → child set, in insertion order (a `ChildSet`: `size`, `has`, `first`, `values`, `forEach`,
   `toArray`). Every node has one, possibly empty.
 - `dependencies`: ref → the refs whose explicit `dependsOn` names it, kept by `add`, `fromJSON` and `setDependsOn` (a
   replaced `dependsOn` drops its old edges). Explicit only: dependencies derived from params are not here
@@ -20,16 +20,13 @@ children in order. Serialization: `toJSON` in pre-order; `fromJSON` needs every 
 ## 2. Editing: `TransientTree`
 
 `tree.asTransient()` makes one; `asImmutable()` returns a new `StateTree`, or the source tree when nothing changed. Each
-map turns mutable once, on its first write; a child set too. `asImmutable()` freezes those maps in place (Immutable's
-`asImmutable` on a mutable map), so the result also becomes the transient's new base: later writes start from new
-mutable copies and never reach the snapshot, nor are they lost to a frozen map.
+map turns mutable once, on its first write; a child set too. `asImmutable()` ends those maps (their handles are dead,
+`data/immutable` README §3), so the result also becomes the transient's new base: later writes start from new mutable
+copies and never reach the snapshot, nor are they lost to a frozen map.
 
-A map takes a new owner on the first write after deletes (`renewOwner`): Immutable keeps the survivor of two keys with
-equal hashes in a node of the map's owner that shares its `[key, value]` entry with the source tree, and a later `set`
-of that key writes into the shared entry, so a builder's child, transform or dependent would appear in `state.tree`
-before it commits. Generated refs collide this way often. Every write to a map goes through its gate (`changeNodes`,
-`changeChildren`, `changeDependencies`) and every delete through its `delete*`, which marks the map; deletes in a row
-stay in place. A child set stays mutable after the root is cleared, so later children of the root are kept.
+Generated refs often have equal hashes; an edit of one never writes into a node the source tree shares (`data/immutable`
+README §3). Every write to a map, a delete too, goes through its gate (`changeNodes`, `changeChildren`,
+`changeDependencies`). A child set stays mutable after the root is cleared, so later children of the root are kept.
 
 The `State` keeps its current tree as a `TransientTree` too: `updateCellState` writes state flags into it
 (`assignState`), so `state.tree` changes between updates without a new version or a new identity.
@@ -94,9 +91,5 @@ an abandoned builder) loses the flag from the tree, the session and undo. A plai
   its items (`sameStateValue`; the others by truthiness): a tag instead is a version, and a version on a structure marks
   its whole subtree `pending`. **Amendment** (a public API, approved by the author, 2026-11-30):
   `StateTransform.State.hiddenParts`, saved as an array.
-- **Immutable's shared entries are worked around, not patched.** The bug is in immutable 4.3.9, 5.1.9 and 6.0.0-beta.1
-  (the versions checked), and a patch of the dependency would not reach the packages' consumers. The cost: the first
-  write after deletes copies the paths it takes. Revisit once Immutable is fixed (immutable-js#2279, open; TODO; the
-  canary in `_test/transient.test.ts` fails then).
 - **A builder rebases by replaying its actions.** Edits made on an older tree are replayed on the current one rather
   than merged; an action that no longer applies throws (`Parent ... must be present in the tree`).

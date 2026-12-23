@@ -5,7 +5,7 @@
  */
 
 import { PluginReactContext, PluginUIComponent } from '@molstar/plugin-ui-v5/base';
-import { OrderedMap } from 'immutable';
+import { OrderedHashMap } from '@molstar/core/data/immutable';
 import type { TaskManager } from '@molstar/engine/util/task-manager';
 import type { Progress } from '@molstar/core/task';
 import { IconButton } from '@molstar/plugin-ui-v5/controls/common';
@@ -15,7 +15,7 @@ import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
 
 export function BackgroundTaskProgress() {
   const plugin = useContext(PluginReactContext);
-  const [tracked, setTracked] = useState<OrderedMap<number, TaskManager.ProgressEvent>>(OrderedMap());
+  const [tracked, setTracked] = useState(() => OrderedHashMap.empty<number, TaskManager.ProgressEvent>());
 
   useEffect(() => {
     const started = plugin.events.task.progress.subscribe((e) => {
@@ -37,7 +37,7 @@ export function BackgroundTaskProgress() {
 
   return (
     <div className="msp-background-tasks">
-      {tracked.valueSeq().map((e) => (
+      {Array.from(tracked.values(), (e) => (
         <ProgressEntry key={e!.id} event={e!} />
       ))}
       <CanvasCommitState />
@@ -99,7 +99,7 @@ function countSubtasks(progress: Progress.Node) {
 
 export function OverlayTaskProgress() {
   const plugin = useContext(PluginReactContext);
-  const [tracked, setTracked] = useState<OrderedMap<number, TaskManager.ProgressEvent>>(OrderedMap());
+  const [tracked, setTracked] = useState(() => OrderedHashMap.empty<number, TaskManager.ProgressEvent>());
 
   useEffect(() => {
     const started = plugin.events.task.progress.subscribe((e) => {
@@ -122,7 +122,7 @@ export function OverlayTaskProgress() {
 
   return (
     <div className="msp-overlay-tasks">
-      {tracked.valueSeq().map((e) => (
+      {Array.from(tracked.values(), (e) => (
         <ProgressEntry key={e!.id} event={e!} />
       ))}
     </div>

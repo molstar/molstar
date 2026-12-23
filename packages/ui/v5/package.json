@@ -110,7 +110,6 @@
     "@molstar/engine": "workspace:^",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "immutable": "catalog:",
     "react-markdown": "catalog:",
     "remark-gfm": "catalog:",
     "rxjs": "catalog:",

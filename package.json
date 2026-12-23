@@ -129,7 +129,6 @@
     "cors": "catalog:",
     "express": "catalog:",
     "h264-mp4-encoder": "catalog:",
-    "immutable": "catalog:",
     "io-ts": "catalog:",
     "mutative": "catalog:",
     "react-markdown": "catalog:",

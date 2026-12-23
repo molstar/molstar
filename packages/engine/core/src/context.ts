@@ -6,7 +6,7 @@
  */
 
 import { produce } from '@molstar/core/util/produce';
-import { List } from 'immutable';
+import { Vector } from '@molstar/core/data/immutable';
 import { merge, type Observable, skip, Subscription } from 'rxjs';
 import { debounceTime, filter, take, throttleTime } from 'rxjs/operators';
 import {
@@ -710,7 +710,7 @@ export class PluginContext {
   };
 
   readonly log = {
-    entries: List<LogEntry>(),
+    entries: Vector.empty<LogEntry>(),
     entry: (e: LogEntry) => this.events.log.next(e),
     error: (msg: string) => this.events.log.next(LogEntry.error(msg)),
     message: (msg: string) => this.events.log.next(LogEntry.message(msg)),

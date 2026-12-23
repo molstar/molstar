@@ -7,7 +7,7 @@
  */
 
 import { StatefulPluginComponent } from '@molstar/engine/state/component';
-import { OrderedMap } from 'immutable';
+import { OrderedHashMap } from '@molstar/core/data/immutable';
 import type { PluginContext } from '@molstar/engine/context';
 import { PluginCommands } from '@molstar/engine/commands';
 
@@ -28,7 +28,7 @@ export interface PluginToast {
 }
 
 export class PluginToastManager extends StatefulPluginComponent<{
-  entries: OrderedMap<number, PluginToastManager.Entry>;
+  entries: OrderedHashMap<number, PluginToastManager.Entry>;
 }> {
   readonly events = {
     changed: this.ev(),
@@ -38,7 +38,8 @@ export class PluginToastManager extends StatefulPluginComponent<{
   private serialId = 0;
 
   private findByKey(key: string): PluginToastManager.Entry | undefined {
-    return this.state.entries.find((e) => !!e && e.key === key);
+    for (const e of this.state.entries.values()) if (e.key === key) return e;
+    return undefined;
   }
 
   private show(toast: PluginToast) {
@@ -49,7 +50,7 @@ export class PluginToastManager extends StatefulPluginComponent<{
     if (toast.key && (e = this.findByKey(toast.key))) {
       if (e.timeout !== void 0) clearTimeout(e.timeout);
       serialNumber = e.serialNumber;
-      entries = entries.remove(e.id);
+      entries = entries.delete(e.id);
     } else {
       serialNumber = ++this.serialNumber;
     }
@@ -90,7 +91,7 @@ export class PluginToastManager extends StatefulPluginComponent<{
   }
 
   constructor(plugin: PluginContext) {
-    super({ entries: OrderedMap<number, PluginToastManager.Entry>() });
+    super({ entries: OrderedHashMap.empty<number, PluginToastManager.Entry>() });
 
     PluginCommands.Toast.Show.subscribe(plugin, (e) => this.show(e));
     PluginCommands.Toast.Hide.subscribe(plugin, (e) => this.hide(this.findByKey(e.key)));

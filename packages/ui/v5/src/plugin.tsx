@@ -7,7 +7,7 @@
  * @author Ventura Rivera <venturaxrivera@gmail.com>
  */
 
-import type { List } from 'immutable';
+import type { Vector } from '@molstar/core/data/immutable';
 import * as React from 'react';
 import { formatTime } from '@molstar/core/util';
 import type { LogEntry } from '@molstar/core/util/log-entry';
@@ -331,7 +331,7 @@ export class DefaultViewport extends PluginUIComponent {
   }
 }
 
-export class Log extends PluginUIComponent<{}, { entries: List<LogEntry> }> {
+export class Log extends PluginUIComponent<{}, { entries: Vector<LogEntry> }> {
   private wrapper = React.createRef<HTMLDivElement>();
 
   componentDidMount() {
