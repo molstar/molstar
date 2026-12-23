@@ -62,7 +62,6 @@ export function mountKeysPanel(
     // the card, not its Close: nothing was chosen, so no ring, no tip, and Enter closes nothing (as the shell's layers)
     if (card) {
       card.tabIndex = -1;
-      card.style.outline = 'none';
       card.focus({ preventScroll: true });
     }
     end = () => {

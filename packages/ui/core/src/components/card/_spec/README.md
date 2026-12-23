@@ -34,5 +34,7 @@
 - Its Close, or Escape with the focus in it, as a window (one layer of `dismissable`: a menu or a list open over it goes
   first). With the focus elsewhere Escape is the app's ladder's, which closes the card or not. Why: on a canvas, Escape
   ends the tool, not the caption.
+- An app that puts the focus in it as it opens puts it on the card itself (`tabindex="-1"`), as the shell's layers do:
+  no ring and no tip, and the next Enter presses nothing.
 - Closed with the focus in it, the focus goes to `refocus(around)` (over a stage, `stageCanvas`), else the nearest
   around it that takes it: never to the page.
