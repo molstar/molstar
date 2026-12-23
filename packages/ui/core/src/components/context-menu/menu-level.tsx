@@ -455,6 +455,7 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
                 tabIndex={-1}
                 class={classes.row}
                 data-menu-row=""
+                data-danger={first.danger ? '' : undefined}
                 onClick={(e: MouseEvent) => choose(entry, row, e.detail === 0)}
               >
                 {icons ? <span class={classes.slot}>{pictureOf(item, first, options.swatch)}</span> : null}

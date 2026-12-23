@@ -1,9 +1,10 @@
 # Mol\* UI shell: the specification
 
-`@molstar/ui/shell` (`packages/ui/core/src/shell/`): a generic app shell. The app gives it a main view and views; the
-shell docks them around the main area, floats them as windows, or shows them in a layer over it. This spec is the
-behaviour and its reasons; how a view's content is laid out is the foundations' (`styles §8`). Code comments cite its
-sections (`shell §2`). The code is the truth for how.
+`@molstar/ui/shell/shell-model`, `@molstar/ui/shell/shell-view` and `@molstar/ui/shell/parts/*`
+(`packages/ui/core/src/shell/`): a generic app shell. The app gives it a main view and views; the shell docks them
+around the main area, floats them as windows, or shows them in a layer over it. This spec is the behaviour and its
+reasons; how a view's content is laid out is the foundations' (`styles §8`). Code comments cite its sections
+(`shell §2`). The code is the truth for how.
 
 | File                                  | What                                                                                                                                                                                |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

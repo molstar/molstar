@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Color } from '@molstar/core/util/color/color';
 import { ThemeNames } from '../theme.js';
@@ -21,6 +22,7 @@ const Fills = [
   '--msui-control-hover',
   '--msui-accent-muted',
 ];
+const text = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const Themes = ThemeNames.filter((t) => t !== 'auto');
 
 const under = (ink: string, fills: readonly string[], tokens: Record<string, string>) =>
@@ -34,6 +36,14 @@ describe.each([false, true])('secondary text, more contrast asked: %s', (more) =
     const t = themeTokens(theme, more);
     expect(under('--msui-text-muted', [...Fills, '--msui-control-active'], t)).toEqual([]);
     expect(under('--msui-text-subtle', Fills, t)).toEqual([]);
+  });
+
+  it.each(Themes)("%s: a menu's danger row at 4.5:1, at rest and marked (context-menu §1)", (theme) => {
+    const ink = /&\[data-danger\] \{\s*color: ([^;]+);/.exec(
+      text('../../components/context-menu/context-menu.module.css'),
+    );
+    const t = { ...themeTokens(theme, more), '--ink': ink![1] };
+    expect(under('--ink', ['--msui-surface-raised', '--msui-control-hover'], t)).toEqual([]);
   });
 
   it.each(Themes)('%s: text, muted, subtle: each a step fainter', (theme) => {
@@ -57,12 +67,26 @@ it('more contrast asked gives more in every theme, high contrast too', () => {
     }
 });
 
-it('auto in the dark is dark: the same tokens written twice', async () => {
-  const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../foundations.css', import.meta.url), 'utf8');
+it('auto in the dark is dark: the same tokens written twice', () => {
+  const css = text('../foundations.css');
   const block = (head: string) => {
     const at = css.indexOf(head);
     return [...css.slice(at, css.indexOf('}', at)).matchAll(/--msui-[\w-]+: [^;]+;/g)].map((m) => m[0]);
   };
   expect(block('[data-msui-theme="auto"] {')).toEqual(block('[data-msui-theme="dark"] {'));
+});
+
+it('auto is light until the system is dark, inside a dark theme too', () => {
+  expect(themeTokens('auto')).toEqual(themeTokens('light'));
+  const css = text('../foundations.css');
+  expect(css.indexOf('[data-msui-theme="auto"],')).toBeLessThan(css.indexOf('[data-msui-theme="auto"] {'));
+});
+
+it("the README's palette reads in the theme it is given with", () => {
+  const readme = text('../../../README.md');
+  const theme = /mountUi\(app, content, \{ theme: '(\w+)' \}\)/.exec(readme)![1];
+  const t = themeTokens(theme);
+  for (const [, name, value] of readme.matchAll(/^ {2}(--msui-[\w-]+): (.+);$/gm)) t[name] = value;
+  for (const ink of ['--msui-text', '--msui-text-muted', '--msui-accent', '--msui-danger', '--msui-warning'])
+    expect(under(ink, ['--msui-bg', '--msui-surface'], t)).toEqual([]);
 });

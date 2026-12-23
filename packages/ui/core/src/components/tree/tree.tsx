@@ -25,7 +25,7 @@ import {
 import { ListSelection } from '../selection/list-selection.js';
 import { state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
-import type { IconRef } from '../icon/icon.js';
+import type { IconOrNode } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import type { MenuAt } from '../context-menu/context-menu.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
@@ -49,7 +49,7 @@ export {
 /** What a row shows (tree §2): a `ViewRow`'s parts (styles §8.5), so a tree row and a list row match. */
 export interface TreeRowView {
   /** The kind icon: a leaf's. A row that opens shows its chevron in the slot instead (one slot). */
-  readonly icon?: IconRef | Child;
+  readonly icon?: IconOrNode;
   readonly label: MaybeReactive<string>;
   readonly description?: MaybeReactive<string>;
   /** What trails (the eye, "…", a status): its buttons stop their clicks, or they pick the row too. */

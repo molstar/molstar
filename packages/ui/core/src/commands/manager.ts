@@ -50,7 +50,8 @@ export type { CommandRun } from './run-queue.js';
 export interface CommandManagerOptions<Ctx> {
   /** What commands see: the app, the selection, the focused view… */
   context: ReadonlyState<Ctx>;
-  formats: CommandFormats<Ctx>;
+  /** The app's named input types (commands §2.2). None: a field that names one is plain text. */
+  formats?: CommandFormats<Ctx>;
   /**
    * Reads what a command's `params` gives that is no field (commands §2.7): `paramField` of `forms/param-fields` for
    * core's `ParamDefinition`. None: commands say what they take as fields.
@@ -182,7 +183,7 @@ export interface HandleKeyOptions {
 const NotTold: HandleKeyOptions = {};
 
 export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
-  readonly #options: CommandManagerOptions<Ctx>;
+  readonly #options: CommandManagerOptions<Ctx> & { readonly formats: CommandFormats<Ctx> };
   readonly #registry: CommandRegistry<Ctx>;
   /** Which key runs which command: the commands' own, the app's, the person's (commands §6.3). */
   readonly keymap: Keymap;
@@ -215,7 +216,7 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
 
   constructor(options: CommandManagerOptions<Ctx>) {
     super();
-    this.#options = options;
+    this.#options = { ...options, formats: options.formats ?? { get: () => undefined } };
     this.keymap = new Keymap(options.keymap);
     this.#keys = new KeyIndex(this.keymap);
     this.#registry = new CommandRegistry<Ctx>((gone) => this.#removed(gone));

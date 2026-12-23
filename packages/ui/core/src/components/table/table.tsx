@@ -31,8 +31,10 @@ import {
 import { inlineSign } from '../../dom/inline-scroll.js';
 import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
-import { type MenuItem, openMenu } from '../context-menu/context-menu.js';
-import { Icon } from '../icon/icon.js';
+import { inputRest } from '../../input/rest.js';
+import { type MenuItem, openMenu } from '../context-menu/open-menu.js';
+import { Glyph } from '../icon/glyph.js';
+import { lucideArrowUp } from '../icon/_generated/lucide/arrow-up.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/table.module.css.js';
@@ -108,6 +110,11 @@ export interface TableProps<R, K> {
   readonly selection?: SelectionPort<K>;
   /** A row's menu: a right-click, Shift+F10 or the menu key on its cell (`anchor`, the cell). */
   readonly menu?: (row: R, anchor: HTMLElement) => void;
+  /**
+   * The row the pointer or the focus came to last, and its element (what a card beside it is anchored to); undefined on
+   * none (table §1). The pointer gone, the focused row again.
+   */
+  readonly onOver?: (row: R | undefined, el: HTMLElement | undefined) => void;
   /** The one line shown when there are no rows: the grid's one row, a cell across the columns (table §1). */
   readonly empty?: MaybeReactive<string>;
   readonly labels?: TableLabels;
@@ -409,10 +416,32 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     }
   };
 
+  // --- The row the pointer or the focus is on, for the caller (table §1) ---
+  const rest = props.onOver ? inputRest() : undefined;
+  let pointed: K | undefined;
+  let focusedRow: K | undefined;
+  let told: { readonly key: K; readonly el: HTMLElement } | undefined;
+  const over = (key: K | undefined) => {
+    const el = key === undefined ? undefined : rowEls.get(key);
+    if (el === told?.el) return;
+    told = el && { key: key as K, el };
+    props.onOver?.(el && rowValues.get(el), el);
+  };
+  /** The rows were drawn: one made again for a new record is told again, one gone is told gone. */
+  const settleOver = () => {
+    if (pointed !== undefined && !rowEls.has(pointed)) pointed = undefined;
+    if (focusedRow !== undefined && !rowEls.has(focusedRow)) focusedRow = undefined;
+    if (told) over(rowEls.has(told.key) ? told.key : (pointed ?? focusedRow));
+  };
+  onCleanup(() => over(undefined));
+  /** The grid holds the focus for a row being made again. */
+  let holding = false;
+
   /** A focus coming onto the grid itself from outside (a Tab while the stop's row is not made) goes on to the stop. */
   const focusIn = (e: FocusEvent) => {
     const from = e.relatedTarget;
     const entering = e.target === grid && !(from instanceof Node && grid.contains(from)) && !pressing;
+    if (!holding) over((focusedRow = keyOf(e)));
     const at = posOf(e.target);
     if (at) {
       cursor = at;
@@ -424,6 +453,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   const focusOut = (e: FocusEvent) => {
     const to = e.relatedTarget;
     if (to instanceof Node && grid.contains(to)) return;
+    focusedRow = undefined;
+    over(pointed);
     pressing = false;
     syncStop(false);
   };
@@ -443,7 +474,9 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       const focused = doc.activeElement;
       if (grid && focused && row.contains(focused)) {
         grid.tabIndex = 0;
+        holding = true;
         grid.focus({ preventScroll: true });
+        holding = false;
         DomHost.queueMicrotask(() => {
           if (doc.activeElement !== grid || !cursor || cursor.row !== key) return;
           const again = cellAt(cursor);
@@ -480,6 +513,10 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       el = el.parentElement;
     }
     return el instanceof HTMLElement && rowKeys.has(el) ? { row: el, cell } : undefined;
+  };
+  const keyOf = (e: Event): K | undefined => {
+    const row = rowOf(e)?.row;
+    return row && rowKeys.get(row);
   };
   const onPress = (e: MouseEvent) => {
     const hit = rowOf(e);
@@ -571,7 +608,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
         }}
       >
         <CutText text={c.label} />
-        <Icon name="arrow-up" class={classes.arrow} />
+        <Glyph glyph={lucideArrowUp} class={classes.arrow} />
         {edge}
       </div>
     ) as HTMLElement;
@@ -625,6 +662,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
             refocus = undefined;
             if (back && el.ownerDocument.activeElement !== back) back.focus({ preventScroll: true });
             syncStop();
+            settleOver();
           });
         }}
       >
@@ -651,6 +689,20 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
             ref={(el: HTMLElement) => {
               windowEl = el;
               on<MouseEvent>(el, 'click', onPress);
+              if (rest) {
+                on<PointerEvent>(el, 'pointerover', (e) => {
+                  const row = rowOf(e)?.row;
+                  const key = keyOf(e);
+                  if (!row || key === pointed || e.pointerType === 'touch') return;
+                  // one that came under a resting pointer is told once the pointer moves (input §1)
+                  rest.over(row, () => over((pointed = key)));
+                });
+                on<PointerEvent>(el, 'pointerleave', (e) => {
+                  if (e.pointerType === 'touch') return;
+                  pointed = undefined;
+                  over(focusedRow);
+                });
+              }
               // a Shift press extends the selection, not the page's text (selection §1)
               on<MouseEvent>(el, 'mousedown', (e) => {
                 if (!selection || !e.shiftKey || e.button !== 0) return;

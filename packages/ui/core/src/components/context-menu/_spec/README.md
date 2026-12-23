@@ -46,6 +46,10 @@ out.
 - A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `on` is a
   state, which the row follows while open.
 
+**A row that removes or ends something** (its action's `danger`) is in the danger ink, mixed with the text as far as it
+holds 4.5:1 on a marked row too; greyed, it is as any greyed row. Why: it stands among rows that can be taken back, and
+is told apart before it is pressed.
+
 **A greyed row says why on itself**: its reason under its label, small and wrapping, never widening the menu past a
 tip's 240 px; its description to a reader (`aria-description`), not in its name. Why: a tip needed a pointer at rest (a
 touch had none), and stood over the canvas beside the menu.

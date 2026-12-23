@@ -48,8 +48,8 @@ retiring is the creator's.
   synchronously inside a React render or commit (a React app hosting a UI element whose view is a React view).
 - `UiPart`: a part (any component of the JSX runtime: the library's, or one the page writes with
   `@jsxImportSource @molstar/ui/dom`) in a `div` of its own in a React tree. It adopts the UI's styles where it is (the
-  document, a shadow root) and releases them as it goes; its `div` is a UI root (`msui-root`) unless it is in one. Why:
-  a page takes a part without writing an element for it.
+  document, a shadow root) and releases them as it goes; its `div` is a UI root (`msui-root`) unless it is in one
+  (styles §9.1). Why: a page takes a part without writing an element for it.
 - A part runs once, so what its props are is decided at its mount: a **state** is followed in place; a **function** is
   called as of the last render, so an inline one is never stale and renders nothing again; **any other value** that
   changes (records and arrays compared by their items) renders the part again. Why again: a value never followed would

@@ -63,6 +63,11 @@ describe('FloatingCard', () => {
     expect([shown(), button('Unfold')!.getAttribute('aria-expanded')]).toEqual([[false, false], 'false']);
   });
 
+  it('has no Fold where the app gives it none, and stays open', () => {
+    const { button, shown } = mount({ folds: false, startsFolded: true });
+    expect([button('Fold'), button('Unfold'), shown()]).toEqual([null, null, [true, true]]);
+  });
+
   it('starts as it is told until the person says; what they chose stays', () => {
     const startsFolded = new State(true);
     const { button, shown } = mount({ startsFolded });

@@ -27,7 +27,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
 }
 
 @layer msui.foundations {
-  :root, :host, [data-msui-theme="light"] {
+  :root, :host, [data-msui-theme="auto"], [data-msui-theme="light"] {
     color-scheme: light;
     --msui-bg: #f1efea;
     --msui-fg: #2d271e;

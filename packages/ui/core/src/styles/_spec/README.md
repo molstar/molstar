@@ -13,6 +13,11 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   controls (`control` is raised; `hover` and `active` a step each above; `lit` its own step, `--msui-step-lit`, short of
   `hover`), text (`text`, `muted`, `subtle`: below), lines, the muted accent, focus. Why: a subtree with its own theme
   gets consistent shades, and a host restyles by setting a few tokens.
+- **A host's tokens go on the element that carries the theme** (`data-msui-theme`; `mountUi` puts it on the one it is
+  given, §9.1), in a rule outside the layers: its `--msui-bg`, `--msui-fg` and `--msui-accent` then restyle all of it.
+  On an element around it the theme's own base colors win over them; on one inside it the ground and the accent change
+  and the surfaces stay. Why: a shade is computed where the theme is set, and inherited as a color.
+- **`auto` is the system's light or dark**, inside an element of another theme too.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
 - **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
@@ -133,11 +138,12 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   exporting `lucide<Name>`). Why: a page with one eye loaded the whole set.
 - **A small part brings no set.** `Icon` (`icon.ts`) draws any name on the first frame, and so brings the set (`set.ts`)
   to what draws with it: the shell, a toolbar, a menu opened on its own. A part a small page takes alone (a button, a
-  tree with its rows' menus, a select, the command menu) draws its own marks from their modules and the caller's icon by
-  `IconOnDemand`: at once where the set is there or the name registered, else its box, the shapes as the set loads (a
-  load that fails is warned once; the next icon asks again, and every box is filled when the set comes). A page with a
-  few names registers those (`registerIcons({ 'undo-2': lucideUndo2 })`) and never loads the set. Why: a part whose
-  `icon` may be any name (a button) brought 23 kB of names to a page with two.
+  tree with its rows' menus, a table, a select, a floating card, the status line, the command menu) draws its own marks
+  from their modules and the caller's icon by `IconOnDemand`: at once where the set is there or the name registered,
+  else its box, the shapes as the set loads (a load that fails is warned once; the next icon asks again, and every box
+  is filled when the set comes). A page with a few names registers those (`registerIcons({ 'undo-2': lucideUndo2 })`)
+  and never loads the set. Why: a part whose `icon` may be any name (a button) brought 23 kB of names to a page with
+  two.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
   interface the app augments with its names, so a registered name type-checks and a misspelt one does not. An app's
@@ -674,6 +680,22 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
 - **A class named is a class defined.** Every `msui-*` class the package's code, stories and tests name in a class
   context is defined by one of its stylesheets (`styles/_test/classes.test.ts`). Why: an undefined class draws nothing,
   silently: a secondary-text class read by ten callers once drew them all at full ink.
+
+### 9.1 A page's start
+
+- **`mountUi(el, content, { theme? })`** (`elements/mount.ts`) puts content in an element of a page: the styles adopted
+  where it is, the theme on it (the one given, else its own, else `auto`), the theme's ground, ink and font, the tips
+  (`installTooltips`). It returns what takes all of it off, the element as it was. It brings no shell, no command and no
+  set of icons. Why: `render` alone draws the browser's own buttons without a word.
+- **The theme is on the element itself**, though one around it has one: a host's tokens then have one place (§1). A page
+  that has a theme gives it (`theme`), or writes the attribute.
+- An element not in the page throws: its styles would go nowhere. An element that moves between roots is a `UiElement`.
+- **Several on one element**: the latest one's theme shows; the last one gone, the element is as it was before the
+  first.
+- `UiElement`, `UiPart` (react §4) and `mountUi` are roots by one module (`styles/root.ts`): **a root is what is not
+  inside another, or has a theme of its own**, so what floats from it is in its tokens (popover §1). Why not every one:
+  a root stops the text styles around it (the reset) and has an Escape of its own (shell §4), and a part of a UI has
+  neither.
 
 ## 10. Shared patterns
 

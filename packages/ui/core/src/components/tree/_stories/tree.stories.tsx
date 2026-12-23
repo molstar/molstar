@@ -460,7 +460,7 @@ function MoveDemo() {
           render={(r) => {
             const on = derive(shown, (s) => s.has(r.id));
             return {
-              icon: r.item.kids ? 'folder' : 'file',
+              icon: r.item.kids ? 'folder-open' : 'file',
               label: r.item.label,
               muted: derive(on, (v) => !v),
               trailing: (

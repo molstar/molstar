@@ -91,7 +91,8 @@ with, as far as they are set; `whenChanged?`: a state of what it reads besides t
   declared: which params matter is the command's, and a sentence of every param read as too much.
 - **Formats** are looked up through the `CommandFormats` port: `hint(ctx)`, `check(text, ctx)` (`{ ok, value }` or a
   message, `unreadable` for words), `complete(text, ctx)` (a completion with `fill` fills the text for editing). Why a
-  port: what a "selection" or a "color" reads as is the app's.
+  port: what a "selection" or a "color" reads as is the app's. Without the port, or for a name it does not have, the
+  field is plain text.
 - **`invalid` or `not-found`**: a refusal with `notFound` read the text but it names nothing there is (a layer the
   document lacks); without it the text is not the format's. The sentence shows the first as a warning, the second as an
   error (§5.3); a host's run is `not-found` or `invalid` on the field (§4.6). Why: "fix what you typed" and "that is not
@@ -270,8 +271,8 @@ it.
 
 ## 4. The manager
 
-`CommandManager<Ctx>`; options: `context`, `formats`, and optionally `preview`, `assistant`, `recents` (`RecentsStore`),
-`maxRecents`, `previewDeps`, `keymap`, `browseDelay`.
+`CommandManager<Ctx>`; options: `context`, and optionally `formats` (§2.2), `preview`, `assistant`, `recents`
+(`RecentsStore`), `maxRecents`, `previewDeps`, `keymap`, `browseDelay`.
 
 ### 4.1 Registration
 

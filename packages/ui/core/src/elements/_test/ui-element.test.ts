@@ -34,4 +34,13 @@ describe('UiElement', () => {
     document.body.append(inner);
     expect(inner.classList.contains('msui-root')).toBe(true);
   });
+
+  it('with a theme of its own it is a root anywhere: its tokens are its own', () => {
+    const outer = document.createElement('msui-test-ui-element');
+    const inner = document.createElement('msui-test-ui-element');
+    inner.setAttribute('data-msui-theme', 'dark');
+    outer.append(inner);
+    document.body.append(outer);
+    expect(inner.classList.contains('msui-root')).toBe(true);
+  });
 });

@@ -28,11 +28,12 @@ import { Skeleton } from '@molstar/ui/components/skeleton/skeleton';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TransferFunction, type TransferPalette } from '@molstar/ui/components/transfer-function/transfer-function';
-import { type Child, For, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
+import type { IconOrNode } from '@molstar/ui/components/icon/icon';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import { Eye } from '../scene/scene-eye.js';
 import type { NodeInspector } from '../scene/scene-inspector.js';
@@ -138,7 +139,7 @@ function SlicePlane(props: { m: VolumeReprModel }) {
  * that is no number put back.
  */
 function LevelRow(props: {
-  icon: Child;
+  icon: IconOrNode;
   label: ReadonlyState<string> | string;
   /** The field's accessible name. */
   field: string;

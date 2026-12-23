@@ -85,7 +85,6 @@
     &[aria-expanded="true"],
   &:focus-visible {
     background: var(--msui-control-hover);
-    color: var(--msui-text);
   }
 
   /* The chosen one of a choice: the accent text, not bold (as a toolbar's menu). */
@@ -97,6 +96,11 @@
 
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
+  }
+
+  /* It removes or ends something (context-menu §1): the danger ink, toward the text as far as it holds 4.5:1 marked. */
+  &[data-danger] {
+    color: color-mix(in oklab, var(--msui-danger), var(--msui-text) 40%);
   }
 
   &[aria-disabled="true"] {

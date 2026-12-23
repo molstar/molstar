@@ -8,7 +8,7 @@ actions), and its view. Code comments cite its sections (`log §2`).
 | `log-model.ts`  | `LogModel`, `LogEntry`, `LogFilter`, `boundLog`, `passesLog`, `isProblem` (§1, §2) |
 | `log-view.tsx`  | `LogView` (§3)                                                                     |
 | `log-entry.tsx` | `LogEntryWhole`: an entry read whole, under the list (§3)                          |
-| `log-icons.ts`  | `LogKindIcons` (§3: apart, so a status line names them without loading the view)   |
+| `log-icons.ts`  | `LogKindIcons` (§3: apart, so a status line draws them without loading the view)   |
 
 ## 1. The model
 

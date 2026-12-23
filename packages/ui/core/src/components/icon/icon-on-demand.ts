@@ -8,12 +8,16 @@
 // takes alone (a button, a tree): `Icon` with the set, 23 kB, is `icon.ts`. A name of the set draws at once where
 // anything of the page has it (`Icon`, `set.ts`), else the set loads when a name first needs it.
 
+import type { Child } from '../../dom/jsx-types.js';
 import { type IconGlyph, type IconName, registeredIcon } from '../../icons.js';
 import { LoadOnce } from '../../load-once.js';
 import { Glyph, type IconLook, strokeSvg, withLook } from './glyph.js';
 
 /** What draws an icon: a name of the set, or a glyph of the caller's. */
 export type IconRef = IconName | IconGlyph;
+
+/** What a part's `icon` takes: a name or a glyph, drawn here, or a node of the caller's; a string of no icon is none. */
+export type IconOrNode = IconRef | Exclude<Child, string>;
 
 export interface IconProps extends IconLook {
   name: IconRef;

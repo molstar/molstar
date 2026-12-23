@@ -596,6 +596,7 @@
     "./components/zoom/_stories/*": null,
     "./components/zoom/_test/*": null,
     "./dom/_test/*": null,
+    "./elements/_stories/*": null,
     "./elements/_test/*": null,
     "./forms/_test/*": null,
     "./forms/params/_stories/*": null,

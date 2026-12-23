@@ -665,3 +665,82 @@ describe('Table: review fixes', () => {
 function mountTableWith(o: { locale: string; labels: TableLabels }) {
   return mountTable({ rows: state<readonly Hit[]>(hits(10)), total: state(24_512), ...o });
 }
+
+describe('Table: the row the pointer or the focus is on', () => {
+  const setup = () => {
+    const rows = state<readonly Hit[]>(hits(20));
+    const said: (string | undefined)[] = [];
+    const t = mountTable({
+      rows,
+      onOver: (row, el) => said.push(el && `${row?.id} ${el.getAttribute('aria-rowindex')}`),
+    });
+    let x = 0;
+    const point = (at: Element, type = 'pointerover', moved = true) =>
+      at.dispatchEvent(new MouseEvent(type, { bubbles: type !== 'pointerleave', clientX: moved ? ++x : x }));
+    point(document.body);
+    const cell = (i: number) => t.made()[i].firstElementChild as HTMLElement;
+    return { rows, said, t, point, cell };
+  };
+
+  it('is told as the pointer comes to a row, once a row, and as it leaves', () => {
+    const { said, t, point, cell } = setup();
+    point(cell(2));
+    point(t.made()[2].lastElementChild!);
+    point(cell(3));
+    point(cell(3).parentElement!.parentElement!, 'pointerleave');
+    expect(said).toEqual(['r2 4', 'r3 5', undefined]);
+    t.dispose();
+  });
+
+  it('is told of the focus too; the pointer gone, it is the focused row again; the header is no row', () => {
+    const { said, t, point, cell } = setup();
+    cell(1).focus();
+    cell(1).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    point(cell(5));
+    point(cell(5).parentElement!.parentElement!, 'pointerleave');
+    t.heads()[0].focus();
+    expect(said).toEqual(['r1 3', 'r2 4', 'r5 7', 'r2 4', undefined]);
+    t.dispose();
+  });
+
+  it('a row that comes under a resting pointer is told once the pointer moves; a row gone is told', () => {
+    const { rows, said, t, point, cell } = setup();
+    point(cell(2), 'pointerover', false);
+    expect(said).toEqual([]);
+    point(cell(2), 'pointermove');
+    rows.set(rows.value.filter((r) => r.id !== 'r2'));
+    flush();
+    expect(said).toEqual(['r2 4', undefined]);
+    t.dispose();
+  });
+
+  it.each(['pointer', 'focus'])("the %s's row with a new record is told again, never as gone", async (by) => {
+    const { rows, said, t, point, cell } = setup();
+    if (by === 'pointer') point(cell(2));
+    else cell(2).focus();
+    const was = t.made()[2];
+    rows.set(rows.value.map((r) => (r.id === 'r2' ? { ...r } : r)));
+    flush();
+    await Promise.resolve();
+    expect(t.made()[2]).not.toBe(was);
+    point(cell(2), 'pointerover', false);
+    expect(said).toEqual(['r2 4', 'r2 4']);
+    rows.set(rows.value.filter((r) => r.id !== 'r2'));
+    flush();
+    await Promise.resolve();
+    expect(said).toEqual(['r2 4', 'r2 4', undefined]);
+    t.dispose();
+  });
+
+  it('a touch tells nothing by itself: it would come and go with the finger', () => {
+    const { said, t, cell } = setup();
+    const touch = (type: string, at: Element) =>
+      at.dispatchEvent(
+        Object.assign(new MouseEvent(type, { bubbles: type !== 'pointerleave' }), { pointerType: 'touch' }),
+      );
+    touch('pointerover', cell(2));
+    touch('pointerleave', cell(2).parentElement!.parentElement!);
+    expect(said).toEqual([]);
+    t.dispose();
+  });
+});

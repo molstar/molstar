@@ -16,6 +16,8 @@
   content is one that holds a view (shell §2.1). Why shared, not alike: two sheets drifted apart.
 - Folded it is its title alone. Until the person says, `startsFolded` decides (a small stage's `compact`); `folded` is a
   state the app may keep, so a card made anew for each step stays as it was left.
+- **Fold is the app's choice**: with `folds={false}` it has none, and stays open. Why: a card that comes and goes with
+  the pointer has nothing to fold.
 - What scrolls is a Tab stop, what does not is none; another title is read from its start.
 
 ## 2. Where it lies
@@ -27,7 +29,8 @@
   the box; `width` and `height` are px or CSS (a share of the room).
 - **Its size and its room are its own**: both are declared on it (`--msui-card-*`, `--msui-over-*`), never inherited.
   Why: a view over the content is laid out by the same properties, and a card in it was offset twice and took its size.
-- It does not float (popover §1): it is tied to no anchor, and clips with the box it is in.
+- It does not float (popover §1): it is tied to no anchor, and clips with the box it is in. **A card that stays beside
+  something** (a row, a button) is one in a `Floating`, which follows its anchor.
 
 ## 3. How it closes
 

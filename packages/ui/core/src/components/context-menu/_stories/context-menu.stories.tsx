@@ -46,8 +46,8 @@ function Area(props: { items: (ran: (what: string) => void) => readonly MenuItem
 
 /**
  * A right-click opens it at the pointer (flipped at the window's edges). Rows are list rows: an icon slot on the inset
- * (kept empty for an item without an icon), the label after it, the key ending on the inner padding. A disabled item
- * shows why in its tooltip; the arrows skip it.
+ * (kept empty for an item without an icon), the label after it, the key ending on the inner padding. A greyed item says
+ * why under its label, and the arrows reach it; one that removes something is in the danger ink.
  */
 export const WithIcons: StoryObj = {
   render: () =>
@@ -65,7 +65,8 @@ export const WithIcons: StoryObj = {
             hint: 'As the file says, else the ones the scale bar shows (a long value wraps)',
             run: () => ran('Units'),
           },
-          { id: 'remove', label: 'Remove', icon: 'trash-2', reason: 'Nothing selected', run: () => ran('Remove') },
+          { id: 'paste', label: 'Paste', icon: 'copy', reason: 'Nothing copied', run: () => ran('Paste') },
+          { id: 'remove', label: 'Remove', icon: 'trash-2', danger: true, separated: true, run: () => ran('Remove') },
         ]}
       />
     )),

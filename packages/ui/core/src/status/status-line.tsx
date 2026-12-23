@@ -11,7 +11,9 @@ import { type Action, type ActionSource, isCommandAction, readAction } from '../
 import { Button } from '../components/button/button.js';
 import { wholeWords } from '../components/cut-text/cut-lines.js';
 import { writeCutText } from '../components/cut-text/cut.js';
-import { Icon } from '../components/icon/icon.js';
+import { Glyph } from '../components/icon/glyph.js';
+import { lucideLoaderCircle } from '../components/icon/_generated/lucide/loader-circle.js';
+import { lucideX } from '../components/icon/_generated/lucide/x.js';
 import {
   announce,
   type Child,
@@ -123,7 +125,7 @@ export function StatusLine(props: StatusLineProps) {
           const pill = (
             <StatusPill
               kind={m.kind}
-              icon={<Icon name={LogKindIcons[m.kind]} />}
+              icon={<Glyph glyph={LogKindIcons[m.kind]} />}
               text={m.text}
               detail={m.detail}
               actions={m.actions}
@@ -380,7 +382,7 @@ export function StatusPill(props: StatusPillProps) {
           data-tip={dismiss}
           onClick={() => props.onDismiss?.()}
         >
-          <Icon name="x" />
+          <Glyph glyph={lucideX} />
         </button>
       ) : null}
     </span>
@@ -478,7 +480,7 @@ export function TaskPill(props: {
   // task's latest `abort`.
   const cancel = (
     <button type="button" class={classes.button} onClick={() => task.value?.abort?.()}>
-      <Icon name="x" />
+      <Glyph glyph={lucideX} />
     </button>
   ) as HTMLElement;
   // Its press lies under its text, named by the task alone: a name with the progress in it would be said at every step
@@ -499,7 +501,7 @@ export function TaskPill(props: {
         onClick={onTask ? () => task.value && onTask(task.value.id, root) : undefined}
       >
         {open ?? null}
-        <Icon name="loader-circle" class={classes.spin} />
+        <Glyph glyph={lucideLoaderCircle} class={classes.spin} />
         {label}
         {wordsEl}
         {parts}

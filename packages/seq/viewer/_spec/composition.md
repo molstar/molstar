@@ -383,8 +383,8 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   is the host's rule), `root(revision)` a root the host's stack holds, and its ownership (`disposeWithViewer`,
   `dispose`).
 - **Only spec patches enter it**: session, navigation and configuration never do (Commands).
-- **Adapters** (`ui-history.ts`, the entry `@molstar/seq-viewer/ui-history`, on `@molstar/ui/history`), in the
-  composition roots only; the ports and the models never import it. `uiHistory(options)`: a stack of the spec alone
+- **Adapters** (`ui-history.ts`, the entry `@molstar/seq-viewer/ui-history`, on `@molstar/ui/history/history-model`), in
+  the composition roots only; the ports and the models never import it. `uiHistory(options)`: a stack of the spec alone
   (`UiHistory.stack`), a mounted viewer's; it invalidates on an outside change. `hostHistory(stack, participants, key)`:
   a host's stack over `HistoryParticipants`, one `HistoryPort` of several participants by key (Seq*'s spec beside a
   structure's state), the spec joining while the viewer lives, under a key of its own a viewer unless `key` is given.

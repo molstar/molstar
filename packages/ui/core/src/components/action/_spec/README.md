@@ -16,7 +16,8 @@ sections (`action §1`).
   command's. The rest is read from the command. Why: written by hand at each place, a key edited in Help was wrong in
   every tip, and a removed command left its button.
 - **A key is written once** (`mod+E`, `Alt+↑`, `Esc`, or a chord): `actionKeys` gives it as shown and in
-  `aria-keyshortcuts`' syntax, the one place that attribute comes from.
+  `aria-keyshortcuts`' syntax, the one place that attribute comes from. **An own action's key is only said**: who gives
+  it listens for it (keys §1, `chordMatches`); a command's is run by its manager (commands §6).
 - **What is the part's stays the part's**: an item adds where it goes and how it looks there (a menu's `separated`, a
   toolbar's `caption`), never a second word for these.
 

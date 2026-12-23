@@ -16,6 +16,7 @@ import { State } from '@molstar/core/reactive';
 import { afterAll, describe, expect, it } from 'vitest';
 import { Button } from '../../button/button.js';
 import { Icon } from '../../icon/icon.js';
+import type { TreeRowView } from '../../tree/tree.js';
 import { flush, render } from '../../../dom/index.js';
 import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { ViewRow } from '../row.js';
@@ -51,6 +52,19 @@ describe('ViewRow sizes (styles §8.5)', () => {
     const { row, dispose } = mount(() => <ViewRow icon="camera" label="1. Overview" description="#overview · All" />);
     expect(row.hasAttribute('data-size')).toBe(false);
     expect(row.querySelector('.msui-slot')).not.toBeNull();
+    dispose();
+  });
+
+  it("an icon by name is one of the names, a row's as a button's and a tree's (styles §4.1)", () => {
+    const { row, dispose } = mount(() => <ViewRow icon="circle" label="A" />);
+    expect(row.querySelector('.msui-slot svg')).not.toBeNull();
+    // @ts-expect-error a name of no icon
+    void (() => <ViewRow icon="circle-dot" label="A" />);
+    // @ts-expect-error a name of no icon
+    void (() => <Button icon="circle-dot" title="A" />);
+    // @ts-expect-error a name of no icon
+    const view: TreeRowView = { icon: 'circle-dot', label: 'A' };
+    expect(view.label).toBe('A');
     dispose();
   });
 
