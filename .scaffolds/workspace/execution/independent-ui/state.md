@@ -11,6 +11,7 @@ orchestrator.
 
 ## In progress
 
+- OUTSIDE, `upstream/outside`, `.claude/worktrees/iui-outside`: the three of BRIDGE's findings that no lane holds.
 - ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
 
 ## Next

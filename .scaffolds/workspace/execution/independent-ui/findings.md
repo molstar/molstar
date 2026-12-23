@@ -44,9 +44,9 @@
   - Undo and Redo grey only by the manager's `context`: the app had to put the history's state in it (ACTION).
   - `Icon` brings the whole set, 22 kB, into a page whose icons are few (ACTION: an action's icon may be a glyph).
   - `installTooltips`: disposing its scope leaves the tip's element (FLOAT).
-  - A part's children cannot be React nodes: a crop's picture needs a file in the library's JSX (FIX).
-  - `ListSelection`'s `disabled` does not stop a click (FIX).
-  - `TextInput` has no commit on blur and no gesture, so no undo step (FIX).
+  - A part's children cannot be React nodes: a crop's picture needs a file in the library's JSX (OUTSIDE).
+  - `ListSelection`'s `disabled` does not stop a click (OUTSIDE).
+  - `TextInput` has no commit on blur and no gesture, so no undo step (OUTSIDE).
   - `CommandMenu` always carries the find mode, 6 kB (FIND), `Tree` its rows' moving, 8 kB (kept: measured, small).
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new

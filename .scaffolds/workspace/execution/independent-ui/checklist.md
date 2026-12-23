@@ -30,6 +30,8 @@ Stage 4: the parts that carry others
 - [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
 - [x] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
 - [x] **EXPORT** (normal) item 16: picture export as parts
+- [ ] **OUTSIDE** (small) three of the hard places the React example met: a disabled row's click, a text field's undo step, a part's
+  children from React
 
 Stage 5: Seq\*
 - [x] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
