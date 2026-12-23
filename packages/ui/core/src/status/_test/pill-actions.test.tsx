@@ -50,7 +50,7 @@ describe('a status message’s actions (status §2)', () => {
     );
     flush();
     const pill = host.querySelector<HTMLElement>(`.${classes.pill}`)!;
-    const words = pill.querySelector<HTMLElement>(`.${classes.text}`)!;
+    const words = pill.querySelector<HTMLElement>(`.${classes.message}`)!;
     // laid out by hand: 8 px a character; an action its words and 16, icon only 24; the ✕ 24
     let room = 260;
     const compact = () => pill.hasAttribute('data-compact');

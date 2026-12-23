@@ -44,6 +44,11 @@
       "types": "./lib/commands/command-menu/footer.d.ts",
       "import": "./lib/commands/command-menu/footer.js"
     },
+    "./commands/command-menu/lazy-menu": {
+      "molstar-src": "./src/commands/command-menu/lazy-menu.tsx",
+      "types": "./lib/commands/command-menu/lazy-menu.d.ts",
+      "import": "./lib/commands/command-menu/lazy-menu.js"
+    },
     "./commands/command-menu/list": {
       "molstar-src": "./src/commands/command-menu/list.tsx",
       "types": "./lib/commands/command-menu/list.d.ts",
@@ -404,6 +409,7 @@
       "types": "./lib/history/history-view.d.ts",
       "import": "./lib/history/history-view.js"
     },
+    "./log/log-entry": null,
     "./log/log-view": {
       "molstar-src": "./src/log/log-view.tsx",
       "types": "./lib/log/log-view.d.ts",
@@ -490,6 +496,7 @@
     "./commands/command-menu/_stories/*": null,
     "./commands/command-menu/_test/*": null,
     "./commands/command-menu/find-mode": null,
+    "./commands/command-menu/search-box": null,
     "./components/action-footer/_stories/*": null,
     "./components/action-footer/_test/*": null,
     "./components/action/_test/*": null,

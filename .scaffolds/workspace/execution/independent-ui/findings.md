@@ -28,6 +28,7 @@
 | OUTSIDE | 2026-12-23 | 1 to 3 ✓; the example: 52 checks in Chrome, development and production, strict mode | none: read by the orchestrator | | no real IME; React's content is empty while the part is made (react §4) |
 | ACTION | 2026-12-23 | 1 to 5 ✓; one shape for seven; kB min: a button with a command 68.0; a menu opens in 2.4 ms (2.3); source +1,729 −1,354 | 7, none blocks: a missing command drew an empty button, a late icon never came, a slow command pressed twice ran twice; fixed | 8, none blocks: Undo could take back a load, or cost a half-filled form; a file taken for another; three tests too weak; fixed, read by the orchestrator | own actions that are no commands yet: Measure, Illumination, show-controls, pane toggles (Struct\*'s) |
 | FLOAT | 2026-12-23 | 1 to 4 ✓; one rule for seven; no box read while nothing moves; a menu built in 3.0 ms (2.4), drawn in 17 (17); 131 cases in Chrome | 8, two block: a second tap on "…" gave two menus; Seq\*'s legend's menu closed by itself; fixed | 7, none blocks: a right press gave two menus, a detached row's menu in the corner, a pen's late click; fixed, read by the orchestrator | the browser's own 200 % zoom and a real pen not tried; `StepCard`, Seq\*'s keys panel and the drag's tip place themselves (SEQDOM) |
+| FIND | 2026-12-23 | 1 to 5 ✓; one box; find's 7.6 kB load when a menu with sources opens; by keys alone at 1440 and 390 px | 8, none blocks: a count for a text no source had answered, a failure said as nothing found, focus lost from a cleared entry; fixed, and 3 more by the lane | none a second time: read by the orchestrator | Struct\* has no source of its own to find in |
 
 ## Open items
 
@@ -35,27 +36,21 @@
   lane is compared with the base's failures, so ours are told from those.
 
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
-  - **failure**: a log row's details run into "Retry"; a text band's bar covers the last letter; the command menu's last row
-    is cut (FIND, TEXT).
+  - **failure**: a text band's bar covers the last letter (TEXT).
   - **failure**: tab labels run together at 390 px (SHELL); the selection bar covers the scale bar (TOOLS).
   - **failure**: the fold button lies over the end of Struct\*'s band, where the ruler ends (SHELL).
   - **failure**: Seq\*'s canvas stays light in blue and contrast; Struct\*'s band and toolbar keep a blue accent in contrast
     (BUGS 11, THEME).
-- On the base too: a command's form in the menu: what is under its list ("Options", a row of choices) starts left of the rows and is
-  cut at the foot, with two lines over it. Done when: it stands on the rows' line, whole (FIND).
 - On the base too: status text is drawn over the axes at the bottom left, one line or three; at 390 px three lines also cross the
   structure. The stage does not know the axes' corner. Done when: a message stands clear of the axes (TOOLS).
 - What a page from outside met (BRIDGE), each for the lane named; done when `examples/ui-react` needs no way around:
   - `Icon` brings the whole set, 22 kB, into a page whose icons are few: `Button` draws through it, since a name may be any icon (FIX).
-  - `CommandMenu` always carries the find mode, 6 kB (FIND), `Tree` its rows' moving, 8 kB (kept: measured, small).
+  - `Tree` always carries its rows' moving, 8 kB (kept: measured, small).
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
 - **failure**, on the base too: the genome ring's story at 420 px usually has no legend, now and then it has (0 of 4 loads over ten
   seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
   the cause is named, and the legend is there on every load, or never by a rule (SEQDOM).
-- On the base too: in Struct\*'s command menu "spacefill" finds nothing, and "cartoon" lists "Clear the focus" and other
-  scattered letters under its one true match. Done when: a representation's name finds its command, and scattered letters do not
-  follow a whole word (CMD: done; FIND looks again).
 
 ## Questions for the next gate

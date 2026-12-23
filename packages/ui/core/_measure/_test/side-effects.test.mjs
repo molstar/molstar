@@ -37,7 +37,16 @@ const PureCalls = new Set([
   ...['new Map', 'new Set', 'new WeakMap', 'new WeakSet', 'new Int32Array', 'Symbol', 'Symbol.for'],
   ...['Object.freeze', 'Object.keys', 'Object.entries'],
   ...['new Intl.DateTimeFormat', 'new Intl.PluralRules', 'new Intl.Segmenter'],
-  ...['new State', 'Hsl', 'Rgb', 'isApplePlatform', 'new BindingDrain', 'new DockLoader', 'new SelectLoader'],
+  ...[
+    'new State',
+    'Hsl',
+    'Rgb',
+    'isApplePlatform',
+    'new BindingDrain',
+    'new DockLoader',
+    'new SelectLoader',
+    'new LoadOnce',
+  ],
 ]);
 
 /** What a module does as it loads: its statements that run, and, for one that exports nothing, its bare imports. */

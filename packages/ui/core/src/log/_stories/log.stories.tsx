@@ -69,6 +69,7 @@ export const Log: StoryObj = {
           <LogView log={session(new LogModel())} sourceIcons={{ Transforms: 'layers', Plugin: 'wrench' }} />
         </Panel>
         <Note>
+          Press a row (or Tab to the list, the arrows, Enter): its entry is read whole under the list; Escape closes it.
           Hover a cut-off row: its side tooltip shows the whole text. More filters opens the other kinds and the
           sources; Escape or a press outside closes it. Type in the filter; Escape empties it.
         </Note>

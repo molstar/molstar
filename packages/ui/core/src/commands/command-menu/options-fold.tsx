@@ -15,6 +15,7 @@ import { Color } from '@molstar/core/util/color/color';
 import type { CommandParams, Field, Fields } from '../fields.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { ChangedOption } from '../sentence.js';
+import type { CommandMenuLabels } from './labels.js';
 import type { CommandOptionsView } from './types.js';
 import { deepActiveElement, focusables, onCleanup, setAttr, setText, Show, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
@@ -22,11 +23,12 @@ import { Expandable } from '../../components/expandable/expandable.js';
 import { classes } from './_generated/options-fold.module.css.js';
 
 export function OptionsFold(props: {
+  labels: CommandMenuLabels;
   invocation: CommandInvocation<any>;
   /** The form's drawing (`CommandMenuProps.options`). */
   draw: CommandOptionsView;
 }) {
-  const { invocation } = props;
+  const { invocation, labels } = props;
   // The form's params change only when the command reshapes (not at each edit): the form is made again then.
   const shape = derive(
     invocation.state,
@@ -57,13 +59,13 @@ export function OptionsFold(props: {
         const trailing = (<span data-options-summary="">{summary}</span>) as HTMLElement;
         watch([invocation.options], () => {
           const changed = invocation.options.value.changed;
-          setText(summary, changed.length ? `${changed.length} changed` : '');
+          setText(summary, changed.length ? labels.changed(changed.length) : '');
           // what differs, whole, on the summary's tooltip
-          setAttr(trailing, 'title', changed.length ? summarize(changed, x.takes, x.formOnly.length) : undefined);
+          setAttr(trailing, 'title', changed.length ? summarize(changed, x.takes, labels) : undefined);
         });
         return (
           <div class={classes.fold} ref={(el: HTMLElement) => (root = el)}>
-            <Expandable variant="concise" title="Options" trailing={trailing} open={open}>
+            <Expandable variant="concise" title={labels.options} trailing={trailing} open={open}>
               {() => {
                 const own: CommandParams = Object.fromEntries(x.formOnly.map((name) => [name, x.params[name]]));
                 return props.draw({
@@ -80,17 +82,16 @@ export function OptionsFold(props: {
   );
 }
 
-/** "3 · size 0.4, color #ff0000": how many, and what differs from the defaults (or that none does). */
-export function summarize(changed: readonly ChangedOption[], takes: Fields, count: number): string {
-  if (!changed.length) return `${count} at their defaults`;
-  return changed.map((c) => `${c.label.toLowerCase()} ${formatValue(takes[c.name], c.value)}`).join(', ');
+/** "size 0.4, color #ff0000": what differs from the defaults. */
+function summarize(changed: readonly ChangedOption[], takes: Fields, labels: CommandMenuLabels): string {
+  return changed.map((c) => `${c.label.toLowerCase()} ${formatValue(takes[c.name], c.value, labels)}`).join(', ');
 }
 
-function formatValue(field: Field | undefined, value: unknown): string {
+function formatValue(field: Field | undefined, value: unknown, labels: CommandMenuLabels): string {
   if (field?.kind === 'color' && typeof value === 'number') return Color.toHexStyle(value as Color);
   if (field?.kind === 'select') return String(field.options.find((o) => o.value === value)?.label ?? value);
-  if (typeof value === 'boolean') return value ? 'on' : 'off';
+  if (typeof value === 'boolean') return value ? labels.on : labels.off;
   if (typeof value === 'number') return String(Math.round(value * 1000) / 1000);
   if (typeof value === 'string') return value.length > 24 ? `${value.slice(0, 24)}…` : value;
-  return 'changed';
+  return labels.other;
 }

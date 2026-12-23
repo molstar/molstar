@@ -12,6 +12,8 @@ export interface StatusLabels {
   showProblems: string;
   /** The message's tooltip when a click opens the whole log. */
   showLog: string;
+  /** A task's tooltip when a press opens the running tasks. */
+  showTasks: string;
   /** A pill's ✕. */
   dismiss: string;
   /** A task's Cancel, named after its task (two running tasks are told apart). */
@@ -37,6 +39,7 @@ const EnglishPlural = new Intl.PluralRules('en');
 export const DefaultStatusLabels: StatusLabels = {
   showProblems: 'Show the problems in the log',
   showLog: 'Show the log',
+  showTasks: 'Show the running tasks',
   dismiss: 'Dismiss',
   cancel: (task) => `Cancel ${task}`,
   progress: (p) => `${p} %`,

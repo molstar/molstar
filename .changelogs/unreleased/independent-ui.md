@@ -54,6 +54,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - The log's line about a slow undo names the step undone
 - Escape gives a dragged crop back, a crop can be begun by keys, and an image too large for WebP or JPEG is refused
   before it renders
+- Long messages wrap and open their log entry; a running task's pill opens History at its row
 - A key changed in Help shows in every tip and menu; camera buttons say why they are grey
 - M (measure) is a key like the others: it can be changed, works over the canvas and says why it cannot start; hints on
   buttons show the changed keys; Escape in the command menu closes only the menu
@@ -101,6 +102,11 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Find shows "Nothing found." and a group's true count
 - Menus, tips, popovers, lists and the command menu under its button follow what they open from and close with it, one
   menu a button, with mouse, touch, pen and keys; a greyed menu row says why on itself
+- Command menu: one search box for commands and things found, which says only what answered the typed text, a slow or
+  failed source too; `FindSource.listed`, `findMode` as a state, `labels` for every word; `LazyMenu` shows a field while
+  the menu's code loads; the list ends at a whole row, inside its stage
+- Status: `taskWaitMs`, `onTask` and `showTask`: a task shown after a while, its pill leads to its row; the log's
+  entries are read whole (`LogModel.read`), arrow keys go between rows; Escape gives the focus back
 - `FloatingCard`: a card with a title, Fold and Close over any content, without the shell
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape

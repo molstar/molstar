@@ -9,10 +9,10 @@
 import { flush } from '@molstar/ui/dom';
 import { shownInOrder } from '@molstar/ui/testing/virtual-list';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultStructViewerSpec, type StructViewer } from '../index.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // History in jsdom (viewer › History and Log): the steps over `plugin.models.history`, every control a command.
 
@@ -247,6 +247,42 @@ describe('History (viewer › History and Log)', () => {
     await quiet();
     off();
     expect(loads).toEqual([{ url: 'fixture:missing.cif' }]);
+  });
+});
+
+describe('opened from the status line, History takes the focus (viewer › Stage › Status)', () => {
+  /** A press as a person's: the focus on the button first. */
+  const press = async (b: HTMLElement) => {
+    b.focus();
+    b.click();
+    await quiet();
+    // the frames the entry and the row take the focus in
+    await vi.waitFor(() => expect(panel().contains(document.activeElement)).toBe(true));
+  };
+
+  it('a failure’s Show: its entry whole; Escape goes to its row, the message being gone', async () => {
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    await press([...el.querySelectorAll('button')].find((b) => b.textContent === 'Show')!);
+    const whole = panel().querySelector('[data-log-whole]')!;
+    expect(document.activeElement).toBe(whole);
+    expect(whole.textContent).toContain('The load failed');
+    key(whole, 'Escape');
+    await quiet();
+    expect(panel().querySelector('[data-log-whole]')).toBeNull();
+    expect(document.activeElement!.closest('[data-log-entry]')!.textContent).toContain('The load failed');
+  });
+
+  it('a running task’s pill: its row, with History open already; Escape gives the focus back to the pill', async () => {
+    viewer.status.putTask({ id: 'long', label: 'A long task' });
+    await openTab();
+    // it shows past its wait
+    await vi.waitFor(() => expect(el.querySelector('[data-task="long"] button')).toBeTruthy());
+    const pill = el.querySelector<HTMLElement>('[data-task="long"] button')!;
+    await press(pill);
+    expect((document.activeElement as HTMLElement).dataset.taskRow).toBe('long');
+    key(document.activeElement!, 'Escape');
+    expect(document.activeElement).toBe(pill);
+    viewer.status.removeTask('long');
   });
 });
 

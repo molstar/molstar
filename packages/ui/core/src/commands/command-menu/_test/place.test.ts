@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { centreOn, placeWhenLaid } from '../place.js';
+import { centreOn, listRoom, placeWhenLaid } from '../place.js';
 
 // A centred menu's place (commands §5.1): on the target's rect, in the scrim's coordinates; full width when narrow.
 
@@ -84,5 +84,17 @@ describe('centreOn before layout', () => {
     expect(centreOn({ left: 0, top: 0, width: 712, height: 720 }, { left: 0, top: 0, width: 0, height: 0 })).toBe(
       undefined,
     );
+  });
+});
+
+describe('listRoom', () => {
+  it('as many whole rows as fit beside the menu’s other parts, with the list’s padding', () => {
+    // 480 less a head and a footer (70): 402 for rows of 24, 16 of them
+    expect(listRoom(480, 70, 24, 8)).toBe(16 * 24 + 8);
+    expect(listRoom(480, 88, 24, 8)).toBe(16 * 24 + 8);
+    expect(listRoom(480, 89, 24, 8)).toBe(15 * 24 + 8);
+  });
+  it('three at least, however much else there is', () => {
+    expect(listRoom(300, 290, 24, 8)).toBe(3 * 24 + 8);
   });
 });

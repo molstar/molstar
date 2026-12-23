@@ -150,6 +150,10 @@ export class LogModel {
   #serial = 0;
   #disposed = false;
   readonly filtered: ReadonlyState<readonly LogEntry[]>;
+  readonly #reading = new State<number | undefined>(undefined);
+  /** The entry read whole (log §1: `read`), as it is now; none, or gone (the bound dropped it): undefined. */
+  readonly reading: ReadonlyState<LogEntry | undefined>;
+  readonly #back = new State<(() => boolean) | undefined>(undefined);
 
   constructor(options: LogModelOptions = {}) {
     this.size = Math.max(1, options.size ?? 300);
@@ -160,6 +164,9 @@ export class LogModel {
       const query = q.trim().toLowerCase();
       return isLogAll(filter) && !query ? list : list.filter((e) => passesLog(e, filter, query));
     });
+    this.reading = derive([this.#entries, this.#reading], (list, id) =>
+      id === undefined ? undefined : list.find((e) => e.id === id),
+    );
   }
 
   /** The entries, oldest first (newest last), within `size`. */
@@ -209,6 +216,36 @@ export class LogModel {
 
   setQuery(query: string): void {
     this.#query.set(query);
+  }
+
+  /**
+   * Opens an entry to be read whole (`reading`), in every view of the log; none: closes it. Opened from elsewhere (a
+   * message's press), `back` gives the focus back there: the view that shows the entry takes the focus, and calls it
+   * as the entry closes (false: what had it is gone, so the entry's row takes it).
+   */
+  read(id: number | undefined, back?: () => boolean): void {
+    batch(() => {
+      this.#reading.set(id);
+      this.#back.set(id === undefined ? undefined : back);
+    });
+  }
+
+  /** The way back of a `read` whose entry has not taken the focus yet (`tookFocus`). */
+  get focusing(): ReadonlyState<(() => boolean) | undefined> {
+    return this.#back.asReadonly;
+  }
+
+  /** A view gave the entry read the focus: no other does. */
+  tookFocus(): void {
+    this.#back.set(undefined);
+  }
+
+  /** The newest entry of these words: a message shown but logged by what failed finds its entry. */
+  latest(text: string): LogEntry | undefined {
+    this.flush();
+    const list = this.#entries.value;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].text === text) return list[i];
+    return undefined;
   }
 
   /**
@@ -308,6 +345,7 @@ export class LogModel {
     this.#known.clear();
     batch(() => {
       this.#entries.set([]);
+      this.read(undefined);
       this.#sources.set([]);
       if (typeof this.#filter.value.source === 'string') this.setSource(undefined);
     });

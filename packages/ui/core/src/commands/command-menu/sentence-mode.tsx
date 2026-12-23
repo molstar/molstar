@@ -19,6 +19,7 @@ import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 import { ChoiceList, Explanation, FieldLine, RangeRow } from './choices.js';
 import { Footer } from './footer.js';
+import type { CommandMenuLabels } from './labels.js';
 import { OptionsFold } from './options-fold.js';
 import { SentenceHead, tokenText } from './sentence.js';
 import type { CommandFieldView, CommandFormView, CommandMenuProps, CommandViewProps } from './types.js';
@@ -27,6 +28,7 @@ const NoChoices: readonly FieldChoice[] = [];
 
 export function SentenceMode(props: {
   manager: CommandManager<any>;
+  labels: CommandMenuLabels;
   invocation: CommandInvocation<any>;
   /** The words the assistant proposed it from. */
   proposed?: ReadonlyState<string | undefined>;
@@ -40,7 +42,7 @@ export function SentenceMode(props: {
   options?: CommandMenuProps['options'];
   fieldViews?: Readonly<Record<string, CommandFieldView>>;
 }) {
-  const { manager, invocation } = props;
+  const { manager, invocation, labels } = props;
   const state = invocation.state;
   const command = invocation.command;
   const listId = uniqueId('msui-command-choices');
@@ -171,9 +173,9 @@ export function SentenceMode(props: {
       listed && s.pick >= 0 && s.pick < items.value.length ? optionId(s.pick) : undefined,
     );
     setAttr(input, 'aria-label', f ? f.label : command.title);
-    setAttr(input, 'placeholder', shown ? shown.text : `${s.action}: Enter`);
+    setAttr(input, 'placeholder', shown ? shown.text : labels.enter(s.action));
     setAttr(edit, 'data-state', shown?.state);
-    setAttr(edit, 'data-text', s.text || (shown ? shown.text : `${s.action}: Enter`));
+    setAttr(edit, 'data-text', s.text || (shown ? shown.text : labels.enter(s.action)));
     setAttr(input, 'readonly', s.status !== 'editing');
     if (input.value !== s.text) input.value = s.text;
   });
@@ -196,11 +198,12 @@ export function SentenceMode(props: {
             <span class={menu.headSlot}>
               <Icon name="sparkles" />
             </span>
-            Proposed from “{words}”: check it, then Enter to run
+            {labels.proposed(words)}
           </p>
         )}
       </Show>
       <SentenceHead
+        labels={labels}
         invocation={invocation}
         edit={edit}
         input={input}
@@ -208,9 +211,16 @@ export function SentenceMode(props: {
         onRun={run}
         {...(place ? { onView: goToView, viewTitle: place.title } : {})}
       />
-      <FieldLine invocation={invocation} choices={invocation.choices} />
+      <FieldLine labels={labels} invocation={invocation} choices={invocation.choices} />
       <RangeRow invocation={invocation} />
-      <ChoiceList invocation={invocation} items={items} id={listId} optionId={optionId} onTaken={() => input.focus()} />
+      <ChoiceList
+        labels={labels}
+        invocation={invocation}
+        items={items}
+        id={listId}
+        optionId={optionId}
+        onTaken={() => input.focus()}
+      />
       <Explanation invocation={invocation} items={items} />
       <Show when={fieldView}>
         {(key) => {
@@ -248,17 +258,17 @@ export function SentenceMode(props: {
       >
         {props.form ? <div class={classes.form}>{props.form.render(viewProps)}</div> : null}
         {props.options && props.form?.options !== false ? (
-          <OptionsFold invocation={invocation} draw={props.options} />
+          <OptionsFold labels={labels} invocation={invocation} draw={props.options} />
         ) : null}
       </div>
       <Footer
         hints={[
-          ['↑↓', 'choose'],
-          ['tab', 'next field'],
-          ['↵', 'run'],
-          ...(place ? [['⌥↵', `open ${place.title}`] as const] : []),
-          ['⌫', 'back'],
-          props.direct ? ['esc', 'close'] : ['esc', 'commands'],
+          ['↑↓', labels.choose],
+          ['tab', labels.nextField],
+          ['↵', labels.run],
+          ...(place ? [['⌥↵', labels.openPlace(place.title)] as const] : []),
+          ['⌫', labels.back],
+          props.direct ? ['esc', labels.close] : ['esc', labels.toCommands],
         ]}
       />
     </>

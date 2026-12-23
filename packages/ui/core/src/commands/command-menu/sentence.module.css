@@ -255,31 +255,27 @@
   padding: var(--msui-space-1) var(--msui-inset);
 }
 
-/* What is below the choices: the own form, the Options fold; scrolled with the menu's height. One line above it, its
-   own (its first part draws none). */
+/* What is below the choices: the own form, the Options fold, on the rows' text column; whole up to half the menu (the
+   choices give way), then scrolled. One line above it, its own. */
 .below {
-  flex: 0 1 auto;
-  min-height: 0;
+  flex: none;
+  max-height: calc(var(--msui-menu-most) / 2);
   overflow-y: auto;
   /* Its line is on the row above it (a 1px shadow, not a border): where that row is the head's own line (nothing
      between them, as for a command opened directly), the two lines are one. Positioned, so it paints over what is above. */
   position: relative;
   box-shadow: 0 -1px 0 var(--msui-line);
 
-  & > :first-child {
-    border-top: 0;
-  }
-
   &:empty {
     display: none;
   }
 }
 
-/* A command's own form, padded as the Options fold is (a surface pad): a form or a row pads its own `--msui-inner`, a
-   strip or a caption takes `.msui-block`, and each lands on the head's column (styles §8.3). */
+/* A command's own form, padded as the Options fold is: a form or a row pads its own `--msui-inner`, a strip or a
+   caption takes `.msui-block`, and each lands on the rows' text column (styles §8.3). */
 .form {
-  border-top: 1px solid var(--msui-line);
   padding: var(--msui-space-1) var(--msui-surface-pad);
+  padding-inline-start: calc(var(--msui-surface-pad) + var(--msui-icon-slot) + var(--msui-icon-gap));
 }
 
 /* Over a sentence the assistant proposed: where it came from. */

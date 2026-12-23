@@ -7,7 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { flushAnnouncements } from '../../../dom/announce.js';
 import { announcerRegion } from '../../../testing/announcer.js';
@@ -15,12 +15,15 @@ import { axeViolations } from '../../../testing/axe.js';
 import type { CommandMenuFind, FindAnswer, FindGroup, FindSource } from '../command-menu.js';
 import { manager, mount } from './fixture.js';
 import { KeyPlatform } from '../../../keys/keys.js';
+import { findLoader } from '../find-load.js';
 import { FindStage } from '../_stories/find-stage.js';
 
 // Find in the command menu (commands §5.6): a mode by a prefix or opened for it; the query in its own box, its hint or
 // parse error under it; answers under a caption per source or group with counts, Show all past eight; a pick, a row's
 // menu; the search debounced on the frame, the one before aborted, "Searching…" said meanwhile.
 
+// find's code there already, as once a menu with sources was open
+beforeAll(async () => void (await findLoader.load()));
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();
@@ -172,10 +175,10 @@ describe('find in the command menu', () => {
     flush();
     expect(t.captions()).toEqual(['Functions4', 'Types2']);
     expect(seen()).toBeUndefined();
-    // the answers before stay while the next search runs: nothing is written under them
+    // the answers before stay while the next search runs, without their counts: nothing is written under them
     t.type('@et');
     expect(t.status()).toBe('Searching…');
-    expect(t.captions()).toEqual(['Functions4', 'Types2']);
+    expect(t.captions()).toEqual(['Functions', 'Types']);
     expect(seen()).toBeUndefined();
   });
 
@@ -402,8 +405,8 @@ describe('find in the command menu', () => {
     flush();
     expect([...t.container.querySelectorAll('[data-caption]')].map((c) => c.textContent)).toEqual([
       'Files4',
-      'Remote0',
-      'Index0',
+      'Remote',
+      'Index',
     ]);
     expect([...t.container.querySelectorAll('[data-find-error]')].map((c) => c.textContent)).toEqual([
       'Remote is offline',
@@ -452,7 +455,7 @@ describe('find in the command menu', () => {
     expect(
       announcerRegion('polite', t.container.querySelector('[aria-modal="true"]') ?? undefined)?.lastElementChild
         ?.textContent,
-    ).toBe('4 found');
+    ).toBe('4 found. Remote: The request timed out');
     expect(t.container.querySelector('[data-find-error]')?.textContent).toBe('The request timed out');
     expect(t.options()).toHaveLength(4);
   });
