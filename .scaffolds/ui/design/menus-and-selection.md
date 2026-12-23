@@ -86,10 +86,10 @@ the accessible name and tip), then its words cut (shell D6): the words carry the
 
 ### M4. Find in the command menu
 
-A **find source** (`FindSource { id; title; prefix?; search(query, signal): Promise<FindGroup> | FindGroup }`,
-registered with the command menu, commands › 5): a find mode opened by its prefix or a command shows the query in a box
-of its own above the list (the query, its parse error or hint under it, the app's), and the answers under captions,
-one per source or per group a source returns, each with its count and a **Show all** row past `FindMostRows` (8). A
+A **find source** (`FindSource { id; title; prefix?; listed?; search(query, signal): Promise<FindGroup> | FindGroup }`,
+registered with the command menu, commands › 5.6): `listed`, it answers what is typed in the command list too, under the
+commands' matches, as it comes; a find mode, opened by its prefix, a command or the app (a state), shows the answers
+alone, the query in the menu's one box (its parse error or hint under it, the app's), under captions, one per source or per group a source returns, each with its count and a **Show all** row past `FindMostRows` (8). A
 row picks (`pick(answer)`, the app's: select it, fly to it) or opens its menu (M1). Searching is the app's; the menu
 debounces it on the frame (commands › 5.1's filter), cancels the one before through `signal`, and says "Searching…" in
 the polite status. Why: a thing is found by its name or a query, and the answers of several sources read best grouped.
