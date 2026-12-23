@@ -48,6 +48,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Stop pressed while an animation is starting stops it; the state tree's Cancel says why it cannot run while a cell is
   being added
 - The log's line about a slow undo names the step undone
+- The command search finds a representation by its type ("spacefill"); commands that are on are checked; one that cannot
+  run says why; an extension's command asks for what it needs at its first pick too
 - A drag on any field is one undo step; Escape in mid-drag gives the value back, in the scene and the selection too. The
   model, a symmetry's radius, the density's radius, component options and a membrane's opacity follow the drag; a
   transfer function follows when it rests
@@ -55,6 +57,11 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## UI
 
+- Commands: a run gets the same arguments from a menu, a key, a button, a host or a script; a search ranks whole words
+  first and shows scattered letters only when nothing fits better; `on` says whether a toggle is on, and menu rows and
+  `CommandButton` follow it; `catalogue()` lists every command as data (what it takes, what is required, why it cannot
+  run); a person's refused run is said once; `manager.load(id)` loads a command's part; undo and redo take the app's own
+  ids
 - Fields: `Slider`, `Interval`, `ChoiceRow`, `FactList` and `FactRow`; a unit and "several values" on number and color
   fields; one edit (`fieldEdit`) for everything a drag changes: one step, taken back by Escape or a lost pointer, right
   with an app that applies values late. Escape gives back a half-typed number

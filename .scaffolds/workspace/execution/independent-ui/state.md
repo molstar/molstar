@@ -11,13 +11,14 @@ orchestrator.
 
 ## In progress
 
-- CMD, `upstream/cmd`, `.claude/worktrees/iui-cmd`: fixed, in its second review.
+- INPUT, `upstream/input`, `.claude/worktrees/iui-input`: writes, tests once a slot is free.
+- DOORS, `upstream/doors`, `.claude/worktrees/iui-doors`: the same.
 - THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: in its fix round.
 - SEQALLOC, `upstream/seqalloc`, `.claude/worktrees/iui-seqalloc`: what Seq\* allocates a pan more than the base.
 
 ## Next
 
-1. FIELDS and CMD reviewed, fixed, reviewed again (core) and merged; then INPUT and DOORS.
+1. THEME, SEQALLOC, INPUT and DOORS merged: stage 3 ends; then ACTION.
 
 ## Blocked
 
