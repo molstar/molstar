@@ -332,8 +332,10 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let selfViewNormal = viewNormalAtPixelPositionAccurate(selfCoords, uObject.uTransparencyFlag);
     let selfViewPos = viewPos(selfCoords, selfDepth);
     // linear depth for the blur, reversed (the near plane at 1, the far plane and the background at 0): 16-bit fixed
-    // point keeps a constant view z precision, unlike the window depth
-    let selfPackedDepth = packUnitIntervalToRG(clamp((uObject.uFar + selfViewPos.z) / (uObject.uFar - uObject.uNear), 0.0, 1.0));
+    // point keeps a constant view z precision, unlike the window depth; the near plane as the bytes (255, 255), which
+    // no other depth packs to (the blur tests them: \`isNearClipPacked\`)
+    let selfLinearDepth = (uObject.uFar + selfViewPos.z) / (uObject.uFar - uObject.uNear);
+    let selfPackedDepth = select(packUnitIntervalToRG(clamp(selfLinearDepth, 0.0, 65534.0 / 65536.0)), vec2<f32>(1.0), selfLinearDepth >= 1.0);
 
     // the pattern of the GLSL program, from pixels with a bottom-left origin, the frame's (uFrameOffset: a tile of an
     // image's offset in it)

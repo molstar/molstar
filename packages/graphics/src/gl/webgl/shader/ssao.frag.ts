@@ -286,8 +286,10 @@ void main(void) {
     vec3 selfViewNormal = viewNormalAtPixelPositionAccurate(selfCoords, uTransparencyFlag);
     vec3 selfViewPos = screenSpaceToViewSpace(vec3(selfCoords, selfDepth), uInvProjection);
     // linear depth for the blur, reversed (the near plane at 1, the far plane and the background at 0): 16-bit fixed
-    // point keeps a constant view z precision, unlike the window depth
-    vec2 selfPackedDepth = packUnitIntervalToRG(clamp((uFar + selfViewPos.z) / (uFar - uNear), 0.0, 1.0));
+    // point keeps a constant view z precision, unlike the window depth; the near plane as the bytes (255, 255), which
+    // no other depth packs to (the blur tests them: \`isNearClipPacked\`)
+    float selfLinearDepth = (uFar + selfViewPos.z) / (uFar - uNear);
+    vec2 selfPackedDepth = selfLinearDepth >= 1.0 ? vec2(1.0) : packUnitIntervalToRG(clamp(selfLinearDepth, 0.0, 65534.0 / 65536.0));
 
     // the frame's rotation (uFrameOffset: a tile of an image's offset in it)
     vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy + uFrameOffset), 0.0);

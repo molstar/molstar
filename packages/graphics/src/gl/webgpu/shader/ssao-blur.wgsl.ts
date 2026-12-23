@@ -18,15 +18,15 @@ fn getViewZ(depth: f32) -> f32 {
     return depth * (uObject.uFar - uObject.uNear) - uObject.uFar;
 }
 
-// the background (far plane) at 0, packed as (0, 0); the near plane at 1, which
-// packUnitIntervalToRG stores as (0, 1) in the uint8 target and unpacks to 255/256, never 1.0, so the packed bytes
-// are tested
+// the background (far plane) at 0, packed as (0, 0); the near plane at 1, which the SSAO pass stores as (1, 1) in the
+// uint8 target, bytes no other depth has (packUnitIntervalToRG of 1 gives (0, 1), the bytes of the depth 255/256: a
+// contour of a surface there would count as clipped), so the packed bytes are tested
 fn isBackgroundPacked(packedDepth: vec2<f32>) -> bool {
     return packedDepth.x == 0.0 && packedDepth.y == 0.0;
 }
 
 fn isNearClipPacked(packedDepth: vec2<f32>) -> bool {
-    return packedDepth.x == 0.0 && packedDepth.y == 1.0;
+    return packedDepth.x == 1.0 && packedDepth.y == 1.0;
 }
 
 fn outsideBounds(p: vec2<f32>) -> bool {
