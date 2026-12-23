@@ -473,9 +473,8 @@ person's.
   guides or ghost, the pointer the menu's) and `DockOverlay.preview(zone)`; a refused row shows none.
 - **Folded parts** (`DockFolds`, docking L4): rested on for `DockHoverMs` (500 ms), a folded header, the left edge
   strip's group, the folded bottom's button (in the rail's foot or its handle), or the rail while its group is folded,
-  unfolds through `unfold` (the app's call, no undo step) so its groups take drops, the boxes and targets read again
-  once; the pointer leaving it (its group, or its edge container when its column unfolded; and where it was rested on),
-  or the drag ending without a drop into it, folds it again as found: the same groups, the person's fold by `fold`, the
-  part's by `rest`. Why: a hover must not turn the part's fold into the person's (it would not wake again). The first
-  unfold opens the person's step (`layoutStep`) and the drop's move closes it: undoing a drop into an unfolded part puts
-  the view and the fold back; folded back with no drop, no step.
+  unfolds so its groups take drops, the boxes and targets read again once: a hold (§2, Holds) that lasts while the
+  pointer is over the part (its group, or its edge container when its column unfolded; and where it was rested on). The
+  drag leaving it, or ending without a drop into it, leaves all as it was, whoever folded it (another hold too), with no
+  undo step. A drop into it opens it for good, the person's, one undo step with the move. Why: a hover must not turn the
+  part's fold, or a hold's, into the person's.
