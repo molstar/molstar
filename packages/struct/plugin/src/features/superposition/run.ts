@@ -9,7 +9,6 @@
 
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
-import { StateTransform } from '@molstar/core/state';
 import { QueryContext, type Structure, StructureElement, StructureSelection } from '@molstar/model/model/structure';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import { alignAndSuperpose, superpose } from '@molstar/model/model/structure/structure/util/superposition';
@@ -21,7 +20,6 @@ import {
 import { alignAndSuperposeWithSIFTSMapping } from '@molstar/model/model/structure/structure/util/superposition-sifts-mapping';
 import { tmAlign } from '@molstar/model/model/structure/structure/util/tm-align';
 import { SIFTSMapping } from '@molstar/model/props/sequence/sifts-mapping';
-import type { PluginContext } from '@molstar/engine/context';
 import { trace } from '@molstar/engine/state/queries/structure/structure';
 import { polymer } from '@molstar/engine/state/queries/structure/type';
 import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
@@ -32,24 +30,8 @@ import type { TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { isEmptyResolution } from '../selection/index.js';
 import type { CommandRuns } from '../../commands/lazy.js';
-import type {
-  Selection,
-  Chains,
-  SuperposeMethod,
-  SuperposedInfo,
-  SuperposedStructure,
-  SuperposeResult,
-} from './index.js';
-
-const SuperpositionTag = 'SuperpositionTransform';
-const Recorded = {
-  onto: 'superposed-onto:',
-  method: 'superposed-by:',
-  rmsd: 'superposed-rmsd:',
-  at: 'superposed-at:',
-} as const;
-const isRecord = (t: string) => t === SuperpositionTag || Object.values(Recorded).some((p) => t.startsWith(p));
-const Methods = new Set<string>(['chains', 'tm-align', 'ligands', 'atoms', 'db']);
+import { currentMatrix, isRecord, Recorded, SuperpositionTag, superposedNow, transformCell } from './record.js';
+import type { Selection, Chains, SuperposeMethod, SuperposedStructure, SuperposeResult } from './index.js';
 
 const recordTags = (
   reference: Ref,
@@ -63,28 +45,9 @@ const recordTags = (
   `${Recorded.onto}${reference}`,
   `${Recorded.method}${method}`,
   `${Recorded.rmsd}${Number.isFinite(rmsd) ? rmsd.toFixed(3) : 'NaN'}`,
-  // where it put the structure: a later move (structure.transform) by hand ends the record (see `made`)
+  // where it put the structure: a later move (structure.transform) by hand ends the record (see `superposedNow`)
   `${Recorded.at}${Array.from(matrix).join(',')}`,
 ];
-
-type MatrixParams = { transform?: { name: string; params: { data?: Mat4; transpose?: boolean } } };
-
-/** A structure's conformation transform cell, if it has one. */
-function transformCell(engine: PluginContext, structure: Ref) {
-  const state = engine.state.data;
-  for (const c of state.tree.children.get(structure)?.values() ?? []) {
-    const cell = state.cells.get(c);
-    if (cell?.transform.transformer === TransformStructureConformation) return cell;
-  }
-  return undefined;
-}
-
-function currentMatrix(engine: PluginContext, structure: Ref): Mat4 {
-  const t = (transformCell(engine, structure)?.transform.params as MatrixParams | undefined)?.transform;
-  if (t?.name !== 'matrix' || !t.params.data) return Mat4.identity();
-  const m = Mat4.clone(t.params.data);
-  return t.params.transpose ? Mat4.transpose(m, m) : m;
-}
 
 /** The atoms of the first chain of `loci` (the first unit's first chain). */
 function firstChain(loci: StructureElement.Loci): StructureElement.Loci {
@@ -417,41 +380,8 @@ export function superpositionRuns(ctx: StructFeatureContext): CommandRuns {
     return apply('atoms', refs[0], moves, []);
   };
 
-  /** The structures a superposition moved and that are still where it put them. */
-  const made = (): SuperposedInfo[] => {
-    const out: SuperposedInfo[] = [];
-    for (const ref of loaded()) {
-      const t = transformCell(engine, ref)?.transform;
-      if (
-        !t ||
-        !StateTransform.hasTag(t, SuperpositionTag) ||
-        Mat4.isIdentity(currentMatrix(engine, ref), cfg().sameWithin)
-      )
-        continue;
-      const tag = (prefix: string) => t.tags?.find((x) => x.startsWith(prefix))?.slice(prefix.length);
-      // moved on by hand since: no longer this superposition's (a record without a position is an older session's)
-      const at = tag(Recorded.at)?.split(',').map(Number);
-      if (at && !Mat4.areEqual(currentMatrix(engine, ref), Mat4.fromArray(Mat4(), at, 0), cfg().sameWithin)) continue;
-      const method = tag(Recorded.method);
-      const rmsd = tag(Recorded.rmsd);
-      const onto = tag(Recorded.onto);
-      out.push({
-        structure: ref,
-        ...(onto && loaded().includes(onto) ? { reference: onto } : {}),
-        ...(method && Methods.has(method) ? { method: method as SuperposeMethod } : {}),
-        ...(rmsd !== undefined && rmsd !== 'NaN' ? { rmsd: Number(rmsd) } : {}),
-      });
-    }
-    return out;
-  };
-
-  const list = async () => {
-    const data = made().map((m) => ({ ...m, rmsd: m.rmsd ?? Number.NaN }));
-    return { data, message: `${data.length} structure${data.length === 1 ? '' : 's'} superposed` };
-  };
-
   const remove = async (args: { structure?: Ref }) => {
-    const all = made();
+    const all = superposedNow(ctx);
     if (args.structure !== undefined && ctx.models.scene.get(args.structure)?.kind !== 'structure') {
       throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
     }
@@ -481,7 +411,6 @@ export function superpositionRuns(ctx: StructFeatureContext): CommandRuns {
     'superposition.by-database': byDatabase,
     'superposition.by-ligands': byLigands,
     'superposition.by-atoms': byAtoms,
-    'superposition.list': list,
     'superposition.remove': remove,
   };
 }

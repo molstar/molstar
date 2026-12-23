@@ -18,6 +18,7 @@ import type { Ref } from '../../models/scene-types.js';
 import type { TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { targetRefusal } from '../selection/index.js';
+import { superposedNow } from './record.js';
 
 export type { SuperpositionConfig } from './config.js';
 export { SuperpositionConfigDefaults } from './config.js';
@@ -87,7 +88,7 @@ declare module '../../commands/table.js' {
   }
 }
 
-/** The commands: their definitions here, their runs a chunk (`run.ts`, plugin › Commands › Lazy). */
+/** The commands: their definitions and the list here, the other runs a chunk (`run.ts`, plugin › Commands › Lazy). */
 export function superpositionCommands(ctx: StructFeatureContext): StructCommand[] {
   const { targets } = ctx;
   const common = (method: SuperposeMethod, title: string) => ({
@@ -103,7 +104,19 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
   });
   const targetsParam = () => optional(PD.Value<Readonly<Record<Ref, TargetInput>>>({}));
 
-  return lazyCommands(
+  const list: StructCommand<Record<string, never>, SuperposedInfo[]> = {
+    id: 'superposition.list',
+    title: 'List the superpositions',
+    category: 'Superposition',
+    effect: 'read',
+    safe: true,
+    async run() {
+      const data = superposedNow(ctx).map((m) => ({ ...m, rmsd: m.rmsd ?? Number.NaN }));
+      return { data, message: `${data.length} structure${data.length === 1 ? '' : 's'} superposed` };
+    },
+  };
+
+  const lazy = lazyCommands(
     [
       {
         ...common('chains', 'Superpose by chains'),
@@ -150,13 +163,6 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
         check: (args) => targetRefusal(targets, args.target as TargetInput | undefined),
       },
       {
-        id: 'superposition.list',
-        title: 'List the superpositions',
-        category: 'Superposition',
-        effect: 'read',
-        safe: true,
-      },
-      {
         id: 'superposition.remove',
         needs: ['loaded-structure'],
         title: 'Remove a superposition',
@@ -168,6 +174,7 @@ export function superpositionCommands(ctx: StructFeatureContext): StructCommand[
     () => import('./run.js'),
     (m) => m.superpositionRuns(ctx),
   );
+  return [...lazy, list];
 }
 
 export const Superposition: StructFeature = {
