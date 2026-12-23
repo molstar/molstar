@@ -60,5 +60,8 @@
   mode. Done when: the focus stays on the mode chosen, by a test (FIX).
 - The axes and scale line are drawn raised by wrapping the canvas's `props` and `setProps` (`features/canvas/helper-raise.ts`),
   since graphics is not owned here. Done when: the canvas takes such an inset itself (graphics' TODO, named in the message).
+- **polish**: right to left with docking `over`, the docked columns mirror but the free rectangle does not; Struct\*'s strip with a
+  pane at its right shows 32 px of its hairline there. Done when: both are right in a picture (FIX).
+- The shell's heads stay off `ItemLine` (decided: their few buttons never yield, so it is no less code).
 
 ## Questions for the next gate
