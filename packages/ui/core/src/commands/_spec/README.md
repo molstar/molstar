@@ -550,6 +550,8 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
   (transparent; only the menu does): what is behind stays usable (a canvas turns) and the host closes the menu on a
   press outside it by its own rule (the Struct\* viewer's: viewer › Command menu). Not modal then: no `aria-modal`, no
   Tab trap; closing with the focus on nothing (the page's body: a press behind it took it) gives it back to the opener.
+- **Its mark**: the dialog carries `data-msui-command-menu`, what a host finds the open menu by (§6.7). Why not its
+  label: words are the app's to change, and another part may carry the same.
 - **Placement**: `centred` (the default) wherever it was opened from, on its container, or with `within` on that
   element's rect (a stage; `centreOn`, `placeWhenLaid`, `place.ts`: after layout, never from a zero rect, again as the
   scrim resizes; 560 wide less 16 px gutters, 12 % down; its whole width below `narrowBelow`); `anchored` under `anchor`

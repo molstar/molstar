@@ -624,8 +624,6 @@ export async function createStructViewer(
       }
       if (fieldKeepsChord(e)) return;
       if (plugin.commands.handleKey(e)) e.preventDefault();
-      // the viewer's own keys after the keymap's (M: the measure tool at its last kind)
-      else if (chrome.key(e)) e.preventDefault();
     };
     root.addEventListener('keydown', onKey);
     undo.push(() => root.removeEventListener('keydown', onKey));
@@ -634,7 +632,7 @@ export async function createStructViewer(
     // drag is no click: it turns the camera and leaves the menu)
     let held = false;
     const isMenu = (t: EventTarget | null) =>
-      t instanceof Element && !!t.closest('[role="dialog"][aria-label="Commands"]');
+      t instanceof Element && !!t.closest('[data-msui-command-menu]');
     const isCanvas = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-msui-stage-canvas]');
     const onPress = (e: PointerEvent) => {
       held = false;
@@ -692,8 +690,8 @@ export async function createStructViewer(
       if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
       if (!menu.opened.value) {
         if (chromePressed && !overCanvas()) {
-          // as the root's keys: the ladder (the tool first), the keymap, the viewer's own
-          if (ladder.handle(e) || plugin.commands.handleKey(e) || chrome.key(e)) {
+          // as the root's keys: the ladder (the tool first), the keymap
+          if (ladder.handle(e) || plugin.commands.handleKey(e)) {
             e.preventDefault();
             e.stopPropagation();
           }
@@ -706,7 +704,7 @@ export async function createStructViewer(
         return;
       }
       if (e.key === 'Tab' || isMenuKey(plugin, e)) {
-        const input = root.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"] [role="combobox"]');
+        const input = root.querySelector<HTMLElement>('[data-msui-command-menu] [role="combobox"]');
         if (!input) return;
         input.focus();
       } else if (e.key === 'Escape') {

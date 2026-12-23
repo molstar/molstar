@@ -517,7 +517,9 @@ made by the engine's measurement manager as scene nodes (`measurement`) in their
 - **Tool** (`tool.ts`, `plugin.models.measureTool`: kind, needs, picks): `measurement.start { kind, from? }` (a first
   pick: "Measure from here"; a new start ends the one in progress), `measurement.pick { target }` (exact atoms of one
   structure, any part: a point at the centre of its bounding sphere, as `measurement.add` and v5 measure; a pick that
-  cannot count yet is the tool's status, "1 of 2 picked", never an error), `measurement.cancel`; all `view`, unrecorded,
+  cannot count yet is the tool's status, "1 of 2 picked", never an error), `measurement.cancel`, `measurement.tool` (the
+  measure tool on at its last kind, plugin › Tools; its key M, as any plain key's: not in a text field, not on a control
+  that takes letters, not with nothing loaded); all `view`, unrecorded,
   no step. The last pick runs `measurement.add` as the pick runs (a group joined by its signal: inside a group, that
   group's step; its origin), its own step (an undo removes it); the picks go once it is made, and a failed add fails the
   pick with its code, the tool keeping the picks before it. A pick of a structure gone is dropped (the tool waits for

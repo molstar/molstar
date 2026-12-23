@@ -204,20 +204,7 @@ export interface SelectionChrome {
   toolOn(): boolean;
   /** The `tool` rung: `tool.escape` (a drag in progress cancelled first, the tool ended on a second). */
   endTool(): void;
-  /** The viewer's own key (M: `tool.set` of the measure tool at its last kind, outside a text field). */
-  key(e: KeyboardEvent): boolean;
   dispose(): void;
-}
-
-/** The key went to a text field (a name, a search): its own. */
-function inTextField(e: KeyboardEvent): boolean {
-  const t = (e.composedPath()[0] ?? e.target) as HTMLElement | null;
-  if (!t || typeof t.tagName !== 'string') return false;
-  return (
-    t.isContentEditable ||
-    t.tagName === 'TEXTAREA' ||
-    (t.tagName === 'INPUT' && !/^(checkbox|radio|range|button)$/.test((t as HTMLInputElement).type))
-  );
 }
 
 interface Untyped {
@@ -235,7 +222,6 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
       attach() {},
       toolOn: () => false,
       endTool() {},
-      key: () => false,
       dispose() {},
     };
   const model = new SelectionBarModel({
@@ -285,12 +271,6 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     endTool() {
       // a drag in progress is cancelled first (the tool's `escape`), the tool ends on a second
       void viewer.run('tool.escape');
-    },
-    key(e) {
-      if (e.key.toLowerCase() !== 'm' || e.metaKey || e.ctrlKey || e.altKey || inTextField(e)) return false;
-      if (!plugin.commands.get('tool.set') || !plugin.commands.get('measurement.start')) return false;
-      void viewer.run('tool.set', { tool: 'measure' });
-      return true;
     },
     attach(canvas) {
       detach();
