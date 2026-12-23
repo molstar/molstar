@@ -20,19 +20,17 @@
       ],
       "after": ["tests"],
       "minutes": 3
-    }
-  ],
-  "scaffold": {
-    "steps": [
-      ["node", ".scaffolds/seq/_checks/ec-ids.ts"]
-    ]
-  },
-  "merge": [
+    },
     {
       "name": "sizes",
       "steps": [
         ["node", "packages/seq/_measure/sizes.mjs"]
       ]
     }
-  ]
+  ],
+  "scaffold": {
+    "steps": [
+      ["node", ".scaffolds/seq/_checks/ec-ids.ts"]
+    ]
+  }
 }
