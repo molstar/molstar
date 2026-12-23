@@ -60,6 +60,7 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
 
 @container (width < 260px) {
   .msui-commands-help-view-row {
+    padding-block: var(--msui-space-1);
     flex-wrap: wrap;
     display: flex;
   }
