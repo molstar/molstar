@@ -110,7 +110,7 @@ describe('Toolbar: a caption that changes', () => {
 });
 
 describe('Toolbar: a caption kept whole (styles §10)', () => {
-  it('an item’s caption can say it is never cut: it wraps in the room its bar is given, no fade, no tip; every other cut', () => {
+  it('an item’s caption can say it is never cut: it wraps in the room its bar is given, no cut, no tip; every other cut', () => {
     const long = 'A caption far longer than the bar’s 240 pixels allow before it cuts the rest of these words off';
     const remove = applyGeneratedSheet(toolbarModule);
     try {
@@ -139,11 +139,12 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
       const caption = (b: HTMLElement) => getComputedStyle(b.querySelector<HTMLElement>('.msui-toolbar-caption')!);
       expect(whole.hasAttribute('data-caption-whole')).toBe(true);
       expect(cut.hasAttribute('data-caption-whole')).toBe(false);
-      // the whole one: no bound and no fade; the other bounded at 60 units (240px) and faded
+      // the whole one: no bound and no cut; the other bounded at 60 units (240px) and cut
       expect(caption(whole).maxWidth).toBe('none');
-      expect(caption(whole).getPropertyValue('mask-image')).toBe('none');
+      const cuts = (b: HTMLElement) => b.querySelector('.msui-toolbar-caption')!.hasAttribute('data-words');
+      expect(cuts(whole)).toBe(false);
       expect(caption(cut).maxWidth).toBe('calc(60 * var(--msui-unit))');
-      expect(caption(cut).getPropertyValue('mask-image')).toMatch(/^linear-gradient/);
+      expect(cuts(cut)).toBe(true);
       // never past the room the bar is given: the button shrinks with it, the caption wraps onto the lines it needs
       const button = getComputedStyle(whole);
       expect(button.flexShrink).toBe('1');

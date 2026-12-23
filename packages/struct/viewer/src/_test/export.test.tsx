@@ -338,12 +338,12 @@ describe('the Export tab (viewer › Export)', () => {
     expect(preview.querySelector('[data-crop-box]')).toBeNull();
   });
 
-  it('the camera’s rows: a value cut fades with its whole text a tooltip (`data-tip-overflow`, no native title)', async () => {
+  it('the camera’s rows: a value is cut with its whole text a tooltip (`data-tip-overflow`, no native title)', async () => {
     await openTab();
     const camera = el.querySelector<HTMLElement>('[data-section="camera"]')!;
     if (!camera.querySelector('[data-export-camera]')) camera.querySelector<HTMLButtonElement>('button')!.click();
     flush();
-    const values = [...camera.querySelectorAll('[data-export-camera] dd')];
+    const values = [...camera.querySelectorAll('[data-export-camera] dd > span')];
     expect(values.length).toBeGreaterThan(5);
     for (const dd of values) {
       expect(dd.hasAttribute('data-tip-overflow')).toBe(true);
@@ -531,12 +531,12 @@ describe('the Export tab left and shown again', () => {
     const header = camera().querySelector<HTMLButtonElement>('button')!;
     if (header.getAttribute('aria-expanded') !== 'true') header.click();
     flush();
-    expect(camera().querySelectorAll('[data-export-camera] dd').length).toBeGreaterThan(5);
+    expect(camera().querySelectorAll('[data-export-camera] dd > span').length).toBeGreaterThan(5);
     await plugin.commands.run('view.open' as never, { view: 'core.tab.history' } as never);
     await microtasks();
     await openTab();
     flush();
-    expect(camera().querySelectorAll('[data-export-camera] dd').length).toBeGreaterThan(5);
+    expect(camera().querySelectorAll('[data-export-camera] dd > span').length).toBeGreaterThan(5);
   });
 });
 

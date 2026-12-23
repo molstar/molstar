@@ -64,13 +64,6 @@
   }
 }
 
-.label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 /* The sort's arrow after the label: up ascending, turned down descending, none unsorted. */
 .arrow {
   flex: none;

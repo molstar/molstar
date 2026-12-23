@@ -13,6 +13,7 @@ import { type Child, Show, setAttr, setClass, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Icon } from '../../components/icon/icon.js';
 import { classes } from './_generated/help.module.css.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 
 /** What a param says about itself: a description and a legend (a color theme's table or scale). */
 export interface ParamHelp {
@@ -80,28 +81,22 @@ export function withHelp(
   legend?: LegendDrawer,
 ): { head: Child; block: Child } {
   if (!help) {
-    const head = (
-      <span class={classes.text} id={id} data-tip-overflow="">
-        {label}
-      </span>
-    );
+    const head = <CutText text={label} class={classes.text} id={id} />;
     return { head, block: null };
   }
   const open = state(false);
   const has = derive(help, (h) => !!h);
   const text = (
-    <span
+    <CutText
+      text={label}
       class={classes.text}
       id={id}
-      data-tip-overflow=""
       onClick={(e) => {
         if (!has.value) return;
         e.stopPropagation();
         open.set(!open.value);
       }}
-    >
-      {label}
-    </span>
+    />
   ) as HTMLElement;
   const head = (
     <>

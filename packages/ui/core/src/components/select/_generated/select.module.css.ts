@@ -20,6 +20,7 @@ export const classes = {
   'list': 'msui-select-list',
   'listContent': 'msui-select-listContent',
   'listScroll': 'msui-select-listScroll',
+  'menuEntries': 'msui-select-menuEntries',
   'menuPopover': 'msui-select-menuPopover',
   'option': 'msui-select-option',
   'optionLabel': 'msui-select-optionLabel',
@@ -69,14 +70,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 }
 
 .msui-select-label {
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  white-space: nowrap;
   flex: 1;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-select-chevron {
@@ -285,13 +279,18 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
   --msui-icon-size: var(--msui-icon-sm);
   min-width: 180px;
   max-height: var(--msui-float-height, 100vh);
-  padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-overlay);
   font-size: var(--msui-text-sm);
+  flex-direction: column;
+  display: flex;
+  overflow: hidden;
+}
+
+.msui-select-menuEntries {
+  padding: var(--msui-space-1) var(--msui-surface-pad);
   display: grid;
-  overflow-y: auto;
 }
 }
 `);

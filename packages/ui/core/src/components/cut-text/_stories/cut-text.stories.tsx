@@ -11,7 +11,8 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story, ThemePair } from '../../../_stories/support.js';
 import { onCleanup } from '../../../dom/index.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
-import { CutText } from '../cut-text.js';
+import { CutMiddle } from '../cut-middle.js';
+import { CutLine, CutText } from '../cut-text.js';
 
 const meta: Meta = { title: 'Components/Cut text' };
 export default meta;
@@ -22,6 +23,14 @@ const Names = [
   'Projects / Archive / 2026 / Drawings / North elevation',
   'A short name',
 ];
+
+/** A name and what trails it. */
+const Lines = [
+  ['Hemoglobin subunit alpha, chain A', '141 residues, heme bound'],
+  ['HEM 201', '43 atoms'],
+  ['表示構造の解析結果', '3 件'],
+  ['שלום עולם זה שם ארוך', 'תיאור'],
+] as const;
 
 /** The names at a width: each cut in its middle (its first five characters kept), then at its end. */
 function Bench() {
@@ -49,7 +58,7 @@ function Bench() {
             style={{ width: derive(width, (w) => `${w}px`), boxShadow: 'inset 0 0 0 1px var(--msui-line)' }}
             data-cut-sample="middle"
           >
-            <CutText text={name} cut="middle" keep={5} />
+            <CutMiddle text={name} keep={5} />
           </div>
           <div
             style={{ width: derive(width, (w) => `${w}px`), boxShadow: 'inset 0 0 0 1px var(--msui-line)' }}
@@ -59,18 +68,30 @@ function Bench() {
           </div>
         </div>
       ))}
+      {Lines.map(([name, trails]) => (
+        <div
+          style={{ width: derive(width, (w) => `${w}px`), boxShadow: 'inset 0 0 0 1px var(--msui-line)' }}
+          data-cut-sample="line"
+        >
+          <CutLine>
+            <CutText text={name} part />
+            <CutText text={trails} part trails class="msui-muted" />
+          </CutLine>
+        </div>
+      ))}
     </div>
   );
 }
 
 /**
- * A middle cut (`CutText`, `cut: 'middle'`, styles §10): the longest head and tail that fit around "…", measured on a
- * canvas, its first five characters kept whole; under each, the end cut (CSS's ellipsis) for comparison.
+ * A middle cut (`CutMiddle`, styles §10): the longest head and tail that fit around "…", measured on a
+ * canvas, its first five characters kept whole; under each, the end cut (after a whole word). Last, names
+ * with what trails them.
  *
  * Try: drag the width; hover a cut name.
  *
- * What should happen: each upper line keeps its start and its end ("1,204 atom…entry 7xyz"), the lower one its start
- * only; a name that fits is never cut. Hovering a cut name shows it whole; one that fits shows no tip.
+ * What should happen: each upper line keeps its start and its end ("1,204 atom…entry 7xyz"), the lower one its
+ * first whole words; a trailing text goes before its name is cut; a name that fits is never cut. Hovering a cut name shows it whole; one that fits shows no tip.
  */
 export const Middle: StoryObj = {
   render: () => story(() => <ThemePair>{() => <Bench />}</ThemePair>),

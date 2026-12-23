@@ -37,7 +37,7 @@ export {
  * the form's two columns (the label column, a gap, the values to the inner padding), its control 20px in a 24px row,
  * a control's text at `--msui-control-inset`. The label column is one for the whole form: it fits the widest label at
  * any depth, at least `--msui-label` and at most half the form (every block a subgrid of the form's columns); a label
- * past the cap stays on one line and fades, its full text in its tooltip. A nested level (a group's rows, a choice's
+ * past the cap stays on one line, cut after a word, its full text in its tooltip. A nested level (a group's rows, a choice's
  * params, Advanced, a category) indents its labels by `--msui-form-indent` inside that column, so values share one
  * column at every depth. Selects and lists open over their field and panels float under it: nothing opens inline but
  * the form's own rows (folds, a choice's params) and a field's help.

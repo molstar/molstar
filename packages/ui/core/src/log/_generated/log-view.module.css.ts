@@ -24,6 +24,7 @@ export const classes = {
   'tally': 'msui-log-log-view-tally',
   'whole': 'msui-log-log-view-whole',
   'wholeAction': 'msui-log-log-view-wholeAction',
+  'wholeBox': 'msui-log-log-view-wholeBox',
   'wholeDetail': 'msui-log-log-view-wholeDetail',
   'wholeFacts': 'msui-log-log-view-wholeFacts',
   'wholeHead': 'msui-log-log-view-wholeHead',
@@ -113,13 +114,15 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
   margin-inline-start: var(--msui-space-2);
 }
 
-.msui-log-log-view-whole {
-  max-height: 50%;
-  padding: var(--msui-space-1) var(--msui-inner) var(--msui-space-2);
+.msui-log-log-view-wholeBox {
   border-top: 1px solid var(--msui-line);
-  user-select: text;
   flex: none;
-  overflow: auto;
+  max-height: 50%;
+}
+
+.msui-log-log-view-whole {
+  padding: var(--msui-space-1) var(--msui-inner) var(--msui-space-2);
+  user-select: text;
 
   &:focus-visible {
     outline: 2px solid var(--msui-focus);

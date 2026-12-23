@@ -10,6 +10,7 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'button': 'msui-markdown-button',
+  'code': 'msui-markdown-code',
   'markdown': 'msui-markdown-markdown',
   'media': 'msui-markdown-media',
   'muted': 'msui-markdown-muted',
@@ -80,14 +81,13 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
   }
 
   & pre {
-    padding: var(--msui-space-2);
     border-radius: var(--msui-radius-md);
     background: var(--msui-control);
     font-family: var(--msui-font-mono);
     font-size: var(--md-code);
     line-height: var(--msui-leading-sm);
     margin: 0;
-    overflow-x: auto;
+    overflow: hidden;
 
     & code {
       line-height: inherit;
@@ -165,6 +165,10 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
   }
 }
 
+.msui-markdown-code {
+  padding: var(--msui-space-2);
+}
+
 .msui-markdown-media {
   display: grid;
 
@@ -175,7 +179,7 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
 }
 
 .msui-markdown-table {
-  overflow-x: auto;
+  min-width: 0;
 
   & table {
     border-collapse: collapse;

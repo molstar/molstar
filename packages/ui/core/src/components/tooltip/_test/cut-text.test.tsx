@@ -15,7 +15,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRoot, flush, render } from '../../../dom/index.js';
+import { createRoot, dragBegan, flush, render } from '../../../dom/index.js';
+import { cutWords } from '../../../styles/cut.js';
+import { CutLine, CutText } from '../../cut-text/cut-text.js';
+import { fieldEdit } from '../../field/field-edit.js';
+import { reorderRows } from '../../reorder/drag-to-reorder.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { hover as moveOnto } from '../../../testing/gestures.js';
@@ -78,13 +82,13 @@ const leave = (el: Element) => el.dispatchEvent(new PointerEvent('pointerout', {
 const shown = () => (tip().hidden ? undefined : tip().textContent);
 
 describe('a row (ViewRow)', () => {
-  const css = generated('components/view', 'row.module.css.ts');
-
-  it('its label and description clip on one line (the styles a cut needs)', () => {
-    expect(rule(css, '.msui-view-row-rowText')).toContain('white-space: nowrap');
-    const part = rule(css, '.msui-view-row-rowLabel, .msui-view-row-rowDescription');
-    expect(part).toContain('overflow: hidden');
-    expect(part).toContain('min-width: 0');
+  it('is a line of a name and what trails it (styles §10), its tip the row’s', () => {
+    const host = mount(() => <ViewRow label="A name" description="what it holds" />);
+    const line = host.querySelector('[data-cut-line]')!;
+    expect(line.hasAttribute('data-tip-overflow')).toBe(false);
+    const [label, description] = line.children;
+    expect(label.hasAttribute('data-words') && !label.hasAttribute('data-trails')).toBe(true);
+    expect(description.hasAttribute('data-words') && description.hasAttribute('data-trails')).toBe(true);
   });
 
   it('shows its parts whole beside it while one is cut, none while both fit', () => {
@@ -264,12 +268,12 @@ describe("the toolbar's words (Toolbar's captions)", () => {
 describe("a selection bar's words", () => {
   const css = generated('status', 'selection-bar.module.css.ts');
 
-  it('clip on one line (an ellipsis)', () => {
+  it('on one line, cut after a whole word (styles §10)', () => {
     // the bar is a summary (`.summary`'s rule holds its line)
     expect(rule(css, '.msui-status-selection-bar-summary')).toContain('white-space: nowrap');
-    const text = rule(css, '.msui-status-selection-bar-text');
-    expect(text).toContain('overflow: hidden');
-    expect(text).toContain('text-overflow: ellipsis');
+    const label = '4 files in a long folder';
+    const host = mount(() => <SelectionBar count={state(4)} label={state(label)} clear={() => {}} />);
+    expect(host.querySelector<HTMLElement>('[data-part="focus"] [data-tip-part]')!.dataset.words).toBe(cutWords(label));
   });
 
   it('without a focus: their whole text only while cut', () => {
@@ -437,5 +441,233 @@ describe('never over a native title inside the anchor', () => {
     // onto the titled child while shown: it ends
     moveOnto(titled);
     expect(shown()).toBeUndefined();
+  });
+});
+
+describe('the whole text by the keyboard and by touch', () => {
+  const press = (el: Element, type: string, at: { x?: number } = {}) =>
+    el.dispatchEvent(
+      new PointerEvent(type, {
+        bubbles: true,
+        composed: true,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType: 'touch',
+        clientX: at.x ?? 0,
+        clientY: 0,
+      }),
+    );
+  /** The focus the keyboard gives (jsdom says `:focus-visible` of none). */
+  const tabTo = (el: HTMLElement) => {
+    const matches = el.matches.bind(el);
+    el.matches = ((s: string) => s === ':focus-visible' || matches(s)) as typeof el.matches;
+    el.focus();
+  };
+  /** A button with a cut text in it. */
+  const button = (onClick = () => {}, title?: string) => {
+    const host = mount(() => (
+      <button type="button" data-tip={title} onClick={onClick}>
+        <CutText text="Chain A of the long one" />
+      </button>
+    ));
+    box(host.querySelector('[data-words]')!, 200, 80);
+    return host.querySelector('button')!;
+  };
+
+  it('a focused control says the text cut inside it, with its title once', () => {
+    tabTo(button());
+    expect(shown()).toBe('Chain A of the long one');
+    (document.activeElement as HTMLElement).blur();
+    expect(shown()).toBeUndefined();
+    tabTo(button(() => {}, 'Focus it'));
+    expect(shown()).toBe('Chain A of the long one · Focus it');
+  });
+
+  it('a focused container says nothing of what it holds', () => {
+    const host = mount(() => (
+      <div tabIndex={0}>
+        <CutText text="Chain A of the long one" />
+      </div>
+    ));
+    box(host.querySelector('[data-words]')!, 200, 80);
+    tabTo(host.firstElementChild as HTMLElement);
+    expect(shown()).toBeUndefined();
+  });
+
+  it('a held press shows it, which stays as the finger leaves and clicks nothing; the next press ends it', () => {
+    const clicked = vi.fn();
+    const b = button(clicked);
+    const words = b.querySelector('[data-words]')!;
+    press(words, 'pointerover');
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(500);
+    expect(shown()).toBeUndefined();
+    vi.advanceTimersByTime(150);
+    expect(shown()).toBe('Chain A of the long one');
+    press(words, 'pointerup');
+    press(words, 'pointerout');
+    words.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(shown()).toBe('Chain A of the long one');
+    expect(clicked).not.toHaveBeenCalled();
+    press(words, 'pointerdown');
+    expect(shown()).toBeUndefined();
+    press(words, 'pointerup');
+    words.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('a held press on text that is whole is a press; a drag is none; a menu it opened covers it', () => {
+    const clicked = vi.fn();
+    const b = button(clicked);
+    const words = b.querySelector('[data-words]')!;
+    press(words, 'pointerdown');
+    press(words, 'pointermove', { x: 40 });
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBeUndefined();
+    press(words, 'pointerdown');
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    root.append(menu);
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBeUndefined();
+    menu.remove();
+    box(words, 60, 80);
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBeUndefined();
+    words.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    expect(clicked).toHaveBeenCalledTimes(1);
+  });
+
+  it('one hold, one tip: the inner of two layers answers', () => {
+    const b = button();
+    const inner = b.parentElement!;
+    disposers.push(
+      createRoot((dispose) => {
+        const off = installTooltips(inner);
+        return () => {
+          off();
+          dispose();
+        };
+      }),
+    );
+    press(b.querySelector('[data-words]')!, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    const open = [...root.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((t) => !t.hidden);
+    expect(open.map((t) => t.parentElement)).toEqual([inner]);
+  });
+
+  it('a drag that lifts under the finger: no tip after it, and one shown goes; the next press asks again', () => {
+    const words = button().querySelector('[data-words]')!;
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(350);
+    let on = true;
+    dragBegan(document, () => on);
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBeUndefined();
+    press(words, 'pointerup');
+    // it ends with no word of a pointer
+    on = false;
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBe('Chain A of the long one');
+    dragBegan(document, () => false);
+    expect(shown()).toBeUndefined();
+  });
+
+  it('an edit held by a key or by typing is no drag: a tip comes during it and after', () => {
+    disposers.push(
+      createRoot((dispose) => {
+        const edit = fieldEdit<number>({ value: () => 1, set: () => {} });
+        tabTo(button());
+        for (const by of ['key', 'text'] as const) {
+          edit.begin(by);
+          (document.activeElement as HTMLElement).blur();
+          tabTo(button());
+          expect(shown()).toBe('Chain A of the long one');
+          edit.end('commit');
+        }
+        edit.begin('pointer', 1);
+        expect(shown()).toBeUndefined();
+        edit.end('cancel');
+        (document.activeElement as HTMLElement).blur();
+        tabTo(button());
+        expect(shown()).toBe('Chain A of the long one');
+        return dispose;
+      }),
+    );
+  });
+
+  it('the focus’s own scroll keeps its tip; the wheel’s ends it', () => {
+    tabTo(button());
+    window.dispatchEvent(new Event('scroll'));
+    expect(shown()).toBe('Chain A of the long one');
+    window.dispatchEvent(new Event('wheel'));
+    window.dispatchEvent(new Event('scroll'));
+    expect(shown()).toBeUndefined();
+  });
+
+  it('a row lifted by the reorder’s hold shows no tip', () => {
+    const host = mount(() => (
+      <div>
+        <div data-id="a">
+          <CutText text="Chain A of the long one" />
+        </div>
+        <div data-id="b">B</div>
+      </div>
+    ));
+    const list = host.firstElementChild as HTMLElement;
+    list.setPointerCapture = () => {};
+    disposers.push(
+      createRoot((dispose) => {
+        reorderRows(list, '[data-id]', () => {});
+        return dispose;
+      }),
+    );
+    const words = list.querySelector('[data-words]')!;
+    box(words, 200, 80);
+    press(words, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    expect(list.querySelector('[data-dragging]')).not.toBeNull();
+    expect(shown()).toBeUndefined();
+    press(words, 'pointerup');
+  });
+
+  it('a description dropped whole is said too: by the pointer on the name, the focus and a held press', () => {
+    const host = mount(() => <ViewRow label="A name" description="what it holds" />);
+    const [label, description] = host.querySelector('[data-cut-line]')!.children;
+    const row = label.closest<HTMLElement>('[data-tip-row]')!;
+    const at = (el: Element, top: number) => (el.getBoundingClientRect = () => new DOMRect(0, top, 80, 16) as DOMRect);
+    at(label.parentElement!, 0);
+    at(label, 0);
+    at(description, 0);
+    hover(label);
+    expect(shown()).toBeUndefined();
+    leave(label);
+    at(description, 32);
+    hover(label);
+    expect(shown()).toBe('A name · what it holds');
+    leave(label);
+    press(label, 'pointerdown');
+    vi.advanceTimersByTime(700);
+    expect(shown()).toBe('A name · what it holds');
+    press(label, 'pointerdown');
+    row.tabIndex = 0;
+    tabTo(row);
+    expect(shown()).toBe('A name · what it holds');
+  });
+
+  it('a line says what it dropped (`CutLine`)', () => {
+    const host = mount(() => (
+      <CutLine>
+        <CutText text="A name" part />
+        <CutText text="what it holds" trails part />
+      </CutLine>
+    ));
+    const line = host.querySelector<HTMLElement>('[data-cut-line]')!;
+    line.getBoundingClientRect = () => new DOMRect(0, 0, 80, 16);
+    line.children[1].getBoundingClientRect = () => new DOMRect(0, 32, 80, 16);
+    hover(line.children[0]);
+    expect(shown()).toBe('A name what it holds');
   });
 });

@@ -320,11 +320,11 @@ added or changed, in the browser (jsdom lays nothing out). Code cites them by nu
   declares (`--msui-choices-columns` or an inline `repeat(<n>, …)`: the attribute on an auto-fit strip exempts nothing);
   swatches have no names and wrap on even lines (a last line one fewer at most: five and four, never seven and two);
   under 180 px, the narrowest docked width, a strip wraps by design.
-- **L4 text**: a control's own label never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text
-  in its tooltip; a label (40 characters at most, a row's or a form's) never cut to under half its text in a row 240 px
-  wide or more (its place is the wrong one; a description shrinks first, a narrow row may cut a name); no text past its
-  box. A well's header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against
-  the chevron, never under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
+- **L4 text**: a control's own label never cut; variable text cut (ui styles §10) with its whole text in its tooltip; a
+  label (40 characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its
+  place is the wrong one; a description shrinks first, a narrow row may cut a name); no text past its box. A well's
+  header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against the chevron,
+  never under it, gone before the title is cut, whole in its tooltip (ui styles §5, §10).
 - **L5 nothing past its container**: no box past the nearest surface or clipping box; no panel, card, menu or overlay
   scrolls sideways (a table or code in text, a sequence (`data-scroll-x`) may).
 - **L6 no overlap** of siblings in a row; nothing in a table cell painted past it into the next column (a key cap that

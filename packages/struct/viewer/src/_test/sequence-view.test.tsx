@@ -104,6 +104,12 @@ describe('the band', () => {
     expect(el.getAttribute('data-msui-theme')).toBe(ink.theme);
     // its pane one background, the band's, however tall it is resized: the stylesheet's rule grows it to fill, never shrinks
     expect(styleText()).toMatch(/\[data-struct-sequence-band\] \{[^}]*flex: 1 0 auto;/);
+    // what outgrows it scrolls by the one bar, in a gutter of its own (never over a letter), the wheel going on at its end
+    expect({ ...el.querySelector<HTMLElement>(':scope > [data-axis]')!.dataset }).toMatchObject({
+      gutter: '',
+      chain: '',
+    });
+    expect(styleText()).not.toMatch(/\[data-struct-sequence-band\] \{[^}]*overflow-y: auto/);
     // the ruler's rail is the band's brush: the navigator behavior on the plugin's viewer while the band is mounted
     const seq = await plugin.models.sequence.viewer();
     await until(async () => {

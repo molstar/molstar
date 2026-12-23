@@ -46,6 +46,7 @@ import { type ParamsSearch, searchRest } from './params-search.js';
 import { ObjectListRow } from './params-list.js';
 import { drawEditor, withDisabled, withError } from './params-row-wrap.js';
 import { PresetsButton, presetIndex } from './presets.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 
 /** A form's rows at a level (the top of a form, an object list's item). */
 export function FormRows(props: {
@@ -789,9 +790,9 @@ export function FormPage(props: { path: string; place: Place }) {
             }}
           >
             <Icon name="chevron-left" class={classes.chevron} />
-            <span class={field.labelText} data-tip-overflow="">
-              {parent ? place.labels.backTo(titleOf(pages[pages.length - 2], parent)) : place.labels.back}
-            </span>
+            <CutText
+              text={parent ? place.labels.backTo(titleOf(pages[pages.length - 2], parent)) : place.labels.back}
+            />
           </button>
         </span>
       </div>

@@ -11,6 +11,7 @@ import { deepActiveElement, type MaybeReactive, observeResize, onCleanup, watch 
 import { openMenu } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/breadcrumb.module.css.js';
+import { writeCutText } from '../cut-text/cut.js';
 
 /** A step of a path (a `PickStep` is one): its id and its words. */
 export interface BreadcrumbStep {
@@ -91,8 +92,7 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
     b.type = 'button';
     b.className = cls;
     const text = document.createElement('span');
-    text.className = classes.text;
-    text.textContent = label;
+    writeCutText(text, label);
     b.append(text);
     return b;
   };

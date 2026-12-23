@@ -264,23 +264,14 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
 });
 
 describe('the wells' + ' look', () => {
-  it('L1, L2: every well shows its action’s title whole, open or folded, with the description after it that gives way; the glass wordmark; the Open files tooltip lists the readable formats', async () => {
+  it('L1, L2: every well shows its action’s title, cut as every name is where the header is narrower; the glass wordmark; the Open files tooltip lists the readable formats', async () => {
     await open();
     const sections = [...home().querySelectorAll('[data-well]')];
     for (const [i, w] of sections.entries()) {
-      const title = w.querySelector('[role="heading"] button > span')!;
+      const title = w.querySelector('[role="heading"] button [data-words]')!;
       expect(title.textContent).toBe(plugin.models.loadActions.value[i].title);
       expect(w.hasAttribute('data-title-fixed')).toBe(true);
     }
-    // the rule: the description gives way first (a zero basis), ending in an ellipsis; the title only where the header
-    // is narrower than it, with an ellipsis too
-    const css = readFileSync(
-      resolve(import.meta.dirname, '../../../../ui/core/src/components/expandable/expandable.module.css'),
-      'utf8',
-    );
-    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: 0 1 auto;[^}]*text-overflow: ellipsis/);
-    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*flex: 1 1 0/);
-    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*text-overflow: ellipsis/);
     // the heading is the glass wordmark
     expect(home().querySelector('header [data-glass], header canvas, header svg, header [role="img"]')).not.toBeNull();
     // the Open files tooltip lists the readable formats

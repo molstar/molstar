@@ -56,16 +56,6 @@ defineStyles('forms/params/params-form.module.css', `@layer msui.components {
   flex: none;
 }
 
-.msui-params-params-form-channels, .msui-params-params-form-fileNames, .msui-params-params-form-meta, .msui-params-params-form-itemLabel {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
-}
-
 .msui-params-params-form-channels {
   font-variant-numeric: tabular-nums;
 }

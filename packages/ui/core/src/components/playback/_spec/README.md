@@ -89,15 +89,15 @@ story's scenes, a recording's frames, a spin) is the app's.
   host adds never moves play or the scrubber under the pointer.
 - In a row's text column (a `ViewRow`'s `content`, styles §8.5) it is as high as the row (`--msui-bar-height`; a
   header's height on its own), shrinks with the column and draws nothing past its box: the name, the position and a
-  durationless status shrink (cut with the fade, whole on hover: `data-tip-overflow`), the scrubber down to 40 px; under
-  200 px its name goes (the row names it) and the scrubber's margins halve, under 150 px its position (the scrubber
-  still says it), under 170 px a counted row's speed is its chevron alone (it has the most fixed parts: previous, play,
-  next; the control keeps its name and its list, never removed). So play is never cut at a docked group's least width
-  (180). Why shrink and not a threshold per position: a position's width is the app's (`format`), so no width can say
-  when it fits; the thresholds only drop what the fixed parts leave no room for. The host's `actions` are the host's
-  width: a row that must hold them gives the column room. A test lays the row out (Chromium, heavy lane: the components'
-  markup and CSS in a page) and reads the boxes for every kind, speed and column width from 180 up, and the bar's
-  layouts from 240 up (its least with every part; a narrower container takes `compact`).
+  durationless status shrink (cut text, styles §10), the scrubber down to 40 px; under 200 px its name goes (the row
+  names it) and the scrubber's margins halve, under 150 px its position (the scrubber still says it), under 170 px a
+  counted row's speed is its chevron alone (it has the most fixed parts: previous, play, next; the control keeps its
+  name and its list, never removed). So play is never cut at a docked group's least width (180). Why shrink and not a
+  threshold per position: a position's width is the app's (`format`), so no width can say when it fits; the thresholds
+  only drop what the fixed parts leave no room for. The host's `actions` are the host's width: a row that must hold them
+  gives the column room. A test lays the row out (Chromium, heavy lane: the components' markup and CSS in a page) and
+  reads the boxes for every kind, speed and column width from 180 up, and the bar's layouts from 240 up (its least with
+  every part; a narrower container takes `compact`).
 - **Timeline rows' marks** (`marks`, `TimelineMark`: `at` in the model's unit, what `seek` takes; `label`; `glyph` tick,
   dot or diamond; a state or a list): drawn on a timed or counted row's track (none past its ends; a durationless row
   has no track), each a button that seeks to `at`, a 6 px tick in an 8 × 12 px target, its words in the tip and its name

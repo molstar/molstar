@@ -30,10 +30,11 @@ export const classes = {
   'outline': 'msui-legend-outline',
   'pick': 'msui-legend-pick',
   'ramp': 'msui-legend-ramp',
+  'scroll': 'msui-legend-scroll',
+  'scrolled': 'msui-legend-scrolled',
   'slot': 'msui-legend-slot',
   'swatch': 'msui-legend-swatch',
   'title': 'msui-legend-title',
-  'titleText': 'msui-legend-titleText',
 } as const;
 
 defineStyles('components/legend/legend.module.css', `@layer msui.components {
@@ -50,11 +51,20 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   min-inline-size: var(--msui-legend-min, 180px);
   max-inline-size: var(--msui-legend-max, 240px);
   max-block-size: var(--msui-legend-max-height, 100%);
-  overscroll-behavior: contain;
   box-sizing: content-box;
   padding: var(--msui-space-1);
   margin: calc(-1 * var(--msui-space-1));
-  overflow: hidden auto;
+}
+
+.msui-legend-scroll {
+  margin: calc(-1 * var(--msui-space-1));
+}
+
+.msui-legend-scrolled {
+  gap: var(--msui-space-1);
+  padding: var(--msui-space-1);
+  flex-direction: column;
+  display: flex;
 }
 
 .msui-legend-title {
@@ -73,13 +83,6 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   max-width: 100%;
   padding: 0;
   display: inline-flex;
-}
-
-.msui-legend-titleText {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .msui-legend-fold {
@@ -106,16 +109,6 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   height: var(--msui-icon);
   place-items: center;
   display: grid;
-}
-
-.msui-legend-label {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-legend-count {

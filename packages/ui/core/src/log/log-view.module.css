@@ -96,12 +96,14 @@
 
 /* An entry read whole (log §3), under the list: its text and detail wrap and can be selected; at most half the log,
    then it scrolls. */
-.whole {
+.wholeBox {
   flex: none;
   max-height: 50%;
-  overflow: auto;
-  padding: var(--msui-space-1) var(--msui-inner) var(--msui-space-2);
   border-top: 1px solid var(--msui-line);
+}
+
+.whole {
+  padding: var(--msui-space-1) var(--msui-inner) var(--msui-space-2);
   user-select: text;
 
   &:focus-visible {

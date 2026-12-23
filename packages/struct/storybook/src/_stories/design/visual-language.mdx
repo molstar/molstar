@@ -150,10 +150,10 @@ one by one.
 ## 6. Rows and lists
 
 - **Anatomy** (`ViewRow`): the icon slot (kept when empty), the label, muted facts on the same line, trailing actions
-  (the eye, the menu) on the trailing column; one line; the label keeps its width first, then the facts fade.
+  (the eye, the menu) on the trailing column; one line; the facts go before the label is cut.
 - **States are `@molstar/ui`'s**: hover the hover step, picked the selected state, keyboard focus the focus ring. **No
   accent edge, no rounded box around a row, no second highlight.**
-- **Truncation by fade**, the whole text in the side tooltip; the UI's own labels are never cut.
+- **Text is cut after a whole word, then "…"**, the whole text in the side tooltip; the UI's own labels are never cut.
 - **Counts and "Show all"** are rows like the others (a muted label), never buttons in a box.
 
 **Why**: a row picked by an edge and a box carries two highlights, and the box breaks the list's columns.

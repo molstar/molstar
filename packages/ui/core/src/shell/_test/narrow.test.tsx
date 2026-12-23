@@ -64,7 +64,7 @@ describe('narrow widths (800 px)', () => {
     expect(sizeOf(m, 'bottom')).toBe(DefaultBottomSize);
   });
 
-  it('a tab’s label gives way, the ✕ is not cut: the label ends in an ellipsis in its own element', () => {
+  it('a tab’s label gives way, the ✕ is not cut: the label is cut in its own element', () => {
     const m = crowded('beside');
     m.shell.move('properties', { kind: 'tab', group: 'left' });
     flush();
@@ -80,9 +80,11 @@ describe('narrow widths (800 px)', () => {
     flush();
     const label = m.q('[data-group="left"] [role="tab"] span')!;
     expect(label.hasAttribute('data-tip-overflow')).toBe(true);
+    // cut text (styles §10): the part of a tab that gives way
+    expect(label.hasAttribute('data-words')).toBe(true);
   });
 
-  it('the tab strip shrinks its tabs, the ellipsis on the label, the ✕ and the fold button keep their size', () => {
+  it('the tab strip shrinks its tabs, the ✕ and the fold button keep their size', () => {
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/shell.module.css.ts'), 'utf8');
     const view = readFileSync(path.resolve(import.meta.dirname, '../_generated/view.module.css.ts'), 'utf8');
     const rule = (text: string, selector: string) => {
@@ -92,8 +94,6 @@ describe('narrow widths (800 px)', () => {
     const tab = rule(css, '.msui-shell-tab');
     expect(tab).toMatch(/flex: 0 (1 )?auto/);
     expect(tab).toMatch(/min-width: calc/);
-    const label = rule(css, '.msui-shell-tabLabel');
-    for (const decl of ['text-overflow: ellipsis', 'overflow: hidden', 'min-width: 0']) expect(label).toContain(decl);
     // the ✕ and the fold button are header buttons that never shrink; the strip is what gives way
     expect(rule(view, '.msui-shell-view-headerButton')).toContain('flex: none');
     expect(rule(css, '.msui-shell-tabs')).toMatch(/flex: 1/);

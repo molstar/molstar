@@ -126,8 +126,6 @@
 
 .text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* A kind's count after its words, muted. */

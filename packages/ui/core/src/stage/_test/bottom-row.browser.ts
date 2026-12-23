@@ -94,7 +94,8 @@ describe('the bottom row beside a docked column in Chromium', () => {
     const m = all.get('long-1440-reserve')!;
     const middle = (m.docked + m.width) / 2;
     expect(m.status.bottom).toBeGreaterThan(m.tools.top);
-    expect(m.status.cut).toBe(true);
+    // it yields the room: its words on a second line (status §2, It wraps)
+    expect(m.status.bottom - m.status.top).toBeGreaterThan(32);
     expect(m.status.right).toBeLessThanOrEqual(middle - 80);
     expect(m.tools.left).toBeGreaterThanOrEqual(middle + 80);
   });

@@ -9,6 +9,7 @@
 import {
   announce,
   DomHost,
+  dragBegan,
   follow,
   eventTarget,
   flush,
@@ -188,9 +189,13 @@ export function DockDrag(props: { shell: ShellModel }) {
   const begin = (p: Press, x: number, y: number) => {
     endPress();
     const s = ensure();
-    if (s) return s.begin(p.source, p.pointer, p, { x, y });
+    if (s) {
+      s.begin(p.source, p.pointer, p, { x, y });
+      return dragBegan(doc, dragging);
+    }
     const w: Waiting = { press: p, x, y };
     waiting = w;
+    dragBegan(doc, dragging);
     dockLoader.load().then(
       () => {
         if (waiting !== w) return;

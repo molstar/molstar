@@ -28,6 +28,8 @@ import {
 import { classes } from './_generated/shell.module.css.js';
 import { type MenuItem, type MenuAt, openMenu } from '../components/context-menu/context-menu.js';
 import { Button } from '../components/button/button.js';
+import { CutLine, CutText } from '../components/cut-text/cut-text.js';
+import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
 import { putBackMenu } from './view-menu.js';
@@ -205,7 +207,16 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       style={`--msui-band-end-x: ${endAt?.x ?? 0}px; --msui-band-end-y: ${endAt?.y ?? 0}px`}
     >
       {header ? <BandHead shell={shell} ref={ref} header={header} box={box} /> : null}
-      <div class={classes.bandBody} data-band-body="">
+      {/* across the content it scrolls down, on a side across; at its end the wheel goes on to the page */}
+      <ScrollArea
+        class={classes.bandBody}
+        contentClass={classes.bandContent}
+        axis={derive(box, (b) => (b && !across(b.edge) ? 'x' : 'y'))}
+        chain
+        gutter
+        fade={false}
+        data-band-body=""
+      >
         <KeptFrame
           shell={shell}
           bodies={props.bodies}
@@ -225,7 +236,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
                   root.querySelector<HTMLElement>('[data-band-stack] [aria-expanded]'));
           })}
         />
-      </div>
+      </ScrollArea>
       <Show when={derive(mode, (m) => m === 'over')}>
         {() => <div class={classes.bandFade} data-band-fade="" aria-hidden="true" />}
       </Show>
@@ -478,8 +489,11 @@ function BandHead(props: {
   return (
     <div class={classes.bandHeader} data-band-header="">
       <Icon name={def?.icon ?? 'panel-top'} />
-      <span>{title}</span>
-      {header.subtitle === undefined ? null : <span data-band-subtitle="">{header.subtitle}</span>}
+      {/* its words go before its name is cut */}
+      <CutLine class={classes.bandWords}>
+        <CutText text={title} part />
+        {header.subtitle === undefined ? null : <CutText text={header.subtitle} trails part data-band-subtitle="" />}
+      </CutLine>
       {header.controls ? <span data-band-controls="">{header.controls()}</span> : null}
       <Show when={edge}>
         {(e) => (

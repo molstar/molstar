@@ -89,8 +89,8 @@ part (`Row`, with `ChoiceRow` and `FactRow`), with a test handle, `hidden` and a
 ### One rule for cut text, one scroll bar
 
 - Text that does not fit is cut after a whole word, then "…"; what trails is dropped whole before the name is cut; a name of
-  one word is cut inside it. The whole is in the tip. One helper (`styles/cut`) for rows, headings, tabs, status and cards;
-  CSS alone where a list is long and one name fills the row. Why "…": a fade can look like the word's end.
+  one word is cut inside it. The whole is in the tip. One helper (`CutText`, `CutLine`; `styles/cut`) for
+  rows, headings, tabs, status and cards, done by the styles alone, so a long list and a heading cut alike. Why "…": a fade can look like the word's end.
 - `ScrollArea` is the bar of everything that scrolls, and passes the wheel on at its end where it lies in a page or a band.
 
 ### The shell is a core with parts
@@ -135,7 +135,8 @@ Rows, headings and tabs end in "…"; a tab's count stands beside its name; a pr
 ## Tensions
 
 - One part for all against each part small: a shared helper is imported by its file, never a barrel.
-- Whole-word cutting measures text, a long list must not: CSS alone there.
+- A cut after a whole word against a long list that may measure nothing: the end cut is the styles' alone, only a middle
+  cut is measured.
 
 ## In the specs
 

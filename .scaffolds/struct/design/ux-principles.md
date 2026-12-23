@@ -154,7 +154,7 @@ without inheriting the look.
   Only a check on what is typed before anything runs stays at the field, and a failure that is a thing's lasting state
   (a failed cell, a failed stream) stays as a mark on its row, its message posted once when it happens
   (visual-language.md B9).
-- **Long and many are normal**: long names fade at the row's end with the full name in the tooltip; lists past a screen
+- **Long and many are normal**: long names are cut after a whole word with "…", with the full name in the tooltip; lists past a screen
   are virtual; groups past a handful show the first few and "Show all (N)".
 - **A tooltip, once shown, follows the pointer within its group**: moving to the next item of the same tooltip group
   (a toolbar, a menu, a list's or a tree's rows, a tab strip) shows its tip at once, never hiding and waiting out the

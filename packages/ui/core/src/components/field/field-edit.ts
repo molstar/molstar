@@ -217,7 +217,7 @@ export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
       changed = false;
       spent = false;
       // (typing goes on after its Escape: the next edit)
-      escape.hold(() => end(next === 'text' ? 'cancel' : 'escape'));
+      escape.hold(() => end(next === 'text' ? 'cancel' : 'escape'), next === 'pointer');
       if (next === 'key') listen(true);
     },
     change(v) {

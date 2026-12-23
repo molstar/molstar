@@ -23,7 +23,6 @@ import {
   on,
   onCleanup,
   setAttr,
-  setText,
   watch,
 } from '../../dom/index.js';
 import { float } from '../popover/float.js';
@@ -40,7 +39,9 @@ import {
   readAction,
 } from '../action/action.js';
 import { Icon } from '../icon/icon.js';
+import { writeCutText } from '../cut-text/cut.js';
 import { dismissable } from '../popover/dismiss.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/context-menu.module.css.js';
 
 /**
@@ -389,115 +390,119 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
         }}
         aria-label={depth === 0 ? options.label : undefined}
       >
-        {header?.()}
-        {list.map((entry, index) => {
-          const { item, reader, first } = entry;
-          let row!: HTMLElement;
-          const rest = (e: PointerEvent) => {
-            if (restMs <= 0 && !options.openOnHover) return;
-            const open = flyouts[depth];
-            if (open?.row === row) return stopTimer();
-            const sub = !reader.now()?.reason && hasSubmenu(item) ? item : undefined;
-            // a row with a submenu opens it; another row closes this level's flyout
-            if (!sub && !open) return;
-            const act = () => {
-              timer = timerRow = undefined;
-              if (sub) openFlyout(sub, row, depth, false);
-              else closeFlyouts(depth);
-            };
-            if (open) {
-              // a flyout from another row: kept while the pointer heads into it (each move restarts the wait), switched
-              // once it stops or turns away
+        <ScrollArea contentClass={classes.rows}>
+          {header?.()}
+          {list.map((entry, index) => {
+            const { item, reader, first } = entry;
+            let row!: HTMLElement;
+            const rest = (e: PointerEvent) => {
+              if (restMs <= 0 && !options.openOnHover) return;
+              const open = flyouts[depth];
+              if (open?.row === row) return stopTimer();
+              const sub = !reader.now()?.reason && hasSubmenu(item) ? item : undefined;
+              // a row with a submenu opens it; another row closes this level's flyout
+              if (!sub && !open) return;
+              const act = () => {
+                timer = timerRow = undefined;
+                if (sub) openFlyout(sub, row, depth, false);
+                else closeFlyouts(depth);
+              };
+              if (open) {
+                // a flyout from another row: kept while the pointer heads into it (each move restarts the wait), switched
+                // once it stops or turns away
+                stopTimer();
+                if (last && aimsAt(last, { x: e.clientX, y: e.clientY }, open.el.getBoundingClientRect())) {
+                  timerRow = row;
+                  timer = DomHost.setTimeout(act, AimStopMs);
+                } else act();
+                return;
+              }
+              if (options.openOnHover) return act();
+              if (timerRow === row) return;
               stopTimer();
-              if (last && aimsAt(last, { x: e.clientX, y: e.clientY }, open.el.getBoundingClientRect())) {
-                timerRow = row;
-                timer = DomHost.setTimeout(act, AimStopMs);
-              } else act();
-              return;
-            }
-            if (options.openOnHover) return act();
-            if (timerRow === row) return;
-            stopTimer();
-            timerRow = row;
-            timer = DomHost.setTimeout(act, restMs);
-          };
-          const on = stateOf(entry);
-          const keys = actionKeys(first);
-          const text = keys ? (
-            // out of the row's name: said as its shortcut (`aria-keyshortcuts`)
-            <kbd class={classes.hint} aria-hidden="true">
-              {keys.shown}
-            </kbd>
-          ) : item.hint ? (
-            <span class={classes.hint}>{item.hint}</span>
-          ) : null;
-          const mark = hasSubmenu(item) ? (
-            // a submenu's arrow at the row's end, as menus have it (the label never carries it)
-            <span class={classes.check} data-submenu-arrow="">
-              <Icon name="chevron-right" />
-            </span>
-          ) : checks && (radios || on !== undefined) ? (
-            // drawn on every checkable row, shown while checked (a state changes it in place)
-            <span class={classes.check}>{on !== undefined ? <Icon name="check" /> : null}</span>
-          ) : null;
-          const words = document.createTextNode(first.label);
-          row = (
-            <button
-              type="button"
-              role={on === undefined ? 'menuitem' : item.choice ? 'menuitemradio' : 'menuitemcheckbox'}
-              aria-haspopup={hasSubmenu(item) ? 'menu' : undefined}
-              aria-expanded={hasSubmenu(item) ? 'false' : undefined}
-              aria-keyshortcuts={keys?.aria}
-              tabIndex={-1}
-              class={classes.row}
-              data-menu-row=""
-              onClick={(e: MouseEvent) => choose(entry, row, e.detail === 0)}
-            >
-              {icons ? <span class={classes.slot}>{pictureOf(item, first, options.swatch)}</span> : null}
-              <span class={classes.label}>{words}</span>
-              {text && mark ? (
-                // both: one trailing cell (the row's columns stay), the text then the mark in its slot
-                <span style="display:inline-flex;align-items:center">
-                  {text}
-                  {mark}
-                </span>
-              ) : (
-                (text ?? mark ?? <span />)
-              )}
-            </button>
-          ) as HTMLElement;
-          const render = () => {
-            const now = reader.now();
-            // its command gone while the menu is open: its row too
-            if (!now) return setAttr(row, 'hidden', true);
-            setText(words, now.label);
-            setAttr(row, 'hidden', undefined);
-            setAttr(row, 'aria-checked', on === undefined ? undefined : String(!!now.on));
-            setAttr(row, 'aria-disabled', now.reason ? 'true' : undefined);
-            // read as its description, and drawn from it under its label (context-menu §1)
-            setAttr(row, 'aria-description', now.reason);
-          };
-          if (reader.sources.length) watch([...reader.sources], render);
-          else render();
-          rowOf.set(row, [entry, rest]);
-          const starts = item.group !== list[index - 1]?.item.group;
-          // a heading or a separator is no row (the arrows skip it); no separator above the first item
-          return item.heading && (item.group === undefined || starts) ? (
-            <>
-              <div class={classes.heading} role="presentation" data-first={index === 0 ? '' : undefined}>
-                {item.heading}
-              </div>
-              {row}
-            </>
-          ) : (item.separated || starts) && index > 0 ? (
-            <>
-              <div class={classes.separator} role="separator" />
-              {row}
-            </>
-          ) : (
-            row
-          );
-        })}
+              timerRow = row;
+              timer = DomHost.setTimeout(act, restMs);
+            };
+            const on = stateOf(entry);
+            const keys = actionKeys(first);
+            const text = keys ? (
+              // out of the row's name: said as its shortcut (`aria-keyshortcuts`)
+              <kbd class={classes.hint} aria-hidden="true">
+                {keys.shown}
+              </kbd>
+            ) : item.hint ? (
+              <span class={classes.hint}>{item.hint}</span>
+            ) : null;
+            const mark = hasSubmenu(item) ? (
+              // a submenu's arrow at the row's end, as menus have it (the label never carries it)
+              <span class={classes.check} data-submenu-arrow="">
+                <Icon name="chevron-right" />
+              </span>
+            ) : checks && (radios || on !== undefined) ? (
+              // drawn on every checkable row, shown while checked (a state changes it in place)
+              <span class={classes.check}>{on !== undefined ? <Icon name="check" /> : null}</span>
+            ) : null;
+            const label = (<span class={classes.label}>{first.label}</span>) as HTMLElement;
+            row = (
+              <button
+                type="button"
+                role={on === undefined ? 'menuitem' : item.choice ? 'menuitemradio' : 'menuitemcheckbox'}
+                aria-haspopup={hasSubmenu(item) ? 'menu' : undefined}
+                aria-expanded={hasSubmenu(item) ? 'false' : undefined}
+                aria-keyshortcuts={keys?.aria}
+                tabIndex={-1}
+                class={classes.row}
+                data-menu-row=""
+                onClick={(e: MouseEvent) => choose(entry, row, e.detail === 0)}
+              >
+                {icons ? <span class={classes.slot}>{pictureOf(item, first, options.swatch)}</span> : null}
+                {label}
+                {text && mark ? (
+                  // both: one trailing cell (the row's columns stay), the text then the mark in its slot
+                  <span style="display:inline-flex;align-items:center">
+                    {text}
+                    {mark}
+                  </span>
+                ) : (
+                  (text ?? mark ?? <span />)
+                )}
+              </button>
+            ) as HTMLElement;
+            const render = () => {
+              const now = reader.now();
+              // its command gone while the menu is open: its row too
+              if (!now) return setAttr(row, 'hidden', true);
+              // cut in a narrowed flyout, else plain text that wraps
+              if (label.dataset.words !== undefined) writeCutText(label, now.label);
+              else if (label.textContent !== now.label) label.textContent = now.label;
+              setAttr(row, 'hidden', undefined);
+              setAttr(row, 'aria-checked', on === undefined ? undefined : String(!!now.on));
+              setAttr(row, 'aria-disabled', now.reason ? 'true' : undefined);
+              // read as its description, and drawn from it under its label (context-menu §1)
+              setAttr(row, 'aria-description', now.reason);
+            };
+            if (reader.sources.length) watch([...reader.sources], render);
+            else render();
+            rowOf.set(row, [entry, rest]);
+            const starts = item.group !== list[index - 1]?.item.group;
+            // a heading or a separator is no row (the arrows skip it); no separator above the first item
+            return item.heading && (item.group === undefined || starts) ? (
+              <>
+                <div class={classes.heading} role="presentation" data-first={index === 0 ? '' : undefined}>
+                  {item.heading}
+                </div>
+                {row}
+              </>
+            ) : (item.separated || starts) && index > 0 ? (
+              <>
+                <div class={classes.separator} role="separator" />
+                {row}
+              </>
+            ) : (
+              row
+            );
+          })}
+        </ScrollArea>
       </div>
     ) as HTMLElement;
     // The pointer over a row: its preview, and its rest; a menu that opened under a still pointer starts neither until
@@ -584,7 +589,12 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
           const room = Math.max(0, roomOn(side, anchor, bounds, gap));
           if (width > room) {
             el.dataset.narrow = '';
-            el.style.cssText += `min-width:0;max-width:${room / scale}px;overflow-x:hidden`;
+            // a label that no longer fits is cut as any text, whole in its tip
+            for (const label of el.querySelectorAll<HTMLElement>(`.${classes.label}`)) {
+              writeCutText(label, label.textContent ?? '');
+              label.dataset.tipOverflow = '';
+            }
+            el.style.cssText += `min-width:0;max-width:${room / scale}px`;
           }
           return side;
         },

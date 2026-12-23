@@ -113,6 +113,11 @@ export function measureTextOnce(text: string, size: TypeSize = 'sm', at?: Elemen
   return measured(text, fontOf(size, at), size);
 }
 
+/** Forgets the widths kept: a font that came late has the name of the one they were measured with. */
+export function forgetWidths(): void {
+  widths.clear();
+}
+
 /** How many widths are kept now (at most `MeasureCacheMax`). */
 export function measuredCount(): number {
   return widths.size;

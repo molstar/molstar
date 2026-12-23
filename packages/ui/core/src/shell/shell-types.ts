@@ -230,7 +230,7 @@ export interface ShellViewDef {
   readonly render: ViewRenderer<ShellViewContext>;
   /**
    * What kind of thing the view shows now, when its title names the thing ("Style" under a title "Body"):
-   * a muted word in its header after the title, before the actions; a narrow header drops it before the title fades
+   * a muted word in its header after the title, before the actions; it goes before the title is cut
    * (styles §8.3).
    */
   readonly kind?: string | ReadonlyState<string>;

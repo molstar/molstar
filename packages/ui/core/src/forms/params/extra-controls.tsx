@@ -43,6 +43,8 @@ import type { FieldBinding } from '../../components/field/field-binding.js';
 import type { ParamsFormLabels } from './labels.js';
 import { formatNumber, NumberInput, setValue, showNumber } from '../../components/field/number-input.js';
 import { PresetsButton, presetIndex } from './presets.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 
 /**
  * A field like a select's (its content at the control inset, a chevron at its end) that opens something over the form:
@@ -171,7 +173,7 @@ function FieldOptions(props: {
 
 /**
  * Multi-select (params §3): the field says what is chosen (`checklistSummary`: one or two names, "3 of 7", every one
- * as `everyChosen`, or the param's `emptyValue`; values outside the options counted apart; the text fading when long:
+ * as `everyChosen`, or the param's `emptyValue`; values outside the options counted apart; a long text cut:
  * data). Opened, a small dialog under it: a search past `ChecklistSearchPast` options, All and None (two buttons:
  * each sets every choice that can be picked), then the options as a listbox, each toggling, the list staying open.
  * The focus moves in (the search, else the first option); the arrows go from the search to the options and between
@@ -192,7 +194,7 @@ export function MultiSelectRow(props: {
   const { param, binding, labels } = props;
   const options = param.options;
   const open = state(false);
-  const names = document.createTextNode('');
+  const names = (<CutText text="" class={classes.value} id={valueId(props.labelId)} />) as HTMLElement;
   const value = () => (binding.value.value ?? []) as readonly unknown[];
   let anchor!: HTMLElement;
   const dialogModule = state<typeof import('./multi-select-dialog.js') | undefined>(undefined);
@@ -205,7 +207,7 @@ export function MultiSelectRow(props: {
     const chosen = options.filter(([o]) => v.includes(o)).map(([, l]) => l);
     const words = { none: param.emptyValue ?? labels.none, all: labels.everyChosen, some: labels.someOf };
     const other = v.filter((x) => !options.some(([o]) => o === x)).length;
-    setText(names, checklistSummary(chosen, options.length, words, other, labels.others));
+    writeCutText(names, checklistSummary(chosen, options.length, words, other, labels.others));
   });
   return (
     <>
@@ -217,9 +219,7 @@ export function MultiSelectRow(props: {
           popup="dialog"
           ref={(el) => (anchor = el)}
         >
-          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
-            {names}
-          </span>
+          {names}
         </Field>
       </Row>
       {/* the dialog loaded at its first open (a dynamic import: off the app's start), then shown while open */}
@@ -310,21 +310,17 @@ export function Mat4Row(props: {
   labels: ParamsFormLabels;
 }) {
   const { binding, labelId } = props;
-  const summary = document.createTextNode('');
+  const summary = (<CutText text="" class={classes.value} id={valueId(labelId)} />) as HTMLElement;
   watch([binding.value], () => {
     const m = binding.value.value as ArrayLike<number> | undefined;
-    setText(summary, m && isIdentity(m) ? props.labels.identity : props.labels.matrix);
+    writeCutText(summary, m && isIdentity(m) ? props.labels.identity : props.labels.matrix);
   });
   return (
     <PanelRow
       head={props.head}
       label={props.label}
       labelledBy={labelledBy(labelId)}
-      field={
-        <span class={classes.value} id={valueId(labelId)} data-tip-overflow="">
-          {summary}
-        </span>
-      }
+      field={summary}
       panel={() => {
         // Shown by rows; stored by columns (Mol*'s Mat4).
         const inputs = Array.from({ length: 16 }, (_, k) => {
@@ -395,7 +391,7 @@ export function ColorListRow(props: {
   const open = state(false);
   let strip!: HTMLElement;
   let anchor!: HTMLElement;
-  const name = document.createTextNode('');
+  const name = (<CutText text="" class={classes.value} id={valueId(props.labelId)} />) as HTMLElement;
   // The current preset's name: the options are marked by one selector over it (a change rewrites two options).
   const current = derive(binding.value, nameOf);
   const content = (
@@ -409,9 +405,7 @@ export function ColorListRow(props: {
           ref={(el) => (anchor = el)}
         >
           <span class={classes.strip} ref={(el: HTMLElement) => (strip = el)} />
-          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
-            {name}
-          </span>
+          {name}
         </Field>
       </Row>
       <Show when={open}>
@@ -453,7 +447,7 @@ export function ColorListRow(props: {
   );
   watch([binding.value], () => {
     setStyle(strip, 'background', colorListGradient(binding.value.value));
-    setText(name, current.value);
+    writeCutText(name, current.value);
   });
   return content;
 }
@@ -495,7 +489,7 @@ export function LineGraphRow(props: {
 }) {
   const { binding } = props;
   let spark!: SVGPathElement;
-  const count = document.createTextNode('');
+  const count = (<CutText text="" class={classes.value} id={valueId(props.labelId)} />) as HTMLElement;
   const content = (
     <PanelRow
       head={props.head}
@@ -506,9 +500,7 @@ export function LineGraphRow(props: {
           <svg class={classes.spark} viewBox="0 0 48 12" preserveAspectRatio="none" aria-hidden="true">
             <path ref={(el: SVGElement) => (spark = el as SVGPathElement)} />
           </svg>
-          <span class={classes.value} id={valueId(props.labelId)} data-tip-overflow="">
-            {count}
-          </span>
+          {count}
         </>
       }
       panel={() => <LineGraphEditor param={props.param} binding={binding} label={props.label} labels={props.labels} />}
@@ -517,7 +509,7 @@ export function LineGraphRow(props: {
   watch([binding.value], () => {
     const p = binding.value.value as [number, number][] | undefined;
     setAttr(spark, 'd', pathOf(p, 48, 12));
-    setText(count, props.labels.points(p?.length ?? 0));
+    writeCutText(count, props.labels.points(p?.length ?? 0));
   });
   return content;
 }

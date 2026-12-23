@@ -179,9 +179,9 @@ row has them.
   after its eye's fetch); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
-- **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
-  muted on the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the
-  row busy (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
+- **The row**: its icon (`shapes` without one), its label (cut before its buttons, ui styles §10), its `line` muted on
+  the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the row busy
+  (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
   (`panel-right`, the `opens.title` its name; disabled while `opens.refused(on)` gives a reason, the reason its tip) and
   the eye (`eye.shown`; a press runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while
   hidden). A double-click runs `opens` (Enter picks the row). Open and the eye are drawn only while their command is
@@ -502,10 +502,10 @@ code: `@molstar/struct-plugin/testing-picks`).
   that range, its window's grips zoom, its body pans, a double-click fits. Seq\*'s `navigator` behavior, registered on
   the plugin's viewer (`viewer.extend`) while a band is mounted and undone when it goes. Why here: the plugin composes
   Seq\* headless (its entry has no navigator), and the gestures are the mounted view's.
-- **Scrolling**: the band scrolls only past its height (its pane's scroll area, one scrollbar); a plain vertical wheel
-  over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's config), the horizontal
-  and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel (the author: scroll
-  past a height only).
+- **Scrolling**: the band scrolls only past its height (its pane's scroll area, one scrollbar, in a gutter of its own);
+  a plain vertical wheel over it is the page's otherwise (Seq\*'s `pointer.verticalWheel: page`, the plugin's viewer's
+  config), the horizontal and Shift wheels pan it, the modified zoom. Why: a band that fits never takes the page's wheel
+  (the author: scroll past a height only).
 - **Text** (the Sequence node's Style: Tracks, Text; the row's "…" Style too): the text wraps whole groups of 10 across
   the band's width, its column centred, and fills the band's height as it is resized (its pane's height less its inset
   and legend, Seq\*'s `setFillHeight`, read at a resize): past it its lines scroll inside, one scrollbar, Seq\*'s; a

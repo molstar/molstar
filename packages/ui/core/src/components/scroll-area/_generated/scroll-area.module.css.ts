@@ -26,6 +26,10 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
   overflow: hidden;
 }
 
+:where(.msui-scroll-area-root:only-child, .msui-scroll-area-root:only-child > .msui-scroll-area-viewport) {
+  border-radius: inherit;
+}
+
 .msui-scroll-area-root[data-edge] {
   margin-inline-end: calc(-1 * var(--msui-scroll-edge, var(--msui-space-1)));
 }
@@ -75,6 +79,14 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
     padding-inline-end: var(--msui-scroll-edge, var(--msui-space-1));
   }
 
+  .msui-scroll-area-root[data-gutter][data-overflow-y] > .msui-scroll-area-viewport > & {
+    padding-inline-end: 8px;
+  }
+
+  .msui-scroll-area-root[data-gutter][data-overflow-x] > .msui-scroll-area-viewport > & {
+    padding-block-end: 8px;
+  }
+
   .msui-scroll-area-root[data-axis="x"] > .msui-scroll-area-viewport > &, .msui-scroll-area-root[data-axis="both"] > .msui-scroll-area-viewport > & {
     width: max-content;
     min-width: 100%;
@@ -87,15 +99,16 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
   transition: opacity var(--msui-motion-base) var(--msui-ease);
   touch-action: none;
   user-select: none;
+  pointer-events: auto;
   display: flex;
   position: absolute;
 
   &[data-orientation="vertical"] {
-    justify-content: center;
-    width: 10px;
     top: 2px;
     bottom: 2px;
-    right: 1px;
+    justify-content: center;
+    width: 10px;
+    inset-inline-end: 1px;
   }
 
   &[data-orientation="horizontal"] {
@@ -111,9 +124,14 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
     opacity: 1;
   }
 
-  .msui-scroll-area-root[data-edge] > &[data-orientation="vertical"] {
+  .msui-scroll-area-root[data-edge] > &[data-orientation="vertical"], .msui-scroll-area-root[data-gutter] > &[data-orientation="vertical"] {
     width: 8px;
-    right: 0;
+    inset-inline-end: 0;
+  }
+
+  .msui-scroll-area-root[data-gutter] > &[data-orientation="horizontal"] {
+    height: 8px;
+    bottom: 0;
   }
 
   .msui-scroll-area-root:not([data-overflow-y]) > &[data-orientation="vertical"], .msui-scroll-area-root:not([data-overflow-x]) > &[data-orientation="horizontal"] {
@@ -130,6 +148,10 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
   [data-orientation="vertical"] > & {
     transform-origin: 100%;
     width: 4px;
+
+    &:dir(rtl) {
+      transform-origin: 0;
+    }
   }
 
   [data-orientation="horizontal"] > & {

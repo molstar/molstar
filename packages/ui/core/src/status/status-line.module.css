@@ -22,7 +22,7 @@
   pointer-events: auto;
 }
 
-/* A line: a row high, its icon, its text (fading when cut), what follows, its ✕ a small square at its end. */
+/* A line: a row high, its icon, its text (cut, styles §10), what follows, its ✕ a small square at its end. */
 .pill {
   --msui-icon-size: var(--msui-icon);
 
@@ -106,12 +106,6 @@
   /* The label keeps its first word: a task's words after it shrink once it is cut to that (status §2). */
   flex-shrink: 1000;
   min-width: min(8ch, 100%);
-  overflow: hidden;
-  /* Cut off: it fades out (styles §2). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* What a task's pill presses: its body's box, under its text. */
@@ -160,7 +154,7 @@
   align-items: flex-start;
 }
 
-/* The detail, the text's muted second part (what to do; how long it took): cut and faded with the text. The stage may
+/* The detail, the text's muted second part (what to do; how long it took): wrapped and cut with the text. The stage may
    set its ink (`--msui-status-muted`). */
 .detail {
   margin-inline-start: var(--msui-space-1);
@@ -168,15 +162,12 @@
 }
 
 /* A task's progress in words after its label (status §2): muted; short of room it shrinks after the label's first
-   word, ending in an ellipsis, never cut mid-glyph by the line's clip. The label is cut first, to its first word: its
+   word, cut as every text (styles §10), never mid-glyph by the line's clip. The label is cut first, to its first word: its
    shrink weighs far more (a flex item shrinks by its weight times its width; a weight below 1 would leave room unshared). */
 .words {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--msui-status-muted, var(--msui-text-muted));
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. They shrink with
@@ -194,8 +185,6 @@
 .part {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut

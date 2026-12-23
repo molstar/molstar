@@ -199,7 +199,9 @@ describe('the fit drawn', () => {
     expect(px(band(m, 'track'), 'height')).toBe(80);
     ro.resize(frame, { height: 500 });
     expect(px(band(m, 'track'), 'height')).toBe(160);
-    expect(css).toMatch(/\.msui-shell-bandBody \{[^}]*overflow: auto/);
+    // by the one bar, in a gutter of its own (never over the content), the wheel going on at its end
+    const area = band(m, 'track').querySelector<HTMLElement>('[data-band-body]')!.closest<HTMLElement>('[data-axis]')!;
+    expect({ ...area.dataset }).toMatchObject({ axis: 'y', chain: '', gutter: '' });
   });
 
   it('a drag on its inner edge keeps a size, written once a frame; a double-click fits again; the arrows step it', () => {

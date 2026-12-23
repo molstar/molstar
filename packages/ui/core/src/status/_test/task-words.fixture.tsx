@@ -14,7 +14,7 @@ import { render } from '../../dom/index.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { state } from '../../state.js';
 import { adoptStyles } from '../../styles/registry.js';
-import { TaskPill } from '../status-line.js';
+import { StatusPill, TaskPill } from '../status-line.js';
 import type { StatusTask } from '../status-model.js';
 
 const Label = 'Loading the archive of notes';
@@ -76,7 +76,8 @@ function measure(w: number): {
   wordsWidth: number;
   wordsWhole: number;
   wordsCut: boolean;
-  wordsEllipsis: string;
+  /** Drawn cut after a whole word (styles §10). */
+  wordsDrawnCut: boolean;
   past: number;
 } {
   const line = document.getElementById(`w${w}`);
@@ -90,10 +91,13 @@ function measure(w: number): {
     wordsWidth: words.getBoundingClientRect().width,
     wordsWhole: textWidth(words, Words),
     wordsCut: words.scrollWidth - words.clientWidth > 1,
-    wordsEllipsis: getComputedStyle(words).textOverflow,
+    wordsDrawnCut: getComputedStyle(words, '::after').display === 'block',
     past:
-      Math.max(...[pill, ...pill.querySelectorAll<HTMLElement>('*')].map((e) => e.getBoundingClientRect().right)) -
-      line.getBoundingClientRect().right,
+      Math.max(
+        ...[pill, ...pill.querySelectorAll<HTMLElement>(':not([data-words] > *)')].map(
+          (e) => e.getBoundingClientRect().right,
+        ),
+      ) - line.getBoundingClientRect().right,
   };
 }
 
@@ -130,7 +134,33 @@ declare global {
   }
 }
 
+const messages = document.createElement('div');
+messages.className = 'msui-root';
+messages.style.cssText = 'position: fixed; inset: 0; padding: 8px; background: #fff;';
+let drop = () => {};
+
 const taskWords = {
+  /** A message of `text` in a line `width` px wide, which a press opens whole: `lines` at most. */
+  async message(text: string, width: number, lines: number): Promise<void> {
+    drop();
+    document.body.append(messages);
+    const off = render(
+      () => (
+        <div style={`width: ${width}px;`}>
+          <StatusPill icon={null} text={text} lines={lines} onClick={() => {}} />
+        </div>
+      ),
+      messages,
+    );
+    drop = () => {
+      off();
+      messages.remove();
+    };
+    for (const a of messages.getAnimations({ subtree: true }))
+      if (!a.timeline || a.timeline === document.timeline) a.finish();
+    await frame();
+    await frame();
+  },
   async ready(): Promise<boolean> {
     for (let i = 0; i < 100 && !document.querySelector('[data-task]'); i++) await frame();
     await frame();

@@ -15,6 +15,7 @@ import type { CommandManager } from '../manager.js';
 import type { FieldChoice } from '../sentence.js';
 import { deepActiveElement, focusables, onCleanup, Show, setAttr, uniqueId, watch } from '../../dom/index.js';
 import { Icon } from '../../components/icon/icon.js';
+import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 import { ChoiceList, Explanation, FieldLine, RangeRow } from './choices.js';
@@ -249,8 +250,9 @@ export function SentenceMode(props: {
           );
         }}
       </Show>
-      <div
+      <ScrollArea
         class={classes.below}
+        contentClass={classes.belowContent}
         ref={(el: HTMLElement) => {
           below = el;
         }}
@@ -260,7 +262,7 @@ export function SentenceMode(props: {
         {props.options && props.form?.options !== false ? (
           <OptionsFold labels={labels} invocation={invocation} draw={props.options} />
         ) : null}
-      </div>
+      </ScrollArea>
       <Footer
         hints={[
           ['↑↓', labels.choose],

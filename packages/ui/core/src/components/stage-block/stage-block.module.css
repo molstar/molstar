@@ -38,11 +38,7 @@
 
 /* Words in it: as far in as a button's, cut where the room is short. */
 .words {
-  min-width: 0;
-  overflow: hidden;
   padding-inline: var(--msui-space-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 
   /* after a button, whose icon has its own room */
   * + & {

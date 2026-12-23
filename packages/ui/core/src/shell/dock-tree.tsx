@@ -67,6 +67,7 @@ import {
 } from './view-helpers.js';
 import { AcrossBar, acrossAxis } from './pane-across-bar.js';
 import { ViewBodies } from './view-bodies.js';
+import { CutText } from '../components/cut-text/cut-text.js';
 
 export interface DockTreeOptions {
   shell: ShellModel;
@@ -775,9 +776,7 @@ export function Tabs(props: {
             }}
           >
             <Icon name={def.icon} />
-            <span class={classes.tabLabel} data-tip-overflow="">
-              {label}
-            </span>
+            <CutText text={label} />
             <Badge value={def.badge} />
           </button>
         );

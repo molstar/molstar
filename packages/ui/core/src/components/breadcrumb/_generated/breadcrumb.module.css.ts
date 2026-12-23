@@ -13,7 +13,6 @@ export const classes = {
   'more': 'msui-breadcrumb-more',
   'sep': 'msui-breadcrumb-sep',
   'step': 'msui-breadcrumb-step',
-  'text': 'msui-breadcrumb-text',
 } as const;
 
 defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.components {
@@ -66,12 +65,6 @@ defineStyles('components/breadcrumb/breadcrumb.module.css', `@layer msui.compone
 
 .msui-breadcrumb-more {
   flex: none;
-}
-
-.msui-breadcrumb-text {
-  text-overflow: ellipsis;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .msui-breadcrumb-sep {

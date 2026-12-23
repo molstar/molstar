@@ -9,6 +9,7 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'body': 'msui-popover-body',
   'popover': 'msui-popover-popover',
   'title': 'msui-popover-title',
 } as const;
@@ -19,21 +20,29 @@ defineStyles('components/popover/popover.module.css', `@layer msui.components {
   min-width: min(280px, var(--msui-float-width, 280px));
   max-width: min(340px, var(--msui-float-width, 340px));
   max-height: var(--msui-float-height, 100vh);
-  padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
-  align-content: start;
-  display: grid;
-  overflow-y: auto;
+  flex-direction: column;
+  display: flex;
+  overflow: hidden;
 
   [data-column] > & {
     width: auto;
     min-width: 0;
     max-width: none;
+  }
+}
+
+.msui-popover-body {
+  padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
+  align-content: start;
+  display: grid;
+
+  [data-column] & {
     padding-inline: var(--msui-view-pad, var(--msui-surface-pad));
   }
 }

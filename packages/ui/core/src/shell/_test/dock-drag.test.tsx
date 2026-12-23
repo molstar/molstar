@@ -1078,6 +1078,21 @@ describe('dock-drag: what starts nothing, what moves nothing', () => {
 });
 
 describe('dock-drag: touch', () => {
+  it('a view lifted by the long press says so (dom §6), so no tip comes under the finger', () => {
+    vi.useFakeTimers();
+    const m = mount();
+    const began = vi.fn();
+    document.addEventListener('msui-drag-began', began);
+    const t = tab(m, 'Files');
+    t.dispatchEvent(pointer('pointerdown', 40, 16, 'touch'));
+    vi.advanceTimersByTime(499);
+    expect(began).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(began).toHaveBeenCalledTimes(1);
+    t.dispatchEvent(pointer('pointerup', 40, 16, 'touch'));
+    document.removeEventListener('msui-drag-began', began);
+  });
+
   it('a long press starts the drag; a move before it is a scroll', () => {
     vi.useFakeTimers();
     const m = mount();

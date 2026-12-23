@@ -582,9 +582,9 @@ is enough. The panel is a chunk (`export-view.ts`); its models are DOM-free (`ex
   makes the clipboard's item at once, in the gesture, its PNG a promise (Safari takes a write only there); without a
   clipboard for images, or the write refused, the PNG is shown to copy by hand (v5's, EC-192) until Done. What an action
   did goes to the status line.
-- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value cut fades with its whole
-  text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy are what
-  the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
+- **Camera**: `cameraFacts` (v5's rows, the MolViewSpec camera) and Copy MVS camera; a value is cut (ui styles §10) with
+  its whole text a tooltip (`data-tip-overflow`). No Save or Load viewport: the camera's facts and its MolViewSpec copy
+  are what the section is for; `camera.snapshot` and `camera.set` stay the plugin's (a host's camera file).
 - **Session & state**: one form (`SessionParams`): Name (a labelled row like the rest, its placeholder "From the loaded
   entries"), Include (`session.save`'s levels, v5's canvas3d and interactivity the scene's) and Thumbnail (v5's image:
   the view through `export.image`, 256 px, as a data URL) and Play on load (v5's: the story plays when the file is

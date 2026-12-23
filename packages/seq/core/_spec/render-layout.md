@@ -90,9 +90,9 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   layout), `top` its px, read before a frame through `Placement.scrollTopAt`.
 - **The one rail** (`placeSectionRail`, `SectionRail`): while the content overflows, the rows rail's geometry upright in
   the right gutter's rail slot (kept by the layout once a section scrolls, `LayoutState.sectionSlot`: the data never
-  under it), along the scrolled area, the scrolled content (px) along it, its window the px in view; pan only (no
-  grips). A rows or lanes band's rail inside it sits at its band's right edge, left of it, placed only while its band
-  reaches the scrolled area.
+  under it, nor a text's last letter: its lines break before the slot), along the scrolled area, the scrolled content
+  (px) along it, its window the px in view; pan only (no grips). A rows or lanes band's rail inside it sits at its
+  band's right edge, left of it, placed only while its band reaches the scrolled area.
 - **An export shows all of it** (`figure`: the box its content, no rail), as a text shows every line.
 
 ### Text layout

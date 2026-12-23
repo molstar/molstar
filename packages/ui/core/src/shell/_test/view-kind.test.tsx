@@ -39,7 +39,10 @@ describe('ViewFrame: the kind word', () => {
       actions: domView(() => <button type="button">Hide</button>),
       render: domView(() => <p>body</p>),
     });
-    const parts = [...m.header.children];
+    // the title and the kind one line (styles §10), what is after it in the header next
+    const line = m.header.querySelector('h2')!.parentElement!;
+    const header = [...m.header.children];
+    const parts = [...line.children, ...header.slice(header.indexOf(line) + 1)];
     const title = parts.findIndex((el) => el.tagName === 'H2');
     expect(parts[title + 1].textContent).toBe('Drawing');
     expect(parts[title + 2].textContent).toBe('Hide');

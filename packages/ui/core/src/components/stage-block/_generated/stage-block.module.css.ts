@@ -42,11 +42,7 @@ defineStyles('components/stage-block/stage-block.module.css', `@layer msui.compo
 }
 
 .msui-stage-block-words {
-  min-width: 0;
   padding-inline: var(--msui-space-2);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
 
   * + & {
     padding-inline-start: 0;

@@ -5,7 +5,7 @@
  */
 
 /* The breadcrumb (breadcrumb §1): one line of row-high buttons, a chevron between; it never wraps; a step's label cut
-   with an ellipsis (whole on hover), the line cut from the middle behind an ellipsis button when it does not fit. */
+   as every name (styles §10), the line cut from the middle behind an ellipsis button when it does not fit. */
 .breadcrumb {
   --msui-icon-size: var(--msui-icon-sm);
 
@@ -63,12 +63,6 @@
 /* The ellipsis: never shrinks. */
 .more {
   flex: none;
-}
-
-.text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .sep {

@@ -41,18 +41,12 @@ defineStyles('components/card/card.module.css', `@layer msui.components {
 }
 
 .msui-card-title {
-  white-space: nowrap;
   min-width: 0;
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-title);
   line-height: var(--msui-leading-sm);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 1;
   margin: 0;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-card-card {

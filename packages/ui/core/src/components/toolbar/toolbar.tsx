@@ -40,6 +40,7 @@ import {
 } from '../action/action.js';
 import { captionName } from './caption-name.js';
 import { classes } from './_generated/toolbar.module.css.js';
+import { writeCutText } from '../cut-text/cut.js';
 
 // A toolbar (styles §4.1, Toolbars): groups of square icon buttons, each group a block of its own (a surface), the gaps
 // between blocks the grouping. WAI-ARIA's toolbar pattern (one Tab stop, the arrows move along it) and its menu button
@@ -51,13 +52,13 @@ export interface ToolbarPlace {
   id: string;
   /**
    * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`), read before the action's name ("12
-   * picked, Pick"); a state is followed in place (the button, its focus and its open menu stay). One line: past 240px it fades at its end, and the
+   * picked, Pick"); a state is followed in place (the button, its focus and its open menu stay). One line: past 240px it is cut (styles §10), and the
    * button's tip says it whole while it is cut, before its title (a button with a menu, which shows no title tip:
    * alone, on the side away from the menu; styles §10, cut text).
    */
   caption?: string | ReadonlyState<string>;
   /**
-   * The caption never cut (styles §10, a caption kept whole): no 240px bound, no fade and no tip for it; it takes the
+   * The caption never cut (styles §10, a caption kept whole): no 240px bound, no cut and no tip for it; it takes the
    * room the bar is given and wraps onto as many lines as it needs, the button shrinking with that room and growing in
    * height, never past it. For words the person reads to act on the button (what a press agrees to), which a tip on
    * hover never shows on a touch screen.
@@ -506,7 +507,9 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     setAttr(button, 'aria-keyshortcuts', keys?.aria ?? named.keys);
     if (captionEl) {
       const text = named.keys ? '' : (shown ?? '');
-      if (captionEl.textContent !== text) captionEl.textContent = text;
+      // kept whole it wraps (styles §10)
+      if (!item.captionWhole) writeCutText(captionEl, text);
+      else if (captionEl.textContent !== text) captionEl.textContent = text;
       setAttr(captionEl, 'data-key-hint', named.keys ? shown : undefined);
       // while it has no words the button is a square one: no caption's padding, no gap before nothing
       setAttr(captionEl, 'hidden', !shown);

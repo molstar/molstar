@@ -11,6 +11,7 @@ import { defineStyles } from '../../../styles/registry.js';
 export const classes = {
   'before': 'msui-command-menu-sentence-before',
   'below': 'msui-command-menu-sentence-below',
+  'belowContent': 'msui-command-menu-sentence-belowContent',
   'command': 'msui-command-menu-sentence-command',
   'control': 'msui-command-menu-sentence-control',
   'controlLabel': 'msui-command-menu-sentence-controlLabel',
@@ -269,9 +270,8 @@ defineStyles('commands/command-menu/sentence.module.css', `@layer msui.component
   box-shadow: 0 -1px 0 var(--msui-line);
   flex: none;
   position: relative;
-  overflow-y: auto;
 
-  &:empty {
+  &:not(:has(.msui-command-menu-sentence-belowContent > *)) {
     display: none;
   }
 }

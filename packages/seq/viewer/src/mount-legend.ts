@@ -224,7 +224,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       group.setAttribute('aria-label', row.title);
       // an open legend wraps and is bounded (a legend over hundreds of values scrolls, never the whole page)
       const nowrap = compact && !horizontal && !row.open;
-      group.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto;` : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
+      group.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto; padding-inline-end: 12px;` : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
       group.dataset.open = String(row.open);
       if (row.hidden) group.dataset.hidden = 'true';
       const dim = row.hidden ? ` opacity: ${HiddenOpacity};` : '';

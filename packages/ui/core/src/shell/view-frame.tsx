@@ -19,6 +19,8 @@ import { classes } from './_generated/view.module.css.js';
 import type { ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
 import type { ShellModel, ShellViewContext, ShellViewDef, ViewPlacement } from './shell-model.js';
+import { CutText } from '../components/cut-text/cut-text.js';
+import { cutLineClass } from '../components/cut-text/cut.js';
 
 /** The context a view of `ref` is rendered with; `placement` is read where it is now (a view moves). */
 export function viewContext(
@@ -260,19 +262,24 @@ export function ViewFrame(props: ViewFrameProps) {
               )}
             </Show>
           ) : null}
-          {props.tabs ?? (
-            // A heading that is a view (a wordmark) is drawn as it is: not clipped, not faded (its own size).
-            <h2
-              class={`${cardTitle} ${classes.title}`}
-              id={titleId}
-              title={title}
-              data-view={typeof heading === 'function' ? '' : undefined}
-              aria-label={typeof heading === 'function' ? title : undefined}
-            >
-              {typeof heading === 'function' ? heading() : heading}
-            </h2>
-          )}
-          {def.kind !== undefined && !props.tabs ? <span class={classes.kind}>{def.kind}</span> : null}
+          {props.tabs ??
+            (typeof heading === 'function' ? (
+              // A heading that is a view (a wordmark) is drawn as it is: not cut (its own size).
+              <h2 class={`${cardTitle} ${classes.title}`} id={titleId} data-view="" aria-label={title}>
+                {heading()}
+              </h2>
+            ) : (
+              <div class={`${cutLineClass} ${classes.words}`} data-tip-overflow="" data-cut-line="">
+                <h2 class={`${cardTitle} ${classes.title}`} id={titleId}>
+                  <CutText text={heading} part />
+                </h2>
+                {def.kind !== undefined ? (
+                  <span class={classes.kind} data-tip-part="">
+                    {def.kind}
+                  </span>
+                ) : null}
+              </div>
+            ))}
           {def.actions ? <ViewHost renderer={def.actions} ctx={ctx} class={classes.actions} /> : null}
           {props.menu && props.menuButton ? (
             <span
