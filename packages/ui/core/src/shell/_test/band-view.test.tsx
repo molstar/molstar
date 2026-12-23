@@ -82,6 +82,27 @@ describe('bands drawn', () => {
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('0px');
   });
 
+  it('bare: no padding around its view', () => {
+    const shown = mountShell([
+      probeView('plain', { home: 'band', region: { size: 40 } }),
+      probeView('bare', { home: 'band', band: { bare: true }, region: { size: 40 } }),
+    ]);
+    m = shown;
+    m.shell.setArea(800, 400);
+    m.shell.show('plain');
+    m.shell.show('bare');
+    flush();
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/view.module.css.ts'));
+    try {
+      // its content's box, in the view's body
+      const box = (ref: string) => band(shown, ref).querySelector('.msui-shell-view-bodyContent')!;
+      expect(getComputedStyle(box('plain')).padding).not.toBe('0px');
+      expect(getComputedStyle(box('bare')).padding).toBe('0px');
+    } finally {
+      remove();
+    }
+  });
+
   it('push: no fade, its hairline on its inner edge, the region inset by it', () => {
     const m = mountBands();
     m.shell.bands.setMode('track', 'push');

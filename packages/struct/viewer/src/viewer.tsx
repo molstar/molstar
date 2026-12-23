@@ -23,6 +23,7 @@ import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/u
 import { FoldedBands } from '@molstar/ui/shell/parts/bands';
 import { keepLayout } from '@molstar/ui/shell/keep';
 import { ShellView } from '@molstar/ui/shell/shell-view';
+import { StageCanvas } from '@molstar/ui/stage/stage-canvas';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import { focusBack } from '@molstar/ui/status/focus';
@@ -369,7 +370,7 @@ export async function createStructViewer(
           title: t.label,
           icon: t.icon,
           home: 'band',
-          band: { mode: 'push', ...(t.endInset ? { end: t.endInset } : {}) },
+          band: { mode: 'push', bare: true, ...(t.endInset ? { end: t.endInset } : {}) },
           placements: { edges: ['top'] },
           removable: false,
           canvas: true,
@@ -596,7 +597,7 @@ export async function createStructViewer(
       rungs: [{ id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() }],
       menu: { open: menu.opened, close: () => menu.close(), command: 'view.open-commands' },
       // the canvas's keys are the plugin's (the engine's listener), its click with the menu open too (`canvasClicks`)
-      content: '[data-msui-stage-canvas]',
+      content: StageCanvas,
     });
     undo.push(() => keys.dispose());
     element.append(root);

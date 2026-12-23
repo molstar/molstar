@@ -210,6 +210,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       class={classes.band}
       data-band={ref}
       data-header={header ? '' : undefined}
+      data-bare={shell.view(ref)?.band?.bare ? '' : undefined}
       style={`--msui-band-end: ${shell.view(ref)?.band?.end ?? 0}px`}
     >
       {header ? <BandHead shell={shell} ref={ref} header={header} box={box} /> : null}

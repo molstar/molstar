@@ -114,6 +114,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
+[data-band][data-bare] .msui-shell-view-bodyContent {
+  padding: 0;
+}
+
 .msui-shell-view-frame:has( > .msui-shell-view-header [role="tablist"]) .msui-shell-view-bodyContent {
   padding-top: var(--msui-space-2);
 }

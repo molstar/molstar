@@ -48,8 +48,9 @@ keeps its state (a canvas is not rebuilt).
   window: §3.4); only for views the person may move (`mayMove`: chosen, not locked), else a press stays a click. Under
   `locked` a chosen view's press, moved past the slop (or held, on touch), starts nothing and says `layoutLocked` once
   in the polite status; a fixed view (not chosen) says nothing: it is the app's frame. Not a header's buttons or fields.
-  A tab, a rail view button and an edge button carry their view's ref (`data-ref`): the drag reads it. Why: titles
-  repeat (two instances, two views of one name), and a badge changes the name.
+  A tab, a rail view button, an edge button and a compact bar's button carry their view's ref (`data-ref`): the drag
+  reads it, and a test or a tour finds it. Why: titles repeat (two instances, two views of one name), and a badge
+  changes the name.
 - Every frame has a ✕ (`close`, as the person's act): a docked view's hides its open view where it is, in every group,
   the rail's too (its column stays; the rail's buttons fold it; an on-demand view's goes back to the view it was shown
   over, §2), a pane's hides its views, a window's hides its views in it, a card's, page's and modal's close it. A view

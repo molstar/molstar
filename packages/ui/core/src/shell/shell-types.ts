@@ -288,6 +288,8 @@ export interface ShellViewDef {
   readonly band?: {
     readonly mode?: BandMode;
     readonly end?: number;
+    /** No padding around the view in its band: it draws from edge to edge and insets itself. */
+    readonly bare?: boolean;
     // a band's header (shell §2.1, A band's header)
     /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
     readonly header?: BandHeader;

@@ -113,6 +113,11 @@
   padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
 }
 
+/* A bare band's view (shell §2.1, Bands: `band.bare`) draws from edge to edge. */
+[data-band][data-bare] .bodyContent {
+  padding: 0;
+}
+
 /* Under a strip of tabs, two units: the open tab's accent line is an edge, and the first row would sit on it. */
 .frame:has(> .header [role="tablist"]) .bodyContent {
   padding-top: var(--msui-space-2);
