@@ -188,7 +188,7 @@ describe('a part that names a command says it as it is now', () => {
     expect(items.map((b) => b.getAttribute('aria-label'))).toEqual(['Spin']);
     expect(items[0].querySelector('[data-key-hint]')!.getAttribute('data-key-hint')).toBe('Alt+S');
     // the one nobody registered is not shown
-    expect(m.qa('nav [data-rail-section="tools"] [data-rail-button]').map((b) => b.hidden)).toEqual([false, true]);
+    expect(m.qa('nav [data-rail-section="tools"] [data-rail-button]').map((b) => b.hidden)).toEqual([false]);
     items[0].click();
     expect(run).toHaveBeenCalledTimes(1);
   });

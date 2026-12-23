@@ -54,6 +54,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - The log's line about a slow undo names the step undone
 - Escape gives a dragged crop back, a crop can be begun by keys, and an image too large for WebP or JPEG is refused
   before it renders
+- A key changed in Help shows in every tip and menu; camera buttons say why they are grey
 - M (measure) is a key like the others: it can be changed, works over the canvas and says why it cannot start; hints on
   buttons show the changed keys; Escape in the command menu closes only the menu
 - In high contrast the controls over the canvas are in high contrast too
@@ -68,6 +69,11 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 - `react`: `UiPart` shows any part in a React page, `useValueState` gives it a value React holds, `useScopeEffect`
   installs keys and tooltips; `UiElementHost` keeps its class. Example: `examples/ui-react`
+- Buttons, menus, toolbars, status actions, footers and the rail take one `Action`: words and a `run`, or a command by
+  name, which shows the command's title, icon, key, state and reason, kept current (`whenChanged` names what a command's
+  `when` reads). A press waits for what runs; the same one pressed again is refused, and a refused Undo closes no form
+- `TextInput` takes a `gesture`: what is typed is one undo step; `ListSelection`: a disabled row is taken by no press,
+  toggle or range; `UiPart` takes React children as a part's content
 - `picture/` (sizes by name, print size, formats, a crop's box; no DOM) and `Crop`, a crop over any picture by mouse,
   touch and keys
 - Nothing opens under a pointer that did not move: toolbar menus, submenus, tips, a message's hold (`input/rest`)
@@ -82,10 +88,9 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
   page; `styles/drawing` reads tokens as colors for a canvas
 - Muted text holds 4.5:1 on every fill, in every theme
 - Commands: a run gets the same arguments from a menu, a key, a button, a host or a script; a search ranks whole words
-  first and shows scattered letters only when nothing fits better; `on` says whether a toggle is on, and menu rows and
-  `CommandButton` follow it; `catalogue()` lists every command as data (what it takes, what is required, why it cannot
-  run); a person's refused run is said once; `manager.load(id)` loads a command's part; undo and redo take the app's own
-  ids
+  first and shows scattered letters only when nothing fits better; `on` says whether a toggle is on; `catalogue()` lists
+  every command as data (what it takes, what is required, why it cannot run); a person's refused run is said once;
+  `manager.load(id)` loads a command's part; undo and redo take the app's own ids
 - Fields: `Slider`, `Interval`, `ChoiceRow`, `FactList` and `FactRow`; a unit and "several values" on number and color
   fields; one edit (`fieldEdit`) for everything a drag changes: one step, taken back by Escape or a lost pointer, right
   with an app that applies values late. Escape gives back a half-typed number

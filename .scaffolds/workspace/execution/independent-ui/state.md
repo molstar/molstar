@@ -11,12 +11,12 @@ orchestrator.
 
 ## In progress
 
-- OUTSIDE, `upstream/outside`, `.claude/worktrees/iui-outside`: the three of BRIDGE's findings that no lane holds.
-- ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
+- FLOAT, `upstream/float`, `.claude/worktrees/iui-float`: started from ACTION's `257d8951c`.
+- FIND, `upstream/find`, `.claude/worktrees/iui-find`: items 3 to 5 now, 1 and 2 after FLOAT.
 
 ## Next
 
-1. ACTION merged; then FLOAT.
+1. FLOAT merged; then the rest of FIND, and TEXT.
 
 ## Blocked
 

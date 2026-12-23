@@ -54,6 +54,13 @@ retiring is the creator's.
   called as of the last render, so an inline one is never stale and renders nothing again; **any other value** that
   changes (records and arrays compared by their items) renders the part again. Why again: a value never followed would
   be shown stale without a word; rendering again loses the focus and a drag, so one new on commits in a row warns once.
+- **A part's content may be React's** (`UiPart`'s `children`, for a part whose `children` may be an element): React
+  renders them in an element of its own without a box (`display: contents`), which the part gets as its child and lays
+  where its content goes. They keep React's context, state and events (bubbling through the part to the page), stay in
+  place while the part follows its states and when it is rendered again, and are gone with it. They come right after the
+  part's mount, before the paint: their effects and focus find them where they lie; a part that reads its content at its
+  mount finds the element empty. Why an element that is moved, not a portal: a portal needs `react-dom`, which the
+  package leaves to the page.
 - `useValueState(value)`: a value React holds as one state, set at each commit: what a controlled field takes.
 - `UiElementHost`: one of the UI's elements in a React tree, its properties (models, callbacks) set through a ref, since
   React 18 would set them as attributes. Only values that changed are written, and a property no longer given is set
@@ -65,6 +72,6 @@ retiring is the creator's.
 
 ## 5. Without a document
 
-The entry loads, and a part renders as its empty host, where there is none (a server); it is rendered in the page, at
-the commit that takes the host over. Its layout effects are plain effects there. Why: React 18 warns of each layout
-effect on a server.
+The entry loads, and a part renders as its empty host (its children not in it), where there is none (a server); it is
+rendered in the page, at the commit that takes the host over. Its layout effects are plain effects there. Why: React 18
+warns of each layout effect on a server.

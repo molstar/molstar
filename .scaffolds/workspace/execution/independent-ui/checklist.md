@@ -22,7 +22,7 @@ Stage 3: small parts right
 - [x] **INPUT** (normal) item 9: the pointer rested, the last input a key; a viewer's keys
 
 Stage 4: the parts that carry others
-- [ ] **ACTION** (core) item 10: one action shape
+- [x] **ACTION** (core) item 10: one action shape
 - [ ] **FLOAT** (core) item 11: one floating part, one floating card
 - [ ] **TEXT** (core) item 12: one rule for cut text, one scroll bar
 - [ ] **FIND** (normal) item 13: one search box; status and log finished
@@ -30,7 +30,7 @@ Stage 4: the parts that carry others
 - [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
 - [x] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
 - [x] **EXPORT** (normal) item 16: picture export as parts
-- [ ] **OUTSIDE** (small) three of the hard places the React example met: a disabled row's click, a text field's undo step, a part's
+- [x] **OUTSIDE** (small) three of the hard places the React example met: a disabled row's click, a text field's undo step, a part's
   children from React
 
 Stage 5: Seq\*

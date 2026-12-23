@@ -437,11 +437,6 @@ export const Apart = [
     sheets: ['parts/logo/wordmark'],
     why: "the live wordmark is the empty stage's (`emptyMark`), a layer of its own beside the marks",
   },
-  {
-    place: '.msui-button-toolbar[data-strip] > button',
-    sheets: ['components/playback/playback'],
-    why: "an icon strip is a view's block; the playback bar holds its own buttons only",
-  },
 ];
 
 /** The packages whose sheets share the library's layer. */

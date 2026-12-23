@@ -151,6 +151,7 @@ Written by the lanes that build it.
 | A corner's contributed parts, over any content | corner-stack › 1. The stack |
 | A form's row and number field without a params model | field › 1. A row |
 | One drag for every field | field › 3. A value and its edit |
+| A text typed, one step as a drag is | field › 3. A value and its edit |
 | A unit, and nothing false for several values | field › 4. A unit, several values |
 | A form inside another value's edit | params › 4. A form under edit |
 | A form draws a legend with what it is given | params › 1. A row's help |
@@ -176,3 +177,5 @@ Written by the lanes that build it.
 | One shape for what runs | action › 1. The shape |
 | What an action that names a command says and does | commands › 7. What a part shows of a command: an action |
 | The app's own ids for undo and redo | history › 2. Undo and redo |
+| React's own content in a part | react › 4. Views and elements |
+| A row that is no item, by every way in | selection › 1. The grammar |

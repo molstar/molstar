@@ -104,4 +104,29 @@ describe('the React bindings on Preact (react aliased to preact/compat)', () => 
     act(() => root.unmount());
     expect(host.innerHTML).toBe('');
   });
+
+  it("keeps a part's children where the part puts them", () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const Framed = (props: { title: State<string>; children?: any }) =>
+      h('section', { children: [h('h2', { children: props.title }), props.children] });
+    const title = new State('one');
+    const show = (n: number) =>
+      act(() =>
+        root.render(
+          <main>
+            <UiPart part={Framed} props={{ title }}>
+              {(<b>{n}</b>) as any}
+            </UiPart>
+          </main>,
+        ),
+      );
+    show(1);
+    act(() => title.set('two'));
+    show(2);
+    expect(host.querySelector('section')!.textContent).toBe('two2');
+    expect(host.querySelectorAll('b').length).toBe(1);
+    act(() => root.unmount());
+    expect(host.innerHTML).toBe('');
+  });
 });
