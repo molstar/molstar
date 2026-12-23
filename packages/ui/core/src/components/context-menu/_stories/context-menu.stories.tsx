@@ -127,33 +127,33 @@ export const UnderAScaledRoot: StoryObj = {
     story(() => {
       const open = state(false);
       let anchor!: HTMLElement;
-      let root!: HTMLElement;
       return (
         <div style="height: 320px; margin: var(--msui-space-4);">
           <div
             class="msui-root"
             style="width: 600px; transform: scale(0.6); transform-origin: 0 0; border-radius: var(--msui-radius-lg); background: var(--msui-surface);"
-            ref={(el: HTMLElement) => {
-              root = el;
-              onCleanup(installTooltips(el));
-            }}
+            ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
           >
             <div
               style={area}
               onContextMenu={(e: MouseEvent) => {
                 e.preventDefault();
-                openMenu({ x: e.clientX, y: e.clientY }, [
-                  { id: 'focus', label: 'Focus', icon: 'scan', run: () => {} },
-                  {
-                    id: 'more',
-                    label: 'More',
-                    items: [
-                      { id: 'a', label: 'Snapshot', run: () => {} },
-                      { id: 'b', label: 'Measure', run: () => {} },
-                    ],
-                    run: () => {},
-                  },
-                ]);
+                openMenu(
+                  { x: e.clientX, y: e.clientY },
+                  [
+                    { id: 'focus', label: 'Focus', icon: 'scan', run: () => {} },
+                    {
+                      id: 'more',
+                      label: 'More',
+                      items: [
+                        { id: 'a', label: 'Snapshot', run: () => {} },
+                        { id: 'b', label: 'Measure', run: () => {} },
+                      ],
+                      run: () => {},
+                    },
+                  ],
+                  { from: e.currentTarget as Element },
+                );
               }}
             >
               Right-click here

@@ -243,7 +243,7 @@ describe('tooltips', () => {
   it('its anchor gone, it goes, with no pointer event after (popover §3)', async () => {
     vi.useRealTimers();
     const b = root.querySelector<HTMLElement>('#a')!;
-    b.matches = (() => true) as typeof b.matches;
+    vi.spyOn(b, 'matches').mockReturnValue(true);
     b.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     expect(tip().hidden).toBe(false);
     b.remove();

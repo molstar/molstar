@@ -9,6 +9,8 @@
     "keys": "packages/ui/core/src/keys/_spec/README.md",
     "commands": "packages/ui/core/src/commands/_spec/README.md",
     "text": "packages/ui/core/src/text/_spec/README.md",
+    "popover": "packages/ui/core/src/components/popover/_spec/README.md",
+    "card": "packages/ui/core/src/components/card/_spec/README.md",
     "hover-label": "packages/ui/core/src/components/hover-label/_spec/README.md",
     "action": "packages/ui/core/src/components/action/_spec/README.md",
     "corner-stack": "packages/ui/core/src/components/corner-stack/_spec/README.md",
