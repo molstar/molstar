@@ -299,7 +299,7 @@ const key = (el: Element, k: string) =>
 
 describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
   it('a click opens it beside the row, the parent still open and its row marked; a hovered scheme previews, a choice applies and closes both', async () => {
-    const { v, container, headers, pointer } = await mount();
+    const { v, container, headers } = await mount();
     const menu = await openMenu(v, headers, container, Letters);
     const color = row(menu, /^Color/);
     expect(color.getAttribute('aria-expanded')).toBe('false');
@@ -465,7 +465,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
   });
 
   it('waits the `submenuRestMs` param; 0 turns resting off', async () => {
-    const { v, container, headers, pointer } = await mount({ submenuRestMs: 120 });
+    const { v, container, headers } = await mount({ submenuRestMs: 120 });
     expect(headers.submenuRestMs).toBe(120);
     const color = row(await openMenu(v, headers, container, Letters), /^Color/);
     fakeTimers();
@@ -481,7 +481,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
   });
 
   it('a move within a submenu’s row keeps its rest: it opens at the first rest, not later', async () => {
-    const { v, container, headers, pointer } = await mount();
+    const { v, container, headers } = await mount();
     const color = row(await openMenu(v, headers, container, Letters), /^Color/);
     fakeTimers();
     hover(color);
