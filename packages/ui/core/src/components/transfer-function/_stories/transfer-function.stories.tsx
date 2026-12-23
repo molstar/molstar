@@ -8,11 +8,12 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { derive } from '@molstar/core/reactive';
+import { PresetsButton } from '../../../forms/params/presets.js';
 import { onCleanup } from '../../../dom/index.js';
 import { story } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
 import { fieldData } from '../../histogram/_stories/field.js';
-import type { ValueStats } from '../../histogram/histogram.js';
+import { AbsoluteUnit, type ValueStats, type ValueUnit } from '../../histogram/histogram.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import {
   TransferFunction,
@@ -26,7 +27,16 @@ export default meta;
 
 const panel = 'width: 320px; margin: var(--msui-space-4);';
 
-/** A peak of opacity from σ `a` to σ `b` (its top `alpha`), as curves made from a map's statistics are. */
+/** A unit of the app's: standard deviations over the mean. */
+const Deviations: ValueUnit = {
+  id: 'sd',
+  label: 'SD',
+  title: 'Standard deviations from the mean',
+  text: (v, s) => `${((v - s.mean) / s.sigma).toFixed(2)} SD`,
+  number: (v, s) => Number(((v - s.mean) / s.sigma).toFixed(2)),
+};
+
+/** A peak of opacity from `a` to `b` standard deviations over the mean (its top `alpha`), as curves made from a map's statistics are. */
 function peak(stats: ValueStats, a: number, b: number, alpha: number) {
   const at = (s: number) => stats.mean + s * stats.sigma;
   const mid = (a + b) / 2;
@@ -54,8 +64,8 @@ export const DirectVolume: StoryObj = {
     story(() => {
       const { stats, histogram } = fieldData();
       const presets: TransferPreset[] = [
-        { label: 'Above 1 σ', points: [...peak(stats, 0.8, 2, 0.05), ...peak(stats, 2.2, 6, 0.2)] },
-        { label: 'Narrow at 2 σ', points: peak(stats, 1.6, 2.4, 0.1) },
+        { label: 'Above 1 SD', points: [...peak(stats, 0.8, 2, 0.05), ...peak(stats, 2.2, 6, 0.2)] },
+        { label: 'Narrow at 2 SD', points: peak(stats, 1.6, 2.4, 0.1) },
         {
           label: 'Ramp',
           points: [
@@ -69,6 +79,7 @@ export const DirectVolume: StoryObj = {
         ...peak(stats, 2.2, 6, 0.2).map((p) => ({ ...p, color: 0xff7f0e })),
       ]);
       const commits = state(0);
+      let before = points.value;
       return (
         <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))} class="msui-surface" style={panel}>
           <TransferFunction
@@ -76,10 +87,15 @@ export const DirectVolume: StoryObj = {
             histogram={histogram}
             points={points}
             logMin={1e-3}
-            presets={presets}
+            units={[Deviations, AbsoluteUnit]}
+            presets={{ list: presets, button: PresetsButton }}
             palettes={Palettes}
             onChange={(p) => points.set(p)}
-            onCommit={() => commits.set(commits.value + 1)}
+            gesture={{
+              begin: () => (before = points.value),
+              commit: () => commits.set(commits.value + 1),
+              cancel: () => points.set(before),
+            }}
           />
           <div class="msui-form">
             <span class="msui-label">Points</span>

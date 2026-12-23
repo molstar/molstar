@@ -98,6 +98,9 @@
       "path": "./examples/standalone"
     },
     {
+      "path": "./examples/ui-react"
+    },
+    {
       "path": "./examples/volume-tools"
     },
     {

@@ -9,22 +9,25 @@
 // mounts them on its plugin as an extension (`viewer`) when it is created and removes them with it; a headless plugin
 // has none. Effect `view`: never an undo step.
 
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { memoize1 } from '@molstar/core/util/memoize';
 import {
   codedError,
   type StructCommand,
   type StructCommandContext,
-  type StructCommandReturn,
   type StructExtension,
 } from '@molstar/struct-plugin';
 import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
 import { shellCommands } from '@molstar/ui/shell/shell-commands';
-import type { ShellModel } from '@molstar/ui/shell/shell-model';
-import type { UiTheme } from './spec.js';
+import type { ActOptions, ShellModel } from '@molstar/ui/shell/shell-model';
+import type { ThemeName } from '@molstar/ui/styles/theme';
 import type { ViewerXr } from './xr.js';
 
 type NoArgs = Record<never, never>;
 
-declare module '@molstar/struct-plugin' {
+// The table's own module, not the package's root: through the root, features' rows loaded after these are lost to a host
+// (plugin › Composition, Extending a table).
+declare module '@molstar/struct-plugin/commands/table' {
   interface StructCommandTable {
     /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
@@ -49,7 +52,7 @@ declare module '@molstar/struct-plugin' {
     'view.set-layout': { args: { controls?: ControlsDisplay; panel?: PanelState }; result: void };
     /** The immersive session (XR) of the canvas: entered, left, or toggled (no `on`), where the browser offers it. */
     'view.xr': { args: { on?: boolean }; result: void };
-    'view.next-theme': { args: NoArgs; result: { theme: UiTheme } };
+    'view.next-theme': { args: NoArgs; result: { theme: ThemeName } };
     /** The legends over the canvas: shown, hidden, or toggled (no `show`); kept in the settings' layout. */
     'view.legends': { args: { show?: boolean }; result: { show: boolean } };
     /** The Export view (viewer › Export), mod+E: the toolbar's export button, the canvas menu's Screenshot. */
@@ -78,24 +81,21 @@ export interface ViewCommandHost {
   readonly xr?: ViewerXr;
   /** The views a name may mean (a part id, or its last segment). */
   resolve(name: string): readonly string[];
-  /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject). */
-  open(id: string, section?: string, context?: object): void;
+  /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject); `act`: whose act. */
+  open(id: string, section?: string, context?: object, act?: ActOptions): void;
   /** The cell of the row picked in Scene (the state tree opens there). */
   scenePicked?(): string | undefined;
   /** A node named by a ref or a selector of one, as the state commands name it (throws not found, ambiguous). */
   resolveNode?(what: string): Promise<string>;
   /** Closes a view (a pane leaves the open list). */
-  close(id: string): void;
+  close(id: string, act?: ActOptions): void;
   /** Whether a view is a stage pane (pop out, dock). */
   isPane(id: string): boolean;
-  popOut(id: string): void;
-  dock(id: string): void;
-  /**
-   * The panes' kept places forgotten (a reset of the layout: each opens at the spec's place again), back while the
-   * layout returns to `before` (the reset undone) before any other change.
-   */
-  forgetPlaces(before: ShellLayout): void;
-  nextTheme(): Promise<UiTheme>;
+  popOut(id: string, act?: ActOptions): void;
+  dock(id: string, act?: ActOptions): void;
+  nextTheme(): Promise<ThemeName>;
+  /** Whether the legends show now. */
+  readonly legendsOn: ReadonlyState<boolean>;
   /** Shows or hides the legends (toggles without `show`); whether they show now. */
   legends(show?: boolean): Promise<boolean>;
   /** The command menu: opened (at a group, on one command) or closed; why not, when it cannot open. */
@@ -105,6 +105,13 @@ export interface ViewCommandHost {
 }
 
 const Category = 'View';
+
+/**
+ * Whose act a run is to the shell (ui shell §2, Who did it): the person's when they ran it, under the viewer's own rules
+ * (no undo step, no lock); a script's or the host's the app's.
+ */
+const actOf = (options: { readonly origin?: string } | undefined): ActOptions | undefined =>
+  options?.origin === 'person' ? { by: 'person', under: 'app' } : undefined;
 
 /** The state tree panel's part id (viewer › State tree). */
 export const StateTreePageId = 'core.tab.state-tree';
@@ -116,6 +123,9 @@ function unknownView(name: string): never {
 function viewCommands(host: ViewCommandHost): StructCommand[] {
   const { shell } = host;
   const t = shell.labels;
+  // the panel's state and how the controls show, as a choice of them shows it: a state each, made once
+  const panelIs = memoize1((panel: string) => derive(shell.layout, (l) => panelState(l) === panel));
+  const controlsAre = memoize1((mode: string) => derive(shell.modeOption, (m) => m === mode));
   const view = (name: string) => {
     const ids = host.resolve(name);
     if (ids.length === 1) return ids[0];
@@ -141,18 +151,16 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
   };
   const cmd = <P extends object>(c: StructCommand<P>) => c as unknown as StructCommand;
   // the shell's own commands where they are the viewer's (ui shell §3.9): its titles, icons, keys and rules, in the
-  // viewer's category, `view` runs; `around` wraps its run (the viewer's part of it)
+  // viewer's category, `view` runs
   const shared = new Map(shellCommands<StructCommandContext>(shell).map((c) => [c.id, c]));
-  type ShellRun = () => Promise<StructCommandReturn<unknown>>;
-  const fromShell = (id: string, around?: (run: ShellRun) => Promise<StructCommandReturn<unknown>>): StructCommand => {
+  const fromShell = (id: string): StructCommand => {
     const { view: _, dryRun: __, effect: ___, run, ...c } = shared.get(id)!;
     return {
       ...c,
       category: Category,
       effect: 'view',
       async run(args, ctx, signal, options) {
-        const once: ShellRun = async () => run(args as Readonly<Record<string, unknown>>, ctx, signal, options);
-        return around ? around(once) : once();
+        return run(args as Readonly<Record<string, unknown>>, ctx, signal, options);
       },
     };
   };
@@ -163,8 +171,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       category: Category,
       effect: 'view',
       safe: true,
-      async run(args) {
-        host.open(view(args.view), args.section, args.context);
+      async run(args, _ctx, _signal, options) {
+        host.open(view(args.view), args.section, args.context, actOf(options));
         return {};
       },
     }),
@@ -178,10 +186,10 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       alias: ['cells', 'state actions'],
       // the panel is the viewer's when the plugin has the state tree (viewer › State tree)
       when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree panel'),
-      async run(args) {
+      async run(args, _ctx, _signal, options) {
         const node =
           args.node !== undefined ? ((await host.resolveNode?.(args.node)) ?? args.node) : host.scenePicked?.();
-        host.open(view(StateTreePageId), undefined, { node });
+        host.open(view(StateTreePageId), undefined, { node }, actOf(options));
         return {};
       },
     }),
@@ -193,8 +201,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       safe: true,
       icon: 'circle-help',
       // its key is the plugin's default (`?`, plugin › Keys); a composition without Help refuses it (`view`)
-      async run() {
-        host.open(view('core.tab.help'));
+      async run(_args, _ctx, _signal, options) {
+        host.open(view('core.tab.help'), undefined, undefined, actOf(options));
         return {};
       },
     }),
@@ -210,9 +218,10 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       alias: ['export', 'screenshot', 'save image'],
       shortcut: { key: 'e', mod: true },
       // `output`: an `export-output` part picked in the Image section (an animation: "Export a video…")
-      async run(args) {
-        if (args.output) host.open('core.tab.export', args.section ?? 'image', { output: args.output });
-        else host.open('core.tab.export', args.section);
+      async run(args, _ctx, _signal, options) {
+        const act = actOf(options);
+        if (args.output) host.open('core.tab.export', args.section ?? 'image', { output: args.output }, act);
+        else host.open('core.tab.export', args.section, undefined, act);
         return {};
       },
     }),
@@ -222,8 +231,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       category: Category,
       effect: 'view',
       safe: true,
-      async run(args) {
-        shell.show(view(args.view), { section: args.section });
+      async run(args, _ctx, _signal, options) {
+        shell.show(view(args.view), { section: args.section, ...actOf(options) });
         return {};
       },
     }),
@@ -233,8 +242,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Close a view',
       category: Category,
       effect: 'view',
-      async run(args) {
-        host.close(view(args.pane));
+      async run(args, _ctx, _signal, options) {
+        host.close(view(args.pane), actOf(options));
         return {};
       },
     }),
@@ -243,8 +252,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Pop out over the canvas',
       category: Category,
       effect: 'view',
-      async run(args) {
-        host.popOut(pane(args.pane));
+      async run(args, _ctx, _signal, options) {
+        host.popOut(pane(args.pane), actOf(options));
         return {};
       },
     }),
@@ -253,8 +262,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: "Dock in the panel's place",
       category: Category,
       effect: 'view',
-      async run(args) {
-        host.dock(pane(args.pane));
+      async run(args, _ctx, _signal, options) {
+        host.dock(pane(args.pane), actOf(options));
         return {};
       },
     }),
@@ -265,6 +274,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'maximize-2',
       alias: ['expand', 'focus mode'],
+      on: () => shell.expanded,
       async run(args) {
         shell.toggleExpanded(args.on);
         return { message: shell.expanded.value ? t.expandedMessage : t.notExpandedMessage };
@@ -277,28 +287,25 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'fullscreen',
       when: () => shell.fullscreenAvailable.value,
+      whenChanged: shell.fullscreenAvailable,
+      on: () => shell.fullscreen,
       async run(args) {
         if (args.on === undefined || args.on !== shell.fullscreen.value) shell.requestFullscreen(args.on);
         return {};
       },
     }),
-    // the shell's default, undoable by the shell's layout undo; the panes' kept places forgotten with it, once the shell
-    // reset (not refused: locked, unchanged), and back with its undo
+    // the shell's default, undoable by the shell's layout undo (where each view was left forgotten and back with it)
     // the person's last layout step back (a reset, a move): the shell's, its key mod+alt+Z
     fromShell('view.undo-layout'),
-    fromShell('view.reset-layout', async (reset) => {
-      const before = shell.layout.value;
-      const r = await reset();
-      if (r.changed) host.forgetPlaces(before);
-      return r;
-    }),
+    fromShell('view.reset-layout'),
     cmd<{ on?: boolean }>({
       id: 'view.show-tabs',
       title: t.toggleRailTitle,
       category: Category,
       effect: 'view',
-      async run(args) {
-        shell.toggleRail(args.on);
+      on: () => shell.railShown,
+      async run(args, _ctx, _signal, options) {
+        shell.toggleRail(args.on, actOf(options));
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
       },
     }),
@@ -307,8 +314,14 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Set the layout',
       category: Category,
       effect: 'view',
+      on: (_c, given) =>
+        given?.panel
+          ? panelIs(given.panel as string)
+          : given?.controls
+            ? controlsAre(given.controls as string)
+            : undefined,
       alias: ['layout', 'controls', 'panel'],
-      async run(args) {
+      async run(args, _ctx, _signal, options) {
         // embedded is the host's choice (`layout.mode`, by option only: ui shell §2, Modes): a person's controls never
         // leave it, or the viewer would stay out of it for good
         if (args.controls !== undefined && shell.modeOption.value === 'embedded')
@@ -321,10 +334,11 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
           );
         if (args.controls !== undefined) shell.setModeOption(args.controls);
         if (args.panel !== undefined) {
-          shell.toggleRail(args.panel !== 'hidden');
+          const act = actOf(options);
+          shell.toggleRail(args.panel !== 'hidden', act);
           const g = railGroup(shell.layout.value);
-          if (args.panel === 'collapsed' && g) shell.fold(g.id);
-          else if (args.panel !== 'hidden' && g) shell.unfold(g.id);
+          if (args.panel === 'collapsed' && g) shell.fold(g.id, act);
+          else if (args.panel !== 'hidden' && g) shell.unfold(g.id, undefined, act);
         }
         return {};
       },
@@ -337,6 +351,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       icon: 'glasses',
       alias: ['vr', 'ar', 'virtual reality', 'augmented reality', 'headset'],
       when: () => (host.xr?.supported.value ? true : 'This browser offers no XR session here'),
+      ...(host.xr ? { whenChanged: host.xr.supported } : {}),
+      on: () => host.xr?.presenting ?? false,
       async run(args) {
         const xr = host.xr;
         if (!xr?.supported.value)
@@ -368,6 +384,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'swatch-book',
       alias: ['legends', 'legend', 'hide legends', 'show legends'],
+      on: () => host.legendsOn,
       async run(args) {
         const show = await host.legends(args.show);
         return { data: { show }, message: show ? 'Legends shown' : 'Legends hidden' };

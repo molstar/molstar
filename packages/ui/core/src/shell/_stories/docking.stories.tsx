@@ -14,6 +14,7 @@ import { story } from '../../_stories/support.js';
 import type { Rect } from '../layout.js';
 import { type Docking as DockingMode, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
+import { standardParts } from '../standard-parts.js';
 
 // Docking (shell §2.1): the same layout `beside` (the main area ends where the parts begin) and `over` (the main area
 // fills the shell's box, the parts over its margins). The free rectangle drawn as a dashed outline, its centre marked:
@@ -106,7 +107,12 @@ function Scene(props: { shell: ShellModel }) {
 
 /** One shell of the stand-in layout: Files at the left, Properties and Outline at the right, Notes below. */
 function DockingShell(props: { docking: DockingMode; folded?: boolean; split?: boolean }) {
-  const shell = new ShellModel({ docking: props.docking, moves: 'all', sizes: { left: 200, right: 240, bottom: 120 } });
+  const shell = new ShellModel({
+    parts: standardParts(),
+    docking: props.docking,
+    moves: 'all',
+    sizes: { left: 200, right: 240, bottom: 120 },
+  });
   shell.registerViews([
     sideView('files', 'Files', 'folder-open', { home: 'left' }),
     sideView('properties', 'Properties', 'sliders-horizontal'),
@@ -193,7 +199,7 @@ export const AllFolded: StoryObj = {
 export const Crowded: StoryObj = {
   render: () =>
     story(() => {
-      const shell = new ShellModel({ docking: 'beside', moves: 'all' });
+      const shell = new ShellModel({ parts: standardParts(), docking: 'beside', moves: 'all' });
       shell.registerViews([
         sideView('files', 'Files', 'folder-open', { home: 'left' }),
         sideView('collections', 'Collections of samples', 'list-tree', { home: 'left' }),

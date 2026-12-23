@@ -68,6 +68,7 @@ export type LabelRead = { readonly label: string } | { readonly error: 'syntax' 
  * 94, so the label `94`); a quoted label keeps its own (`"100.10"` is not `"100.1"`).
  */
 export function readLabel(value: unknown): LabelRead {
+  if (typeof value === 'bigint') return readLabel(Number(value));
   if (typeof value === 'number') {
     if (!Number.isInteger(value)) return { error: Number.isFinite(value) ? 'fraction' : 'syntax' };
     return Math.abs(value) > Int32Max ? { error: 'int32' } : { label: `${value}` };

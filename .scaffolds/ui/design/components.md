@@ -3,7 +3,7 @@
 ## Intent
 
 A row cut short shows its whole text; a legend acts on what it lists and says what it answers; a timeline's rows read
-whole; a grouped list folds its groups and opens a row in place; every form field has a name; a button carries the
+whole; every form field has a name; a button carries the
 attributes an app gives it; a choice strip works in a narrow column; a part hidden and shown again is not rebuilt.
 Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (styles › 10).
 
@@ -12,8 +12,6 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - macOS's and Figma's truncated labels: taken, the whole text on hover only while cut.
 - Figma's layer legend, Google Maps' layers: taken, an eye per entry, a click to select what an entry lists, a menu per
   entry; not taken, a legend that edits the colours (the app's theme does).
-- VS Code's explorer with groups, GitHub's grouped notifications: taken, groups that fold with their counts, a row that
-  opens in place.
 - WAI-ARIA's form practices: taken, every control named by its visible label.
 
 ## Decision
@@ -35,12 +33,6 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   clipped (its list in the popover layer); positions through `format(position)` (the app's, default the number with
   its unit); an **empty state** with no clock (`labels.noClock`, one line in the row's place); `ViewRow`'s `content`
   and `PlaybackBar` within their box (the 4 px overflow fixed, a test reading the boxes).
-- **C4. A grouped list** (`GroupedList`, `components/list/`): groups with a head (a label, a count, a fold chevron as
-  `Expandable`'s), folding as the tree folds (tree › 3), rows that open in place (`detail(row)`: a body under the row,
-  one open at a time by default, `openMany`; a body gets its row as a state and is kept while the row's key stays),
-  the selection grammar (menus-and-selection M2), virtualized on `listWindow` taking each row's offset (heads, rows
-  and bodies of their own heights; heads sticky while their group scrolls); keys as the tree's
-  (↑ ↓ Home End, → opens a head or a row, ← closes). A list `_spec` is written.
 - **C5. A tree row's focus within a frame**: profiled; the state writes the focus makes (the pane's focus and raise,
   the tooltip's keyboard show, the tree's `aria-activedescendant` and lit row) batched into one frame write
   (`dom` › 3's frame lane); the budget a row's focus to the frame drawn at most a plain button's plus 4 ms, measured in
@@ -86,7 +78,7 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   `role="grid"` with `aria-rowcount` the total; ↑ ↓ Home End PageUp PageDown move the row, ← → the cell. A header's
   press cycles the sort (ascending, descending, none); a drag on its edge sets a width (the keyboard: the header's
   menu Wider, Narrower, Fit). Why: a bounded window on a query's rows says when it shows the first of them (capped
-  results' "first 1,000 of 24,512"); not on `GroupedList`, which moves by rows, a grid by cells. Empty, the caller's
+  results' "first 1,000 of 24,512"); not on a virtual list, which moves by rows, a grid by cells. Empty, the caller's
   `empty` line is the grid's one row (a cell across the columns), ↓ from the header reaching it.
 - **C17. A zoomable drawing** (`ZoomView`, `components/zoom/`; its math `zoomModel`, DOM-free): holds an SVG drawing in a
   box and owns its view box: a drag on the ground pans; the wheel and a two-finger pinch zoom about the pointer within
@@ -151,6 +143,10 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   at that root's scale: the wrapper takes the root's scale (its box's width over its layout width), the menu's own
   sizes and offsets in the root's pixels. Why: an app shown scaled to fit a frame had its menus on their anchors but
   at the page's size, larger than the app around them.
+- **C29. A picture an app makes** (`picture/`, DOM-free; `Crop`, `components/crop/`): its sizes by name, a print size in
+  its unit at its dots an inch, what each format can hold, and a crop as fractions, apart from any view; the crop over any
+  picture as a part of its own, by mouse, touch and keys, one edit a drag. The smallest side, the name of the app's own
+  size and what it can encode are the app's. Why apart from the parts: a headless host plans a picture too.
 
 ## Defaults
 
@@ -158,7 +154,6 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - C2: no eye, no select, no menu: today's legend; with them, the eye at the entry's end (`rowState`), the selected
   entry bold in the accent, the ⋯ on hover.
 - C3: the empty line in the muted text, the row's height.
-- C4: groups open, heads 24 px in the label style with the count after a gap, rows 24 px, one row open.
 - C8: the label above at narrow widths, the select at the narrowest.
 - C12: `Meter` 4 px high, its track the sunken surface, its fill the accent.
 - C13: a 6 px accent dot at the button's top right.
@@ -173,7 +168,7 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 - C23: the meter's mark a 1 px tick through the track with a 1 px gap of the surface each side, over-range a notch; a legend's count muted, right-aligned,
   tabular.
 
-**Mock**: none: each is a story of its own component (`Components/Legend/Acting`, `Components/List/Grouped`,
+**Mock**: none: each is a story of its own component (`Components/Legend/Acting`,
 `Components/Segmented/Narrow`, …) on the component itself, the stories being the contract (§stories-are-tests).
 **Precedent**: as each item names.
 
@@ -182,7 +177,6 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | Item | Default | Why | Alternatives |
 |---|---|---|---|
 | `--msui-legend-min`, `--msui-legend-max` | 180, 240 px | a label and its mark at every width | any px |
-| `GroupedList.openMany` | off | one open row keeps the list scannable | on |
 | `TimelineRow.format` | number and unit | generic | the app's |
 | `TabStrip` activation | manual | a body may be heavy | automatic |
 | `TabStrip.overflow` | `menu` | the tabs keep their order | `select` |
@@ -194,9 +188,11 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 
 ## Rejected alternatives
 
+- **A list in groups with bodies of their own heights**: a tree's rows and `Expandable` sections over a virtual list hold
+  groups; a list that needs rows of its own heights lays them on `listWindow`'s `offsets`.
 - **A native `title` for cut text**: shows always, ignores the tooltip group, and is not the package's look.
-- **A legend that is a list component**: the legend stays a legend (a key to marks); the grouped list is for items.
-- **Tabs by `Segmented`**, **a table on `GroupedList`**, **a second timeline component for lanes**: as C15, C16, C18
+- **A legend that is a list component**: the legend stays a legend (a key to marks); a tree or a virtual list is for items.
+- **Tabs by `Segmented`**, **a table on `VirtualList`**, **a second timeline component for lanes**: as C15, C16, C18
   say; **`formatCount` in `@molstar/ui`**: packages below it cannot depend on the UI.
 - **Column reorder, grouping and editing in the table; tabs dragged between strips**: not asked.
 
@@ -207,9 +203,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   every spec C14 rewrites.
 - **Struct\*'s viewer**: its legends gain nothing until it passes the new props; its `Choice` select under a pane
   switcher may use C8's fallback; its rows take C1 at once.
-- **Edge cases**: a legend whose entries change under an open menu closes the menu; a grouped list filtered to nothing
-  shows its empty line once; a kept part whose `when` turns false mid-build finishes then hides.
-- **Performance**: C5's budget; the grouped list's scroll 0 B warm (`_test/grouped-list.quick.ts`); a table's scroll
+- **Edge cases**: a legend whose entries change under an open menu closes the menu; a kept part whose `when` turns false mid-build finishes then hides.
+- **Performance**: C5's budget; a table's scroll
   over 50,000 rows and a drawing's pan over 2,000 nodes 0 B warm.
 - **C15–C26**: `_spec`s for tabs, table and zoom; tree › Move and Paint; the legend's, playback's, history's and
   commands' specs gain their rows; core gains `formatCount` (its `util` spec). The shell and stage views grow only by
@@ -233,7 +228,6 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C1 cut text | styles › 10. Shared patterns |
 | C2 a legend that acts | legend › 1. Entries |
 | C3 timeline rows | playback › 3. Views |
-| C4 a grouped list | list › 1. The list |
 | C5 a tree row's focus | tree › 1. The tree |
 | C6 named fields | params › 2. A row's control |
 | C7 `Button` passes `data-*` | design-only: an attribute pass-through, said in the props' comment |
@@ -249,12 +243,14 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C17 a zoomable drawing | zoom › 1. The drawing |
 | C18 a timed row for several clocks | playback › 3. Views › Timeline rows' marks |
 | C19 rows moved in a tree | tree › 5. Move |
-| C20 a toggle column painted | tree › 6. Paint |
+| C20 a toggle column painted | paint › 1. A column painted |
 | C21 counts in words | design-only: `@molstar/core`'s `util` spec holds it, outside this package |
 | C22 a row that holds nothing | tree › 2. A row › An empty row |
 | C23 small parts | legend › 1. Entries › Counts |
 | C24 a history step for a change made | history › Record |
 | C25 a command's values as rows | commands › 5.6 Find › Values as rows |
-| C26 a form row that wraps | params › 2. A row's control › A row that wraps |
-| C28 a tree filtered | list › 1. The list › A tree filtered |
+| C26 a form row that wraps | field › 1. A row › A row that wraps |
+| C28 a tree filtered | tree › 1. The tree › A tree filtered |
+| C29 a picture's size, format and crop | picture › 1. Its size |
+| C29 the crop | crop › 1. The crop |
 | C27 menus under a scaled root | styles › 10. Shared patterns › Menus under a scaled root |

@@ -44,8 +44,6 @@ export const All: StoryObj = {
   render: () =>
     story(() => (
       <div>
-        <h3 style={heading}>The library's mark</h3>
-        <Gallery names={['molstar']} />
         <h3 style={heading}>Lucide ({Object.keys(LucideIcons).length})</h3>
         <Gallery names={Object.keys(LucideIcons) as IconName[]} />
       </div>
@@ -72,7 +70,6 @@ const SheetGroups: readonly (readonly [string, readonly IconName[]])[] = [
   ['A strip of primary choices', ['layers', 'box', 'cylinder', 'cone', 'shapes']],
   ['Tree kinds', ['folder-open', 'file', 'shapes', 'ruler']],
   ['Lucide neighbours', ['layers', 'eye', 'ruler', 'box', 'square', 'circle']],
-  ["The library's mark", ['molstar']],
 ];
 
 const sheetCell = 'display: grid; place-items: center; width: 40px; height: 24px;';

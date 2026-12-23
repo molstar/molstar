@@ -12,7 +12,9 @@ import { createRoot } from 'preact/compat/client';
 import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ViewScope } from '../../dom/scope.js';
+import { createElement as h } from '../../dom/render.js';
 import { reactView } from '../react-view.js';
+import { UiPart } from '../ui-part.js';
 import { useReactive } from '../use-reactive.js';
 import { useReactiveProp } from '../use-reactive-prop.js';
 
@@ -87,5 +89,44 @@ describe('the React bindings on Preact (react aliased to preact/compat)', () => 
     });
     expect(cold.textContent).toBe('4');
     act(() => dispose());
+  });
+
+  it('shows a part of the UI, follows its state, and takes it away', () => {
+    const label = new State('one');
+    const Part = (props: { label: State<string> }) => h('b', { children: props.label });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render((<UiPart part={Part} props={{ label }} className="a" />) as any));
+    expect(host.innerHTML).toContain('<b>one</b>');
+    act(() => root.render((<UiPart part={Part} props={{ label }} className="b" />) as any));
+    expect(host.firstElementChild!.className.split(' ').sort()).toEqual(['b', 'msui-root']);
+    act(() => root.unmount());
+    expect(host.innerHTML).toBe('');
+  });
+
+  it("keeps a part's children where the part puts them", () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    const Framed = (props: { title: State<string>; children?: any }) =>
+      h('section', { children: [h('h2', { children: props.title }), props.children] });
+    const title = new State('one');
+    const show = (n: number) =>
+      act(() =>
+        root.render(
+          <main>
+            <UiPart part={Framed} props={{ title }}>
+              {(<b>{n}</b>) as any}
+            </UiPart>
+          </main>,
+        ),
+      );
+    show(1);
+    act(() => title.set('two'));
+    show(2);
+    expect(host.querySelector('section')!.textContent).toBe('two2');
+    expect(host.querySelectorAll('b').length).toBe(1);
+    act(() => root.unmount());
+    expect(host.innerHTML).toBe('');
   });
 });

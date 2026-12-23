@@ -234,8 +234,8 @@ describe('the cell’s draft (F-TREE-1)', () => {
     const long = new StateTreePageModel(host);
     const menu = await long.menu('c19');
     expect(menu.map((i) => i.id)).toEqual(['action:a', 'add', 'retry', 'remove']);
-    expect(menu[0].disabled).toMatch(/failed/);
-    expect(menu[1].items!.every((i) => !!i.disabled)).toBe(true);
+    expect(menu[0].reason).toMatch(/failed/);
+    expect(menu[1].items!.every((i) => !!i.reason)).toBe(true);
     menu[2].run();
     expect(host.runs.at(-1)).toMatchObject({ id: 'state.update', args: { ref: 'c19', force: true } });
     long.dispose();
@@ -355,6 +355,26 @@ describe('what is added (F-TREE-1, v5’s actions)', () => {
     repr.run();
     model.cancelAdding();
     expect(model.adding.value).toBeUndefined();
+  });
+});
+
+describe('Cancel while what is added is applied', () => {
+  it('is refused with why: the cell is added, and the form closes by itself', async () => {
+    const component = byKind('component');
+    const items = await model.menu(component.ref);
+    const repr = items.find((i) => i.id === 'add')!.items!.find((i) => i.id.endsWith('structure-representation-3d'))!;
+    repr.run();
+    const adding = model.adding.value!;
+    await until(() => !!adding.form.value);
+    expect(adding.held.value).toBeUndefined();
+    const applied = model.applyAdding();
+    expect(adding.held.value).toMatch(/being applied/);
+    model.cancelAdding();
+    expect(model.adding.value).toBe(adding);
+    expect(await applied).toBe(true);
+    expect(adding.held.value).toBeUndefined();
+    expect(model.adding.value).toBeUndefined();
+    expect(plugin.models.stateTree.get(model.picked.value!)!.kind).toBe('representation');
   });
 });
 

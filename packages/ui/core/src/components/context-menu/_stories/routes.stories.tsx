@@ -6,15 +6,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { MenuItem } from '../context-menu.js';
 import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
-import { commandItems } from '../../../commands/items.js';
 import { CommandManager } from '../../../commands/manager.js';
-import type { CommandDefinition, KeyChord } from '../../../commands/types.js';
+import type { CommandDefinition } from '../../../commands/types.js';
+import type { KeyChord } from '../../../keys/keys.js';
 import { For, onCleanup } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
-import { RowMore } from '../../../shell/view-frame.js';
+import { ListSelection } from '../../selection/list-selection.js';
+import { RowMore } from '../../view/row-more.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { installMenuPress } from '../context-menu.js';
 import { installMenuRoutes, type MenuFound } from '../menu-routes.js';
@@ -22,7 +23,7 @@ import { ContextMenus, type MenuPath } from '../routes.js';
 
 // One context menu by the kind of the thing (context-menu §3), the built twin of `Design/Mocks/Selection`'s menus: a
 // row, a legend entry and a stand-in canvas open the same menu; nine rows and More…; widen and narrow along a path; the
-// selection's menu; a hold on touch. Every row is a command row (`commandItems`): its key is the keymap's, and the key
+// selection's menu; a hold on touch. Every row is a command's (an action that names it): its key is the keymap's, and the key
 // runs it here too (`handleKey`), on the thing focused or hovered.
 
 const meta: Meta = { title: 'Components/Context menu/By kind' };
@@ -130,6 +131,7 @@ function demo() {
   ]);
 
   const menus = new ContextMenus<Thing>({
+    source: manager,
     kindOf: (t) => t.kind,
     inSelection: (t) => selected.value.size > 0 && pathOf(t).some((s) => selected.value.has(s.id)),
     selectionKind: 'selection',
@@ -139,15 +141,16 @@ function demo() {
   const itemsFor = (t: Thing | undefined, ids: readonly string[]) => {
     const was = target.value;
     target.set(t);
-    const items = commandItems(manager, ids);
-    target.set(was);
-    return items.map((i) => ({
-      ...i,
-      run: () => {
+    const items = ids.map((command): MenuItem => {
+      const now = manager.resolve({ command })!;
+      const run = () => {
         target.set(t);
-        i.run();
-      },
-    }));
+        now.run!();
+      };
+      return { ...now, id: command, run };
+    });
+    target.set(was);
+    return items;
   };
   const rows = (ids: readonly string[]) => (t: Thing) => itemsFor(t, ids);
   const steps = (t: Thing): MenuPath<Thing> => ({
@@ -166,7 +169,7 @@ function demo() {
     steps,
   });
   // another part's row into the same kind, after a named row: the ninth row
-  menus.contribute('file', { rows: () => commandItems(manager, ['share']), after: 'rename' });
+  menus.contribute('file', { rows: () => [{ id: 'share', command: 'share' }], after: 'rename' });
   menus.route('folder', {
     rows: rows(['new-file', 'rename', 'duplicate', 'copy-path', 'properties', 'delete']),
     title,

@@ -93,7 +93,7 @@ Line numbers are `master` at `81016e152`.
 | N39 | **The stage's bottom row keeps a share for its status and the width of its corner.** | `stage/stage.module.css:218`: three columns, `reserve` for the middle alone | partly | `slice-9` |
 | N40 | **A card at the stage's top left, under the toolbar line.** | `stage/stage.tsx`: `topRight` and the corners' stacks; no top left slot | missing | the stage's work |
 | N41 | **The toolbar hidden after a time without input**, back on any. | `stage/stage.tsx:110` (`toolbarShown`): the app's to set, no idle rule | partly | the stage's work |
-| N42 | **The toolbar line: a menu inside a tool group, a subject with nothing selected.** | `stage/toolbar-line-types.ts`: tools, options and subject; a priority an item stands | partly | the stage's work |
+| N42 | **The toolbar line: a menu inside a tool group, a subject with nothing selected.** | `components/item-line/line-types.ts`, `stage/line-items.tsx`: any item, tools and subject among them; a priority an item stands | partly | the stage's work |
 | N43 | **Several stages in the main area as a grid**, a label each. | `shell/_spec/README.md`, section 2.1: the region splits and grids panes; whether that is enough is read first | partly | the stage's work |
 | N44 | **A tool that claims drags and clicks, with modes, as a shared contract.** | `packages/struct/plugin/src/features/tools/tool.ts`: one app's, by clicks | missing | the stage's work |
 | N45 | **`reorder` along a horizontal axis.** | `components/reorder/drag-to-reorder.ts`: rows, one under another | missing | the stage's work |
@@ -112,7 +112,7 @@ Line numbers are `master` at `e6918d9ee` (N59, N60: `e420b11ea`).
 | N51 | **A greyed menu row's reason beside the menu**, whole. | `components/context-menu/menu-level.tsx:447`: `data-tip` below | missing | `slice-10` |
 | N52 | **`Row` with an end slot** after its value. | `components/params/extra-controls.tsx:53` | missing | `slice-10` |
 | N53 | **A status message's actions yield** before its words. | `status/status-line.module.css:151`: `flex: none` | missing | `slice-10` |
-| N54 | **A timeline row's controls laid from their start** on a host's columns. | `components/playback/playback.module.css:596`: `1fr auto 1fr` | missing | `slice-10` |
+| N54 | **A timeline row's controls laid from their start** on a host's columns. | `components/playback/playback.module.css:506`: `1fr auto 1fr` | missing | `slice-10` |
 | N55 | **An over view of a size**, the content outside it neither dimmed nor covered. | `shell/region-view.tsx:155`; `shell.module.css` `.overView` | missing | `slice-10` |
 | N56 | **A `show` picks the compact sheet's view** whatever the layout. | `shell/compact-view.tsx:56`: picks on the open docked views' change | missing | `slice-10` |
 | N57 | **A rested group's view leaves the compact sheet.** | `shell/compact-view.tsx:63`: `shown` reads no fold | missing | `slice-10` |

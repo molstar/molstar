@@ -11,20 +11,55 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   a light base, white on a dark one), the step sizes and the text mixes.
 - Everything else is derived where a theme applies (`color-mix` in oklab): surfaces (`sunken`, the surface, `raised`),
   controls (`control` is raised; `hover` and `active` a step each above; `lit` its own step, `--msui-step-lit`, short of
-  `hover`), text (`text`, `muted`, `subtle`: mixed toward the base as far as they keep 4.5:1 on a surface), lines, the
-  muted accent, focus. Why: a subtree with its own theme gets consistent shades, and a host restyles by setting a few
-  tokens.
+  `hover`), text (`text`, `muted`, `subtle`: below), lines, the muted accent, focus. Why: a subtree with its own theme
+  gets consistent shades, and a host restyles by setting a few tokens.
+- **A host's tokens go on the element that carries the theme** (`data-msui-theme`; `mountUi` puts it on the one it is
+  given, §9.1), in a rule outside the layers: its `--msui-bg`, `--msui-fg` and `--msui-accent` then restyle all of it.
+  On an element around it the theme's own base colors win over them; on one inside it the ground and the accent change
+  and the surfaces stay. Why: a shade is computed where the theme is set, and inherited as a color.
+- **`auto` is the system's light or dark**, inside an element of another theme too.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
 - **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
   set to that color): the base under the text at the theme's `--msui-well-mix` (light 8 %, dark and blue 14 %, contrast
   20 %), in sRGB so it reads on any color. Why a token and the larger dark mix: the wells hardly stood apart on a dark
   canvas at light's mix (the author, 2026-12-01: "the contrast on the wells in the dark mode is really bad").
+- **Secondary text holds 4.5:1** (WCAG AA) in every theme, computed from the tokens by a test
+  (`styles/_test/contrast.test.ts`): `muted` on every fill, `subtle` on every fill but the active one, where it is
+  `muted` (a rule that paints the active fill under subtle words sets `--msui-text-subtle: var(--msui-text-muted)`).
+  Their mixes (`--msui-mix-*`) are the largest that hold, about. `prefers-contrast: more` takes 0.6 of each. Why a token
+  of the theme: a mid-tone base (blue) leaves less room than a dark or a light one. Not held to it: what cannot act now
+  (greyed on purpose) and a chevron (no text).
 - The accent is for actions and the picked item only; separation is by surface first, hairlines second.
-- The Mol\* logo's colors are tokens (`--msui-logo-1` … `-4`, lighter on a dark scheme by `light-dark()`): the
-  wordmark's gradient and its glass read them, and a host may set them.
 - Contrast: the `contrast` theme and `prefers-contrast: more` keep muted text and lines at their contrast, and give a
   surface an edge (`--msui-surface-edge`): its step from a black base does not show.
+
+### 1.1 Themes in code, and colors for a drawing
+
+- **The list** (`theme.ts`): `ThemeNames`, their `ThemeLabels`, `nextTheme`, light or dark by name (`themeKind`), the
+  theme set around an element (`themeOf`) and whether it shows light or dark (`themeKindOf`: the computed
+  `color-scheme`, so what is drawn; the name's where no CSS says one). A person's choice is kept by `themeStore(key)`
+  (`read`, `write`, `forget`, `follow`): the app gives the key, and which theme shows without a choice. Why nothing in
+  it throws: a private browser refuses storage, and a theme is never worth a broken page.
+- **Following it** (`watchTheme(el, fn)`; in a scope `onThemeChange`; `watchTokens(el, names, fn)` for a drawing, told
+  with its tokens read): one definition of when the colors around an element may have changed: a theme set on it or
+  around it, out through shadow roots; a host's own change there: a class; one of the theme's colors, a token the caller
+  names or `color-scheme`, in a `style`; any other attribute that changes the computed `color-scheme`; the system's
+  light or dark, contrast or forced colors; the UI's styles adopted after it; the element put in the page after the
+  watch began (a host mounts into an element it adds later, and out of the page no color computes). What the host must
+  say itself, by `themeChanged()`: a style sheet added, edited or swapped, and an attribute of its own that sets colors
+  and no color scheme (nothing cheap tells it from any other attribute). Why by the property's name: a shell writes its
+  layout in `style`s each frame of a drag, and none of it is color.
+- **One watcher a document**, shared by every watch in it and gone with the last; those told of one change that read
+  tokens have them read together: every text, every probe put in, every color, then the calls. Why: a page of twenty
+  canvases would be twenty document observers and, at a switch, a style pass or two for each.
+- **Colors for a drawing** (`drawing.ts`): what CSS does not paint (a canvas, an exported picture) reads tokens as
+  numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font),
+  `readTokenValues` for both. A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`,
+  `light-dark()`, `oklch()`, a system color) the browser computes on probe elements inside `el`, written all, then read
+  all, not adjusted under forced colors (each would be the system's text). It is read when the theme changes and kept,
+  never per frame. Why probes and not a 1 px canvas: a canvas knows no `light-dark()` and loses the channels of a faint
+  color.
 
 ## 2. Type
 
@@ -45,23 +80,15 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   joined, and a titled panel beside a tabbed one read as two kinds (the authors: "the size is bigger?"). Why wells at
   12: a panel of folded wells at a title's old 14 read as a stack of titles (the author: "the font sizing is off, should
   use smaller font").
-- **Labels in sentence case**: a param's label without its own is its name's words, the first capitalized, initialisms
-  in capitals, names spelled their own way (`nameToLabel`, `forms/labels.ts`: "Pixel scale", "XR", "Target FPS",
-  "Hi-Z"). Why: title case reads as a heading on every row, and a name's raw form ("Xr") is no word.
-- **The rule's words are the web's and drawing's** (`ui`, `id`, `url`, `fps`, `gpu`, `rgb`, `png`, `svg`, `2d`, `3d`,
-  WebGL, WebGPU, XR, and graphics' `ssao`, `wboit`, `dpoit`, `lod`, Hi-Z: the library under every app draws with them);
-  a domain's come from its app, `addLabelWords({ initialisms, spelled })`, once at its composition (a word added twice
-  kept once; the call returns what removes the words it added, for a test that adds its own). Why: `nameToLabel` runs in
-  the forms, the params rows and the command sentences; a word passed to each would be missed once, and a domain's
-  capitals in the package would be another app's to carry.
-- Tabular figures wherever numbers stack (`.msui-num`).
+- **Labels in sentence case**: a param's label without its own is its name's words (`nameToLabel`, text §2). Why: title
+  case reads as a heading on every row, and a name's raw form ("Xr") is no word.
 - **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
   `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
   starts from what is held. Why: "-19.0573" was cut mid-digit in Move's Position (the author's review, 2026-11-30).
-- **Overflow**: text that is cut off fades at its end (`msui-fade-overflow`, no ellipsis), but only variable content (a
-  name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are never cut:
-  they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name is still
-  recognizable and has its full text in a tooltip.
+- **Overflow**: text that does not fit is cut one way (§10, Cut text: after a whole word, then "…"), but only variable
+  content (a name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are
+  never cut: they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name
+  is still recognizable and has its full text in a tooltip.
 
 ## 3. Spacing
 
@@ -75,7 +102,9 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   controls keep a gap and their text sits where a row's text does; a header is 32px; an icon 16px. Why: a list beside a
   form lines up row by row.
 - **A press target is a line of text at least** (16px both ways: a fold's label, a switch, a legend's title, a dot); a
-  control's box is 20px. Why: a smaller target is missed, more so by a finger.
+  control's box is 20px; what the shell draws to press (a header's ✕, fold and menu, a band's, a tab) is 24px at least,
+  its icon a control's (12px). For a finger each is 44px (`--msui-touch-target`). Why: a smaller target is missed, more
+  so by a finger.
 
 ### 4.1 Icon sizing
 
@@ -97,21 +126,33 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   sit in the same rows and strips as Lucide icons at the same size; one drawn larger, heavier or busier reads as more
   important, and detail under a pixel blurs at 12px (the contact sheet: `Components/Icon`, Contact sheet; an app's own
   in its stories).
-- **An icon is a name or a glyph** (`IconRef`): a name of Lucide, the library's mark (`molstar`: Mol\*'s brand, the
-  rail's default) or a name an app registered, or inner SVG markup on the 24-unit grid, a string starting with `<`
-  (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above. Why: an extension's toolbar button must
-  read as its own, and the set cannot name what only an extension has; a glyph is parsed as SVG and cut to an allowlist
-  (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke attributes), so a script, image, use,
-  handler or href throws instead of rendering. A glyph may fill its shapes in colors of its own (an app's symbols:
-  `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon` fields take either.
+- **An icon is a name or a glyph** (`IconRef`): a name of Lucide or a name an app registered, or inner SVG markup on the
+  24-unit grid, a string starting with `<` (`IconGlyph`), parsed once and cloned like a name; drawn to the rule above.
+  Why: an extension's toolbar button must read as its own, and the set cannot name what only an extension has; a glyph
+  is parsed as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
+  attributes), so a script, image, use, handler or href throws instead of rendering. A glyph may fill its shapes in
+  colors of its own (an app's symbols: `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon`
+  fields take either.
+- **One icon needs no set.** `Glyph` (`components/icon/glyph.ts`) draws an icon from its markup, in JSX or as a call
+  that gives the element; each of Lucide's is a module of its own (`@molstar/ui/components/icon/lucide/<name>`,
+  exporting `lucide<Name>`). Why: a page with one eye loaded the whole set.
+- **A small part brings no set.** `Icon` (`icon.ts`) draws any name on the first frame, and so brings the set (`set.ts`)
+  to what draws with it: the shell, a toolbar, a menu opened on its own. A part a small page takes alone (a button, a
+  tree with its rows' menus, a table, a select, a floating card, the status line, the command menu) draws its own marks
+  from their modules and the caller's icon by `IconOnDemand`: at once where the set is there or the name registered,
+  else its box, the shapes as the set loads (a load that fails is warned once; the next icon asks again, and every box
+  is filled when the set comes). A page with a few names registers those (`registerIcons({ 'undo-2': lucideUndo2 })`)
+  and never loads the set. Why: a part whose `icon` may be any name (a button) brought 23 kB of names to a page with
+  two.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
-  interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken
-  (the set's, the mark's, another registration's) is warned and the first kept; the same glyph again is a no-op; the
-  call returns what removes the names it added (a test that registers its own restores: files share their worker's
-  registry). A name not registered draws Lucide's `circle-help`, warned once. Why: the package names no app's concept;
-  commands, menus and toolbars carry icon names as data, readable and serializable, so a registry and not markup at
-  every site.
+  interface the app augments with its names, so a registered name type-checks and a misspelt one does not. An app's
+  glyph under a name of the set is drawn for it, always, whether the set is there or comes later (the marks a part draws
+  from their modules stay the library's); a name another registration has is warned and the first kept; the same glyph
+  again is a no-op; the call returns what removes the names it added (a test that registers its own restores: files
+  share their worker's registry). A name not registered draws Lucide's `circle-help`, warned once. Why: the package
+  names no app's concept; commands, menus and toolbars carry icon names as data, readable and serializable, so a
+  registry and not markup at every site.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.
@@ -131,14 +172,15 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
     one of a choice takes the accent text, not bold. A menu below or above its button is shifted by its padding, so its
     icon slot lies under the button's icon. Why: the bar's icons and the menu's share a column.
   - A button with a menu shows a corner mark; with an action too, a press runs it, and a press held (`MenuHoldMs`) or a
-    press on the mark opens the menu (as hover does with a mouse, a tap on touch). A **badge** (`badge`) is a 12px icon
-    on the button's corner, in its color, naming a setting the button works at (the picking level on a select button);
-    it takes the mark's place (the mark back while a badge that is a state has none); a tap on it opens the menu as the
-    mark does, but a mouse click on it runs the button (the menu opens on hover). Why: a mode and its level read as one
-    button, and the level is seen without opening the menu; a click on the badge that opened the menu instead was a
-    click on the mode lost (the author: "clicking the selection mode icon in the toolbar doesn't always accept the
-    click"). It is 2px in from a square button's corner and over the same 6px of the icon at every height (32, the
-    toolbar line's 28: the icon moves up and left there). Why: nearer, the two stroke icons read as one tangled shape.
+    press on the mark opens the menu (as hover does with a mouse that moved there, input §1, a tap on touch). A
+    **badge** (`badge`) is a 12px icon on the button's corner, in its color, naming a setting the button works at (the
+    picking level on a select button); it takes the mark's place (the mark back while a badge that is a state has none);
+    a tap on it opens the menu as the mark does, but a mouse click on it runs the button (the menu opens on hover). Why:
+    a mode and its level read as one button, and the level is seen without opening the menu; a click on the badge that
+    opened the menu instead was a click on the mode lost (the author: "clicking the selection mode icon in the toolbar
+    doesn't always accept the click"). It is 2px in from a square button's corner and over the same 6px of the icon at
+    every height (32, the toolbar line's 28: the icon moves up and left there). Why: nearer, the two stroke icons read
+    as one tangled shape.
 
 ## 5. Alignment
 
@@ -159,8 +201,8 @@ Things that belong together visually share a column; each column is a token, so 
 - **One label column** for every form (`.msui-form`): `--msui-label` (112px), or wider when a form's longest label needs
   it, up to about half the form's width; in a narrow form, at most 40% of it (the form is a size container), so the
   values keep room at a docked group's least width; one width for the whole form, so values line up across its sections.
-  Labels never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip.
-  Why: a wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
+  Labels never wrap: a label past the cap stays on one line and is cut (§10), with its full text in its tooltip. Why: a
+  wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
   parameter, recognizable from its start.
 - **Nested form levels keep one value column.** A group, a choice's settings, an advanced fold or a list item inside a
   form is a level deeper: its labels indent by a form level (`--msui-form-indent`, 12px: form labels have no icon to
@@ -168,17 +210,17 @@ Things that belong together visually share a column; each column is a token, so 
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
 - **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
-  start keeps its text (cut with an ellipsis only where the header is narrower than the title); the description takes
-  the room left, aligned to the end against the chevron (a gap before it, never under it), muted, cut first with an
-  ellipsis and whole in its tooltip. Why: the descriptions of a list of wells line up on one edge instead of trailing
-  each title at its own length (the author: "maybe the panel descriptions should be right-aligned?").
+  start, the description in the room left, aligned to the end against the chevron (a gap before it, never under it),
+  muted: a name and what trails it (§10, `CutLine`), so the title is cut only once the description is gone. Why: the
+  descriptions of a list of wells line up on one edge instead of trailing each title at its own length (the author:
+  "maybe the panel descriptions should be right-aligned?").
 - **One section row**: a well's header (`Expandable` `well` or `flat`) ends in its chevron at the row's end whatever its
   title does; `SectionList` draws a slot's sections with `fixedTitle`, as a host's own wells (Home's load actions), so a
   built-in section and an extension's are one row. Why: Home's wells had the chevron after the label, the extensions'
   sections at the edge (the author: "the top level ones should get the arrow all the way to the right").
-- **A field's help sits on the inset** (`components/params/help`): its quiet box from the label column of the row's
-  level to the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to
-  the card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'
+- **A field's help sits on the inset** (`forms/params/help`): its quiet box from the label column of the row's level to
+  the form's end, as a control's box or a strip's well, its text a control's inset in; never past the inset to the
+  card's edge. Why: a box reaching past the column read as full-bleed under a padded header (the author: "the 'data'
   help is missing padding (again!)").
 - **Values start where controls write** (`--msui-control-inset`): a plain value (`.msui-value`) starts where a control's
   text does, so read-only and editable rows line up.
@@ -247,6 +289,10 @@ Things that belong together visually share a column; each column is a token, so 
   names fit: Export's Image | Animation; alone where they would wrap, its name in the heading and the tooltip: Color's
   Kind, a layer's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
   control (a query's language: a `Select`).
+- **A strip on a raised bar has no well** (`SegmentedStrip`'s `bare`: a tool's chip; a toolbar's block): the bar is the
+  surface, its segments are the bar's buttons (`--msui-segmented-bare-height`, `--msui-radius-md`), the chosen one drawn
+  as a tool that is on (`--msui-control-active`, `--msui-selected-edge`). A well is for a panel or a form. Why: a raised
+  segment in a well in a raised bar is a box in a box in a box, its pads adding up.
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);
@@ -284,10 +330,9 @@ Things that belong together visually share a column; each column is a token, so 
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Outline**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
-  line at any width: the name keeps its width, the value fades where it is cut (§2), whole in its tooltip. Why: the
-  caption says in words which one is picked, also when the strip cannot show it; a label beside the strip only repeated
-  what its icons show; a value that wrapped pushed the strip down as the pick changed (the author: "No wrapping at 180:
-  keep the strip in place").
+  line at any width: the name keeps its width, the value is cut (§10). Why: the caption says in words which one is
+  picked, also when the strip cannot show it; a label beside the strip only repeated what its icons show; a value that
+  wrapped pushed the strip down as the pick changed (the author: "No wrapping at 180: keep the strip in place").
 - **On the grid** (§3, §2): sizes, gaps and line heights.
 - The Alignment stories draw the columns over a panel built with the primitives, and over the same content laid out ad
   hoc.
@@ -300,9 +345,11 @@ Things that belong together visually share a column; each column is a token, so 
 
 ## 6. Shape
 
-- Radii by role: `sm` (2px) inline marks, `lg` (8px) surfaces, `md` controls and rows inside a surface. Elevation
-  (`--msui-shadow-float`, `--msui-shadow-overlay`) only for what floats; `--msui-edge` for a surface on its own color.
-  Layers: `--msui-z-*`.
+- Radii by role: `sm` (2px) inline marks, `lg` (8px) surfaces, `md` controls and rows inside a surface. Elevation only
+  for what floats, its edge and its shadow one token: `--msui-float` (a toolbar, a card, a tip), `--msui-overlay` (what
+  opens over them: a menu, a popover). The edge is inside the box: a parent that clips never cuts it. A panel whose
+  content fills it to the edge takes `--msui-edge`, outside, with the shadow alone (`--msui-shadow-float`,
+  `--msui-shadow-overlay`). Layers: `--msui-z-*`.
 - **Squircles** where the browser draws them (`@supports (corner-shape: squircle)`): `--msui-corner-shape` is `squircle`
   there, `round` elsewhere, and the reset sets it on every element of a root, so one token switches a subtree. A
   superellipse reads tighter than a circle at the same radius, so with squircles the radii grow by half (`sm` 3px, `lg`
@@ -378,9 +425,9 @@ What enters and leaves the UI, one vocabulary (tokens `--msui-enter`, `--msui-ex
 
 ## 8. Shell
 
-The shell's sizes and how a view's content is composed (`shell/shell.module.css`, `shell/view.module.css`,
-`shell/view-frame.tsx`); the shell's behaviour is its own spec (`shell/_spec/README.md`). Why: views from different apps
-and extensions, docked or in a window, line up as one UI only if none sets its own padding, gaps or type.
+The shell's sizes and how a view's content is composed (`shell/shell.module.css`, `shell/view-frame.tsx`,
+`components/view/`); the shell's behaviour is its own spec (`shell/_spec/README.md`). Why: views from different apps and
+extensions, docked or in a window, line up as one UI only if none sets its own padding, gaps or type.
 
 ### 8.1 Sizes
 
@@ -439,9 +486,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   row would otherwise sit on.
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
-- The title is sm (12/16), strong (as a tab), one line, fading when cut (§2); the header's parts are a unit apart. A
-  view's `kind` (what the title names: "Colour" under "Appearance") follows it, sm, regular, muted, whole; a header
-  under 240 px drops it before the title fades (the title is what the view is for).
+- The title is sm (12/16), strong (as a tab), one line, cut where it is long (§10); the header's parts are a unit apart.
+  A view's `kind` (what the title names: "Colour" under "Appearance") follows it, sm, regular, muted, whole or not at
+  all: it trails the title (§10; the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
   picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
@@ -467,28 +514,37 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   author's complaint.
 - **No heading over one row**: a section or a form that shows one row (`shownRows`) draws no heading over it; the row's
   own label names it (it stands alone, or joins its neighbour's section). Why: "Occlusion" over the one row "Occlusion"
-  says it twice and costs a line. `SettingsView` and the forms apply it.
+  says it twice and costs a line. The forms apply it, and a view of several forms to each.
 - **Parts stacked in a view** that each want the view's height (History's steps over its Log, a tree over its inspector:
-  layers, the state tree, a list of notes) are a `ViewSplit` (`shell/view-split.ts`, a module of its own, off an app's
-  start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the lower part's
-  share, half by default: each part's share its grow factor over a zero basis, each scrolling inside its part, a size
-  container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven rows), so what a
-  part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel keeps the ratio;
-  the divider the footer's hairline across the view's width with a hit area, the part under it a step below it, a
-  focusable `separator` (its value, least and most in percent, said from the start) moved by drag, ArrowUp/ArrowDown (16
-  px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as it resizes; a panel
-  shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a gesture (`onResize`)
-  for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture lost) is kept as one,
-  and a resize before the app's keep comes back shows the share let go (the author: "trying to resize the inspect panel
-  often snaps back"). Each part's clip box takes the panel's end padding (`--msui-scroll-edge`), so a list's bar at the
-  panel's edge is not cut off (the author: "scene tree is missing slider"); a list that fills a panel (`ScrollArea`'s
-  `edge`) keeps its bar shown while it overflows. Why: the author, "maybe add border between the scene tree and
-  inspect?", "the log we should show together with history"; neither list fits its content; a tree that hugged its rows
-  moved the inspector under it as rows folded (the author: "i would like to ratio between the tree and inspect to stay
-  the same so it the ui doesn't move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to
-  scroll when the parts under it leave less), the room left under the last part; `ViewPart fill`
-  (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list of a few rows filling its
-  part left an empty band over its editor (a list of notes).
+  layers, the state tree, a list of notes) are a `ViewSplit` (`components/view/view-split.ts`, a module of its own, off
+  an app's start); any other resizable split is the shell's (its layout's splitters). **One ratio of the room** (the
+  lower part's share, half by default: each part's share its grow factor over a zero basis, each scrolling inside its
+  part, a size container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven
+  rows), so what a part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel
+  keeps the ratio; the divider the footer's hairline across the view's width with a hit area, the part under it a step
+  below it, a focusable `separator` (its value, least and most in percent, said from the start) moved by drag,
+  ArrowUp/ArrowDown (16 px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as
+  it resizes; a panel shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a
+  gesture (`onResize`) for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture
+  lost) is kept as one, and a resize before the app's keep comes back shows the share let go (the author: "trying to
+  resize the inspect panel often snaps back"). Each part's clip box takes the panel's end padding
+  (`--msui-scroll-edge`), so a list's bar at the panel's edge is not cut off (the author: "scene tree is missing
+  slider"); a list that fills a panel (`ScrollArea`'s `edge`) keeps its bar shown while it overflows. Why: the author,
+  "maybe add border between the scene tree and inspect?", "the log we should show together with history"; neither list
+  fits its content; a tree that hugged its rows moved the inspector under it as rows folded (the author: "i would like
+  to ratio between the tree and inspect to stay the same so it the ui doesn't move"). **A part is as tall as its
+  content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the
+  last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list
+  of a few rows filling its part left an empty band over its editor (a list of notes).
+- **The bar** of everything that scrolls is `ScrollArea`'s (a view, a menu, a popover, a select's options, a card, a
+  legend, the stage's column, a band, code and tables in text; not a strip of tabs, which shows none): an overlay at the
+  inline end, shown while it is pointed at, scrolled or holds the focus. **It never lies over text**: a surface whose
+  text is inset by 12px holds it in the inset; content with less at its end gives it 8px of its own while it overflows
+  (`gutter`; across, at its foot). The 8px narrow the content and never widen it, so what overflowed still does. At its
+  end the wheel stops where it floats, and goes on to the page where it lies in one or in a band (`chain`). An area that
+  is all its surface holds takes the surface's round corners. Why: a menu opens with its corner at the pointer, and the
+  row pressed stays marked only while the pointer is past that corner. Why one: the browser's bar takes its own width on
+  one system and covers the last letters on another.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
@@ -498,38 +554,40 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   danger color with a 12 icon and what to do (`ViewError`, `role="alert"`), not a toast.
 - **Width**: a view works at a new docked group's width (280, `DefaultGroupSize`) and stays usable down to the least a
   place gives it (a docked group 180, `MinGroupSize`; a window 240 × 160, `MinWindow`); labels are never cut (§2), names
-  fade.
+  are (§10).
 
 ### 8.5 Primitives
 
-`shell/view-frame.tsx`, so a view (an extension's too) composes these and sets no padding, gap or type of its own:
+A view (an extension's too) composes these and sets no padding, gap or type of its own:
 
-- `ViewFrame` (header and body; `viewBody`), `ViewStack` (a run of blocks, `gap` `blocks` or `sections`), `ViewToolbar`,
-  `ViewEmpty`, `ViewError`, `ViewFooter`, `ViewHeading`, `ViewRow`, and `SectionList` (`shell/section-list.tsx`: a
-  slot's sections as `Expandable`s).
+- `components/view/`, each file taken alone and none knowing a shell: `ViewStack` (a run of blocks, `gap` `blocks` or
+  `sections`), `ViewToolbar`, `ViewEmpty`, `ViewError`, `ViewPart`, `ViewFooter`, `ViewHeading` (`blocks.tsx`),
+  `PinnedHeader`, `ViewSplit`, `ViewRow` and `RowOptions` (`row.tsx`), `SwitchRow`, `RowMore`. Around them the shell's
+  `ViewFrame` (header and body; `viewBody`) and `SectionList` (`shell/section-list.tsx`: a slot's sections as
+  `Expandable`s). Why apart: a list or a log outside a shell needs a row and an empty line, not a shell.
 - **A row** (`ViewRow`): the `.msui-row` columns (a slot kept when empty, the text, what trails), `level` indenting a
-  slot per level; its text one line, the label then a muted description, each fading where it is cut off, the label
-  keeping its width first. It carries the side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut
-  off, a card beside the view shows the whole text, the parts joined by " · ", at the row's height and the parts' sizes
-  and weights (§10, cut text). Why: a name is data a person needs whole; a card beside the panel shows it without
-  covering the next rows. A row of the host's own (`content`: a playback bar in a tree) fills the text column in place
-  of the label and description and shrinks with it, never in the trailing column (which keeps its width and would run
-  past the row's edge). A list of facts (label and value, no icons) is `plain`: no slot, its text on the column; a list
-  of things keeps the slot even when empty.
+  slot per level; its text one line, the label then a muted description that trails it (§10, `CutLine`). It carries the
+  side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut off, a card beside the view shows the
+  whole text, the parts joined by " · ", at the row's height and the parts' sizes and weights (§10, cut text). Why: a
+  name is data a person needs whole; a card beside the panel shows it without covering the next rows. A row of the
+  host's own (`content`: a playback bar in a tree) fills the text column in place of the label and description and
+  shrinks with it, never in the trailing column (which keeps its width and would run past the row's edge). A list of
+  facts (label and value, no icons) is `plain`: no slot, its text on the column; a list of things keeps the slot even
+  when empty.
 - **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
   as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
   form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
   so a list of switches reads as cut labels and switches mid-row. Its trailing actions are square icon buttons
-  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description fades before
+  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description is cut before
   them (the row's rule, whole in the side card), never cut mid-word under a label that showed on hover (Settings'
   Options drew "sliders-horizontal" over its description).
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
-  and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
-  compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
-  for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
-  read, and a list of pictures (saved views) needs them read; compact stays the default, one line a thing. Which view a
-  list shows is a per-viewer preference.
+  and kept when empty, the label over the description, each one line; what trails centred, on hover as in a compact row.
+  A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands for centred,
+  a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be read, and a
+  list of pictures (saved views) needs them read; compact stays the default, one line a thing. Which view a list shows
+  is a per-viewer preference.
 - **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, notes, layers, an
   inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: layers, the state
   tree) show them on hover (or the keyboard's focus in the row, their menu open, or the row picked; always without hover
@@ -571,9 +629,9 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   folds read as a card's header (the author).
 - **A row that is an item** (a listbox's option, a check, a focusable row) hovers and is picked as a tree row is: the
   control hover step, the selected fill (`aria-selected`), nothing else (no accent edge, no box); its focus ring inside
-  it (`outline-offset: -2px`), whole in every list (`components/list/_test/list-rings.browser.ts`: outside, a scrolling
-  list's edges cut it to its top and bottom lines); a row of facts does neither. Why: a list and a tree side by side
-  read as one kind of list; each view drew its own picked row.
+  it (`outline-offset: -2px`), whole in every list (in Chromium, by hand: `tree-focus`, `virtual-list`, `option-list`
+  and `step-list.browser.ts`: outside, a scrolling list's edges cut it to its top and bottom lines); a row of facts does
+  neither. Why: a list and a tree side by side read as one kind of list; each view drew its own picked row.
 - **Many picked rows** (a selection, tree §1): every member takes the selected fill and nothing else; members next to
   each other are one block (no gap, no inner line: the corners square where they meet); a row lit from elsewhere (a
   hover on the canvas, a member of a selected parent) the lit step (`--msui-control-lit`: at least a step above the
@@ -604,13 +662,42 @@ and extensions, docked or in a window, line up as one UI only if none sets its o
   adopts the registered styles into its document or shadow root when it connects, the base styles (`base.ts`: the reset
   and the foundations) first. Why: a page gets exactly the styles of the components it uses, with no stylesheet to link
   in any build setup.
+- **A production build of an app squeezes the generated sheets** (`scripts/esbuild/squeezed-styles.mjs`: comments and
+  spaces that mean nothing). Why: they are strings to a bundler, which minifies the code around them only.
+- **`sideEffects` names what registers as it loads** (`package.json`: the generated style modules, `styles/base`), so a
+  bundler drops an import nobody uses, its styles with it, and keeps a sheet nothing names. A module that calls anything
+  at its top level that is not marked or known pure, or only imports such modules, is named there; a test reads the
+  sources for them and builds a page (`_measure/_test/side-effects.test.mjs`). Why: one missed is a page without styles,
+  in a bundler's output only.
 - **Layers, lowest first**: `msui.reset`, `msui.foundations`, `msui.primitives`, `msui.components`, `msui.overrides`;
   host styles outside the layers always win.
 - **The reset is scoped to UI roots** (`.msui-root`, `:where` specificity, the lowest layer): host pages are untouched,
   and host styles leaking into a root are neutralised.
+- **The order of the sheets never decides.** Any part may load before any other, so two rules of different sheets that
+  can match one element and set one property differ in layer or specificity: what a place gives whatever is put in it is
+  a default (`:where(.slot) > *`: the part's class wins) or stands over the part's class (`&& > *`, the part named:
+  `.run.msui-button-button`); a value a host sets is a property the part defaults in `:where`. A check reads every pair
+  of `.css` sheets (`scripts/workspace/ui-sheet-ties.mjs`, a test beside it; its header says what it cannot see). Why: a
+  form's labels stood a level too far left in an app that loaded a list before its first form.
 - **A class named is a class defined.** Every `msui-*` class the package's code, stories and tests name in a class
   context is defined by one of its stylesheets (`styles/_test/classes.test.ts`). Why: an undefined class draws nothing,
   silently: a secondary-text class read by ten callers once drew them all at full ink.
+
+### 9.1 A page's start
+
+- **`mountUi(el, content, { theme? })`** (`elements/mount.ts`) puts content in an element of a page: the styles adopted
+  where it is, the theme on it (the one given, else its own, else `auto`), the theme's ground, ink and font, the tips
+  (`installTooltips`). It returns what takes all of it off, the element as it was. It brings no shell, no command and no
+  set of icons. Why: `render` alone draws the browser's own buttons without a word.
+- **The theme is on the element itself**, though one around it has one: a host's tokens then have one place (§1). A page
+  that has a theme gives it (`theme`), or writes the attribute.
+- An element not in the page throws: its styles would go nowhere. An element that moves between roots is a `UiElement`.
+- **Several on one element**: the latest one's theme shows; the last one gone, the element is as it was before the
+  first.
+- `UiElement`, `UiPart` (react §4) and `mountUi` are roots by one module (`styles/root.ts`): **a root is what is not
+  inside another, or has a theme of its own**, so what floats from it is in its tokens (popover §1). Why not every one:
+  a root stops the text styles around it (the reset) and has an Escape of its own (shell §4), and a part of a UI has
+  neither.
 
 ## 10. Shared patterns
 
@@ -629,8 +716,43 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   Ctrl without Alt, are shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the
   composition lands in the field; the field's undo starts after it), the matches (by label or group) show with their
   groups open, ArrowDown enters them, Enter picks the first.
-- **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
-  are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
+- **Cut text** (`components/cut-text/`: `CutText`, `CutLine`; `writeCutText` for elements made without JSX): one line
+  that does not fit its box is cut one way, wherever it is.
+  - **The rule**: after a whole word (before the comma or dash after it), then "…"; inside a text's first word only,
+    never inside a character (marks, an emoji's parts). Scripts without spaces by their words (`Intl.Segmenter`);
+    right-to-left text at its own end, in a page of either direction. A no-break space in the text ties two words ("12
+    Å"). Why "…": a fade can look like the word's end.
+  - **What trails** a name (a description, a count, a kind), in a `CutLine` after it, goes before the name is cut: a
+    text that `trails` is cut after a word of its own, and where its widest word does not fit it is gone whole; anything
+    else (an element, a number that would mislead cut) stays or goes whole. Gone, it leaves no "…": the name is whole.
+    The caller says what trails, so what tells two names apart is in the name ("chain A 12–47", "HEM 201").
+  - **By the styles alone**: `cutWords` (`styles/cut.ts`) writes the text with a soft hyphen where a cut may be and
+    joiners where a line would else end, in `data-words`; the box draws it while its text overflows (its own inline
+    scroll timeline, `animation-timeline: scroll(self inline)`), wrapped in one line's height,
+    `hyphenate-character: "…"`. So no size is read, no resize or font listened to, and a list of any length and a
+    heading cut alike; what fits is the plain text. Whole or cut it stands at the edge its host gives it (a description
+    at its row's end stays there); a host that centres says `text-align: start` for it (a button's caption): a cut line
+    in the middle has a gap before it. Without scroll timelines the wrapped text is drawn always, the same. Letters a
+    line may end between without a space (Han, kana, Hangul, Thai) are joined one by one, not by `word-break: keep-all`:
+    under it WebKit ends a line at no soft hyphen, and cuts nothing. **Its ground is the browser's cut**
+    (`text-overflow: ellipsis`), and only what draws the words takes the text's ink: where a browser lacks a part of
+    this (asked by `@supports`), or a page stops every animation (`* { animation: none !important }`), the text shows,
+    cut inside a word. Why: a text that is not there is worse than one cut badly. Why not measured: a measure per row is
+    a layout read or a canvas call per row and per resize, and wrong until the font is there.
+  - **The text stays whole** in the element: a reader's, a copy's, the tip's. The drawn cut is generated content no
+    reader reads. The text under it has no ink (transparent, not `opacity: 0`), so a selection and a word found in the
+    page show; one past the cut does not, and none in forced colors, where the system gives transparent text its ink
+    back, so there its opacity goes. The words drawn are of its first 2,000 characters.
+  - **Tried in** Chrome 158 (the tests), Safari 27's engine and Firefox 163 (by hand: rows, a tree, a menu, a params
+    form, the status, the log): the same words in each, by scroll timelines in all three.
+  - **A text of a few lines** (a status message, status §2: `-webkit-line-clamp`) ends its last line after a whole word
+    too, then "…": `wholeWords` (`components/cut-text/cut-lines.ts`) writes each word as a box, which the browser leaves
+    out whole, where it cuts plain text inside a word. A word past 24 characters (an address) may be cut inside.
+  - **A host's own content** (an element, words with marks in them) is taken as it is and cut by the browser, inside a
+    word: text in it that should be cut as the rest is a `CutText` of its own.
+- **A cut text's tip** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover, the
+  keyboard's focus and a finger's held press, only while they are cut (a part that trails and is gone whole is cut too),
+  after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
   value, a header's title, a selection bar's words without a press); a titled control's own words (`data-tip-part`
   inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu button, which has
@@ -642,22 +764,30 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   element has, or that an element under the pointer inside it has (a summary's in a cut header). Why: a name is data a
   person needs whole, and a tip over text that is whole only repeats it; a native `title` shows always, ignores the
   group and is not the package's look.
+  - **By the keyboard and by touch** the thing is asked, not its text: a focused row or control says the text cut in it
+    (its own, its parts', a cut text's inside it), a focused container of rows nothing. A finger held 600 ms on a cut
+    text, or on a control or row with one, shows it, over the text; that press then clicks nothing, and the tip stays
+    until the next press, key or scroll; a drag that lifts under the finger takes it (dom §6, `onDragBegan`). One of a
+    list has it beside the list by the keyboard, as rows have their card (under it, it would cover the next), and keeps
+    it as the focus scrolls it into view. A press held on whole text is a press; one that opens a menu (500 ms) shows
+    the menu alone, whose title has the name. Why: neither has a hover, and a name is data a person needs whole.
   - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): no 240px bound, no
-    fade and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
+    cut and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
     Why: words a person reads to act on the button (what a press agrees to) must be read whole without hover, which a
     touch screen never shows.
-  - **A middle cut** (`CutText`, `components/cut-text/`, `cut: 'end' | 'middle'`): the end cut is CSS's ellipsis; the
-    middle cut is measured by `measureText(text, size, at)` (`styles/measure.ts`, `TypeSize`: one 2D canvas context, the
-    fonts read from the type tokens of the theme root `at` sits in, `[data-msui-theme]`, once until `forgetFonts` (a
+  - **A middle cut** (`CutMiddle`, a module of its own: a list of rows loads no measure), for the few texts whose both
+    ends matter, is measured by `measureText(text, size, at)` (`styles/measure.ts`, `TypeSize`: one 2D canvas context,
+    the fonts read from the type tokens of the theme root `at` sits in, `[data-msui-theme]`, once until `forgetFonts` (a
     host's layout write); widths cached per font and string, at most 2,000, the least recently used dropped first, a hit
     the most recent; headless, a per-size average advance), the longest head and tail that fit around "…", the head kept
     whole up to `keep` characters, a 2 px slack (`CutSlack`), the whole kept in a box within half of it (its box follows
     its whole text: an unconstrained box is exactly its width); the search's candidates measured once and not kept
     (`measureTextOnce`). It cuts once a settled width: its box's resizes coalesced to one a frame at most, none for a
-    change within the slack. Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`,
-    generated content no reader reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`,
-    or `data-tip-part` in a titled host). Why measured: CSS has no middle cut, and a long name keeps both its ends (a
+    change within the slack, and again when a font has loaded (`forgetWidths`). Its characters are a person's
+    (`charactersOf`). Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`, generated
+    content no reader reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`, or
+    `data-tip-part` in a titled host). Why measured: CSS has no middle cut, and a long name keeps both its ends (a
     file's extension, a path's leaf, a count); why drawn over: a cut written as the text would be what a reader hears
     and the tip shows; why per theme root: the tokens live there, and a theme may change them.
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows
@@ -667,12 +797,12 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   a modifier (a caption `⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`) is named by its action ("Search", "Commands": its title),
   the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's; a
   cut hint's tip says its key, the tooltip reading the hint as shown words; its ink the caption's token,
-  `--msui-text-subtle` on the rail's surface, 4.9:1 or more in every theme), so the words it shows are its name's
-  ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read, and a
-  name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its name,
-  then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its label,
-  so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or hears its
-  name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
+  `--msui-text-subtle`, muted on a pressed button: 4.5:1 or more in every theme, §1), so the words it shows are its
+  name's ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read,
+  and a name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its
+  name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its
+  label, so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or
+  hears its name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;
@@ -697,18 +827,12 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   it, beside or under the icon. A step's card reads at the UI's size or at reading size (`StepCard`'s `textSize`,
   playback §3). Why: each is drawn once here, so no view draws its own bar, badge or card text.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
-- **Menus under a scaled root**: a root shown scaled by a CSS transform (an app fitted to a frame) gets its menus and
-  popovers on their anchors at its scale. A context menu's wrapper (`mountFor`, context-menu: the body, for a
-  transformed ancestor) is then a box at the window's corner with `transform: scale(s)` about it, `s` the root's box
-  width over its `offsetWidth` (`scaleOf`); a menu and its flyouts are placed in that frame: points, rects and the
-  window over `s`, the levels' own sizes as laid out (`translate` in the frame lands on the anchor on screen). A popover
-  (`Floating`, in the top layer: no wrapper) takes the same `s` on itself, from its corner, and places by its drawn size
-  (`s` times its layout's). Without a scale the wrapper stays `display: contents`. A transform, `scale`, `translate` or
-  `rotate` on an ancestor sends the menu to the wrapper; the wrapper takes only the root's custom properties (its
-  tokens), never its position, size or transform. Why: a menu sent to the body to escape the transform was on its anchor
-  but at the page's size, larger than the app around it.
+- **Menus under a scaled root**: a root shown scaled by a CSS transform (an app fitted to a frame) gets what floats in
+  it (menus, popovers, tips) on its anchor at its scale: in the top layer, scaled from its corner by the root's box
+  width over its `offsetWidth` (`scaleOf`), placed by its drawn size (popover §2). Why: a menu at the page's size was
+  larger than the app around it.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
-  (`shell/view-frame`): a menu button whose slot stays when the row has no menu.
+  (`components/view/row-more`): a menu button whose slot stays when the row has no menu.
 - **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at
   once while the pointer stays in the group, however long it rests on a gap; out of it, a short grace, then they wait
   (`tooltip.ts`).

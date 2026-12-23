@@ -10,10 +10,10 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KeyPlatform } from '../../../commands/keys.js';
+import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
-import { ListSelection } from '../../../selection/list-selection.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ListSelection } from '../../selection/list-selection.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { VirtualList } from '../virtual-list.js';
 
@@ -382,6 +382,31 @@ describe('a press in a VirtualList row', () => {
     flush();
     expect(document.activeElement).toBe(field);
     dispose();
+  });
+});
+
+describe('a tap in a VirtualList', () => {
+  it('the focus a touch sends the list after its pointerup is not sent on to the last member; the next one in is', () => {
+    const t = mount();
+    t.selected.set(new Set(['c']));
+    flush();
+    // a touch: pointerdown, pointerup, then the compatibility mousedown's focus, then the click
+    t.row('a').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+    t.list.focus();
+    flush();
+    expect(document.activeElement).toBe(t.list);
+    t.click('a');
+    expect(document.activeElement).toBe(t.row('a'));
+    expect(t.lit()).toEqual(['a']);
+    t.row('a').blur();
+    t.selected.set(new Set(['b']));
+    flush();
+    t.list.tabIndex = 0;
+    t.list.focus();
+    flush();
+    expect(document.activeElement).toBe(t.row('b'));
+    t.dispose();
   });
 });
 

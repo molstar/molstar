@@ -13,9 +13,7 @@
 
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
@@ -101,13 +99,14 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* A row: a header high, the surface's pad at its sides, its parts a unit apart at most. */
+/* A row: a header high (in a view's row, the row's height: `--msui-bar-height`), the surface's pad at its sides, its
+   parts a unit apart at most. */
 .bar {
   display: flex;
   align-items: center;
   gap: 0;
   min-width: 0;
-  height: var(--msui-header);
+  height: var(--msui-bar-height, var(--msui-header));
   padding-inline: var(--msui-surface-pad);
 
   /* Quiet over content: muted until hovered. */
@@ -131,20 +130,14 @@
   color: var(--msui-text-muted);
 }
 
-/* What plays, and a step's title in its card: cut off, they fade (styles §2). */
+/* What plays, and a step's title in its card. */
 .label,
 .title {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 168px;
   padding-inline: var(--msui-space-2);
-  overflow: hidden;
-  white-space: nowrap;
   font-weight: var(--msui-weight-strong);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* A card's title takes the bar; the controls end it. */
@@ -154,8 +147,7 @@
   padding-inline-start: var(--msui-inner);
 }
 
-/* Where it is ("3 / 10", "0.4 s / 0.8 s", "12 s · step 340"): figures in place; where the row is too narrow for it, cut
-   with a fade as a name is (styles §2), whole on hover. */
+/* Where it is ("3 / 10", "0.4 s / 0.8 s", "12 s · step 340"): figures in place. */
 .counter,
 .status {
   flex: 0 1 auto;
@@ -167,13 +159,9 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
-/* A row with no clock: one line in its place, muted, cut with a fade as a name is (styles §2). */
+/* A row with no clock: one line in its place, muted. */
 .empty {
   flex: 1 1 auto;
   min-width: 0;
@@ -181,10 +169,6 @@
   overflow: hidden;
   color: var(--msui-text-muted);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* A durationless model's status: as wide as it says; its buttons after it. */
@@ -195,71 +179,6 @@
   &:empty {
     min-width: 0;
     padding: 0;
-  }
-}
-
-/* A quiet track: the played part in muted text, the rest a hairline; the knob in the text color (no accent). */
-/* It shrinks to its least before the controls after it are cut (a row of a narrow panel: a `ViewRow`'s content, styles
-   §8.5). */
-.scrubber {
-  flex: 1 1 96px;
-  min-width: 40px;
-  height: var(--msui-icon);
-  margin: 0 var(--msui-space-2);
-  background: transparent;
-  appearance: none;
-  -webkit-appearance: none;
-  cursor: pointer;
-
-  &::-webkit-slider-runnable-track {
-    height: 2px;
-    border-radius: 1px;
-    background: linear-gradient(
-      to right,
-      var(--msui-text-muted) var(--msui-progress, 0%),
-      var(--msui-line-strong) var(--msui-progress, 0%)
-    );
-  }
-
-  &::-webkit-slider-thumb {
-    width: 10px;
-    height: 10px;
-    margin-top: -4px;
-    border-radius: 50%;
-    background: var(--msui-text);
-    appearance: none;
-    -webkit-appearance: none;
-  }
-
-  &::-moz-range-track {
-    height: 2px;
-    border-radius: 1px;
-    background: var(--msui-line-strong);
-  }
-
-  &::-moz-range-progress {
-    height: 2px;
-    border-radius: 1px;
-    background: var(--msui-text-muted);
-  }
-
-  &::-moz-range-thumb {
-    width: 10px;
-    height: 10px;
-    border: 0;
-    border-radius: 50%;
-    background: var(--msui-text);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: 2px;
-    border-radius: var(--msui-radius-sm);
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: 0.5;
   }
 }
 
@@ -275,7 +194,7 @@
   min-width: 40px;
   margin: 0 var(--msui-space-2);
 
-  & > .scrubber {
+  & > .msui-playback-scrubber-range {
     flex: 1 1 auto;
     min-width: 0;
     margin: 0;
@@ -376,7 +295,7 @@
   height: var(--msui-lane);
 }
 
-/* A lane's name, indented by its depth; cut with the fade, whole on hover (styles §2). A group's is a button. */
+/* A lane's name, indented by its depth; cut text (styles §10). A group's is a button. */
 .laneName {
   display: flex;
   grid-column: names;
@@ -398,10 +317,6 @@
   color: inherit;
   font: inherit;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 
   &:is(button) {
     cursor: pointer;
@@ -432,11 +347,6 @@
 /* Lanes that hold a group: a lane without a fold keeps the fold's room, its name where a group's starts. */
 .lanes:has(button.laneName) .laneName:not(button) {
   --msui-lane-fold: calc(12px + var(--msui-space-1));
-}
-
-.laneLabel {
-  min-width: 0;
-  overflow: hidden;
 }
 
 /* The marks' track: the scrubber's edges (the lanes' track column). */
@@ -568,7 +478,7 @@
   &[data-cell="track"] {
     grid-column: track;
 
-    & > .scrubber,
+    & > .msui-playback-scrubber-range,
     & > .track {
       flex: 1 1 auto;
     }
@@ -686,80 +596,6 @@
   margin-inline-end: 0;
 }
 
-.list {
-  display: grid;
-  gap: var(--msui-space-1);
-  /* Wide enough for titles to read, whatever the row above needs. */
-  min-width: 240px;
-  padding: 0 var(--msui-surface-pad) var(--msui-surface-pad);
-}
-
-.listRows {
-  max-height: 216px;
-}
-
-.listRowsContent {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.listItems {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* A step: its number in a slot, its title (fading when cut, styles §2); a list row (styles §4). */
-.listRow {
-  display: grid;
-  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--msui-icon-gap);
-  width: 100%;
-  height: var(--msui-row);
-  padding: 0 var(--msui-inner);
-  border: 0;
-  border-radius: var(--msui-radius-md);
-  background: none;
-  color: var(--msui-text-muted);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-
-  &:hover {
-    background: var(--msui-control-hover);
-    color: var(--msui-text);
-  }
-
-  &[aria-current] {
-    color: var(--msui-accent);
-  }
-
-  /* The ring inside the row (styles §8.5): outside it, the rows' scroll cuts it to its top and bottom lines. */
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-}
-
-.listIndex {
-  color: var(--msui-text-subtle);
-  font-size: var(--msui-text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-.listTitle {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-}
-
 .description {
   max-height: 40cqh;
 }
@@ -802,7 +638,7 @@
 /* Its fixed parts (buttons, the speed, a scrubber's least width) are what a row cannot drop: a counted row, which has
    the most of them, makes room for them at the least width by a tighter scrubber, then by dropping the speed. */
 @container msui-row-content (width < 200px) {
-  .bar > .scrubber,
+  .bar > .msui-playback-scrubber-range,
   .bar > .track {
     margin-inline: var(--msui-space-1);
   }
@@ -820,190 +656,5 @@
         display: none;
       }
     }
-  }
-}
-
-/* The playback bar (playback §4): one floating pill over the canvas, as the stage's toolbar (raised, a hairline and a
-   shadow: styles §6), its buttons the toolbar's size (a row's: 24 px targets). The sequence's group leads, so its
-   buttons never move; the clip's (or the frames') scrubber takes the rest. */
-.playbackBar {
-  --msui-icon-size: var(--msui-icon);
-
-  display: flex;
-  align-items: center;
-  gap: var(--msui-space-2);
-  box-sizing: border-box;
-  min-width: 0;
-  max-width: 100%;
-  width: var(--msui-playback-width, 448px);
-  padding: var(--msui-surface-pad);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
-  color: var(--msui-text);
-  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
-  container: msui-playback / inline-size;
-
-  /* It enters as what floats does (eases out, at base; cut under reduced motion: the tokens are 0). */
-  animation: msui-playback-enter var(--msui-enter) both;
-
-  &[data-layout="compact"] {
-    width: var(--msui-playback-compact-width, 320px);
-    gap: var(--msui-space-1);
-  }
-
-  /* Steps only (no scrubber), or the clip folded: as wide as its buttons. Not a size container then: inline-size
-     containment would size it as if empty (and its narrow steps would hide the position). */
-  &:not(:has([data-grow])) {
-    width: fit-content;
-    container-type: normal;
-  }
-
-  /* A row in a surface (a card's step row): no surface of its own, the row's width; it does not enter. */
-  &[data-variant="inline"] {
-    width: 100%;
-    padding: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    animation: none;
-  }
-
-  /* Quiet over content: muted until hovered or pressed. */
-  & button {
-    color: var(--msui-text-muted);
-
-    &:hover:not(:disabled, [aria-disabled="true"]),
-    &[aria-pressed="true"],
-    &[aria-expanded="true"] {
-      color: var(--msui-text);
-    }
-
-    /* Disabled with why: the toolbar's disabled ink (subtle text a few percent from the muted, so dimmed too). */
-    &[aria-disabled="true"] {
-      color: var(--msui-text-subtle);
-      opacity: 0.4;
-    }
-  }
-}
-
-@keyframes msui-playback-enter {
-  from {
-    opacity: 0;
-    translate: 0 var(--msui-rise);
-  }
-}
-
-/* A group: its buttons side by side; a hairline between groups (the toolbar's separators). */
-.barGroup {
-  display: flex;
-  flex: none;
-  align-items: center;
-  min-width: 0;
-
-  & + & {
-    padding-inline-start: var(--msui-space-2);
-    border-inline-start: 1px solid var(--msui-line);
-  }
-
-  /* The scrubber's group takes the rest of the bar. */
-  &[data-grow] {
-    flex: 1 1 0;
-  }
-
-  & .scrubber {
-    min-width: var(--msui-playback-scrubber-min, 64px);
-  }
-}
-
-/* The clip's part after its control: the scrubber takes the rest. */
-.barClip {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  min-width: 0;
-}
-
-/* The animation's control: folded while it plays, its progress a hairline under its icon (linear: a progress). */
-.barFold {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-
-  &[data-playing]::after {
-    position: absolute;
-    inset-inline: 4px;
-    bottom: 1px;
-    height: 2px;
-    border-radius: 1px;
-    background: linear-gradient(
-      to right,
-      var(--msui-text-muted) var(--msui-progress, 0%),
-      var(--msui-line) var(--msui-progress, 0%)
-    );
-    content: "";
-    pointer-events: none;
-  }
-}
-
-/* "3 / 8": figures in place, so the bar does not shift as it counts. */
-.barPosition,
-.barTime {
-  flex: none;
-  min-width: 40px;
-  padding-inline: var(--msui-space-1);
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-}
-
-.barTime {
-  min-width: 72px;
-}
-
-/* Said, not shown (the position's words for a screen reader). */
-.barSr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-/* The position takes the keyboard's focus (its tooltip, the step's title). */
-.barPosition:focus-visible {
-  outline: 2px solid var(--msui-focus);
-  outline-offset: -2px;
-  border-radius: var(--msui-radius-sm);
-}
-
-/* The loop while it loops (the story's, read only): a mark in a button's square. */
-.barMark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: var(--msui-row);
-  height: var(--msui-row);
-  color: var(--msui-text-muted);
-}
-
-/* Narrow (a phone, a small stage): the time goes first (the scrubber says it), then the position (the tooltip and the
-   buttons' names keep it), so the buttons and the scrubber keep their room. */
-@container msui-playback (width < 360px) {
-  .barTime {
-    display: none;
-  }
-}
-
-@container msui-playback (width < 280px) {
-  .barPosition,
-  .barMark {
-    display: none;
   }
 }

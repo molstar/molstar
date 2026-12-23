@@ -21,106 +21,65 @@ import {
   type WatchSource,
   watch,
 } from '../../dom/index.js';
+import { inputRest } from '../../input/rest.js';
 import { held, state } from '../../state.js';
 import { Icon, type IconRef } from '../icon/icon.js';
-import { type ContextMenuItem, type MenuLevels, menuLevels } from '../context-menu/menu-level.js';
+import { type MenuItem, type MenuLevels, menuLevels } from '../context-menu/menu-level.js';
 import { dismissable } from '../popover/dismiss.js';
-import { Floating } from '../select/floating.js';
+import { Floating } from '../popover/floating.js';
+import {
+  type Action,
+  type ActionReader,
+  type ActionSource,
+  actionKeys,
+  actionName,
+  actionTip,
+  isCommandAction,
+  type Live,
+  readAction,
+} from '../action/action.js';
 import { captionName } from './caption-name.js';
 import { classes } from './_generated/toolbar.module.css.js';
+import { writeCutText } from '../cut-text/cut.js';
 
 // A toolbar (styles §4.1, Toolbars): groups of square icon buttons, each group a block of its own (a surface), the gaps
 // between blocks the grouping. WAI-ARIA's toolbar pattern (one Tab stop, the arrows move along it) and its menu button
 // pattern (a button's menu opens from the keyboard at its first item, on hover with a mouse, on a tap on touch). A
 // button's menu is the one menu level (`menuLevels`, context-menu §1, §2) in a floating layer by the button.
 
-/** What a button looks like now, for a button whose icon and title change (a theme switch, a mode). */
-export interface ToolbarFace {
-  icon: IconRef;
-  title: string;
-}
-
-/** A row of a button's menu. */
-export interface ToolbarMenuRow {
+/** Where an action stands in a toolbar, and what else its button shows or opens. */
+export interface ToolbarPlace {
   id: string;
-  label: string;
-  /** A 12px mark in the row's icon slot (styles §4.1: a menu's icons mark commands); the slot is kept without one. */
-  icon?: IconRef;
-  /** Quiet text at the row's end (a value), shown as it is. */
-  hint?: string;
-  /** Its key at the row's end, written once (`M`, `mod+E`) and shown per platform (`keyHint`); over `hint`. */
-  keys?: string;
   /**
-   * The rows' grouping: consecutive rows with the same `group` are a group; a hairline separates groups, or the
-   * group's heading (`heading` on its first row) does.
-   */
-  group?: string;
-  /** A heading over this row's group (read on the group's first row): xs muted text on the menu's text column. */
-  heading?: string;
-  /**
-   * A toggle (`menuitemcheckbox`) or, with `choice`, one of a single choice (`menuitemradio`, the chosen one also in the
-   * accent): both show a check mark while true, so the state is never told by colour alone.
-   */
-  pressed?: ReadonlyState<boolean>;
-  choice?: boolean;
-  /**
-   * Not usable now: greyed, not run, but reached by the arrows (APG menus); a string is the reason, in its tooltip and
-   * its accessible description.
-   */
-  disabled?: boolean | string;
-  run?(): void;
-  /**
-   * A submenu: its rows open beside the menu, on the side with room (the pointer's arrival, a click, →; the arrow back
-   * or Esc closes it), kept under a diagonal move toward it (menu aim: the shared menu level, context-menu §2).
-   */
-  items?: readonly ToolbarMenuRow[];
-}
-
-/** A toolbar button. */
-export interface ToolbarItem {
-  id: string;
-  icon: IconRef;
-  /**
-   * Its tooltip and accessible name (after its caption's words, when it has one: "12 picked, Pick"; a caption that is a
-   * key, `⌘K`, is its `aria-keyshortcuts`, drawn as a hint, out of the name: the title names its action).
-   */
-  title: string;
-  /** Its icon and title when they change; `icon` and `title` are then what it starts with only in the types. */
-  face?: ReadonlyState<ToolbarFace>;
-  /**
-   * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`): a key, a word; a state is followed in
-   * place (a count: the button, its focus and its open menu stay). One line: past 240px it fades at its end, and the
+   * A short text under the icon (`captions: 'below'`) or beside it (`'beside'`), read before the action's name ("12
+   * picked, Pick"); a state is followed in place (the button, its focus and its open menu stay). One line: past 240px it is cut (styles §10), and the
    * button's tip says it whole while it is cut, before its title (a button with a menu, which shows no title tip:
    * alone, on the side away from the menu; styles §10, cut text).
    */
   caption?: string | ReadonlyState<string>;
   /**
-   * The caption never cut (styles §10, a caption kept whole): no 240px bound, no fade and no tip for it; it takes the
+   * The caption never cut (styles §10, a caption kept whole): no 240px bound, no cut and no tip for it; it takes the
    * room the bar is given and wraps onto as many lines as it needs, the button shrinking with that room and growing in
    * height, never past it. For words the person reads to act on the button (what a press agrees to), which a tip on
    * hover never shows on a touch screen.
    */
   captionWhole?: boolean;
-  /** A toggle: `aria-pressed`, shown pressed while true. */
-  pressed?: ReadonlyState<boolean>;
   /**
-   * Not usable now (it keeps its place in the arrows' order, `aria-disabled`); a string is the reason, in its tooltip
-   * and its accessible description (`aria-description`).
+   * How many there are of what it holds ("3" hidden tracks): a pill at the button's top right, and after its name for a
+   * reader; none and 0: nothing drawn.
    */
-  disabled?: boolean | string | ReadonlyState<boolean | string>;
+  count?: Live<number | undefined>;
   /** Whether it shows (default true); a block whose buttons are all hidden goes too. */
   visible?: boolean | ReadonlyState<boolean>;
-  /** What a click does; `anchor` is the button (to place what it opens). Without it a button with a menu opens it. */
-  run?(anchor: HTMLElement): void;
   /**
    * Its menu: it opens on hover (a mouse), on a tap (touch) and from the keyboard; the button shows a corner mark in
-   * place of a tooltip. With `run` too, a click runs and a tap opens the menu with the button's own action first.
+   * place of a tooltip. With an action that runs too, a click runs it and a tap opens the menu with that action first.
    */
-  menu?: readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
+  menu?: Live<readonly MenuItem[]>;
   /**
    * A small icon on the corner of the button's icon, in the button's color: a setting the button works at (a level a
    * mode works at); with a `caption` too, the caption stays clear of it and the button stays one item (one stop of the
-   * toolbar's Tab, its caption and `title` its one accessible name, the badge hidden from a reader). On a button
+   * toolbar's Tab, its caption and label its one accessible name, the badge hidden from a reader). On a button
    * with a menu it takes the corner mark's place; a tap on it opens the menu as the mark's does, a mouse click on it
    * runs the button's action (the menu opens on hover).
    */
@@ -131,6 +90,12 @@ export interface ToolbarItem {
    */
   attach?(button: HTMLElement): void | (() => void);
 }
+
+/**
+ * A toolbar's button: an action (action §1) and its place, pressed (`aria-pressed`) while the action is `on`. One that
+ * names a command nobody registered has no button.
+ */
+export type ToolbarItem = Action & ToolbarPlace;
 
 /** A block of buttons. */
 export interface ToolbarGroup {
@@ -144,6 +109,8 @@ export interface ToolbarGroup {
 export type ToolbarMenuSide = 'above' | 'below' | 'left' | 'right';
 
 export interface ToolbarProps {
+  /** Reads the buttons and rows that name a command (action §2): the app's command manager. */
+  source?: ActionSource;
   groups: readonly ToolbarGroup[] | ReadonlyState<readonly ToolbarGroup[]>;
   /** `horizontal` (default): ← → move, ↓ ↑ open a menu. `vertical`: ↓ ↑ move, → ← open a menu. */
   orientation?: 'horizontal' | 'vertical';
@@ -162,30 +129,56 @@ export interface ToolbarProps {
   class?: string;
 }
 
+/** Whether a press on the item runs something (not only opens its menu). */
+const runs = (item: ToolbarItem) => isCommandAction(item) || !!item.run;
+
+/** An item's action alone, as a menu's row has it: what it places is placed at `anchor`, the button it stands for. */
+export function itemAction(item: ToolbarItem, anchor: () => HTMLElement): Action {
+  const { label, icon } = item;
+  if (isCommandAction(item)) {
+    const { command, values } = item;
+    return { command, ...(values ? { values } : {}), ...(label ? { label } : {}), ...(icon ? { icon } : {}) };
+  }
+  const { keys, reason, on, danger, run } = item;
+  return {
+    label: label!,
+    ...(icon ? { icon } : {}),
+    ...(keys ? { keys } : {}),
+    ...(reason ? { reason } : {}),
+    ...(on === undefined ? {} : { on }),
+    ...(danger ? { danger } : {}),
+    ...(run ? { run: () => item.run!(anchor()) } : {}),
+  };
+}
+
 /**
- * A button's menu led by its own action (a tap's menu on touch; a folded toolbar's submenu, stage §3.2): a row running
- * `run` under the button's face as it is now (id `${item.id}:run`), unless the item has no action or a row of the menu
- * already is it (by id: the item's, or its own row's). A row that only shares its label stays (a label is not an
- * identity: two actions may read the same).
+ * A button's menu led by its own action (a tap's menu on touch; a folded toolbar's submenu, stage §3.2; id
+ * `${item.id}:run`), unless the item only holds its menu or a row of the menu already is it (by id: the item's, or its
+ * own row's). A row that only shares its label stays (a label is not an identity: two actions may read the same).
  */
 export function withOwnAction(
   item: ToolbarItem,
-  rows: readonly ToolbarMenuRow[],
+  rows: readonly MenuItem[],
   anchor: () => HTMLElement,
-): readonly ToolbarMenuRow[] {
-  if (!item.run) return rows;
+): readonly MenuItem[] {
+  if (!runs(item)) return rows;
   const id = `${item.id}:run`;
   for (const r of rows) if (r.id === id || r.id === item.id) return rows;
-  const face = item.face?.value;
-  const own: ToolbarMenuRow = {
-    id,
-    label: face?.title ?? item.title,
-    icon: face?.icon ?? item.icon,
-    group: '\u0000own',
-    ...(item.pressed ? { pressed: item.pressed } : {}),
-    run: () => item.run?.(anchor()),
-  };
-  return [own, ...rows];
+  return [{ ...itemAction(item, anchor), id, group: '\u0000own' }, ...rows];
+}
+
+const liveValue = <T,>(v: Live<T>): T => (isState(v) ? (v.value as T) : (v as T));
+
+/**
+ * A toolbar item as a row of a menu that stands for its toolbar (a folded one, a line's): its action, or, with a menu, a submenu of its rows led by that
+ * action (`withOwnAction`: unless a row of the menu already is it, by id). Its menu and whether it shows as they are now
+ * (the rows are built as the menu opens). Hidden items have none.
+ */
+export function toolRow(item: ToolbarItem, group: string, anchor: () => HTMLElement): MenuItem | undefined {
+  if (item.visible !== undefined && !liveValue(item.visible)) return undefined;
+  const row = { ...itemAction(item, anchor), id: item.id, group };
+  const menu = item.menu === undefined ? undefined : liveValue(item.menu);
+  return menu?.length ? ({ ...row, items: withOwnAction(item, menu, anchor) } as MenuItem) : row;
 }
 
 /** How long a press on a button with both an action and a menu is held before the menu opens (and it does not run). */
@@ -281,7 +274,8 @@ class ToolbarMenus {
 
 /**
  * A toolbar: `groups` of buttons, each a block (a surface), in a row or a column. One Tab stop: the arrows along it move
- * between its buttons (roving `tabindex`, across blocks). A button with a menu opens it on hover (a mouse; it closes
+ * between its buttons (roving `tabindex`, across blocks). A button with a menu opens it on hover (a mouse that moved
+ * there, not a bar that came under a resting one: input §1; it closes
  * `MenuCloseDelayMs` after the pointer leaves the button and the menu), on a tap (touch), and from the keyboard (the
  * arrows across the bar, Enter or Space on a button without its own action: at the first item). Esc closes it and the
  * focus goes back to the button. Tooltips (`data-tip`) need `installTooltips` on a root around it.
@@ -293,6 +287,7 @@ export function Toolbar(props: ToolbarProps) {
   const menus = new ToolbarMenus();
   const ctx: ButtonContext = {
     menus,
+    source: props.source,
     orientation,
     tipSide: side === 'above' ? 'top' : side === 'left' ? 'left' : 'bottom',
     awaySide: side === 'above' ? 'bottom' : side === 'below' ? 'top' : side === 'left' ? 'right' : 'left',
@@ -322,22 +317,28 @@ export function Toolbar(props: ToolbarProps) {
           </div>
         )}
       </For>
-      <Show when={menus.open}>{(open) => <ToolbarMenu open={open} menus={menus} side={side} />}</Show>
+      <Show when={menus.open}>
+        {(open) => <ToolbarMenu open={open} menus={menus} side={side} source={props.source} />}
+      </Show>
     </div>
   ) as HTMLElement;
   // One Tab stop (dom §7, `rovingFocus`): the focused button, else the last focused that still shows, else the first;
   // the arrows along the bar move between buttons (wrapping; Home, End; ← → swapped right to left), across its blocks.
   // A disabled button keeps its place (`aria-disabled`: its reason is read).
   rovingFocus(root, { items: '[data-toolbar-button]', axis: orientation });
-  // Hover: two listeners for the whole bar (pointer over and out bubble), not two per button.
+  // Hover: two listeners for the whole bar (pointer over and out bubble), not two per button. A bar that came under a
+  // resting pointer opens nothing until it moves (input §1).
+  const rest = inputRest();
   on(root, 'pointerover', (e: PointerEvent) => {
     if (e.pointerType !== 'mouse') return;
     const target = e.target as Element;
     if (menus.el?.contains(target)) return menus.keep();
     const button = target.closest?.('[data-toolbar-button]') as HTMLElement | null;
-    const item = button && ctx.items.get(button);
-    if (!item?.menu || !button || isDisabled(item)) return;
-    menus.show(item, button, false);
+    const made = button && ctx.items.get(button);
+    if (!made?.item.menu || !button || made.reader.now()?.reason) return;
+    rest.over(button, () => {
+      if (!made.reader.now()?.reason) menus.show(made.item, button, false);
+    });
   });
   on(root, 'pointerout', (e: PointerEvent) => {
     const open = menus.open.value;
@@ -356,28 +357,23 @@ export function Toolbar(props: ToolbarProps) {
 /** What the buttons of one toolbar share. */
 interface ButtonContext {
   readonly menus: ToolbarMenus;
+  readonly source: ActionSource | undefined;
   readonly orientation: 'horizontal' | 'vertical';
   readonly tipSide: 'top' | 'bottom' | 'left';
   /** The side away from where menus open: a menu button's cut caption shows there, clear of its menu. */
   readonly awaySide: 'top' | 'bottom' | 'left' | 'right';
-  /** Each button's item (the hover listener's lookup). */
-  readonly items: WeakMap<Element, ToolbarItem>;
+  /** Each button's item and its action read (the hover listener's lookup). */
+  readonly items: WeakMap<Element, { readonly item: ToolbarItem; readonly reader: ActionReader }>;
   /** The last press's pointer type (`touch`: a tap opens a menu rather than running the button). */
   pointer: string;
-}
-
-function isDisabled(item: ToolbarItem): boolean {
-  const d = item.disabled;
-  return !!(isState(d) ? (d as ReadonlyState<boolean | string>).value : d);
 }
 
 function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
   const { item, ctx } = props;
   const { menus } = ctx;
   const hasMenu = item.menu !== undefined;
-  const face = item.face;
-  const pressed = item.pressed;
-  const disabled = isState(item.disabled) ? (item.disabled as ReadonlyState<boolean | string>) : undefined;
+  const reader = readAction(item, ctx.source);
+  const greyed = () => !!reader.now()?.reason;
   const caption = isState(item.caption) ? (item.caption as ReadonlyState<string>) : undefined;
   // its caption: words as text, a key drawn as a hint (`data-key-hint`, styles §10), written as the caption changes
   const captionEl = item.caption
@@ -385,18 +381,21 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     : undefined;
   const visible = isState(item.visible) ? (item.visible as ReadonlyState<boolean>) : undefined;
   const expanded = hasMenu ? menus.shown.key(item) : undefined;
-  // The icon: fixed, or the face's (replaced when its name changes).
-  const slot = (<span class={classes.glyph}>{face ? null : <Icon name={item.icon} />}</span>) as HTMLElement;
+  // The icon, replaced when its name changes.
+  const slot = (<span class={classes.glyph} />) as HTMLElement;
   let shownIcon: IconRef | undefined;
   // A press held on a button with an action and a menu opens the menu; the click that ends it then does not run.
   let held = false;
   const hold =
-    hasMenu && item.run
+    hasMenu && runs(item)
       ? restartable(() => {
           held = true;
           menus.show(item, button, true, ctx.pointer !== 'mouse');
         })
       : undefined;
+  const count = item.count;
+  const countEl =
+    count === undefined ? undefined : ((<span class={classes.count} aria-hidden="true" />) as HTMLElement);
   const badge = item.badge;
   const badgeSlot = badge
     ? ((<span class={classes.badge} data-toolbar-mark="" data-toolbar-badge="" aria-hidden="true" />) as HTMLElement)
@@ -419,7 +418,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
         hold
           ? (e: PointerEvent) => {
               held = false;
-              if (e.button === 0 && !isDisabled(item)) hold.start(MenuHoldMs);
+              if (e.button === 0 && !greyed()) hold.start(MenuHoldMs);
             }
           : undefined
       }
@@ -433,7 +432,8 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           held = false;
           return;
         }
-        if (isDisabled(item)) return;
+        // greyed: no menu; an action's press says why where its source does (action §3)
+        if (greyed()) return reader.press(button);
         const fromKeys = e.detail === 0;
         if (hasMenu) {
           // A press on the corner mark opens the menu, whatever the button's own action. The badge does so only where
@@ -441,23 +441,23 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
           // button, and a click on it runs the action (the author: "clicking the selection mode icon in the toolbar
           // doesn't always accept the click", the badge being a good part of the icon).
           const mark = (e.target as Element).closest?.('[data-toolbar-mark]');
-          if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && item.run)) {
-            if (fromKeys) menus.show(item, button, true, tap && !!item.run);
-            else menus.press(item, button, tap && !!item.run);
+          if (mark && !(mark.hasAttribute('data-toolbar-badge') && !tap && !fromKeys && runs(item))) {
+            if (fromKeys) menus.show(item, button, true, tap && runs(item));
+            else menus.press(item, button, tap && runs(item));
             return;
           }
           // A tap: no hover to show the menu, so the tap opens it (or closes it).
           if (tap && !fromKeys) {
             if (expanded!.value) menus.hide();
-            else menus.show(item, button, true, !!item.run);
+            else menus.show(item, button, true, runs(item));
             return;
           }
           // A button that only holds a menu opens it, the focus in it (a press as the keyboard: at its chosen row); a
           // second press closes it
-          if (!item.run) return fromKeys ? menus.show(item, button, true) : menus.press(item, button);
+          if (!runs(item)) return fromKeys ? menus.show(item, button, true) : menus.press(item, button);
         }
         menus.hide();
-        item.run?.(button);
+        reader.press(button);
       }}
       onKeyDown={
         hasMenu
@@ -467,7 +467,7 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
                 ctx.orientation === 'horizontal'
                   ? e.key === 'ArrowDown' || e.key === 'ArrowUp'
                   : e.key === 'ArrowRight' || e.key === 'ArrowLeft';
-              if (!opens || isDisabled(item)) return;
+              if (!opens || greyed()) return;
               e.preventDefault();
               menus.show(item, button, true);
             }
@@ -488,30 +488,42 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
         {badgeSlot ?? null}
       </span>
       {captionEl ?? null}
+      {countEl ?? null}
       {badgeSlot ? null : mark}
     </button>
   ) as HTMLButtonElement;
-  ctx.items.set(button, item);
+  ctx.items.set(button, { item, reader });
   const detach = item.attach?.(button);
   if (detach) onCleanup(detach);
-  // What changes (its face, pressed, open menu, disabled, shown): one watch for all; a button with none has none.
+  // What changes (its action, open menu, caption, count, shown): one watch for all; a button with none has none.
   const render = () => {
-    const f = face?.value;
-    const title = f ? f.title : item.title;
-    if (f && f.icon !== shownIcon) {
-      shownIcon = f.icon;
-      slot.replaceChildren(Icon({ name: f.icon }));
+    const now = reader.now();
+    const { visible: shows = true } = item;
+    // no command of its name (action §2), or hidden
+    setAttr(button, 'hidden', !now || !(visible ? visible.value : shows));
+    if (!now) return;
+    if (now.icon !== shownIcon) {
+      shownIcon = now.icon;
+      slot.replaceChildren(...(now.icon ? [Icon({ name: now.icon })] : []));
     }
-    const d = disabled ? disabled.value : item.disabled;
-    const reason = typeof d === 'string' && d ? d : undefined;
+    const { reason } = now;
+    const name = actionName(now);
+    const keys = actionKeys(now);
     // its caption's words in its name; a key its shortcut, drawn as a hint, the name its action's (styles §10)
     const shown = caption ? caption.value : (item.caption as string | undefined);
-    const named = captionName(title, shown);
-    setAttr(button, 'aria-label', named.name);
-    setAttr(button, 'aria-keyshortcuts', named.keys);
+    const named = captionName(name, shown);
+    const n = count && (isState(count) ? count.value : (count as number));
+    if (countEl) {
+      countEl.textContent = n ? String(n) : '';
+      setAttr(countEl, 'hidden', !n);
+    }
+    setAttr(button, 'aria-label', n ? `${named.name} (${n})` : named.name);
+    setAttr(button, 'aria-keyshortcuts', keys?.aria ?? named.keys);
     if (captionEl) {
       const text = named.keys ? '' : (shown ?? '');
-      if (captionEl.textContent !== text) captionEl.textContent = text;
+      // kept whole it wraps (styles §10)
+      if (!item.captionWhole) writeCutText(captionEl, text);
+      else if (captionEl.textContent !== text) captionEl.textContent = text;
       setAttr(captionEl, 'data-key-hint', named.keys ? shown : undefined);
       // while it has no words the button is a square one: no caption's padding, no gap before nothing
       setAttr(captionEl, 'hidden', !shown);
@@ -521,17 +533,15 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
     // A button with a menu shows the menu instead of a tooltip (both would open in the same spot); disabled, its reason.
     // Its caption, cut, still shows whole (`data-tip-overflow`, its own text while a part is cut), on the side away
     // from its menu (styles §10, cut text).
-    const tip = reason ? `${title}: ${reason}` : hasMenu && !d ? undefined : title;
+    const tip = reason ? `${name}: ${reason}` : hasMenu ? undefined : actionTip(now);
     setAttr(button, 'data-tip', tip);
     setAttr(button, 'data-tip-overflow', tip === undefined && item.caption && !item.captionWhole ? '' : undefined);
     setAttr(button, 'data-tip-side', tip === undefined ? ctx.awaySide : ctx.tipSide);
-    setAttr(button, 'aria-disabled', d ? 'true' : undefined);
+    setAttr(button, 'aria-disabled', reason ? 'true' : undefined);
     // The reason, for assistive technology too (the tooltip is only seen).
     setAttr(button, 'aria-description', reason);
-    if (pressed) setAttr(button, 'aria-pressed', String(pressed.value));
+    setAttr(button, 'aria-pressed', now.on === undefined ? undefined : String(now.on));
     if (expanded) setAttr(button, 'aria-expanded', String(expanded.value));
-    if (visible) setAttr(button, 'hidden', !visible.value);
-    else if (item.visible === false) setAttr(button, 'hidden', true);
     if (badgeSlot) {
       const b = isState(badge) ? (badge as ReadonlyState<IconRef | undefined>).value : (badge as IconRef);
       if (b !== shownBadge) {
@@ -543,13 +553,11 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
       setAttr(button, 'data-badged', !!b);
     }
   };
-  const sources: WatchSource[] = [];
-  if (face) sources.push(face);
-  if (pressed) sources.push(pressed);
+  const sources: WatchSource[] = [...reader.sources];
   if (expanded) sources.push(expanded);
-  if (disabled) sources.push(disabled);
   if (caption) sources.push(caption);
   if (visible) sources.push(visible);
+  if (isState(count)) sources.push(count);
   if (isState(badge)) sources.push(badge as ReadonlyState<IconRef | undefined>);
   if (sources.length) watch(sources, render);
   else render();
@@ -557,10 +565,15 @@ function ToolbarButton(props: { item: ToolbarItem; ctx: ButtonContext }) {
 }
 
 /** The open menu of a toolbar: the one menu level (`menuLevels`, context-menu §1, §2) in a floating layer by its button. */
-function ToolbarMenu(props: { open: OpenMenu; menus: ToolbarMenus; side: ToolbarMenuSide }) {
+function ToolbarMenu(props: {
+  open: OpenMenu;
+  menus: ToolbarMenus;
+  side: ToolbarMenuSide;
+  source: ActionSource | undefined;
+}) {
   const { open, menus } = props;
   const { item, button } = open;
-  const rows = held(item.menu, [] as readonly ToolbarMenuRow[]);
+  const rows = held(item.menu, [] as readonly MenuItem[]);
   // Opened by a tap on a button with its own action: that action first (the tap did not run it).
   const anchor = () => button;
   // Closed while it had the focus (Esc, a choice): the focus goes back to its button, not to the page.
@@ -583,10 +596,10 @@ function ToolbarMenu(props: { open: OpenMenu; menus: ToolbarMenus; side: Toolbar
         {(list) => {
           // The shared level, its flyouts in this layer (the top layer, by its button): a choice or Tab closes the
           // menu, the focus back on the button; beside a vertical bar the arrow back closes it too.
-          const own = menuLevels(menuItemsOf(open.touch ? withOwnAction(item, list, anchor) : list), {
-            label: item.face?.value.title ?? item.title,
+          const own = menuLevels(open.touch ? withOwnAction(item, list, anchor) : list, {
+            ...(props.source ? { source: props.source } : {}),
+            label: button.getAttribute('aria-label') ?? '',
             hosted: true,
-            popovers: true,
             openOnHover: true,
             mount: () => el,
             close: () => menus.hide(),
@@ -604,7 +617,13 @@ function ToolbarMenu(props: { open: OpenMenu; menus: ToolbarMenus; side: Toolbar
   ) as HTMLElement;
   menus.el = el;
   const floating = (
-    <Floating anchor={button} placement={props.side} gap={MenuGap} shift={vertical ? 0 : MenuPad}>
+    <Floating
+      anchor={button}
+      placement={props.side}
+      gap={MenuGap}
+      shift={vertical ? 0 : MenuPad}
+      onGone={() => menus.hide()}
+    >
       {el}
     </Floating>
   );
@@ -620,26 +639,4 @@ function ToolbarMenu(props: { open: OpenMenu; menus: ToolbarMenus; side: Toolbar
     if (!now || el.contains(now)) button.focus({ preventScroll: true });
   });
   return floating;
-}
-
-/**
- * A toolbar menu's rows as the shared level's items: a group starts with a separator, or with its heading; a toggle
- * (`pressed`) or a choice's row is checkable, its state followed while open; `keys` over `hint` at the row's end.
- */
-function menuItemsOf(rows: readonly ToolbarMenuRow[]): ContextMenuItem[] {
-  return rows.map((row, i) => {
-    const starts = i > 0 && row.group !== rows[i - 1].group;
-    return {
-      id: row.id,
-      label: row.label,
-      ...(row.icon ? { icon: row.icon } : {}),
-      ...(row.keys ? { shortcut: row.keys } : row.hint ? { hint: row.hint } : {}),
-      ...(row.pressed ? { checked: row.pressed, ...(row.choice ? {} : { toggle: true }) } : {}),
-      ...(row.disabled ? { disabled: row.disabled } : {}),
-      ...(starts ? { separated: true } : {}),
-      ...(row.heading && (i === 0 || starts) ? { heading: row.heading } : {}),
-      ...(row.items ? { items: menuItemsOf(row.items) } : {}),
-      run: () => row.run?.(),
-    };
-  });
 }

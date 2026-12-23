@@ -28,6 +28,7 @@ import {
   selectAddress,
   type Value,
 } from '@molstar/core/repr/tree';
+import { operandFits } from '@molstar/seq-core/theme/ids';
 import { type Key, keySet, subtractKeys } from './keys.js';
 import {
   annotationsOf,
@@ -118,7 +119,7 @@ let active: Shared | undefined;
 function numberingId(form: Node): string {
   const v = param(form, 'numbering');
   if (v === undefined) return DefaultNumbering;
-  if (typeof v === 'string' || typeof v === 'number') return `${v}`;
+  if (typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint') return `${v}`;
   return fail('seq.query.form.param', 'A numbering is named by a word');
 }
 
@@ -280,13 +281,6 @@ function locationForm(on: (ctx: Ctx, form: Node, system: QuerySystem) => Locatio
 
 // ---- element forms ----
 
-/** Whether an item's value fits a param: the same atom, or an atom held by a list param. */
-function fits(v: Value, x: Atom | undefined): boolean {
-  if (x === undefined) return false;
-  if (Array.isArray(v)) return v.some((y) => Object.is(y, x));
-  return Object.is(v, x);
-}
-
 const item: Resolve = (ctx, form, prefix) => {
   const params = form.params ?? {};
   const keys = Object.keys(params);
@@ -297,14 +291,17 @@ const item: Resolve = (ctx, form, prefix) => {
       fail('seq.query.form.param', 'A form of kind item names a field its annotation does not have', {
         hint: `params: ${['id', ...new Set(anns.flatMap((a) => a.fields))].join(', ')}`,
       });
+  const { id, ...fields } = params;
+  const key = id === undefined ? undefined : operandFits(id);
+  const fits = Object.keys(fields).map((k) => [k, operandFits(fields[k])] as const);
   const out: Key[] = [];
   for (const a of anns) {
     const read = a.items();
     stage(ctx, read.pending);
     for (const it of read.items) {
       tick(ctx);
-      let ok = true;
-      for (const k of keys) if (!(ok = fits(params[k], k === 'id' ? it.key : it.fields?.[k]))) break;
+      let ok = !key || key(it.key);
+      for (let i = 0; ok && i < fits.length; i++) ok = fits[i][1](it.fields?.[fits[i][0]]);
       if (ok) out.push({ owner: a.address, key: it.key });
     }
   }

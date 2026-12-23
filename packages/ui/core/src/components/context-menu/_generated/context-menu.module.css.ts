@@ -15,6 +15,7 @@ export const classes = {
   'label': 'msui-context-menu-label',
   'menu': 'msui-context-menu-menu',
   'row': 'msui-context-menu-row',
+  'rows': 'msui-context-menu-rows',
   'separator': 'msui-context-menu-separator',
   'slot': 'msui-context-menu-slot',
 } as const;
@@ -24,11 +25,11 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   --msui-icon-size: var(--msui-icon-sm);
   z-index: var(--msui-z-overlay);
   min-width: 180px;
-  padding: var(--msui-space-1) var(--msui-surface-pad);
+  max-width: min(320px, var(--msui-float-width, 320px));
+  max-height: var(--msui-float-height, 100vh);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
@@ -36,45 +37,50 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   --msui-rise-y: calc(-1 * var(--msui-rise));
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
   border: 0;
+  flex-direction: column;
   margin: 0;
-  display: grid;
+  padding: 0;
+  display: flex;
   position: fixed;
   inset: 0 auto auto 0;
+  overflow: hidden;
 
   &:focus {
     outline: none;
   }
 }
 
-.msui-context-menu-menu:where([popover]) {
-  max-height: calc(100vh - 2 * var(--msui-space-1));
-}
-
 .msui-context-menu-menu:where([data-hosted]) {
-  max-height: calc(100vh - var(--msui-space-4));
   animation: none;
   position: static;
-  overflow-y: auto;
+}
+
+.msui-context-menu-rows {
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+  display: grid;
 }
 
 .msui-context-menu-row {
   align-items: center;
   column-gap: var(--msui-icon-gap);
-  height: var(--msui-row);
-  padding-inline: var(--msui-inner);
+  min-height: var(--msui-row);
+  padding: calc((var(--msui-row) - var(--msui-leading-sm)) / 2) var(--msui-inner);
   border-radius: var(--msui-radius-md);
   color: var(--msui-text);
   text-align: left;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: auto 1fr;
   display: grid;
 
-  [data-icons] > & {
-    grid-template-columns: var(--msui-icon-slot) 1fr auto;
+  [data-icons] & {
+    grid-template-columns: var(--msui-icon-slot) auto 1fr;
+  }
+
+  & > :last-child {
+    justify-self: end;
   }
 
   &:hover:not([aria-disabled="true"]), &[aria-expanded="true"], &:focus-visible {
     background: var(--msui-control-hover);
-    color: var(--msui-text);
   }
 
   &:focus-visible {
@@ -84,6 +90,10 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
+  }
+
+  &[data-danger] {
+    color: color-mix(in oklab, var(--msui-danger), var(--msui-text) 40%);
   }
 
   &[aria-disabled="true"] {
@@ -107,32 +117,51 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 }
 
 .msui-context-menu-label {
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
-.msui-context-menu-menu[data-narrow] > .msui-context-menu-row {
-  grid-template-columns: minmax(0, 1fr) auto;
+.msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+  content: attr(aria-description);
+  content: attr(aria-description) / "";
+  max-width: 240px;
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: break-word;
+  grid-area: 2 / 1 / auto / -1;
 }
 
-.msui-context-menu-menu[data-narrow][data-icons] > .msui-context-menu-row {
-  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+[data-icons] .msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+  grid-column: 2 / -1;
 }
 
-.msui-context-menu-menu[data-narrow] .msui-context-menu-label {
-  text-overflow: ellipsis;
-  overflow: hidden;
+.msui-context-menu-menu[data-narrow] .msui-context-menu-row {
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+}
+
+.msui-context-menu-menu[data-narrow][data-icons] .msui-context-menu-row {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) fit-content(50%);
 }
 
 .msui-context-menu-hint {
   color: var(--msui-text-subtle);
   font-family: inherit;
   font-size: var(--msui-text-xs);
+  text-align: end;
+  overflow-wrap: break-word;
   padding-inline-start: var(--msui-space-2);
+
+  &:is(kbd) {
+    white-space: nowrap;
+    justify-self: end;
+  }
 }
 
 .msui-context-menu-check {
   --msui-icon-size: var(--msui-icon-sm);
   width: var(--msui-icon-slot);
+  flex: none;
   justify-content: center;
   align-items: center;
   padding-inline-start: var(--msui-space-2);
@@ -149,7 +178,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
 
-  [data-icons] > & {
+  [data-icons] & {
     padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
   }
 

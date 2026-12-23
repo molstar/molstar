@@ -11,7 +11,6 @@ Code comments cite its sections (`tree §3`).
 | `hover.ts`        | `RowHover`: the row under the pointer written to `hovered` (DOM-free)        |
 | `cascade.ts`      | `cascadeShown`: a tree's eyes as a cascade (states, DOM-free)                |
 | `move.ts`         | `TreeMove`, `treeMove`: rows moved between rows, by a drag and the keyboard  |
-| `paint.ts`        | `paintToggles`: a toggle column painted by a drag                            |
 | `tree.module.css` | the rows' placing, the fold's clip, the chevron, members, lit and muted rows |
 
 ## 1. The tree
@@ -40,10 +39,12 @@ Code comments cite its sections (`tree §3`).
   else, or where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick, as a click: it picks
   the row, Shift+Enter adds it, and it never opens it (opening, a layer's focus of the camera and the surroundings,
   stays the double-click's and the row's Focus action; the author, 2026-12-01: "pick only"). A right-click, Shift+F10
-  and the menu key `onMenu` (the same menu as the row's "…"). A press (a click, Enter, Space) is the selection's
-  (`fromPointer`), or the host's own where it gives `onPick` (it gets the event: a layer list's second click unpicks
-  after a wait); Mod+A and Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with
-  nothing selected goes on to the next rung (keys K2); a single pick's tree takes neither (below).
+  and the menu key `onMenu` (the same menu as the row's "…"): at the pointer, or by the row itself (`{ below }`, found
+  again when made again), so near the window's end it goes over the row and does not cover it. A press (a click, Enter,
+  Space) is the selection's (`fromPointer`), or the host's own where it gives `onPick` (it gets the event: a layer
+  list's second click unpicks after a wait); Mod+A and Escape are the selection's (`fromKey`), taken (stopped) only when
+  they act, so an Escape with nothing selected goes on to the next rung (keys K2); a single pick's tree takes neither
+  (below).
 - **A key's move is one frame write** (`TreeNavigation`'s `inFrame`, dom §3's frame lane): the row an arrow, Home or End
   moves to is made active, scrolled to and focused in the next frame's tick, the last of that frame's moves only, found
   by its key then (rows that came or went above it meanwhile move it, not the move); so what a focus sets off (the
@@ -95,6 +96,13 @@ Code comments cite its sections (`tree §3`).
   when the tree goes; a hover another writer set is never its to clear. Why: a canvas and a list light each other's
   things; a write a move would wake every listener at pointer rate; a hover left on a row no list shows stays lit on the
   canvas.
+- **A tree filtered** (`filterTree(roots, kidsOf, match, { keepDescendants? })`, `virtual-list/`, beside `flattenTree`):
+  a node is kept when it matches or something under it is kept, so a match keeps its ancestors and the tree its places;
+  with `keepDescendants` a match keeps everything under it too. Every kept node says how many of its descendants are
+  kept and how many it has (`kept`, `total`: a group reads "3 of 12"). Pure, its result the roots `flattenTree` takes;
+  the walk iterative (a deep tree takes no stack), a cycle not walked twice. A property test holds it: every kept node's
+  ancestors kept, every match kept, the counts adding up. Why: a filtered tree keeps its places, and a group says how
+  many it still holds.
 - **The lists take it too**: `VirtualList`'s `selection` (a `listbox` unless its `role` says otherwise, its name
   required: warned without one; its rows `aria-selected`, a press read on the window, `data-lit` the lit step,
   neighbours one block; on a focused row ↑↓ move the focus a row, scrolled into view, Home and End to the ends,
@@ -220,18 +228,3 @@ A row whose content comes from a check (a service's answer, a lazily loaded part
   is said then (`announce`, `labels.moved(rows, target, where)` by their names, read before the move: "Moved Page 2
   after Page 3", several "Moved 3 rows before Notes"); a drag says nothing (its marks showed it). Why: a drag is never
   the only way (WAI-ARIA), a moved row keeps the person's place, and a reader hears where a move put it.
-
-## 6. Paint
-
-- **Paint** (`paintToggles(container, { cell, valueOf(key), set(keys, on), keyOf?, labels? })`, exported beside the
-  tree): a press on a toggle cell (`cell`, a selector: an eye's `[data-eye]`) dragged past the click slop (4 px) along
-  the column sets every row crossed to the pressed row's new value (its value now, turned), drawn as it goes
-  (`data-paint` on or off: ringed in the accent, an off one's icon dimmed); `set` is called once at the release (one
-  step, the rows crossed in the order crossed, the pressed one first), and the release's click is the drag's. Escape
-  during the drag puts them back (as a cancel, a lost release, the window's blur, the scope's end), and its release's
-  click is no press. A press without a move is a press (the cell's own click). The rows crossed are read from the cells'
-  boxes at each move, between the pointer's last place and this one, so a fast move skips none and rows made or scrolled
-  meanwhile (a virtualised tree) are read as they are. A cell's key is its row's (`data-tree-key`, `data-key`,
-  `data-id`) unless `keyOf` says; `labels.painted(count, on)` is said at the release. Its listeners attach once with the
-  scope (dom §6). It takes any container: a tree's (the host's eyes), a legend's (legend §1), a plain list of `ViewRow`s
-  with eyes. Why: a column of eyes set in one gesture, as layer eyes in drawing apps, in one undo step.

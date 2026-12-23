@@ -4,17 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Color } from '@molstar/core/util/color/color';
-import { ColorNames } from '@molstar/core/util/color/names';
-import { Hsl } from '@molstar/core/util/color/spaces/hsl';
-import { Rgb } from '@molstar/core/util/color/spaces/rgb';
+import { parseCssColor } from '../styles/color.js';
 
 // The ink of a canvas (stage §2): what is drawn over a canvas (a toolbar, a label, a band) takes its theme from the
 // canvas's background color, not from the UI's theme, so it stays readable on whatever the app draws. Generic: a CSS
 // color in, a theme out. DOM-free (a color it cannot read is the view's to resolve, `CanvasInk.resolved`).
 
-/** The theme of the chrome over a canvas: `dark` chrome (light text) on a dark background, `light` on a light one. */
-export type InkTheme = 'light' | 'dark';
+/**
+ * The theme of the chrome over a canvas: `dark` chrome (light text) on a dark background, `light` on a light one;
+ * `contrast` on a dark one while the UI around it is in high contrast (`inkIn`).
+ */
+export type InkTheme = 'light' | 'dark' | 'contrast';
 
 /** What a control drawn over a canvas needs: the canvas's color (a CSS color) and the chrome's theme on it. */
 export interface CanvasInk {
@@ -52,98 +52,23 @@ export function themeForColor(color: number): InkTheme {
   return themeForLuminance(luminance(color));
 }
 
-const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
-const NumberRe = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/;
-
-/** A channel: a number (0..255) or a percentage. */
-function rgbChannel(s: string): number | undefined {
-  const percent = s.endsWith('%');
-  const n = percent ? s.slice(0, -1) : s;
-  if (!NumberRe.test(n)) return undefined;
-  return byte(percent ? (Number(n) * 255) / 100 : Number(n));
-}
-
-/** An alpha: a number (0..1) or a percentage; absent, 1. */
-function alphaOf(s: string | undefined): number | undefined {
-  if (s === undefined) return 1;
-  const percent = s.endsWith('%');
-  const n = percent ? s.slice(0, -1) : s;
-  if (!NumberRe.test(n)) return undefined;
-  return Math.max(0, Math.min(1, percent ? Number(n) / 100 : Number(n)));
-}
-
-/** A hue in degrees (`deg`, `turn`, `rad`, `grad` or a bare number). */
-function hueOf(s: string): number | undefined {
-  const m = /^(.*?)(deg|turn|rad|grad)?$/.exec(s);
-  if (!m || !NumberRe.test(m[1])) return undefined;
-  const v = Number(m[1]);
-  const deg = m[2] === 'turn' ? v * 360 : m[2] === 'rad' ? (v * 180) / Math.PI : m[2] === 'grad' ? v * 0.9 : v;
-  return ((deg % 360) + 360) % 360;
-}
-
-function fraction(s: string): number | undefined {
-  const n = s.endsWith('%') ? s.slice(0, -1) : s;
-  if (!NumberRe.test(n)) return undefined;
-  return Math.max(0, Math.min(1, Number(n) / 100));
-}
-
-const hsl = Hsl();
-const rgb = Rgb();
-
 /**
- * A CSS color as `[0xRRGGBB, alpha]`: `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa`; `rgb()` / `rgba()` and `hsl()` / `hsla()`
- * (comma or space separated, channels as numbers or percentages, an alpha after `/` or as a fourth); a CSS color name;
- * `transparent`. Undefined otherwise (`oklch()`, `color()`, `var()`: the view's to resolve).
+ * The ink in a UI of theme `ui` (styles §1): dark chrome is the `contrast` theme's while the UI is in it (dark too, with
+ * the accent, the text and the edges the person asked for). On a light canvas it stays `light`: the contrast theme's
+ * colors are for a dark one.
  */
-export function parseColorAlpha(text: string): readonly [color: number, alpha: number] | undefined {
-  const t = text.trim().toLowerCase();
-  if (t === 'transparent') return [0, 0];
-  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(t)?.[1];
-  if (hex) {
-    const full = hex.length <= 4 ? [...hex].map((c) => c + c).join('') : hex;
-    const alpha = full.length === 8 ? Number.parseInt(full.slice(6), 16) / 255 : 1;
-    return [Number.parseInt(full.slice(0, 6), 16), alpha];
-  }
-  const fn = /^(rgba?|hsla?)\(\s*([^()]*?)\s*\)$/.exec(t);
-  if (fn) {
-    const [body, alphaPart] = fn[2].split(/\s*\/\s*/);
-    const parts = body.split(/\s*,\s*|\s+/).filter(Boolean);
-    if (alphaPart === undefined ? parts.length !== 3 && parts.length !== 4 : parts.length !== 3) return undefined;
-    const alpha = alphaOf(alphaPart ?? parts[3]);
-    if (alpha === undefined) return undefined;
-    if (fn[1].startsWith('rgb')) {
-      const r = rgbChannel(parts[0]);
-      const g = rgbChannel(parts[1]);
-      const b = rgbChannel(parts[2]);
-      return r === undefined || g === undefined || b === undefined ? undefined : [(r << 16) | (g << 8) | b, alpha];
-    }
-    const h = hueOf(parts[0]);
-    const s = fraction(parts[1]);
-    const l = fraction(parts[2]);
-    if (h === undefined || s === undefined || l === undefined) return undefined;
-    hsl[0] = h;
-    hsl[1] = s;
-    hsl[2] = l;
-    // Rounded per channel (`Hsl.toColor` truncates: 127.5 is 0x7f).
-    Hsl.toRgb(rgb, hsl);
-    return [(byte(rgb[0] * 255) << 16) | (byte(rgb[1] * 255) << 8) | byte(rgb[2] * 255), alpha];
-  }
-  return Object.hasOwn(ColorNames, t) ? [ColorNames[t as keyof typeof ColorNames] as number, 1] : undefined;
-}
-
-/** `0xRRGGBB` as `#rrggbb`. */
-export function colorHex(color: number): string {
-  return Color.toHexStyle(Color(color & 0xffffff));
+export function inkIn(ink: InkTheme, ui: string | undefined): InkTheme {
+  return ink === 'dark' && ui === 'contrast' ? 'contrast' : ink;
 }
 
 /**
- * The ink on a background color (a CSS color, kept as given). A color that does not parse, or one not opaque (what is
- * behind it shows through: a nearly transparent black is the page's color, not black), is not resolved: light chrome
- * until a view composites it over what is behind it through the CSS engine (stage §2).
+ * The ink on a background color (a CSS color, kept as given), in a UI of theme `ui` (`inkIn`). A color that does not
+ * parse, or one not opaque (what is behind it shows through: a nearly transparent black is the page's color, not black),
+ * is not resolved: light chrome until a view composites it over what is behind it through the CSS engine (stage §2).
  */
-export function inkForColor(color: string): CanvasInk {
-  const parsed = parseColorAlpha(color);
+export function inkForColor(color: string, ui?: string): CanvasInk {
+  const parsed = parseCssColor(color);
   return parsed === undefined || parsed[1] < 1
     ? { theme: 'light', color, resolved: false }
-    : { theme: themeForColor(parsed[0]), color, resolved: true };
+    : { theme: inkIn(themeForColor(parsed[0]), ui), color, resolved: true };
 }

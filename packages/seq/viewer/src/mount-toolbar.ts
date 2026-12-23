@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import { Toolbar, type ToolbarItem } from '@molstar/ui/components/toolbar/toolbar';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { render } from '@molstar/ui/dom/render';
@@ -29,8 +30,9 @@ export function mountToolbar(
   const items: ToolbarItem[] = toolbarButtons(viewer, commands).map((b) => ({
     id: b.command,
     icon: b.icon as ToolbarItem['icon'],
-    title: b.title,
-    disabled: b.disabled,
+    label: b.label,
+    keys: b.chord,
+    reason: derive(b.disabled, (d) => d || undefined),
     run: () => void b.run(),
   }));
   // the tooltips are the render scope's: they go with it

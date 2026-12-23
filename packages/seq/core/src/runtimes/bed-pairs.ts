@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
+import type { FieldColumn } from '@molstar/seq-core/data';
+import { CategoryColumn, type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
 import type { PairsList, RangesField } from '../data/protocol.js';
 import type { BedCauses } from './bed-issues.js';
 import { type DeclaredType, positionOf, strandOf } from './bed-parse.js';
@@ -305,7 +306,7 @@ export function pairsIn(rows: PairsRows, index: PairsIndex, sys: number, start: 
   return Int32Array.from(found).sort();
 }
 
-function gathered(values: readonly (number | string | null)[], type: ColumnType, rows: Int32Array): Column {
+function gathered(values: readonly (number | string | null)[], type: ColumnType, rows: Int32Array): FieldColumn {
   if (type === 'category') return categoryColumn(Array.from(rows, (r) => values[r] as string | null));
   const out =
     type === 'int32'
@@ -317,7 +318,7 @@ function gathered(values: readonly (number | string | null)[], type: ColumnType,
     const v = values[rows[i]] as number;
     out[i] = type === 'int32' && Number.isNaN(v) ? 0 : v;
   }
-  return out as Column;
+  return out as FieldColumn;
 }
 
 /** The pairs list of `found` rows: both ends' systems, positions and strands, `id` the name (`.` none), `row`. */

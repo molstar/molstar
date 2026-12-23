@@ -46,6 +46,32 @@ retiring is the creator's.
   (`useReactive(active ? x : undefined)`). The caller passes `createRoot` (`react-dom/client` or
   `preact/compat/client`). Disposed, its container leaves at once and the root unmounts in a microtask: never
   synchronously inside a React render or commit (a React app hosting a UI element whose view is a React view).
+- `UiPart`: a part (any component of the JSX runtime: the library's, or one the page writes with
+  `@jsxImportSource @molstar/ui/dom`) in a `div` of its own in a React tree. It adopts the UI's styles where it is (the
+  document, a shadow root) and releases them as it goes; its `div` is a UI root (`msui-root`) unless it is in one
+  (styles §9.1). Why: a page takes a part without writing an element for it.
+- A part runs once, so what its props are is decided at its mount: a **state** is followed in place; a **function** is
+  called as of the last render, so an inline one is never stale and renders nothing again; **any other value** that
+  changes (records and arrays compared by their items) renders the part again. Why again: a value never followed would
+  be shown stale without a word; rendering again loses the focus and a drag, so one new on commits in a row warns once.
+- **A part's content may be React's** (`UiPart`'s `children`, for a part whose `children` may be an element): React
+  renders them in an element of its own without a box (`display: contents`), which the part gets as its child and lays
+  where its content goes. They keep React's context, state and events (bubbling through the part to the page), stay in
+  place while the part follows its states and when it is rendered again, and are gone with it. They come right after the
+  part's mount, before the paint: their effects and focus find them where they lie; a part that reads its content at its
+  mount finds the element empty. Why an element that is moved, not a portal: a portal needs `react-dom`, which the
+  package leaves to the page.
+- `useValueState(value)`: a value React holds as one state, set at each commit: what a controlled field takes.
 - `UiElementHost`: one of the UI's elements in a React tree, its properties (models, callbacks) set through a ref, since
   React 18 would set them as attributes. Only values that changed are written, and a property no longer given is set
   back to `undefined` (a stale callback is not kept).
+- A host's `className` is written class by class, only its first value being React's. Why: the UI keeps `msui-root` on
+  the same element, which React would write over; and React 18 sets no `class` on a custom element from `className`.
+- `useScopeEffect(effect, deps)`: `useEffect` in a scope (dom §1), for what is installed on an element of the page and
+  belongs to one (`installTooltips`, `on`); what it returns runs as the scope goes.
+
+## 5. Without a document
+
+The entry loads, and a part renders as its empty host (its children not in it), where there is none (a server); it is
+rendered in the page, at the commit that takes the host over. Its layout effects are plain effects there. Why: React 18
+warns of each layout effect on a server.

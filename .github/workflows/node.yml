@@ -29,6 +29,8 @@ jobs:
       # @molstar/ui's generated files (the CSS modules, the spacing scale, the icons) and the Storybook's configuration
       - name: Check @molstar/ui's generated styles and icons
         run: pnpm -C packages/ui/core run styles:check && pnpm -C packages/ui/core run icons:check
+      - name: Check @molstar/struct-viewer's generated styles
+        run: pnpm -C packages/struct/viewer run styles:check
       - name: Type-check the Storybook configuration
         run: pnpm -C storybook run typecheck
       # the stories and the tests of @molstar/ui, which `tsc -b` leaves out

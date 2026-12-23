@@ -9,10 +9,11 @@
 
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stageCanvas } from '../../stage/stage-canvas.js';
 import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
-import { DefaultStatusLabels, StatusChips, StatusLine, StatusPill } from '../status-line.js';
+import { DefaultStatusLabels, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
@@ -20,6 +21,7 @@ import { messageMs, StatusModel } from '../status-model.js';
 import { axeViolations } from '../../testing/axe.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
+import { hover } from '../../testing/gestures.js';
 
 // The status column's lines (status §2): a finished one goes on its own, held while hovered (a ring around its first
 // action counts it down, no bar); an error stays until its ✕; a task's pill is made once and follows its progress.
@@ -56,7 +58,7 @@ describe('StatusPill', () => {
     expect(host.querySelector('svg[class*="ring"]')).toBeNull();
     vi.advanceTimersByTime(600);
     const line = host.firstElementChild as HTMLElement;
-    line.dispatchEvent(new Event('pointerenter'));
+    hover(line);
     vi.advanceTimersByTime(2000);
     expect(dismissed).not.toHaveBeenCalled();
     line.dispatchEvent(new Event('pointerleave'));
@@ -64,6 +66,32 @@ describe('StatusPill', () => {
     expect(dismissed).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(dismissed).toHaveBeenCalledTimes(1);
+  });
+
+  it('comes under a resting pointer: not held, until the pointer moves (input §1)', () => {
+    const at = { clientX: 20, clientY: 20 };
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    const pill = () => host.querySelector<HTMLElement>('[data-kind]')!;
+    const enter = () => {
+      pill().dispatchEvent(new PointerEvent('pointerover', { bubbles: true, ...at }));
+      pill().dispatchEvent(new PointerEvent('pointerenter', at));
+    };
+    hover(document.body, at);
+    status.post('Saved', 'success');
+    flush();
+    enter();
+    vi.advanceTimersByTime(3000);
+    flush();
+    expect(pill()).toBeNull();
+    hover(document.body, at);
+    status.post('Saved', 'success');
+    flush();
+    enter();
+    pill().dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 21, clientY: 20 }));
+    vi.advanceTimersByTime(10000);
+    flush();
+    expect(pill()).not.toBeNull();
   });
 
   it('is held while the focus is in it', () => {
@@ -142,7 +170,7 @@ describe('StatusLine', () => {
       const rect = ring.querySelector('rect')!;
       const playState = () => getComputedStyle(rect).getPropertyValue('animation-play-state');
       expect(playState()).not.toBe('paused');
-      pill.dispatchEvent(new Event('pointerenter'));
+      hover(pill);
       expect(pill.hasAttribute('data-held')).toBe(true);
       expect(playState()).toBe('paused');
       pill.dispatchEvent(new Event('pointerleave'));
@@ -152,7 +180,7 @@ describe('StatusLine', () => {
     removeSheet();
     // the toast's time held, then on from where it was
     vi.advanceTimersByTime(600);
-    line()!.dispatchEvent(new Event('pointerenter'));
+    hover(line()!);
     vi.advanceTimersByTime(3000);
     flush();
     expect(line()).not.toBeNull();
@@ -531,11 +559,16 @@ describe('StatusLine actions (a failed command: status §1, §2)', () => {
     status.retire();
   });
 
-  it("in a stage, with no returnFocus: the ✕ gives the focus to the stage's canvas box", async () => {
+  it("in a stage, by `stageCanvas`: the ✕ gives the focus to the stage's canvas box", async () => {
     const status = new StatusModel();
     const stage = new StageModel({ empty: false });
     const host = mount(() => (
-      <Stage model={stage} canvas={<div />} canvasLabel="Stand-in view" status={<StatusLine status={status} />} />
+      <Stage
+        model={stage}
+        canvas={<div />}
+        canvasLabel="Stand-in view"
+        status={<StatusLine status={status} returnFocus={stageCanvas} />}
+      />
     ));
     status.post('Export failed', 'error', { actions: [{ label: 'Retry', run: () => {} }] });
     flush();
@@ -647,7 +680,7 @@ describe('a message cut on the line (status §2, styles §10)', () => {
     const text = host.querySelector('[data-kind] [data-tip-part]')!;
     Object.defineProperty(text, 'scrollWidth', { value: 300 });
     Object.defineProperty(text, 'clientWidth', { value: cut ? 100 : 300 });
-    text.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    hover(text);
     vi.advanceTimersByTime(1000);
     const tip = host.querySelector<HTMLElement>('[role="tooltip"]')!;
     return tip.hidden ? undefined : tip.textContent;
@@ -664,7 +697,7 @@ describe('a message cut on the line (status §2, styles §10)', () => {
 });
 
 describe('StatusLine labels', () => {
-  it('takes its text from `labels` (the rest English): the log tips, the ✕, each task’s Cancel, a chip’s ✕', () => {
+  it('takes its text from `labels` (the rest English): the log tips, the ✕, each task’s Cancel', () => {
     const status = new StatusModel();
     const host = mount(() => (
       <div>
@@ -673,7 +706,6 @@ describe('StatusLine labels', () => {
           onOpenLog={() => {}}
           labels={{ showProblems: 'Probleme', dismiss: 'Schließen', cancel: (t) => `${t} abbrechen` }}
         />
-        <StatusChips status={status} labels={{ clear: (c) => `${c} leeren`, clearTip: 'Leeren' }} />
       </div>
     ));
     status.post('Kaputt', 'error');
@@ -681,14 +713,11 @@ describe('StatusLine labels', () => {
       { id: '1', label: 'Laden', abort: () => {} },
       { id: '2', label: 'Rechnen', abort: () => {} },
     ]);
-    status.setChips([{ id: 'sel', label: '3 Reste', dismiss: () => {} }]);
     flush();
     expect(host.querySelector('button[data-tip="Probleme"]')).not.toBeNull();
     expect(host.querySelector('button[aria-label="Schließen"]')).not.toBeNull();
     const cancels = [...host.querySelectorAll('[data-task] button')].map((b) => b.getAttribute('aria-label'));
     expect(cancels).toEqual(['Laden abbrechen', 'Rechnen abbrechen']);
-    const clear = host.querySelector('button[aria-label="3 Reste leeren"]')!;
-    expect(clear.getAttribute('data-tip')).toBe('Leeren');
     status.retire();
   });
 
@@ -745,33 +774,18 @@ describe('StatusLine scopes (a line a pane, say)', () => {
   });
 });
 
-describe('StatusChips', () => {
-  it('activates a chip and clears it by its ✕', () => {
-    const status = new StatusModel();
-    const activate = vi.fn();
-    const host = mount(() => <StatusChips status={status} />);
-    status.setChips([{ id: 'sel', label: '3 items', activate, dismiss: () => status.setChips([]) }]);
-    flush();
-    (host.querySelector('button') as HTMLButtonElement).click();
-    expect(activate).toHaveBeenCalledTimes(1);
-    (host.querySelector('button[aria-label="Clear 3 items"]') as HTMLButtonElement).click();
-    flush();
-    expect(host.textContent).not.toContain('3 items');
-  });
-
-  it('is accessible (axe): a message, an error, a task and a chip', async () => {
+describe('StatusLine, accessible', () => {
+  it('is accessible (axe): a message, an error and a task', async () => {
     vi.useRealTimers();
     const status = new StatusModel();
     const host = mount(() => (
       <div>
         <StatusLine status={status} onOpenLog={() => {}} />
-        <StatusChips status={status} />
       </div>
     ));
     status.post('Loaded notes', 'success');
     status.post('No such file', 'error');
     status.setTasks([{ id: '1', label: 'Loading', progress: 0.4, abort: () => {} }]);
-    status.setChips([{ id: 'sel', label: '3 items', activate: () => {}, dismiss: () => {} }]);
     flush();
     expect(await axeViolations(host)).toBe('');
   });
@@ -781,5 +795,163 @@ describe('default count words', () => {
   it('writes a count with the locale separators and the plural', () => {
     expect(DefaultStatusLabels.count(1)).toBe('1 item');
     expect(DefaultStatusLabels.count(24512)).toBe('24,512 items');
+  });
+
+  it('a press on a message opens its entry whole in the log; one shown only finds what logged it (log §3)', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} onOpenLog={() => {}} />);
+    const press = () => {
+      flush();
+      host.querySelector<HTMLButtonElement>('[data-kind] button')!.click();
+      return status.log.reading.value?.id;
+    };
+    const m = status.post('Loaded notes');
+    status.log.setQuery('something else');
+    status.log.flush();
+    expect(press()).toBe(m.id);
+    expect(status.log.query.value).toBe('');
+    const failed = status.log.write({ text: 'Could not load', kind: 'error', code: 'x' });
+    status.post('Could not load', 'error', { log: false });
+    expect(press()).toBe(failed.id);
+    status.post('Cancelled', 'info', { log: false });
+    expect(press()).toBeUndefined();
+  });
+
+  it('a message wraps: up to its lines where a press opens it whole, onto all it needs without one', () => {
+    const status = new StatusModel();
+    const lines = (host: HTMLElement) =>
+      [...host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]')].map((e) =>
+        e.style.getPropertyValue('--msui-status-lines'),
+      );
+    const host = mount(() => (
+      <>
+        <StatusLine status={status} onOpenLog={() => {}} />
+        <StatusLine status={status} onOpenLog={() => {}} lines={1} />
+        <StatusLine status={status} />
+      </>
+    ));
+    status.post('A long message', 'info', { detail: 'and what to do' });
+    flush();
+    expect(lines(host)).toEqual(['3', '1', '']);
+    // cut after its last line, the tip has the words whole, by pointer and by keyboard
+    const [words] = host.querySelectorAll<HTMLElement>('[data-kind] [data-tip-part]');
+    const body = words.closest('button')!;
+    expect(body.getAttribute('data-tip')).toBe('Show the log');
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 80 });
+    Object.defineProperty(words, 'clientHeight', { configurable: true, value: 48 });
+    words.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    expect(body.getAttribute('data-tip')).toBe('A long message and what to do · Show the log');
+    Object.defineProperty(words, 'scrollHeight', { configurable: true, value: 48 });
+    body.focus();
+    expect(body.getAttribute('data-tip')).toBe('Show the log');
+  });
+
+  it('a task’s pill is a button with `onTask`, told its id; its name does not change with its progress', async () => {
+    const status = new StatusModel();
+    const pressed: string[] = [];
+    const host = mount(() => (
+      <StatusLine status={status} onTask={(id, at) => pressed.push(`${id} ${at.dataset.task}`)} />
+    ));
+    const abort = () => pressed.push('cancelled');
+    status.setTasks([{ id: 'load', label: 'Loading notes', progress: 0.1, abort }]);
+    flush();
+    const pill = host.querySelector<HTMLElement>('[data-task]')!;
+    expect(pill.dataset.task).toBe('load');
+    const [open, cancel] = pill.querySelectorAll('button');
+    const names: (string | null)[] = [];
+    for (let i = 1; i < 5; i++) {
+      status.setTasks([{ id: 'load', label: 'Loading notes', progress: i / 10, abort }]);
+      flush();
+      names.push(open.getAttribute('aria-label'));
+    }
+    expect(new Set(names)).toEqual(new Set(['Loading notes']));
+    expect(pill.textContent).toContain('40 %');
+    // the bar is read as a part of its own: not inside the button
+    const bar = pill.querySelector('[role="progressbar"]')!;
+    expect(bar.getAttribute('aria-valuenow')).toBe('40');
+    expect(open.contains(bar)).toBe(false);
+    // by keyboard (its button), and anywhere on its body
+    open.click();
+    pill.querySelector<HTMLElement>('[data-tip-part]')!.click();
+    cancel.click();
+    expect(pressed).toEqual(['load load', 'load load', 'cancelled']);
+    vi.useRealTimers();
+    expect(await axeViolations(host)).toBe('');
+  });
+
+  describe('a task asked for in the list (`showTask`)', () => {
+    // the line asks for the row and the way back; the app is only told
+    const told: string[] = [];
+    const both = () => {
+      const status = new StatusModel();
+      const host = mount(() => (
+        <>
+          <StatusLine
+            status={status}
+            onTask={(id) => told.push(id)}
+            returnFocus={() => host.querySelector<HTMLElement>('[data-canvas]')}
+          />
+          <button type="button" data-canvas="" />
+          <TaskList status={status} />
+        </>
+      ));
+      status.setTasks([
+        { id: 'a', label: 'Reading' },
+        { id: 'b', label: 'Loading' },
+      ]);
+      flush();
+      const open = (id: string) => host.querySelector<HTMLElement>(`[data-task="${id}"] button`)!;
+      const row = (id: string) => host.querySelector<HTMLElement>(`[data-task-row="${id}"]`)!;
+      const press = (id: string) => {
+        open(id).focus();
+        open(id).click();
+        flush();
+        vi.advanceTimersByTime(50);
+      };
+      return { status, host, open, row, press };
+    };
+
+    it('its row has the focus, again at each press; Escape gives it back to the pill', () => {
+      const t = both();
+      for (let i = 0; i < 2; i++) {
+        t.press('b');
+        expect(document.activeElement).toBe(t.row('b'));
+        const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        document.activeElement!.dispatchEvent(e);
+        expect(e.defaultPrevented).toBe(true);
+        expect(document.activeElement).toBe(t.open('b'));
+      }
+      expect(t.status.asked.value).toBeUndefined();
+    });
+
+    it('the task ends: from its row the focus goes to another, from its pill to where the line gives it', async () => {
+      const t = both();
+      t.press('b');
+      t.status.setTasks([{ id: 'a', label: 'Reading' }]);
+      flush();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(t.row('a'));
+      t.open('a').focus();
+      t.status.setTasks([]);
+      flush();
+      await Promise.resolve();
+      expect(document.activeElement).toBe(t.host.querySelector('[data-canvas]'));
+    });
+
+    it('one that ended before a list came is forgotten', () => {
+      const status = new StatusModel();
+      status.setTasks([{ id: 'a', label: 'Reading' }]);
+      status.showTask('a');
+      status.setTasks([]);
+      expect(status.asked.value).toBeUndefined();
+    });
+  });
+
+  it('without `onTask` a pill is no button', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    status.setTasks([{ id: 'load', label: 'Loading' }]);
+    flush();
+    expect(host.querySelector('[data-task] button:not([hidden])')).toBeNull();
   });
 });

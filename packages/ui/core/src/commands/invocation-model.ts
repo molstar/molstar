@@ -9,8 +9,9 @@
 
 import { derive, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
 import { sameShallow, shallowEqualArrays } from '@molstar/core/util/object';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { argsFor, type FieldValue, type FormFieldView, keptValues, readValue } from '../forms/flat-fields.js';
+import { completeArgs, readFormats, startArgs } from './arguments.js';
+import type { CommandParams } from './fields.js';
+import { type FieldValue, type FormFieldView, keptValues, readValue } from './flat-fields.js';
 import type { InvocationInit, InvocationState } from './invocation-state.js';
 import {
   type Built,
@@ -26,6 +27,7 @@ import {
   optionsOf,
   type SentenceField,
   sentenceFields,
+  split,
 } from './sentence.js';
 import { readTail } from './tail.js';
 import { refusalOf } from './validate.js';
@@ -72,10 +74,23 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     const { command, context } = init;
     this.command = command;
     this.init = init;
-    // Defaults first, then a preset's values; those that fit, then the tail: typed words win.
-    const seed = { ...command.defaults?.(context.value), ...init.preset };
-    let built = build(command, context.value, seed);
-    const initial = keptValues(built.fields, seed);
+    // What every way in starts with (commands §2.5), what does not fit left for the person to say; then the tail: typed
+    // words win.
+    const start = startArgs(command, {
+      ctx: context.value,
+      ...(init.offered ? { offered: init.offered } : {}),
+      ...(init.given ? { given: init.given } : {}),
+      ...(init.readParam ? { read: init.readParam } : {}),
+    });
+    readFormats(command, init.formats, start.values, context.value);
+    let built = split(command, start.params, start.takes);
+    const initial = keptValues(built.fields, start.values as CommandValues);
+    // the rest are options set: no sentence holds them (commands §3.4)
+    const optionsOver = (b: Built) =>
+      Object.fromEntries(
+        Object.entries(start.values).filter(([k]) => k in b.takes && !b.fields.some((f) => f.id === k)),
+      );
+    this.#options = optionsOver(built);
     const tail = readTail({
       fields: built.fields,
       tail: init.tail ?? '',
@@ -87,7 +102,8 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     Object.assign(initial, tail.values);
     // The tail set a field that reshapes the params ("from an archive"): the params the values make.
     if (command.reshapes?.some((k) => tail.values[k] !== undefined)) {
-      built = build(command, context.value, initial);
+      built = build(command, context.value, { ...this.#options, ...initial }, init.readParam);
+      this.#options = optionsOver(built);
       const kept = keptValues(built.fields, initial);
       for (const k of Object.keys(initial)) if (!(k in kept)) delete initial[k];
     }
@@ -102,12 +118,13 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     this.#state = new State<InvocationState>(
       {
         status: 'editing',
+        takes: built.takes,
         params: built.params,
         fields,
         formOnly: built.formOnly,
         action: command.action ?? 'Run',
         values: initial,
-        optionValues: {},
+        optionValues: this.#options,
         controls: {},
         ...(field ? { field } : {}),
         text: '',
@@ -126,12 +143,12 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     const sFields = slice('fields');
     const sValues = slice('values');
     const sField = slice('field');
-    const sParams = slice('params');
+    const sTakes = slice('takes');
     // a format's value reads as its label (a ref as its item's name): read again as the context changes
     this.sentence = derive(
-      [sParams, sFields, sValues, sField, slice('proposed'), slice('error'), context],
-      (params, fields, values, field, proposed, error, ctx) =>
-        sentenceFields(params, fields, values, field, proposed, error, (f, v) => formatLabel(this.formatOf(f), v, ctx)),
+      [sTakes, sFields, sValues, sField, slice('proposed'), slice('error'), context],
+      (takes, fields, values, field, proposed, error, ctx) =>
+        sentenceFields(takes, fields, values, field, proposed, error, (f, v) => formatLabel(this.formatOf(f), v, ctx)),
     );
     // The active field's own value: a set of another field (or an option) does not list the choices again.
     const sValue = derive([sValues, sField], (values, field) => (field === undefined ? undefined : values[field]));
@@ -164,7 +181,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       (fields, field) => fieldRange(fields.find((x) => x.id === field)),
       sameShallow,
     );
-    this.options = derive([sParams, slice('formOnly'), slice('optionValues')], optionsOf);
+    this.options = derive([sTakes, slice('formOnly'), slice('optionValues')], optionsOf);
 
     // `blocked` follows `when` both ways; the preview follows the context and the values.
     this.listenPermanently(context, () => {
@@ -172,15 +189,24 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       if (blocked !== this.#state.value.blocked) this.patch({ blocked });
       this.updatePreview();
     });
-    this.listenPermanently(this.#state, () => this.updatePreview());
+    let judged = [this.#values, this.#options];
+    this.listenPermanently(this.#state, () => {
+      // whether it can run may be about the values it has now
+      if (judged[0] !== this.#values || judged[1] !== this.#options) {
+        judged = [this.#values, this.#options];
+        const blocked = this.blockedReason();
+        if (blocked !== this.#state.value.blocked) this.patch({ blocked });
+      }
+      this.updatePreview();
+    });
   }
 
   get state(): ReadonlyState<InvocationState> {
     return this.#state.asReadonly;
   }
 
-  /** The params as they are now. */
-  get params(): PD.Params {
+  /** What the command takes now, as its `params` gave it. */
+  get params(): CommandParams {
     return this.#built.params;
   }
 
@@ -191,7 +217,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
 
   /** What a run would get now: the sentence's values, the options set, the params' defaults for the rest. */
   args(): CommandArgs {
-    return { ...argsFor(this.#built.params, this.#values), ...this.#options };
+    return completeArgs(this.#built.takes, { ...this.#values, ...this.#options });
   }
 
   // --- Moving between fields (commands §3.2) ------------------------------------------------------
@@ -239,7 +265,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     if (value === undefined) return this.clear(name);
     const f = this.fieldOf(name);
     if (!f) {
-      if (!(name in this.#built.params)) return false;
+      if (!(name in this.#built.takes)) return false;
       this.#options = { ...this.#options, [name]: value };
       this.patch({ optionValues: this.#options, error: undefined });
       this.#reshape(name);
@@ -275,7 +301,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
   clear(name: string): boolean {
     if (!this.editing()) return false;
     if (!this.fieldOf(name)) {
-      if (!(name in this.#options)) return name in this.#built.params;
+      if (!(name in this.#options)) return name in this.#built.takes;
       const { [name]: _, ...rest } = this.#options;
       this.#options = rest;
       this.patch({ optionValues: rest });
@@ -326,7 +352,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
 
   protected blockedReason(): string | undefined {
     try {
-      return refusalOf(this.command.when?.(this.init.context.value))?.message;
+      return refusalOf(this.command.when?.(this.init.context.value, this.args()))?.message;
     } catch (e) {
       return errorMessage(e);
     }
@@ -393,7 +419,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       return;
     }
     try {
-      sink.set(this.command.preview({ ...argsFor(this.#built.params, values), ...this.#options }, ctx));
+      sink.set(this.command.preview(completeArgs(this.#built.takes, { ...values, ...this.#options }), ctx));
     } catch {
       // A preview that fails shows nothing.
       this.#previewKey = undefined;
@@ -406,7 +432,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     if (!this.command.reshapes?.includes(changed)) return;
     let built: Built;
     try {
-      built = build(this.command, this.init.context.value, this.#primitiveValues());
+      built = build(this.command, this.init.context.value, { ...this.#values, ...this.#options }, this.init.readParam);
     } catch (e) {
       // The params as they were stay: only a field's error says what went wrong.
       this.fail(changed, errorMessage(e));
@@ -415,10 +441,11 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     if (built.key === this.#built.key) return;
     this.#built = built;
     this.#values = keptValues(built.fields, this.#values);
-    this.#options = Object.fromEntries(Object.entries(this.#options).filter(([k]) => k in built.params));
+    this.#options = Object.fromEntries(Object.entries(this.#options).filter(([k]) => k in built.takes));
     // Cleared, it stays on the field (as Backspace does elsewhere); set, it moves on to what is empty.
     const field = cleared ? changed : (nextEmpty(built.fields, this.#values, changed) ?? changed);
     this.patch({
+      takes: built.takes,
       params: built.params,
       fields: built.fields,
       formOnly: built.formOnly,
@@ -428,14 +455,6 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       text: '',
       pick: -1,
     });
-  }
-
-  /** What `params` is built from: the sentence's values and the options that are primitive. */
-  #primitiveValues(): CommandValues {
-    const out: Record<string, FieldValue> = { ...this.#values };
-    for (const [k, v] of Object.entries(this.#options))
-      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') out[k] = v;
-    return out;
   }
 }
 

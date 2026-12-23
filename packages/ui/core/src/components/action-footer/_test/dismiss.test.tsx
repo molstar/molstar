@@ -51,9 +51,9 @@ async function mount() {
     render(
       () => (
         <ActionFooter
-          label="Export"
+          action={{ label: 'Export', run: () => did.push('export') }}
           info={info}
-          secondary={{ label: 'Export again', onClick: () => did.push('again'), shown: kept }}
+          secondary={{ label: 'Export again', run: () => did.push('again'), shown: kept }}
           dismiss={{
             label: 'Clear the result',
             onClick: () => {
@@ -63,7 +63,6 @@ async function mount() {
             },
             shown: kept,
           }}
-          onApply={() => did.push('export')}
         />
       ),
       host,
@@ -109,7 +108,7 @@ describe('the info line’s dismiss and a secondary action by `shown`', () => {
   it('without `shown`, a secondary action is drawn as before', async () => {
     const host = document.createElement('div');
     document.body.append(host);
-    disposers.push(render(() => <ActionFooter secondary={{ label: 'Copy', onClick: () => {} }} />, host));
+    disposers.push(render(() => <ActionFooter secondary={{ label: 'Copy', run: () => {} }} />, host));
     await settle();
     expect(host.querySelector('button')?.textContent).toBe('Copy');
   });

@@ -12,9 +12,9 @@
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openMenuBeside } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { PlaybackDeck } from '@molstar/ui/components/playback/playback';
+import { PlaybackDeck } from '@molstar/ui/components/playback/playback-deck';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
 import { Toolbar, type ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
 import type { TimelineModel } from '@molstar/ui/components/playback/timeline-model';
@@ -38,7 +38,7 @@ import {
 } from './frames.js';
 
 /** The mode and periodic box menu (the row's actions): each item its command. */
-function optionsMenu(viewer: StructViewer, structure: Ref): ContextMenuItem[] {
+function optionsMenu(viewer: StructViewer, structure: Ref): MenuItem[] {
   const t = trajectoryOf(viewer.plugin)!;
   const mode = t.trajectory.value.mode;
   const periodic = t.frames.of(structure).value.periodic;
@@ -46,7 +46,8 @@ function optionsMenu(viewer: StructViewer, structure: Ref): ContextMenuItem[] {
     ...ModeOptions.map(([value, label]) => ({
       id: `mode:${value}`,
       label,
-      checked: mode === value,
+      choice: true,
+      on: mode === value,
       run: () => void viewer.run('trajectory.set-options', { mode: value }),
     })),
     ...(periodic === undefined
@@ -61,7 +62,8 @@ function optionsMenu(viewer: StructViewer, structure: Ref): ContextMenuItem[] {
             items: PeriodicOptions.map(([value, label]) => ({
               id: `periodic:${value}`,
               label,
-              checked: periodic === value,
+              choice: true,
+              on: periodic === value,
               run: () =>
                 void viewer.run('trajectory.set-periodic', { structure, on: value !== 'off', periodic: value }),
             })),
@@ -71,13 +73,14 @@ function optionsMenu(viewer: StructViewer, structure: Ref): ContextMenuItem[] {
 }
 
 /** A list's playback mode menu (the row's actions): its mode (`particles.set-options`), as a structure's. */
-async function particleMenu(viewer: StructViewer, list: Ref): Promise<ContextMenuItem[]> {
+async function particleMenu(viewer: StructViewer, list: Ref): Promise<MenuItem[]> {
   const r = await viewer.run('particles.read-list', { ref: list });
   const mode = r.ok ? (r.value as { playback?: { mode?: string } } | undefined)?.playback?.mode : undefined;
   return ModeOptions.map(([value, label]) => ({
     id: `mode:${value}`,
     label,
-    checked: mode === value,
+    choice: true,
+    on: mode === value,
     run: () => void viewer.run('particles.set-options', { ref: list, mode: value }),
   }));
 }
@@ -105,7 +108,7 @@ function playerViews(viewer: StructViewer, player: FramesPlayer) {
     word: FrameWord,
     icon: 'trajectory' as const,
     label,
-    menu: (): ContextMenuItem[] | Promise<ContextMenuItem[]> => optionsMenu(viewer, player.ref),
+    menu: (): MenuItem[] | Promise<MenuItem[]> => optionsMenu(viewer, player.ref),
   };
 }
 
@@ -120,12 +123,11 @@ export function FramesChip(props: { viewer: StructViewer; player: FramesPlayer }
         {
           id: 'frames',
           icon: 'trajectory',
-          title: 'Frames',
+          label: text,
           caption: text,
-          face: derive(text, (c) => ({ icon: 'trajectory' as const, title: c })),
           run: () => void props.viewer.run('view.open', { view: SceneTab }),
         },
-        { id: 'stop', icon: 'pause', title: 'Pause', run: views.stop },
+        { id: 'stop', icon: 'pause', label: 'Pause', run: views.stop },
       ],
     },
   ];
@@ -155,8 +157,7 @@ export function FramesBar(props: { viewer: StructViewer; player: FramesPlayer })
             aria-haspopup="menu"
             onClick={(e: MouseEvent) => {
               const el = e.currentTarget as HTMLElement;
-              const open = (items: ContextMenuItem[]) =>
-                openMenuBeside(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
+              const open = (items: MenuItem[]) => openMenu({ beside: el }, items);
               const items = views.menu();
               if (Array.isArray(items)) open(items);
               else void items.then(open);

@@ -18,15 +18,24 @@
  *    `pnpm-workspace.yaml`), unless `ExactPins` says why: a consumer's copy is shared with ours.
  * 7. Every public package carries what npm shows and needs: a description, `MIT`, `repository.directory`, `engines.node`,
  *    `publishConfig` (`access: public`, the version's dist-tag), a README and a LICENSE.
- * 8. No cycle among the runtime dependencies.
+ * 8. No cycle among the dependencies of any kind, dev ones too: a test that needs a package above its own lives in that
+ *    package (or in one above both), unless `DevCycles` says why.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { RuntimeFields } from './package-graph.mjs';
+import { DependencyFields, RuntimeFields } from './package-graph.mjs';
 
 /** External runtime dependencies allowed an exact version, each with its reason. */
 export const ExactPins = {};
+
+/** Dev dependencies on a package above, each with its reason: no cycle is looked for through them. */
+export const DevCycles = {
+  '@molstar/engine-headless': {
+    '@molstar/debug-helpers-extension': "the WebGPU tests' fixtures are the headless engine's, which exports no tests",
+    '@molstar/geo-export-extension': "the WebGPU tests' fixtures are the headless engine's, which exports no tests",
+  },
+};
 
 export const InternalRange = 'workspace:^';
 export const NodeEngine = '>=22.13.0';
@@ -75,12 +84,7 @@ export function checkReleaseRules(graph, options) {
     }
 
     // 2. internal ranges
-    for (const edge of graph.edgesFrom(node.name, [
-      'dependencies',
-      'peerDependencies',
-      'optionalDependencies',
-      'devDependencies',
-    ]))
+    for (const edge of graph.edgesFrom(node.name, DependencyFields))
       if (edge.range !== InternalRange)
         errors.push(`${node.name}: ${edge.field}.${edge.to} must be ${InternalRange} (found ${edge.range})`);
 
@@ -153,6 +157,9 @@ export function checkReleaseRules(graph, options) {
   }
 
   // 8. cycles
-  for (const cycle of graph.cycles(RuntimeFields)) errors.push(`package dependency cycle: ${cycle.join(' -> ')}`);
+  const devCycles = options.devCycles ?? DevCycles;
+  const allowed = (edge) => edge.field === 'devDependencies' && !!devCycles[edge.from]?.[edge.to];
+  for (const cycle of graph.cycles(DependencyFields, allowed))
+    errors.push(`package dependency cycle: ${cycle.join(' -> ')}`);
   return errors;
 }

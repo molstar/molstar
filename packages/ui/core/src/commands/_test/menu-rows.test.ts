@@ -11,6 +11,7 @@ import { columnsAt } from '../../components/choices/choices.js';
 import type { CommandInvocation } from '../invocation.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandFormat } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // The command menu's rows in the layer (commands §2.2, §3.5, §4.6): a format's second control, a long explanation,
 // `not-found` against `invalid`, a failed run's hint and field; `Choices` columns by width (choices).
@@ -66,6 +67,7 @@ const target: CommandFormat<Ctx> = {
 
 function setup(run: CommandDefinition<Ctx>['run'] = (args) => ({ data: args })) {
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: new State<Ctx>({ strands: ['A', 'B'] }).asReadonly,
     formats: { get: (n) => (n === 'target' ? target : undefined) },
   });
@@ -214,6 +216,7 @@ describe('Choices columns by width (choices)', () => {
 describe('a free value with a format (commands §2)', () => {
   it('reads inline as its text; without a format it is an option', () => {
     const manager = new CommandManager<Ctx>({
+      readParam: paramField,
       context: new State<Ctx>({ strands: ['A'] }).asReadonly,
       formats: { get: (n) => (n === 'target' ? target : undefined) },
     });
@@ -264,6 +267,7 @@ describe('the last check (commands §3.5)', () => {
   };
   const make = (format: CommandFormat<Ctx>) => {
     const manager = new CommandManager<Ctx>({
+      readParam: paramField,
       context: new State<Ctx>({ strands: ['A'] }).asReadonly,
       formats: { get: () => format },
     });

@@ -763,7 +763,14 @@ export async function exportSvg(spec: Node, given: RenderSvgOptions): Promise<Re
       fade: config.fade,
       idPrefix,
       accessible: withIssues(
-        accessibleOf(model, frame.layout, titleText, emphasis?.highlights, itemTitles(options, view, model, store)),
+        accessibleOf(
+          model,
+          frame.layout,
+          titleText,
+          emphasis?.highlights,
+          itemTitles(options, view, model, store),
+          overlays.of(model, store),
+        ),
         specErrors,
       ),
       metadata: {

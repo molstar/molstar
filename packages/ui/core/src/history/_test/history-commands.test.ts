@@ -4,7 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import { describe, expect, it } from 'vitest';
+import { CommandManager } from '../../commands/manager.js';
 import { historyCommands } from '../history-commands.js';
 import { HistoryModel, type HistoryPort } from '../history-model.js';
 
@@ -38,6 +40,11 @@ describe('historyCommands', () => {
     expect(h.get()).toBe(1);
   });
 
+  it('takes the app’s own ids', () => {
+    const own = historyCommands(setup().history, { ids: { undo: 'history.undo', redo: 'history.redo' } });
+    expect(own.map((c) => c.id)).toEqual(['history.undo', 'history.redo']);
+  });
+
   it('a refused undo fails with its reason', async () => {
     const h = setup();
     await expect(h.undo.run({}, undefined, h.signal)).rejects.toThrow('Nothing to undo');
@@ -55,6 +62,28 @@ describe('historyCommands', () => {
     open();
     await running;
     expect(h.redo.when!(undefined)).toBe('Nothing to redo');
+  });
+
+  it('a button that names them follows the history, which the app’s context never tells of (commands §7)', async () => {
+    const h = setup();
+    const manager = new CommandManager({ context: new State({}), formats: { get: () => undefined } });
+    manager.register(historyCommands(h.history));
+    const said: Record<string, string | undefined> = {};
+    for (const command of ['edit.undo', 'edit.redo'])
+      manager.follow({ command }, (now) => void (said[command] = now?.reason));
+    expect(said).toEqual({ 'edit.undo': 'Nothing to undo', 'edit.redo': 'Nothing to redo' });
+    let open!: () => void;
+    const running = h.history.run('Set a to 1', { kind: 'person' }, async () => {
+      await new Promise<void>((r) => (open = r));
+      h.set(1);
+    });
+    expect(said).toEqual({ 'edit.undo': 'A change is running', 'edit.redo': 'A change is running' });
+    await new Promise((r) => setTimeout(r, 0));
+    open();
+    await running;
+    expect(said).toEqual({ 'edit.undo': undefined, 'edit.redo': 'Nothing to redo' });
+    await h.history.undo();
+    expect(said).toEqual({ 'edit.undo': 'Nothing to undo', 'edit.redo': undefined });
   });
 
   it('says what it did in the app’s words', async () => {

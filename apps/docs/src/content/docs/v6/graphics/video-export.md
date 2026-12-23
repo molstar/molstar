@@ -79,6 +79,38 @@ const video = await plugin.runTask(
 // video.data: the file's bytes, video.mimeType, video.extension
 ```
 
+## Frames of your own
+
+An app that draws its own frames makes a video with `@molstar/video-export-extension/frames`: no plugin and no viewer,
+`@molstar/core` is the only peer it needs. `encodeFrames` asks for each frame at its time:
+
+```ts
+import { encodeFrames } from '@molstar/video-export-extension/frames';
+
+const video = await encodeFrames({
+  width: canvas.width,
+  height: canvas.height,
+  fps: 30,
+  count: 120,
+  frame: ({ time }) => {
+    draw(time);
+    return canvas;
+  },
+  onProgress: (done, count) => showProgress(done / count),
+  signal: controller.signal,
+});
+// video.data: the file's bytes, video.mimeType, video.extension; video.unused: chosen settings the encoder cannot keep
+```
+
+- A frame is a canvas, an `ImageBitmap`, a `VideoFrame` or RGBA bytes, of the video's size. H.264, the codec of an MP4
+  unless you choose another, takes even sides.
+- `format`, `codec`, `quality` and `settings` (a bitrate, a keyframe interval, transparency) choose the file; one the
+  browser cannot encode is refused before the first frame.
+- An `ImageBitmap` is yours to close, or `encodeFrames`' with `closeFrames: true`. Bytes are a new array for each frame:
+  the encoder may take their buffer.
+- `openVideo` is the same with a loop of your own: `add` the frames, `finish`, `dispose`.
+- Without WebCodecs, give `backend: H264WasmBackend` (`@molstar/video-export-extension/backends/h264-wasm`).
+
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]
 v6 is in development: the APIs on this page may change between pre-releases.

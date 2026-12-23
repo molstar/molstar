@@ -12,15 +12,16 @@
 // options for every measurement in a fold. All state is `MeasureSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
+import { openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
 import { type Child, For, Show, uniqueId } from '@molstar/ui/dom';
-import { RowOptions, ViewHeading, ViewRow } from '@molstar/ui/shell/view-frame';
+import { RowOptions, ViewRow } from '@molstar/ui/components/view/row';
+import { ViewHeading } from '@molstar/ui/components/view/blocks';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
 import { Eye } from '../scene/scene-eye.js';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
@@ -37,13 +38,15 @@ function Points(props: { model: MeasureSectionModel }) {
     <Button
       variant="ghost"
       size="xs"
-      icon={<Icon name="mouse-pointer-click" />}
-      title="Pick points on the canvas · Esc stops"
-      pressed={model.toolOn}
-      onClick={() => void model.toggleTool()}
+      action={{
+        label: 'Pick points on the canvas · Esc stops',
+        icon: 'mouse-pointer-click',
+        keys: model.toolKey,
+        on: model.toolOn,
+        run: () => void model.toggleTool(),
+      }}
     />
   ) as HTMLElement;
-  toggle.setAttribute('aria-keyshortcuts', 'M');
   return (
     <div data-picked="">
       <ViewRow
@@ -110,7 +113,7 @@ function Points(props: { model: MeasureSectionModel }) {
  */
 function Kinds(props: { model: MeasureSectionModel }) {
   const { model } = props;
-  const actions = model.kinds.value.map((first, index): ToolbarAction => {
+  const actions = model.kinds.value.map((first, index): ActionToolbarItem => {
     const row = derive(model.kinds, (k) => k[index] as MeasureKindRow);
     return {
       id: first.kind,
@@ -142,11 +145,8 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       onClick={(e: MouseEvent) => {
         const now = m.value;
         if (!now) return;
-        const el = e.currentTarget as HTMLElement;
-        const r = el.getBoundingClientRect();
-        openContextMenu(
-          el.closest<HTMLElement>('.msui-root') ?? document.body,
-          { x: r.left, y: r.bottom },
+        openMenu(
+          { below: e.currentTarget as HTMLElement },
           // its options are the row's own toggle (styles §8.5, the row pattern)
           model.menu(now).filter((i) => i.id !== 'options'),
         );

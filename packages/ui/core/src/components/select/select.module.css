@@ -49,14 +49,6 @@
 
 .label {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  white-space: nowrap;
 }
 
 .chevron {
@@ -103,7 +95,7 @@
    does: over the field, the current option lies on the field's text. */
 .listContent {
   display: grid;
-  /* its rows never wider than the list (a list at the window's width, 100vw less 16 px: a long name wraps, never past) */
+  /* its rows never wider than the list (a list at the window's width: a long name wraps, never past) */
   grid-template-columns: minmax(0, 1fr);
   padding: var(--msui-space-1) var(--msui-surface-pad);
 }
@@ -271,70 +263,24 @@
   }
 }
 
-/* Floating options (Select's `over`, `Floating`): a popover in the top layer, placed by the script; its list opaque. */
-.floating {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  padding: 0;
-  overflow: visible;
-  border: 0;
-  background: none;
-  color: inherit;
-  width: max-content;
-  max-width: calc(100vw - 16px);
-  /* It floats in (styles §7.1) from the side it opened on (`data-side`, where it was placed: a flip counts); over its
-     field it only fades, so the current option stays on the field's text. It leaves at once: a pick or Esc is done.
-     Its own offsets first: they are custom properties, which inherit, so a layer inside another (a select in a popover,
-     a submenu) would otherwise rise by its parent's too. A list to pick from (options, a menu) enters fast; a panel
-     (a popover: a dialog) at --msui-enter. */
-  --msui-rise-x: 0px;
-  --msui-rise-y: 0px;
-  /* the room on the side it took, where that is less than its list (floating.tsx) */
-  --msui-floating-room: 100vh;
+/* Options in a floating part (`Floating`): their list opaque. */
+[data-floating] .option {
+  white-space: nowrap;
+}
 
-  animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
+/* a name wraps only where the list met the window's width (its width is its content's otherwise: max-content) */
+[data-floating] .optionLabel {
+  white-space: normal;
+}
 
-  &:has(> [role="dialog"]) {
-    animation: msui-float-in var(--msui-enter);
-  }
+[data-floating] > .list {
+  max-height: min(240px, var(--msui-floating-room));
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-overlay);
+}
 
-  &[data-side="below"] {
-    --msui-rise-y: calc(-1 * var(--msui-rise));
-  }
-
-  &[data-side="above"] {
-    --msui-rise-y: var(--msui-rise);
-  }
-
-  &[data-side="right"] {
-    --msui-rise-x: calc(-1 * var(--msui-rise));
-  }
-
-  &[data-side="left"] {
-    --msui-rise-x: var(--msui-rise);
-  }
-
-  & .option {
-    white-space: nowrap;
-  }
-
-  /* a name wraps only where the list met the window's width (its width is its content's otherwise: max-content) */
-  & .optionLabel {
-    white-space: normal;
-  }
-
-  & > .list {
-    max-height: min(240px, var(--msui-floating-room));
-    background: var(--msui-surface-raised);
-    box-shadow:
-      inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-overlay);
-  }
-
-  & > .withSearch {
-    max-height: min(276px, var(--msui-floating-room));
-  }
+[data-floating] > .withSearch {
+  max-height: min(276px, var(--msui-floating-room));
 }
 
 /* A menu in a popover (`MenuPopover`): raised, as a select's floating options. */
@@ -342,17 +288,20 @@
   /* A menu's icons mark commands: the small size (styles §4.1). */
   --msui-icon-size: var(--msui-icon-sm);
 
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 180px;
   /* Taller than the window (sub-entries opened in place): it scrolls rather than run off it. */
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-  /* A surface (styles §5): its entries (rows padding --msui-inner) put their text on the inset. */
-  padding: var(--msui-space-1) var(--msui-surface-pad);
+  max-height: var(--msui-float-height, 100vh);
+  overflow: hidden;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   font-size: var(--msui-text-sm);
+}
+
+/* A surface (styles §5): its entries (rows padding --msui-inner) put their text on the inset, clear of the bar. */
+.menuEntries {
+  display: grid;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
 }

@@ -32,7 +32,8 @@ command run as the person's.
   `Name…`), Add (a submenu of every transformer that applies, by name), Retry when failed, Remove. Under a failed cell
   nothing can be added (greyed with why). Choosing an action or a transformer opens its form in the column
   (`state.read-params`, at its defaults): Apply (`state.run-action`) or Add (`state.apply`, the new cell picked),
-  Cancel. Why: v5's state actions stay usable here (the author: "details should be accessible").
+  Cancel, greyed with why while it is applied. Why: v5's state actions stay usable here (the author: "details should be
+  accessible"); a run of the engine's state is not cut short, so a Cancel then would close the form and add the cell.
 - **The cell** (the part below): a pinned header (the kind's icon, the label, the kind in a word, the eye, "…"), the
   error with **Retry** (`state.update { ref, force: true }`, no step) when failed, Parameters, Details (transformer,
   reference, tags, flags). **Parameters are a draft** (`CellDraft`, `state.read-params`): edits stay in the form;
@@ -52,14 +53,15 @@ command run as the person's.
 
 `views/animation/`: the Animation rail tab (`core.tab.animation`, clapperboard, after Snapshots, while the plugin has
 `representation.wiggle` or `trajectory.play`), a chunk (`animation-tab.ts`); its model is DOM-free
-(`animation-model.ts`). Every action a command run as the person's; a refusal said on the status line.
+(`animation-model.ts`). Every action a command run as the person's; a refused run said on the status line by the bridge,
+never by the view too.
 
 - **Play**: the animation (a choice of what this plugin plays: Camera spin and Camera rock, v5's trackball animations
   with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's
   trajectory options (mode, direction, timing and its rate), `trajectory.set-options` then `trajectory.play`, with the
   trajectory feature; Snapshots, `snapshot.play`, with the snapshots feature), its params under it, Play and Stop (Stop
-  stops everything that plays, the camera's and the frames alike, started here or elsewhere; Play stops the others
-  first); the footer says what plays.
+  stops everything that plays, the camera's and the frames alike, started here or elsewhere, and what Play is starting;
+  Play stops the others first); the footer says what plays.
 - **Wiggle** (v5's Procedural Animation): Mode (Dynamics, Uncertainty) and Amplitude (Uncertainty's), Apply
   (`representation.wiggle { mode, scale? }`, one step), Clear (`{ mode: 'clear' }`).
 - **State animations** (v5's, `animation.play`, plugin › Canvas › Animation): Unwind assembly (the duration, Loop, the
@@ -128,8 +130,9 @@ author).
 - **The Log** (History's lower part, `section[data-log-panel]`): ui's `LogView` over `plugin.models.log` (ui log §3):
   every message with its detail and code, All, Errors, Warnings and Info with their counts, More filters (Success,
   Debug, Messages and a source each: v5's levels message, info, warning, error all reachable), a text filter, a repeat
-  one entry with its count (the plugin's merge), an entry's action run as its command. The status line's message and a
-  failure's Show open History (Show at the problems: `LogProblems`, not kept).
+  one entry with its count (the plugin's merge), an entry's action run as its command. An entry is read whole under the
+  list (a press, Enter). The status line's message and a failure's Show open History with their entry read whole (Show
+  at the problems: `LogProblems`, not kept); a task's pill opens it at the running tasks.
 - **The Log card retired**: `core.card.log` and `log` resolve to `core.tab.history` (`RetiredParts`, `partIdsOf`), so a
   script, a link or a kept layout naming it still opens; a kept layout listing it places nothing (the shell drops a view
   it does not have); a host spec naming it (`cards`, `tabs`, `toolbar`, `overrides`) has the name dropped and said once
@@ -149,10 +152,10 @@ its search a `ViewToolbar` over the scroll (`PinnedHeader`: the field stays whil
   sentence, the keys of its commands as the keymap has them now (a remap shows), and a button that runs its command as
   the person's (`view.open` Home, `selection.set-mode`, `view.export`, `view.open-commands`, `history.undo`).
 - **The keys** by area (a command's category) and scope (the plugin's keymap's: a default's scope too, so the canvas's
-  keys are told apart, "on the canvas"; a chord id read back with ui's `parseChord`, commands §6.5, as the stage's
-  canvas keys are), several keys per command with "or" between, conflicts first (and under them the shadows: a canvas
-  key that a global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's over a command's
-  own over a default, then the order).
+  keys are told apart, "on the canvas"; a chord id read back with ui's `parseChord`, keys §1, as the stage's canvas keys
+  are), several keys per command with "or" between, conflicts first (and under them the shadows: a canvas key that a
+  global command has too), naming the one that runs (plugin › Keys › Conflicts: the table's over a command's own over a
+  default, then the order).
 - **Change keys** (`pluginKeyEdits`): Change, Add (one more key), Clear, Reset, Give a key to…, Reset all; each one
   `behavior.update` of `core.behavior.keys`'s table as the person's (`remapUpdate`; Reset the entry as `undefined`, so
   the host's or the command's own shows again), so a remap is kept like any preference and the keymap follows. What a
@@ -207,24 +210,23 @@ let go when the canvas goes; `view.xr` enters and leaves (refused, with why, whe
 
 ## Themes
 
-- **The UI theme** (F-THEME-1): `auto`, `light`, `dark`, `blue`, `contrast` (`@molstar/ui`'s tokens) on the root's
+- **The UI theme** (F-THEME-1): `@molstar/ui`'s themes, their list and names its own (ui styles §1.1), on the root's
   `data-msui-theme`; the spec's until the person picks one (the rail's Theme menu, `view.next-theme`), then kept in the
   `layout` store (`theme`). Its light or dark (blue and contrast dark, auto the platform's) is the plugin's
   `models.settings.uiTheme`: the canvas's background follows it while `look.behavior.background-follows-ui` is on
   (`StructViewerSpec.backgroundFollowsTheme`, default on: the viewer sets the host's layer as its spec says, so the
   person's switch in Settings wins), never over one the person set; the chrome over the canvas follows the canvas's own
-  color (F-SHELL-14).
-- **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under `ThemeStorageKey`
-  (`readStoredTheme`, `writeStoredTheme`, `keepTheme`: every read and write in try/catch, the spec's default when the
-  storage is unavailable). The app starts with it as the person's pick (`layout.theme`, set before the viewer is made,
-  not the spec's) and keeps each pick (`keepTheme` over `pickedTheme`: none picked writes nothing); it tells the viewer
-  what it keeps (`kept`: "Theme · Dark" in Storage), whose Forget clears the key (`forgetStoredTheme`) and the pick, so
-  the spec's theme shows and stays (the next visit's too); its `index.html` reads the same key in a tiny inline script
-  before the first paint and sets `data-msui-theme` and the theme's background on the page's root, so a dark theme never
-  flashes white (the viewer's root sets the same attribute from the same value, never another). The app keeps `<html>`
-  in step with each change (what body-mounted menus read) and stops with the viewer; an embedded viewer neither reads
-  nor writes the key. Why: the plugin's stores are memory in the app (no browser storage port), and the first paint
-  cannot wait for the app.
+  color (F-SHELL-14), in high contrast where the UI is and the canvas is dark.
+- **The kept theme** (the app's page): the browser keeps the theme in `localStorage` under the app's `ThemeStorageKey`
+  (`@molstar/ui`'s `themeStore`: the spec's default when the storage is unavailable). The app starts with it as the
+  person's pick (`layout.theme`, set before the viewer is made, not the spec's) and keeps each pick (`follow` over
+  `pickedTheme`: none picked writes nothing); it tells the viewer what it keeps (`kept`: "Theme · Dark" in Storage),
+  whose Forget clears the key and the pick, so the spec's theme shows and stays (the next visit's too); its `index.html`
+  reads the same key in a tiny inline script before the first paint and sets `data-msui-theme` and the theme's
+  background on the page's root, so a dark theme never flashes white (the viewer's root sets the same attribute from the
+  same value, never another). The app keeps `<html>` in step with each change (what body-mounted menus read) and stops
+  with the viewer; an embedded viewer neither reads nor writes the key. Why: the plugin's stores are memory in the app
+  (no browser storage port), and the first paint cannot wait for the app.
 - **The splash** (the app's page): `index.html` draws the favicon's star (its outline, the logo's colors around it; the
   light or dark set by `data-msui-theme`, else the system's) on the theme's background over `#app` before any script.
   Its inline script fades it out and removes it once the app sends `struct-viewer:ready` on the document (`index.ts`,
@@ -251,12 +253,15 @@ Mol\* UI, restyled by the tokens, dark and contrast for free.
 
 ### Lint
 
-`_lint/visual-language.mjs` over the viewer's `src` and the Storybook's built-viewer stories (`_stories/viewer/`; tests
-left out; comments not read): no `<input>`, `<select>`, `<textarea>`, `<button>` in JSX nor made by
-`document.createElement`; no inline style setting `border*`, `background*`, `box-shadow`, `outline*`, `padding*`,
-`margin*`, `font*`, `color`, in any form (a string or a template over lines, `style={{ … }}`, `el.style.*`, `cssText`,
-`setProperty`); no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts out with
-`// visual-language-ignore: <why>` on the line before (a data color). Run by a quick test and by `pnpm lint`.
+`_lint/visual-language.mjs` over the viewer's `src`, the Storybook's built-viewer stories (`_stories/viewer/`) and
+Seq\*'s packages (its stories left out; tests left out; comments not read): no `<input>`, `<select>`, `<textarea>`,
+`<button>` in JSX nor made by `document.createElement`; no inline style setting `border*`, `background*`, `box-shadow`,
+`outline*`, `padding*`, `margin*`, `font*`, `color`, in any form (a string or a template over lines, `style={{ … }}`,
+`el.style.*`, `cssText`, `setProperty`); no `--msui-accent`; no hex, `rgb()` or `hsl()` in an inline style. A line opts
+out with `// visual-language-ignore: <why>` on the line before (a data color). Over every package and app: no `var()` of
+a `--msui-*` token that nothing sets (with a fallback too, but in `@molstar/ui`, where it is a knob a host may set).
+Why: a misspelt token draws nothing, or its fallback in every theme, and no test sees it. What Seq\* still breaches is
+counted by file and rule in `visual-language-breaches.json`, a bound both ways. Run by a quick test and by `pnpm lint`.
 
 ### Words
 
@@ -315,11 +320,11 @@ added or changed, in the browser (jsdom lays nothing out). Code cites them by nu
   declares (`--msui-choices-columns` or an inline `repeat(<n>, …)`: the attribute on an auto-fit strip exempts nothing);
   swatches have no names and wrap on even lines (a last line one fewer at most: five and four, never seven and two);
   under 180 px, the narrowest docked width, a strip wraps by design.
-- **L4 text**: a control's own label never cut; variable text cut on purpose (a fade or an ellipsis) with its whole text
-  in its tooltip; a label (40 characters at most, a row's or a form's) never cut to under half its text in a row 240 px
-  wide or more (its place is the wrong one; a description shrinks first, a narrow row may cut a name); no text past its
-  box. A well's header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against
-  the chevron, never under it, cut with an ellipsis and whole in its tooltip (ui styles §5).
+- **L4 text**: a control's own label never cut; variable text cut (ui styles §10) with its whole text in its tooltip; a
+  label (40 characters at most, a row's or a form's) never cut to under half its text in a row 240 px wide or more (its
+  place is the wrong one; a description shrinks first, a narrow row may cut a name); no text past its box. A well's
+  header (`Expandable`, `fixedTitle`): the title at the start, its description muted at the end against the chevron,
+  never under it, gone before the title is cut, whole in its tooltip (ui styles §5, §10).
 - **L5 nothing past its container**: no box past the nearest surface or clipping box; no panel, card, menu or overlay
   scrolls sideways (a table or code in text, a sequence (`data-scroll-x`) may).
 - **L6 no overlap** of siblings in a row; nothing in a table cell painted past it into the next column (a key cap that
@@ -437,10 +442,10 @@ Help, the command menu; `accessibility.test.ts`, the quick lane), with fixes as 
   `<canvas>`'s), so a key runs once.
 - **Focus order**: the main area (the canvas, the stage's chrome), the rail, the open panel; the command menu returns
   the focus where it was (Command menu).
-- **The check's canary** (ui's dom § Tests, canaries): the test's copy of ui's axe helper reports a name without its
-  visible words and an unnamed button planted in an open view, under the shell root's `overflow: hidden`, by a run over
-  the whole viewer, and nothing else ('the canary', the medium lane: `pnpm test:medium`). Why: a copy that reads every
-  word under that root as clipped (jsdom's sizeless boxes) passes every state.
+- **The check's canary** (ui's dom § Tests, canaries): ui's axe helper (`@molstar/ui/testing/axe`) reports a name
+  without its visible words and an unnamed button planted in an open view, under the shell root's `overflow: hidden`, by
+  a run over the whole viewer, and nothing else ('the canary', the medium lane: `pnpm test:medium`). Why: a helper that
+  reads every word under that root as clipped (jsdom's sizeless boxes) passes every state.
 
 ### Parameters
 

@@ -7,20 +7,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import path from 'node:path';
+import { Button } from '../../button/button.js';
+import { styleText } from '../../../styles/registry.js';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush } from '../../../dom/index.js';
-import {
-  AimStopMs,
-  aimsAt,
-  type ContextMenuItem,
-  installMenuPress,
-  menuPressActive,
-  openContextMenu,
-  openMenuAbove,
-  openMenuBelow,
-  openMenuBeside,
-} from '../context-menu.js';
+import { hover } from '../../../testing/gestures.js';
+import { jsdomSheetText } from '../../../testing/sheet.js';
+import { AimStopMs, aimsAt, type MenuItem, installMenuPress, menuPressActive, openMenu } from '../context-menu.js';
+import type { OwnAction } from '../../action/action.js';
+import type { MenuPlace } from '../menu-level.js';
 
 afterEach(() => {
   // A menu left open is closed first (one Escape: a layer whose element is gone releases itself, so none is left to
@@ -31,13 +28,36 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('openContextMenu', () => {
+/** What holds a level's rows: its scroll area's content. */
+const rowsOf = (menu: Element) => menu.querySelector('[role^="menuitem"]')!.parentElement!;
+
+describe('openMenu', () => {
+  it('has a greatest width, past which a value wraps, never a key (measured in `menu-aim.browser.ts`)', () => {
+    const css = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
+    expect(css).toMatch(/\.[\w-]*menu[\w-]*\s*\{[^}]*max-width:\s*min\(320px/);
+    const rule = (name: string) =>
+      [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => m[1].includes(name)).map((m) => m[0]);
+    expect(
+      rule('hint')
+        .filter((r) => r.includes('nowrap'))
+        .every((r) => r.includes('kbd')),
+    ).toBe(true);
+    expect(
+      rule('label')
+        .filter((r) => r.includes('nowrap'))
+        .every((r) => r.includes('data-narrow')),
+    ).toBe(true);
+  });
+
   const setup = () => {
     const root = document.createElement('div');
     document.body.append(root);
     const run = vi.fn();
     const closed = vi.fn();
-    const close = openContextMenu(root, { x: 10, y: 20 }, [{ id: 'a', label: 'Color by confidence', run }], closed);
+    const close = openMenu({ x: 10, y: 20 }, [{ id: 'a', label: 'Color by confidence', run }], {
+      root,
+      onClose: closed,
+    });
     return { root, run, closed, close };
   };
   const menu = (root: HTMLElement) => root.querySelector('[role="menu"]');
@@ -55,10 +75,14 @@ describe('openContextMenu', () => {
   it('keeps an icon slot for every item when one has an icon, and none when none has', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'a', label: 'With', icon: 'eye', run: () => {} },
-      { id: 'b', label: 'Without', run: () => {} },
-    ]);
+    openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'With', icon: 'eye', run: () => {} },
+        { id: 'b', label: 'Without', run: () => {} },
+      ],
+      { root },
+    );
     const rows = root.querySelectorAll('[role="menuitem"]');
     expect(rows[0].querySelector('svg')).not.toBeNull();
     expect(rows[1].querySelector('svg')).toBeNull();
@@ -66,28 +90,26 @@ describe('openContextMenu', () => {
     expect(rows[1].children).toHaveLength(3);
     const plain = document.createElement('div');
     document.body.append(plain);
-    openContextMenu(plain, { x: 0, y: 0 }, [{ id: 'a', label: 'Plain', run: () => {} }]);
+    openMenu({ x: 0, y: 0 }, [{ id: 'a', label: 'Plain', run: () => {} }], { root: plain });
     expect(plain.querySelector('[role="menuitem"]')!.children).toHaveLength(2);
   });
 
   it('a title row: muted, no item, the arrows skip it, the menu labelled by it; a picture in the icon slot', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(
-      root,
+    openMenu(
       { x: 0, y: 0 },
       [
         { id: 'a', label: 'Red', picture: { color: 'rgb(225, 87, 89)' }, run: () => {} },
         { id: 'b', label: 'Own', picture: () => <i data-own="" />, run: () => {} },
         { id: 'c', label: 'Plain', run: () => {} },
       ],
-      undefined,
-      { title: 'Item 12 | A' },
+      { root, title: 'Item 12 | A' },
     );
     const m = root.querySelector('[role="menu"]')!;
     expect(m.getAttribute('aria-label')).toBe('Item 12 | A');
-    expect(m.firstElementChild?.textContent).toBe('Item 12 | A');
-    expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
+    expect(rowsOf(m).firstElementChild?.textContent).toBe('Item 12 | A');
+    expect(rowsOf(m).firstElementChild?.getAttribute('role')).toBe('presentation');
     const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(rows).toHaveLength(3);
     // the first item has the focus, not the title
@@ -98,17 +120,27 @@ describe('openContextMenu', () => {
     expect(rows[2].children).toHaveLength(3);
   });
 
-  it('greys a disabled item with its reason (its tooltip and description), opens past it, reaches it by the arrows, and does not run it', () => {
+  it('greys a disabled item with its reason under its words (its description, no tip), opens past it, reaches it by the arrows, and does not run it', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const run = vi.fn();
-    openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'a', label: 'Off', disabled: 'Nothing selected', run },
-      { id: 'b', label: 'On', run: () => {} },
-    ]);
+    openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'Off', reason: 'Nothing selected', run },
+        { id: 'b', label: 'On', run: () => {} },
+      ],
+      { root },
+    );
     const [off, on] = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(off.getAttribute('aria-disabled')).toBe('true');
-    expect(off.dataset.tip).toBe('Nothing selected');
+    expect(off.dataset.tip).toBeUndefined();
+    // drawn from the description, wrapping, with no words in its name
+    expect(off.textContent).toBe('Off');
+    const sheet = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
+    const drawn = sheet.slice(sheet.indexOf('[aria-description]:after')).split('}')[0];
+    expect(drawn).toContain('content: attr(aria-description) / ""');
+    expect(drawn).toContain('max-width: 240px');
     expect(off.getAttribute('aria-description')).toBe('Nothing selected');
     expect(on.hasAttribute('aria-description')).toBe(false);
     expect(document.activeElement).toBe(on);
@@ -118,6 +150,26 @@ describe('openContextMenu', () => {
     off.click();
     expect(run).not.toHaveBeenCalled();
     expect(menu(root)).not.toBeNull();
+  });
+
+  it('a row that removes says so by its ink, not while it is greyed (context-menu §1)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'Open', run: () => {} },
+        { id: 'b', label: 'Remove', danger: true, run: () => {} },
+      ],
+      { root },
+    );
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(rows.map((r) => r.hasAttribute('data-danger'))).toEqual([false, true]);
+    const sheet = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
+    // the greyed ink comes after it, at its weight
+    const at = ['[data-danger]', '[aria-disabled="true"]{'].map((s) => sheet.replace(/\s+\{/g, '{').lastIndexOf(s));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at[1]).toBeGreaterThan(at[0]);
   });
 
   it('closes on Escape and on a press elsewhere, and not on a press inside', () => {
@@ -139,7 +191,7 @@ describe('openContextMenu', () => {
     hostA.attachShadow({ mode: 'open' }).append(rootA);
     const inputB = document.createElement('input');
     hostB.attachShadow({ mode: 'open' }).append(inputB);
-    openContextMenu(rootA, { x: 0, y: 0 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    openMenu({ x: 0, y: 0 }, [{ id: 'a', label: 'A', run: () => {} }], { root: rootA });
     const seen = vi.fn();
     document.addEventListener('keydown', seen);
     inputB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
@@ -177,7 +229,7 @@ describe('openContextMenu', () => {
   });
 });
 
-describe('openMenuBeside', () => {
+describe('openMenu', () => {
   /** A button at a place of the viewport (jsdom has no layout: its rect is given). */
   const button = (rect: { left: number; top: number; width: number; height: number }) => {
     const el = document.createElement('button');
@@ -193,12 +245,14 @@ describe('openMenuBeside', () => {
     return el;
   };
   const choice = (chosen: string) =>
-    ['light', 'dark', 'auto'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() }));
+    ['light', 'dark', 'auto'].map((id) => ({ id, label: id, choice: true, on: id === chosen, run: vi.fn() }));
 
   it('a choice: radio rows, the chosen one checked and focused', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    const close = openMenuBeside(root, button({ left: 900, top: 100, width: 32, height: 32 }), choice('dark'));
+    const close = openMenu({ beside: button({ left: 900, top: 100, width: 32, height: 32 }) }, choice('dark'), {
+      root,
+    });
     const rows = [...root.querySelectorAll('[role="menuitemradio"]')];
     expect(rows.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false']);
     expect(document.activeElement).toBe(rows[1]);
@@ -212,10 +266,14 @@ describe('openMenuBeside', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const run = vi.fn();
-    const close = openMenuBeside(root, button({ left: 900, top: 100, width: 32, height: 32 }), [
-      { id: 'select', label: 'Select', run: vi.fn() },
-      { id: 'legend', label: 'Show legend', checked: true, toggle: true, run },
-    ]);
+    const close = openMenu(
+      { beside: button({ left: 900, top: 100, width: 32, height: 32 }) },
+      [
+        { id: 'select', label: 'Select', run: vi.fn() },
+        { id: 'legend', label: 'Show legend', on: true, run },
+      ],
+      { root },
+    );
     const box = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
     expect(box.getAttribute('aria-checked')).toBe('true');
     expect(box.querySelector('svg, [data-icon]')).not.toBeNull();
@@ -235,7 +293,7 @@ describe('openMenuBeside', () => {
     document.body.append(root);
     const place = (top: number) => {
       root.innerHTML = '';
-      const close = openMenuBeside(root, button({ left: 900, top, width: 32, height: 32 }), choice('light'));
+      const close = openMenu({ beside: button({ left: 900, top, width: 32, height: 32 }) }, choice('light'), { root });
       const transform = root.querySelector<HTMLElement>('[role="menu"]')!.style.transform;
       close();
       return transform;
@@ -260,7 +318,7 @@ describe('openMenuBeside', () => {
     document.body.append(root);
     const place = (top: number) => {
       root.innerHTML = '';
-      const close = openMenuAbove(root, button({ left: 300, top, width: 24, height: 24 }), choice('light'));
+      const close = openMenu({ above: button({ left: 300, top, width: 24, height: 24 }) }, choice('light'), { root });
       const transform = root.querySelector<HTMLElement>('[role="menu"]')!.style.transform;
       close();
       return transform;
@@ -291,10 +349,10 @@ describe('the theme of where a menu opens from (context-menu §5)', () => {
     const tool = document.createElement('button');
     part.append(tool);
     root.append(part);
-    const items: ContextMenuItem[] = [
+    const items: MenuItem[] = [
       { id: 'sub', label: 'More', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
     ];
-    let close = openMenuBelow(root, tool, items);
+    let close = openMenu({ below: tool }, items, { root });
     const level = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
     expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
     // its flyout too (→ on its row)
@@ -304,10 +362,10 @@ describe('the theme of where a menu opens from (context-menu §5)', () => {
     expect(level()).toHaveLength(2);
     expect(level()[1].getAttribute('data-msui-theme')).toBe('dark');
     close();
-    close = openContextMenu(root, { x: 0, y: 0 }, items, undefined, { from: tool });
+    close = openMenu({ x: 0, y: 0 }, items, { root, from: tool });
     expect(level()[0].getAttribute('data-msui-theme')).toBe('dark');
     close();
-    close = openContextMenu(root, { x: 0, y: 0 }, items);
+    close = openMenu({ x: 0, y: 0 }, items, { root });
     expect(level()[0].hasAttribute('data-msui-theme')).toBe(false);
     close();
   });
@@ -320,19 +378,19 @@ describe('the theme of where a menu opens from (context-menu §5)', () => {
     document.body.append(root);
     const tool = document.createElement('button');
     root.append(tool);
-    const items: ContextMenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
-    let close = openMenuBelow(root, tool, items);
+    const items: MenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
+    let close = openMenu({ below: tool }, items, { root });
     const menu = () => root.ownerDocument.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu().hasAttribute('data-msui-theme')).toBe(false);
     // the host's accent reaches it (inherited, not re-declared by a theme on the menu)
     expect(menu().closest('[data-msui-theme]')).toBe(root);
     expect(getComputedStyle(menu()).getPropertyValue('--msui-accent').trim()).toBe('rgb(1, 2, 3)');
     close();
-    // inside an ancestor that skews `fixed` (a wrapper in the body carries the root's theme and tokens): still none
+    // a root shown moved or scaled: still in it, so still none
     root.style.transform = 'translate(1px, 1px)';
-    close = openMenuBelow(root, tool, items);
+    close = openMenu({ below: tool }, items, { root });
     expect(menu().hasAttribute('data-msui-theme')).toBe(false);
-    expect(menu().parentElement?.getAttribute('data-msui-theme')).toBe('light');
+    expect(menu().parentElement).toBe(root);
     close();
   });
 });
@@ -344,8 +402,7 @@ describe('a submenu (a flyout)', () => {
     const pick = vi.fn();
     const closed = vi.fn();
     const subClosed = vi.fn();
-    const close = openContextMenu(
-      root,
+    const close = openMenu(
       { x: 10, y: 20 },
       [
         { id: 'hide', label: 'Hide', run: vi.fn() },
@@ -359,8 +416,7 @@ describe('a submenu (a flyout)', () => {
           ],
         },
       ],
-      closed,
-      { onSubmenuClose: subClosed },
+      { root, onClose: closed, onSubmenuClose: subClosed },
     );
     const menus = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
     const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
@@ -383,7 +439,7 @@ describe('a submenu (a flyout)', () => {
   it('a key hint written with "mod" shows as this platform says it (never "mod"), at the row\'s end', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(root, { x: 0, y: 0 }, [{ id: 'a', label: 'Save', shortcut: 'mod+S', run: () => {} }]);
+    openMenu({ x: 0, y: 0 }, [{ id: 'a', label: 'Save', keys: 'mod+S', run: () => {} }], { root });
     const kbd = root.querySelector('[role="menuitem"] kbd')!;
     expect(kbd.textContent).not.toContain('mod');
     expect(['⌘S', 'Ctrl+S']).toContain(kbd.textContent);
@@ -393,9 +449,11 @@ describe('a submenu (a flyout)', () => {
   it('a row with a key and a submenu shows both: the key, then the arrow, in one trailing cell', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'a', label: 'Both', shortcut: 'K', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
-    ]);
+    openMenu(
+      { x: 0, y: 0 },
+      [{ id: 'a', label: 'Both', keys: 'K', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] }],
+      { root },
+    );
     const row = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
     expect(row.children).toHaveLength(2);
     const end = row.lastElementChild!;
@@ -441,17 +499,21 @@ describe('a submenu (a flyout)', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const deep = vi.fn();
-    const close = openContextMenu(root, { x: 1000, y: 0 }, [
-      {
-        id: 'color',
-        label: 'Color',
-        run: vi.fn(),
-        items: [
-          { id: 'strand', label: 'By strand', run: vi.fn() },
-          { id: 'palette', label: 'Palette', run: vi.fn(), items: [{ id: 'warm', label: 'Warm', run: deep }] },
-        ],
-      },
-    ]);
+    const close = openMenu(
+      { x: 1000, y: 0 },
+      [
+        {
+          id: 'color',
+          label: 'Color',
+          run: vi.fn(),
+          items: [
+            { id: 'strand', label: 'By strand', run: vi.fn() },
+            { id: 'palette', label: 'Palette', run: vi.fn(), items: [{ id: 'warm', label: 'Warm', run: deep }] },
+          ],
+        },
+      ],
+      { root },
+    );
     const menus = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
     // the menu at the window's right edge: its flyouts go left
     const edge = () =>
@@ -483,10 +545,14 @@ describe('a submenu (a flyout)', () => {
   it('a row with a key and a check shows both: the key, then the check, in one trailing cell (context-menu §1)', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    const close = openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'grid', label: 'Grid', shortcut: 'G', checked: true, toggle: true, run: vi.fn() },
-      { id: 'snap', label: 'Snap', run: vi.fn() },
-    ]);
+    const close = openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'grid', label: 'Grid', keys: 'G', on: true, run: vi.fn() },
+        { id: 'snap', label: 'Snap', run: vi.fn() },
+      ],
+      { root },
+    );
     const row = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
     expect(row.children).toHaveLength(2);
     const end = row.lastElementChild!;
@@ -497,15 +563,19 @@ describe('a submenu (a flyout)', () => {
     close();
   });
 
-  it('a row says a value as it is, a group its heading; a greyed row may give no reason; a check follows its state', () => {
+  it('a row says a value as it is, a group its heading; a greyed row its reason; a check follows its state', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const snap = new State(false);
-    const close = openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'size', label: 'Size', hint: '12 px', run: vi.fn() },
-      { id: 'grid', label: 'Grid', heading: 'Snapping', disabled: true, run: vi.fn() },
-      { id: 'snap', label: 'Snap', checked: snap, toggle: true, run: vi.fn() },
-    ]);
+    const close = openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'size', label: 'Size', hint: '12 px', run: vi.fn() },
+        { id: 'grid', label: 'Grid', heading: 'Snapping', reason: 'Nothing to snap to', run: vi.fn() },
+        { id: 'snap', label: 'Snap', on: snap, run: vi.fn() },
+      ],
+      { root },
+    );
     const [size, grid, box] = [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
     expect(size.textContent).toBe('Size12 px');
     expect(size.querySelector('kbd')).toBeNull();
@@ -513,7 +583,7 @@ describe('a submenu (a flyout)', () => {
     // the heading takes the separator's place
     expect(root.querySelector('[role="separator"]')).toBeNull();
     expect(grid.getAttribute('aria-disabled')).toBe('true');
-    expect(grid.hasAttribute('aria-description')).toBe(false);
+    expect(grid.getAttribute('aria-description')).toBe('Nothing to snap to');
     grid.click();
     expect(root.querySelector('[role="menu"]')).not.toBeNull();
     expect(box.getAttribute('aria-checked')).toBe('false');
@@ -530,11 +600,17 @@ describe('a submenu (a flyout)', () => {
       id: 'color',
       label: 'Color',
       run: vi.fn(),
-      items: ['confidence', 'strand', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
+      items: ['confidence', 'strand', 'element'].map((id) => ({
+        id,
+        label: id,
+        choice: true,
+        on: id === chosen,
+        run: vi.fn(),
+      })),
     });
     const flyout = (chosen?: string, by: 'key' | 'press' = 'key') => {
       root.innerHTML = '';
-      openContextMenu(root, { x: 10, y: 20 }, [{ id: 'hide', label: 'Hide', run: vi.fn() }, sub(chosen)]);
+      openMenu({ x: 10, y: 20 }, [{ id: 'hide', label: 'Hide', run: vi.fn() }, sub(chosen)], { root });
       const color = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
       color.focus();
       if (by === 'key') key(color, 'ArrowRight');
@@ -561,15 +637,15 @@ describe('a submenu (a flyout)', () => {
       id,
       label: id,
       run: vi.fn(),
-      ...(checked === undefined ? {} : { checked }),
+      ...(checked === undefined ? {} : { choice: true, on: checked }),
       onActive: () => {
         log.push(`on ${id}`);
         return () => log.push(`end ${id}`);
       },
     });
-    const press = (items: ContextMenuItem[]) => {
+    const press = (items: MenuItem[]) => {
       root.innerHTML = '';
-      openContextMenu(root, { x: 10, y: 20 }, [{ id: 'move', label: 'Move to', run: vi.fn(), items }]);
+      openMenu({ x: 10, y: 20 }, [{ id: 'move', label: 'Move to', run: vi.fn(), items }], { root });
       const parent = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
       parent.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
       return parent;
@@ -634,15 +710,20 @@ describe('a submenu (a flyout)', () => {
     expect(color.getAttribute('aria-controls')).toBe(flyout.id);
     expect(flyout.getAttribute('aria-labelledby')).toBe(color.id);
     expect(color.id).not.toBe('');
-    expect(flyout.style.overflowY).toBe('auto');
-    expect(flyout.style.maxHeight).toBe(`${window.innerHeight - 8}px`);
+    // as tall as the window at most (its sheet's `max-height`), less the room at its edges
+    expect(flyout.style.getPropertyValue('--msui-float-height')).toBe(`${window.innerHeight - 8}px`);
+    expect(styleText()).toMatch(
+      /\.msui-context-menu-menu \{[^}]*max-height: var\(--msui-float-height, 100vh\);[^}]*overflow: hidden/,
+    );
+    // by the one bar (`ScrollArea`), in the inset at its rows' end
+    expect(rowsOf(flyout).closest('[data-axis="y"]')!.parentElement).toBe(flyout);
   });
 
   it('leaving the menu stops a pending rest: nothing opens after the pointer is gone', () => {
     vi.useFakeTimers();
     try {
       const { menus, color } = setup();
-      color.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      hover(color);
       menus()[0].dispatchEvent(new PointerEvent('pointerleave'));
       vi.advanceTimersByTime(400);
       expect(menus()).toHaveLength(1);
@@ -667,13 +748,17 @@ describe('a submenu (a flyout)', () => {
   it('draws a separator element above an item that starts a group (`separated`), never one above the first; the arrows skip it', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'a', label: 'A', separated: true, run: () => {} },
-      { id: 'b', label: 'B', run: () => {} },
-      { id: 'c', label: 'C', separated: true, run: () => {} },
-    ]);
+    openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'A', separated: true, run: () => {} },
+        { id: 'b', label: 'B', run: () => {} },
+        { id: 'c', label: 'C', separated: true, run: () => {} },
+      ],
+      { root },
+    );
     const menu = root.querySelector('[role="menu"]')!;
-    expect([...menu.children].map((c) => c.getAttribute('role'))).toEqual([
+    expect([...rowsOf(menu).children].map((c) => c.getAttribute('role'))).toEqual([
       'menuitem',
       'menuitem',
       'separator',
@@ -686,7 +771,7 @@ describe('a submenu (a flyout)', () => {
   });
 
   it.each(['transform: translate(10px, 10px)', 'filter: blur(0px)', 'contain: paint', 'will-change: transform'])(
-    'inside an ancestor that would offset its fixed position (%s) it is put in the body, in a wrapper with the UI root’s class and theme',
+    'inside an ancestor that would hold or clip it (%s) it is in the top layer, in its UI root: its theme and tokens its own',
     (style) => {
       const ui = document.createElement('div');
       ui.className = 'msui-root';
@@ -694,40 +779,65 @@ describe('a submenu (a flyout)', () => {
       ui.style.setProperty('--msui-accent', 'red');
       const skew = document.createElement('div');
       skew.setAttribute('style', style);
-      const root = document.createElement('div');
-      skew.append(root);
+      const row = document.createElement('div');
+      skew.append(row);
       ui.append(skew);
       document.body.append(ui);
-      const close = openContextMenu(root, { x: 0, y: 0 }, [
-        { id: 'a', label: 'A', run: () => {} },
-        { id: 'b', label: 'B', run: () => {} },
-      ]);
+      const show = vi.spyOn(HTMLElement.prototype, 'showPopover');
+      const close = openMenu({ x: 10, y: 10 }, [{ id: 'a', label: 'A', run: () => {} }], { from: row });
       const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
-      expect(root.contains(menu)).toBe(false);
-      const wrap = menu.parentElement!;
-      expect(wrap.parentElement).toBe(document.body);
-      expect(wrap.classList.contains('msui-root')).toBe(true);
-      expect(wrap.getAttribute('data-msui-theme')).toBe('dark');
-      expect(wrap.style.getPropertyValue('--msui-accent')).toBe('red');
-      // no ancestor of the menu is the one that offsets it
-      for (let el: Element | null = menu; el; el = el.parentElement) expect(el.getAttribute('style')).not.toBe(style);
+      expect(menu.parentElement).toBe(ui);
+      expect(menu.getAttribute('popover')).toBe('manual');
+      expect(show).toHaveBeenCalledOnce();
+      expect(menu.style.transform).toBe('translate(10px, 10px)');
+      expect(menu.hasAttribute('data-msui-theme')).toBe(false);
       close();
-      expect(wrap.isConnected).toBe(false);
+      expect(menu.isConnected).toBe(false);
+      show.mockRestore();
     },
   );
 
   it('stays in its root where no ancestor offsets it', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(root, { x: 0, y: 0 }, [{ id: 'a', label: 'A', run: () => {} }]);
+    openMenu({ x: 0, y: 0 }, [{ id: 'a', label: 'A', run: () => {} }], { root });
     expect(root.querySelector('[role="menu"]')).not.toBeNull();
+  });
+
+  it('under a pointer that did not move nothing opens and nothing is previewed, until it moves (input §1)', () => {
+    vi.useFakeTimers();
+    const root = document.createElement('div');
+    document.body.append(root);
+    const at = { clientX: 12, clientY: 12 };
+    const preview = vi.fn();
+    const close = openMenu(
+      { x: 0, y: 0 },
+      [{ id: 'a', label: 'More', run: vi.fn(), onActive: preview, items: [{ id: 'b', label: 'Deep', run: vi.fn() }] }],
+      { root },
+    );
+    const menus = () => root.querySelectorAll('[role="menu"]').length;
+    try {
+      const row = root.querySelector('[role="menuitem"]')!;
+      hover(document.body, at);
+      row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, ...at }));
+      row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, ...at }));
+      vi.advanceTimersByTime(1000);
+      expect([menus(), preview.mock.calls.length]).toEqual([1, 0]);
+      row.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 13, clientY: 12 }));
+      expect(preview).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(300);
+      expect(menus()).toBe(2);
+    } finally {
+      close();
+      vi.useRealTimers();
+    }
   });
 
   it('opens when the pointer rests on the row', () => {
     vi.useFakeTimers();
     try {
       const { menus, color } = setup();
-      color.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+      hover(color);
       expect(menus()).toHaveLength(1);
       vi.advanceTimersByTime(300);
       expect(menus()).toHaveLength(2);
@@ -737,12 +847,14 @@ describe('a submenu (a flyout)', () => {
   });
 });
 
+type OwnRow = OwnAction & MenuPlace;
+
 describe('onActive: a row\u2019s preview', () => {
-  const open = (extra: Partial<ContextMenuItem> = {}) => {
+  const open = (extra: Partial<OwnRow> = {}) => {
     const root = document.createElement('div');
     document.body.append(root);
     const log: string[] = [];
-    const item = (id: string, more: Partial<ContextMenuItem> = {}): ContextMenuItem => ({
+    const item = (id: string, more: Partial<OwnRow> = {}): MenuItem => ({
       id,
       label: id,
       run: () => log.push(`run ${id}`),
@@ -752,12 +864,10 @@ describe('onActive: a row\u2019s preview', () => {
       },
       ...more,
     });
-    const close = openContextMenu(
+    const close = openMenu({ x: 0, y: 0 }, [item('a'), item('b'), item('c', { reason: 'not here', ...extra })], {
       root,
-      { x: 0, y: 0 },
-      [item('a'), item('b'), item('c', { disabled: 'not here', ...extra })],
-      () => log.push('closed'),
-    );
+      onClose: () => log.push('closed'),
+    });
     const rows = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
     return { log, rows, close };
   };
@@ -779,12 +889,12 @@ describe('onActive: a row\u2019s preview', () => {
   it('starts once a row: the pointer over its parts, or its focus after, does not restart it', () => {
     const { log, rows } = open();
     const inner = rows[0].querySelector('span')!;
-    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    inner.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(rows[0]);
+    hover(inner);
     rows[0].focus();
     expect(log).toEqual(['on a']);
-    rows[1].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
-    rows[0].dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(rows[1]);
+    hover(rows[0]);
     expect(log).toEqual(['on a', 'end a', 'on b', 'end b', 'on a']);
   });
 
@@ -797,7 +907,7 @@ describe('onActive: a row\u2019s preview', () => {
 });
 
 describe('menu aim: a flyout kept while the pointer heads into it', () => {
-  const items = (pick: () => void): ContextMenuItem[] => [
+  const items = (pick: () => void): MenuItem[] => [
     { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: pick }] },
     { id: 'hide', label: 'Hide', run: vi.fn() },
     { id: 'reset', label: 'Reset', run: vi.fn() },
@@ -848,15 +958,15 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
     try {
       const anchor = document.createElement('button');
       const opens = [
-        (root: HTMLElement, list: ContextMenuItem[]) => openContextMenu(root, { x: 10, y: 20 }, list),
-        (root: HTMLElement, list: ContextMenuItem[]) => openMenuBeside(root, anchor, list),
+        (root: HTMLElement, list: MenuItem[]) => openMenu({ x: 10, y: 20 }, list, { root }),
+        (root: HTMLElement, list: MenuItem[]) => openMenu({ beside: anchor }, list, { root }),
       ];
       for (const open of opens) {
         const root = document.createElement('div');
         document.body.append(root, anchor);
         const close = open(root, items(vi.fn()));
         const menus = () => root.querySelectorAll('[role="menu"]').length;
-        const row = (id: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[id] as HTMLElement;
+        const row = (id: number) => rowsOf(root.querySelector('[role="menu"]')!).children[id] as HTMLElement;
         const move = (el: Element, x: number, y: number) => {
           el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
           el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
@@ -897,7 +1007,7 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
 });
 
 describe('menu aim: the pointer’s last move', () => {
-  it('a move to where the pointer already was (sent after a scroll or a layout) is a still pointer: switched at once', () => {
+  it('a move to where the pointer already was (sent after a scroll or a layout) is no move: the wait goes on, then switches', () => {
     vi.useFakeTimers();
     const Flyout = { left: 200, right: 360, top: 0, bottom: 100 } as DOMRect;
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -908,12 +1018,16 @@ describe('menu aim: the pointer’s last move', () => {
     try {
       const root = document.createElement('div');
       document.body.append(root);
-      const close = openContextMenu(root, { x: 10, y: 20 }, [
-        { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: vi.fn() }] },
-        { id: 'hide', label: 'Hide', run: vi.fn() },
-      ]);
+      const close = openMenu(
+        { x: 10, y: 20 },
+        [
+          { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: vi.fn() }] },
+          { id: 'hide', label: 'Hide', run: vi.fn() },
+        ],
+        { root },
+      );
       const menus = () => root.querySelectorAll('[role="menu"]').length;
-      const row = (i: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[i] as HTMLElement;
+      const row = (i: number) => rowsOf(root.querySelector('[role="menu"]')!).children[i] as HTMLElement;
       const move = (el: Element, x: number, y: number, over = true) => {
         if (over) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
         el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
@@ -923,9 +1037,12 @@ describe('menu aim: the pointer’s last move', () => {
       expect(menus()).toBe(2);
       move(row(1), 80, 25);
       expect(menus(), 'kept while aiming').toBe(2);
-      // the same spot again: no move, no aim
+      // the same spot again: no move, so neither a switch nor a longer wait
+      vi.advanceTimersByTime(AimStopMs - 10);
       move(row(1), 80, 25, false);
-      expect(menus(), 'switched at once').toBe(1);
+      expect(menus()).toBe(2);
+      vi.advanceTimersByTime(10);
+      expect(menus(), 'switched once still').toBe(1);
       close();
     } finally {
       rect.mockRestore();
@@ -939,15 +1056,13 @@ describe('menu aim: the pointer’s last move', () => {
       const root = document.createElement('div');
       document.body.append(root);
       const preview = vi.fn();
-      const close = openContextMenu(
-        root,
+      const close = openMenu(
         { x: 0, y: 0 },
         [
           { id: 'a', label: 'Look', run: vi.fn(), onActive: preview },
           { id: 'b', label: 'More', run: vi.fn(), items: [{ id: 'c', label: 'Deep', run: vi.fn() }] },
         ],
-        undefined,
-        { pointer: true },
+        { root, pointer: true },
       );
       const [look, more] = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
       look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'touch' }));
@@ -955,7 +1070,7 @@ describe('menu aim: the pointer’s last move', () => {
       vi.advanceTimersByTime(400);
       expect(preview).not.toHaveBeenCalled();
       expect(root.querySelectorAll('[role="menu"]')).toHaveLength(1);
-      look.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'pen' }));
+      hover(look, { pointerType: 'pen' });
       expect(preview).toHaveBeenCalledTimes(1);
       close();
     } finally {
@@ -1011,17 +1126,17 @@ describe('menus open on the press', () => {
     });
     try {
       const runs: string[] = [];
-      const list = (name: string): ContextMenuItem[] => [
+      const list = (name: string): MenuItem[] => [
         { id: 'a', label: 'Rename', run: () => runs.push(`${name} rename`) },
         { id: 'b', label: 'Remove', run: () => runs.push(`${name} remove`) },
       ];
       // a row's ⋯ (a menu at its corner) and a toolbar's menu button (a menu under it), each opened by its own click
       const more = document.createElement('button');
       more.setAttribute('aria-haspopup', 'menu');
-      more.onclick = () => void openContextMenu(root, { x: 0, y: 0 }, list('more'));
+      more.onclick = () => void openMenu({ x: 0, y: 0 }, list('more'), { root });
       const tool = document.createElement('button');
       tool.setAttribute('aria-haspopup', 'menu');
-      tool.onclick = () => void openMenuBelow(root, tool, list('tool'));
+      tool.onclick = () => void openMenu({ below: tool }, list('tool'), { root });
       root.append(more, tool);
       const menus = () => root.querySelectorAll('[role="menu"]').length;
       const down = (el: Element, x = 0, y = 0) =>
@@ -1066,7 +1181,7 @@ describe('menus open on the press', () => {
       // a menu that opens a moment later (its items read first: the State tree's "…") is the press's too
       const later = document.createElement('button');
       later.setAttribute('aria-haspopup', 'menu');
-      later.onclick = () => void Promise.resolve().then(() => openContextMenu(root, { x: 0, y: 0 }, list('later')));
+      later.onclick = () => void Promise.resolve().then(() => openMenu({ x: 0, y: 0 }, list('later'), { root }));
       root.append(later);
       down(later);
       await Promise.resolve();
@@ -1097,5 +1212,258 @@ describe('menus open on the press', () => {
     } finally {
       uninstall();
     }
+  });
+});
+
+describe('a menu and what it opens from (popover §1, §3)', () => {
+  const one: MenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
+  const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+  const box = (left: number, top: number) =>
+    ({ left, top, right: left + 20, bottom: top + 20, width: 20, height: 20 }) as DOMRect;
+  const inRoot = () => {
+    const ui = document.createElement('div');
+    ui.className = 'msui-root';
+    const list = document.createElement('div');
+    const more = document.createElement('button');
+    let at = box(100, 100);
+    more.getBoundingClientRect = () => at;
+    list.append(more);
+    ui.append(list);
+    document.body.append(ui);
+    return { ui, list, more, move: (left: number, top: number) => void (at = box(left, top)) };
+  };
+
+  it('is put in the UI root of what it opens from; outside any, in one made for it with the theme there', () => {
+    const { ui, more } = inRoot();
+    let close = openMenu({ below: more }, one);
+    expect(menus()[0].parentElement).toBe(ui);
+    close();
+    const dark = document.createElement('div');
+    dark.setAttribute('data-msui-theme', 'dark');
+    const bare = document.createElement('button');
+    dark.append(bare);
+    document.body.append(dark);
+    close = openMenu({ below: bare }, one);
+    const made = menus()[0].parentElement!;
+    expect(made.className).toBe('msui-root');
+    expect(made.getAttribute('data-msui-theme')).toBe('dark');
+    close();
+    expect(made.isConnected).toBe(false);
+  });
+
+  it('its button gone (its row removed) or its UI, it closes; a row drawn elsewhere closes nothing', async () => {
+    const { ui, list, more } = inRoot();
+    const other = document.createElement('div');
+    list.append(other);
+    const onClose = vi.fn();
+    openMenu({ below: more }, one, { onClose });
+    other.remove();
+    await Promise.resolve();
+    expect(menus()).toHaveLength(1);
+    more.remove();
+    await Promise.resolve();
+    expect(menus()).toHaveLength(0);
+    expect(onClose).toHaveBeenCalledOnce();
+    openMenu({ x: 0, y: 0 }, one, { from: list, onClose });
+    ui.remove();
+    await Promise.resolve();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('a scroll that moves what it opened from closes it; another panel’s, or its own rows’, does not', () => {
+    const { ui, list, more } = inRoot();
+    const log = document.createElement('div');
+    ui.append(log);
+    for (const at of [{ below: more }, { x: 5, y: 5 }]) {
+      openMenu(at, one, { from: more });
+      log.dispatchEvent(new Event('scroll'));
+      menus()[0].dispatchEvent(new Event('scroll'));
+      expect(menus()).toHaveLength(1);
+      list.dispatchEvent(new Event('scroll'));
+      expect(menus()).toHaveLength(0);
+    }
+    openMenu({ below: more }, one);
+    document.dispatchEvent(new Event('scroll'));
+    expect(menus()).toHaveLength(0);
+  });
+
+  it('a menu button is lit while its menu is open (a list of "…" says whose it is)', () => {
+    Button({ title: 'More' });
+    expect(styleText()).toMatch(
+      /\[aria-haspopup\]\[aria-expanded="true"\][^{]*\{[^}]*background: var\(--msui-control-hover\)/,
+    );
+  });
+
+  it('its button is marked while it is open; a row a key opened it from is not, its own state kept', () => {
+    const { list, more } = inRoot();
+    let close = openMenu({ below: more }, one);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    close();
+    // no menu, no word of one: the attribute is as it was
+    expect(more.hasAttribute('aria-expanded')).toBe(false);
+    // a button with a state of its own (a fold) keeps it, whatever it came to meanwhile
+    more.setAttribute('aria-expanded', 'false');
+    openMenu({ below: more }, one)();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.setAttribute('aria-expanded', 'true');
+    close = openMenu({ below: more }, one);
+    more.setAttribute('aria-expanded', 'false');
+    close();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    list.setAttribute('aria-expanded', 'true');
+    close = openMenu({ below: list }, one);
+    close();
+    expect(list.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  /** A press as a browser sends it: a mouse's click with its release, a touch's or a pen's in a later task. */
+  const tap = async (el: Element, pointerType = 'touch') => {
+    const o = { bubbles: true, cancelable: true, button: 0, pointerType };
+    el.dispatchEvent(new PointerEvent('pointerdown', o));
+    el.dispatchEvent(new PointerEvent('pointerup', o));
+    if (pointerType !== 'mouse') await new Promise((r) => setTimeout(r, 20));
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  };
+
+  it('a press on what it opened from closes it, and does not open it again, with no install and any pointer', async () => {
+    const { more } = inRoot();
+    more.addEventListener('click', () => openMenu({ below: more }, one));
+    for (const pointer of ['touch', 'mouse', 'pen']) {
+      await tap(more, pointer);
+      expect(menus(), pointer).toHaveLength(1);
+      await tap(more, pointer);
+      expect(menus(), pointer).toHaveLength(0);
+    }
+    await tap(more);
+    await tap(document.body);
+    expect(menus()).toHaveLength(0);
+    // a click with no press (a screen reader's) closes it too
+    more.click();
+    expect(menus()).toHaveLength(1);
+    more.click();
+    expect(menus()).toHaveLength(0);
+    // and the key after a press that closed it opens it
+    await tap(more);
+    await tap(more);
+    more.click();
+    expect(menus()).toHaveLength(1);
+  });
+
+  it('a pen’s press with the install: its late click neither closes the menu nor opens another', async () => {
+    const { ui, more } = inRoot();
+    more.setAttribute('aria-haspopup', 'menu');
+    more.addEventListener('click', () => openMenu({ below: more }, one));
+    const uninstall = createRoot((d) => {
+      installMenuPress(ui);
+      return d;
+    });
+    await tap(more, 'pen');
+    expect(menus()).toHaveLength(1);
+    await tap(more, 'pen');
+    expect(menus()).toHaveLength(0);
+    uninstall();
+  });
+
+  it('a right press on what it opened from is a press elsewhere: its own menu takes the place', () => {
+    const { ui, more } = inRoot();
+    ui.addEventListener('contextmenu', (e) => openMenu({ x: e.clientX, y: e.clientY }, one, { from: ui }));
+    openMenu({ below: more }, one);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
+    expect(menus()).toHaveLength(0);
+    more.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    expect(menus()).toHaveLength(1);
+  });
+
+  it('nothing opens by, or from, what is not in the document', () => {
+    const { ui, more } = inRoot();
+    more.remove();
+    const onClose = vi.fn();
+    for (const at of [{ below: more }, { below: () => more }, { x: 5, y: 5 }]) {
+      expect(openMenu(at, one, { from: more, onClose }).closed).toBe(true);
+      expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    }
+    expect(onClose).toHaveBeenCalledTimes(3);
+    // what it is by is asked for, though what it was opened from was made again
+    const next = document.createElement('button');
+    ui.append(next);
+    expect(openMenu({ below: () => next }, one, { from: more }).closed).toBe(false);
+  });
+
+  it('what it opened from never has two: another takes its place', () => {
+    const { more } = inRoot();
+    const onClose = vi.fn();
+    openMenu({ below: more }, one, { onClose });
+    const close = openMenu({ below: more }, one);
+    expect(menus()).toHaveLength(1);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    close();
+    expect(more.hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('its button drawn anew, it stays by the new one: marked, a press on it closes, the focus goes back to it', async () => {
+    const { list, more } = inRoot();
+    more.dataset.key = 'a';
+    const find = () => list.querySelector<HTMLElement>('[data-key="a"]') ?? undefined;
+    const redraw = () => {
+      const next = document.createElement('button');
+      next.dataset.key = 'a';
+      next.getBoundingClientRect = () =>
+        ({ left: 0, top: 50, right: 20, bottom: 70, width: 20, height: 20 }) as DOMRect;
+      find()!.replaceWith(next);
+      return next;
+    };
+    more.focus();
+    const close = openMenu({ below: find }, one);
+    let now = redraw();
+    await Promise.resolve();
+    now = redraw();
+    await Promise.resolve();
+    expect(menus()).toHaveLength(1);
+    expect(now.getAttribute('aria-expanded')).toBe('true');
+    close();
+    expect(document.activeElement).toBe(now);
+    expect(now.hasAttribute('aria-expanded')).toBe(false);
+    now.addEventListener('click', () => openMenu({ below: find }, one));
+    openMenu({ below: find }, one);
+    await tap(now);
+    expect(menus()).toHaveLength(0);
+  });
+
+  it('its close says that it is closed: at once, where its button is out of sight or not found', () => {
+    const { more } = inRoot();
+    const onClose = vi.fn();
+    const none = openMenu({ below: () => undefined }, one, { onClose });
+    expect([none.closed, menus().length, onClose.mock.calls.length]).toEqual([true, 0, 1]);
+    more.getBoundingClientRect = () =>
+      ({ left: 0, top: -50, right: 20, bottom: -30, width: 20, height: 20 }) as DOMRect;
+    const away = openMenu({ below: more }, one, { onClose });
+    expect([away.closed, menus().length, onClose.mock.calls.length]).toEqual([true, 0, 2]);
+    // the next one is not taken for the spent one's
+    more.getBoundingClientRect = () => ({ left: 0, top: 50, right: 20, bottom: 70, width: 20, height: 20 }) as DOMRect;
+    const open = openMenu({ below: more }, one);
+    expect([open.closed, menus().length]).toEqual([false, 1]);
+    open();
+    expect(open.closed).toBe(true);
+  });
+
+  it('by a key from a button out of sight, the button comes into view first; that scroll closes nothing', () => {
+    const { list, more } = inRoot();
+    let top = -50;
+    more.getBoundingClientRect = () =>
+      ({ left: 0, top, right: 20, bottom: top + 20, width: 20, height: 20 }) as DOMRect;
+    more.scrollIntoView = vi.fn(() => {
+      top = 10;
+    });
+    const frames: ((t: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (fn: (t: number) => void) => frames.push(fn));
+    const close = openMenu({ below: more }, one);
+    expect(more.scrollIntoView).toHaveBeenCalledOnce();
+    list.dispatchEvent(new Event('scroll'));
+    expect(menus()).toHaveLength(1);
+    for (const f of frames.splice(0)) f(0);
+    list.dispatchEvent(new Event('scroll'));
+    expect([close.closed, menus().length]).toEqual([true, 0]);
+    vi.unstubAllGlobals();
   });
 });

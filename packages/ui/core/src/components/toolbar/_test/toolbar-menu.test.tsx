@@ -13,8 +13,10 @@ import { createRoot, delegateEvents, DomProbe, flush, render, ViewScope } from '
 import { AimStopMs, installMenuPress } from '../../context-menu/context-menu.js';
 import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
-import { countListeners } from '../../../testing/gestures.js';
-import { MenuCloseDelayMs, MenuHoldMs, Toolbar, type ToolbarFace, type ToolbarMenuRow } from '../toolbar.js';
+import { countListeners, hover } from '../../../testing/gestures.js';
+import { MenuCloseDelayMs, MenuHoldMs, Toolbar } from '../toolbar.js';
+import type { IconRef } from '../../icon/icon.js';
+import type { MenuItem } from '../../context-menu/context-menu.js';
 import { disposeMounts, groups, key, levels, mount, out, over, settle, toolbarFixtures } from './toolbar-kit.js';
 
 // A toolbar button's menu (the menu button pattern), its rows, a choice's first focus, a second press, a submenu.
@@ -24,7 +26,7 @@ toolbarFixtures();
 describe('Toolbar: the menu button pattern', () => {
   // the key hint's consumers: this menu (the viewer's view menu: Measure's M, Export's mod+E) and the shared menu
   it('a row\'s key hint written with "mod" shows as this platform says it, never "mod"', async () => {
-    const rows: ToolbarMenuRow[] = [
+    const rows: MenuItem[] = [
       { id: 'spin', label: 'Spin', group: 'view', run: vi.fn() },
       { id: 'export', label: 'Export image', group: 'look', keys: 'mod+E', run: vi.fn() },
       { id: 'del', label: 'Remove', group: 'look', hint: 'Delete', run: vi.fn() },
@@ -42,6 +44,30 @@ describe('Toolbar: the menu button pattern', () => {
     expect(hints[2]).toBe('Delete');
     // one divider: between the two groups only
     expect(t.menu()!.querySelectorAll('[role="separator"]')).toHaveLength(1);
+    key(document.activeElement!, 'Escape');
+    flush();
+  });
+
+  it('the open menu follows its button when it moves with nothing scrolled or resized', async () => {
+    const t = mount({ groups: groups() });
+    const select = t.button('Select');
+    let left = 40;
+    select.getBoundingClientRect = () => new DOMRect(left, 20, 28, 28);
+    select.focus();
+    key(select, 'ArrowDown');
+    await settle();
+    const layer = t.menu()!.closest<HTMLElement>('[popover]')!;
+    const before = Number.parseFloat(layer.style.left);
+    // what the menu ran put a button before it
+    left = 140;
+    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(Number.parseFloat(layer.style.left)).toBe(before + 100);
+    // at rest it is not written again
+    const written = vi.spyOn(layer.style, 'left', 'set');
+    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => requestAnimationFrame(r));
+    expect(written).not.toHaveBeenCalled();
     key(document.activeElement!, 'Escape');
     flush();
   });
@@ -129,6 +155,32 @@ describe('Toolbar: the menu button pattern', () => {
     flush();
     expect(t.menu()).toBeNull();
     expect(select.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens nothing under a pointer that did not move: after Escape or a run closed it, or as the bar came (input §1)', async () => {
+    const at = { clientX: 40, clientY: 40 };
+    const pointer = (type: string, el: Element, x = 40) =>
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', ...at, clientX: x }));
+    const t = mount({ groups: groups() });
+    const select = t.button('Select');
+    hover(document.body, at);
+    // the bar came under the pointer: some browsers send a move with it, at the same place
+    pointer('pointerover', select);
+    pointer('pointermove', select);
+    await settle();
+    expect(t.menu()).toBeNull();
+    pointer('pointermove', select, 41);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    key(select, 'Escape');
+    await settle();
+    pointer('pointerover', select, 41);
+    await settle();
+    expect(t.menu()).toBeNull();
+    pointer('pointermove', document.body, 90);
+    pointer('pointerover', select);
+    await settle();
+    expect(t.menu()).not.toBeNull();
   });
 
   it('a tap opens the menu with the button’s own action first, and a second tap closes it', async () => {
@@ -282,12 +334,12 @@ describe('Toolbar: menu rows', () => {
     const level = state('point');
     const ghost = state(false);
     const pick = vi.fn((id: string) => level.set(id));
-    const rows: ToolbarMenuRow[] = ['point', 'group', 'row'].map((id) => ({
+    const rows: MenuItem[] = ['point', 'group', 'row'].map((id) => ({
       id,
       label: id,
       group: 'level',
       choice: true,
-      pressed: derive(level, (v) => v === id),
+      on: derive(level, (v) => v === id),
       run: () => pick(id),
     }));
     rows.push({
@@ -295,7 +347,7 @@ describe('Toolbar: menu rows', () => {
       label: 'Ghost',
       group: 'all',
       heading: 'All instances',
-      pressed: ghost,
+      on: ghost,
       run: () => ghost.set(!ghost.value),
     });
     const t = mount({ groups: groups({ select: { menu: rows } }) });
@@ -322,7 +374,7 @@ describe('Toolbar: menu rows', () => {
 
   it('a submenu opens beside its row by → at its first item, ← closes it back to its row; hover opens and moves on', async () => {
     const run = vi.fn();
-    const rows: ToolbarMenuRow[] = [
+    const rows: MenuItem[] = [
       { id: 'a', label: 'Plain', group: 'x' },
       { id: 'more', label: 'More', group: 'y', items: [{ id: 'deep', label: 'Deep', run }] },
     ];
@@ -365,9 +417,7 @@ describe('Toolbar: menu rows', () => {
   });
 
   it('Esc in a submenu closes only it; Tab there closes the whole menu; ← goes back on either side', async () => {
-    const rows: ToolbarMenuRow[] = [
-      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: () => {} }] },
-    ];
+    const rows: MenuItem[] = [{ id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: () => {} }] }];
     const t = mount({ groups: groups({ select: { menu: rows } }) });
     const select = t.button('Select');
     select.focus();
@@ -416,22 +466,22 @@ describe('Toolbar: menu rows', () => {
     expect(rule).toMatch(/opacity:\s*0?\.[3-6]/);
   });
 
-  it('a disabled button and a disabled row do not run; their reasons are in their tooltips', async () => {
+  it('a disabled button and a disabled row do not run; their reasons are the button’s tip, the row’s description', async () => {
     const run = vi.fn();
     const rowRun = vi.fn();
-    const off = state<boolean | string>('Nothing to focus');
+    const off = state<string | undefined>('Nothing to focus');
     const t = mount({
       groups: [
         {
           id: 'g',
           items: [
-            { id: 'f', icon: 'focus', title: 'Focus', disabled: off, run },
+            { id: 'f', icon: 'focus', label: 'Focus', reason: off, run },
             {
               id: 'm',
               icon: 'ellipsis',
-              title: 'More',
+              label: 'More',
               menu: [
-                { id: 'x', label: 'Export', disabled: 'Nothing loaded', run: rowRun },
+                { id: 'x', label: 'Export', reason: 'Nothing loaded', run: rowRun },
                 { id: 'y', label: 'Other', run: () => {} },
               ],
             },
@@ -446,7 +496,7 @@ describe('Toolbar: menu rows', () => {
     expect(focus.getAttribute('aria-description')).toBe('Nothing to focus');
     focus.click();
     expect(run).not.toHaveBeenCalled();
-    off.set(false);
+    off.set(undefined);
     flush();
     expect(focus.hasAttribute('aria-disabled')).toBe(false);
     expect(focus.hasAttribute('aria-description')).toBe(false);
@@ -459,7 +509,6 @@ describe('Toolbar: menu rows', () => {
     await settle();
     const [x, y] = t.rows();
     expect(x.getAttribute('aria-disabled')).toBe('true');
-    expect((x as HTMLElement).dataset.tip).toBe('Nothing loaded');
     expect(x.getAttribute('aria-description')).toBe('Nothing loaded');
     // It opens on the first usable row; the arrows reach the disabled one (APG menus: its reason is read).
     expect(document.activeElement).toBe(y);
@@ -470,13 +519,15 @@ describe('Toolbar: menu rows', () => {
     expect(t.menu()).not.toBeNull();
   });
 
-  it('a face changes the icon and the name', () => {
-    const face = state<ToolbarFace>({ icon: 'sun', title: 'Light theme' });
-    const t = mount({ groups: [{ id: 'g', items: [{ id: 't', icon: 'sun', title: 'Theme', face, run: () => {} }] }] });
+  it('its icon and its name follow their states', () => {
+    const icon = state<IconRef>('sun');
+    const label = state('Light theme');
+    const t = mount({ groups: [{ id: 'g', items: [{ id: 't', icon, label, run: () => {} }] }] });
     const [b] = t.buttons();
     expect(b.getAttribute('aria-label')).toBe('Light theme');
     const svg = b.querySelector('svg')!;
-    face.set({ icon: 'moon', title: 'Dark theme' });
+    icon.set('moon');
+    label.set('Dark theme');
     flush();
     expect(b.getAttribute('aria-label')).toBe('Dark theme');
     expect(b.dataset.tip).toBe('Dark theme');
@@ -485,7 +536,7 @@ describe('Toolbar: menu rows', () => {
 
   it('a toggle is aria-pressed by its state', () => {
     const on = state(false);
-    const t = mount({ groups: groups({ rotate: { pressed: on } }) });
+    const t = mount({ groups: groups({ rotate: { on } }) });
     const rotate = t.button('Rotate');
     expect(rotate.getAttribute('aria-pressed')).toBe('false');
     on.set(true);
@@ -505,7 +556,7 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
       ) as DOMRect;
     });
     try {
-      const rows: ToolbarMenuRow[] = [
+      const rows: MenuItem[] = [
         { id: 'reset', label: 'Reset', group: 'a', items: [{ id: 'fit', label: 'Fit', run: vi.fn() }] },
         { id: 'expand', label: 'Expand', group: 'a', run: vi.fn() },
         { id: 'spin', label: 'Spin', group: 'a', run: vi.fn() },
@@ -544,79 +595,84 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
     }
   });
 
-  describe('a flyout is placed once: what it hangs from moving closes it, the focus back on its row (dom §7)', () => {
-    const rows: ToolbarMenuRow[] = [
-      { id: 'plain', label: 'Plain', run: vi.fn() },
-      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
-    ];
-    const triggers: [string, (menu: HTMLElement) => void][] = [
-      ['its level scrolls', (menu) => menu.dispatchEvent(new Event('scroll'))],
-      ['the window resizes', () => window.dispatchEvent(new Event('resize'))],
-      ['the window scrolls', () => document.dispatchEvent(new Event('scroll'))],
-      [
-        'the first level is placed again by its floating layer',
-        (menu) => {
-          menu.closest<HTMLElement>('[popover]')!.style.top = '123px';
-        },
-      ],
-    ];
-    for (const [name, move] of triggers)
-      it(name, async () => {
-        const t = mount({ groups: groups({ select: { menu: rows } }) });
-        const select = t.button('Select');
-        select.focus();
-        key(select, 'ArrowDown');
-        await settle();
-        const more = t.rows()[1] as HTMLElement;
-        more.focus();
-        key(more, 'ArrowRight');
-        await settle();
-        expect(t.menus()).toHaveLength(2);
-        expect(t.menus()[1].contains(document.activeElement)).toBe(true);
-        move(t.menu()!);
-        await settle();
-        expect(t.menus()).toHaveLength(1);
-        expect(t.menu()).not.toBeNull();
-        expect(document.activeElement).toBe(more);
-      });
-  });
-
-  it('another panel’s scroll keeps the flyout; a scrolled flyout closes only the deeper ones', async () => {
-    const rows: ToolbarMenuRow[] = [
+  describe('a flyout and its row (context-menu §2)', () => {
+    const rows: MenuItem[] = [
       {
         id: 'more',
         label: 'More',
         items: [{ id: 'deeper', label: 'Deeper', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] }],
       },
     ];
-    const t = mount({ groups: groups({ select: { menu: rows } }) });
-    const panel = document.createElement('div');
-    document.body.append(panel);
-    const select = t.button('Select');
-    select.focus();
-    key(select, 'ArrowDown');
-    await settle();
-    key(document.activeElement!, 'ArrowRight');
-    await settle();
-    const deeper = document.activeElement as HTMLElement;
-    key(deeper, 'ArrowRight');
-    await settle();
-    expect(t.menus()).toHaveLength(3);
-    // a list a row's preview scrolled, elsewhere on the page
-    panel.dispatchEvent(new Event('scroll'));
-    await settle();
-    expect(t.menus(), 'another panel’s scroll').toHaveLength(3);
-    // the first flyout's own list scrolled: the one beside its rows closes, the focus back on its row
-    t.menus()[1].dispatchEvent(new Event('scroll'));
-    await settle();
-    expect(t.menus()).toHaveLength(2);
-    expect(document.activeElement).toBe(deeper);
+    const box = (left: number, top: number, width: number, height: number) =>
+      ({ left, top, right: left + width, bottom: top + height, width, height }) as DOMRect;
+    /** Two flyouts open, the focus in the last; `at` where the first level is, `rowTop` where the first flyout's row is. */
+    const opened = async () => {
+      const t = mount({ groups: groups({ select: { menu: rows } }) });
+      const select = t.button('Select');
+      select.focus();
+      key(select, 'ArrowDown');
+      await settle();
+      const place = { left: 100, rowTop: 80 };
+      t.menu()!.getBoundingClientRect = () => box(place.left, 50, 200, 100);
+      const more = document.activeElement as HTMLElement;
+      more.getBoundingClientRect = () => box(place.left + 6, 60, 188, 24);
+      key(more, 'ArrowRight');
+      await settle();
+      const deeper = document.activeElement as HTMLElement;
+      t.menus()[1].style.overflowY = 'auto';
+      t.menus()[1].getBoundingClientRect = () => box(place.left + 202, 54, 200, 100);
+      deeper.getBoundingClientRect = () => box(place.left + 208, place.rowTop, 188, 24);
+      key(deeper, 'ArrowRight');
+      await settle();
+      expect(t.menus()).toHaveLength(3);
+      return { t, place, more, deeper };
+    };
+
+    it('follows it: the window resized or scrolled, the first level placed again by its floating layer', async () => {
+      const { t, place } = await opened();
+      const at = () => t.menus()[1].style.transform;
+      expect(at()).toBe('translate(302px, 54px)');
+      const triggers = [
+        () => window.dispatchEvent(new Event('resize')),
+        () => document.dispatchEvent(new Event('scroll')),
+      ];
+      for (const [i, move] of triggers.entries()) {
+        place.left = 100 + 10 * (i + 1);
+        move();
+        expect(at()).toBe(`translate(${302 + 10 * (i + 1)}px, 54px)`);
+        expect(t.menus()).toHaveLength(3);
+      }
+    });
+
+    it('closes as its row is scrolled out of its level, the focus back on the row, the levels before it open', async () => {
+      const { t, place, deeper } = await opened();
+      place.rowTop = 20;
+      t.menus()[1].dispatchEvent(new Event('scroll'));
+      await settle();
+      expect(t.menus()).toHaveLength(2);
+      expect(document.activeElement).toBe(deeper);
+    });
+
+    it('closes as its row goes, the menu open', async () => {
+      const { t, more } = await opened();
+      more.remove();
+      await settle();
+      expect(t.menus()).toHaveLength(1);
+    });
+
+    it('another panel’s scroll moves nothing', async () => {
+      const { t, place } = await opened();
+      const panel = document.createElement('div');
+      document.body.append(panel);
+      place.left = 300;
+      panel.dispatchEvent(new Event('scroll'));
+      expect(t.menus()).toHaveLength(3);
+      expect(t.menus()[1].style.transform).toBe('translate(302px, 54px)');
+    });
   });
 
   it('a touch over a row opens no submenu (hover is a mouse’s); a mouse over it does', async () => {
-    const rows: ToolbarMenuRow[] = [
-      { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
-    ];
+    const rows: MenuItem[] = [{ id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] }];
     const t = mount({ groups: groups({ select: { menu: rows } }) });
     over(t.button('Select'));
     await settle();
@@ -631,7 +687,7 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
   });
 
   it('beside a vertical bar the arrow back closes the menu, the focus on its button; → on a row opens its submenu', async () => {
-    const rows: ToolbarMenuRow[] = [
+    const rows: MenuItem[] = [
       { id: 'plain', label: 'Plain', run: vi.fn() },
       { id: 'more', label: 'More', items: [{ id: 'deep', label: 'Deep', run: vi.fn() }] },
     ];
@@ -656,9 +712,9 @@ describe('Toolbar: one menu level with the context menu (context-menu §1, §2)'
 
   it('a row says a value as it is, and a group its heading; a check follows its state while the menu is open', async () => {
     const snap = state(false);
-    const rows: ToolbarMenuRow[] = [
+    const rows: MenuItem[] = [
       { id: 'size', label: 'Size', hint: '12 px', group: 'a', run: vi.fn() },
-      { id: 'snap', label: 'Snap', group: 'b', heading: 'Grid', pressed: snap, run: vi.fn() },
+      { id: 'snap', label: 'Snap', group: 'b', heading: 'Grid', on: snap, run: vi.fn() },
     ];
     const t = mount({ groups: groups({ select: { menu: rows } }) });
     const select = t.button('Select');
@@ -681,7 +737,7 @@ describe('Toolbar: runtime', () => {
     const items = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
       id,
       icon: 'ellipsis' as const,
-      title: id,
+      label: id,
       menu: [{ id: `${id}1`, label: `${id} 1`, run: () => {} }],
     }));
     // Set before rendering: the probe wraps what is made after it.
@@ -734,13 +790,13 @@ describe('Toolbar: runtime', () => {
 });
 
 describe('a choice menu opens with the focus on its checked row (from the keyboard or a press; none checked: the first)', () => {
-  const choice = (checked?: 'point' | 'group'): ToolbarMenuRow[] => [
+  const choice = (checked?: 'point' | 'group'): MenuItem[] => [
     {
       id: 'point',
       label: 'Point',
       group: 'level',
       choice: true,
-      pressed: new State(checked === 'point'),
+      on: new State(checked === 'point'),
       run: vi.fn(),
     },
     {
@@ -748,7 +804,7 @@ describe('a choice menu opens with the focus on its checked row (from the keyboa
       label: 'Group',
       group: 'level',
       choice: true,
-      pressed: new State(checked === 'group'),
+      on: new State(checked === 'group'),
       run: vi.fn(),
     },
     { id: 'more', label: 'More', group: 'other', run: vi.fn() },
@@ -790,9 +846,9 @@ describe('a choice menu opens with the focus on its checked row (from the keyboa
     expect(label()).toBe('Point');
     key(document.activeElement!, 'Escape');
     flush();
-    const toggles: ToolbarMenuRow[] = [
-      { id: 'grid', label: 'Grid', pressed: new State(false), run: vi.fn() },
-      { id: 'snap', label: 'Snap', pressed: new State(true), run: vi.fn() },
+    const toggles: MenuItem[] = [
+      { id: 'grid', label: 'Grid', on: new State(false), run: vi.fn() },
+      { id: 'snap', label: 'Snap', on: new State(true), run: vi.fn() },
     ];
     const u = mount({ groups: groups({ select: { menu: toggles } }) });
     const select = u.button('Select');
@@ -874,7 +930,7 @@ describe('a press on a submenu row (as a context menu’s flyout)', () => {
   const click = (el: Element) => el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
 
   it('the focus goes into the submenu only to a chosen row of a choice; else it stays on the row', async () => {
-    const rows = (chosen: boolean): ToolbarMenuRow[] => [
+    const rows = (chosen: boolean): MenuItem[] => [
       { id: 'a', label: 'Plain', group: 'x', run: vi.fn() },
       {
         id: 'more',
@@ -882,8 +938,8 @@ describe('a press on a submenu row (as a context menu’s flyout)', () => {
         group: 'y',
         items: chosen
           ? [
-              { id: 'p', label: 'P', choice: true, pressed: new State(false), run: vi.fn() },
-              { id: 'q', label: 'Q', choice: true, pressed: new State(true), run: vi.fn() },
+              { id: 'p', label: 'P', choice: true, on: new State(false), run: vi.fn() },
+              { id: 'q', label: 'Q', choice: true, on: new State(true), run: vi.fn() },
             ]
           : [{ id: 'deep', label: 'Deep', run: vi.fn() }],
       },
@@ -917,6 +973,8 @@ describe('Toolbar fixtures', () => {
     out(t.button('Select'), document.body);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
     disposeMounts();
+    // the page's one frame tick, asked for by the open menu and empty now, runs out
+    vi.advanceTimersByTime(20);
     expect(vi.getTimerCount()).toBe(0);
     expect(t.menu()).toBeNull();
   });

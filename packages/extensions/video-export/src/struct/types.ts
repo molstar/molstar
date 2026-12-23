@@ -12,7 +12,9 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructFile } from '@molstar/struct-plugin';
 import type { ImageRequest } from '@molstar/struct-plugin/features/export/plan';
+import type { VideoCodec, VideoFormat, VideoQuality } from '../settings.js';
 
+export type { VideoCodec, VideoFormat, VideoQuality } from '../settings.js';
 export { AnimationOutputId, VideoCommandIds, VideoExportId } from './ids.js';
 
 /** The four tasks (Animation's first four); an engine animation is `animation:<name>` (Other). */
@@ -56,10 +58,6 @@ export interface TrajectoryParams {
   /** A structure's ref, or every structure with frames (default). */
   readonly structure?: string;
 }
-
-export type VideoFormat = 'mp4' | 'webm' | 'mov' | 'mkv';
-export type VideoCodec = 'avc' | 'hevc' | 'vp8' | 'vp9' | 'av1' | 'prores';
-export type VideoQuality = 'low' | 'medium' | 'high' | 'very-high' | 'bitrate';
 
 export const VideoFormats: readonly (readonly [VideoFormat, string])[] = [
   ['mp4', 'MP4'],

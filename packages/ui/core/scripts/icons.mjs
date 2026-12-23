@@ -8,7 +8,8 @@
 // `src/components/icon/_generated/lucide/<name>.ts`, a module an icon (`lucide/eye-off.ts` exports `lucideEyeOff`), so a
 // consumer that needs a few imports only those modules and a bundler (splitting by module) carries no other; and
 // `src/components/icon/_generated/lucide.ts`, the map of them all by name (`LucideIcons`, what `Icon` reads), the same
-// markup inline (one module, not 137 imports: what `Icon` loads stays one module). Only the used icons are copied; the
+// markup inline (one module, not 137 imports: what `Icon` loads stays one module); and `src/icons/_generated/names.ts`,
+// their names as a type (`LucideName`), so what only names an icon reads no markup. Only the used icons are copied; the
 // package is a devDependency.
 //
 //   node scripts/icons.mjs            regenerate
@@ -22,6 +23,8 @@ import { fileURLToPath } from 'node:url';
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(packageRoot, 'src', 'components', 'icon', '_generated');
 const output = path.join(outDir, 'lucide.ts');
+/** The names alone, for `src/icons.ts`: below every component. */
+const namesFile = path.join(packageRoot, 'src', 'icons', '_generated', 'names.ts');
 const iconsDir = path.join(outDir, 'lucide');
 
 const HEADER = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('*/')[0] + '*/';
@@ -217,6 +220,8 @@ function generate() {
   }
   const map = [HEADER, '', generated, '', 'export const LucideIcons = {', ...entries, '} as const;', ''];
   outputs.push([output, map.join('\n')]);
+  const union = names.map((name) => `  | '${name}'`).join('\n');
+  outputs.push([namesFile, [HEADER, '', generated, '', `export type LucideName =\n${union};`, ''].join('\n')]);
   return outputs;
 }
 
@@ -246,5 +251,6 @@ if (process.argv.includes('--check')) {
 } else {
   fs.rmSync(iconsDir, { recursive: true, force: true });
   fs.mkdirSync(iconsDir, { recursive: true });
+  fs.mkdirSync(path.dirname(namesFile), { recursive: true });
   for (const [file, content] of outputs) fs.writeFileSync(file, content);
 }

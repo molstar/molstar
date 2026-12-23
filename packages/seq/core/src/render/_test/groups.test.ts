@@ -133,7 +133,7 @@ describe('track groups in the tracks layout', () => {
     // open, `lanes: one` on the track: one lane, no labels, the track one lane high
     const spec = groupsSpec();
     const domains = spec.children![1].children![0].children![0].children![1].children![0].children![0];
-    domains.params = { ...domains.params, lanes: 'one' };
+    Object.assign(domains, { params: { ...domains.params, lanes: 'one' } });
     const one = await lay(spec, []);
     const d = lanesOf(one, 'features/domains');
     expect([d.laneCount, d.one]).toEqual([1, true]);
@@ -186,7 +186,7 @@ describe('track groups in the tracks layout', () => {
   it('a text section draws every group open with no header line, said once when some are folded', async () => {
     const spec = groupsSpec();
     const sec = spec.children![1].children![0].children![0];
-    sec.params = { ...sec.params, layout: 'text' };
+    Object.assign(sec, { params: { ...sec.params, layout: 'text' } });
     const s = await settle(spec);
     const l = layoutView({
       model: s.model,

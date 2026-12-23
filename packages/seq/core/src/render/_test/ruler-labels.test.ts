@@ -6,7 +6,7 @@
 
 // The ruler's labels in bases are kept between layouts: a pan's frame over the same ticks formats none again
 // (`formatGenomic` parses a format and builds its string: 16 KB a frame of p53's chromosome pan, the storybook's
-// `chromosome.quick.ts`). Mocks `@molstar/core/util/number` to count its calls (the file runs isolated).
+// `chromosome.quick.ts`). Mocks `@molstar/core/util/genomic` to count its calls (the file runs isolated).
 
 import { SeqRuntime, seqToValue } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
@@ -17,8 +17,8 @@ import { layerLay } from './small-helpers.js';
 
 const calls = vi.hoisted(() => ({ n: 0 }));
 
-vi.mock('@molstar/core/util/number', async (importOriginal) => {
-  const m = await importOriginal<typeof import('@molstar/core/util/number')>();
+vi.mock('@molstar/core/util/genomic', async (importOriginal) => {
+  const m = await importOriginal<typeof import('@molstar/core/util/genomic')>();
   return {
     ...m,
     formatGenomic: (n: number, step: number) => {

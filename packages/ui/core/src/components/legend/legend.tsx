@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
+import { isMenuKey } from '../../keys/keys.js';
 import {
   type Child,
   DomHost,
@@ -20,9 +21,11 @@ import {
 } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { menuPressActive } from '../context-menu/context-menu.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { Icon } from '../icon/icon.js';
-import { paintToggles } from '../tree/paint.js';
+import { paintToggles } from '../paint/paint.js';
 import { classes } from './_generated/legend.module.css.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** One entry of a legend: what a color means. */
 export interface LegendItem {
@@ -202,7 +205,7 @@ export function Legend(props: LegendProps) {
     } else if (e.key === ' ' && eye) {
       e.preventDefault();
       props.toggle!(id);
-    } else if (props.menu && (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey))) {
+    } else if (props.menu && isMenuKey(e)) {
       e.preventDefault();
       openMenu(item, e.currentTarget as HTMLElement, true);
     }
@@ -229,9 +232,7 @@ export function Legend(props: LegendProps) {
       return (
         <div class={classes.item} data-counted={count ? '' : undefined}>
           {mark}
-          <span class={classes.label} data-tip-overflow="">
-            {item.label}
-          </span>
+          <CutText text={item.label} class={classes.label} />
           {count}
         </div>
       );
@@ -270,12 +271,10 @@ export function Legend(props: LegendProps) {
             data-tip-overflow=""
             onClick={() => props.select!(id)}
           >
-            {item.label}
+            <CutText text={item.label} part />
           </button>
         ) : (
-          <span class={classes.label} data-tip-overflow="">
-            {item.label}
-          </span>
+          <CutText text={item.label} class={classes.label} />
         )}
         {count}
         {props.menu
@@ -321,38 +320,8 @@ export function Legend(props: LegendProps) {
     );
   };
 
-  return (
-    <div
-      class={[classes.legend, bounded ? classes.acts : '', props.class ?? ''].filter(Boolean).join(' ')}
-      role="group"
-      aria-label="Legend"
-      data-folded={derive(folded, (f) => (f ? '' : undefined))}
-      ref={(el: HTMLElement) => {
-        root = el;
-        if (!acts) return;
-        // the eyes painted by a drag down their column (legend §1, tree §6): each entry crossed set to the pressed one's
-        // new value at the release, in one call (`setShown`), else one toggle an entry that changes
-        if (eye)
-          paintToggles(el, {
-            cell: '[data-eye]',
-            keyOf: (cell) => cell.closest<HTMLElement>('[data-legend-entry]')?.dataset.legendId,
-            valueOf: (id) => props.shown!.value.has(id),
-            set: (ids, on) => {
-              if (props.setShown) props.setShown(ids, on);
-              else for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
-            },
-            labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
-          });
-        // the entries one Tab stop (dom §7); their controls out of the Tab order, reached by the entry's keys
-        rovingFocus(el, {
-          items: '[data-legend-entry]',
-          axis: 'vertical',
-          wrap: false,
-          itemControls: 'out',
-          keepFocus: true,
-        });
-      }}
-    >
+  const content = (
+    <>
       <Show when={props.title}>
         {(title) => (
           <button
@@ -361,9 +330,7 @@ export function Legend(props: LegendProps) {
             aria-expanded={derive(open, (o) => String(o))}
             onClick={() => folded.set(!folded.value)}
           >
-            <span class={classes.titleText} data-tip-overflow="">
-              {title}
-            </span>
+            <CutText text={title} />
             {/* the fold's mark: a folded legend reads as one, not as an empty card */}
             <Icon name="chevron-right" class={classes.fold} />
           </button>
@@ -399,6 +366,47 @@ export function Legend(props: LegendProps) {
           </>
         )}
       </Show>
+    </>
+  );
+  return (
+    <div
+      class={[classes.legend, bounded ? classes.acts : '', props.class ?? ''].filter(Boolean).join(' ')}
+      role="group"
+      aria-label="Legend"
+      data-folded={derive(folded, (f) => (f ? '' : undefined))}
+      ref={(el: HTMLElement) => {
+        root = el;
+        if (!acts) return;
+        // the eyes painted by a drag down their column (legend §1, paint §1): each entry crossed set to the pressed one's
+        // new value at the release, in one call (`setShown`), else one toggle an entry that changes
+        if (eye)
+          paintToggles(el, {
+            cell: '[data-eye]',
+            keyOf: (cell) => cell.closest<HTMLElement>('[data-legend-entry]')?.dataset.legendId,
+            valueOf: (id) => props.shown!.value.has(id),
+            set: (ids, on) => {
+              if (props.setShown) props.setShown(ids, on);
+              else for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
+            },
+            labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
+          });
+        // the entries one Tab stop (dom §7); their controls out of the Tab order, reached by the entry's keys
+        rovingFocus(el, {
+          items: '[data-legend-entry]',
+          axis: 'vertical',
+          wrap: false,
+          itemControls: 'out',
+          keepFocus: true,
+        });
+      }}
+    >
+      {bounded ? (
+        <ScrollArea class={classes.scroll} contentClass={classes.scrolled} gutter>
+          {content}
+        </ScrollArea>
+      ) : (
+        content
+      )}
     </div>
   );
 }

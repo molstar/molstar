@@ -10,12 +10,11 @@
 // commands of a real `CommandManager`.
 
 import { derive, State } from '@molstar/core/reactive';
-import { commandItems } from '../../commands/items.js';
 import { CommandManager } from '../../commands/manager.js';
-import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { For, onCleanup, setAttr, watch } from '../../dom/index.js';
-import { ListSelection } from '../../selection/list-selection.js';
+import { ListSelection } from '../../components/selection/list-selection.js';
 import { SelectionBar } from '../selection-bar.js';
 
 interface Item {
@@ -91,7 +90,10 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean; selec
         ? plural(k[0].count, k[0].label.slice(0, -1), k[0].label)
         : '',
   );
-  const actions = derive(manager.context, () => commandItems(manager, ['compare', 'remove']));
+  const actions = new State([
+    { id: 'compare', command: 'compare' },
+    { id: 'remove', command: 'remove' },
+  ]);
   let listbox: HTMLElement | undefined;
   return (
     <div
@@ -151,21 +153,13 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean; selec
               }
             : {})}
           actions={actions}
+          source={manager}
           onMore={(anchor, { side, keyboard }) => {
-            const open = side === 'above' ? openMenuAbove : openMenuBelow;
-            open(
-              anchor.parentElement ?? anchor,
-              anchor,
-              commandItems(manager, ['compare', 'remove']).map((i) => ({
-                id: i.id,
-                label: i.label,
-                ...(i.icon ? { icon: i.icon } : {}),
-                ...(i.disabled ? { disabled: i.disabled } : {}),
-                run: i.run,
-              })),
-              undefined,
+            openMenu(
+              side === 'above' ? { above: anchor } : { below: anchor },
+              actions.value,
               // from the keyboard its first row ringed (context-menu §3)
-              { pointer: !keyboard },
+              { pointer: !keyboard, source: manager },
             );
           }}
         />

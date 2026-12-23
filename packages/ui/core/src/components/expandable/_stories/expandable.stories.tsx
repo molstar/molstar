@@ -14,7 +14,7 @@ import { ParamsFormModel } from '../../../forms/params-form.js';
 import { state } from '../../../state.js';
 import { ActionFooter } from '../../action-footer/action-footer.js';
 import { Button } from '../../button/button.js';
-import { ParamsForm } from '../../params/params-form.js';
+import { ParamsForm } from '../../../forms/params/params-form.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Expandable, ExpandableList } from '../expandable.js';
 
@@ -168,7 +168,7 @@ export const Footer: StoryObj = {
               <Expandable
                 title="Geometry"
                 open
-                footer={() => <ActionFooter label="Download" onApply={() => {}} onReset={() => {}} />}
+                footer={() => <ActionFooter action={{ label: 'Download', run: () => {} }} onReset={() => {}} />}
               >
                 {() => form(geometry)}
               </Expandable>
@@ -176,10 +176,9 @@ export const Footer: StoryObj = {
                 title="Image"
                 footer={() => (
                   <ActionFooter
-                    label="Download"
+                    action={{ label: 'Download', run: () => {} }}
                     info="867 × 1,290 px · PNG"
-                    secondary={{ label: 'Copy', onClick: () => {} }}
-                    onApply={() => {}}
+                    secondary={{ label: 'Copy', run: () => {} }}
                     onReset={() => {}}
                   />
                 )}

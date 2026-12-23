@@ -8,6 +8,8 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { IconName } from '../components/icon/icon.js';
+import type { ActionSource } from '../components/action/action.js';
+import type { MenuItem } from '../components/context-menu/menu-level.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import {
   activity,
@@ -21,13 +23,7 @@ import {
   setAttr,
   setStyle,
 } from '../dom/index.js';
-import {
-  Toolbar,
-  type ToolbarGroup,
-  type ToolbarItem,
-  type ToolbarMenuRow,
-  withOwnAction,
-} from '../components/toolbar/toolbar.js';
+import { Toolbar, type ToolbarGroup, type ToolbarItem, toolRow } from '../components/toolbar/toolbar.js';
 import { classes } from './_generated/toolbar.module.css.js';
 import { StageCompactWidth, type StageModel } from './stage-model.js';
 
@@ -56,12 +52,14 @@ export const DefaultStageToolbarLabels: StageToolbarLabels = {
 };
 
 export interface StageToolbarProps {
+  /** Reads the buttons and rows that name a command (action §2). */
+  source?: ActionSource;
   /** The toolbar's blocks (`components/toolbar`): buttons, toggles, menus and submenus. */
   groups: readonly ToolbarGroup[] | ReadonlyState<readonly ToolbarGroup[]>;
   /** Before the toolbar, in its row (a mode switch). */
   lead?: Child;
   /** `lead` as rows of the folded toolbar's menu (it is not shown folded). */
-  leadRows?: readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
+  leadRows?: readonly MenuItem[] | ReadonlyState<readonly MenuItem[]>;
   /** Beside the row, outside its scroll (what opens next to it). */
   aside?: Child;
   /**
@@ -84,37 +82,13 @@ function valueOf<T>(v: T | ReadonlyState<T>): T {
   return isState(v) ? (v as ReadonlyState<T>).value : (v as T);
 }
 
-/**
- * A toolbar item as a row of the folded toolbar's menu: a toggle (checkable) or an action; an item with a menu is a
- * submenu of its rows, led by its own action (`withOwnAction`: unless a row of the menu already is it, by id). Its face,
- * disabled state and menu as they are now (the rows are built as the menu opens). Hidden items have none.
- */
-export function toolRow(item: ToolbarItem, group: string, anchor: () => HTMLElement): ToolbarMenuRow | undefined {
-  if (item.visible !== undefined && !valueOf(item.visible)) return undefined;
-  const face = item.face?.value;
-  const label = face?.title ?? item.title;
-  const icon = face?.icon ?? item.icon;
-  const disabled = item.disabled === undefined ? undefined : valueOf(item.disabled);
-  const run = () => item.run?.(anchor());
-  const base = {
-    id: item.id,
-    label,
-    icon,
-    group,
-    ...(disabled ? { disabled } : {}),
-  };
-  const menu = item.menu === undefined ? undefined : valueOf(item.menu);
-  if (!menu?.length) return { ...base, ...(item.pressed ? { pressed: item.pressed } : {}), run };
-  return { ...base, items: withOwnAction(item, menu, anchor) };
-}
-
 /** The folded toolbar's rows: `lead`'s first (a group of their own), then each block's items, a hairline between. */
 export function collapsedRows(
   groups: readonly ToolbarGroup[],
-  lead: readonly ToolbarMenuRow[],
+  lead: readonly MenuItem[],
   anchor: () => HTMLElement,
-): ToolbarMenuRow[] {
-  const rows: ToolbarMenuRow[] = lead.map((r) => (r.group === undefined ? { ...r, group: '\u0000lead' } : r));
+): MenuItem[] {
+  const rows: MenuItem[] = lead.map((r) => (r.group === undefined ? { ...r, group: '\u0000lead' } : r));
   for (const g of groups) {
     for (const item of g.items) {
       const row = toolRow(item, g.id, anchor);
@@ -144,11 +118,11 @@ export function StageToolbar(props: StageToolbarProps) {
     c === 'auto' ? (props.stage?.compact ?? narrow!) : typeof c === 'boolean' ? new State(c) : c;
 
   // The folded menu's rows, built as it opens (and as the groups change while it is closed).
-  const rows = new State<readonly ToolbarMenuRow[]>([], Object.is);
+  const rows = new State<readonly MenuItem[]>([], Object.is);
   let foldedButton: HTMLElement | undefined;
   const anchor = () => foldedButton ?? root;
   const refresh = () => rows.set(collapsedRows(groups.value, lead === undefined ? [] : valueOf(lead), anchor));
-  const folded: ToolbarItem = { id: FoldedId, icon: props.foldedIcon ?? 'wrench', title: labels.folded, menu: rows };
+  const folded: ToolbarItem = { id: FoldedId, icon: props.foldedIcon ?? 'wrench', label: labels.folded, menu: rows };
 
   const bar = activity(
     derive(collapsed, (f) => !f),
@@ -156,7 +130,7 @@ export function StageToolbar(props: StageToolbarProps) {
       <div class={classes.bar}>
         <ScrollArea axis="x" class={classes.scroll} contentClass={classes.row}>
           {props.lead}
-          <Toolbar groups={groups} menuSide="above" elevated aria-label={labels.tools} />
+          <Toolbar source={props.source} groups={groups} menuSide="above" elevated aria-label={labels.tools} />
         </ScrollArea>
         {props.aside}
       </div>
@@ -176,6 +150,7 @@ export function StageToolbar(props: StageToolbarProps) {
             }}
           >
             <Toolbar
+              source={props.source}
               groups={[{ id: 'folded', items: [folded] }]}
               menuSide="above"
               elevated

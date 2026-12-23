@@ -68,10 +68,10 @@ describe('StatusModel messages', () => {
     expect(status.current.value?.detail).toBe('Check the id.');
     t.advance(60_000);
     expect(status.current.value?.id).toBe(m.id);
-    m.actions![1].run();
+    m.actions![1].run!();
     expect(status.current.value?.text).toBe('Could not load 9XYZ (attempt 2)');
     const n = status.post('x', 'error', { actions: [{ label: 'Retry', run: () => runs.push('retry') }] });
-    n.actions![0].run();
+    n.actions![0].run!();
     expect(runs).toEqual(['retry']);
     expect(status.current.value).toBeUndefined();
     // No actions given: none kept.
@@ -201,9 +201,85 @@ describe('StatusModel tasks', () => {
     ]);
   });
 
-  it('sets the chips', () => {
-    const status = new StatusModel();
-    status.setChips([{ id: 'sel', label: '3 items' }]);
-    expect(status.chips.value.map((c) => c.label)).toEqual(['3 items']);
+  describe('a task’s wait (`taskWaitMs`)', () => {
+    const make = () => {
+      const t = manualTimers();
+      const status = new StatusModel({ timers: t.timers, taskWaitMs: 500 });
+      let told = 0;
+      for (const s of [status.tasks, status.taskIds, status.taskTree, status.task('a'), status.spoken])
+        (s as typeof status.tasks).listen!(() => told++);
+      return { ...t, status, told: () => told };
+    };
+
+    it('one that ends before is never seen nor said; its progress meanwhile wakes nobody', () => {
+      const { status, advance, told, pending } = make();
+      status.setTasks([{ id: 'a', label: 'Loading' }]);
+      for (let i = 0; i < 60; i++) {
+        advance(8);
+        status.setTasks([{ id: 'a', label: 'Loading', progress: i / 60 }]);
+      }
+      status.setTasks([]);
+      expect(pending()).toBe(0);
+      advance(1000);
+      expect(told()).toBe(0);
+      expect(status.spoken.value).toBe('');
+    });
+
+    it('past it, it shows with its parts as they are now, and is said once, not at its progress', () => {
+      const { status, advance } = make();
+      status.putTask({ id: 'a', label: 'Loading' });
+      advance(400);
+      status.putTask({ id: 'a.1', label: 'Parsing', parent: 'a' });
+      status.putTask({ id: 'a', label: 'Loading', progress: 0.2 });
+      expect(status.taskIds.value).toEqual([]);
+      const said: string[] = [];
+      status.spoken.listen!((x) => said.push(x));
+      advance(100);
+      expect(status.task('a').value?.progress).toBe(0.2);
+      expect(status.parts('a').value).toEqual(['a.1']);
+      for (let i = 3; i < 9; i++) {
+        advance(100);
+        status.putTask({ id: 'a', label: 'Loading', progress: i / 10 });
+      }
+      // the root ends first: its part, seen under it, is a root now and says nothing
+      status.removeTask('a');
+      expect(status.taskIds.value).toEqual(['a.1']);
+      expect(said).toEqual(['Loading']);
+    });
+
+    it('each waits its own time; an id that ended waits anew', () => {
+      const { status, advance } = make();
+      status.putTask({ id: 'a', label: 'A' });
+      advance(499);
+      status.putTask({ id: 'b', label: 'B' });
+      advance(1);
+      expect(status.taskIds.value).toEqual(['a']);
+      advance(499);
+      expect(status.taskIds.value).toEqual(['a', 'b']);
+      status.removeTask('a');
+      status.putTask({ id: 'a', label: 'A' });
+      expect(status.taskIds.value).toEqual(['b']);
+    });
+
+    it('a task on show stays so under a root that comes later; one held over the app is not said', () => {
+      const { status, advance } = make();
+      status.putTask({ id: 'a', label: 'Parsing' });
+      status.putTask({ id: 'x', label: 'Export', overlay: true });
+      advance(500);
+      expect(status.spoken.value).toBe('Parsing');
+      status.setTasks([
+        { id: 'r', label: 'Loading' },
+        { id: 'a', label: 'Parsing', parent: 'r' },
+      ]);
+      expect(status.taskIds.value).toEqual(['r']);
+    });
+
+    it('retired, no timer is left', () => {
+      const { status, pending } = make();
+      status.putTask({ id: 'a', label: 'A' });
+      expect(pending()).toBe(1);
+      status.retire();
+      expect(pending()).toBe(0);
+    });
   });
 });

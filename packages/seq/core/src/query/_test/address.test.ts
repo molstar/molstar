@@ -174,6 +174,13 @@ describe('the address of what is named', () => {
     );
   });
 
+  it('names a numbering whose name is digits past 2^53 exactly', () => {
+    const numbering = '720575940623626001';
+    expect(back({ type: 'location', location: rangesLocation('/data/p53', [1, 4]) }, { numbering })).toBe(
+      `/data/p53/(range :from 101 :numbering ${numbering} :to 103)`,
+    );
+  });
+
   it('wraps a cyclic system’s range over the origin, and joins several under `or`', () => {
     expect(at(rangesLocation('/data/plasmid', [0, 5, 90, 100]))).toBe('/data/plasmid/(range :from 91 :to 5)');
     expect(at(rangesLocation('/data/plasmid', [0, 100]))).toBe('/data/plasmid/(all)');
@@ -207,13 +214,21 @@ describe('the address of what is named', () => {
         type: 'keys',
         keys: keySet([
           { owner: '/data/p53/domains', key: 'TET' },
-          { owner: '/data/p53/domains', key: 1 },
+          { owner: '/data/p53/domains', key: 'DBD' },
         ]),
       }),
-    ).toBe('/data/p53/domains/(item :id [1 TET])');
+    ).toBe('/data/p53/domains/(item :id [DBD TET])');
     expect(back(resolve('/data/genes/(node :key T1)').result!)).toBe('/data/genes/(node :key T1)');
     expect(back(resolve('/data/1tup/(chain :id A)').result!)).toBe('/data/1tup/(chain :id A)');
     expect(back({ type: 'location', location: location({}) })).toBeUndefined();
+  });
+
+  it('names an id by its text, and never a numbered row by an integer that finds an id of its digits too', () => {
+    const of = (...ks: (string | number)[]) =>
+      back({ type: 'keys', keys: keySet(ks.map((key) => ({ owner: '/data/p53/domains', key }))) });
+    expect(of('1')).toBe('/data/p53/domains/(item :id "1")');
+    expect(of(1)).toBeUndefined();
+    expect(of(1, '1')).toBe('/data/p53/domains/(item :id [1 "1"])');
   });
 
   it('resolves each ref once per root and model', () => {

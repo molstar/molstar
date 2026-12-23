@@ -14,11 +14,12 @@
 import { derive, listen, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Button } from '@molstar/ui/components/button/button';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, Match, onCleanup, Switch } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewEmpty, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart } from '@molstar/struct-viewer';
 import { proteinWhen } from '../struct-viewer.js';
@@ -54,13 +55,20 @@ const lookValues = (r: MembraneRow): LookValues => ({
   opacity: r.look?.opacity ?? 0.5,
 });
 
-/** The look while shown: the form (each edit one debounced `anvil.look`), Fit… and the selection of what is in it. */
+/** The look while shown: the form (each edit one `anvil.look` transaction, live), Fit… and the selection of what is in it. */
 function Shown(props: { ctx: SceneOtherRowContext; row: ReadonlyState<MembraneRow> }) {
   const { ctx, row } = props;
   const structure = ctx.structure;
   const form = new ParamsFormModel(LookParams, lookValues(row.value), {
-    // the whole form each time: one wait a row and command, so a second field's edit within it keeps the first's
-    onChange: (v) => ctx.edit(Ids.look, { structure, ...v }),
+    transactions: {
+      begin: (path) =>
+        ctx.plugin.commands.transactions.begin<unknown>({
+          key: `${Ids.look}:${structure}/${path}`,
+          read: derive(row, (r) => lookValues(r)[path as keyof LookValues]),
+          label: 'Membrane',
+          send: (value, { gesture }) => ctx.viewer.run(Ids.look, { structure, [path]: value }, { gesture }),
+        }),
+    },
   });
   // a change from elsewhere (undo, a host's run) read back into the form
   onCleanup(listen(row, () => form.load(lookValues(row.value))));

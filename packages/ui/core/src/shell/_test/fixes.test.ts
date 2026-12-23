@@ -20,6 +20,7 @@ import {
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { paneMenu, viewMenu } from '../view-menu.js';
 import { rightLayout } from './layouts.js';
+import { standardParts } from '../standard-parts.js';
 
 // Regressions of the shell's review: what a pane's tab does, what the active and the maximized pane follow, which
 // panes count, what a layout write keeps, what a registration replaces, what a reset or a restore forgets.
@@ -34,7 +35,7 @@ const def = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Two stage views in one region group (tabs), a stage-homed `c`, and a right-column view. */
 const tabbed = () => {
-  const s = new ShellModel();
+  const s = new ShellModel({ parts: standardParts() });
   s.registerViews([def('a', { home: 'stage' }), def('b', { home: 'stage' }), def('c', { home: 'stage' }), def('home')]);
   s.show('a');
   s.move('b', { kind: 'tab', group: findView(s.layout.value, 'a')!.group.id });
@@ -83,7 +84,7 @@ describe('a pane’s tabs', () => {
 
 describe('the panes that count', () => {
   it('a stage view closed from a window leaves the layout (not hidden in the region); one pane is not several', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([def('a', { home: 'stage' }), def('t', { home: 'band' })]);
     s.show('a');
     s.float('a');
@@ -100,7 +101,7 @@ describe('the panes that count', () => {
 
   it('a region pane that does not show (its view flagged off) is no pane: several, the corners and the grid skip it', () => {
     const visible = new State(true);
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([def('a', { home: 'stage', visible }), def('b', { home: 'stage', region: { side: 'bottom' } })]);
     s.show('a');
     s.show('b');
@@ -132,7 +133,7 @@ describe('layout writes keep what did not change', () => {
   });
 
   it('a window’s move through the model rebuilds no tree node; a pane’s resize keeps the right column', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([def('home'), def('a', { home: 'stage' }), def('w', { home: 'float' })]);
     s.show('a');
     s.show('w');
@@ -148,7 +149,7 @@ describe('layout writes keep what did not change', () => {
 
 describe('registrations', () => {
   it('a view registered again follows only the new `visible` flag; the old undo leaves the new one', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     const old = new State(true);
     const undoOld = s.registerViews([def('a', { visible: old })]);
     const fresh = new State(true);
@@ -166,7 +167,7 @@ describe('registrations', () => {
 
 describe('restore and reset forget', () => {
   it('an instance’s subject and focus when it is not in the restored layout, and on reset', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([def('p', { instances: 'many' })]);
     const saved = s.save();
     s.show('p', { key: 'k', subject: 1, section: 'x' });
@@ -180,7 +181,7 @@ describe('restore and reset forget', () => {
 
   it('a grid asked for before the main area was measured, at a reset or a restore', () => {
     for (const end of ['reset', 'restore'] as const) {
-      const s = new ShellModel();
+      const s = new ShellModel({ parts: standardParts() });
       s.registerViews([def('a', { home: 'stage' }), def('b', { home: 'stage' })]);
       const saved = s.save();
       s.show('a');
@@ -199,7 +200,7 @@ describe('restore and reset forget', () => {
 
 describe('sizes and docking', () => {
   it('a view’s least size applies to every window it is in: floated, opened, resized', () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     const minSize = { width: 500, height: 400 };
     s.registerViews([def('a', { minSize }), def('f', { home: 'float', size: { width: 200, height: 100 }, minSize })]);
     s.float('a');
@@ -214,7 +215,7 @@ describe('sizes and docking', () => {
   });
 
   it('Dock right works for any docked view and any pane, whatever its home', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews([def('home'), def('a', { home: 'stage' }), def('side', { home: 'left' })]);
     s.show('a');
     paneMenu(s, 'a')

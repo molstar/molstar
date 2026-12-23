@@ -5,8 +5,8 @@
  */
 
 import { type HeaderIcon, PathCommand } from '@molstar/seq-core/render';
-import { lucideEyeOff } from '@molstar/ui/components/icon/_generated/lucide/eye-off';
-import { lucidePalette } from '@molstar/ui/components/icon/_generated/lucide/palette';
+import { lucideEyeOff } from '@molstar/ui/components/icon/lucide/eye-off';
+import { lucidePalette } from '@molstar/ui/components/icon/lucide/palette';
 
 // A header entry's icon as path data (_spec/behaviors.md "Behaviors", Headers: icons as paths): its markup (Lucide's, in a
 // 24-unit box: the entry's own `iconMarkup`, else a built-in's icon, imported by itself from `@molstar/ui`) read once

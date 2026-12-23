@@ -22,11 +22,12 @@ import {
   TreeNavigation,
   type ViewScope,
 } from '../../dom/index.js';
-import { ListSelection } from '../../selection/list-selection.js';
+import { ListSelection } from '../selection/list-selection.js';
 import { state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
-import type { IconRef } from '../icon/icon.js';
+import type { IconOrNode } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
+import type { MenuAt } from '../context-menu/context-menu.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
@@ -36,7 +37,7 @@ import { type FocusAt, focusIn, RowControls, type RowContext, refocus, rowView }
 
 export { type CascadePress, type CascadeShown, cascadeShown } from './cascade.js';
 export { type Fold, foldOf } from './fold.js';
-export { DefaultPaintLabels, type PaintLabels, type PaintTogglesOptions, paintToggles } from './paint.js';
+export { DefaultPaintLabels, type PaintLabels, type PaintTogglesOptions, paintToggles } from '../paint/paint.js';
 export {
   DefaultTreeMoveLabels,
   type TreeDropWhere,
@@ -48,7 +49,7 @@ export {
 /** What a row shows (tree §2): a `ViewRow`'s parts (styles §8.5), so a tree row and a list row match. */
 export interface TreeRowView {
   /** The kind icon: a leaf's. A row that opens shows its chevron in the slot instead (one slot). */
-  readonly icon?: IconRef | Child;
+  readonly icon?: IconOrNode;
   readonly label: MaybeReactive<string>;
   readonly description?: MaybeReactive<string>;
   /** What trails (the eye, "…", a status): its buttons stop their clicks, or they pick the row too. */
@@ -122,10 +123,10 @@ export interface TreeProps<R> {
    */
   readonly onActivate?: (row: R) => void;
   /**
-   * Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). With `move`, `more.move` is the
-   * row's Move to… (tree §5), for the host to put among its rows.
+   * Its menu: a right-click (at the pointer), Shift+F10 or the menu key (by the row):
+   * `at` as `openMenu` takes it. With `move`, `more.move` is the row's Move to… (tree §5), for the host to put among its rows.
    */
-  readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement, more?: TreeMenuMore) => void;
+  readonly onMenu?: (row: R, at: MenuAt, anchor: HTMLElement, more?: TreeMenuMore) => void;
   /**
    * Rows moved between rows (tree §5): a row, or the selection's shown rows, dragged onto another; Alt+↑ ↓ and the menu's
    * Move to… from the keyboard. The app says where they may go (`can`) and moves them (`move`, one call a move).

@@ -16,13 +16,13 @@
   max-width: 100%;
   color: var(--msui-status-ink, var(--msui-text));
   pointer-events: none;
-
-  & > * {
-    pointer-events: auto;
-  }
 }
 
-/* A line: a row high, its icon, its text (fading when cut), what follows, its ✕ a small square at its end. */
+:where(.status) > * {
+  pointer-events: auto;
+}
+
+/* A line: a row high, its icon, its text (cut, styles §10), what follows, its ✕ a small square at its end. */
 .pill {
   --msui-icon-size: var(--msui-icon);
 
@@ -84,7 +84,14 @@
     cursor: pointer;
   }
 
-  &:is(button):hover .text {
+  /* a task's press lies under its text */
+  &[data-press] {
+    position: relative;
+    isolation: isolate;
+    cursor: pointer;
+  }
+
+  &:is(button, [data-press]):hover :is(.text, .message) {
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -99,15 +106,55 @@
   /* The label keeps its first word: a task's words after it shrink once it is cut to that (status §2). */
   flex-shrink: 1000;
   min-width: min(8ch, 100%);
-  overflow: hidden;
-  /* Cut off: it fades out (styles §2). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
-/* The detail, the text's muted second part (what to do; how long it took): cut and faded with the text. The stage may
+/* What a task's pill presses: its body's box, under its text. */
+.open {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: inherit;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* A message's words wrap (status §2, It wraps): where a press opens them whole, onto `--msui-status-lines` at most, "…"
+   at the end of the last. */
+.message {
+  display: -webkit-box;
+  min-width: min(8ch, 100%);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--msui-status-lines, none);
+}
+
+.main:has(> .message) {
+  align-items: flex-start;
+  height: auto;
+  min-height: var(--msui-row);
+  padding-block: calc((var(--msui-row) - 1lh) / 2);
+
+  /* the icon beside the first line */
+  & > :first-child:not(.message) {
+    margin-block: calc((1lh - var(--msui-icon)) / 2);
+  }
+}
+
+/* The actions and the ✕ stay on a message's first line. */
+.pill:has(> .main > .message) {
+  align-items: flex-start;
+}
+
+/* The detail, the text's muted second part (what to do; how long it took): wrapped and cut with the text. The stage may
    set its ink (`--msui-status-muted`). */
 .detail {
   margin-inline-start: var(--msui-space-1);
@@ -115,15 +162,12 @@
 }
 
 /* A task's progress in words after its label (status §2): muted; short of room it shrinks after the label's first
-   word, ending in an ellipsis, never cut mid-glyph by the line's clip. The label is cut first, to its first word: its
+   word, cut as every text (styles §10), never mid-glyph by the line's clip. The label is cut first, to its first word: its
    shrink weighs far more (a flex item shrinks by its weight times its width; a weight below 1 would leave room unshared). */
 .words {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
   color: var(--msui-status-muted, var(--msui-text-muted));
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. They shrink with
@@ -141,8 +185,6 @@
 .part {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* What a message offers (Retry, Show): a quiet button each, after the body, before the ✕; its label is never cut
@@ -169,9 +211,8 @@
   }
 }
 
-/* A message's action (`StatusPill`'s, a `Button`): whole while the line has room; short of it, one with an icon drops
-   its words first (icon only, `data-compact`: its label still its name and its tip), then the message's words cut
-   (status §2, One line). */
+/* A message's action (`StatusPill`'s, a `Button`): whole while the message takes two lines at most; past that, one with
+   an icon drops its words (icon only, `data-compact`: its label still its name and its tip; status §2, It wraps). */
 .pillAction {
   flex: none;
 }
@@ -305,77 +346,5 @@
 
   .spin {
     animation: none;
-  }
-}
-
-/* Chips: what the person works on (a selection), a little more presence than the messages: a raised surface each. One
-   line: short of room each label is cut (a fade, whole on hover) to its first characters, its ✕ never: a chip's least
-   is its `min-width`, and where that has no room whole chips are hidden (the stage does, stage §2). */
-.chips {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--msui-space-2);
-  min-width: 0;
-}
-
-.chip {
-  --msui-icon-size: var(--msui-icon-sm);
-
-  --msui-status-chip-least: calc(
-    2 *
-    var(--msui-space-1) +
-    2 *
-    var(--msui-space-2) +
-    var(--msui-status-chip-characters, 6) *
-    1ch
-  );
-
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: var(--msui-status-chip-least);
-  height: var(--msui-header);
-  padding-inline: var(--msui-space-1);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-shadow-float);
-  color: var(--msui-text);
-  font-size: var(--msui-text-md);
-  white-space: nowrap;
-
-  &:has(> .button) {
-    min-width: calc(var(--msui-status-chip-least) + var(--msui-row));
-  }
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.chipMain {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  height: var(--msui-row);
-  padding: 0 var(--msui-space-2);
-  border: 0;
-  border-radius: var(--msui-radius-md);
-  background: none;
-  color: inherit;
-  font: inherit;
-  font-size: var(--msui-text-md);
-  line-height: var(--msui-leading-md);
-
-  &:enabled {
-    cursor: pointer;
-  }
-
-  &:enabled:hover {
-    background: var(--msui-control-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
   }
 }

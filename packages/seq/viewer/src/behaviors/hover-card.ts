@@ -71,6 +71,8 @@ export interface HoverCardBehavior {
   composed(viewer: SeqViewer): void;
   /** The mounted canvas's element: the port's adapter is made over it. */
   attach(container: HTMLElement): () => void;
+  /** The port's lazy chunk while one is asked for (`settle` waits for it). */
+  loaded(): Promise<void>;
   dispose(): void;
 }
 
@@ -481,6 +483,7 @@ function hoverCardBehavior(context: BehaviorContext, params: HoverCardParams = {
         release();
       };
     },
+    loaded: async () => port?.loaded?.(),
     composed(v) {
       viewer = v;
     },

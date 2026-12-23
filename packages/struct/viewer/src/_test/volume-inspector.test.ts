@@ -362,4 +362,66 @@ describe('a level dragged, a curve edited: the node shown again once the run end
     expect(m.points.value.map((p) => p.alpha)).toEqual([0, 0.05, 0]);
     m.dispose();
   });
+
+  it('a curve dragged: the volume follows once the drag rests, one gesture; a cancel puts the node’s own back', async () => {
+    const { i } = await open();
+    const controlPoints = [
+      [0.2, 0],
+      [0.5, 0.05],
+      [0.8, 0],
+    ];
+    const colorTheme = { name: 'uniform', params: {} };
+    const values = new State<Record<string, unknown> | undefined>({
+      type: { name: 'direct-volume', params: { controlPoints } },
+      colorTheme,
+    });
+    const standIn = Object.create(i) as NodeInspector;
+    Object.defineProperties(standIn, {
+      values: { value: values },
+      type: { value: new State('direct-volume') },
+      inspection: { value: i.inspection },
+    });
+    const ran: { alpha: number; gesture?: string; args: any }[] = [];
+    const m = new VolumeReprModel(standIn, rows!, async (_id, args: any, o) => {
+      ran.push({ alpha: args.params.controlPoints[1][1], gesture: o?.gesture, args });
+      return { ok: true } as never;
+    });
+    const from = m.points.value;
+    const to = (alpha: number) => m.changePoints(from.map((p, k) => (k === 1 ? { ...p, alpha } : p)));
+    const rest = async (ms: number) => {
+      await vi.advanceTimersByTimeAsync(ms);
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      for (const a of [0.1, 0.2, 0.3]) {
+        to(a);
+        await rest(50);
+      }
+      // in motion: shown, not sent
+      expect([m.points.value[1].alpha, ran.length]).toEqual([0.3, 0]);
+      await rest(400);
+      expect(ran.map((r) => r.alpha)).toEqual([0.3]);
+      to(0.4);
+      // let go: no wait
+      await m.commitPoints();
+      expect(ran.map((r) => r.alpha)).toEqual([0.3, 0.4]);
+      expect(ran[0].gesture).toBeDefined();
+      expect(ran[1].gesture).toBe(ran[0].gesture);
+      ran.length = 0;
+      to(0.6);
+      await rest(400);
+      to(0.7);
+      await m.cancelPoints();
+      expect(ran.map((r) => r.alpha)).toEqual([0.6, 0.05]);
+      expect(ran[1].args.params).toEqual({ controlPoints, colorTheme });
+      // cancelled before anything was sent: nothing is
+      ran.length = 0;
+      to(0.6);
+      await m.cancelPoints();
+      expect(ran).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      m.dispose();
+    }
+  });
 });

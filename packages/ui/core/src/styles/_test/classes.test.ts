@@ -67,7 +67,7 @@ function undefinedClasses(): Map<string, Set<string>> {
 
 describe('msui classes', () => {
   it('reads the defined set from the compiled stylesheets', () => {
-    for (const c of ['msui-muted', 'msui-header', 'msui-surface', 'msui-shell-view-row']) expect(defined).toContain(c);
+    for (const c of ['msui-muted', 'msui-header', 'msui-surface', 'msui-view-row-row']) expect(defined).toContain(c);
   });
 
   it('reads classes in class contexts only', () => {

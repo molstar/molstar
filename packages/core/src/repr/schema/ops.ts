@@ -101,7 +101,7 @@ export interface SetRowsOp {
   /** Dense or sparse, all within the column. */
   readonly rows: RowSet;
   /** One value a row, in the rows' order: a column of the column's element type (or, with a language, a plain list). */
-  readonly values: Column | readonly (number | string | null)[];
+  readonly values: Column | readonly (number | bigint | string | null)[];
 }
 export type Op = SetOp | UnsetOp | InsertOp | RemoveOp | MoveOp | ReplaceOp | RemarkOp | SetRowsOp;
 

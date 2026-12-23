@@ -13,10 +13,10 @@
 
 import { derive } from '@molstar/core/reactive';
 import type { IconName } from '@molstar/ui/components/icon/icon';
-import { domView, Show } from '@molstar/ui/dom';
-import { DefaultHistoryOriginIcons, DefaultHistoryViewLabels, HistoryView } from '@molstar/ui/history/history-view';
+import { domView, focusables, Show } from '@molstar/ui/dom';
+import { HistoryView } from '@molstar/ui/history/history-view';
 import { LogView } from '@molstar/ui/log/log-view';
-import { ViewSplit } from '@molstar/ui/shell/view-split';
+import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { TaskList } from '@molstar/ui/status/task-list';
 import type { StructViewContext } from '../../spec.js';
 import type { StructViewer } from '../../viewer.js';
@@ -24,12 +24,21 @@ import { type KeptHistory, keptHistory } from './history-tab.js';
 
 /** Who ran a step, by the plugin's origins (plugin › Commands › Origin): the icon and the name. */
 export const HistoryOriginIcons: Readonly<Record<string, IconName>> = {
-  ...DefaultHistoryOriginIcons,
+  person: 'user',
+  agent: 'bot',
+  script: 'file-code',
+  url: 'download',
+  link: 'link',
   host: 'app-window',
   file: 'file',
 };
 
 const OriginNames: Readonly<Record<string, string>> = {
+  person: 'You',
+  agent: 'The assistant',
+  script: 'A script',
+  url: 'A link',
+  link: 'A linked view',
   host: 'The page',
   file: 'A file',
 };
@@ -65,7 +74,12 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
   const steps = (
     <div data-history-steps="" style={{ display: 'flex', flexDirection: 'column', flex: '1', minHeight: '0' }}>
       <Show when={derive(viewer.status.taskTree, (t) => t.length > 0)}>
-        {() => <TaskList status={viewer.status} />}
+        {() => (
+          <TaskList
+            status={viewer.status}
+            returnFocus={() => focusables(steps).find((el) => !el.closest('[data-task-row]'))}
+          />
+        )}
       </Show>
       <HistoryView
         history={plugin.models.history}
@@ -73,7 +87,7 @@ export const HistoryPanel = domView<StructViewContext>(({ ctx: { viewer, plugin 
         originIcons={HistoryOriginIcons}
         labels={{
           empty: 'Nothing has happened yet.',
-          origin: (kind) => OriginNames[kind] ?? DefaultHistoryViewLabels.origin(kind),
+          origin: (kind) => OriginNames[kind] ?? kind,
         }}
       />
     </div>

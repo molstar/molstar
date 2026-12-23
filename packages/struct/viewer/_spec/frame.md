@@ -92,7 +92,8 @@ are `config.<area>.<item>` (plugin › Configuration).
   the rail; its order the `tabs` list's, an extension's after the viewer's own in its part (the PyMOL / VMD console: the
   strip, after Export). The foot is the viewer's (History, Settings, Help); a tool to work with is in the strip. The
   compact bar holds a tab with `compactBar` (default: not at the foot), the rest under its More (the console:
-  `compactBar: false`).
+  `compactBar: false`). The button that brings a hidden rail back wears the icon of the view at the rail's head (Home's,
+  the `molstar` mark), and the same mark where the spec's tabs have none there.
 - **Every side panel docks as Scene does** (the author, 2026-11-30): the `card` parts (Story, an extension's) and the
   docked stage panes are the shell's on-demand views (ui shell §2, hidden views): in the panel, hidden until opened, on
   the rail (after the tabs) while open, resizable with the panel, one at a time; another panel shown over one leaves it
@@ -109,12 +110,12 @@ are `config.<area>.<item>` (plugin › Configuration).
   `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over
   `viewerSpec.legends.show`); effect `view`, never a step). `view.back`, `view.reset-layout` and `view.undo-layout`
   (mod+alt+Z, no other command's key) are the shell's own (`shellCommands`, ui shell §3.9: their titles, icons and
-  rules; a person's reset one step of the shell's layout undo, the panes' kept places forgotten with it once it ran,
-  back with its undo); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no `on`. They are
-  the page's: the viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless
-  plugin has none. A view is named by its part id or its last segment (`scene`); an unknown one fails
-  `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail,
-  a key and ours do the same.
+  rules; a person's reset one step of the shell's layout undo, where each view was left forgotten with it, back with its
+  undo); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no `on`. They are the page's: the
+  viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless plugin has
+  none. A view is named by its part id or its last segment (`scene`); an unknown one fails `struct.viewer.unknown-view`,
+  one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail, a key and ours do the same. A
+  run by the person (`origin`) is said to the shell as theirs, under the viewer's rules (no undo step).
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
@@ -122,18 +123,20 @@ are `config.<area>.<item>` (plugin › Configuration).
   pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
   `struct.viewer.view-unavailable`. A pane's toolbar button names it (`ToolbarPart.pane`): pressed while the pane is
   open and on screen (a docked pane covered by another panel of its group is open on the rail, not pressed), a press
-  shows it (its `command`, else `view.open`) or, shown, closes it. A pane's marks are `highlight.mark`s owned by its id:
-  cleared (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept
-  while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its
-  id is in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
-  `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
-  over the canvas (`stage-top`, their heights now: `PanePlaces`' `top`), `stagePane.floating` (420 × 480, 12 px in),
-  drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
-  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
-  panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
-  as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab strip),
-  switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
-  `view.reset-layout` forgets every kept place.
+  shows it (its `command`, else `view.open`) or, shown, closes it. The open list follows the shell's changes, one an act
+  (ui shell §2, Who did it), so a move's steps are no close; a pane a hold hides is still open. A pane's marks are
+  `highlight.mark`s owned by its id: cleared (`highlight.unmark { owner }`) when it leaves the open list (closed, its
+  `when` false, none showing), kept while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's
+  toolbar button is pressed while its id is in it). `view.open` opens one where the person left it (the shell's: ui
+  shell §2, A place kept; floating stays floating), else at `stagePane.open` (its `home`: the panel or a window);
+  `view.pop-out` floats it at its last box, else in the canvas's first free corner below the bands over it, one the
+  legends or another window show in taken (the shell's `windowCorners`; all taken: cascaded below the bands),
+  `stagePane.floating` (420 × 480, 12 px in), drawn over every stage chrome (the shell's windows are over its region's
+  dividers: a band's never crosses a pane, ui shell §3.4); `view.dock` puts it back; `view.close` closes it. The title
+  bar: Pop out (docked; its ✕ goes back to the panel it was opened over), Dock (floating). One open pane shows its title
+  only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
+  `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
+  pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
   (EC-202).
@@ -143,14 +146,15 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
   corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
   under the foot (the Theme item's place).
-- **The kept layout** (`PanePlaces`): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
-  plugin's `layout` store (`layoutStore`): the shell's `save()` and each pane's place (docked or floating, its box),
-  written by `settings.set` the keeper's 150 ms after the last layout write, on `StructViewerOptions.timers`; read back
-  at creation (restored before the parts register, so they land where the person left them). Embedded keeps nothing
-  (F-SHELL-10). Never in a session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what
-  waits: no write runs later from its timer, inside another test or after the viewer. Why: the debounce's timer
-  outliving a settle put a `settings.set` into other tests' recorded runs on a slow machine. A new floating pane's
-  corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
+- **The kept layout** (`layoutStore`): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
+  plugin's `layout` store: the shell's `save()`, where each pane and band was left in it (`places`), written by
+  `settings.set` the keeper's 150 ms after the last layout change, on `StructViewerOptions.timers`; read back at
+  creation (restored before the parts register, so they land where the person left them). A store that has the panes'
+  places and the bands' sizes beside the shell's layout (`panes`, `bands`) reads them into its `places`; the next write
+  leaves them out. Embedded keeps nothing (F-SHELL-10). Never in a session or a snapshot. `viewer.settle()` (after the
+  plugin's) and `dispose()` write what waits: no write runs later from its timer, inside another test or after the
+  viewer. Why: the debounce's timer outliving a settle put a `settings.set` into other tests' recorded runs on a slow
+  machine.
 - **Changed marks** (`changed-marks.ts`, `followChangedViews`; ui shell §3.2): three tabs change out of sight and say so
   on their button with the shell's mark (`markChanged`): **History** when the Log gets a warning or an error (or one
   written again: its count), **Snapshots** when a step appears that was not there (a command, a load; not while the
@@ -191,10 +195,10 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   viewer's (`placeState`), and the order lists and overrides `resolvePlaces`'.
 - **Canvas overlay** (`canvas-overlay`, `overlays.tsx`): a view in a corner (`top-left`, `top-right`, `bottom-left`,
   `bottom-right`) while its `when(viewer)` holds, after the corner's own chrome (the story's and the frames' bar, the
-  legends, the status line, the toolbar), stacked; the first `viewerSpec.overlay.maxPerCorner` (2) shown, one on a
-  narrow stage (`StageModel.compact`), the rest behind the corner's "N more" (pressed: all, "Fewer"). Never in the image
-  export: the export draws the engine's overlays (axes, scale, legend); an extension's overlay into the image is open
-  (TODO). Why a cap: a corner never covers the structure.
+  legends, the status line, the toolbar), in ui's corner stack (corner-stack §1); the first
+  `viewerSpec.overlay.maxPerCorner` (2) shown, one on a narrow stage (`StageModel.compact`), the rest behind the stack's
+  "N more". Never in the image export: the export draws the engine's overlays (axes, scale, legend); an extension's
+  overlay into the image is open (TODO). Why a cap: a corner never covers the structure.
 - **A view that takes Escape** (a stage pane, a card, an overlay of an extension's) calls `preventDefault` on the key it
   handled: Escape's one order (Command menu) skips a prevented key, so the viewer's later rungs (the tool, the menu, the
   focus and the selection) never run on the same press. Why: one press, one rung.
@@ -228,25 +232,31 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
   width. The default pill, minimal (the author, 2026-11-26: "maybe we just need the interact / select mode, reset camera
-  and then rest under the 'more' menu"): Clear focus while something is focused (`focus.clear`, `locate-off`, "Clear
-  focus (Esc)"; leftmost, so the pill grows away from the corner), Interact | Select, a switch (each sets its mode, the
-  one on pressed; Select's level as a badge and menu: Atom to Structure, then the heading All instances with Atom,
-  Residue, Chain, each its own icon; then a group per other kind in the scene, one level kept per kind
-  (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group, Instance, Whole
-  shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is the structure's),
-  Reset camera (Orient, Reset axes: v5's), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30),
-  then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar
-  shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask
-  (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the
-  button names it; a divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its
-  kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools;
-  Illumination, checked while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an
-  immersive session for the canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it),
+  and then rest under the 'more' menu"): Clear focus while something is focused (Escape's own command, `focus.escape`,
+  so its key is the button's; `locate-off`; leftmost, so the pill grows away from the corner), Interact | Select, a
+  switch (each sets its mode, the one on pressed; Select's level as a badge and menu: Atom to Structure, then the
+  heading All instances with Atom, Residue, Chain, each its own icon; then a group per other kind in the scene, one
+  level kept per kind (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group,
+  Instance, Whole shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is
+  the structure's), Reset camera (Orient, Reset axes: v5's), Expand (pressed while expanded; one click, no menu: the
+  author, 2026-11-30), then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas
+  (the selection bar shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the
+  author's ask (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no
+  heading: the button names it; a divider between groups only): the view (Spin, pressed while it spins; Measure, a
+  submenu of its kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection ›
+  Tools; Illumination, checked while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers
+  an immersive session for the canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it),
   checked while presenting, `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence
   row picked, its inspector below), then the layout (Layout modes, below). A More row keeps its toggle's check and its
-  menu as a submenu; the rows follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row
-  appears, greys or ungreys as its state changes, so nothing is decided before the shell is mounted (Fullscreen was
+  menu as a submenu; the rows follow their parts' states (`ToolbarPart.visible`, a state `menu`) and their commands: a
+  row appears, greys or ungreys as its state changes, so nothing is decided before the shell is mounted (Fullscreen was
   greyed for good by the reason the shell held before it knew). A row's run closes the menu.
+- **A part names a command** (`command`, `values`; ui's action §1), under the part's `label` and `icon`: its key as the
+  person has it, its state, its reason; a press is the person's. Absent from the plugin, the part is not shown. A part
+  that does one of two things by what is on (`run`, `on`: Measure's switch, Illumination, a pane's button) or only holds
+  a menu is its own, says its key by `keys` (`commandKey`) and what it needs by `needs`. The status line's Undo and
+  Redo, the rail's command menu and the canvas menu's rows name theirs the same way. Why: a key edited in Help is right
+  in every tip.
 - **Layout modes** (v5's layout, from the view menu's Layout group; Expand is the pill's): Fullscreen (the viewer's root
   in the browser's fullscreen, `view.fullscreen`; greyed only where the page does not allow it, with why; with Expand
   on, the canvas alone: v5's `expandToFullscreen`), Show controls or Hide controls (the rail and the panel,
@@ -258,22 +268,37 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   `struct.viewer.embedded-layout`: embedded is the host's, and leaving it would be for good). v5's other regions: the
   top (the sequence) is the Sequence row's style (None hides the band), the left (the state tree) and the bottom (the
   log) are the State tree and History tabs. Not saved: the layout is (Layout).
+- **The empty canvas's mark** is the Mol\* wordmark as glass (`parts/splash/`: `GlassEmptyMark`, given to ui's `Stage`):
+  `GlassSplash`, the wordmark large (`parts/logo/glass.ts`, travel 1, the splash's gathering; `data-msui-splash`): one
+  canvas sized for its pieces; it assembles each time it shows (its scope becomes active), leans under the pointer,
+  shatters on a press and gathers again. It asks for frames only while something moves, never at rest, never while
+  hidden (scope paused) or off screen (`IntersectionObserver`: what was to come is asked for when it is back). Reduced
+  motion (followed as it changes: on, the word whole and still at once) or no 2D canvas: one still frame. Glass only:
+  other fields come with their own spec.
+- **The glass reads the page only at changes**: its colors (tokens, ui styles §1.1) and pixel ratio as it shows and
+  again on a theme switch (`onThemeChange`) or a ratio change (a `resolution` query for the ratio now), one frame drawn
+  then; the pointer's box as numbers, read as the pointer comes in and again after a scroll or a resize. A move or a
+  frame allocates nothing. Its name is `labels.mark` (`WordmarkLabels`: the word it draws).
+- The logo's colors are tokens (`--struct-logo-1` … `-4`, `parts/logo/logo.css`; lighter on a dark scheme by
+  `light-dark()`): the wordmark's gradient and its glass read them, and a host may set them.
 - **The bottom row** (`StageModel.row`): the selection bar's (`selection`), the tool's hint (`tool`, Selection) and the
-  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. `@molstar/ui`'s `StatusChips` are not
-  used: the stage's chips are these slots. The status line is one, unscoped: the stage is one pane (a pane's status
-  scope comes with split stages).
+  playing frames' chip (`trajectory`, Trajectory), the newest nearest the toolbar. The status line is one, unscoped: the
+  stage is one pane (a pane's status scope comes with split stages).
 - **Status** (`statusBridge`, F-SHELL-11): a finished commit or output with a message (Undo on a commit), an undo
   (Redo), a redo (Undo), a failure (Retry when it failed, Show: the Log at its problems), a refusal (a warning), a
   cancelled run ("Cancelled … · nothing changed"); a load's or a removal's message stays longer (`costly`, ui's status
   §1); the viewer's own `view.*` succeed silently, their failures show; a quiet run (`e.quiet`, plugin › Reporting ›
-  Tasks: the Export preview's, a session's thumbnail) says nothing; a gesture's runs (`e.gesture`, a drag's sends) say
-  the same words once. Its messages go into `plugin.models.log` as Messages (no source), once: a run that threw is the
-  runner's entry already, a cancel is not logged (`post(…, { log: false })`). A click on the message opens History, its
-  Log under the steps. Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its
-  parts, progress and Cancel (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its
-  lead part's progress** (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse
-  part never takes the bar over, and a second download leads once it starts; else the latest download of files, "3 of 12
-  files"; else the latest part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a
+  Tasks: the Export preview's, a session's thumbnail) says nothing; a drag says nothing until it ends: its last run's
+  words, once, when its step is made (`e.gestureOpen`, then `history`'s `committed`), none when it is cancelled, a
+  failure at once; a gesture whose runs are steps of their own says the same words once. Its messages go into
+  `plugin.models.log` as Messages (no source), once: a run that threw is the runner's entry already, a cancel is not
+  logged (`post(…, { log: false })`). A click on the message opens History, its Log under the steps, the message's entry
+  read whole; a click on a task's pill opens History, the focus on its row at the head; Escape in either gives the focus
+  back. Running root tasks past `config.reporting.tasks.showAfterMs`, each with its children as its parts, progress and
+  Cancel (`plugin.models.tasks.cancel`: a part's Cancel aborts its root). **A root's pill shows its lead part's
+  progress** (`taskLead`: its own when it reports one, else the latest-started download's bytes: a parse part never
+  takes the bar over, and a second download leads once it starts; else the latest download of files, "3 of 12 files";
+  else the latest part with a total): the bar, and words beside the label: "1.2 of 3.4 MB" (decimal; kB under a
   megabyte) for bytes, else the share ("42 %"). The engine's words are read in one place (`messageKind`:
   "Downloading..." bytes, "Downloading files..." files, pinned by a test); a download with no total says its line ("1.20
   MB", the size alone: the label already says it downloads; a compressed body's length is unknown, so only its bytes so
@@ -283,11 +308,16 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   names: the tasks list names an engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not
   listed, "Update Tree" never shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle
   (ui stage `reserve`), where the canvas draws the camera helper's scale line, so a long pill is cut (its label first,
-  its words whole) before it runs under it.
+  its words whole) before it runs under it. A person's run refused before it started (it cannot run now, its values do
+  not fit) is said too, from the commands' `outcomes` (ui's commands §4.10), unless where it was asked says it (the
+  menu's row); it is no log entry. A view does not post what its own run returned: the line would say it twice. In a
+  drag a refusal or a failure is said at once, and once.
 - **The scale bar**: the camera helper's scale line is the engine's drawing inside the canvas, at the middle of its
-  bottom edge by default; the bottom row keeps `reserve` clear for it (above) and otherwise stays down (ui stage §2, The
-  bottom row stays down): at a narrow stage a notice, a row's bar or the toolbar may cover it. Why: the authors:
-  "covering the scale bar sometimes is fine"; a corner toolbar that jumped up as a bar or a toast came was not.
+  bottom edge by default, the axes in its left corner. The bottom row keeps `reserve` clear for the line (above), the
+  status starts past the axes, and where something of the row still lies over either (a selection's bar, a notice at a
+  narrow stage), the helper is drawn above it (ui stage §2, What the canvas draws at the bottom; `helperAtBottom`,
+  `canvas.setHelperRaise`: no setting, nothing saved, an image's on its own edge). The row stays down. Why: neither is
+  read under the other, and the authors: a corner toolbar that jumped up as a bar or a toast came was not fine.
 - **Busy** (F-SHELL-12; `viewerSpec.busy.showAfterMs`, 1,000 ms): the overlay holds the app for a running root task that
   holds it (`StructTask.holds`, the task's choice: plugin › Reporting › Tasks; an export, a structural alignment), only
   once it has run the wait: a short one never flashes it, and a quiet run (the preview) is no task. Until then it is the
@@ -316,36 +346,33 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   inner edge): it takes its own room and the canvas ends below it, so the camera's framing never goes under it (the
   author: "before it took normal space ... in this case it should be taking space"; `over` lay on the canvas and a
   structure's default zoom went behind it); the stage keeps its chrome below it (the content pane's insets), and a
-  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits at the
-  part's `endInset` (the sequence band's in the ruler's well, 8 px in: Seq*'s frame inset); shown while its
-  `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout never brings back a
-  band that should not show, and its view unmounts with its brush); its size the shell's band's (ui shell §2.1, Bands):
-  what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it changes, as the band
-  comes back and over any other measure told to the shell, its own observer's: the part's wins), at most `band.maxShare`
-  of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4: past it the band
-  scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge) kept in the plugin's
-  `layout` store (`bands.<id>`, written 400 ms after it changes: `bands.ts`) and shown again at it (a band hidden and
-  shown again, a reload). A double-click on its resize bar fits it again (the shell's `bands.fit`), the kept size
-  forgotten in the store too. Why its content's height: a fixed one cut the band's tracks (the orchestrator's look at
-  1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the canvas.
+  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits under its
+  right end, the part's `endInset` in (the sequence band's 8 px, in line with the tracks: Seq*'s frame inset); shown
+  while its `shown(viewer)` holds and closed otherwise (out of the layout: on demand, so a kept layout never brings back
+  a band that should not show, and its view unmounts with its brush); its size the shell's band's (ui shell §2.1,
+  Bands): what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it changes, as the
+  band comes back and over any other measure told to the shell, its own observer's: the part's wins), at most
+  `band.maxShare` of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4: past
+  it the band scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge)
+  remembered by the shell (`places`) and shown again at it (a band hidden and shown again, a reload). A double-click on
+  its resize bar fits it again (the shell's `bands.fit`), the kept size forgotten. Why its content's height: a fixed one
+  cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many
+  tracks never take the canvas.
 
 ## Command menu
 
 `views/menu/`: `@molstar/ui`'s `CommandMenu` (commands §5) over `plugin.commands`. `CommandMenuModel` holds everything,
 with no DOM; `CommandMenuLayer` draws it in the stage's overlays, the menu's view a chunk loaded at the first open
-(`loadCommandMenu`; a failed load closes the menu, the next open tries again). Why: the app's start carries the model
-only (the view measured 42 kB minified). While it loads, a stand-in field takes the focus and what is typed, the menu
-starts with that text, and the focus goes back to what had it before the menu draws (so closing returns it there). Why:
-a press on a button that takes no focus (Safari) left it in the field that had it, and the line went there.
+(`loadCommandMenu`, in ui's `LazyMenu`, which keeps what is typed meanwhile: commands §5.8). Why: the app's start
+carries the model only (the view measured 42 kB minified).
 
 - **Centred over the stage wherever it is opened from** (F-CMD-1, `viewerSpec.menu.placement`: `centred`; `anchored`
   opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, named "Search
   commands", its key its shortcut and a hint as caption: ui's styles §10), mod+K (`view.open-commands`, effect `view`: a
   key, the rail and a host open it the same way; no args toggles it), a family's button at its group
-  (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence opened from that menu where its
-  params take them, the family's target), a row's menu on one command (`open({ command, values })`: its sentence is the
-  menu, Esc closes it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends
-  up too small.
+  (`view.open-commands { group, values }`: Preset, Styles; `values`, the family's target, are offered to every command
+  picked in that menu), a row's menu on one command (`open({ command, values })`: its sentence is the menu, Esc closes
+  it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends up too small.
 - **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
   (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
   Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);
@@ -370,47 +397,43 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   (`representation.color-by`) and the palette (`representation.set-palette`) as painted tiles (Looks); each draws its
   field's choices and writes through the invocation. What they replace of v5's controls stays whole: the type's and the
   theme's every param are the commands' `params` groups, in the Options fold (EC-2).
-- **The family's target is the viewer's**: opened at a group with `values`, the menu model keeps them and gives them to
-  the plugin's menu model (`StructMenu.setValues`): the Preset and Styles rows run without a sentence and read the
-  target from them; closed, none. No view writes a plugin model (navigation is the app's).
+- **The family's target is the viewer's**: opened at a group with `values`, the menu offers them to every command picked
+  in it (ui's commands §5.1). No view writes a plugin model (navigation is the app's).
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
-- **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
-  is prevented (mod+S, mod+O, mod+K never reach the browser); a chord a text field acts on itself (undo, redo, select
-  all, the clipboard, paste as plain text) in a text field is the field's, never run on the scene (ui's shared rule,
-  `fieldKeepsChord`, commands §6.1: the platform's Mod only, Mod+Z, Mod+Shift+Z, Mod+Y off macOS, Mod+A, Mod+C, Mod+X,
-  Mod+V, Mod+Shift+V, no other modifier, the letter by `code` on a non-Latin layout; a text input, a textarea or an
-  editable element; a `<select>` and an `image` input keep none; GATE 2, question 3). While the menu is open its keys
-  are its own, but the menu's key (mod+K) closes it. Only the focused viewer reacts (EC-240). A press on the viewer's
-  own chrome where nothing takes the focus (a panel's text) leaves it on the page's body: the viewer's keys are still
-  its own there, run once (the canvas keeps its own path while the pointer is over it), until the focus goes elsewhere
-  or a press lands outside. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's
-  corner item runs `view.open-commands`, as the key does.
+- **Keys**: ui's `rootKeys` over the viewer's root (ui commands §6.7: the focus in it, in a text field, in the open
+  menu, on nothing), its content the canvas, which keeps its own path (the engine's), so a key runs once. It runs
+  `plugin.commands.handleKey` (the plugin's key input); a key it took is prevented (mod+S, mod+O, mod+K never reach the
+  browser). A text field keeps its editing chords, never run on the scene (GATE 2, question 3). While the menu is open
+  its keys are its own, but the menu's key (mod+K) closes it. Only the viewer in use reacts (EC-240), after a press on
+  its chrome too. Why: the author (2026-12-02), "Cmd + K only works when the canvas has focus". The rail's corner item
+  runs `view.open-commands`, as the key does.
 - **Closed however the focus moved** (the author, 2026-11-26: "it's very hard to close the command menu if it doesn't
   have focus"): its scrim lets the pointer through (ui's `passThrough`), so the canvas behind stays usable. **Escape's
   one order** wherever the focus is in the viewer, or on nothing (a press on the canvas leaves it on the page's body):
   what has the focus first (a text field's, an open popover's or the menu's own Escape: they prevent it; ui's overlays,
   a popover, a menu, a select's list, a toolbar's menu, a card, take it wherever the focus is: ui shell §4, the
   dismissal rule), then the shell's rungs (its own ladder on its root, inside the viewer's: a view over the content,
-  Expand, a maximized pane; ui shell §4), then the viewer's **Escape ladder** (ui's `escapeLadder` on its root, ui shell
+  Expand, a maximized pane; ui shell §4), then the viewer's **Escape ladder** (ui's `rootKeys`' on its root, ui shell
   §4): `tool`, the tool's drag and the tool (`tool.escape`, the selection chrome's, EC-345; CLIPPING's drag first), then
   `command-menu`, the topmost overlay; none active, the keymap, whose Escape is the last rung: the focus cleared, else
   the selection (`focus.escape`, plugin › Focus › Escape). On the page's body too, one press one rung: after a press on
-  the viewer's chrome the same ladder then the keymap; with the menu open the ladder (the tool, then the menu); taken
-  there, the engine's window listener, the canvas's keys, never sees it; with the menu closed and the pointer over the
-  canvas, its keys run the same keymap. An Escape ending an IME composition, which the ladder leaves (unprevented
-  mid-composition), runs the same rungs, as before the ladder. A field's own Escape is the field's (the ladder's rule,
-  decided by the authors): a search with text clears it, a draft reverts (ui params §2, `data-msui-escape="own"`), and
-  the tool stays; the next Escape, the field empty, ends it. Why: one Escape backs out one layer, and the text is the
-  nearest. The shell's Expand is not the body's (its rung is not `unfocused`). Why a ladder of the viewer's own, beside
-  the shell's: the shell's rungs act first wherever the focus is inside it, and the body's rules (a press on the chrome,
-  the orphaned menu key) are the viewer's. Never in a text field (the key input's rule). Why the focus and the selection
-  on two presses: one press is one rung everywhere in the order, and the focus (what a click made) goes before the
-  selection (what the person built, which Escape should not lose with it); the cleared selection's Restore stays in the
-  bar's place. **A press outside it** closes it and does nothing else: on the page's chrome (a panel, the toolbar, the
-  rail, its own corner item) the press and its click are held; on the canvas a click is taken by the plugin's
-  `canvasClicks` port (the viewer extension's), no binding run; a drag is no click: it turns the camera and leaves the
-  menu. **Not modal** (no `aria-modal`, no Tab trap): with the focus on the page's body, Tab or the menu's key goes back
-  into its input; closing gives the focus back to what opened it.
+  the viewer's chrome the same ladder then the keymap; with the menu open the ladder (the tool, then the menu), unless
+  the last press was elsewhere on the page (another viewer, the host's); taken there, the engine's window listener, the
+  canvas's keys, never sees it; with the menu closed and the pointer over the canvas, its keys run the same keymap. An
+  Escape ending an IME composition, which the ladder leaves (unprevented mid-composition), runs the same rungs, as
+  before the ladder. A field's own Escape is the field's (the ladder's rule, decided by the authors): a search with text
+  clears it, a draft reverts (ui params §2, `data-msui-escape="own"`), and the tool stays; the next Escape, the field
+  empty, ends it. Why: one Escape backs out one layer, and the text is the nearest. The shell's Expand is not the body's
+  (its rung is not `unfocused`). Why a ladder of the viewer's own, beside the shell's: the shell's rungs act first
+  wherever the focus is inside it, and the body's rules (a press on the chrome, the orphaned menu key) are the viewer's.
+  Never in a text field (the key input's rule). Why the focus and the selection on two presses: one press is one rung
+  everywhere in the order, and the focus (what a click made) goes before the selection (what the person built, which
+  Escape should not lose with it); the cleared selection's Restore stays in the bar's place. **A press outside it**
+  closes it and does nothing else: on the page's chrome (a panel, the toolbar, the rail, its own corner item) the press
+  and its click are held; on the canvas a click is taken by the plugin's `canvasClicks` port (the viewer extension's),
+  no binding run; a drag is no click: it turns the camera and leaves the menu. **Not modal** (no `aria-modal`, no Tab
+  trap): with the focus on the page's body, Tab or the menu's key goes back into its input; closing gives the focus back
+  to what opened it.
 - **Centred on the stage's own rect** (`within`: the scrim, which fills the stage's overlays; ui's `placeWhenLaid`:
   placed once laid out, never from a zero rect, again at each resize), not the viewport's nor the shell's; below the
   stage's narrow width (`layout.cornerRowBelowPx`, 560) it takes the stage's whole width.

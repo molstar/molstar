@@ -6,22 +6,21 @@
 
 // The stage panes (viewer › Layout › Stage panes; F-SHELL-17): plots beside the structure, each docked in the panel
 // as every side panel (an on-demand view, shell §2: on the rail while open, ✕ back to the panel it was opened over) or
-// a window floating over the canvas, opened where the person left it (the `PanePlaces`' kept place, else
-// `stagePane.open`). Their chrome is a chunk loaded at the first open (`pane-view.tsx`). A pane whose `when` turns false
+// a window floating over the canvas, opened where the person left it (the shell's: ui shell §2, A place kept), else at
+// `stagePane.open`. Their chrome is a chunk loaded at the first open (`pane-view.tsx`). A pane whose `when` turns false
 // closes, and one that does not hold cannot open; a pane leaving the open list clears the marks it owns (EC-226).
 
 import { State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ViewRenderer } from '@molstar/ui/dom';
-import type { ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
+import type { ActOptions, ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { codedError } from '@molstar/struct-plugin';
-import type { PanePlaces } from './layout.js';
+import { findView } from '@molstar/ui/shell/layout';
 import { lazyView } from '@molstar/ui/shell/view-frame';
 import type { StagePanePart, StructViewContext } from './spec.js';
 
 export interface StagePanesOptions {
   readonly shell: ShellModel;
-  readonly keeper: PanePlaces;
   readonly parts: readonly StagePanePart[];
   /** `stagePane.open`: where a pane with no kept place opens. */
   readonly fallback: 'panel' | 'floating';
@@ -77,53 +76,52 @@ export class StagePanes {
   }
 
   /** Opens a pane where the person left it (floating stays floating); one whose `when` does not hold fails. */
-  show(id: string): void {
+  show(id: string, act?: ActOptions): void {
     if (this.#when.get(id)?.value === false)
       throw codedError('struct.viewer.view-unavailable', `'${id}' is not available now.`, undefined, undefined, {
         view: id,
       });
     if (!this.open.value.includes(id)) this.open.set([...this.open.value, id]);
-    this.#moving(() => this.#o.keeper.open(id, this.#o.fallback));
-  }
-
-  /** Floats a pane over the canvas (its close and show are one move, not a close). */
-  popOut(id: string): void {
-    this.#moving(() => this.#o.keeper.popOut(id));
-  }
-
-  /** Docks a pane in the panel's place. */
-  dock(id: string): void {
-    this.#moving(() => this.#o.keeper.dock(id));
-  }
-
-  #busy = false;
-  /** A move of the viewer's own: the shell's steps in between are not the person's closes; synced once after. */
-  #moving(move: () => void): void {
-    this.#busy = true;
-    try {
-      move();
-    } finally {
-      this.#busy = false;
-    }
+    this.#o.shell.show(id, act);
     this.sync();
   }
 
+  /** Floats a pane over the canvas: at its last box, else in a free corner (ui shell §2, Window geometry). */
+  popOut(id: string, act?: ActOptions): void {
+    // refused (it floats already): shown there
+    if (this.#o.shell.float(id, undefined, act)) this.#o.shell.show(id, act);
+  }
+
+  /** Docks a pane in the panel's place, shown there: one act, its readers told once. */
+  dock(id: string, act?: ActOptions): void {
+    const { shell } = this.#o;
+    shell.act(act ?? {}, () => {
+      shell.dock(id, undefined, act);
+      shell.show(id, act);
+    });
+  }
+
+  /** Whether a pane is open now: placed and not hidden. One a hold hides for a while is open: it comes back. */
+  #shows(id: string): boolean {
+    const l = this.#o.shell.unheld;
+    return !!findView(l, id) && !l.hidden.includes(id);
+  }
+
   /** Closes a pane; the list empties when none shows. */
-  close(id: string): void {
+  close(id: string, act?: ActOptions): void {
     this.open.set(this.open.value.filter((x) => x !== id));
-    this.#o.shell.close(id);
+    this.#o.shell.close(id, act);
     this.#o.unmark(id);
   }
 
   /**
    * Follows what the shell shows (✕, Escape, a window closed): a pane that stopped showing (hidden, its window closed)
    * leaves the open list with its marks; none showing empties the list (EC-226). Another panel shown over a docked pane
-   * leaves it open (on the rail).
+   * leaves it open (on the rail). Asked once an act of the shell's (`ShellModel.onChange`): a move's own steps are no close.
    */
   sync(): void {
-    if (this.#busy) return;
     const open = this.open.value;
-    const now = new Set(open.filter((id) => this.#o.keeper.shows(id)));
+    const now = new Set(open.filter((id) => this.#shows(id)));
     const gone = now.size === 0 ? open : open.filter((id) => this.#shown.has(id) && !now.has(id));
     this.#shown = now;
     if (!gone.length) return;
@@ -145,6 +143,7 @@ export class StagePanes {
       icon: p.icon,
       // docked in the panel as every side panel, hidden until opened (viewer › Layout › Stage panes)
       onDemand: true,
+      ...(this.#o.fallback === 'floating' ? { home: 'float' } : {}),
       order: this.#o.order,
       size: { width: this.#o.box.width, height: this.#o.box.height },
       minSize: { width: 280, height: 240 },

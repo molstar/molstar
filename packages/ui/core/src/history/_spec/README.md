@@ -6,14 +6,15 @@ cite its sections (`history §3`).
 | File                  | What                                                                                          |
 | --------------------- | --------------------------------------------------------------------------------------------- |
 | `history-model.ts`    | `HistoryModel`, `HistoryPort`, `HistoryStep`, `HistoryOrigin`, limits, labels (§1–§3, §5, §6) |
-| `history-view.tsx`    | `HistoryView`, `createHistoryRows`, `DefaultHistoryOriginIcons` (§4)                          |
+| `history-view.tsx`    | `HistoryView`, `createHistoryRows` (§4)                                                       |
 | `history-commands.ts` | `historyCommands`: `edit.undo` (⌘Z), `edit.redo` (⇧⌘Z) (§2)                                   |
 
 ## 1. Steps
 
 - **DOM-free**, on core's states (no streams): the app gives checkpoints through a `HistoryPort` (`checkpoint()`
-  synchronous and cheap, `restore(c)`, optionally `size(c)`); clocks injected (`now` for a step's time and the pause,
-  `measure` for a checkpoint's cost).
+  synchronous and cheap, `restore(c, label)`, optionally `size(c)`; the label is the undone or redone step's, none for a
+  failure taken back: what a slow restore is said by); clocks injected (`now` for a step's time and the pause, `measure`
+  for a checkpoint's cost).
 - **A step is one undoable run, or one group**, with a checkpoint taken before it. `group` is atomic (all or nothing;
   with `onFailure: 'continue'` each run inside keeps its own checkpoint). `beginGroup(label, origin)` returns its end
   (one form; an end called late does not end a later group of the origin): an origin's turn (an agent's), whose runs
@@ -73,10 +74,11 @@ cite its sections (`history §3`).
   (what Undo or Redo last did: a new value each time), `checkpointsOff`; `labels`, `limits`; `applying` (a run or a
   restore changes the state now) and `restoring` (a checkpoint is being restored: what appears came back). Why one state
   for Undo: can, why not and its code were one fact in three states.
-- **Commands**: `historyCommands(history, { category = 'Edit', labels? })` gives `edit.undo` and `edit.redo`
-  (`HistoryCommandIds`, `HistoryShortcuts`), so the menu, a key and an agent do what History's buttons do. `when` is
-  `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight, else "Nothing to redo"; a
-  refused one fails the command with its reason; a done one says `undone(step)` / `redone(step)`.
+- **Commands**: `historyCommands(history, { category = 'Edit', ids?, labels? })` gives `edit.undo` and `edit.redo`
+  (`HistoryCommandIds`; `ids` names them the app's way) with `HistoryShortcuts`, so the menu, a key and an agent do what
+  History's buttons do. `when` is `undoBlocked`'s reason, and Redo's is the model's `running` while a run is in flight,
+  else "Nothing to redo"; a refused one fails the command with its reason; a done one says `undone(step)` /
+  `redone(step)`.
 - **A turn's runs join its entry in place**: each published step reads its own length of an append-only list, copied out
   when read, so a long turn is linear, not a copy per run (guarded: `_test/history.scaling.test.ts`, heavy lane).
 
@@ -102,10 +104,10 @@ cite its sections (`history §3`).
 - **The controls run the app's actions** when given (`actions`: `undo`, `redo`, `moveTo(step | undefined)`, an app's
   commands, so a key, a menu and an agent do what the panel does and the app says each result); else the model's
   methods, their results to `onResult`.
-- **The keys** (`aria-keyshortcuts` and the tooltips): `keys` in ARIA's syntax when given; else the commands' keys now
-  from the app's `commands` manager (after its keymap: a remap or a removal shows); else `HistoryShortcuts` for this
-  platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`, `formatChord`). Why: the
-  commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
+- **The keys** (`aria-keyshortcuts` and the tooltips): `keys` as written once (`mod+Z`) when given; else the commands'
+  keys now from the app's `commands` manager, by `ids` (after its keymap: a remap or a removal shows); else
+  `HistoryShortcuts` for this platform (`KeyPlatform`: ⌘Z / `Meta+Z` on macOS, Ctrl+Z elsewhere; `ariaKeyShortcut`,
+  `formatChord`). Why: the commands bind `mod`, and a fixed Control+Z was wrong on macOS and after a remap.
 - **The rows** (`createHistoryRows({ runs })`, DOM-free, kept between calls): Start, the steps done oldest first, the
   position at the latest (`aria-current="step"`, the accent), then the undone steps Redo would put back, muted after it.
   Under a group's step (a level in), collapsed: repeats in a row merged ("Remove component ×3", `repeated`), a first run
@@ -118,8 +120,9 @@ cite its sections (`history §3`).
   keeps its row objects; a changed one keeps its rows that are the same. Why: each run of a long turn publishes its step
   again; listing every run as rows was R² (12.5M rows for 5,000 runs), and rebuilding every step's rows per run was
   capacity × `runs` objects per run; guarded (`_test/history-view.scaling.test.tsx`, heavy lane, mounted). A
-  `VirtualList` of `ViewRow`s: the label, the origin's icon (`originIcons`, by kind), its target, its origin's name and
-  its time as the description (labels' `origin` and `description`).
+  `VirtualList` of `ViewRow`s: the label, the origin's icon (`originIcons`, by kind; none: `history`), its target, its
+  origin's name and its time as the description (labels' `origin` and `description`). Who can run a step is the app's:
+  it gives the icons and the names; a kind without a name is shown as itself.
 - On a row (shown on hover or focus): "Undo to <step>" before the position, "Redo to <step>" after it (named after their
   step: a list of "Undo to here" told a screen reader nothing), "Undo every step" on Start: all `moveTo`. A move past an
   unsafe step is greyed (`reachable` false: `undoTo` would refuse it). An unsafe step shows a warning icon whose tooltip

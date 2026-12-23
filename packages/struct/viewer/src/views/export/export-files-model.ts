@@ -156,8 +156,9 @@ export class ExportFilesModel {
     return derive([commands.context, models.scene.roots, views, commands.runs] as const, () => this.reason(id));
   }
 
+  /** The file saved, and what to say; nothing for a refused run: the status line says a person's (ui's commands §4.10). */
   async #save(r: StructResult<StructFile>): Promise<string> {
-    if (!r.ok) return r.message;
+    if (!r.ok) return '';
     const file = r.value!;
     await this.ports.save(file);
     return `Saved ${file.name}`;

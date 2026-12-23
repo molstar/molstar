@@ -24,6 +24,7 @@ import {
 import { shellCommands } from '../shell-commands.js';
 import { DefaultShellLabels, keyOf, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { paneMenu, railMenu, viewMenu } from '../view-menu.js';
+import { standardParts } from '../standard-parts.js';
 
 // What follows every layout write (shell §2.1): a maximize, the active pane and what is kept per pane follow the layout
 // they refer to; the region's sizes keep the content a least size; the layout's index; the shell's words (shell §6).
@@ -37,7 +38,7 @@ const def = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 const shellWith = (options = {}) => {
-  const s = new ShellModel(options);
+  const s = new ShellModel({ parts: standardParts(), ...options });
   s.registerViews([
     def('home', { place: 'head' }),
     def('stage', { title: 'Stage B', canvas: true, home: 'stage', instances: 'many' }),
@@ -303,7 +304,11 @@ describe('the shell’s words (shell §6)', () => {
     const commands = shellCommands(s);
     expect(commands.find((c) => c.id === 'view.grid-panes')!.title).toBe('Grille');
     expect(commands[0].category).toBe('View');
-    expect(new ShellModel({ labels: { fullscreenUnavailable: 'Non' } }).fullscreenAvailable.value).toBe('Non');
-    expect(new ShellModel({ labels: { mainTitle: 'Scène' } }).paneTitle('content').value).toBe('Scène');
+    expect(
+      new ShellModel({ parts: standardParts(), labels: { fullscreenUnavailable: 'Non' } }).fullscreenAvailable.value,
+    ).toBe('Non');
+    expect(new ShellModel({ parts: standardParts(), labels: { mainTitle: 'Scène' } }).paneTitle('content').value).toBe(
+      'Scène',
+    );
   });
 });

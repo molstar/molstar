@@ -210,6 +210,8 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
   });
 }
 
+export { raiseHelper } from './helper-raise.js';
+
 /**
  * What a view's canvas draws (plugin › Canvas › Look and device): its own effects and its context's passes (the
  * engine's lists stay empty for a canvas attached to it), what the device cannot draw of them, the order param of the

@@ -9,6 +9,7 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'body': 'msui-popover-body',
   'popover': 'msui-popover-popover',
   'title': 'msui-popover-title',
 } as const;
@@ -16,25 +17,32 @@ export const classes = {
 defineStyles('components/popover/popover.module.css', `@layer msui.components {
 .msui-popover-popover {
   width: max-content;
-  min-width: min(280px, 100vw - 16px);
-  max-width: min(340px, 100vw - 16px);
-  max-height: calc(100vh - 16px);
-  padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
+  min-width: min(280px, var(--msui-float-width, 280px));
+  max-width: min(340px, var(--msui-float-width, 340px));
+  max-height: var(--msui-float-height, 100vh);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
-  align-content: start;
-  display: grid;
-  overflow-y: auto;
+  flex-direction: column;
+  display: flex;
+  overflow: hidden;
 
   [data-column] > & {
     width: auto;
     min-width: 0;
     max-width: none;
+  }
+}
+
+.msui-popover-body {
+  padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
+  align-content: start;
+  display: grid;
+
+  [data-column] & {
     padding-inline: var(--msui-view-pad, var(--msui-surface-pad));
   }
 }

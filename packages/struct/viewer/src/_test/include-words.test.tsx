@@ -10,7 +10,7 @@
 // Snapshots' and Export's Include (multi-selects, ui's params §3): the checklist's words are the form's own (All,
 // None, Search), never built from the row's label ("All include", "Search include").
 
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { render } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';

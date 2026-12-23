@@ -28,6 +28,19 @@ export function resolveExport(exports, key) {
     if (matched !== undefined) return substitute(exports[pattern], matched);
   }
 }
+/**
+ * The exports a published package offers: without a pattern for the workspace alone (its one condition `molstar-src`,
+ * e.g. test helpers) whose files `files` leaves out. One with another condition stays, so a file it lacks is an error.
+ */
+export function publishedExports(exports, files) {
+  const packed = (target) => files.some((file) => capture(target, `./${file}`) !== undefined);
+  return Object.fromEntries(
+    Object.entries(exports).filter(([key, value]) => {
+      const only = value && typeof value === 'object' && Object.keys(value).join() === 'molstar-src';
+      return !(key.includes('*') && only && !exportTargets(value).some(packed));
+    }),
+  );
+}
 export function expandExports(exports, files) {
   const keys = new Set(Object.keys(exports).filter((key) => !key.includes('*')));
   for (const [pattern, value] of Object.entries(exports)) {

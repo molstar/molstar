@@ -62,26 +62,24 @@ Everything in `.scaffolds/ui/` is agent context: never auto-formatted, and machi
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds/ui packages/ui/core`). A merge's result is read before any check
-runs on it (its exit, `git status` for unmerged paths); a test failing once is reproduced by a seeded shuffle before
-its fix ([loop](../_method/loop.md), Checks). A lane runs its own folders' tests (`--maxWorkers=2`); the full lanes
-run at a merge, one command at a time. A drawn lane's stories are looked at before its merge, at 800 and 1440, light
-and dark, one story composing the part as an app would. A size bound is raised only after its largest contributors
-(`pnpm -C packages/ui/core size`) are read.
+One command, `check`:
 
 ```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/ui --allow '^(?!\.scaffolds/(principles|_method|ui)/)'
-node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/|packages/ui/core/)'
-node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/ui
-node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/designs-in-specs.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/no-design-citations.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/file-size.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/links.ts
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/ui edit    # while editing: the nearest quick tests, the types
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/ui merge   # on a merged tree: tests, consumers, types, lint, format, the scaffold
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/ui close   # at a gate and the close: merge, then the slow lane
 ```
 
-Each method check reads its part from `_checks/` here: `closed-work.json`, `defaults-designed.json`,
-`designs-in-specs.json` (the package's specs by key), `no-design-citations.json` (the package, the one pointer),
-`file-size.json` with `file-size-baseline.json`. One more, by hand until it is a check: the scaffold and the package
-name no other project whose findings are read as input (the sources table describes them in words).
+`--only scaffold` runs the scaffold's own checks alone, in seconds: the principles package's three, the method's and
+any of this scaffold. What each rejects, the file it reads its part from here in `_checks/`, and how to run one by
+itself are in the [method's README](../_method/README.md), Checks; what `check` tests is in `_checks/check.json`. The
+scaffold's checks read the git index: stage first (`git add .scaffolds/ui packages/ui/core`).
+
+A merge's result is read before any check runs on it (its exit, `git status` for unmerged paths); a test failing once
+is reproduced by a seeded shuffle before its fix ([loop](../_method/loop.md), Checks). A lane runs its own folders'
+tests (`--maxWorkers=2`); the full lanes run at a merge, one command at a time. A drawn lane's stories are looked at
+before its merge, at 800 and 1440, light and dark, one story composing the part as an app would. A size bound is
+raised only after its largest contributors (`pnpm -C packages/ui/core size`) are read.
+
+One more, by hand until it is a check: the scaffold and the package name no other project whose findings are read as
+input (the sources table describes them in words).

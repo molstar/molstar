@@ -15,7 +15,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { Legend, type LegendItem, type LegendRamp } from '@molstar/ui/components/legend/legend';
-import type { HostHelp, ParamHelp } from '@molstar/ui/components/params/help';
+import type { HostHelp, ParamHelp } from '@molstar/ui/forms/params/help';
 import type { Legend as MolLegend } from '@molstar/core/util/legend';
 import type { Legend as ThemeLegend } from '@molstar/struct-plugin/features/look/themes';
 import { Show } from '@molstar/ui/dom';

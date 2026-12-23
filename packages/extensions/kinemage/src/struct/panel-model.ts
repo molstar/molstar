@@ -67,7 +67,7 @@ interface Node {
   readonly children: readonly Node[];
 }
 
-/** What a row's menu offers (ui's `ContextMenuItem`'s fields). */
+/** What a row's menu offers (ui's `MenuItem`'s fields). */
 export interface KinemageMenuItem {
   readonly id: string;
   readonly label: string;

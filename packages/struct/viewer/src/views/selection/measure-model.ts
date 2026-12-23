@@ -11,11 +11,13 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
 import type { MeasureKind, MeasurementInfo } from '@molstar/struct-plugin/default';
+import type { KeyChord } from '@molstar/ui/keys/keys';
+import { commandKey } from '../../keys.js';
 import { latestWins } from '@molstar/ui/commands/transactions';
 import { topName } from '../edit-through.js';
 
@@ -80,6 +82,9 @@ export class MeasureSectionModel {
   /** The measurement whose options are open (its "…" › Options), and their form. */
   readonly editing = new State<{ readonly ref: Ref; readonly form: ParamsFormModel } | undefined>(undefined);
 
+  /** The key that turns the measure tool on, as the keymap has it. */
+  readonly toolKey: ReadonlyState<KeyChord | undefined>;
+
   constructor(host: MeasureHost) {
     this.#host = host;
     const { plugin } = host;
@@ -101,6 +106,7 @@ export class MeasureSectionModel {
         },
       },
     });
+    this.toolKey = commandKey(plugin, 'measurement.tool');
     this.picks = derive(selection.additions, () =>
       selection.additionLoci().map((a, index) => ({
         index,
@@ -193,14 +199,14 @@ export class MeasureSectionModel {
   toggleTool = () => (this.toolOn.value ? this.#run('tool.clear') : this.#run('tool.set', { tool: 'measure' }));
 
   /** A measurement's "…": Options (its form under the row), Show or Hide, Focus, Select its points (v5's), Remove. */
-  menu(m: MeasurementInfo): ContextMenuItem[] {
+  menu(m: MeasurementInfo): MenuItem[] {
     const open = this.editing.value?.ref === m.ref;
     return [
       {
         id: 'options',
         label: open ? 'Close options' : 'Options',
         icon: 'sliders-horizontal',
-        ...(Object.keys(m.style.params).length ? {} : { disabled: 'It has no options' }),
+        ...(Object.keys(m.style.params).length ? {} : { reason: 'It has no options' }),
         run: () => this.edit(open ? undefined : m),
       },
       {
@@ -213,14 +219,14 @@ export class MeasureSectionModel {
         id: 'focus',
         label: 'Focus',
         icon: 'focus',
-        ...(m.points.length ? {} : { disabled: 'It has no points' }),
+        ...(m.points.length ? {} : { reason: 'It has no points' }),
         run: () => void this.focus(m),
       },
       {
         id: 'select',
         label: 'Select its points',
         icon: 'mouse-pointer-click',
-        ...(m.points.length ? {} : { disabled: 'It has no points' }),
+        ...(m.points.length ? {} : { reason: 'It has no points' }),
         // its exact atoms, not widened to the picking level
         run: () => void this.#run('selection.set', { target: pointsTarget(m), granularity: 'element' }),
       },

@@ -6,10 +6,12 @@
 
 import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import { deepActiveElement, rovingFocus } from '@molstar/ui/dom/focus';
 import { DomHost } from '@molstar/ui/dom/host';
 import { render } from '@molstar/ui/dom/render';
 import type {
   HeaderMenuItem,
+  HeaderPartBox,
   HeaderPartsHeader,
   HeaderPartsPortFactory,
   HeaderPartsState,
@@ -52,17 +54,22 @@ export function partsDomPort(): HeaderPartsPortFactory {
     for (const type of types) layer.addEventListener(type, own);
     let dispose: (() => void) | undefined;
     let last: HeaderPartsState = { headers: [] };
-    const press = (
-      h: HeaderPartsHeader,
-      it: HeaderMenuItem | undefined,
-      box: { x: number; y: number; height: number },
-    ) => {
-      const place = { x: box.x, y: box.y + box.height };
+    const press = (h: HeaderPartsHeader, it: HeaderMenuItem | undefined, { name: part, box }: HeaderPartBox) => {
+      const place = { x: box.x, y: box.y + box.height, part };
       if (!it) return void behavior.openMenu(h.geometry.target, place);
       if (it.items && it.kind === 'action') return void behavior.openMenu(h.geometry.target, place, it.name);
       void behavior.run(it.name, h.geometry.target);
     };
+    const partOf = (section?: string, track?: string, part?: string) =>
+      [...layer.querySelectorAll<HTMLElement>('[role="group"] button')].find((b) => {
+        const of = b.parentElement!.dataset;
+        return of.section === section && of.track === track && (!part || b.dataset.part === part);
+      });
     const draw = (state: HeaderPartsState) => {
+      // drawn anew, the part with the focus keeps it; gone, the canvas has it, never the page
+      const had = deepActiveElement(doc);
+      const part = had && layer.contains(had) ? (had as HTMLElement).dataset.part : undefined;
+      const { section, track } = (part && had?.closest<HTMLElement>('[role="group"]')?.dataset) || {};
       dispose?.();
       layer.textContent = '';
       dispose = render(() => {
@@ -109,7 +116,7 @@ export function partsDomPort(): HeaderPartsPortFactory {
               title: it ? it.label : 'Actions',
               ...(it?.pressed !== undefined ? { pressed: it.pressed } : {}),
               ...(it && !it.enabled ? { 'aria-description': it.why } : {}),
-              onClick: () => press(h, it, s.box),
+              onClick: () => press(h, it, s),
             }) as HTMLElement;
             b.dataset.part = s.name;
             if (it && !it.enabled) b.setAttribute('aria-disabled', 'true');
@@ -137,31 +144,24 @@ export function partsDomPort(): HeaderPartsPortFactory {
               cursor: it?.command ? 'pointer' : 'default',
             });
             at(b, s.box);
-            b.addEventListener('click', () => it?.command && press(h, it, s.box));
+            b.addEventListener('click', () => it?.command && press(h, it, s));
             buttons.push(b);
           }
-          // one tab stop a header, roving
-          buttons.forEach((b, i) => {
-            b.tabIndex = i === 0 ? 0 : -1;
-            group.append(b);
-          });
+          group.append(...buttons);
+          // one tab stop a header, the arrows between its parts
+          rovingFocus(group, { items: 'button', axis: 'horizontal' });
           group.addEventListener('keydown', (e) => {
-            const i = buttons.indexOf(e.target as HTMLElement);
-            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-              const next = buttons[(i + (e.key === 'ArrowRight' ? 1 : buttons.length - 1)) % buttons.length];
-              for (const b of buttons) b.tabIndex = b === next ? 0 : -1;
-              next?.focus();
-              e.preventDefault();
-            } else if (e.key === 'Escape') {
-              container.focus({ preventScroll: true });
-              e.preventDefault();
-              e.stopPropagation();
-            }
+            // a layer open over it (a menu, a tip) takes Escape first
+            if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+            container.focus({ preventScroll: true });
+            e.preventDefault();
+            e.stopPropagation();
           });
           out.append(group);
         }
         return out;
       }, layer);
+      if (part) (partOf(section, track, part) ?? container).focus({ preventScroll: true });
     };
     // A press is pointerdown to click: the buttons are rebuilt on each update, so one that came between would detach the
     // pressed button and lose the click (a hover's parts update right after the pointer moved onto it). An update
@@ -193,10 +193,7 @@ export function partsDomPort(): HeaderPartsPortFactory {
       focus(target) {
         const h = last.headers.find((x) => sameTarget(x.geometry.target, target));
         if (!h) return;
-        const group = [...layer.querySelectorAll<HTMLElement>('[role="group"]')].find(
-          (g) => g.dataset.section === target.section && g.dataset.track === target.track,
-        );
-        group?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+        partOf(target.section, target.track)?.focus({ preventScroll: true });
       },
       dispose() {
         dispose?.();

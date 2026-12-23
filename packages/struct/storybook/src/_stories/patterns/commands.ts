@@ -12,6 +12,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { IconName } from '@molstar/ui/components/icon/icon';
+import { paramField } from '@molstar/ui/forms/param-fields';
 
 const presets: { id: string; title: string; icon?: IconName; group: string }[] = [
   { id: 'default', title: 'Default', icon: 'sparkles', group: 'preset' },
@@ -27,6 +28,7 @@ const presets: { id: string; title: string; icon?: IconName; group: string }[] =
 /** A command manager with a Preset family (and its Quality subgroup) and a few commands outside it. */
 export function patternCommands(): CommandManager<object> {
   const manager = new CommandManager<object>({
+    readParam: paramField,
     context: new State({}).asReadonly,
     formats: {} as never,
     preview: { set: () => {}, clear: () => {} },

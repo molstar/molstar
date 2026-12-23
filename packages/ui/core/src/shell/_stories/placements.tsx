@@ -15,13 +15,14 @@ import { Stage, type StageInsets } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { ToolbarLine } from '../../stage/toolbar-line.js';
 import type { Rect } from '../layout.js';
-import { overItem, placementItem } from '../placement-items.js';
 import { shellCommands } from '../shell-commands.js';
 import { type Docking, ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
+import { overItems, viewItem } from './view-items.js';
+import { standardParts } from '../standard-parts.js';
 
 // The Placements story's shell (shell §2.1, Placements): a stand-in Chart and Properties placed on the stage by their
-// toolbar items (`placementItem`), the content a stand-in scene that draws the content's share and centres on it.
+// toolbar items (`view-items.ts`), the content a stand-in scene that draws the content's share and centres on it.
 
 const rectText = (r: Rect) => `${r.x},${r.y} ${r.width}×${r.height}`;
 const insetsText = (i: StageInsets) => `${i.top ?? 0} ${i.right ?? 0} ${i.bottom ?? 0} ${i.left ?? 0}`;
@@ -89,7 +90,7 @@ export const stageViews: readonly ShellViewDef[] = [
     title: 'Crop',
     icon: 'crop',
     home: 'stage',
-    placements: { overFrame: 'card', cardMax: { width: 420, height: 260 } },
+    placements: { card: { width: 420, height: 260, header: false } },
     render: rowsView(['Width 1920', 'Height 1080', 'Keep the ratio']),
   },
   {
@@ -101,12 +102,12 @@ export const stageViews: readonly ShellViewDef[] = [
     render: rowsView(['Row 1 · 0.42', 'Row 2 · 0.87', 'Row 3 · 0.13']),
   },
   {
-    // over the content at its size, the rest of the content live (shell §2.1, An over view of a size)
+    // over the content at its corner, the rest of the content live (shell §2.1, An over view as a card)
     id: 'legend',
     title: 'Legend',
     icon: 'list',
     home: 'stage',
-    placements: { overSize: { width: 220, height: '50%' } },
+    placements: { card: { at: 'top-right', width: 220, height: '50%' } },
     render: rowsView(['Bound', 'Opened', 'Released']),
   },
   { id: 'track', title: 'Track', icon: 'chart-gantt', home: 'band', region: { size: 40 }, render: rowsView(['Track']) },
@@ -129,17 +130,17 @@ function StagedScene(props: { shell: ShellModel }) {
   const { shell } = props;
   const model = new StageModel();
   const items = [
-    placementItem(shell, 'chart'),
-    placementItem(shell, 'crop'),
-    placementItem(shell, 'table'),
-    placementItem(shell, 'legend'),
+    viewItem(shell, 'chart'),
+    viewItem(shell, 'crop'),
+    viewItem(shell, 'table'),
+    viewItem(shell, 'legend'),
   ];
-  const view = derive(overItem(shell), (over) => [...items, ...over]);
+  const view = derive(overItems(shell), (over) => [...items, ...over]);
   return (
     <Stage
       model={model}
       canvas={<Scene shell={shell} />}
-      toolbar={<ToolbarLine stage={model} view={view} />}
+      toolbar={<ToolbarLine stage={model} items={view} />}
       status={<span data-stage-status="">Ready</span>}
       insets={shell.stageInsets}
       onStageChrome={(c) => shell.setStageChrome(c)}
@@ -188,7 +189,12 @@ export function Scene(props: { shell: ShellModel }) {
 export function PlacementsDemo(
   props: { setup?: (shell: ShellModel) => void; height?: string; docking?: Docking; stage?: boolean } = {},
 ) {
-  const shell = new ShellModel({ docking: props.docking ?? 'over', moves: 'all', sizes: { left: 180 } });
+  const shell = new ShellModel({
+    parts: standardParts(),
+    docking: props.docking ?? 'over',
+    moves: 'all',
+    sizes: { left: 180 },
+  });
   shell.registerViews(placementViews);
   if (props.stage) shell.registerViews(stageViews);
   props.setup?.(shell);
@@ -202,7 +208,7 @@ export function PlacementsDemo(
     {
       id: 'views',
       label: 'Views on the stage',
-      items: [placementItem(shell, 'chart'), placementItem(shell, 'properties')],
+      items: [viewItem(shell, 'chart'), viewItem(shell, 'properties')],
     },
   ];
   const sources = [shell.layout, shell.maximized, shell.placements.over];

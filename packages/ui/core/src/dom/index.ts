@@ -33,7 +33,7 @@ export {
   type ViewElementProps,
 } from './element.js';
 export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
-export { Kept } from './kept.js';
+export { FocusableAncestor, Kept } from './kept.js';
 export { type LongPressOptions, longPress } from './long-press.js';
 export { activeElement, eventTarget, InteractiveSelector, isEditable, isInside } from './events.js';
 export {
@@ -59,7 +59,7 @@ export {
   requestFrame,
   requestFrameCallback,
 } from './frame.js';
-export { type DragEscape, dragEscape } from './drag-escape.js';
+export { type DragEscape, dragBegan, dragEscape, isDragging, onDragBegan } from './drag-escape.js';
 export { DomHost } from './host.js';
 export type {
   Child,
@@ -101,14 +101,13 @@ export {
   drag,
   frame,
   frames,
-  latest,
   observeIntersection,
   observeResize,
   on,
+  onRemoved,
   type Restartable,
   restartable,
   timeout,
-  workQueue,
 } from './scoped.js';
 export { TreeNavigation, type TreeNavigationOptions } from './tree-keys.js';
 export { domView, elementView, type ViewRenderer } from './view.js';
@@ -122,12 +121,4 @@ export {
   type WatchSource,
   watch,
 } from './watch.js';
-export {
-  createLatest,
-  createWorkQueue,
-  type Latest,
-  type WantOptions,
-  type WorkLane,
-  WorkQueue,
-} from './work.js';
 export { setAttr, setClass, setShown, setStyle, setText } from './writes.js';

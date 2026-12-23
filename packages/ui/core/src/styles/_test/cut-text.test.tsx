@@ -9,8 +9,11 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CutSlack, CutText, cutMiddle } from '../../components/cut-text/cut-text.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
+import { CutMiddle, CutSlack, cutMiddle } from '../../components/cut-text/cut-middle.js';
+import { CutLine, CutText } from '../../components/cut-text/cut-text.js';
 import { DomHost, flush, render } from '../../dom/index.js';
+import { cutWords } from '../cut.js';
 import { forgetFonts, measureText, useMeasureContext } from '../measure.js';
 
 // Cut text (styles §10, A middle cut), headless: measured by the per-size average advance (no canvas in jsdom).
@@ -57,7 +60,7 @@ describe('CutText', () => {
     const text = new State(Name);
     const host = document.createElement('div');
     document.body.append(host);
-    const dispose = render(() => <CutText text={text} cut="middle" keep={5} width={width} />, host);
+    const dispose = render(() => <CutMiddle text={text} keep={5} width={width} />, host);
     flush();
     const el = host.firstElementChild as HTMLElement;
     expect(el.textContent).toBe(Name);
@@ -75,7 +78,107 @@ describe('CutText', () => {
     dispose();
   });
 
-  it('an end cut is its text alone (CSS’s ellipsis); a part of its host’s tip when asked', () => {
+  it('a middle cut is measured again when a font has loaded', () => {
+    let advance = 10;
+    const ctx = { font: '', measureText: (t: string) => ({ width: advance * [...t].length }) as TextMetrics };
+    const restore = useMeasureContext(ctx);
+    const fonts = new EventTarget();
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutMiddle text="abcdefghij" width={new State(100)} />, host);
+    flush();
+    const el = host.firstElementChild as HTMLElement;
+    expect(el.dataset.cut).toBeUndefined();
+    advance = 20;
+    fonts.dispatchEvent(new Event('loadingdone'));
+    flush();
+    expect(el.dataset.cut).toBe('ab…j');
+    dispose();
+    restore();
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
+  it('a middle cut takes whole characters', () => {
+    const family = '👩‍👩‍👧‍👦';
+    expect(cutMiddle(family.repeat(6), chars(6))).toBe(`${family}…${family}`);
+  });
+
+  it('an end cut measures nothing and listens to nothing: its whole text, where it may be cut beside it', () => {
+    const measure = vi.fn(() => ({ width: 0 }) as TextMetrics);
+    const restore = useMeasureContext({ font: '', measureText: measure });
+    const Observer = vi.fn();
+    vi.stubGlobal('ResizeObserver', Observer);
+    const text = new State('Whole words');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutText text={text} />, host);
+    flush();
+    const el = host.firstElementChild as HTMLElement;
+    const whole = el.firstElementChild;
+    expect(el.textContent).toBe('Whole words');
+    expect(el.dataset.words).toBe(cutWords('Whole words'));
+    text.set('Other');
+    flush();
+    expect(el.textContent).toBe('Other');
+    expect(el.dataset.words).toBe(cutWords('Other'));
+    expect(el.firstElementChild).toBe(whole);
+    text.set('');
+    flush();
+    // nothing in it: `:empty` holds
+    expect(el.childNodes).toHaveLength(0);
+    expect(el.hasAttribute('data-words')).toBe(false);
+    expect(measure).not.toHaveBeenCalled();
+    expect(Observer).not.toHaveBeenCalled();
+    dispose();
+    restore();
+  });
+
+  it('a host’s own content is taken as it is', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutText text={<b>Bold</b>} />, host);
+    const el = host.firstElementChild as HTMLElement;
+    expect(el.innerHTML).toBe('<b>Bold</b>');
+    expect(el.hasAttribute('data-words')).toBe(false);
+    dispose();
+  });
+
+  it('a line of a name and what trails it: its tip its own, or its host’s', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(
+      () => (
+        <>
+          <CutLine>
+            <CutText text="A name" part />
+            <CutText text="after it" part trails />
+          </CutLine>
+          <CutLine tip={false}>
+            <CutText text="A name" part />
+          </CutLine>
+        </>
+      ),
+      host,
+    );
+    const [own, hosts] = host.children;
+    expect(own.hasAttribute('data-tip-overflow')).toBe(true);
+    expect(hosts.hasAttribute('data-tip-overflow')).toBe(false);
+    expect((own.children[1] as HTMLElement).dataset.words).toBe(cutWords('after it', true));
+    dispose();
+  });
+
+  it('written into an element made without JSX: only what changed', () => {
+    const el = document.createElement('span');
+    writeCutText(el, 'A name');
+    const whole = el.firstElementChild!.firstChild;
+    writeCutText(el, 'Another', true);
+    expect(el.firstElementChild!.firstChild).toBe(whole);
+    expect(el.textContent).toBe('Another');
+    expect(el.hasAttribute('data-trails')).toBe(true);
+  });
+
+  it('a part of its host’s tip when asked', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const dispose = render(() => <CutText text="Whole words" part />, host);
@@ -149,7 +252,7 @@ describe('measured where it is drawn, cut once a settled width', () => {
       observed!([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
     const host = document.createElement('div');
     document.body.append(host);
-    const dispose = render(() => <CutText text={Name} cut="middle" />, host);
+    const dispose = render(() => <CutMiddle text={Name} />, host);
     flush();
     const el = host.firstElementChild as HTMLElement;
     // a drag's frame: three resizes, one cut at the last width
@@ -171,5 +274,48 @@ describe('measured where it is drawn, cut once a settled width', () => {
     expect(seen.length).toBeGreaterThan(once);
     dispose();
     restore();
+  });
+});
+
+describe('the words drawn', () => {
+  it('a word that is never cut is joined at every place, whatever its scripts', () => {
+    const scripts = ['해석', 'かな', '構造', 'โปรตีน'];
+    const rest = ['1CBS', 'Chain', '12'];
+    for (const own of scripts)
+      for (const other of rest)
+        for (const word of [other + own, own + other, other + own + other]) {
+          const line = cutWords(`Name ${word}`);
+          const drawn = line.slice(line.indexOf('\u00a0') + 1);
+          // every place in it: a joiner, or a cut that says so ("…")
+          const at = [...new Intl.Segmenter().segment(word)].map((c) => c.segment);
+          let i = 0;
+          for (const c of at.slice(0, -1)) {
+            i = drawn.indexOf(c, i) + c.length;
+            // inside a run of Latin a line does not end by itself
+            if (/[\u2060\u00ad]/.test(drawn[i]) || /^[A-Za-z0-9]{2}$/.test(c + drawn[i])) continue;
+            expect.fail(`${word}: after ${c}`);
+          }
+        }
+  });
+
+  it('a separator before the first word leaves it the first: cut inside', () => {
+    const inside = cutWords('Supercalifragilistic');
+    expect(cutWords('– Supercalifragilistic').endsWith(inside)).toBe(true);
+  });
+
+  it('the same text again writes nothing; an absurd one is drawn by its first part, its text whole', async () => {
+    const el = document.createElement('div');
+    writeCutText(el, 'A name of a thing');
+    const seen = new MutationObserver(() => {});
+    seen.observe(el, { attributes: true, childList: true, subtree: true, characterData: true });
+    writeCutText(el, 'A name of a thing');
+    expect(seen.takeRecords()).toEqual([]);
+    writeCutText(el, 'A name of a thing', true);
+    expect(el.hasAttribute('data-trails')).toBe(true);
+    const long = 'word '.repeat(20_000);
+    writeCutText(el, long);
+    expect(el.textContent).toBe(long);
+    expect(el.dataset.words!.length).toBeLessThan(10_000);
+    seen.disconnect();
   });
 });

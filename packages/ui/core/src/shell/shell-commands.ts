@@ -4,13 +4,29 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { derive } from '@molstar/core/reactive';
+import type { FieldOption, SelectField } from '../commands/fields.js';
 import type { CommandDefinition, CommandResult, CommandRunOptions } from '../commands/types.js';
 import { findView, mainNode, placedViews, type Refusal } from './layout.js';
 import { movePlaces, moveToPending, moveToReady, moveToZone } from './move-to.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { placementLabel, PlacementRows } from './placement-items.js';
+import { refusalWords } from './shell-labels.js';
 import { isLayerHome } from './shell-types.js';
+
+const select = (defaultValue: string, options: readonly FieldOption[]): SelectField => ({
+  kind: 'select',
+  defaultValue,
+  options,
+});
+
+/** The part a command is of. */
+const PartOf: Readonly<Record<string, string | undefined>> = {
+  'view.back': 'layers',
+  'view.toggle-rail': 'rail',
+  'view.move': 'dragging',
+  'view.place': 'placements',
+};
 
 /**
  * The shell's own commands (shell §3.9, headless §0.1): what its controls do, so the command menu, a key and an agent
@@ -32,31 +48,29 @@ export function shellCommands<Ctx = unknown>(
   // manager's menu, palette and keys pass `origin: 'person'`), else the app (no origin: its own call).
   const by = (options: CommandRunOptions | undefined): 'person' | 'app' =>
     options?.origin === 'person' ? 'person' : 'app';
+  const maximized = derive(shell.maximized, (m) => !!m);
   // The layout commands (docking L1, Locks): the person's run is refused while the layout is locked; the app's runs.
   const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
   // What a refused layout operation says (a refusal's reason in the shell's words), and that nothing changed.
   const refused = (r: Refusal, title: string, nothing: string): CommandResult => ({
-    message:
-      r.refused === 'layoutLocked'
-        ? t.layoutLocked
-        : r.refused === 'cannotMove'
-          ? t.cannotMove(title)
-          : r.refused === 'cannotRemove'
-            ? t.cannotRemove(title)
-            : nothing,
+    message: refusalWords(t, r, title) ?? nothing,
     changed: false,
   });
   const titleOf = (ref: string) => shell.view(ref)?.title ?? ref;
+  const viewOption = (ref: string) => ({ value: ref, label: titleOf(ref) });
+  // Where a view's field starts: the active pane when it is one of them, else the first.
+  const activeOf = (views: readonly { value: string }[]) =>
+    (views.find((v) => v.value === shell.activePane.value) ?? views[0])?.value ?? '';
   // The view a reset-location run is about: the argument, else the active pane.
   const refOf = (args: Readonly<Record<string, unknown>>) => String(args.ref || shell.activePane.value);
-  const layoutRows = () => shell.layouts.map((l): [string, string] => [l.id, l.label]);
+  const layoutRows = () => shell.layouts.map((l) => ({ value: l.id, label: l.label }));
   // The views a placement is for: registered, not a layer's (a card, a page, a modal), single.
   const placeable = () =>
     [...shell.views.value.values()]
       .filter((d) => !isLayerHome(d.home) && (d.instances ?? 'single') === 'single')
       .map((d) => d.id);
   const rowOf = (args: Readonly<Record<string, unknown>>) => PlacementRows.find((r) => r.id === args.placement);
-  return [
+  const commands: CommandDefinition<Ctx>[] = [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
       id: 'view.back',
@@ -76,6 +90,7 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'maximize-2',
       alias: ['expand', 'focus mode'],
+      on: () => shell.expanded,
       run: () => {
         shell.toggleExpanded();
         return { message: shell.expanded.value ? t.expandedMessage : t.notExpandedMessage };
@@ -88,6 +103,8 @@ export function shellCommands<Ctx = unknown>(
       icon: 'fullscreen',
       alias: ['full screen'],
       when: () => shell.fullscreenAvailable.value,
+      whenChanged: shell.fullscreenAvailable,
+      on: () => shell.fullscreen,
       run: () => {
         shell.requestFullscreen();
         return {};
@@ -98,8 +115,9 @@ export function shellCommands<Ctx = unknown>(
       title: t.toggleRailTitle,
       category,
       icon: 'chevrons-right',
-      run: () => {
-        shell.toggleRail();
+      on: () => shell.railShown,
+      run: (_args, _ctx, _signal, options) => {
+        shell.toggleRail(undefined, { by: by(options), under: 'app' });
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
       },
     },
@@ -111,8 +129,9 @@ export function shellCommands<Ctx = unknown>(
       alias: ['maximize', 'zoom pane'],
       // Only with several panes (shell §2.1), or the active pane in a window.
       when: panes,
-      run: () => {
-        shell.toggleMaximize(shell.activePane.value);
+      on: () => maximized,
+      run: (_args, _ctx, _signal, options) => {
+        shell.toggleMaximize(shell.activePane.value, { by: by(options) });
         return { message: shell.maximized.value ? t.maximizedMessage : t.allPanesMessage };
       },
     },
@@ -156,9 +175,9 @@ export function shellCommands<Ctx = unknown>(
           shell.view(r),
         );
         return {
-          ref: PD.Select(
+          ref: select(
             refs[0] ?? '',
-            refs.map((r) => [r, shell.view(r)!.title] as [string, string]),
+            refs.map((r) => ({ value: r, label: shell.view(r)!.title })),
           ),
         };
       },
@@ -178,8 +197,10 @@ export function shellCommands<Ctx = unknown>(
       alias: ['undo layout', 'undo move'],
       shortcut: { key: 'z', mod: true, alt: true },
       when: () => (shell.locked.value ? t.layoutLocked : shell.canUndoLayout.value ? true : t.nothingToUndo),
-      run: () =>
-        shell.undoLayout() ? { message: t.layoutUndoneMessage } : { message: t.nothingToUndo, changed: false },
+      run: (_args, _ctx, _signal, options) =>
+        shell.undoLayout({ by: by(options) })
+          ? { message: t.layoutUndoneMessage }
+          : { message: t.nothingToUndo, changed: false },
     },
     {
       id: 'view.reset-layout',
@@ -199,8 +220,8 @@ export function shellCommands<Ctx = unknown>(
       icon: 'list-restart',
       when: () => (shell.locked.value ? t.layoutLocked : true),
       params: () => {
-        const views = placedViews(shell.layout.value).map((r): [string, string] => [r, titleOf(r)]);
-        return { ref: PD.Select(views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '', views) };
+        const views = placedViews(shell.layout.value).map(viewOption);
+        return { ref: select(activeOf(views), views) };
       },
       run: (args, _ctx, _signal, options) => {
         const ref = refOf(args);
@@ -222,10 +243,10 @@ export function shellCommands<Ctx = unknown>(
       params: () => {
         const views = placedViews(shell.layout.value)
           .filter((r) => shell.mayMove(r))
-          .map((r): [string, string] => [r, titleOf(r)]);
+          .map(viewOption);
         return {
-          ref: PD.Select(views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '', views),
-          to: PD.Text(''),
+          ref: select(activeOf(views), views),
+          to: { kind: 'text', defaultValue: '' },
         };
       },
       // the places come from the drag's chunk (loaded on first use): the list is made again when it arrives
@@ -265,10 +286,9 @@ export function shellCommands<Ctx = unknown>(
       icon: 'panel-right',
       alias: ['place view', 'beside', 'over the content', 'replace the content'],
       params: () => {
-        const views = placeable().map((r): [string, string] => [r, titleOf(r)]);
-        const at = views.find(([r]) => r === shell.activePane.value)?.[0] ?? views[0]?.[0] ?? '';
-        const rows = PlacementRows.map((r): [string, string] => [r.id, placementLabel(shell, r)]);
-        return { ref: PD.Select(at, views), placement: PD.Select('beside-right', rows) };
+        const views = placeable().map(viewOption);
+        const rows = PlacementRows.map((r) => ({ value: r.id, label: placementLabel(shell, r) }));
+        return { ref: select(activeOf(views), views), placement: select('beside-right', rows) };
       },
       presets: () =>
         placeable().flatMap((ref) =>
@@ -303,7 +323,7 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'layout-grid',
       when: () => (shell.locked.value ? t.layoutLocked : shell.layouts.length ? true : t.noSuchLayout),
-      params: () => ({ id: PD.Select(shell.layouts[0]?.id ?? '', layoutRows()) }),
+      params: () => ({ id: select(shell.layouts[0]?.id ?? '', layoutRows()) }),
       presets: () => shell.layouts.map((l) => ({ id: l.id, title: l.label, values: { id: l.id } })),
       run: (args, _ctx, _signal, options) => {
         const id = String(args.id ?? '');
@@ -316,4 +336,6 @@ export function shellCommands<Ctx = unknown>(
       },
     },
   ];
+  // what the shell is without has no command (shell §2.2)
+  return commands.filter((c) => !PartOf[c.id] || shell.hasPart(PartOf[c.id]!));
 }

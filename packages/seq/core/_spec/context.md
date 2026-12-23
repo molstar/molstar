@@ -225,11 +225,12 @@ pieces. Nothing registers on import and there is no global registry.
   `navigatorPart`, `drawNavigatorWindow`, `NavWindowFlags` and `NavigatorWindow`, `FormatRuntime`, `SchemeEntry`,
   `Legend` and `channelLegends` (a layer's legend from its compiled channels), the resolved layer and section; the pairs
   reader's family, `PairsReader`, `PairsRead`, `PairsSource`, `PairsReadOptions`, the bins' types, `pairsLevels`,
-  `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; the builder's types an extension's helper writes with); the
-  rest may change in a 0.x minor. Why a descriptor: the namespace check, the version check and the undo need the
-  extension as one thing. **Settings** (`settingOf`, the entry's): the composition's `config` pairs under a composed
-  extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in `config` or not) are kept as
-  `RenderConfig.settings`, by key, so its layer types read them from the render config they are given
+  `coarsenBins`; `placesOf`, `BlockPlace` and `PlacePoint`; `jsonText`, a value as text with its long ids' digits;
+  `formatValue`, a number as a legend and a card write it (a whole one whole); the builder's types an extension's helper
+  writes with); the rest may change in a 0.x minor. Why a descriptor: the namespace check, the version check and the
+  undo need the extension as one thing. **Settings** (`settingOf`, the entry's): the composition's `config` pairs under
+  a composed extension's namespace (`rondo.stemPx` of `rondo`; its descriptor listing them in `config` or not) are kept
+  as `RenderConfig.settings`, by key, so its layer types read them from the render config they are given
   (`settingOf(ctx.config, item)`); an extension registered late (`_extend`) reads them too (the render config composed
   again with the extensions as they stand, a gone one's dropped). Why the render config: it reaches every layout,
   section, picture and export already, and a layer type reads nothing of its context.

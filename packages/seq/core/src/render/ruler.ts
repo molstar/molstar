@@ -5,14 +5,16 @@
  */
 
 import { issueOf } from '@molstar/core/repr/tree';
-import { formatGenomic } from '@molstar/core/util/number';
+import { formatGenomic } from '@molstar/core/util/genomic';
 import { findNumbering, type Numbering, type NumberingOf, parseLabel, type QuerySystem } from '@molstar/seq-core/query';
 import type { NumberingEntry, StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
+import type { PolarWarp } from './layout/warp.js';
 import { fontSize } from './config.js';
 import { Anchor, drawPass, grown, NoColor, type PassName, type PassWriter, passDraws } from './draw-lists.js';
 import { RenderIssues } from './issues.js';
+import type { TextMetrics } from './text.js';
 import { type Box, type Emphasis, type Hit, type LayerType, type LayoutContext, sectionId } from './layer-type.js';
 import { readSourceNumbering } from './numberings.js';
 import { mutedInk, type SeqTokens, withAlpha } from './tokens.js';
@@ -40,6 +42,10 @@ const MinorScale = 4;
 const RulerFont = '10px mono';
 const MajorHeight = 6;
 const MinorHeight = 3;
+/** The px between a tick's end and its label. */
+const LabelClear = 3;
+/** Half a figure's height above its baseline, in ems. */
+const HalfFigure = 0.35;
 /** The ruler's text ink per token table: computed once a table, never per layout. */
 const RulerInks = new WeakMap<SeqTokens, number>();
 function rulerInk(tokens: SeqTokens): number {
@@ -98,6 +104,14 @@ export interface RulerLay {
   major: Uint8Array;
   labels: string[];
   widths: Float32Array;
+  /**
+   * On a ring: where each label's baseline middle goes, in the strip's frame (the warp takes it to its place on the
+   * page, clear of the ticks); empty on a line, where a label stands over its tick on the one baseline.
+   */
+  ringX: Float64Array;
+  ringY: Float64Array;
+  /** Whether the strip is an arc of a ring. */
+  ring: boolean;
   /** Whether the section prints a label at each group's end (`group_labels`): the ruler leaves those positions to it. */
   grouped: '' | 'above' | 'inline';
   /** Labels drawn: indices into the ticks, with the room taken. */
@@ -157,6 +171,9 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       major: new Uint8Array(64),
       labels: [],
       widths: new Float32Array(64),
+      ringX: new Float64Array(0),
+      ringY: new Float64Array(0),
+      ring: false,
       shown: new Uint8Array(64),
       muted: new Uint8Array(64),
       runs: new Float32Array(8),
@@ -178,6 +195,10 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
     lay.fontSize = fontSize(RulerFont);
     lay.n = 0;
     lay.nruns = 0;
+    // on a ring the labels are fitted where the warp puts them: a px along the outer circle is less at the ruler's own
+    const warp = ctx.place?.warpOf?.(ctx.strip ?? 0);
+    lay.ring = warp !== undefined;
+    const shrink = warp ? Math.max((warp.r0 - box.y - box.height / 2) / warp.r0, 0.05) : 1;
     lay.tickColors[0] = tokens.colors['seq-ruler'];
     lay.tickColors[1] = withAlpha(tokens.colors['seq-ruler'], MutedLine);
     // tick labels and the note hold 4.5:1 on the ruler's well and the page (`mutedInk`); a quieter label is the same ink
@@ -203,7 +224,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
     )
       lay.grouped = '';
     if (read?.status === 'pending') {
-      fit(lay, ctx);
+      fit(lay, ctx, undefined, warp);
       return lay;
     }
     if (read?.status === 'held') for (const i of read.issues) ctx.report(i);
@@ -230,11 +251,9 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       );
     // a block's ruler in a row of many (a genome's chromosomes, _spec/render-tracks.md "Render", Blocks): ticks as close as half
     // its width, so a block a few labels wide still counts its own positions (its labels still clear each other)
-    const gap = ctx.section.blocks
-      ? Math.min(config.ruler.labelGap, Math.max(axis.width / 2, 24))
-      : config.ruler.labelGap;
+    const gap = ctx.section.blocks ? blockTickGap(axis.width * shrink, config.ruler.labelGap) : config.ruler.labelGap;
     // positions are whole: a short system wide on screen (a 5-residue chain) steps by 1, never 0.2 (1.2, 1.79999…)
-    const step = Math.max(1, labelStep(axis.scale, gap));
+    const step = Math.max(1, labelStep(axis.scale * shrink, gap));
     const ranges = axis.visible([]);
     const bases = prep.bases === true;
     // a numbering of its own (not a built-in, which labels every position) may not reach the whole system: the head
@@ -265,7 +284,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       tickRange(lay, numbering, Math.max(a, lo), Math.min(b, hi), step, bases, false);
       unnumbered(Math.max(a, hi), b);
     }
-    fit(lay, ctx, rulerLabelsOf(lay, ctx));
+    fit(lay, ctx, rulerLabelsOf(lay, ctx), warp);
     return lay;
   },
 
@@ -308,7 +327,34 @@ function textNumberingId(section: LayoutContext['section'], system: QuerySystem 
 
 /** The baseline of a ruler's labels in a band at `y` of `height` (what a text's line numbers share). */
 export function rulerBaseline(y: number, height: number): number {
-  return y + height - MajorHeight - 3;
+  return y + height - MajorHeight - LabelClear;
+}
+
+/**
+ * The height a ruler needs on a ring for labels up to `width` px: its ticks and an upright label turned any way round
+ * them (beside the ring's middle a label lies along the radius, its whole width out from the ticks).
+ */
+export function ringRulerHeight(width: number): number {
+  return Math.ceil(MajorHeight + LabelClear + Math.hypot(width, 2 * HalfFigure * fontSize(RulerFont)));
+}
+
+/**
+ * The width of a ruler's widest label up to position `n`. In `bases` a label's digits are its step's: `scale` px a
+ * position and ticks `gap` px apart at the largest the ruler is drawn, and ten times the step, a smaller one's.
+ */
+export function rulerLabelWidth(text: TextMetrics, n: number, bases: boolean, scale: number, gap: number): number {
+  if (!bases) return text.measure(RulerFont, String(n));
+  const step = Math.max(1, labelStep(scale, gap));
+  return Math.max(
+    text.measure(RulerFont, genomicLabel(n, step)),
+    // a coarser step writes some small numbers longer (`60 kb`, `0.06 Mb`); one past `n` labels nothing
+    10 * step <= n ? text.measure(RulerFont, genomicLabel(n, 10 * step)) : 0,
+  );
+}
+
+/** The least px between two ticks of a block's ruler `width` px wide: half its width, at least 24, at most `gap`. */
+export function blockTickGap(width: number, gap: number): number {
+  return Math.min(gap, Math.max(width / 2, 24));
 }
 
 /** The least step of 1, 2, 5 × 10ⁿ whose ticks are at least `gap` px apart at `scale` px a position. */
@@ -470,14 +516,20 @@ function tickRange(
  * Which labels are drawn: majors first, then minors, each only where it clears every one drawn and the data box. The
  * minors in priority order (one rule, the order decides who wins): the nearest a drawn major first, then the shorter
  * label, then by position, so the first insertion after a round value is labelled before the third, and a number
- * stands between every pair of majors where one fits. Decided at layout, never on a hover: no jitter.
+ * stands between every pair of majors where one fits. Decided at layout, never on a hover: no jitter. On a ring (`warp`)
+ * each where the warp puts it, `placeOnRing`.
  * @internal
  */
 export function fit(
   lay: RulerLay,
   ctx: Pick<LayoutContext, 'config' | 'text'>,
   taken?: { readonly spans: ArrayLike<number>; readonly n: number },
+  warp?: PolarWarp,
 ) {
+  if (warp && lay.ringX.length < lay.n + lay.nruns) {
+    lay.ringX = grown(lay.ringX, lay.n + lay.nruns);
+    lay.ringY = grown(lay.ringY, lay.n + lay.nruns);
+  }
   // the gap a field, never an argument: a fractional number passed to a call is boxed
   FitGap[0] = Math.max(4, ctx.config.ruler.labelGap / 8);
   TakenN = 0;
@@ -495,7 +547,7 @@ export function fit(
     lay.shown[j] = 0;
     if (!lay.labels[j]) continue;
     lay.widths[j] = ctx.text.measure(lay.font, lay.labels[j]);
-    if (lay.major[j]) placeLabel(lay, j);
+    if (lay.major[j]) placeLabel(lay, j, warp);
     else minors[m++] = j;
   }
   if (m) {
@@ -511,14 +563,17 @@ export function fit(
       }
       minors[b + 1] = j;
     }
-    for (let k = 0; k < m; k++) placeLabel(lay, minors[k]);
+    for (let k = 0; k < m; k++) placeLabel(lay, minors[k], warp);
   }
   // one note at the start of each unnumbered run, past any label reaching into it, only where the run holds it
   if (lay.nruns) {
     lay.noteWidth = ctx.text.measure(lay.font, lay.note);
     if (lay.noteX.length < lay.nruns) lay.noteX = new Float32Array(lay.nruns);
-    for (let r = 0; r < lay.nruns; r++)
-      lay.noteX[r] = noteStart(Taken, lay.runs[2 * r], lay.runs[2 * r + 1], lay.noteWidth, TakenN);
+    for (let r = 0; r < lay.nruns; r++) {
+      const x = (lay.noteX[r] = noteStart(Taken, lay.runs[2 * r], lay.runs[2 * r + 1], lay.noteWidth, TakenN));
+      if (warp && !(placeOnRing(lay, lay.n + r, x + lay.noteWidth / 2, lay.noteWidth, warp) > 0))
+        lay.noteX[r] = Number.NaN;
+    }
   }
 }
 
@@ -556,16 +611,43 @@ function before(lay: RulerLay, near: Float64Array, a: number, b: number): boolea
 const FitGap = new Float64Array(1);
 
 /** Draws tick `j`'s label where it clears every label drawn (`Taken`) by the gap and stays within the data box. */
-function placeLabel(lay: RulerLay, j: number): void {
-  const gap = FitGap[0];
-  const w = lay.widths[j];
-  const a = lay.x[j] - w / 2;
-  const b = lay.x[j] + w / 2;
+function placeLabel(lay: RulerLay, j: number, warp: PolarWarp | undefined): void {
+  let gap = FitGap[0];
+  let half = lay.widths[j] / 2;
+  if (warp) {
+    half = placeOnRing(lay, j, lay.x[j], lay.widths[j], warp);
+    if (!(half > 0)) return;
+    gap *= warp.r0 / Math.max(warp.r0 - lay.ringY[j], 1);
+  }
+  const a = lay.x[j] - half;
+  const b = lay.x[j] + half;
   if (a < lay.box.x || b > lay.box.x + lay.box.width) return;
   for (let k = 0; k + 1 < TakenN; k += 2) if (!(b + gap <= Taken[k] || a >= Taken[k + 1] + gap)) return;
   Taken[TakenN++] = a;
   Taken[TakenN++] = b;
   lay.shown[j] = 1;
+}
+
+/**
+ * A label of `width` over frame x on a ring: upright, so pushed out from the ticks' ends along its angle by its own box
+ * (its half extent that way), its place kept in `ringX`, `ringY` at `j`. Returns the half of its extent along the ring,
+ * in the frame's px; NaN where the ruler's ring is not deep enough for it (skipped, never over the ring outside).
+ */
+function placeOnRing(lay: RulerLay, j: number, x: number, width: number, warp: PolarWarp): number {
+  const { box } = lay;
+  const w = width / 2;
+  const h = HalfFigure * lay.fontSize;
+  const t = warp.angleAt(x);
+  const sin = Math.sin(t);
+  const cos = Math.cos(t);
+  const out = w * Math.abs(sin) + h * Math.abs(cos);
+  if (!(MajorHeight + LabelClear + 2 * out <= box.height + 0.5)) return Number.NaN;
+  // its middle's radius, then its baseline below its middle, back in the frame
+  const r = warp.r0 - (box.y + box.height - MajorHeight - LabelClear) + out;
+  if (!(r > 0) || !warp.unmap(warp.cx + r * sin, warp.cy - r * cos + h)) return Number.NaN;
+  lay.ringX[j] = warp.px;
+  lay.ringY[j] = warp.py;
+  return ((w * Math.abs(cos) + h * Math.abs(sin)) * warp.r0) / r;
 }
 
 /**
@@ -622,8 +704,8 @@ function drawLabels(lay: RulerLay, out: PassWriter, _emphasis: Emphasis | undefi
   const g = out.args;
   for (let j = 0; j < lay.n; j++) {
     if (!lay.shown[j]) continue;
-    g[0] = lay.x[j];
-    g[1] = rulerBaseline(box.y, box.height);
+    g[0] = lay.ring ? lay.ringX[j] : lay.x[j];
+    g[1] = lay.ring ? lay.ringY[j] : rulerBaseline(box.y, box.height);
     g[2] = lay.widths[j];
     g[3] = Number.POSITIVE_INFINITY;
     g[4] = lay.inkColors[lay.muted[j]];
@@ -632,12 +714,12 @@ function drawLabels(lay: RulerLay, out: PassWriter, _emphasis: Emphasis | undefi
   for (let r = 0; r < lay.nruns; r++) {
     const x = lay.noteX[r];
     if (Number.isNaN(x)) continue;
-    g[0] = x;
-    g[1] = rulerBaseline(box.y, box.height);
+    g[0] = lay.ring ? lay.ringX[lay.n + r] : x;
+    g[1] = lay.ring ? lay.ringY[lay.n + r] : rulerBaseline(box.y, box.height);
     g[2] = lay.noteWidth;
     g[3] = Number.POSITIVE_INFINITY;
     g[4] = lay.inkColors[1];
-    out.textArgs(lay.note, AnchorStart, lay.font);
+    out.textArgs(lay.note, lay.ring ? AnchorMiddle : AnchorStart, lay.font);
   }
 }
 

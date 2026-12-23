@@ -5,6 +5,7 @@
  */
 
 import { requireScope } from './scope.js';
+import { on } from './scoped.js';
 
 // Escape while something is dragged (dom §6): the drag's alone, whatever is open around it.
 
@@ -24,7 +25,8 @@ function attach(doc: Document): Drags {
   const target: EventTarget = doc.defaultView ?? doc;
   const onKey = (event: Event) => {
     const e = event as KeyboardEvent;
-    if (e.key !== 'Escape') return;
+    // (one that ends an IME composition is the composition's: a text's edit is held while it is typed)
+    if (e.key !== 'Escape' || e.isComposing) return;
     if (!e.repeat) drags.held = false;
     const cancel = drags.cancels[drags.cancels.length - 1];
     if (!cancel && !drags.held) return;
@@ -44,10 +46,37 @@ function attach(doc: Document): Drags {
   return drags;
 }
 
+const Began = 'msui-drag-began';
+
+/** The drag that began last in a document: whether it is on still. */
+const last = new WeakMap<Document, () => boolean>();
+
+/**
+ * Says that a pointer's drag began in `doc` (dom §6), to whatever a press under way would else show (a tip). `isOn`:
+ * whether it is on still, asked when it matters, so however it ends it has ended.
+ */
+export function dragBegan(doc: Document, isOn: () => boolean): void {
+  last.set(doc, isOn);
+  doc.dispatchEvent(new Event(Began));
+}
+
+/** Whether a pointer drags something in `doc` now. */
+export function isDragging(doc: Document): boolean {
+  return last.get(doc)?.() ?? false;
+}
+
+/** Hears every drag that begins in `doc`, for the current scope's life; returns its removal. */
+export function onDragBegan(doc: Document, fn: () => void): () => void {
+  return on(doc, Began, fn);
+}
+
 /** What a gesture tells of its drag (`dragEscape`). */
 export interface DragEscape {
-  /** A drag begins: Escape calls `cancel`, until `release`. */
-  hold(cancel: () => void): void;
+  /**
+   * A drag begins: Escape calls `cancel`, until `release`. `pointer` (default true): a pointer's, said to the document
+   * (`dragBegan`); an edit held by a key or by typing is no drag.
+   */
+  hold(cancel: () => void, pointer?: boolean): void;
   /** The drag ended, however. */
   release(): void;
 }
@@ -76,10 +105,12 @@ export function dragEscape(doc: Document): DragEscape {
     byDocument.delete(doc);
   });
   return {
-    hold(cancel) {
+    hold(cancel, pointer = true) {
       release();
-      mine = () => cancel();
-      of.cancels.push(mine);
+      const held = () => cancel();
+      mine = held;
+      of.cancels.push(held);
+      if (pointer) dragBegan(doc, () => mine === held);
     },
     release,
   };

@@ -116,7 +116,7 @@ describe('shell review regressions', () => {
   it('a rail item follows its own visible flag', () => {
     const m = mountShell(views());
     const visible = new State(true);
-    m.shell.registerRailItems([{ id: 'pin', icon: 'pin', title: 'Pin', group: 'app', visible, run: () => {} }]);
+    m.shell.registerRailItems([{ id: 'pin', icon: 'pin', label: 'Pin', group: 'app', visible, run: () => {} }]);
     flush();
     expect(m.q('nav button[aria-label="Pin"]')).not.toBeNull();
     visible.set(false);

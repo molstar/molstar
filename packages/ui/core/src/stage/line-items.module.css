@@ -1,0 +1,37 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The selection on a stage's line (stage §3.2): its full form takes the width its item has, its icon its own. */
+.form {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.summary {
+  flex: 0 1 auto;
+}
+
+.empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  /* its text as far in as a summary's words, or the chip's */
+  padding-inline: var(--msui-space-1);
+}
+
+/* Its icon's toolbar is bare on its block (said three times: over the toolbar's own surface). */
+.form.form.form > [role="toolbar"] > [role="group"] {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}

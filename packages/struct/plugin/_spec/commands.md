@@ -118,24 +118,30 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   (required), `safe`, `cancellable`, `reshapesScene`, `view`, `dryRun`, `coalesce`, `needs`, `record`.
   `run(args, ctx, signal, options)` returns ui's `CommandResult` with typed `data` and fails by throwing a coded error.
   No views in a definition. `plugin.commands` is ui's `CommandManager` itself.
+- **Params are core's `ParamDefinition`**: the manager's reader is ui's `paramField` (`readParam`, ui's commands §2.7),
+  and what checks values against params outside a run (settings, behaviors, a node's params) reads them the same way
+  (`paramFields`). Why: the engine's params are these, and a form draws all they say. A command may give plain fields
+  too.
 - **The adapter** (`toDefinition`) makes each one ui's definition: `needs` folded into `when` (a need not composed:
   `blocked`, `struct.command.needs-missing`, `data.needs`; `page` is never composed headless), `run` through the runner;
-  `definitionOf` finds the Struct\* definition again.
+  `definitionOf` finds the Struct\* definition again. A `when` that reads what no scene event tells of names it
+  (`whenChanged`, ui commands §7: the camera's the views, Undo's and Redo's the history), so a button follows it.
 - **A `target` param that is a free value** (a `TargetInput`) reads as the `target` format in the menu's sentence
   (`fields.target`, read when first wanted), unless the command declares its own `target` field. Why in the adapter:
   every area's target commands get the sentence at once, from the one convention they already follow.
 - **A `structure` param that is text** (a structure's ref) reads as the `structure` format likewise: a loaded structure
   by its name as the scene's rows show it ("1CBS", "1CBS (2)") or its ref, its value the ref, its choices the loaded
   ones, its value read as the name in the sentence (ui's format `label`); empty is the command's own default; a name not
-  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). The menu
-  starts it at the one loaded structure when one is (the adapter's `defaults`); a host's or an agent's run gets the name
-  resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a ref
-  is never what a person types.
+  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). A command
+  that needs one starts at the one loaded, when one is, in the menu and in a host's run alike (the adapter's `defaults`,
+  ui's commands §2.5); where it may be left out, the command's own rule says which. A host's or an agent's run gets the
+  name resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a
+  ref is never what a person types.
 - **A command that acts on a loaded structure says so**: `needs: ['loaded-structure']` (`LoadedStructure`), a need read
   at run time, never a composition one: while no structure is loaded it is `blocked`, "Nothing is loaded." (or "No
   structure is loaded." beside a volume; `struct.command.nothing-loaded`, EC-6), before its own `when`; the menu greys
   it, a key is refused, a host is told. Declared by the representation, component, contents, measurement, superposition,
-  structure, trajectory and clipping commands that change a structure, `camera.frame`/`orient`, `selection.all`, `set`,
+  structure, trajectory and clipping commands that change a structure, `camera.orient`, `selection.all`, `set`,
   `around`, `expand`, `invert`, the named selections, `focus.set`/`keep`, `preset.save-current`; not by reads, the
   view's own (`camera.reset`), hover or highlight. Why declared, not inferred from a param's name: a command's need is
   its definition's, and a reviewer reads it there.
@@ -144,18 +150,28 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   structure, Open files, Download file, Download density, in that order; then 0. Their aliases: "fetch", "load", "open",
   "download" (Download structure; Export no longer takes "download"), "upload" (Open files), "url" (Download file),
   "map", "emdb" (Download density). An extension's stub declares them as its loaded commands do (the listing's fields).
-  Why declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again
-  as the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
+  Show as has a way in per representation type, registered or loaded on first use ("Show as Spacefill", its `presets`),
+  found by the type's name and what else it is called ("cpk"): it opens the sentence with the type set; with no
+  structure loaded it is greyed with the reason. Why: a person types what they want to see, not the command's name. Why
+  declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again as
+  the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
+
+### Toggles
+
+- **A command that turns something says its state** (`on`, ui's commands §2.6): Expand, Fullscreen, Show or hide the
+  views, XR, Show or hide legends, Spin, Play or pause the story and the audio; each the state it lives in, made once,
+  so an open menu's check follows it. A command that sets a node's visibility has none: which node is its argument. Why:
+  the menu's row and a program read what the button shows.
 
 ### Icons
 
 - **Struct\*'s glyphs are its own** (`commands/icons.ts`, `StructIcons`): the molecular concepts no generic set covers
-  (the representation types, the scene's kinds, the measurements, the picking levels), drawn to ui's rule for an app's
-  glyphs (styles §4.1) and registered for ui's `Icon` (`@molstar/ui/icons`' `registerIcons`, headless) by
-  `registerStructIcons()`: `createStructPlugin` before its commands are made (a command's `icon` names them), the viewer
-  at its start, the Struct* stories' preview (a mock draws without a plugin; a test's plugin registers them itself).
-  Again is a no-op. Their names type-check by augmenting ui's `AppIconNames`. Why: `@molstar/ui` names no app's concept;
-  commands, menus and toolbars carry icon names as data.
+  (the representation types, the scene's kinds, the measurements, the picking levels) and Mol\*'s mark (`molstar`,
+  Home's), drawn to ui's rule for an app's glyphs (styles §4.1) and registered for ui's `Icon` (`@molstar/ui/icons`'
+  `registerIcons`, headless) by `registerStructIcons()`: `createStructPlugin` before its commands are made (a command's
+  `icon` names them), the viewer at its start, the Struct* stories' preview (a mock draws without a plugin; a test's
+  plugin registers them itself). Again is a no-op. Their names type-check by augmenting ui's `AppIconNames`. Why:
+  `@molstar/ui` names no app's concept; commands, menus and toolbars carry icon names as data.
 
 ### Label words
 
@@ -225,9 +241,11 @@ its probes.
 `StructCommand` with the plugin's codes. One definition, the stub, in the feature (id, title, effect, params, `when`,
 `check`, `needs`); the chunk gives only the runs by id (`make`), made once at the first run (runs at once share one
 load; a failed load is `struct.data.chunk-failed`, tried again next run). An id the chunk lacks is
-`struct.data.chunk-failed`; a plugin disposed during the load makes nothing (`alive`: `struct.plugin.disposed`).
-`representation.hide`/`show`, `scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal
-bundle carries their definitions only, and a stub never disagrees with its code.
+`struct.data.chunk-failed`; a run cancelled, or its plugin disposed, during the load ends then and changes nothing (the
+run's signal; `alive` for an owner that goes without it: `struct.plugin.disposed`). `representation.hide`/`show`,
+`scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal bundle carries their
+definitions only, and a stub never disagrees with its code. An extension not loaded stubs its commands by the same rule
+(Extensions › Lazy); a test over the app's composition finds each before anything loads.
 
 ### Conformance
 
@@ -352,7 +370,10 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 - **Gestures coalesce** (EC-134): runs with the same `gesture` and the definition's `coalesce` key are one step, its
   checkpoint taken at the first (an open history group keyed by both); ui's `endGesture` closes it (the runner's
   `endGesture`, a transaction's commit), told `committed` once then; another run closes it too. A discarded gesture (a
-  cancelled drag, its runs put back) is no step and tells nothing. A command a transaction sends coalesces.
+  cancelled drag, its runs put back) is no step and tells nothing; what of the view its runs took by making a structure
+  again (the selection, the focus: view state, in no checkpoint) is held by reference before the first run of a
+  `reshapesScene` command and given back (`CheckpointLevel.hold`), unless somebody changed it meanwhile. A command a
+  transaction sends coalesces.
 - **Undo is a command**: `history.undo`, `history.redo`, `history.go { step }` (the position after `step`; `0`, before
   every step: History's Start), effect `history`. Refusals are `blocked` from `when` with their code:
   `struct.history.nothing-to-undo`, `…nothing-to-redo`, `…too-old` (past the kept checkpoints, EC-131), `…unsafe` (a
@@ -362,8 +383,8 @@ Commands made from what is loaded (F-CMD-11; `src/commands/menu-generated.ts`), 
 - **Bounds**: `config.history.limit` steps keep their checkpoint (the history's `checkpoints`); past
   `config.history.maxCheckpointBytes` over every kept checkpoint (each estimated as the latest's size), the window
   shrinks, the oldest "Too old to undo", said once (`struct.history.checkpoints-dropped`, EC-132), and grows back when
-  it fits; no per-step budget turns undo off. An undo slower than `config.history.applyBudgetMs` is said
-  (`struct.history.slow-step`).
+  it fits; no per-step budget turns undo off. A restore slower than `config.history.applyBudgetMs` is said
+  (`struct.history.slow-step`) by the label of the step undone or redone, a failed run's by its title.
 
 ### Step labels
 
@@ -393,9 +414,10 @@ Joined groups (a lane command composing others) are part of their run's step.
 The engine's data tree, held as its immutable value (persistent: it shares structure with the later trees, so holding it
 costs only what changed since; restoring it is one engine update that rebuilds only the cells that differ, as the
 engine's transaction does), and each checkpoint level's saved state (`CheckpointLevel`: `id`, `revision`, `checkpoint`,
-`restore`; a feature adds one through `ctx.checkpoint.add`). Its size estimate is the tree's cells × 90 bytes (the
-engine's snapshot of 10,000 cells retained 0.86 MB). Why not the engine's JSON snapshot: it costs time and heap per step
-for what the persistent tree already holds.
+`restore`, and `hold` for the view state a cancelled gesture gives back; a feature adds one through
+`ctx.checkpoint.add`). Its size estimate is the tree's cells × 90 bytes (the engine's snapshot of 10,000 cells retained
+0.86 MB). Why not the engine's JSON snapshot: it costs time and heap per step for what the persistent tree already
+holds.
 
 ## Keys
 
@@ -407,10 +429,10 @@ viewer reacts (EC-240).
 - **One keymap, the plugin's**: `@molstar/ui`'s keymap gets it as its app layer (a default's or the table's keys, every
   one: several keys per command; `null` where the table took them away), so `manager.shortcut(id)`, Help and the menu's
   caps show it; the manager's `handleKey(event)` reads a keydown as the plugin's key input (ui's rules: repeats, IME and
-  handled events ignored, a text field keeps all but ⌘/Ctrl chords, an arrow-stepping control its plain keys, a control
-  a press activates (a button, a link, a check) its Space and Enter, the scope the nearest `data-msui-scope`), so a
-  viewer calling it runs a key once, through the behavior. Why the plugin's: keys are a behavior with layers, kept
-  preferences and EC-390, the same headless.
+  handled events ignored, a text field keeps all but ⌘/Ctrl chords, a part that steps its arrows, Home, End, Page, Space
+  and Enter, an open menu every plain key, a control a press activates (a button, a link, a check) its Space and Enter,
+  the scope the nearest `data-msui-scope`), so a viewer calling it runs a key once, through the behavior. Why the
+  plugin's: keys are a behavior with layers, kept preferences and EC-390, the same headless.
 - **Without the feature** (the minimal spec: no canvas, no Help) the commands' own keys, undo's mod+Z and redo's
   shift+mod+Z, run through ui's `handleKey` as they are; `input.keyInput` takes none.
 - **Three layers, last wins**: the defaults (a command's own `shortcut`, else `DefaultKeys` for a command that carries
@@ -431,7 +453,8 @@ viewer reacts (EC-240).
 - **Scopes**: a command's `scope` (else its default's, else `global`); a key in a scope goes to that scope's commands,
   then the global ones; the first that can run (`describe`) takes it, so a scoped one that cannot run never swallows the
   global one (EC-20). None can: a key that never types (⌘/Ctrl without Alt) runs the nearest, refused with its reason
-  (the behavior's `last`); a plain key goes on as a `key` event.
+  (the behavior's `last`); a plain key goes on as a `key` event, its refusal said when the focus is in the viewer (ui's
+  commands §6.1, `tell`; `models.keys.refusedFor`).
 - **Shadows** (`keymap.shadows`): a key a scoped command has and a global one too; inside the scope the scoped one runs
   first, the global one elsewhere: not a conflict, but Help says it.
 - **Conflicts** (`keymap.conflicts`): commands on one key in one scope; the one that runs is the table's over a

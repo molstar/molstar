@@ -16,12 +16,12 @@ place in a document). Code comments cite its sections (`breadcrumb §1`).
   it). Why the app's `go`: where a step leads (a pick at that depth, a place) is the app's; the breadcrumb only says
   which was pressed.
 - **One line that cuts**: it never wraps (`overflow: clip`). A step keeps its width (`flex: none`), so the line
-  overflows and the overflow is what cuts it; only the last step shrinks, its label cut with an ellipsis; every label is
+  overflows and the overflow is what cuts it; only the last step shrinks, its label cut (styles §10); every label is
   whole on hover (`data-tip`). Why: steps that shrank on their own read "…" each before any was hidden. When the line
   does not fit, steps are hidden from the middle behind an ellipsis button (`…`, named `labels.more(n)`, the hidden
-  labels on hover) whose menu (`openContextMenu`) lists them; a pick there calls `go`. The first and the last steps
-  always show. Why the middle: the root says where the path starts and the last where it is; the steps between are what
-  a person needs least at a glance.
+  labels on hover) whose menu (`openMenu`) lists them; a pick there calls `go`. The first and the last steps always
+  show. Why the middle: the root says where the path starts and the last where it is; the steps between are what a
+  person needs least at a glance.
 - **The focus stays on the line**: a step's button, its chevron and the ellipsis are kept by the step's id, made once
   and never moved while they stay (a fit or a new path adds and removes around them), so a pressed step that stays (it
   becomes the last) keeps its element and the focus. A focused step that moves (the steps reordered) gets the focus

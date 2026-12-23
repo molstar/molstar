@@ -121,6 +121,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Set assembly',
     category: 'Structure',
     effect: 'commit',
+    coalesce: 'structure.set-assembly',
     reshapesScene: true,
     params: () => ({ structure: PD.Text(''), assembly: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
@@ -161,6 +162,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Structure',
     effect: 'commit',
     reshapesScene: true,
+    // a slider's drag with a `gesture` is one step
+    coalesce: 'structure.set-model',
     params: () => ({ structure: PD.Text(''), model: PD.Numeric(0, { min: 0, step: 1 }) }),
     async run(args) {
       const node = structure(args.structure);
@@ -189,6 +192,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Set symmetry',
     category: 'Structure',
     effect: 'commit',
+    coalesce: 'structure.set-symmetry',
     reshapesScene: true,
     params: () => ({
       structure: PD.Text(''),

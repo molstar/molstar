@@ -17,6 +17,7 @@ import { findView } from '../layout.js';
 import { ShellModel } from '../shell-model.js';
 import { ViewBodies } from '../view-bodies.js';
 import { key, type Mounted, mountShell, probeView } from './fixture.js';
+import { standardParts } from '../standard-parts.js';
 
 beforeAll(() => stubPointerCapture());
 
@@ -109,7 +110,7 @@ describe('a changed view’s mark (shell §3.2)', () => {
   });
 
   it('a body taken by a paused frame never clears a mark, even for a moment', () => {
-    const shell = new ShellModel();
+    const shell = new ShellModel({ parts: standardParts() });
     shell.registerViews([probeView('layers').def]);
     shell.show('layers');
     const owner = new ViewScope();
@@ -127,7 +128,7 @@ describe('a changed view’s mark (shell §3.2)', () => {
   });
 
   it('headless (no views drawn): marked, and kept until the app’s views show it', () => {
-    const shell = new ShellModel();
+    const shell = new ShellModel({ parts: standardParts() });
     shell.registerViews([probeView('layers').def]);
     shell.markChanged('layers');
     shell.markChanged('layers');

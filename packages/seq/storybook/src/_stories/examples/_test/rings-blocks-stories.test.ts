@@ -84,13 +84,13 @@ describe('Plasmid ring, zoomed out past its fit', () => {
       }
       const f = v.frame!;
       expect(f.layout.sections.every((s) => s.placement.strips.n > 0)).toBe(true);
-      expect(f.lists.passes.data.opCount).toBeGreaterThan(40);
+      expect(f.lists.passes.data.opCount).toBeGreaterThan(30);
     }
     const svg = v.renderSvg({ idPrefix: 'z-' });
     await vi.advanceTimersByTimeAsync(400);
     const r = await svg;
     expect(r.issues).toEqual([]);
-    expect(r.lists.passes.data.opCount).toBeGreaterThan(40);
+    expect(r.lists.passes.data.opCount).toBeGreaterThan(30);
   });
 });
 

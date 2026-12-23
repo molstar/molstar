@@ -18,10 +18,13 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ActionToolbar, Button } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { type Child, For, onActive, onCleanup, Show, uniqueId } from '@molstar/ui/dom';
-import { RowOptions, SwitchRow, ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { RowOptions, ViewRow } from '@molstar/ui/components/view/row';
+import { SwitchRow } from '@molstar/ui/components/view/switch-row';
+import { ViewHeading, ViewStack } from '@molstar/ui/components/view/blocks';
 import type { CutInfo } from '@molstar/struct-plugin/default';
 import {
   type ClippingSectionModel,
@@ -37,11 +40,7 @@ import {
 /** A fold closed at first, its meta after the title. */
 function Fold(props: { title: string; meta?: ReadonlyState<string>; children: () => Child }) {
   return (
-    <Expandable
-      title={props.title}
-      variant="concise"
-      trailing={props.meta ? <span class="msui-muted">{props.meta}</span> : undefined}
-    >
+    <Expandable title={props.title} variant="concise" trailing={props.meta}>
       {props.children}
     </Expandable>
   );
@@ -75,7 +74,7 @@ function CutActions(props: { model: ClippingSectionModel }) {
             labelled: true,
             tip: derive(r, (x) => x.hint),
             reason: derive(r, (x) => (x.disabled ? `${x.label} ${x.disabled}` : undefined)),
-            ...(k.kind === 'draw' ? { pressed: model.drawing } : {}),
+            ...(k.kind === 'draw' ? { on: model.drawing } : {}),
             run: () => void model.add(k.kind),
           };
         })}
@@ -125,7 +124,7 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
             label: derive(plane, (p) => (p ? 'Cut away the other side' : 'Cut away the outside instead')),
             icon: 'flip-vertical-2',
             labelled: true,
-            pressed: derive(cut, (c) => c.invert),
+            on: derive(cut, (c) => c.invert),
             tip: derive(plane, (p) => (p ? 'Which side it cuts away' : 'Its inside cut away, or its outside')),
             run: () => void model.flip(cut.value),
           },

@@ -7,10 +7,11 @@
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import { chordFromEvent, chordId } from '../keys.js';
+import { chordFromEvent, chordId } from '../../keys/keys.js';
 import { Keymap } from '../keymap.js';
 import { CommandManager } from '../manager.js';
 import type { CommandArgs, CommandDefinition, KeyBindings, KeymapStore } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // The keymap's layers, keybinding scopes, groups' shared arguments and the menu's browsing (commands §2.3, §4.5, §6).
 
@@ -20,6 +21,7 @@ function manager(defs: CommandDefinition<Ctx>[], options: { app?: KeyBindings; s
   const context = new State<Ctx>({ log: [] });
   const preview = { set: vi.fn(), clear: vi.fn() };
   const m = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: { get: () => undefined },
     preview,
@@ -62,7 +64,7 @@ describe('keymap layers', () => {
     keymap.remap('a', { key: 'q', mod: true });
     expect(keymap.shortcut(a)).toEqual({ key: 'q', mod: true });
     expect(keymap.isRemapped('a')).toBe(true);
-    expect(keymap.defaultShortcut(a)).toEqual({ key: 'x' });
+    expect(keymap.defaultShortcuts(a)).toEqual([{ key: 'x' }]);
     keymap.remap('c', { key: 'z' });
     keymap.reset('a');
     expect(keymap.shortcut(a)).toEqual({ key: 'x' });

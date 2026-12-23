@@ -78,8 +78,7 @@
 
   & pre {
     margin: 0;
-    overflow-x: auto;
-    padding: var(--msui-space-2);
+    overflow: hidden;
     border-radius: var(--msui-radius-md);
     background: var(--msui-control);
     font-family: var(--msui-font-mono);
@@ -166,6 +165,11 @@
   }
 }
 
+/* A block of code's own room, scrolled with it. */
+.code {
+  padding: var(--msui-space-2);
+}
+
 /* The media a host shows above the text (an audio player). */
 .media {
   display: grid;
@@ -179,8 +183,8 @@
 /* A table scrolls sideways by itself when it is wider than the text. Cells are a row tall (styles §4: a unit above and
    below a line of 16), the hairline drawn inside them so it adds nothing. */
 .table {
-  overflow-x: auto;
-
+  /* never as wide as its table: that scrolls inside */
+  min-width: 0;
   & table {
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;

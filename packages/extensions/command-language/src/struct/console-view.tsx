@@ -9,11 +9,13 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { Button } from '@molstar/ui/components/button/button';
+import { CutLine, CutText } from '@molstar/ui/components/cut-text/cut-text';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { chordFromEvent, chordId, formatChord } from '@molstar/ui/commands/keys';
+import { chordFromEvent, chordId, formatChord } from '@molstar/ui/keys/keys';
 import { type Child, domView, effect, For, frames, observeResize, Show, watch } from '@molstar/ui/dom';
-import { ViewEmpty, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { Signature } from '../language/completion.js';
 import { type Dialect, DialectNames, Dialects } from '../language/ir.js';
 import { dialectPrefix } from '../language/script.js';
@@ -167,28 +169,28 @@ function LiveLine(props: { inspection: ConsoleInspection; usageShown: boolean })
   const i = props.inspection;
   if (i.kind === 'empty') {
     const keys = `Enter runs · Shift+Enter a new line · Tab completes · ${formatChord(ListChord)} lists · ↑ ↓ history`;
-    return (
-      <span class={classes.live} data-tip={keys} data-console-live="">
-        {keys}
-      </span>
-    );
+    return <CutText text={keys} part="none" class={classes.live} data-tip={keys} data-console-live="" />;
   }
   if (i.kind === 'error') {
     const full = i.hint ? `${i.message} ${i.hint}` : i.message;
     return (
-      <span class={classes.live} data-kind="error" data-tip={full} data-console-live="">
-        {i.message}
+      <CutLine tip={false} class={classes.live} data-kind="error" data-tip={full} data-console-live="">
+        <CutText text={i.message} part="none" />
         {/* the hint is mostly the usage: left to the card while it shows it (still in the tip) */}
-        {i.hint && !props.usageShown ? <span class={classes.hint}> {i.hint}</span> : null}
-      </span>
+        {i.hint && !props.usageShown ? <CutText text={i.hint} trails part="none" class={classes.hint} /> : null}
+      </CutLine>
     );
   }
   const does = i.does ? `${i.does.charAt(0).toLowerCase()}${i.does.slice(1)}` : 'run nothing';
   const said = [does, ...i.warnings].join(' · ');
   return (
-    <span class={classes.live} data-tip={`Enter will ${said}`} data-console-live="">
-      Enter will {said}
-    </span>
+    <CutText
+      text={`Enter will ${said}`}
+      part="none"
+      class={classes.live}
+      data-tip={`Enter will ${said}`}
+      data-console-live=""
+    />
   );
 }
 
@@ -232,8 +234,18 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
   const dropping = new State(false);
 
   const shownEntries = derive([model.entries, compact], (entries, c) => (c ? entries.slice(-1) : entries));
-  const list = (
-    <div class={classes.output} role="log" aria-live="off" aria-label="Console output" data-console-output="">
+  let output!: HTMLElement;
+  const transcript = (
+    <ScrollArea
+      class={classes.output}
+      contentClass={classes.entries}
+      gutter
+      viewportRef={(el) => (output = el)}
+      role="log"
+      aria-live="off"
+      aria-label="Console output"
+      data-console-output=""
+    >
       <Show when={derive([model.dropped, compact], (n, c) => (n && !c ? n : undefined))}>
         {(n) => (
           <div class={classes.dropped} data-console-dropped="">
@@ -244,13 +256,13 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
       <For each={shownEntries} fallback={() => <EmptyView model={model} onPick={(t) => fill(t)} />}>
         {(e) => <EntryView entry={e} model={model} onSize={() => stick()} />}
       </For>
-    </div>
-  ) as HTMLElement;
+    </ScrollArea>
+  );
   // The newest at the bottom, always in view: one scroll a frame, however many entries say they changed size.
   const stick = frames(() => {
-    list.scrollTop = list.scrollHeight;
+    output.scrollTop = output.scrollHeight;
   }).request;
-  observeResize(list, stick);
+  observeResize(output, stick);
 
   // Esc closes the card until the next keystroke; ⌘I asks for the list (every command on the empty field).
   const dismissed = new State(false);
@@ -457,14 +469,14 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
         />
         {picker}
       </ViewToolbar>
-      {list}
+      {transcript}
       <div class={classes.composer}>
         <Show when={card}>
           {(c) => {
             // A detail every row shares says nothing the usage does not: left out.
             const details = c.items.some((i) => i.detail !== c.items[0].detail);
             return (
-              <div class={classes.card} data-console-card="">
+              <ScrollArea class={classes.card} contentClass={classes.cardContent} gutter data-console-card="">
                 {c.signature ? <SignatureView signature={c.signature} dialect={c.dialect} /> : null}
                 {c.items.length ? (
                   <div class={classes.completions} id={listId} role="listbox" aria-label="Completions">
@@ -492,13 +504,15 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
                             (KindTags[item.kind] ?? '')
                           )}
                         </span>
-                        <span class={classes.label}>{labelWithTyped(item.label, c.typed)}</span>
+                        <span class={classes.label} data-tip-overflow="">
+                          {labelWithTyped(item.label, c.typed)}
+                        </span>
                         <span class={classes.detail}>{details ? (item.detail ?? '') : ''}</span>
                       </div>
                     ))}
                   </div>
                 ) : null}
-              </div>
+              </ScrollArea>
             );
           }}
         </Show>
@@ -508,7 +522,7 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
               {files.map((f) => (
                 <span class={classes.fileChip} role="listitem" data-console-chip="">
                   <Icon name="file-code" />
-                  <span class={classes.chipName}>{f.name}</span>
+                  <CutText text={f.name} />
                   <Button
                     variant="ghost"
                     size="xs"

@@ -14,7 +14,8 @@ import { Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
 import type { IconName } from '../../icon/icon.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
-import { Toolbar, type ToolbarFace, type ToolbarGroup, type ToolbarMenuRow } from '../toolbar.js';
+import type { MenuItem } from '../../context-menu/context-menu.js';
+import { Toolbar, type ToolbarGroup } from '../toolbar.js';
 
 const meta: Meta = { title: 'Components/Toolbar' };
 export default meta;
@@ -42,7 +43,7 @@ function choice(
   group: string,
   options: readonly (readonly [id: string, label: string, icon?: IconName])[],
   heading?: string,
-): ToolbarMenuRow[] {
+): MenuItem[] {
   return options.map(([id, label, icon], i) => ({
     id,
     label,
@@ -50,7 +51,7 @@ function choice(
     group,
     ...(heading && i === 0 ? { heading } : {}),
     choice: true,
-    pressed: derive(value, (v) => v === id),
+    on: derive(value, (v) => v === id),
     run: () => value.set(id),
   }));
 }
@@ -71,10 +72,7 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
   const instances = state('off');
   const lighting = state('studio');
   const ghost = state(false);
-  const levelIcon = derive(level, (l): ToolbarFace => {
-    const icon = pickLevels.find((p) => p[0] === l)?.[2] ?? 'circle';
-    return { icon, title: `Pick: ${l}` };
-  });
+  const levelIcon = derive(level, (l) => pickLevels.find((p) => p[0] === l)?.[2] ?? 'circle');
   return [
     {
       id: 'interact',
@@ -83,8 +81,8 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
         {
           id: 'rotate',
           icon: 'rotate-3d',
-          title: 'Spin',
-          pressed: spin,
+          label: 'Spin',
+          on: spin,
           run: () => {
             spin.set(!spin.value);
             ran(`spin ${spin.value ? 'on' : 'off'}`);
@@ -98,9 +96,8 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
         },
         {
           id: 'select',
-          icon: 'mouse-pointer-2',
-          title: 'Picking level',
-          face: levelIcon,
+          icon: levelIcon,
+          label: derive(level, (l) => `Pick: ${l}`),
           menu: [
             ...choice(level, 'level', pickLevels),
             ...choice(
@@ -121,8 +118,8 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
       id: 'camera',
       label: 'Camera',
       items: [
-        { id: 'focus', icon: 'focus', title: 'Focus on the selection', run: () => ran('focus') },
-        { id: 'expand', icon: 'maximize-2', title: 'Expand', run: () => ran('expand') },
+        { id: 'focus', icon: 'focus', label: 'Focus on the selection', run: () => ran('focus') },
+        { id: 'expand', icon: 'maximize-2', label: 'Expand', run: () => ran('expand') },
       ],
     },
     {
@@ -132,7 +129,7 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
         {
           id: 'lighting',
           icon: 'lightbulb',
-          title: 'Lighting',
+          label: 'Lighting',
           menu: choice(lighting, 'preset', [
             ['flat', 'Flat'],
             ['studio', 'Studio'],
@@ -143,14 +140,14 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
         {
           id: 'style',
           icon: 'sparkles',
-          title: 'More style',
+          label: 'More style',
           menu: [
             {
               id: 'ghost',
               label: 'Ghost the rest',
               icon: 'eye-off',
               group: 'view',
-              pressed: ghost,
+              on: ghost,
               run: () => ghost.set(!ghost.value),
             },
             {
@@ -165,7 +162,7 @@ function viewerGroups(ran: (what: string) => void): ToolbarGroup[] {
               ],
             },
             { id: 'export', label: 'Export image', icon: 'image', hint: '⌘E', group: 'out', run: () => ran('export') },
-            { id: 'xr', label: 'Enter XR', icon: 'glasses', group: 'out', disabled: 'No XR device', run: () => {} },
+            { id: 'xr', label: 'Enter XR', icon: 'glasses', group: 'out', reason: 'No XR device', run: () => {} },
           ],
         },
       ],
@@ -228,7 +225,7 @@ export const MenuAim: StoryObj = {
                 {
                   id: 'camera',
                   icon: 'camera',
-                  title: 'Camera',
+                  label: 'Camera',
                   menu: [
                     { id: 'reset', label: 'Reset', icon: 'rotate-ccw', items: sub('reset') },
                     { id: 'fit', label: 'Fit', icon: 'maximize-2', run: () => ran('fit') },
@@ -286,19 +283,14 @@ export const Vertical: StoryObj = {
 export const States: StoryObj = {
   render: () =>
     story(() => (
-      <Frame note="Toggle the axes and the grid; the theme button changes its face; Measure is disabled until Select is on.">
+      <Frame note="Toggle the axes and the grid; the theme button changes its icon and its name; Measure is disabled until Select is on.">
         {(ran) => {
           const axes = state(true);
           const grid = state(false);
           const select = state(false);
           const extra = state(true);
           const theme = state<'light' | 'dark'>('light');
-          const face = derive(
-            theme,
-            (t): ToolbarFace =>
-              t === 'light' ? { icon: 'sun', title: 'Theme: light' } : { icon: 'moon', title: 'Theme: dark' },
-          );
-          const measureOff = derive(select, (s) => (s ? false : 'Turn on Select first'));
+          const measureOff = derive(select, (s) => (s ? undefined : 'Turn on Select first'));
           const groups = (captioned: boolean): ToolbarGroup[] => [
             {
               id: 'toggles',
@@ -306,16 +298,16 @@ export const States: StoryObj = {
                 {
                   id: 'axes',
                   icon: 'axis-3d',
-                  title: 'Axes',
-                  pressed: axes,
+                  label: 'Axes',
+                  on: axes,
                   ...(captioned ? { caption: 'Axes' } : {}),
                   run: () => axes.set(!axes.value),
                 },
                 {
                   id: 'grid',
                   icon: 'box',
-                  title: 'Box',
-                  pressed: grid,
+                  label: 'Box',
+                  on: grid,
                   ...(captioned ? { caption: 'Box' } : {}),
                   run: () => grid.set(!grid.value),
                 },
@@ -327,23 +319,23 @@ export const States: StoryObj = {
                 {
                   id: 'select',
                   icon: 'mouse-pointer-click',
-                  title: 'Select',
-                  pressed: select,
+                  label: 'Select',
+                  on: select,
                   ...(captioned ? { caption: 'Select' } : {}),
                   run: () => select.set(!select.value),
                 },
                 {
                   id: 'measure',
                   icon: 'ruler',
-                  title: 'Measure',
-                  disabled: measureOff,
+                  label: 'Measure',
+                  reason: measureOff,
                   ...(captioned ? { caption: 'Measure' } : {}),
                   run: () => ran('measure'),
                 },
                 {
                   id: 'extra',
                   icon: 'scissors',
-                  title: 'Clip (hides with the theme dark)',
+                  label: 'Clip (hides with the theme dark)',
                   visible: extra,
                   run: () => ran('clip'),
                 },
@@ -354,9 +346,9 @@ export const States: StoryObj = {
               items: [
                 {
                   id: 'theme',
-                  icon: 'sun',
-                  title: 'Theme',
-                  face,
+                  icon: derive(theme, (t) => (t === 'light' ? 'sun' : 'moon')),
+                  label: derive(theme, (t) => `Theme: ${t}`),
+                  keys: 'mod+T',
                   ...(captioned ? { caption: '⌘T' } : {}),
                   run: () => {
                     theme.set(theme.value === 'light' ? 'dark' : 'light');
@@ -398,12 +390,12 @@ export const Pill: StoryObj = {
               id: 'interact',
               label: 'Interaction',
               items: [
-                { id: 'spin', icon: 'rotate-3d', title: 'Spin', run: () => ran.set('spin') },
+                { id: 'spin', icon: 'rotate-3d', label: 'Spin', run: () => ran.set('spin') },
                 {
                   id: 'select',
                   icon: 'mouse-pointer-click',
-                  title: 'Select',
-                  pressed: select,
+                  label: 'Select',
+                  on: select,
                   badge: derive(level, (l) => pickLevels.find((p) => p[0] === l)?.[2]),
                   run: () => select.set(!select.value),
                   menu: choice(level, 'level', pickLevels),
@@ -417,20 +409,20 @@ export const Pill: StoryObj = {
                 {
                   id: 'focus',
                   icon: 'focus',
-                  title: 'Reset the camera',
+                  label: 'Reset the camera',
                   run: () => ran.set('reset'),
                   menu: [
                     { id: 'reset', label: 'Reset', run: () => ran.set('reset') },
                     { id: 'orient', label: 'Orient', run: () => ran.set('orient') },
                   ],
                 },
-                { id: 'expand', icon: 'maximize-2', title: 'Expand', run: () => ran.set('expand') },
+                { id: 'expand', icon: 'maximize-2', label: 'Expand', run: () => ran.set('expand') },
               ],
             },
             {
               id: 'look',
               label: 'Look',
-              items: [{ id: 'light', icon: 'lightbulb', title: 'Look', run: () => ran.set('look') }],
+              items: [{ id: 'light', icon: 'lightbulb', label: 'Look', run: () => ran.set('look') }],
             },
           ];
           return (
@@ -466,12 +458,12 @@ export const CaptionAndBadge: StoryObj = {
                 {
                   id: 'pick',
                   icon: 'mouse-pointer-click',
-                  title: 'Pick',
+                  label: 'Pick',
                   caption: long ? '12 picked across three long-named groups of items' : '12 picked',
                   badge: 'box',
                   run() {},
                 },
-                { id: 'spin', icon: 'rotate-3d', title: 'Spin', run() {} },
+                { id: 'spin', icon: 'rotate-3d', label: 'Spin', run() {} },
               ],
             },
           ];
@@ -483,7 +475,7 @@ export const CaptionAndBadge: StoryObj = {
               <Toolbar groups={groups(false)} aria-label="Beside" />
               <Toolbar groups={groups(true)} aria-label="Beside, long" />
               <Toolbar groups={groups(false)} orientation="vertical" aria-label="Below" />
-              <div style="width: 220px; display: flex; justify-content: flex-end; outline: 1px dashed var(--msui-border);">
+              <div style="width: 220px; display: flex; justify-content: flex-end;">
                 <Toolbar
                   groups={[
                     {
@@ -492,12 +484,12 @@ export const CaptionAndBadge: StoryObj = {
                         {
                           id: 'agree',
                           icon: 'shield',
-                          title: 'Agree to these, once',
+                          label: 'Agree to these, once',
                           caption: 'Agree once: north.example, south.example, east.example, west.example',
                           captionWhole: true,
                           run() {},
                         },
-                        { id: 'cancel', icon: 'x', title: 'Cancel', caption: 'Cancel', run() {} },
+                        { id: 'cancel', icon: 'x', label: 'Cancel', caption: 'Cancel', run() {} },
                       ],
                     },
                   ]}

@@ -10,31 +10,6 @@
  */
 
 /*
- * Cut-off text fades out at its end (no ellipsis), only when it is cut off: a scroll-driven animation on the element's
- * own inline scroll timeline sets the fade's width, active only when there is overflow. An element opts in with
- * `overflow: hidden`, `white-space: nowrap` and:
- *   mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
- *   animation-name: msui-fade-overflow;
- *   animation-fill-mode: both;
- *   animation-timeline: scroll(self inline);
- */
-@property --msui-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0px;
-}
-
-/* Only where scroll timelines exist: elsewhere the animation would hold its keyframe on the document timeline. */
-@supports (animation-timeline: scroll()) {
-  @keyframes msui-fade-overflow {
-    from,
-    to {
-      --msui-fade: 20px;
-    }
-  }
-}
-
-/*
  * A scrolling area's edges fade where there is more to scroll that way: two scroll-driven animations on the area's own
  * block timeline set the fades' heights. An area opts in with:
  *   mask-image: linear-gradient(to bottom, transparent, #000 var(--msui-fade-top), #000 calc(100% - var(--msui-fade-bottom)), transparent);
@@ -56,6 +31,7 @@
   initial-value: 0px;
 }
 
+/* Only where scroll timelines exist: elsewhere the animation would hold its keyframe on the document timeline. */
 @supports (animation-timeline: scroll()) {
   @keyframes msui-fade-scroll-top {
     from {
@@ -172,6 +148,13 @@
 
   :where(.msui-root) :where(button:disabled) {
     cursor: default;
+  }
+
+  /* A key or a combination reads left to right in every page (keys §1): `⌘K` is no word to mirror. */
+  :where(.msui-root) :where(kbd),
+  :where(.msui-root) :where([data-key-hint])::before {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   :where(.msui-root) :where(svg) {

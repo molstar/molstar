@@ -219,10 +219,10 @@ factory given the participant, called once per viewer; none: the page's frames.
 
 ### Hover card
 
-`hover-card.ts` (the data and `placeCard`), `mount-hover-card.ts` (the default adapter): what the pointer rests on is
-shown by the host (the author: "so apps can easily provide their own styles"). The port is the `hoverCard` behavior's
-param (`port`, a `HoverCardPortFactory` given the canvas's element, none headless; the author decided, 2026-11-19), not
-`spec.ports`: the core's ports are the core's.
+`hover-card.ts` (the data and `placeCard`), `mount-hover-card.ts` (the default adapter; its DOM, `hover-card-dom.ts`, a
+lazy chunk): what the pointer rests on is shown by the host (the author: "so apps can easily provide their own styles").
+The port is the `hoverCard` behavior's param (`port`, a `HoverCardPortFactory` given the canvas's element, none
+headless; the author decided, 2026-11-19), not `spec.ports`: the core's ports are the core's.
 
 - **Supplied, never imported**: the behavior draws nothing itself; the default spec gives `hoverCardOverlay()` as the
   param's value, as it gives `frameAnimation()` as the animation port. A host passes its own adapter there and bundles
@@ -306,43 +306,56 @@ param (`port`, a `HoverCardPortFactory` given the canvas's element, none headles
   card with a link (`cardHasLink`), `link(href)` (run through the viewer's `runLink`, the card hidden), `enter()` and
   `leave()` (the enterable card, Behaviors, hoverCard).
 - **The default adapter** (`hoverCardOverlay()`): `@molstar/ui`'s primitives in the canvas's element (`msui-surface`,
-  its tokens and squircle, a header, a form of rows; the rows' elements kept across shows), absolutely placed,
-  `aria-hidden` (the live region says the same), never in the draw lists or an export. Compact: the title a text line,
-  each row a text line (not a control row's height), the value next to its label (the label column as wide as its
-  longest label, no control inset). Why: a card is read at a glance, beside the pointer. **Its width capped**
-  (`CardMaxPx`, 320, or `maxWidth`), bounding the value column (`max-content minmax(0, 1fr)`): a long value wraps there,
-  at `,` `;` `|` `:` first (a zero-width break after each, `breakable`) and anywhere in a token with none, to `lines`
-  lines, then an ellipsis (a line clamp); the title to two. Why: a VCF's `CLNDISDB` ran past the card's edge. A row's
-  Markdown (`rich`) is drawn as elements (strong, emphasis, code, a link an anchor whose click runs `link`), never HTML,
-  in the value's place. A row with no value (a tooltip's text without a `label`) spans the row and wraps as a value does
-  (the label column is as wide as its longest label: a long text there would never wrap). A card with a link (in the
-  rows drawn, past `cutItems`) takes the pointer (`pointer-events: auto`, its `pointerenter` and `pointerleave` the
-  options' `enter` and `leave`); one without never does, so it never steals a hover from the data.
+  its tokens and squircle, a header, a form of rows; the rows' elements kept across shows), `aria-hidden` (the live
+  region says the same), never in the draw lists or an export. **It floats as the library's parts do** (`@molstar/ui`'s
+  `float`, ui popover §2: the top layer, moved with the page, not drawn while its anchor is scrolled out of sight), tied
+  to a seat, an unseen element in the canvas at the anchor's box (laid out only meanwhile, so it never lengthens the
+  page); where, `placeCard` says: inside what shows of the canvas, or the window where the canvas has no room clear of
+  the anchor. Over an open menu it is not drawn: what is shown later lies above in the top layer, and a menu stays on
+  top. The DOM is a lazy chunk, asked for as the pointer comes onto the canvas (a card waits for its rest, longer than
+  the load), at the latest by the first card, which shows once it lands (`loaded`, which `settle` waits for). Why: the
+  floating rule is 32 kB of the first load for what no page shows at once. Why it floats: in a canvas small both ways
+  the card covered the item it was about, and a panel's edge cut it. Compact: the title a text line, each row a text
+  line (not a control row's height), the value next to its label (the label column as wide as its longest label, no
+  control inset). Why: a card is read at a glance, beside the pointer. **Its width capped** (`CardMaxPx`, 320, or
+  `maxWidth`), bounding the value column (`max-content minmax(0, 1fr)`): a long value wraps there, at `,` `;` `|` `:`
+  first (a zero-width break after each, `breakable`) and anywhere in a token with none, to `lines` lines, then an
+  ellipsis (a line clamp); the title to two. Why: a VCF's `CLNDISDB` ran past the card's edge. A row's Markdown (`rich`)
+  is drawn as elements (strong, emphasis, code, a link an anchor whose click runs `link`), never HTML, in the value's
+  place. A row with no value (a tooltip's text without a `label`) spans the row and wraps as a value does (the label
+  column is as wide as its longest label: a long text there would never wrap). A card with a link (in the rows drawn,
+  past `cutItems`) takes the pointer (`pointer-events: auto`, its `pointerenter` and `pointerleave` the options' `enter`
+  and `leave`); one without never does, so it never steals a hover from the data.
 
 ### Header menu and Header parts
 
 The `headers` behavior's params, as the hover card's port is its behavior's.
 
 - **The menu** (`menu`, a `HeaderMenuPortFactory` given the canvas's element, none headless; made at the first menu
-  headless, given up at the mount): `show(menu, place, behavior)` (`HeaderMenu`: its target and groups of
+  headless, given up at the mount): `show(menu, place, behavior)` (`HeaderMenu`: its target, its `title` and groups of
   `HeaderMenuItem`s: name, kind, label, icon, chip text, key, enabled or `why`, checked, slot, command and args, a
   submenu), `hide()`. A choice runs `behavior.runItem(item)` (`viewer.execute`), a hovered scheme `behavior.preview`, a
   menu closed without a choice `behavior.closeMenu()` (a preview ends in nothing); `loaded()`, its DOM's chunk while
   pending (`settle` waits for it). `headerMenu(viewer, target)` is the data, DOM-free. The default adapter,
   `headerMenuOverlay()` (`mount-header-menu.ts`; its DOM, `header-menu-dom.ts`, a lazy chunk loaded at the first open),
-  is `@molstar/ui`'s context menu at the place. An item with a submenu opens a **flyout beside its row** (right of it,
-  left of the menu where there is no room, inside the window), the parent staying open and its row `aria-expanded`:
-  never in the parent's place. A click, →, Enter, Space or the pointer resting on the row (`submenuRestMs`,
-  Configuration) opens it; the same rest on another row closes it, arriving in the flyout cancels that (a diagonal move
-  keeps it: the tolerance is that time window, not a geometric triangle; leaving the menu stops any rest); Tab in a
-  flyout closes the whole menu; the row `aria-controls` its flyout, the flyout is `aria-labelledby` its row and scrolls
-  inside the window; ← or Esc in it closes it alone, the focus on its row (a preview ends: `behavior.cancelPreview`),
-  Esc again the menu; a choice closes all, a press outside closes all. The flyouts are `@molstar/ui`'s
-  `ContextMenuItem.items` (`openContextMenu`), each a dismiss layer of its own; its keyboard is the menu's, and closed
-  the focus goes back to the canvas. The view resolving again (a source's answer, an edit, a scheme previewed in the
-  menu, an undo) keeps the menu while its header is shown, and closes it when its section or track is gone or hidden.
-  Why: a load landing just after the menu opened, or its own preview, closed it at once (the menu opened nothing, a
-  submenu closed at its first hovered row).
+  is `@molstar/ui`'s context menu at the place, titled with the menu's `title`: what it is about, as its header reads
+  (the element's by its entries' `title`; else the track's or folded group's name, a nameless one's as the list of
+  hidden tracks says it; else the block's it was opened on; else the section's). Why: a menu opened over a mark covers
+  the row it acts on. An item with a submenu opens a **flyout beside its row** (right of it, left of the menu where
+  there is no room, inside the window), the parent staying open and its row `aria-expanded`: never in the parent's
+  place. A click, →, Enter, Space or the pointer resting on the row (`submenuRestMs`, Configuration) opens it; the same
+  rest on another row closes it, arriving in the flyout cancels that (a diagonal move keeps it: the tolerance is that
+  time window, not a geometric triangle; leaving the menu stops any rest); Tab in a flyout closes the whole menu; the
+  row `aria-controls` its flyout, the flyout is `aria-labelledby` its row and scrolls inside the window; ← or Esc in it
+  closes it alone, the focus on its row (a preview ends: `behavior.cancelPreview`), Esc again the menu; a choice closes
+  all, a press outside closes all. The flyouts are `@molstar/ui`'s `MenuItem.items` (`openMenu`), each a dismiss layer
+  of its own; its keyboard is the menu's, and closed the focus goes back to the canvas. Opened from a drawn part (a "⋯",
+  a slot, a chip: `place.part`), it is by an element kept in that part's box while it is open (`geometry`), so the part
+  is the menu's button as any (ui context-menu §3): a press on it closes it and opens none, it moves with its header,
+  and a scroll elsewhere in the page leaves it. Why: at a point, a second press opened it again. The view resolving
+  again (a source's answer, an edit, a scheme previewed in the menu, an undo) keeps the menu while its header is shown,
+  and closes it when its section or track is gone or hidden. Why: a load landing just after the menu opened, or its own
+  preview, closed it at once (the menu opened nothing, a submenu closed at its first hovered row).
 - **The parts** (`parts`: `canvas`, the default, or a `HeaderPartsPortFactory` given the canvas's element and the
   behavior): the layout lays out every header as the canvas's (the same boxes); once the port's `loaded()` resolves (the
   DOM in place) the lines are `hosted` and the canvas draws nothing in their slot, "⋯" and chip boxes (until then it
@@ -352,8 +365,10 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   runs `behavior.run(name, target)`, the slot click's path. `headerPartsDom()` (`mount-header-menu.ts`;
   `header-parts-dom.ts` a lazy chunk loaded at the first update: `@molstar/ui` buttons and icons): a part at each slot
   box of a header whose actions show and a chip at each state's box (its words, or a mark's squircle); one tab stop a
-  header (← → between its parts, Enter or Space runs, Esc back to the canvas); Tab never captured (EC-155); its events
-  stopped at its root (the canvas sees no press there).
+  header (the library's `rovingFocus`: ← →, Home and End between its parts; Enter or Space runs; Esc back to the canvas,
+  after a layer open over it has had it); drawn anew, the part with the focus keeps it, and one that is gone gives it to
+  the canvas, never to the page; Tab never captured (EC-155); its events stopped at its root (the canvas sees no press
+  there).
 - **Ownership** as the hover card's (`disposeWithViewer`).
 
 ### History
@@ -368,8 +383,8 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   is the host's rule), `root(revision)` a root the host's stack holds, and its ownership (`disposeWithViewer`,
   `dispose`).
 - **Only spec patches enter it**: session, navigation and configuration never do (Commands).
-- **Adapters** (`ui-history.ts`, the entry `@molstar/seq-viewer/ui-history`, on `@molstar/ui/history`), in the
-  composition roots only; the ports and the models never import it. `uiHistory(options)`: a stack of the spec alone
+- **Adapters** (`ui-history.ts`, the entry `@molstar/seq-viewer/ui-history`, on `@molstar/ui/history/history-model`), in
+  the composition roots only; the ports and the models never import it. `uiHistory(options)`: a stack of the spec alone
   (`UiHistory.stack`), a mounted viewer's; it invalidates on an outside change. `hostHistory(stack, participants, key)`:
   a host's stack over `HistoryParticipants`, one `HistoryPort` of several participants by key (Seq*'s spec beside a
   structure's state), the spec joining while the viewer lives, under a key of its own a viewer unless `key` is given.
@@ -397,20 +412,25 @@ the passes.
 - **Reused**: colors are strings kept per value, fonts per shorthand (`FontCache`, a role written as the token table's
   stack, written again when the tokens' stacks change), glyphs per code; nothing is allocated per frame once warm (a
   faded text makes a gradient; a dashed path an array).
-- **Tokens** (`canvas/css-tokens.ts`, `readCssTokens(root)`): a mounted viewer reads the token table from the computed
-  style of its container: `--msui-*` (`@molstar/ui`'s theme, the chrome tokens and `--msui-font-sans|mono`) and
-  `--seq-*` (data colors a host sets) as `createTokens` takes them. A custom property keeps its text (`color-mix(…)`),
-  so a value that is no hex or `rgb()` is resolved by the browser through a probe element's `color`. A token the CSS
-  does not define falls back to the built-in table of the theme the root shows (`data-msui-theme` on the nearest
-  ancestor or the document element, `light` by default; a theme whose `color-scheme` is dark takes the dark table). Why
-  not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being told. That is
-  `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a headless viewer
+- **Tokens** (`canvas/theme-tokens.ts`, `themeTables(root)`): a mounted viewer reads the token table from the computed
+  style of its container, by `@molstar/ui`'s reader (`styles/drawing`, ui styles §1.1): `--msui-*` (its theme: the
+  chrome tokens and `--msui-font-sans|mono`) and `--seq-*` (data colors a host sets) as `createTokens` takes them. Every
+  token the CSS does not define is the built-in table's, light or dark as the root shows (`themeKindOf`), and so is the
+  table's `theme`: what `light-dark()` and the color schemes pick by, in a dark theme by any name. The window (the
+  navigators, a rail in use) is the accent and the wash the page, unless the host sets the `--seq-*`. Why: blue windows
+  beside a yellow accent read as another state. A theme the tables are not drawn for (blue, high contrast, a host's)
+  also gives the wells (`seq-track`) its surface, the ruler and the grips its muted text. Why: a dark well tuned for one
+  page is wrong on another. Why not in light and dark: there a well is a step fainter than a surface, a ruler than muted
+  text. Why not the config's theme: a host's theme switch is CSS, and the viewer must follow it without being told. That
+  is `theme.source: root` (the default); `config` reads the core's `theme` item instead, and so does a headless viewer
   always (it has no root). Why the choice: a host that sets the theme in its spec wants no CSS to override it.
-- **A theme switch**: a `MutationObserver` on `data-msui-theme` of the document element and of the nearest ancestor that
-  has it reads the table again; `viewer.setTokens` keeps the current one when its version is equal (no redraw, no new
-  layout key), else the renderer's tokens change, the base canvas is redrawn and `tokensVersion` moves (the SVG beside
-  the canvas redraws on it). `retire()` disconnects the observer. `viewer.renderSvg` draws with `viewer.tokens`, so the
-  SVG shows the theme the canvas shows.
+- **A theme switch**: `watchTokens` (ui styles §1.1) reads the table again, with every other canvas of the page, when
+  the theme or a host's own colors around the container change, the system's do, or the UI's styles or the page's own
+  place for it come after the canvas; never per frame. `viewer.setTokens` keeps the current one when its version is
+  equal (no redraw, no new layout key), else the renderer's tokens change, the base canvas is redrawn and
+  `tokensVersion` moves (the SVG beside the canvas redraws on it). `retire()` ends the watch. `viewer.renderSvg` draws
+  with the same table, so the SVG shows the theme the canvas shows; under forced colors with the root's own
+  (`setTokens`' second), never the reader's system colors.
 - `Context2D` and `CanvasLike` are what the backend calls of a 2D context and a canvas: the tests record the calls with
   a fake context.
 - `canvasTextMetrics(ctx)`: the text metrics port over a context's `measureText`, the font set only when it changes; its

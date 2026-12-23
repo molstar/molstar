@@ -12,6 +12,7 @@ import { listen } from '@molstar/core/reactive';
 import { EdgeWidth, NoFreeInsets } from '../free-rect.js';
 import { findView, RailWidth, railGroup } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef, UnmeasuredArea } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -23,7 +24,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files at the left, Properties and Outline at the right, Notes below: 200, 220 and 120 px. */
 function shell(options: ShellOptions = {}, area = true) {
-  const s = new ShellModel({ sizes: { left: 200, right: 220, bottom: 120 }, ...options });
+  const s = new ShellModel({ parts: standardParts(), sizes: { left: 200, right: 220, bottom: 120 }, ...options });
   if (area) s.setArea(1000, 600);
   s.registerViews([
     view('files', { home: 'left' }),
@@ -73,6 +74,17 @@ describe('free rectangle: over', () => {
     expect(s.freeInsets.value).toEqual({ top: 0, right: 220 + RailWidth, bottom: 120, left: 200 });
     expect(s.free.value).toEqual({ x: 200, y: 0, width: 1000 - 200 - 260, height: 480 });
     expect(s.contentRect.value).toBe(s.free.value);
+  });
+
+  it('right to left, the docked tree lies mirrored: the free rectangle is between the same columns, on their side', () => {
+    const s = shell({ docking: 'over' });
+    s.setArea(1000, 600, true);
+    expect(s.freeInsets.value).toEqual({ top: 0, right: 200, bottom: 120, left: 220 + RailWidth });
+    expect(s.free.value).toEqual({ x: 260, y: 0, width: 1000 - 200 - 260, height: 480 });
+    s.fold('left');
+    expect(s.freeInsets.value).toEqual({ top: 0, right: EdgeWidth, bottom: 120, left: 220 + RailWidth });
+    s.setArea(1000, 600);
+    expect(s.freeInsets.value).toEqual({ top: 0, right: 220 + RailWidth, bottom: 120, left: EdgeWidth });
   });
 
   it('before the main area is measured, the unmeasured area less the parts', () => {

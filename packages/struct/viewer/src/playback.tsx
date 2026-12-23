@@ -13,7 +13,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { ClipModel, PlaybackSequenceModel } from '@molstar/ui/components/playback/bar-model';
-import { PlaybackBar } from '@molstar/ui/components/playback/playback';
+import { PlaybackBar } from '@molstar/ui/components/playback/playback-bar';
 import { onCleanup } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';

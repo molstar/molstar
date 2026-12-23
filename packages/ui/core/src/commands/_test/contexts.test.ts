@@ -7,7 +7,8 @@
 import { State } from '@molstar/core/reactive';
 import { describe, expect, it } from 'vitest';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition, CommandOutcome, KeyChord } from '../types.js';
+import type { CommandDefinition, CommandOutcome } from '../types.js';
+import type { KeyChord } from '../../keys/keys.js';
 
 // Key contexts (commands §6.2): a command's key works only while its context is active; among the commands on one key
 // element scopes come first, then the contexts (the last entered first), then global; one that cannot run refuses the

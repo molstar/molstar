@@ -21,12 +21,11 @@ and tests.
 
 ### W1. An app's named glyphs, registered
 
-- `@molstar/ui`'s `Icon` resolves Lucide's names, the library's own mark (`molstar`, the rail's default, the wordmark's
-  shape: Mol\*'s brand, not a domain's), and names an app registered: `registerIcons(glyphs: Record<string,
+- `@molstar/ui`'s `Icon` resolves Lucide's names and names an app registered: `registerIcons(glyphs: Record<string,
   IconGlyph>)`, once at the app's composition, a name taken twice warned and the first kept. `IconName` widens by an
   interface the app augments (`interface AppIconNames { cartoon: true }`), so a registered name type-checks and a
   misspelt one does not.
-- The 16 molecular glyphs (all of `molecular.ts` but `molstar`) move to Struct\*'s plugin (`features/look/icons.ts` or
+- The molecular glyphs and Mol\*'s own mark (`molstar`) move to Struct\*'s plugin (`features/look/icons.ts` or
   where its spec puts them: the plugin's commands carry icon names, so the headless part registers them), drawn to the
   same rules (styles › 4.1, kept as the rule for any app glyph); the viewer registers them at start. A name not
   registered draws Lucide's `circle-help` and warns once.
@@ -116,6 +115,6 @@ shows Lucide's icons where it showed a molecular glyph, and the stand-in's hover
 |---|---|
 | W1 an app's named glyphs, registered | styles › 4.1 Icon sizing |
 | W2 SNFG's symbols in the app | design-only: a move of a part to its one caller, its rule kept in styles › 4.1 |
-| W3 the label rule's words from the app | styles › 2. Type |
+| W3 the label rule's words from the app | text › 2. Labels |
 | W4 the stage's stand-in in generic words | stage › 6 |
 | W5 fixtures | design-only: an edit of tests and stories, no decision |

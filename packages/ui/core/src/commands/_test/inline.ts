@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { FieldHint, FormOption } from '../../forms/flat-fields.js';
+import type { Field, Fields } from '../fields.js';
+import type { FieldHint, FormOption } from '../flat-fields.js';
 
-/** A field in test shorthand: a text param, a string select (`options`), or a bounded number (`slider`). */
+/** A field in test shorthand: a text, a string select (`options`), or a bounded number (`slider`). */
 export interface TestField {
   id: string;
   label: string;
@@ -18,19 +18,15 @@ export interface TestField {
   slider?: { min: number; max: number; step?: number };
 }
 
-export function paramsOf(fields: readonly TestField[]): PD.Params {
-  const params: PD.Params = {};
+export function paramsOf(fields: readonly TestField[]): Fields {
+  const params: Record<string, Field> = {};
   for (const f of fields) {
-    const param: PD.Any = f.options
-      ? PD.Select(
-          f.options[0]?.value as string,
-          f.options.map((o) => [o.value, o.label] as const),
-          { label: f.label },
-        )
+    const base = { label: f.label, ...(f.optional ? { optional: true } : {}) };
+    params[f.id] = f.options
+      ? { ...base, kind: 'select', defaultValue: f.options[0]?.value, options: f.options }
       : f.slider
-        ? PD.Numeric(f.slider.min, f.slider, { label: f.label })
-        : PD.Text('', { label: f.label });
-    params[f.id] = f.optional ? (PD.Optional(param) as PD.Any) : param;
+        ? { ...base, ...f.slider, kind: 'number', defaultValue: f.slider.min }
+        : { ...base, kind: 'text', defaultValue: '' };
   }
   return params;
 }

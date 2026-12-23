@@ -12,7 +12,7 @@
 // exists (`structure` before one too).
 
 import type { CommandFormat, CommandFormats, FormatCompletion } from '@molstar/ui/commands/types';
-import { fuzzyScore } from '@molstar/ui/commands/match';
+import { rankBy } from '@molstar/ui/text/match';
 import { isCodedError } from '../reporting/errors.js';
 import type { Counts, QueryLanguage, ResolvedTarget, Target } from '../selection/types.js';
 import type { StructMenuContribution } from './menu-contribution.js';
@@ -142,13 +142,8 @@ export const TargetFormat: CommandFormat<Ctx> = {
     ];
     const q = text.trim();
     if (!q) return once([...all.slice(0, MaxCompletions - Examples.length), ...Examples]);
-    const scored: [FormatCompletion, number][] = [];
-    for (const c of all) {
-      const s = fuzzyScore(c.label, q);
-      if (s !== undefined) scored.push([c, s]);
-    }
-    scored.sort((a, b) => b[1] - a[1]);
-    return once([...readRows(q, ctx, language), ...scored.slice(0, MaxCompletions).map(([c]) => c)]);
+    const found = rankBy(all, q, (c) => c.label);
+    return once([...readRows(q, ctx, language), ...found.slice(0, MaxCompletions)]);
   },
 };
 

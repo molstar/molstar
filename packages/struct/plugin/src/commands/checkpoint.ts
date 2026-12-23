@@ -51,6 +51,12 @@ export interface CheckpointLevel {
   /** Its state now, as a value nothing later changes. */
   checkpoint(): unknown;
   restore(saved: unknown): void | Promise<void>;
+  /**
+   * What it keeps of the view that no step undoes and a structure made again may take (the selection, the focus): asked
+   * before a gesture's first run that reshapes the scene; the returned function gives back what the gesture's runs
+   * took, once a cancelled one has put its values back (plugin › History, Gestures).
+   */
+  hold?(): () => void;
   /** How a saved session keeps it, when it does. */
   readonly session?: CheckpointSession;
   /** A cleared session (`session.clear`) puts it back to empty: for what a level holds that is neither undone nor saved. */
@@ -113,11 +119,14 @@ export function sameRevision(a: Revision, b: Revision): boolean {
   return true;
 }
 
-/** The history's port over the engine and the levels; `restored(ms)` is told how long a restore took. */
+/**
+ * The history's port over the engine and the levels; `restored(ms, label)` is told how long a restore took, and the
+ * label of the step it undid or redid (none: a failed run taken back).
+ */
 export function checkpointPort(
   engine: PluginContext,
   levels: CheckpointLevels,
-  restored?: (ms: number) => void,
+  restored?: (ms: number, label?: string) => void,
 ): HistoryPort<Checkpoint> {
   return {
     checkpoint() {
@@ -127,13 +136,13 @@ export function checkpointPort(
       const tree = transientCells(engine.state.data)?.withoutTransient(immutableTree(engine)) ?? immutableTree(engine);
       return { tree, cells: engine.state.data.cells.size, levels: saved };
     },
-    async restore(c) {
+    async restore(c, label) {
       const t0 = performance.now();
       await engine.runTask(engine.state.data.updateTree(c.tree, { doNotLogTiming: true }));
       // the restored tree holds no drawing: what draws it draws again (plugin › Engine › Transient cells)
       transientCells(engine.state.data)?.restored?.();
       for (const l of levels.list) if (c.levels.has(l.id)) await l.restore(c.levels.get(l.id));
-      restored?.(performance.now() - t0);
+      restored?.(performance.now() - t0, label);
     },
     size: (c) => c.cells * CheckpointBytesPerCell,
   };

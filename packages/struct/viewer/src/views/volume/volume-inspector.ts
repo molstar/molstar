@@ -12,19 +12,14 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { IsoLevel } from '@molstar/ui/components/iso-level/iso-level';
-import {
-  fromSigma,
-  type Histogram,
-  sigmaOf,
-  type ValueStats,
-  type ValueUnit,
-  valueText,
-} from '@molstar/ui/components/histogram/histogram';
+import type { IsoLevel } from '../../parts/iso-level/iso-level.js';
+import { type FieldGesture, heldEdit } from '@molstar/ui/components/field/field-binding';
+import { type Histogram, type ValueStats } from '@molstar/ui/components/histogram/histogram';
+import { fromSigma, sigmaOf, type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { TransferPoint, TransferPreset } from '@molstar/ui/components/transfer-function/transfer-function';
 import type { Transaction } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { through } from '../edit-through.js';
+import { restingEdit, through, topName } from '../edit-through.js';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import type { DensityField, StreamingChannel, StreamingState, VolumeInfo } from '@molstar/struct-plugin/default';
 import type { NodeInspector } from '../scene/scene-inspector.js';
@@ -41,7 +36,7 @@ export type Axis = 'x' | 'y' | 'z';
 const Axes: readonly Axis[] = ['x', 'y', 'z'];
 
 /** A typed level in a unit to the map's own units; undefined for text that is no number. */
-export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): number | undefined {
+export function parseLevel(raw: string, unit: LevelUnit, stats: ValueStats): number | undefined {
   const n = Number.parseFloat(raw.replace('−', '-').replace(',', '.'));
   if (!Number.isFinite(n)) return undefined;
   return clamp(unit === 'sigma' ? fromSigma(n, stats) : n, stats.min, stats.max);
@@ -51,16 +46,16 @@ export function parseLevel(raw: string, unit: ValueUnit, stats: ValueStats): num
  * A level as the engine's iso value in the unit shown: σ kept relative, map units absolute (v5's two kinds); `typed`,
  * the number as written in that unit, kept as is (a typed value reads back as typed).
  */
-export function isoIn(unit: ValueUnit, value: number, stats: ValueStats, typed?: number): Iso {
+export function isoIn(unit: LevelUnit, value: number, stats: ValueStats, typed?: number): Iso {
   if (unit === 'sigma') return { kind: 'relative', relativeValue: typed ?? Number(sigmaOf(value, stats).toFixed(3)) };
   return { kind: 'absolute', absoluteValue: typed ?? Number(value.toPrecision(6)) };
 }
 
 /**
  * A level as the field writes it: σ to three decimals, map units to six significant digits, trailing zeros dropped, so
- * what was typed reads back as typed (ui's `formatValue` rounds for display: two decimals, three digits).
+ * what was typed reads back as typed (`levelText` rounds for display: two decimals, three digits).
  */
-export function levelField(unit: ValueUnit, value: number, stats: ValueStats): string {
+export function levelField(unit: LevelUnit, value: number, stats: ValueStats): string {
   const n = unit === 'sigma' ? Number(sigmaOf(value, stats).toFixed(3)) : Number(value.toPrecision(6));
   return String(n).replace('-', '−');
 }
@@ -98,7 +93,7 @@ export function volumeFacts(v: VolumeInfo): string {
 export class VolumeReprModel {
   readonly ref: Ref;
   readonly info: ReadonlyState<VolumeInfo | undefined>;
-  readonly unit: State<ValueUnit>;
+  readonly unit: State<LevelUnit>;
   readonly #params: ReadonlyState<Values | undefined>;
   /** A marker's drag: one transaction on the node's level from its first move to its release (one step). */
   #level: Transaction<unknown> | undefined;
@@ -250,7 +245,7 @@ export class VolumeReprModel {
 
   get otherUnit(): ReadonlyState<string> {
     return derive([this.level, this.info, this.unit], (value, v, unit) =>
-      value === undefined || !v ? '' : valueText(unit === 'sigma' ? 'absolute' : 'sigma', value, v.stats),
+      value === undefined || !v ? '' : levelText(unit === 'sigma' ? 'absolute' : 'sigma', value, v.stats),
     );
   }
 
@@ -338,17 +333,30 @@ export class VolumeReprModel {
     await tx?.commit();
   }
 
-  /** The curve's transaction: not live (a direct volume is made again for a curve), sent once at the release. */
+  /** A curve's gesture that ended without a release: nothing sent, the curve of the node's params shown again. */
+  async cancelPoints(): Promise<void> {
+    const tx = this.#curve;
+    this.#curve = undefined;
+    await tx?.cancel();
+  }
+
+  /**
+   * The curve's transaction: the volume follows once the drag rests (a direct volume is made again for a curve), and at
+   * the release; one step.
+   */
   #curveEdit(): Transaction<readonly TransferPoint[] | undefined> {
     const read = new State<readonly TransferPoint[] | undefined>(undefined);
-    return this.i.transactions.begin<readonly TransferPoint[] | undefined>({
+    // what a cancel puts back (no points: the node's own curve and theme)
+    const params = this.#params.value;
+    const was = { controlPoints: params?.controlPoints, colorTheme: this.i.values.value?.colorTheme };
+    return restingEdit<readonly TransferPoint[] | undefined>(this.i.transactions, {
       key: this.#curveKey,
       read,
-      live: false,
       label: 'Change the transfer function',
-      send: async (points) => {
+      send: async (points, { gesture }) => {
         const v = this.info.value;
-        if (!points || !v) return { ok: true };
+        if (!points) return this.run('volume.set-representation', { ref: this.ref, params: was }, { gesture });
+        if (!v) return { ok: true };
         const span = v.stats.max - v.stats.min || 1;
         const at = (x: number) => Number(clamp((x - v.stats.min) / span, 0, 1).toFixed(4));
         const def = this.i.inspection.definition?.colorTheme as PD.Mapped<PD.NamedParams> | undefined;
@@ -361,20 +369,24 @@ export class VolumeReprModel {
               ? (PD.getDefaultValues(choice.params) as Values)
               : {};
         const sorted = [...points].sort((a, b) => a.x - b.x);
-        return this.run('volume.set-representation', {
-          ref: this.ref,
-          params: {
-            controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
-            colorTheme: {
-              name: 'volume-value',
-              params: {
-                ...base,
-                colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
-                domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+        return this.run(
+          'volume.set-representation',
+          {
+            ref: this.ref,
+            params: {
+              controlPoints: sorted.map((p) => [at(p.x), Number(p.alpha.toFixed(4))]),
+              colorTheme: {
+                name: 'volume-value',
+                params: {
+                  ...base,
+                  colorList: { kind: 'interpolate', colors: sorted.map((p) => [p.color, at(p.x)]) },
+                  domain: { name: 'custom', params: [v.stats.min, v.stats.max] },
+                },
               },
             },
           },
-        });
+          { gesture },
+        );
       },
     });
   }
@@ -416,7 +428,7 @@ export class DensityModel {
   /** The structure's streaming, committed ⊕ pending: an edit here shows at once, in every reader (plugin › Models). */
   readonly state: ReadonlyState<StreamingState | undefined>;
   readonly failure: ReadonlyState<string | undefined>;
-  readonly unit: State<ValueUnit>;
+  readonly unit: State<LevelUnit>;
   /** Each channel's form, made once and loaded in place (viewer › Volume › Density: the control under a drag stays). */
   readonly #forms = new Map<string, ParamsFormModel>();
   /** A marker's drag, by channel: one level transaction from its press to its release (one step). */
@@ -499,22 +511,46 @@ export class DensityModel {
       bottomLeft: Vec3.create(...((s.box?.min ?? [0, 0, 0]) as [number, number, number])),
       topRight: Vec3.create(...((s.box?.max ?? [0, 0, 0]) as [number, number, number])),
     };
-    return new ParamsFormModel(params, values as never, {
-      onChange: (next, changed) => {
-        const value = (next as Values)[changed];
+    const form: ParamsFormModel = new ParamsFormModel(params, values as never, {
+      transactions: { begin: (path) => this.#viewEdit(path, () => form.values.value as Values) },
+    });
+    return form;
+  }
+
+  /**
+   * A row of the stream's view as a transaction (`volume.set-streaming`): each value asks for another region, the
+   * latest while one is on its way; one step.
+   */
+  #viewEdit(path: string, values: () => Values): Transaction<unknown> {
+    const name = topName(path);
+    const corner = name === 'bottomLeft' ? 'min' : name === 'topRight' ? 'max' : undefined;
+    const read = (s: StreamingState | undefined): unknown =>
+      !s
+        ? undefined
+        : corner
+          ? Vec3.create(...((s.box?.[corner] ?? [0, 0, 0]) as [number, number, number]))
+          : name === 'cameraRadius'
+            ? s.radius
+            : name === 'view'
+              ? (s.view ?? 'auto')
+              : (s as unknown as Values)[name];
+    return this.rows.transactions.begin<unknown>({
+      key: `density-view:${this.structure}/${name}`,
+      read: derive(this.state, read),
+      equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
+      label: 'Density streaming',
+      send: (value, { gesture }) => {
         // Fixed box is the box around the focus made permanent, never a view to set
-        if (changed === 'view' && value === 'box') {
-          if (this.state.value?.view !== 'box') void this.boxify();
-          return;
-        }
-        const v = next as Values;
-        if (changed === 'cameraRadius')
-          return void this.rows.setStreaming({ structure: this.structure, radius: value });
-        if (changed === 'bottomLeft' || changed === 'topRight') {
+        if (name === 'view' && value === 'box')
+          return this.state.value?.view === 'box' ? Promise.resolve({ ok: true }) : this.boxify();
+        const structure = this.structure;
+        if (corner) {
+          const v = values();
           const box = { min: [...(v.bottomLeft as number[])], max: [...(v.topRight as number[])] };
-          return void this.rows.setStreaming({ structure: this.structure, box } as never);
+          box[corner] = [...(value as number[])];
+          return this.rows.setStreaming({ structure, box }, gesture);
         }
-        void this.rows.setStreaming({ structure: this.structure, [changed]: value });
+        return this.rows.setStreaming({ structure, [name === 'cameraRadius' ? 'radius' : name]: value }, gesture);
       },
     });
   }
@@ -603,7 +639,7 @@ export class DensityModel {
   /** A channel's level in the other unit. */
   otherUnit(name: string): ReadonlyState<string> {
     return derive([this.#levelOf(name), this.unit], (l, unit) =>
-      l ? valueText(unit === 'sigma' ? 'absolute' : 'sigma', l.value, l.stats) : '',
+      l ? levelText(unit === 'sigma' ? 'absolute' : 'sigma', l.value, l.stats) : '',
     );
   }
 
@@ -625,7 +661,7 @@ export class DensityModel {
     return true;
   }
 
-  /** A one-shot edit of a channel's field (a typed level, a color picked): one transaction, one step. */
+  /** A one-shot edit of a channel's field (a typed level): one transaction, one step. */
   #edit(name: string, field: DensityField, value: unknown) {
     const tx = this.rows.density.edit(this.structure, name, field);
     tx.update(value);
@@ -637,8 +673,9 @@ export class DensityModel {
     return derive(this.state, (s) => s?.channels.find((x) => x.name === name)?.color);
   }
 
-  setColor(name: string, color: number) {
-    if (this.state.value?.channels.some((x) => x.name === name)) void this.#edit(name, 'color', color);
+  /** A channel's color as its picker takes it: a drag across it one transaction, one step. */
+  colorEdit(name: string): { readonly gesture: FieldGesture; set(color: number): void } {
+    return heldEdit<number>(() => this.rows.density.edit(this.structure, name, 'color') as Transaction<number>);
   }
 
   /** A group's markers: each channel's level (negative ones enclose below, EC-115), its color, hidden when off. */

@@ -82,8 +82,8 @@ describe('the typed-array tags', () => {
     expect(Array.from(back as Uint8Array)).toEqual([1, 2]);
   });
 
-  it('refuses the 64-bit, float16 and float128 tags, each a tag error at the tag', () => {
-    expect([...CborRefusedTypedArrayTags.keys()].sort()).toEqual([67, 71, 75, 79, 80, 83, 84, 87]);
+  it('refuses the signed 64-bit, float16 and float128 tags, each a tag error at the tag', () => {
+    expect([...CborRefusedTypedArrayTags.keys()].sort()).toEqual([75, 79, 80, 83, 84, 87]);
     for (const tag of CborRefusedTypedArrayTags.keys()) {
       const h = `81d8${tag.toString(16)}5000000000000000000000000000000000`;
       expect(tagError(h), String(tag)).toEqual({ kind: 'tag', offset: 1 });
@@ -93,6 +93,16 @@ describe('the typed-array tags', () => {
   it('refuses a payload that does not divide into elements, or a content that is no byte string', () => {
     expect(tagError('d84543010203')).toEqual({ kind: 'tag', offset: 0 });
     expect(tagError('d84e8101')).toEqual({ kind: 'tag', offset: 0 });
+  });
+
+  it('a column of 64-bit ids: tag 71 written, its big-endian 67 read too', () => {
+    const ids = BigUint64Array.of(1n, 720575940623626001n);
+    const back = decodeCbor(encodeCbor(ids, { tags: cborColumnEncoder }), { tags: cborColumnDecoder });
+    expect(back).toEqual(ids);
+    expect(write(ids)).toMatch(/d84750[0-9a-f]{32}$/);
+    expect(read('d84350' + '0000000000000001' + '0a00000000000d11')).toEqual(
+      BigUint64Array.of(1n, 0x0a00000000000d11n),
+    );
   });
 
   it('leaves other tags to the decoder, and other values to the encoder', () => {

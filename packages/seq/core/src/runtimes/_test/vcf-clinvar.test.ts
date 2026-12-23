@@ -44,6 +44,7 @@ function recordedRanges(r: Recording): AssetRangeReader {
   };
   return {
     size: r.size,
+    validators: {},
     read: async (ranges) =>
       ranges.map(({ offset, length }) => {
         const end = Math.min(r.size, offset + length);

@@ -10,13 +10,6 @@ import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
   'bar': 'msui-playback-bar',
-  'barClip': 'msui-playback-barClip',
-  'barFold': 'msui-playback-barFold',
-  'barGroup': 'msui-playback-barGroup',
-  'barMark': 'msui-playback-barMark',
-  'barPosition': 'msui-playback-barPosition',
-  'barSr': 'msui-playback-barSr',
-  'barTime': 'msui-playback-barTime',
   'bare': 'msui-playback-bare',
   'card': 'msui-playback-card',
   'cell': 'msui-playback-cell',
@@ -33,28 +26,18 @@ export const classes = {
   'lane': 'msui-playback-lane',
   'laneCount': 'msui-playback-laneCount',
   'laneInstant': 'msui-playback-laneInstant',
-  'laneLabel': 'msui-playback-laneLabel',
   'laneName': 'msui-playback-laneName',
   'laneSpan': 'msui-playback-laneSpan',
   'laneSpanName': 'msui-playback-laneSpanName',
   'laneTrack': 'msui-playback-laneTrack',
   'lanes': 'msui-playback-lanes',
   'lead': 'msui-playback-lead',
-  'list': 'msui-playback-list',
-  'listIndex': 'msui-playback-listIndex',
-  'listItems': 'msui-playback-listItems',
-  'listRow': 'msui-playback-listRow',
-  'listRows': 'msui-playback-listRows',
-  'listRowsContent': 'msui-playback-listRowsContent',
-  'listTitle': 'msui-playback-listTitle',
   'mark': 'msui-playback-mark',
   'marks': 'msui-playback-marks',
   'plain': 'msui-playback-plain',
-  'playbackBar': 'msui-playback-playbackBar',
   'playhead': 'msui-playback-playhead',
   'position': 'msui-playback-position',
   'rowWrap': 'msui-playback-rowWrap',
-  'scrubber': 'msui-playback-scrubber',
   'speed': 'msui-playback-speed',
   'status': 'msui-playback-status',
   'stepFooter': 'msui-playback-stepFooter',
@@ -68,8 +51,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   --msui-icon-size: var(--msui-icon-sm);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
@@ -142,7 +124,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-bar {
   min-width: 0;
-  height: var(--msui-header);
+  height: var(--msui-bar-height, var(--msui-header));
   padding-inline: var(--msui-surface-pad);
   align-items: center;
   gap: 0;
@@ -171,14 +153,8 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   min-width: 0;
   max-width: 168px;
   padding-inline: var(--msui-space-2);
-  white-space: nowrap;
   font-weight: var(--msui-weight-strong);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 0 auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-playback-title {
@@ -195,11 +171,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 0 auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 }
 
@@ -208,11 +180,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   padding-inline: var(--msui-space-2);
   color: var(--msui-text-muted);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 }
 
@@ -226,66 +194,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   }
 }
 
-.msui-playback-scrubber {
-  min-width: 40px;
-  height: var(--msui-icon);
-  margin: 0 var(--msui-space-2);
-  -webkit-appearance: none;
-  appearance: none;
-  cursor: pointer;
-  background: none;
-  flex: 96px;
-
-  &::-webkit-slider-runnable-track {
-    background: linear-gradient(to right,
-      var(--msui-text-muted) var(--msui-progress, 0%),
-      var(--msui-line-strong) var(--msui-progress, 0%));
-    border-radius: 1px;
-    height: 2px;
-  }
-
-  &::-webkit-slider-thumb {
-    background: var(--msui-text);
-    -webkit-appearance: none;
-    appearance: none;
-    border-radius: 50%;
-    width: 10px;
-    height: 10px;
-    margin-top: -4px;
-  }
-
-  &::-moz-range-track {
-    background: var(--msui-line-strong);
-    border-radius: 1px;
-    height: 2px;
-  }
-
-  &::-moz-range-progress {
-    background: var(--msui-text-muted);
-    border-radius: 1px;
-    height: 2px;
-  }
-
-  &::-moz-range-thumb {
-    background: var(--msui-text);
-    border: 0;
-    border-radius: 50%;
-    width: 10px;
-    height: 10px;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: 2px;
-    border-radius: var(--msui-radius-sm);
-  }
-
-  &:disabled {
-    cursor: default;
-    opacity: .5;
-  }
-}
-
 .msui-playback-track {
   --msui-knob-half: 5px;
   min-width: 40px;
@@ -295,7 +203,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   display: flex;
   position: relative;
 
-  & > .msui-playback-scrubber {
+  & > .msui-playback-scrubber-range {
     flex: auto;
     min-width: 0;
     margin: 0;
@@ -400,13 +308,9 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   color: inherit;
   font: inherit;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   background: none;
   border: 0;
   grid-column: names;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   display: flex;
   overflow: hidden;
 
@@ -438,11 +342,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-lanes:has(button.msui-playback-laneName) .msui-playback-laneName:not(button) {
   --msui-lane-fold: calc(12px + var(--msui-space-1));
-}
-
-.msui-playback-laneLabel {
-  min-width: 0;
-  overflow: hidden;
 }
 
 .msui-playback-laneTrack {
@@ -555,7 +454,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   &[data-cell="track"] {
     grid-column: track;
 
-    & > .msui-playback-scrubber, & > .msui-playback-track {
+    & > .msui-playback-scrubber-range, & > .msui-playback-track {
       flex: auto;
     }
   }
@@ -659,77 +558,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   margin-inline-end: 0;
 }
 
-.msui-playback-list {
-  gap: var(--msui-space-1);
-  min-width: 240px;
-  padding: 0 var(--msui-surface-pad) var(--msui-surface-pad);
-  display: grid;
-}
-
-.msui-playback-listRows {
-  max-height: 216px;
-}
-
-.msui-playback-listRowsContent {
-  grid-template-columns: minmax(0, 1fr);
-  display: grid;
-}
-
-.msui-playback-listItems {
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-}
-
-.msui-playback-listRow {
-  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--msui-icon-gap);
-  width: 100%;
-  height: var(--msui-row);
-  padding: 0 var(--msui-inner);
-  border-radius: var(--msui-radius-md);
-  color: var(--msui-text-muted);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  display: grid;
-
-  &:hover {
-    background: var(--msui-control-hover);
-    color: var(--msui-text);
-  }
-
-  &[aria-current] {
-    color: var(--msui-accent);
-  }
-
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-}
-
-.msui-playback-listIndex {
-  color: var(--msui-text-subtle);
-  font-size: var(--msui-text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
-
-.msui-playback-listTitle {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
-}
-
 .msui-playback-description {
   max-height: 40cqh;
 }
@@ -765,7 +593,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 }
 
 @container msui-row-content (width < 200px) {
-  .msui-playback-bar > .msui-playback-scrubber, .msui-playback-bar > .msui-playback-track {
+  .msui-playback-bar > .msui-playback-scrubber-range, .msui-playback-bar > .msui-playback-track {
     margin-inline: var(--msui-space-1);
   }
 }
@@ -781,163 +609,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
         display: none;
       }
     }
-  }
-}
-
-.msui-playback-playbackBar {
-  --msui-icon-size: var(--msui-icon);
-  align-items: center;
-  gap: var(--msui-space-2);
-  box-sizing: border-box;
-  min-width: 0;
-  max-width: 100%;
-  width: var(--msui-playback-width, 448px);
-  padding: var(--msui-surface-pad);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
-  color: var(--msui-text);
-  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
-  animation: msui-playback-enter var(--msui-enter) both;
-  display: flex;
-  container: msui-playback / inline-size;
-
-  &[data-layout="compact"] {
-    width: var(--msui-playback-compact-width, 320px);
-    gap: var(--msui-space-1);
-  }
-
-  &:not(:has([data-grow])) {
-    width: fit-content;
-    container-type: normal;
-  }
-
-  &[data-variant="inline"] {
-    width: 100%;
-    box-shadow: none;
-    background: none;
-    border-radius: 0;
-    padding: 0;
-    animation: none;
-  }
-
-  & button {
-    color: var(--msui-text-muted);
-
-    &:hover:not(:disabled, [aria-disabled="true"]), &[aria-pressed="true"], &[aria-expanded="true"] {
-      color: var(--msui-text);
-    }
-
-    &[aria-disabled="true"] {
-      color: var(--msui-text-subtle);
-      opacity: .4;
-    }
-  }
-}
-
-@keyframes msui-playback-enter {
-  from {
-    opacity: 0;
-    translate: 0 var(--msui-rise);
-  }
-}
-
-.msui-playback-barGroup {
-  flex: none;
-  align-items: center;
-  min-width: 0;
-  display: flex;
-
-  & + & {
-    border-inline-start: 1px solid var(--msui-line);
-    padding-inline-start: var(--msui-space-2);
-  }
-
-  &[data-grow] {
-    flex: 1 1 0;
-  }
-
-  & .msui-playback-scrubber {
-    min-width: var(--msui-playback-scrubber-min, 64px);
-  }
-}
-
-.msui-playback-barClip {
-  flex: 1 1 0;
-  align-items: center;
-  min-width: 0;
-  display: flex;
-}
-
-.msui-playback-barFold {
-  flex: none;
-  display: inline-flex;
-  position: relative;
-
-  &[data-playing]:after {
-    inset-inline: 4px;
-    background: linear-gradient(to right,
-      var(--msui-text-muted) var(--msui-progress, 0%),
-      var(--msui-line) var(--msui-progress, 0%));
-    content: "";
-    pointer-events: none;
-    border-radius: 1px;
-    height: 2px;
-    position: absolute;
-    bottom: 1px;
-  }
-}
-
-.msui-playback-barPosition, .msui-playback-barTime {
-  min-width: 40px;
-  padding-inline: var(--msui-space-1);
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  white-space: nowrap;
-  flex: none;
-}
-
-.msui-playback-barTime {
-  min-width: 72px;
-}
-
-.msui-playback-barSr {
-  clip-path: inset(50%);
-  white-space: nowrap;
-  width: 1px;
-  height: 1px;
-  position: absolute;
-  overflow: hidden;
-}
-
-.msui-playback-barPosition:focus-visible {
-  outline: 2px solid var(--msui-focus);
-  outline-offset: -2px;
-  border-radius: var(--msui-radius-sm);
-}
-
-.msui-playback-barMark {
-  width: var(--msui-row);
-  height: var(--msui-row);
-  color: var(--msui-text-muted);
-  flex: none;
-  justify-content: center;
-  align-items: center;
-  display: inline-flex;
-}
-
-@container msui-playback (width < 360px) {
-  .msui-playback-barTime {
-    display: none;
-  }
-}
-
-@container msui-playback (width < 280px) {
-  .msui-playback-barPosition, .msui-playback-barMark {
-    display: none;
   }
 }
 }

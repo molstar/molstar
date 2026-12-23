@@ -119,6 +119,7 @@ export function checkForm(t: object, f: RowForm): string | undefined {
   for (const x of fields) {
     if (!isObject(x) || typeof x.name !== 'string' || !isColumn(x.column as Column))
       return 'a field is not a named column';
+    if ((x.column as unknown) instanceof BigUint64Array) return `the field ${x.name} is of uint64: give ids as text`;
     if ((x.column as Column).length !== n) return 'columns of unequal lengths';
   }
   return undefined;

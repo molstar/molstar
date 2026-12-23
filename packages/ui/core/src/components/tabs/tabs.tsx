@@ -21,11 +21,11 @@ import {
   watch,
 } from '../../dom/index.js';
 import { held, state } from '../../state.js';
-import { type ContextMenuItem, menuLevels } from '../context-menu/menu-level.js';
+import { type MenuItem, menuLevels } from '../context-menu/menu-level.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { selectLoader } from '../segmented/select-load.js';
-import { Floating } from '../select/floating.js';
+import { Floating } from '../popover/floating.js';
 import { overflowTabs, tabsFit } from './fit.js';
 import { classes } from './_generated/tabs.module.css.js';
 
@@ -42,8 +42,8 @@ export interface TabItem {
   disabled?: boolean | string;
 }
 
-/** The strip's words (the app's): its overflow button's name and tip. */
-export const DefaultTabLabels = { more: 'More tabs' } as const;
+/** The strip's words (the app's): its overflow button's name and tip, and why a tab in its menu that gives no reason is greyed. */
+export const DefaultTabLabels = { more: 'More tabs', disabled: 'Not available now' } as const;
 
 export type TabLabels = { readonly [K in keyof typeof DefaultTabLabels]: string };
 
@@ -118,6 +118,7 @@ export function TabStrip(props: TabStripProps) {
         role="tab"
         id={tabId(i)}
         class={classes.tab}
+        data-tab={t.id}
         aria-selected={derive(value, (v) => v === t.id)}
         aria-disabled={t.disabled ? 'true' : undefined}
         aria-label={props.iconOnly ? t.label : undefined}
@@ -232,10 +233,18 @@ export function TabStrip(props: TabStripProps) {
   };
 
   // The tabs behind the menu, in their order, as its rows.
-  const moreItems = (): ContextMenuItem[] =>
+  const moreItems = (): MenuItem[] =>
     tabs.flatMap((t, i) =>
       shown(i) && buttons[i].hasAttribute('data-overflow')
-        ? [{ id: t.id, label: t.label, icon: t.icon, disabled: t.disabled, run: () => pick(i, true) }]
+        ? [
+            {
+              id: t.id,
+              label: t.label,
+              icon: t.icon,
+              reason: t.disabled === true ? labels.disabled : t.disabled || undefined,
+              run: () => pick(i, true),
+            },
+          ]
         : [],
     );
 
@@ -354,12 +363,11 @@ export function TabStrip(props: TabStripProps) {
  * focus on its first row. A choice closes it (the choice puts the focus on its tab); Escape or Tab closes it, the focus
  * back on the button; a press outside closes it.
  */
-function MoreMenu(props: { anchor: HTMLElement; items: readonly ContextMenuItem[]; label: string; close(): void }) {
+function MoreMenu(props: { anchor: HTMLElement; items: readonly MenuItem[]; label: string; close(): void }) {
   const el = (<div class={classes.menu} />) as HTMLElement;
   const levels = menuLevels(props.items, {
     label: props.label,
     hosted: true,
-    popovers: true,
     mount: () => el,
     close: props.close,
     tabTo: () => props.anchor,
@@ -367,7 +375,7 @@ function MoreMenu(props: { anchor: HTMLElement; items: readonly ContextMenuItem[
   el.append(levels.el);
   dismissable({ layer: () => el, anchor: props.anchor, tab: true, close: props.close, refocus: () => props.anchor });
   const floating = (
-    <Floating anchor={props.anchor} align="end">
+    <Floating anchor={props.anchor} align="end" onGone={props.close}>
       {el}
     </Floating>
   );

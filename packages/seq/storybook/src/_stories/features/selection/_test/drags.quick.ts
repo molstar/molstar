@@ -56,7 +56,7 @@ describe('a drag-select’s frame, bounded', () => {
           v.input.move(p[0], p[1]);
           v.draw();
         },
-        { control: false },
+        { control: false, why: 'a step makes the new selection value, kilobytes: held to a bound, not to nothing' },
       ).r;
       v.input.up();
       v.retire();

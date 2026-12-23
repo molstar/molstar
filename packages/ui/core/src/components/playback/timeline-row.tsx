@@ -16,7 +16,6 @@ import {
   type Child,
   effect,
   For,
-  frameState,
   observeResize,
   onCleanup,
   requestFrameCallback,
@@ -24,14 +23,19 @@ import {
   setStyle,
   Show,
   uniqueId,
+  watch,
 } from '../../dom/index.js';
 import { held } from '../../state.js';
 import { Button } from '../button/button.js';
+import { fieldEdit, rangeEvents } from '../field/field-edit.js';
+import { setValue } from '../field/number-input.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { Select } from '../select/select.js';
 import { classes } from './_generated/playback.module.css.js';
+import { classes as scrubberClasses } from './_generated/scrubber.module.css.js';
 import type { PlaybackLabels } from './labels.js';
-import { Lead, labelsOf, None, PlayButton } from './playback.js';
+import { Lead } from './playback-deck.js';
+import { labelsOf, None, PlayButton } from './playback-parts.js';
 import {
   clamped,
   type LaneInstant,
@@ -48,6 +52,7 @@ import {
   timelineShown,
   timelineValueText,
 } from './timeline-model.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** A timeline row's props. */
 export interface TimelineRowProps {
@@ -186,7 +191,7 @@ function NoClock(props: TimelineRowProps & { timeline?: string; refocus?: () => 
       }}
     >
       {cell('names', props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />)}
-      <span class={classes.empty}>{labels.noClock}</span>
+      <CutText text={labels.noClock} class={classes.empty} />
     </div>
   );
 }
@@ -205,34 +210,36 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
   const end = derive(length, (n) => (timed ? n : n - 1));
   const fraction = derive([at, end], (a, e) => (e > 0 ? Math.min(a, e) / e : 0));
   const progress = derive(fraction, (f) => `${100 * f}%`);
-  // Pointer-rate input (dom §3): the scrubber's value is offered at each input and seeks once a frame. Never equal, so
-  // a pick of the value it last sought seeks again after the model moved on.
-  const seeking = frameState<number | undefined>(undefined, () => false);
-  effect(seeking, (v) => {
-    if (v !== undefined) model.seek?.(v);
+  // A drag seeks once a frame, and Escape goes back to where it was (field §3).
+  // (a model that seeks a file answers late: the knob stays where it was put, a step goes on from the last one)
+  const seeking = fieldEdit<number>({
+    value: () => at.value,
+    set: (v) => model.seek?.(v),
+    show: () => show(),
   });
   // One frame back or forth, past the end to the start when periodic.
   const step = (by: number) => {
     const n = length.value;
     if (n < 2) return;
-    const i = at.value + by;
-    model.seek?.(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
+    const i = seeking.value() + by;
+    seeking.change(model.periodic ? ((i % n) + n) % n : Math.min(Math.max(i, 0), n - 1));
   };
-  const scrubber = (
+  const scrubber: HTMLInputElement = (
     <input
-      class={classes.scrubber}
+      class={scrubberClasses.range}
       type="range"
       min="0"
       max={max}
       step={timed ? derive(model.step ?? None, (s) => (s && s > 0 ? String(s) : 'any')) : '1'}
-      value={derive(at, String)}
       style={{ '--msui-progress': progress }}
       aria-label={timed ? labels.time : labels.frame}
       aria-valuetext={valueText}
       disabled={!model.seek}
-      onInput={(e: Event) => seeking.offer(Number((e.currentTarget as HTMLInputElement).value))}
+      {...rangeEvents(seeking, () => Number(scrubber.value))}
     />
   ) as HTMLInputElement;
+  const show = () => setValue(scrubber, String(seeking.value()));
+  watch([at, end], show);
   // With marks, the scrubber and its marks over it take its place in the row (the Tab order: the scrubber, the marks).
   const track =
     props.marks === undefined ? (
@@ -288,18 +295,9 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       {cell(
         'names',
         props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />,
-        props.label === undefined ? null : (
-          <span class={classes.label} data-tip-overflow="">
-            {label}
-          </span>
-        ),
+        props.label === undefined ? null : <CutText text={label} class={classes.label} />,
       )}
-      {cell(
-        'readout',
-        <span class={classes.counter} data-tip-overflow="">
-          {position}
-        </span>,
-      )}
+      {cell('readout', <CutText text={position} class={classes.counter} />)}
       {cell('track', track)}
       {cell(
         'controls',
@@ -379,25 +377,19 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
       {cell(
         'names',
         props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />,
-        props.label === undefined ? null : (
-          <span class={classes.label} data-tip-overflow="">
-            {label}
-          </span>
-        ),
+        props.label === undefined ? null : <CutText text={label} class={classes.label} />,
       )}
       {/* Indeterminate progress (no end): its value said as text, not live (it changes every step). */}
       {cell(
         'readout',
-        <span
+        <CutText
+          text={position}
           class={classes.status}
           role="progressbar"
           aria-label={derive(label, labels.status)}
           aria-valuetext={valueText}
           data-playing={model.playing}
-          data-tip-overflow=""
-        >
-          {position}
-        </span>,
+        />,
       )}
       {cell(
         'controls',
@@ -665,9 +657,7 @@ function Lane(props: { lane: TimelineLane; depth: number; path: readonly string[
   if (!lane.lanes?.length) {
     return (
       <div class={classes.lane} role="listitem" aria-level={level} style={{ '--msui-depth': depth }}>
-        <span class={classes.laneName} data-tip-overflow="">
-          {lane.label}
-        </span>
+        <CutText text={lane.label} class={classes.laneName} />
         <LaneTrack lane={lane} folded={false} ctx={ctx} />
       </div>
     );
@@ -696,9 +686,7 @@ function Lane(props: { lane: TimelineLane; depth: number; path: readonly string[
           }}
         >
           <Icon name="chevron-right" />
-          <span class={classes.laneLabel} data-tip-overflow="">
-            {lane.label}
-          </span>
+          <CutText text={lane.label} />
         </button>
         <Show when={folded} fallback={() => <LaneTrack lane={lane} folded={false} ctx={ctx} />}>
           {() => (

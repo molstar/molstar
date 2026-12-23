@@ -29,10 +29,12 @@ export const classes = {
   'slot': 'msui-stage-slot',
   'stage': 'msui-stage-stage',
   'status': 'msui-stage-status',
+  'toolDrawing': 'msui-stage-toolDrawing',
   'toolbar': 'msui-stage-toolbar',
   'tools': 'msui-stage-tools',
   'top': 'msui-stage-top',
   'topRight': 'msui-stage-topRight',
+  'topRightParts': 'msui-stage-topRightParts',
   'upper': 'msui-stage-upper',
 } as const;
 
@@ -50,6 +52,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-drawn-left: 0px;
   --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
   background: var(--msui-stage-color, #fff);
@@ -93,13 +96,22 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   pointer-events: none;
   position: absolute;
 
-  & * {
+  && * {
     pointer-events: none;
   }
 
-  & [data-msui-hit], & [data-msui-hit] * {
+  && [data-msui-hit], && [data-msui-hit] * {
     pointer-events: auto;
   }
+}
+
+.msui-stage-toolDrawing {
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .msui-stage-ink {
@@ -136,7 +148,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   overflow: clip;
 }
 
-:where(.msui-stage-line) > :not(:last-child) {
+:where(.msui-stage-line) > :where(:not(:last-child)) {
   flex-shrink: 1000;
 }
 
@@ -234,7 +246,13 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
     var(--msui-stage-middle) -
     2 *
     var(--msui-space-2));
-  max-width: var(--msui-stage-status-most);
+  --msui-stage-status-past: max(0px,
+    var(--msui-stage-drawn-left) -
+    var(--msui-stage-edge) -
+    var(--msui-stage-inset-left) -
+    var(--msui-stage-cover-left));
+  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-status-past));
+  margin-left: var(--msui-stage-status-past);
   align-items: end;
   gap: var(--msui-space-1);
   grid-area: status;
@@ -242,7 +260,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-stage[data-reserve] .msui-stage-status {
-  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+  max-width: calc(min(var(--msui-stage-status-most), 50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)) -
+    var(--msui-stage-status-past));
 }
 
 .msui-stage-chips {
@@ -322,7 +341,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 }
 
-.msui-stage-toolbar > *, .msui-stage-lead > *, .msui-stage-status > *, .msui-stage-chips > *, .msui-stage-row > *, .msui-stage-tools {
+:where(.msui-stage-toolbar, .msui-stage-lead, .msui-stage-status, .msui-stage-chips, .msui-stage-row) > *, .msui-stage-tools {
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
 }
 
@@ -344,37 +363,47 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-topRight {
-  align-items: flex-end;
-  gap: var(--msui-space-2);
+  pointer-events: none;
   max-width: min(calc(70 * var(--msui-unit)), 60%);
   max-height: 100%;
   margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
+  flex: none;
+}
+
+.msui-stage-topRightParts {
+  align-items: flex-end;
+  gap: var(--msui-space-2);
   padding: var(--msui-space-2);
   flex-direction: column;
-  flex: none;
   display: flex;
-  overflow-y: auto;
 }
 
 .msui-stage-hint {
   top: calc(var(--msui-stage-toolbar-room, 0px) + var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
   z-index: var(--msui-z-raised, 1);
   align-items: center;
-  gap: var(--msui-space-2);
+  gap: var(--msui-space-1) var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-space-3));
-  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  box-sizing: border-box;
+  --msui-stage-chip-button: calc(7 * var(--msui-unit));
+  --msui-segmented-bare-height: var(--msui-stage-chip-button);
+  padding: var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
+  flex-wrap: wrap;
   width: max-content;
   display: flex;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+
+  && > button {
+    --msui-button-height: var(--msui-stage-chip-button);
+  }
 }
 
 .msui-stage-hintModes {
@@ -383,8 +412,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
 .msui-stage-hint[data-placement="line"] {
   z-index: auto;
-  box-sizing: border-box;
   white-space: nowrap;
+  flex-wrap: nowrap;
   max-width: none;
   height: 100%;
   position: relative;
@@ -394,38 +423,15 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   & .msui-stage-hintText {
     white-space: nowrap;
-  }
-
-  & > button {
-    --msui-button-height: calc(7 * var(--msui-unit));
-    padding-inline: var(--msui-space-2);
-    border-radius: var(--msui-radius-md);
-  }
-
-  & .msui-stage-hintModes {
-    --msui-segmented-height: calc(7 * var(--msui-unit));
-    --msui-segmented-pad: 0px;
-    margin-inline-start: calc(-1 * var(--msui-space-2));
-  }
-
-  & [role="radiogroup"] {
-    box-shadow: none;
-    background: none;
-  }
-
-  & [role="radio"] {
-    border-radius: var(--msui-radius-md);
-
-    &[aria-checked="true"] {
-      background: var(--msui-control-active);
-      box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
-    }
+    flex: none;
   }
 }
 
 .msui-stage-hintText {
+  flex: 1 1 calc(40 * var(--msui-unit));
   white-space: normal;
   overflow-wrap: anywhere;
+  margin-inline-start: calc(var(--msui-space-3) - var(--msui-surface-pad));
 }
 
 .msui-stage-hintTitle {

@@ -6,4 +6,5 @@
 
 // @molstar/core/repr/codecs/json: the JSON codec, the default interchange (_spec/codecs.md "Codecs").
 
+export { InexactJsonError, parseJsonExact } from './integers.js';
 export { fromJson, JsonCodec, type JsonOptions, jsonCodec, parseJson, printJson, toJson } from './json.js';

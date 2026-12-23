@@ -9,10 +9,12 @@
 // preview and label; a choice is one `move` of the person's, as a drop is.
 
 import { State, type ReadonlyState } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
+import type { OwnAction } from '../components/action/action.js';
+import type { MenuItem, MenuPlace } from '../components/context-menu/menu-level.js';
 import type { DockZone } from './dock-targets.js';
 import { findGroup, findView, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
+import { refusalWords } from './shell-labels.js';
 import { PlacementRows, placementRows } from './placement-items.js';
 
 /** The places read for one view, when a menu opened. */
@@ -78,7 +80,7 @@ export function moveToPending(shell: ShellModel): Promise<void> | undefined {
 const listed = (z: DockZone) =>
   z.target.kind !== 'place' &&
   (!!z.guide || !!z.unboxed || !!z.listed) &&
-  (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere'));
+  (!z.refused || (z.refused !== 'unchanged' && z.refused !== 'nowhere' && z.refused !== 'noPart'));
 
 /** The rail's group joins by its slot (the rail's own row), never by a second Join of the same place. */
 const railJoin = (zones: readonly DockZone[]) => {
@@ -153,26 +155,22 @@ export function moveToZone(
   const refused = shell.move(ref, zone.target, { by });
   if (refused) {
     const who = refused.ref ? shell.paneTitle(refused.ref).value : title;
-    return refused.refused === 'standsAlone'
-      ? t.standsAlone(who)
-      : refused.refused === 'cannotMove'
-        ? t.cannotMove(who)
-        : refused.refused === 'layoutLocked'
-          ? t.layoutLocked
-          : refused.refused === 'unchanged'
-            ? t.layoutUnchanged
-            : t.dockNowhere;
+    return refusalWords(t, refused, who) ?? (refused.refused === 'unchanged' ? t.layoutUnchanged : t.dockNowhere);
   }
   hosts.get(shell)?.moved(ref, say ? t.moved(title, zone.label) : undefined);
   return undefined;
 }
 
+/** A row of the submenu: an action of the shell's own. */
+type MoveRow = OwnAction & MenuPlace;
+
 /** A Beside the content row: the person's `place` at its side, greyed with the view's reason when it refuses it. */
-function besideRow(shell: ShellModel, ref: ViewRef, z: DockZone, r: ContextMenuItem): ContextMenuItem {
-  if (z.target.kind !== 'region' || r.disabled) return r;
+function besideRow(shell: ShellModel, ref: ViewRef, z: DockZone, r: MoveRow): MoveRow {
+  // without placements a move as any
+  if (z.target.kind !== 'region' || r.reason || !shell.hasPart('placements')) return r;
   const side = z.target.side;
   const refused = shell.placements.refusal(ref, 'beside', side);
-  if (refused) return { ...r, disabled: refused, onActive: undefined };
+  if (refused) return { ...r, reason: refused, onActive: undefined };
   return {
     ...r,
     run: () => {
@@ -189,7 +187,7 @@ function besideRow(shell: ShellModel, ref: ViewRef, z: DockZone, r: ContextMenuI
  * one a lock forbids greyed with its reason, one that changes nothing not listed. None for a view the person may not move
  * (a fixed one, a locked layout), and none where no frame shows. Read when the menu is built (when it opens).
  */
-export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | undefined {
+export function moveToMenu(shell: ShellModel, ref: ViewRef): MenuItem | undefined {
   if (!shell.mayMove(ref)) return undefined;
   const host = hosts.get(shell);
   const read = host?.read(ref);
@@ -198,7 +196,7 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
     // lacks Move to for the load).
     const pending = host?.pending?.();
     if (!pending) return undefined;
-    let filled: readonly ContextMenuItem[] | undefined;
+    let filled: readonly MenuItem[] | undefined;
     void pending.then(() => {
       const items = moveToMenu(shell, ref)?.items;
       filled = typeof items === 'function' ? items() : (items ?? []);
@@ -208,18 +206,17 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
       label: shell.labels.moveTo,
       icon: 'move-3d',
       get items() {
-        return filled ?? [{ id: 'move:loading', label: '…', disabled: shell.labels.moveTo, run: () => {} }];
+        return filled ?? [{ id: 'move:loading', label: '…', reason: shell.labels.moveTo }];
       },
-      run: () => {},
     };
   }
   const t = shell.labels;
   const layout = shell.layout.value;
   const offered = read.zones.filter(listed);
-  const row = (z: DockZone, index: number): ContextMenuItem => ({
+  const row = (z: DockZone, index: number): MoveRow => ({
     id: `move:${index}`,
     label: z.label,
-    disabled: z.refused ? z.reason : undefined,
+    reason: z.refused ? z.reason : undefined,
     // the drag's preview while the row is active; the menu ends it with the next row, or its close
     onActive: z.refused || z.unboxed ? undefined : () => read.preview(z),
     run: () => {
@@ -231,10 +228,7 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
   const rows = (zs: readonly DockZone[]) => zs.map((z) => row(z, n++));
   const rail = offered.find((z) => z.pictogram === 'rail');
   const isRailJoin = railJoin(read.zones);
-  const items: ContextMenuItem[] = [
-    ...rows(offered.filter((z) => z.target.kind === 'edge')),
-    ...(rail ? rows([rail]) : []),
-  ];
+  const items: MenuItem[] = [...rows(offered.filter((z) => z.target.kind === 'edge')), ...(rail ? rows([rail]) : [])];
   const joins = offered.filter((z) => z.pictogram === 'join' && !isRailJoin(z));
   rows(joins).forEach((r, k) => items.push({ ...r, separated: k === 0 }));
   const inGroup = findView(layout, ref)?.group.id;
@@ -249,7 +243,6 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
       label: g === inGroup ? t.moveOutOfGroup : t.moveBeside(lead ? shell.paneTitle(lead).value : ''),
       separated: k === 0 && !joins.length,
       items: rows(splits),
-      run: () => {},
     });
   });
   // The placements on the stage (shell §2.1, Placements): Beside the content › its sides, each a `place` (its share of
@@ -261,22 +254,26 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem | u
       label: t.moveBesideContent,
       separated: true,
       items: content.map((z) => besideRow(shell, ref, z, row(z, n++))),
-      run: () => {},
     });
   }
   // A band at each edge (shell §2.1, Bands): the compass's outer guides, a refused edge greyed with its reason.
   const bands = offered.filter((z) => z.target.kind === 'band');
   rows(bands).forEach((r, k) => items.push({ ...r, separated: k === 0 && !content.length }));
-  const now = shell.placements.placementOf(ref);
+  const now = shell.hasPart('placements') ? shell.placements.placementOf(ref) : undefined;
   const stage = placementRows(
     shell,
     ref,
     PlacementRows.filter((r) => (r.placement === 'replace' || r.placement === 'over') && r.placement !== now),
   ).map(
-    (r, k): ContextMenuItem => ({ ...r, checked: undefined, separated: k === 0 && !content.length && !bands.length }),
+    (r, k): MoveRow => ({
+      ...(r as MoveRow),
+      choice: undefined,
+      on: undefined,
+      separated: k === 0 && !content.length && !bands.length,
+    }),
   );
   items.push(...stage);
   const window = offered.find((z) => z.target.kind === 'float');
   if (window) items.push({ ...row(window, n++), separated: !content.length && !stage.length });
-  return items.length ? { id: 'move-to', label: t.moveTo, icon: 'move-3d', items, run: () => {} } : undefined;
+  return items.length ? { id: 'move-to', label: t.moveTo, icon: 'move-3d', items } : undefined;
 }

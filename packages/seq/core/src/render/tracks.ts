@@ -200,7 +200,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const grants = fit?.grants;
   // a text section's lines leave the right columns their room (the text layout known by its registered name, as the
   // rows and grid ones below: never by the built-in's identity, which would bundle it into every composition)
-  const textWidth = input.size.width - (fit?.right ?? 0);
+  // (and the rail its slot: the last letter ends before it, _spec/render-layout.md "Render", Section scroll)
+  const textWidth = input.size.width - (fit?.right ?? 0) - (state.sectionSlot ? SlimRailPx : 0);
   const extents = new Map<string, [number, number]>();
   const theme: ThemeContext = viewTheme(
     input.view,

@@ -11,11 +11,12 @@ import { domView } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { ToolbarLine } from '../../stage/toolbar-line.js';
-import { overItem, placementItem } from '../placement-items.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
 import { viewHandle } from '../view-handle.js';
 import { Scene } from './placements.js';
+import { overItems, viewItem } from './view-items.js';
+import { standardParts } from '../standard-parts.js';
 
 // A view's handle (shell §2.1): views the app draws a handle for (a grip in a body, a chip on the line), moved by one
 // drag onto the content's Over and In place among the drag's targets; a refused target; a docked home.
@@ -70,7 +71,7 @@ export const handleViews: readonly ShellViewDef[] = [
     title: 'Crop',
     icon: 'crop',
     home: 'stage',
-    placements: { first: 'over', drop: 'stage', overFrame: 'card', cardMax: { width: 420, height: 260 } },
+    placements: { first: 'over', drop: 'stage', card: { width: 420, height: 260, header: false } },
     render: gripView('crop', 'Move Crop', ['Width 1920', 'Height 1080']),
   },
   {
@@ -87,14 +88,14 @@ export const handleViews: readonly ShellViewDef[] = [
 function HandleStage(props: { shell: ShellModel }) {
   const { shell } = props;
   const model = new StageModel();
-  const chip = (ref: string) => ({ ...placementItem(shell, ref), attach: (b: HTMLElement) => viewHandle(b, ref) });
+  const chip = (ref: string) => ({ ...viewItem(shell, ref), attach: (b: HTMLElement) => viewHandle(b, ref) });
   const items = [chip('crop'), chip('legend')];
-  const view = derive(overItem(shell), (over) => [...items, ...over]);
+  const view = derive(overItems(shell), (over) => [...items, ...over]);
   return (
     <Stage
       model={model}
       canvas={<Scene shell={shell} />}
-      toolbar={<ToolbarLine stage={model} view={view} />}
+      toolbar={<ToolbarLine stage={model} items={view} />}
       status={<span data-stage-status="">Drag a grip or a chip onto the content</span>}
       insets={shell.stageInsets}
       onStageChrome={(c) => shell.setStageChrome(c)}
@@ -104,7 +105,7 @@ function HandleStage(props: { shell: ShellModel }) {
 
 /** The Drag by handle story's shell, in `over`: Files and Outline at the left, the stage with its line. */
 export function HandleDemo(props: { setup?: (shell: ShellModel) => void } = {}) {
-  const shell = new ShellModel({ docking: 'over', moves: 'all', sizes: { left: 220 } });
+  const shell = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all', sizes: { left: 220 } });
   shell.registerViews(handleViews);
   shell.show('files');
   shell.show('outline');

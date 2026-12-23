@@ -487,6 +487,21 @@ describe('HistoryModel', () => {
 });
 
 describe('HistoryModel, to a step', () => {
+  it('tells the port which step a restore undoes or redoes; none for a run that failed', async () => {
+    const s = store({ a: 0 });
+    const told: (string | undefined)[] = [];
+    const restore = (c: Record<string, number>, label?: string) => {
+      told.push(label);
+      return s.port.restore(c);
+    };
+    const h = new HistoryModel({ ...s.port, restore });
+    for (let i = 1; i <= 2; i++) await h.run(`Set a to ${i}`, person, async () => s.set('a', i));
+    expectOk(await h.undoTo(h.steps.value[1].id));
+    expectOk(await h.redo());
+    await h.run('Fail', person, async () => false, { failed: (ok) => !ok });
+    expect(told).toEqual(['Set a to 2', 'Set a to 1', 'Set a to 1', undefined]);
+  });
+
   it('undoes a step and every later one, and redoes up to a step undone', async () => {
     const s = store({ a: 0 });
     const h = new HistoryModel(s.port);

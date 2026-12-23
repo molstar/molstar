@@ -21,14 +21,17 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
-import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
-import { Icon } from '../icon/icon.js';
+import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { lucideCheck } from '../icon/_generated/lucide/check.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
 import { classes } from './_generated/select.module.css.js';
-import { Floating, floatingAnchor, Navigable } from './floating.js';
+import { Floating, floatingAnchor, Navigable } from '../popover/floating.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** An option: its value, its label, and the group it is listed under (Mol*'s option categories), if any. */
 export type SelectOption = readonly [value: string, label: string, group?: string];
@@ -39,6 +42,8 @@ export interface SelectProps {
   onChange?(value: string): void;
   /** As `Button`'s sizes: `md` (default) a row's height (24px), on its own; `sm` a control (20px), in a form row. */
   size?: 'sm' | 'md';
+  /** Shown while the value is none of the options (several values, none picked). */
+  placeholder?: MaybeReactive<string>;
   class?: string;
   /** Tooltip (`data-tip`); the accessible name when there is no `aria-label`. */
   title?: string;
@@ -80,7 +85,10 @@ export function Select(props: SelectProps) {
       ? undefined
       : state<string | undefined>(props.value as string | undefined);
   const value = local ?? held<string | undefined>(props.value, undefined);
-  const label = derive(value, (v) => props.options.find((o) => o[0] === v)?.[1] ?? '');
+  const label = derive(
+    [value, held(props.placeholder, '')],
+    (v, none) => props.options.find((o) => o[0] === v)?.[1] ?? none,
+  );
   let anchor!: HTMLElement;
   const button = (
     <SelectButton
@@ -123,7 +131,7 @@ export function Select(props: SelectProps) {
           return placement === 'inline' ? (
             list
           ) : (
-            <Floating anchor={anchor} placement={placement}>
+            <Floating anchor={anchor} placement={placement} onGone={() => open.set(false)}>
               {list}
             </Floating>
           );
@@ -134,14 +142,14 @@ export function Select(props: SelectProps) {
 }
 
 /**
- * The closed choice: the current option's label and a chevron; toggles `open`. The label is a string or a state of one,
- * or a node the caller writes (a text node a form row's watch sets). Its name holds the label it shows (styles §10, a
- * name holds the visible words): its `aria-label`, then the label ("Speed 2×"), by `aria-labelledby` naming the button
- * itself (its `aria-label`) and the label (accname: a node naming itself reads its `aria-label`), so a node the caller
- * writes is read too.
+ * The closed choice: the current option's label (cut where it is long, styles §10) and a chevron; toggles `open`. Its
+ * name holds the label it shows (styles §10, a name holds the visible words): its `aria-label`, then the label ("Speed
+ * 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and the label (accname: a node naming itself
+ * reads its `aria-label`). `labelId`: the label's own id, for a caller that names the button by it.
  */
 export function SelectButton(props: {
-  label: MaybeReactive<string> | Node;
+  label: MaybeReactive<string>;
+  labelId?: string;
   open: State<boolean>;
   size?: 'sm' | 'md';
   title?: string;
@@ -160,10 +168,13 @@ export function SelectButton(props: {
       data-tip={props.title}
       onClick={() => props.open.set(!props.open.value)}
     >
-      <span class={classes.label} id={id && `${id}-value`}>
-        {props.label as Child}
-      </span>
-      <Icon name="chevron-down" class={classes.chevron} />
+      <CutText
+        text={props.label}
+        class={classes.label}
+        id={id ? `${id}-value` : props.labelId}
+        part={props.title !== undefined}
+      />
+      <Icon name={lucideChevronDown} class={classes.chevron} />
     </button>
   ) as HTMLButtonElement;
   watch([props.open], () => setAttr(button, 'aria-expanded', String(props.open.value)));
@@ -288,7 +299,7 @@ export function OptionList(props: {
         }}
       >
         {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}
-        <Icon name="check" class={classes.check} />
+        <Icon name={lucideCheck} class={classes.check} />
       </button>
     ) as HTMLButtonElement;
     parts?.bind(button);
@@ -365,7 +376,7 @@ export function OptionList(props: {
         onClick={() => open.set(!open.value)}
       >
         <span>{name}</span>
-        <Icon name="chevron-down" class={classes.groupChevron} />
+        <Icon name={lucideChevronDown} class={classes.groupChevron} />
       </button>
     ) as HTMLButtonElement;
     const body = (<div class={classes.groupBody}>{options.map(option)}</div>) as HTMLElement;
@@ -428,6 +439,8 @@ export function OptionList(props: {
         </div>
       ) as HTMLElement)
     : scroller;
+  // An options list itself: what floats it gives it a room (`Floating`).
+  setAttr(list, 'data-floating-list', '');
   if (many) {
     // Each member's place in its run of members as shown (`data-block`): the options and the heads that show, in order;
     // a head, a closed group or a search's misses break a run (written after the folds and the search hid theirs)
@@ -578,7 +591,7 @@ export function MenuPopover(props: {
     close: (reason) => (reason === 'outside' ? props.onClose() : props.onClose(true)),
   });
   return (
-    <Floating anchor={props.anchor} align="end">
+    <Floating anchor={props.anchor} align="end" onGone={() => props.onClose()}>
       <div
         class={classes.menuPopover}
         role="menu"
@@ -589,10 +602,8 @@ export function MenuPopover(props: {
           frame(() => el.querySelector<HTMLElement>('button:not(:disabled)')?.focus());
         }}
       >
-        {props.children}
+        <ScrollArea contentClass={classes.menuEntries}>{props.children}</ScrollArea>
       </div>
     </Floating>
   );
 }
-
-export { Floating, floatingAnchor } from './floating.js';

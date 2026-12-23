@@ -26,9 +26,17 @@ normalization.
     with a unit `number | Quantity` (its `Q`; the builder's adds a quantity string).
   - `column`: `{ of, missing?, min-length?, max-length? }`. A float column's missing value is NaN; a category's is
     `null` where `missing` says so; `missing` on an integer column is refused by `checkLanguage`: an integer has no
-    missing value without a validity list.
+    missing value without a validity list. A `uint64` column takes ids ([README.md](README.md) "Values", Integer ids); a
+    float column takes a bigint as its nearest number; every other refuses one.
   - `table`: `{ columns, key? }`, columns `column` or `list`, each required by its own `required` (as a record's field);
-    equal lengths checked; extra columns kept, each a column or a list; `key` values unique.
+    equal lengths checked; extra columns kept, each a column or a list; `key` values unique, an id compared in its one
+    form.
+- **A long integer** (a bigint, digits past 2^53 − 1) by its slot: a `number`, a unit's or not, takes its nearest number
+  (a measured value); an `integer` refuses it (`repr.schema.param.range`: it would be another integer), unless it is
+  declared `long: true`, for ids, which takes it in an id's one form within `min` and `max`; `string` and `symbol`
+  refuse it with the hint to quote it; `any` keeps it, and the slot's reader decides; a union takes the member that
+  rounds the fewest in the value, at any depth (Validation, A union). Why: rounding a measure loses nothing it had,
+  rounding an id or a count is wrong with no message.
 - **Slots read atoms by type**: a `string` slot takes a string, a symbol (its name) or a quantity (its printing,
   `7.1uM`); a `symbol` slot a symbol or a string; a `number` slot with a `unit` a number or a quantity; a quantity where
   a pure number is, `repr.schema.param.unit`. Outside typed slots (`any`, `custom`, a record of `any`) a value is what
@@ -194,7 +202,11 @@ it by address, with arguments by name and overrides. The surface and the exposed
 - **A union** reads a node by the member that takes its kind, anything else by the first member of its own type it fits
   quietly (a symbol a `symbol`, a quantity a `quantity` or a number with a unit, a string a `string`), then by the first
   member it fits quietly: a lenient reading (a symbol as its name, a string as a symbol) only when no member takes the
-  value as it is. Normalization reads it by the same member.
+  value as it is. When that first member makes a long integer its nearest number (the slot that does counts it, a
+  `number` or a float column, at any depth), the later ones are tried and the one that rounds the fewest is taken, the
+  first on a tie. Normalization reads it by the same member. Why counted where it happens: a value with no long integer
+  costs nothing more, and no second walk can disagree with the reading; what a nested union found is kept while the
+  outermost is read, or the work doubles a level.
 - **Untyped values are read once an object** where they are read (holes and relative refs; the context the verdict
   depends on, its body, instance and holder, apart), so a value doubled 2^n times costs its n distinct objects; an issue
   in a shared object is said at its first place. Why: a written value is no cost a caller pays for every place it is

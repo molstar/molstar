@@ -5,9 +5,9 @@
  */
 
 // Struct*'s words in labels (plugin › Commands, Label words): the structure domain's initialisms and spellings, added
-// to ui's label rule (`nameToLabel`, ui's styles §2) for every form, params row and command sentence.
+// to ui's label rule (`nameToLabel`, ui's text §2) for every form, params row and command sentence.
 
-import { addLabelWords, type LabelWords } from '@molstar/ui/forms/labels';
+import { addLabelWords, type LabelWords } from '@molstar/ui/text/labels';
 
 export const StructLabelWords = {
   // file formats and methods; the measures; the molecule types (secondary structure's color keys)

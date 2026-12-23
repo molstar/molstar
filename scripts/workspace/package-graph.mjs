@@ -140,8 +140,8 @@ export class PackageGraph {
     return path;
   }
 
-  /** The cycles through `fields`, each as the list of names around it. */
-  cycles(fields = RuntimeFields) {
+  /** The cycles through `fields`, each as the list of names around it; an edge `except` accepts is not followed. */
+  cycles(fields = RuntimeFields, except = (_edge) => false) {
     const state = new Map();
     const stack = [];
     const found = [];
@@ -153,7 +153,7 @@ export class PackageGraph {
       if (state.get(name) === 2) return;
       state.set(name, 1);
       stack.push(name);
-      for (const dep of this.dependenciesOf(name, fields)) visit(dep);
+      for (const edge of this.edgesFrom(name, fields)) if (!except(edge)) visit(edge.to);
       stack.pop();
       state.set(name, 2);
     };

@@ -13,7 +13,7 @@
 import { quickCase } from '@molstar/test-harness/quick';
 import { expect, it } from 'vitest';
 import { createRoot, DomHost, TreeNavigation } from '../../../dom/index.js';
-import { ListSelection, type SelectionPort } from '../../../selection/list-selection.js';
+import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
 
 const N = 1_000;
 /** An array of `n` keys as V8 makes it on a 64-bit Node (its object's 32 bytes, its elements' header, a slot a key). */

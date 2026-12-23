@@ -54,6 +54,11 @@ export interface SegmentedProps<T> {
   size?: 'md' | 'sm' | 'lg';
   /** The group's accessible name when it has no `label`. */
   'aria-label'?: string;
+  /**
+   * On a raised bar (a tool's chip, a toolbar's block): no well of its own, its segments the bar's buttons, the chosen
+   * one drawn as a tool that is on (styles §5). Their height: `--msui-segmented-bare-height`, the bar's.
+   */
+  bare?: boolean;
   class?: string;
 }
 
@@ -163,6 +168,7 @@ export function SegmentedStrip<T>(props: SegmentedStripProps<T>) {
       class={props.class ? `${classes.segmented} ${props.class}` : classes.segmented}
       data-size={props.size ?? 'md'}
       data-strip=""
+      data-bare={props.bare ? '' : undefined}
       data-labelled={props.label ? '' : undefined}
     >
       {props.label ? (

@@ -12,13 +12,12 @@ export const classes = {
   'action': 'msui-status-status-line-action',
   'actionLabel': 'msui-status-status-line-actionLabel',
   'button': 'msui-status-status-line-button',
-  'chip': 'msui-status-status-line-chip',
-  'chipMain': 'msui-status-status-line-chipMain',
-  'chips': 'msui-status-status-line-chips',
   'detail': 'msui-status-status-line-detail',
   'drain': 'msui-status-status-line-drain',
   'fill': 'msui-status-status-line-fill',
   'main': 'msui-status-status-line-main',
+  'message': 'msui-status-status-line-message',
+  'open': 'msui-status-status-line-open',
   'part': 'msui-status-status-line-part',
   'parts': 'msui-status-status-line-parts',
   'pill': 'msui-status-status-line-pill',
@@ -43,10 +42,10 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   justify-content: flex-end;
   align-items: flex-start;
   display: flex;
+}
 
-  & > * {
-    pointer-events: auto;
-  }
+:where(.msui-status-status-line-status) > * {
+  pointer-events: auto;
 }
 
 .msui-status-status-line-pill {
@@ -106,7 +105,13 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
     cursor: pointer;
   }
 
-  &:is(button):hover .msui-status-status-line-text {
+  &[data-press] {
+    isolation: isolate;
+    cursor: pointer;
+    position: relative;
+  }
+
+  &:is(button, [data-press]):hover :is(.msui-status-status-line-text, .msui-status-status-line-message) {
     text-underline-offset: 3px;
     text-decoration: underline;
   }
@@ -118,13 +123,49 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-text {
-  min-width: min(8ch, 100%);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex-shrink: 1000;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
+  min-width: min(8ch, 100%);
+}
+
+.msui-status-status-line-open {
+  z-index: -1;
+  border-radius: inherit;
+  cursor: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+.msui-status-status-line-message {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  -webkit-line-clamp: var(--msui-status-lines, none);
+  -webkit-box-orient: vertical;
+  min-width: min(8ch, 100%);
+  display: -webkit-box;
   overflow: hidden;
+}
+
+.msui-status-status-line-main:has( > .msui-status-status-line-message) {
+  height: auto;
+  min-height: var(--msui-row);
+  padding-block: calc((var(--msui-row) - 1lh) / 2);
+  align-items: flex-start;
+
+  & > :first-child:not(.msui-status-status-line-message) {
+    margin-block: calc((1lh - var(--msui-icon)) / 2);
+  }
+}
+
+.msui-status-status-line-pill:has( > .msui-status-status-line-main > .msui-status-status-line-message) {
+  align-items: flex-start;
 }
 
 .msui-status-status-line-detail {
@@ -135,10 +176,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-words {
   min-width: 0;
   color: var(--msui-status-muted, var(--msui-text-muted));
-  white-space: nowrap;
-  text-overflow: ellipsis;
   flex: 0 auto;
-  overflow: hidden;
 }
 
 .msui-status-status-line-parts {
@@ -152,10 +190,8 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-part {
-  text-overflow: ellipsis;
   flex: 0 auto;
   min-width: 0;
-  overflow: hidden;
 }
 
 .msui-status-status-line-action {
@@ -302,71 +338,6 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 @media (prefers-reduced-motion: reduce) {
   .msui-status-status-line-ring rect, .msui-status-status-line-spin {
     animation: none;
-  }
-}
-
-.msui-status-status-line-chips {
-  justify-content: flex-end;
-  gap: var(--msui-space-2);
-  min-width: 0;
-  display: flex;
-}
-
-.msui-status-status-line-chip {
-  --msui-icon-size: var(--msui-icon-sm);
-  --msui-status-chip-least: calc(2 *
-    var(--msui-space-1) +
-    2 *
-    var(--msui-space-2) +
-    var(--msui-status-chip-characters, 6) *
-    1ch);
-  min-width: var(--msui-status-chip-least);
-  height: var(--msui-header);
-  padding-inline: var(--msui-space-1);
-  border-radius: var(--msui-radius-lg);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-shadow-float);
-  color: var(--msui-text);
-  font-size: var(--msui-text-md);
-  white-space: nowrap;
-  flex: 0 auto;
-  align-items: center;
-  display: inline-flex;
-
-  &:has( > .msui-status-status-line-button) {
-    min-width: calc(var(--msui-status-chip-least) + var(--msui-row));
-  }
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.msui-status-status-line-chipMain {
-  min-width: 0;
-  height: var(--msui-row);
-  padding: 0 var(--msui-space-2);
-  border-radius: var(--msui-radius-md);
-  color: inherit;
-  font: inherit;
-  font-size: var(--msui-text-md);
-  line-height: var(--msui-leading-md);
-  background: none;
-  border: 0;
-  align-items: center;
-  display: inline-flex;
-
-  &:enabled {
-    cursor: pointer;
-  }
-
-  &:enabled:hover {
-    background: var(--msui-control-hover);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
   }
 }
 }

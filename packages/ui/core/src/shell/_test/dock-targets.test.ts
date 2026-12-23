@@ -19,6 +19,7 @@ import {
 import { findView, type Rect, railGroup, type ShellLayout, type ViewMoves } from '../layout.js';
 import { DefaultShellLabels } from '../shell-labels.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // The targets a drag offers (shell §3.10, docking L3), over a fixed geometry: a shell 1000 × 600; the left group 0–240
 // (its tabs a row on top, 90 px each); the main area 240–620 (the content in it); the rail's group 620–960; the rail
@@ -38,7 +39,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files and Properties at the left, Notes and Outline in the rail's group. */
 function layout(moves: Record<string, ViewMoves> = {}): { shell: ShellModel; l: ShellLayout; left: string } {
-  const shell = new ShellModel({ moves: 'all' });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all' });
   shell.registerViews([
     view('files', { home: 'left', moves: moves.files }),
     view('properties', { home: 'left', moves: moves.properties }),

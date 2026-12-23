@@ -66,9 +66,10 @@ npx tsc -b                 # every project, by references
   `distribution`, `cli`, `server`), or internal (never published). Every public package has `version.json`'s version.
   Internal ranges are `workspace:^`. An extension takes the libraries it uses as `peerDependencies`, each also a
   `devDependency`, and whoever depends on a package with peers declares them too. A public package depends on no private
-  one at run time; its external ranges are carets (the `catalog:` in `pnpm-workspace.yaml`), not exact versions. A new
-  public package also gets `repository.directory`, `engines.node`, `publishConfig`, a README and a LICENSE: copy them
-  from a package of its role.
+  one at run time; its external ranges are carets (the `catalog:` in `pnpm-workspace.yaml`), not exact versions. No
+  dependency cycle, one closed by a `devDependency` included: a test that needs a package above its own goes into that
+  package (or is named in `release-rules.mjs`'s `DevCycles`, with why). A new public package also gets
+  `repository.directory`, `engines.node`, `publishConfig`, a README and a LICENSE: copy them from a package of its role.
 - **Reuse before writing helpers.** Before inlining a generic routine (hashing, sorting, array and typed-array helpers,
   sets, maps, memoization, vector and matrix math), look in `@molstar/core`: `util/`, `data/util/` (hash functions,
   sort, array, grouping), `data/int/` (`OrderedSet`, `SortedArray`, `Interval`), `math/` (`linear-algebra/`,

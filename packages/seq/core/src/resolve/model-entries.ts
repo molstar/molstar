@@ -11,6 +11,7 @@ import {
   categoryColumn,
   type Issue,
   issueOf,
+  columnValues,
   isColumn,
   type Node,
   type Value,
@@ -260,14 +261,7 @@ export function rowsFields(rows: Record<string, Value> | undefined): Record<stri
     // `first` is the rows' first residue numbers (EC-39), never a field
     if (key === 'label' || key === 'letters' || key === 'first') continue;
     const v = rows![key];
-    const list =
-      v instanceof CategoryColumn
-        ? Array.from(v.codes, (k) => (k < 0 ? null : v.dict[k]))
-        : isColumn(v)
-          ? Array.from(v as ArrayLike<number>)
-          : Array.isArray(v)
-            ? v
-            : undefined;
+    const list = isColumn(v) ? columnValues(v) : Array.isArray(v) ? v : undefined;
     if (list) (out ??= Object.create(null) as Record<string, unknown[]>)[key] = list;
   }
   return out;
@@ -421,6 +415,8 @@ export function inlineRanges(rows: Record<string, Value>, target: SystemEntry) {
   for (const [name, c] of Object.entries(rows)) {
     if (KnownColumns.has(name)) continue;
     if (c instanceof CategoryColumn) columns.push({ name, column: categoryColumn(pick((i) => c.get(i))) });
+    // a column of 64-bit ids is text, as a list of them
+    else if (c instanceof BigUint64Array) columns.push({ name, column: categoryColumn(pick((i) => String(c[i]))) });
     else if (Array.isArray(c))
       columns.push({
         name,

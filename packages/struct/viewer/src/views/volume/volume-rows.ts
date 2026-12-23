@@ -10,8 +10,8 @@
 // chunk's (`volume-inspector.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import { type ValueUnit, valueText } from '@molstar/ui/components/histogram/histogram';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { VolumeInfo, VolumeLevelInfo } from '@molstar/struct-plugin/default';
 import { hexOf, VolumeTypeIcons, VolumeTypeWords } from './volume-words.js';
@@ -33,7 +33,7 @@ export class VolumeRows {
   constructor(
     private readonly host: VolumeRowsHost,
     /** σ or map units: the rows' levels and the inspectors' share it (one switch). */
-    readonly unit: State<ValueUnit>,
+    readonly unit: State<LevelUnit>,
   ) {}
 
   /** A volume representation is named by its type (it has no name of its own). */
@@ -72,7 +72,7 @@ export class VolumeRows {
   reprFacts(ref: Ref): ReadonlyState<string> {
     return derive([this.info(ref), this.unit], (v, unit) => {
       const l = v?.levels.find((x) => x.ref === ref);
-      return v && l?.level ? valueText(unit, l.level.value, v.stats) : '';
+      return v && l?.level ? levelText(unit, l.level.value, v.stats) : '';
     });
   }
 
@@ -82,7 +82,7 @@ export class VolumeRows {
   }
 
   /** A volume's "…": Add representation › (its types), then the tree's own (Move…, Clip this…, Remove). */
-  volumeMenu(ref: Ref): ContextMenuItem[] {
+  volumeMenu(ref: Ref): MenuItem[] {
     if (this.host.plugin.commands.get('volume.add-representation') === undefined) return [];
     return [
       {
@@ -99,7 +99,7 @@ export class VolumeRows {
     ];
   }
 
-  reprMenu(ref: Ref): ContextMenuItem[] {
+  reprMenu(ref: Ref): MenuItem[] {
     return [
       { id: 'remove', label: 'Remove', icon: 'trash-2', run: () => void this.host.run('volume.remove', { ref }) },
     ];

@@ -11,7 +11,7 @@ import { Note, page, story, ThemePair } from '../../../_stories/support.js';
 import { CrumbBench } from './crumb-bench.js';
 
 /**
- * The breadcrumb (breadcrumb §1) of a `PickPath`: the path up to the step it is at, the last the current one. Widen and
+ * The breadcrumb (breadcrumb §1) of a pick's path: the path up to the step it is at, the last the current one. Widen and
  * narrow are commands of a real `CommandManager`, their keys through its keymap (`handleKey`): ⌥↑ widen, ⌥↓ narrow.
  * Drag the width: the line is cut from the middle behind an ellipsis whose menu lists what it hides.
  */

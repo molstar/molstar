@@ -1,0 +1,8 @@
+{
+  "packages/seq/viewer/src/header-parts-dom.ts accent": 2,
+  "packages/seq/viewer/src/header-parts-dom.ts raw-control": 1,
+  "packages/seq/viewer/src/mount-legend.ts accent": 1,
+  "packages/seq/viewer/src/mount-legend.ts inline-look": 8,
+  "packages/seq/viewer/src/mount-legend.ts raw-control": 2,
+  "packages/seq/viewer/src/mount-navigator.ts raw-control": 1
+}

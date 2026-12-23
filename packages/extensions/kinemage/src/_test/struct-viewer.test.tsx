@@ -99,19 +99,19 @@ describe('the Kinemage rail tab (jsdom)', () => {
     row('Disulfide Cys4-Cys32').click();
     await settle();
     expect(plugin!.models.camera.view().value.target).toEqual([8.942, 8.503, 8.893]);
-    // the tree's keys as a single pick: Escape and Mod+A go on untouched, the pick kept
+    // the tree's keys as a single pick: Escape and Mod+A go on untouched, the pick kept (the app's Escape is then its last
+    // rung, the focus or the selection cleared)
     expect(panel.querySelector('[role="tree"]')!.hasAttribute('aria-multiselectable')).toBe(false);
     expect(row('Disulfide Cys4-Cys32').getAttribute('aria-selected')).toBe('true');
-    const seen: KeyboardEvent[] = [];
-    panel.addEventListener('keydown', (e) => seen.push(e));
+    const seen: [KeyboardEvent, boolean][] = [];
+    panel.addEventListener('keydown', (e) => seen.push([e, e.defaultPrevented]));
     const keys = [
       new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true }),
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
     ];
     for (const e of keys) row('Disulfide Cys4-Cys32').dispatchEvent(e);
     await settle();
-    expect(keys.map((e) => e.defaultPrevented)).toEqual([false, false]);
-    expect(seen).toEqual(keys);
+    expect(seen).toEqual(keys.map((e) => [e, false]));
     expect(row('Disulfide Cys4-Cys32').getAttribute('aria-selected')).toBe('true');
     // Next frame in the toolbar
     const next = [...panel.querySelectorAll<HTMLButtonElement>('button')].find(

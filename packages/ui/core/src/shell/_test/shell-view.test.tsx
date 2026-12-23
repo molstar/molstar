@@ -17,6 +17,7 @@ import { accessibleName, axeViolations } from '../../testing/axe.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup, rightColumn } from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
+import { hover } from '../../testing/gestures.js';
 
 /** An icon's drawn markup (what a button's svg holds). */
 const glyph = (name: 'panel-right-close' | 'panel-left-close' | 'eye-off') => (Icon({ name }) as SVGElement).innerHTML;
@@ -114,7 +115,7 @@ describe('ShellView: the rail', () => {
     const run = vi.fn();
     const pressed = new State(false);
     const m = mountShell(views());
-    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', title: 'Theme', pressed, run }]);
+    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', label: 'Theme', on: pressed, run }]);
     flush();
     const theme = m.railButton('Theme')!;
     theme.click();
@@ -129,9 +130,9 @@ describe('ShellView: the rail', () => {
   it('a rail item’s caption: a key is its shortcut drawn as a hint, its name its action; words are in its name (styles §10)', async () => {
     const m = mountShell(views());
     m.shell.registerRailItems([
-      { id: 'theme', icon: 'sun', title: 'Theme', caption: '⌘T', run: () => {} },
-      { id: 'find', icon: 'search', title: 'Search commands', caption: 'Ctrl+K', run: () => {} },
-      { id: 'jobs', icon: 'box', title: 'Jobs', caption: '3 running', run: () => {} },
+      { id: 'theme', icon: 'sun', label: 'Theme', caption: '⌘T', run: () => {} },
+      { id: 'find', icon: 'search', label: 'Search commands', caption: 'Ctrl+K', run: () => {} },
+      { id: 'jobs', icon: 'box', label: 'Jobs', caption: '3 running', run: () => {} },
     ]);
     flush();
     const theme = m.q<HTMLButtonElement>('nav button[aria-label="Theme"]')!;
@@ -157,15 +158,21 @@ describe('ShellView: the rail', () => {
       {
         id: 'theme',
         icon: 'sun-moon',
-        title: 'Theme',
+        label: 'Theme',
         menu: () =>
-          ['light', 'dark'].map((id) => ({ id, label: id, checked: theme.value === id, run: () => theme.set(id) })),
+          ['light', 'dark'].map((id) => ({
+            id,
+            label: id,
+            choice: true,
+            on: theme.value === id,
+            run: () => theme.set(id),
+          })),
       },
     ]);
     flush();
     const button = m.railButton('Theme')!;
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
-    button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(button);
     expect(document.querySelector('[role="menu"]')).toBeNull();
     button.click();
     const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
@@ -173,7 +180,7 @@ describe('ShellView: the rail', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     rows[1].click();
     expect(theme.value).toBe('dark');
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
     // Opened again: it reads the choice anew.
     button.click();
     expect(document.querySelector('[aria-checked="true"]')?.textContent).toContain('dark');
@@ -185,7 +192,7 @@ describe('ShellView: the rail', () => {
 
   it('the rail’s sections are named for people: its views and its tools (not their internal sections)', () => {
     const m = mountShell(views(), { labels: { railViews: 'Vues', railTools: 'Outils' } });
-    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', title: 'Theme', run: () => {} }]);
+    m.shell.registerRailItems([{ id: 'theme', icon: 'sun', label: 'Theme', run: () => {} }]);
     flush();
     const names = [...m.rail()!.querySelectorAll('[role="tablist"], [role="group"]')].map((e) =>
       e.getAttribute('aria-label'),
@@ -287,6 +294,23 @@ describe('ShellView: views keep their state', () => {
 
 describe('ShellView: the defaults (no ⋯, ✕ closes, the rail hides)', () => {
   const views = () => [probeView('home', { place: 'head', order: 0 }), probeView('layers', { order: 1 })];
+
+  it('a right-click on a header’s "⋯" whose menu is open: that closes, the header’s own opens', () => {
+    const m = mountShell(views(), { moves: 'all' }, { viewMenu: true });
+    m.shell.show('layers');
+    flush();
+    const more = m.frame('layers')!.querySelector<HTMLElement>('header [aria-haspopup="menu"]')!;
+    more.click();
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 2 }));
+    more.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    expect(more.hasAttribute('aria-expanded')).toBe(false);
+    document
+      .querySelector<HTMLElement>('[role="menu"]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    flush();
+  });
 
   it('a docked view has ✕ (it hides the view where it is) and no ⋯; its header’s right-click is the layout menu', () => {
     const m = mountShell(views(), { moves: 'all' }, { viewMenu: false });
@@ -1118,7 +1142,7 @@ describe('ShellView: a view moved into a folded group after a restore', () => {
 
 describe('ShellView: a view’s footer', () => {
   it('moves under the body’s scroll, wherever the view writes it', async () => {
-    const { ViewFooter, ViewStack } = await import('../view-frame.js');
+    const { ViewFooter, ViewStack } = await import('../../components/view/blocks.js');
     const { domView } = await import('../../dom/index.js');
     const m = mountShell([
       probeView('form', {

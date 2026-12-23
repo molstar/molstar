@@ -11,15 +11,15 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Button } from '../../components/button/button.js';
 import { type Child, domView } from '../../dom/index.js';
 import { story } from '../../_stories/support.js';
-import { edgeHead } from '../folds.js';
-import { RightGroup } from '../layout.js';
-import type { ShellModel, ShellViewDef } from '../shell-model.js';
+import { edgeHead, foldGroup } from '../folds.js';
+import { resizeNode, RightGroup, setHidden, setRail, type ShellLayout } from '../layout.js';
+import type { LayoutHold, ShellModel, ShellViewDef } from '../shell-model.js';
 import { DemoShell, type DemoOptions } from './demo.js';
 
 // Folding in place (shell §2 Folds, §3.1 the header's end, §3.3 what a folded group draws): the left column to its
 // edge, the right column into the rail, a lower group to its header, the bottom group to one button.
 
-const meta: Meta = { title: 'Shell/Folds', parameters: { layout: 'fullscreen' } };
+const meta: Meta = { title: 'Shell/Folds', excludeStories: ['HoldDemo'], parameters: { layout: 'fullscreen' } };
 export default meta;
 
 /** A stand-in view: a few neutral rows. */
@@ -298,3 +298,41 @@ export const LateViews: StoryObj = {
       );
     }),
 };
+
+/** What the demo's tour hides to present: both side columns folded, Notes and Output away, the rail too. */
+const quiet = (l: ShellLayout) => {
+  const hidden = setHidden(setHidden(l, 'notes', true), 'output', true);
+  return setRail(foldGroup(foldGroup(hidden, 'left'), RightGroup), false);
+};
+
+/** A hold and who changed the layout (shell §2): a tour hides the panels, you open one meanwhile, the tour ends. */
+export function HoldDemo(props: { setup?: (s: ShellModel) => void } = {}) {
+  const holds = { tour: undefined, wide: undefined } as Record<'tour' | 'wide', LayoutHold | undefined>;
+  const last = new State('nothing yet');
+  const toggle = (s: ShellModel, name: 'tour' | 'wide', change: (l: ShellLayout) => ShellLayout) => {
+    if (holds[name]?.active) holds[name].release();
+    else holds[name] = s.hold(name, change);
+  };
+  return (
+    <FoldsShell
+      setup={(s) => {
+        s.onChange((c) => last.set(c.by));
+        props.setup?.(s);
+      }}
+      controls={(s) => (
+        <>
+          <Button size="sm" onClick={() => toggle(s, 'tour', quiet)}>
+            Begin or end the tour
+          </Button>
+          <Button size="sm" onClick={() => toggle(s, 'wide', (l) => resizeNode(l, 'left', 480))}>
+            Widen the left for a while
+          </Button>
+          <span>Last changed by: {last}</span>
+        </>
+      )}
+    />
+  );
+}
+
+/** Begin the tour, open a panel, end it: yours stays open, the rest comes back. */
+export const Hold: StoryObj = { render: () => story(() => <HoldDemo />) };

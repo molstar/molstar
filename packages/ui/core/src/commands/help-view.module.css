@@ -18,6 +18,7 @@
 
 .list {
   display: grid;
+  container-type: inline-size;
   margin: 0;
 }
 
@@ -26,14 +27,27 @@
   height: auto;
   min-height: var(--msui-row);
   column-gap: var(--msui-space-3);
+  /* What it does keeps its words whole; several ways wrap beside it. */
+  grid-template-columns: minmax(min-content, 1fr) fit-content(72%);
 
   &:hover {
     background: var(--msui-control-hover);
   }
 }
 
+/* A narrow list: ways with no room beside what they do go below it, at the row's end. */
+@container (width < 260px) {
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block: var(--msui-space-1);
+  }
+}
+
+/* A word breaks only where it is wider than the row. */
 .action {
   min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .input {
@@ -42,7 +56,8 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--msui-space-1) var(--msui-space-2);
-  margin: 0;
+  margin-block: 0;
+  margin-inline: auto 0;
 }
 
 .keys {
@@ -68,6 +83,15 @@
 .or {
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
+}
+
+/* Where an input works, after its caps: it wraps in the row's end, never pushing what the row does. */
+.on {
+  min-width: 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  text-align: end;
 }
 
 /* Two commands on one key: said first, in the warning color, at the inset. */

@@ -23,7 +23,8 @@ import {
 } from './host.js';
 import type { StructPluginSpec } from '@molstar/struct-plugin';
 import { setTheme } from './theme.js';
-import { type StructViewerSpec, type UiTheme, UiThemes } from './spec.js';
+import { isThemeName } from '@molstar/ui/styles/theme';
+import type { StructViewerSpec } from './spec.js';
 
 /** The element's default tag (the design's). */
 export const StructViewerElementTag = 'struct-viewer';
@@ -191,7 +192,7 @@ export function createStructViewerElementClass(
       const host = this.#viewer;
       if (!host || old === value) return;
       if (LoadAttributes.has(name) || name.endsWith('-format') || name.endsWith('-is-binary')) this.#askLoad(host);
-      else if (name === 'theme' && UiThemes.includes(value as UiTheme)) void setTheme(host.plugin, value as UiTheme);
+      else if (name === 'theme' && isThemeName(value)) void setTheme(host.plugin, value);
       else if (name === 'hide-controls' || name === 'collapse-left-panel') this.#applyPanel(host);
     }
 

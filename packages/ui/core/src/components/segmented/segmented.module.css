@@ -54,6 +54,14 @@
     --msui-segmented-height: var(--msui-strip-height);
     --msui-segmented-icon: var(--msui-strip-icon);
   }
+
+  /* bare: on a raised bar, which is the surface: no well in it, the segments the bar's buttons, as high as its others
+     and concentric with it. */
+  &[data-bare] {
+    --msui-segmented-height: max(var(--msui-segmented-bare-height, var(--msui-row)), var(--msui-touch-target, 0px));
+    --msui-segmented-pad: 0px;
+    --msui-segmented-radius: var(--msui-radius-md);
+  }
 }
 
 /* Past the well before the select takes its place (`data-narrow-pending`: its module loading, or the swap's frame):
@@ -105,6 +113,11 @@
   &[data-icons] {
     --msui-segmented-min: var(--msui-segmented-height);
   }
+
+  [data-bare] > & {
+    background: none;
+    box-shadow: none;
+  }
 }
 
 /* A segment's content at its own width: what the well measures. */
@@ -146,6 +159,16 @@
       0 0 0 1px var(--msui-line),
       inset 0 0 0 1px var(--msui-selected-edge);
     color: var(--msui-accent-strong);
+  }
+
+  /* On a raised bar there is no well to be raised in: it is a tool that is on, and lit under the pointer as one. */
+  [data-bare] &:hover:not([aria-disabled="true"], [aria-checked="true"]) {
+    background: var(--msui-control-hover);
+  }
+
+  [data-bare] &[aria-checked="true"] {
+    background: var(--msui-control-active);
+    box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
   /* Fainter than subtle: the others are already muted, so a step to subtle would not tell it apart (a disabled control

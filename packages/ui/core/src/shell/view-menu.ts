@@ -4,15 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
+import type { MenuItem } from '../components/context-menu/context-menu.js';
 import {
   allGroups,
   columnOf,
   type DockTarget,
-  findGroup,
   findView,
-  layoutIndex,
-  mainNode,
   moveInColumnTarget,
   isRefusal,
   moveTarget,
@@ -24,7 +21,6 @@ import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { dockTarget } from './shell-moves.js';
 import { foldIcon, foldPlace, isFolded } from './folds.js';
 import { moveToMenu } from './move-to.js';
-import { linksOf } from './pane-map.js';
 import { railHideIcon } from './rail.js';
 
 /** Any rectangle: a window target's place does not change whether a view may float. */
@@ -37,7 +33,7 @@ const SomeRect = { x: 0, y: 0, width: 0, height: 0 };
 function offers(shell: ShellModel, ref: ViewRef): (target: DockTarget | undefined) => boolean {
   const may = shell.mayMove(ref);
   const layout = shell.layout.value;
-  const rules = { moves: (r: ViewRef) => shell.view(r)?.moves };
+  const rules = { moves: (r: ViewRef) => shell.view(r)?.moves, hasPart: (id: string) => shell.hasPart(id) };
   // the whole check a move makes: its rules, a target there (inside the edge containers), a change
   return (target) => may && !!target && !isRefusal(moveTarget(layout, ref, target, rules));
 }
@@ -60,13 +56,13 @@ export function viewMenu(
   shell: ShellModel,
   ref: ViewRef,
   options: { anchorRect?: () => Rect | undefined; adjust?(how: WindowAdjust): void; resetPosition?(): void } = {},
-): ContextMenuItem[] {
+): MenuItem[] {
   const layout = shell.layout.value;
   const place = findView(layout, ref);
   const def = shell.view(ref);
   if (!place || !def) return [];
   const t = shell.labels;
-  const items: ContextMenuItem[] = [];
+  const items: MenuItem[] = [];
   const offered = offers(shell, ref);
   // Fold first (shell §3.1, the header's order): a docked group that folds and is open
   const fold = foldPlace(layout, place.group.id);
@@ -77,7 +73,7 @@ export function viewMenu(
   const moveTo = moveToMenu(shell, ref);
   if (moveTo) items.push(moveTo);
   if (place.window) {
-    if (offered(dockTarget(layout, ref, def, (id) => shell.view(id)))) {
+    if (offered(dockTarget(layout, ref, def, shell))) {
       items.push({ id: 'dock', label: t.dock, icon: 'panel-right', run: () => shell.dock(ref, undefined, P) });
     }
     if (options.adjust) {
@@ -112,7 +108,7 @@ export function viewMenu(
         items.push({ id: 'down', label: t.moveDown, icon: 'arrow-down', run: () => shell.moveInColumn(ref, 1, P) });
       }
     }
-    if (place.group.id !== RightGroup && offered(dockTarget(layout, ref, def, (id) => shell.view(id), RightGroup))) {
+    if (place.group.id !== RightGroup && offered(dockTarget(layout, ref, def, shell, RightGroup))) {
       items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
     }
   }
@@ -145,12 +141,12 @@ export function viewMenu(
  * layout. Where the person may arrange: not for a fixed view's location, none while locked. Each runs the person's
  * operation (one undo step).
  */
-export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): ContextMenuItem[] {
+export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): MenuItem[] {
   const t = shell.labels;
-  const items: ContextMenuItem[] = [];
+  const items: MenuItem[] = [];
   // Locked: a chosen view says why it has no layout rows (a fixed view is the app's frame: silent)
   if (ref && shell.locked.value && shell.mayMove(ref, true)) {
-    return [{ id: 'locked', label: t.layoutLocked, disabled: t.layoutLocked, run: () => {} }];
+    return [{ id: 'locked', label: t.layoutLocked, reason: t.layoutLocked }];
   }
   if (ref && shell.mayMove(ref)) {
     const title = shell.view(ref)?.title ?? ref;
@@ -158,7 +154,7 @@ export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): Context
       id: 'reset-location',
       label: t.resetLocation,
       icon: 'rotate-ccw',
-      disabled: shell.atHome(ref) ? t.atHome(title) : undefined,
+      reason: shell.atHome(ref) ? t.atHome(title) : undefined,
       run: () => shell.resetLocation(ref, P),
     });
   }
@@ -167,14 +163,15 @@ export function layoutRows(shell: ShellModel, ref: ViewRef | undefined): Context
     // a single choice: the one applied is checked until the layout is edited, then none is
     const current = shell.currentLayout;
     const named = shell.layouts.map(
-      (l): ContextMenuItem => ({
+      (l): MenuItem => ({
         id: `layout:${l.id}`,
         label: l.label,
-        checked: l.id === current,
+        choice: true,
+        on: l.id === current,
         run: () => shell.applyLayout(l.id, P),
       }),
     );
-    items.push({ id: 'layouts', label: t.layoutsMenu, icon: 'layout-grid', items: named, run: () => {} });
+    items.push({ id: 'layouts', label: t.layoutsMenu, icon: 'layout-grid', items: named });
   }
   items.push({ id: 'reset', label: t.resetLayout, icon: 'list-restart', run: () => shell.resetLayout(P) });
   return items;
@@ -188,20 +185,20 @@ export function paneMenu(
   shell: ShellModel,
   ref: ViewRef,
   options: { anchorRect?: () => Rect | undefined } = {},
-): ContextMenuItem[] {
+): MenuItem[] {
   const l = shell.layout.value;
   const place = findView(l, ref);
   const def = shell.view(ref);
   if (!place || !def) return [];
   const t = shell.labels;
-  const items: ContextMenuItem[] = [];
+  const items: MenuItem[] = [];
   const offered = offers(shell, ref);
   // in the region: its layout rows are moves within it (docking L1: offered where the view may move)
   const region = offered({ kind: 'region', side: 'top' });
   items.push(
     shell.maximized.value === ref
-      ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined) }
-      : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref) },
+      ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined, P) }
+      : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref, P) },
   );
   if (place.group.views.length > 1 && region) {
     items.push(
@@ -232,10 +229,9 @@ export function paneMenu(
       run: () => shell.float(ref, options.anchorRect?.(), P),
     });
   }
-  if (offered(dockTarget(l, ref, def, (id) => shell.view(id), RightGroup))) {
+  if (offered(dockTarget(l, ref, def, shell, RightGroup))) {
     items.push({ id: 'dock', label: t.dockRight, icon: 'panel-right', run: () => shell.dock(ref, RightGroup, P) });
   }
-  items.push(...linkRows(shell, ref));
   if (def.removable !== false)
     items.push({ id: 'close', label: t.closePane, icon: 'x', run: () => shell.close(ref, P) });
   items.push(...layoutRows(shell, ref));
@@ -245,43 +241,11 @@ export function paneMenu(
 }
 
 /**
- * Link and Unlink (shell §2.1, `PaneLinks`): with the app's links made for this shell, Link › a row each other pane that
- * shows (the content, the region's panes) not linked with this one yet, and Unlink while it is linked.
- */
-export function linkRows(shell: ShellModel, pane: string): ContextMenuItem[] {
-  const links = linksOf(shell);
-  if (!links) return [];
-  const t = shell.labels;
-  const l = shell.layout.value;
-  const linked = links.linked(pane);
-  const panes = ['content'];
-  for (const g of layoutIndex(l).regionGroups) {
-    const a = findGroup(l, g)?.group.active;
-    // a band is no pane (shell §2.1, Bands)
-    if (a && shell.shows(a) && !mainNode(l).bands?.some((b) => b.id === g)) panes.push(a);
-  }
-  const others = panes.filter((p) => p !== pane && !linked.includes(p));
-  const items: ContextMenuItem[] = [];
-  if (others.length) {
-    const rows = others.map(
-      (p): ContextMenuItem => ({
-        id: `link:${p}`,
-        label: t.linkWith(shell.paneTitle(p).value),
-        run: () => links.link(pane, p),
-      }),
-    );
-    items.push({ id: 'link', label: t.linkMenu, icon: 'link', items: rows, run: () => {} });
-  }
-  if (linked.length) items.push({ id: 'unlink', label: t.unlink, icon: 'x', run: () => links.unlink(pane) });
-  return items;
-}
-
-/**
  * Put back (shell §3.1, docking L2): a row a hidden view, "Put back <title>", showing it where it was hidden (`show`, an
  * instance as itself, its key kept). Not an on-demand view: it is hidden until asked for, not by the person.
  */
-export function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): ContextMenuItem[] {
-  const items: ContextMenuItem[] = [];
+export function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): MenuItem[] {
+  const items: MenuItem[] = [];
   for (const h of hidden) {
     const def = shell.view(h);
     if (!def || def.onDemand || def.removable === false) continue;
@@ -295,12 +259,10 @@ export function putBackRows(shell: ShellModel, hidden: readonly ViewRef[]): Cont
  * Put back › (shell §3.1): one row, its submenu every hidden view's Put back row; none when nothing is to put back. In
  * every frame's ⋯ and pane menu, so a hidden view is never out of the pointer's reach while a frame shows.
  */
-export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
+export function putBackMenu(shell: ShellModel): MenuItem | undefined {
   const items = putBackRows(shell, shell.layout.value.hidden);
   // a submenu's row: its `run` is never called
-  return items.length
-    ? { id: 'put-back', label: shell.labels.putBackMenu, icon: 'eye', items, run: () => {} }
-    : undefined;
+  return items.length ? { id: 'put-back', label: shell.labels.putBackMenu, icon: 'eye', items } : undefined;
 }
 
 /**
@@ -308,16 +270,17 @@ export function putBackMenu(shell: ShellModel): ContextMenuItem | undefined {
  * (the rail toggle in the main area's corner brings it back; its icon by the rail's side, `rtl`: `railHideIcon`), then
  * the layout rows (`layoutRows`).
  */
-export function railMenu(shell: ShellModel, ref: ViewRef | undefined, rtl = false): ContextMenuItem[] {
+export function railMenu(shell: ShellModel, ref: ViewRef | undefined, rtl = false): MenuItem[] {
   const t = shell.labels;
-  const items: ContextMenuItem[] = [];
+  const items: MenuItem[] = [];
   const moveTo = ref ? moveToMenu(shell, ref) : undefined;
   if (moveTo) items.push(moveTo);
   if (ref && shell.view(ref)?.removable !== false)
     items.push({ id: 'hide', label: t.hide, icon: 'eye-off', run: () => shell.close(ref, P) });
   // the rail is where every folded thing lives: every hidden view's Put back (a group of only hidden ones draws nothing)
   items.push(...putBackRows(shell, shell.layout.value.hidden));
-  items.push({ id: 'hide-rail', label: t.hideRail, icon: railHideIcon(rtl), run: () => shell.toggleRail(false, P) });
+  if (shell.hasPart('rail'))
+    items.push({ id: 'hide-rail', label: t.hideRail, icon: railHideIcon(rtl), run: () => shell.toggleRail(false, P) });
   items.push(...layoutRows(shell, ref));
   return items;
 }

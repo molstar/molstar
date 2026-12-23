@@ -57,6 +57,36 @@ describe('the toolbar line in Chromium', () => {
     }
   });
 
+  it.each(cases)('%s: a menu’s button is bare in its block, no surface around it', async (id) => {
+    const around = await page.evaluate(
+      (id) =>
+        [
+          ...document.querySelectorAll(
+            `#${id} [data-msui-item-line] [data-line-block] [role="toolbar"], #${id} [data-msui-item-line] [data-line-block] [role="toolbar"] > [role="group"]`,
+          ),
+        ].map((e) => {
+          const s = getComputedStyle(e);
+          return `${s.paddingLeft} ${s.boxShadow} ${s.backgroundColor}`;
+        }),
+      id,
+    );
+    expect(new Set(around)).toEqual(new Set(['0px none rgba(0, 0, 0, 0)']));
+  });
+
+  it('content has all the width it told, a separator before each group, the block as wide as the fit counts', async () => {
+    const at = await page.evaluate(() => {
+      const root = document.querySelector('#grouped')!;
+      const width = (el: Element) => el.getBoundingClientRect().width;
+      return {
+        boxes: [...root.querySelectorAll('[data-box]')].map(width),
+        rules: [...root.querySelectorAll('[data-fit-part^="rule:"]')].map(width),
+        block: width(root.querySelector('[data-line-block=""]')!),
+      };
+    });
+    // 4 + 60 + (4 + 9 + 28) + (4 + 9 + 80) + 4
+    expect(at).toEqual({ boxes: [60, 80], rules: [1, 1], block: 202 });
+  });
+
   it('a tool picked moves no tool; the chip is after the subject, before the view', async () => {
     const place = async (id: string) => (await buttons(id)).slice(0, 3).map((b) => b.left);
     expect(await place('chip')).toEqual(await place('path'));
@@ -65,7 +95,7 @@ describe('the toolbar line in Chromium', () => {
 
   it('a menu opens under its tool; its choice changes the badge, and the tool after it stays', async () => {
     const before = await buttons('path');
-    await page.hover('#path [data-line-segment="tools"] button');
+    await page.hover('#path [data-line-block="tools"] button');
     await page.click('#path [role="menuitemradio"]:has-text("Group")');
     const after = await buttons('path');
     expect(after[0].name).toBe('Select: group');

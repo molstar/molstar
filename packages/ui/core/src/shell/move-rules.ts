@@ -39,6 +39,8 @@ export interface MoveRules {
   readonly chosen?: (ref: ViewRef) => boolean;
   /** A view's `moves`, if any. */
   readonly moves?: (ref: ViewRef) => ViewMoves | undefined;
+  /** Whether the shell has a part (shell §2.2): a window or a band without its own is refused (`noPart`). */
+  readonly hasPart?: (id: string) => boolean;
   /** The person moves (an explicit act: a move into a folded column unfolds it, shell §2 Folds). */
   readonly person?: boolean;
 }
@@ -46,14 +48,19 @@ export interface MoveRules {
 /**
  * Why a move is refused: the key of its reason in `ShellLabels` (`layoutLocked`, `cannotMove(title)`,
  * `standsAlone(title)`, `cannotRemove(title)`, with `ref` the view titled), or `unchanged` (a view onto its own place) and `nowhere` (no
- * such group or node), which have no words: a target that changes nothing is not offered.
+ * such group or node), which have no words: a target that changes nothing is not offered. `noPart`: the shell is without
+ * what it takes (`part`, shell §2.2); a menu leaves it out, its words (`noPart(part)`) are for who asked by a command.
  */
 export interface Refusal {
-  readonly refused: 'layoutLocked' | 'cannotMove' | 'standsAlone' | 'cannotRemove' | 'unchanged' | 'nowhere';
+  readonly refused: 'layoutLocked' | 'cannotMove' | 'standsAlone' | 'cannotRemove' | 'unchanged' | 'nowhere' | 'noPart';
   readonly ref?: ViewRef;
+  readonly part?: string;
 }
 
 export const NoRules: MoveRules = {};
+
+/** The refusal of what a missing part would do (shell §2.2). */
+export const noPart = (part: string): Refusal => ({ refused: 'noPart', part });
 
 /** Whether a value is a refusal (`moveTarget`, `moveGroup`). */
 export function isRefusal(v: ShellLayout | Refusal): v is Refusal {
@@ -91,6 +98,8 @@ export function moveRefusal(
   rules: MoveRules,
   from?: string,
 ): Refusal | undefined {
+  const part = target.kind === 'float' ? 'windows' : target.kind === 'band' ? 'bands' : undefined;
+  if (part && rules.hasPart?.(part) === false) return noPart(part);
   if (rules.locked) return { refused: 'layoutLocked' };
   if (rules.chosen) for (const ref of refs) if (!rules.chosen(ref)) return { refused: 'cannotMove', ref };
   const place = placeOf(layout, target);

@@ -11,6 +11,7 @@
 //   true false nil            the booleans and null (JSON's `null`)                     both
 //   nan +inf -inf             the numbers JSON lacks                                    both
 //   123n -5n                  bigints                                                   both
+//   9007199254740993          digits past 2^53 - 1 (no point, no exponent): a bigint       both
 //   -1 1e5 0.25 .5 +2         a word that parses as a JavaScript decimal number         both
 //   "a b" "HBA_HUMAN/1-141"   a string in JSON's grammar, quoted                        both
 //   cytoplasm 0x10 1/2        any other word: a string (`strings`), a symbol (`typed`)
@@ -26,6 +27,7 @@
 // only where the reader's dialect gives the atom back, else the tagged form or a quoted string.
 
 import { toBase64 } from '../../util/base64.js';
+import { isPastExact, isWholePastExact } from './ids.js';
 import type { Atom } from './node.js';
 import {
   isAddressAtom,
@@ -95,7 +97,7 @@ export function readWord(word: string, atoms: AtomsDialect = 'strings'): Atom | 
   if (numeric || c === LowerT || c === LowerF || c === LowerN) {
     const named = Words.get(word);
     if (named !== undefined) return named;
-    if (numeric && numberEnd(word) === word.length) return Number(word);
+    if (numeric && numberEnd(word) === word.length) return readNumber(word);
     if (isBigIntWord(word)) return BigInt(word.slice(0, -1));
   }
   if (!isWordText(word)) return undefined;
@@ -174,6 +176,16 @@ function isBigIntWord(word: string): boolean {
   return i === n;
 }
 
+/** A number's word: digits alone, past the exact range, are a bigint (never rounded); any other a number. */
+function readNumber(word: string): number | bigint {
+  const n = Number(word);
+  // no word of 15 characters is past 2^53
+  if (word.length < 16 || Number.isSafeInteger(n)) return n;
+  const c = word.charCodeAt(0);
+  for (let i = c === Plus || c === Minus ? 1 : 0; i < word.length; i++) if (!isDigit(word.charCodeAt(i))) return n;
+  return BigInt(word);
+}
+
 /** `RadixWord` by char codes. */
 function isRadixWord(word: string): boolean {
   const i = word.charCodeAt(0) === Plus || word.charCodeAt(0) === Minus ? 1 : 0;
@@ -208,10 +220,14 @@ export function isBareString(s: string, atoms: AtomsDialect = 'strings'): boolea
   return atoms === 'strings' && readWord(s) === s && !s.includes('/');
 }
 
-/** A number's text: `nan`, `+inf`, `-inf`, `-0`, else as JavaScript prints it. */
+/**
+ * A number's text: `nan`, `+inf`, `-inf`, `-0`, a whole one past the exact range with an exponent (`2e+16`: its digits
+ * alone are a bigint's), else as JavaScript prints it.
+ */
 function printNumber(v: number): string {
   if (Number.isNaN(v)) return 'nan';
   if (!Number.isFinite(v)) return v > 0 ? '+inf' : '-inf';
+  if (isWholePastExact(v)) return v.toExponential();
   return Object.is(v, -0) ? '-0' : String(v);
 }
 
@@ -229,7 +245,7 @@ export function printAtom(v: Atom, atoms: AtomsDialect = 'strings', inAddress = 
     case 'number':
       return printNumber(v);
     case 'bigint':
-      return `${v}n`;
+      return isPastExact(v) ? String(v) : `${v}n`;
     case 'string':
       return isBareString(v, atoms) ? v : JSON.stringify(v);
   }

@@ -143,7 +143,7 @@ summarized under [New packages](#new-packages), not listed change by change.
   table; coded issues with severity. `repr/schema` adds `column` and `table` params, validation reporting every issue,
   normalization on read, defaults and docs. `repr/builder` is a typed builder engine whose methods return addresses;
   `repr/codec` a codec interface with a conformance suite; `repr/codecs/json` and `repr/codecs/sexpr` the JSON and
-  S-expression codecs (undeclared columns tagged, long columns elided in printing). Written from meso\*'s tree core.
+  S-expression codecs (undeclared columns tagged, long columns elided in printing).
 - `@molstar/core/repr/patch`: git's model for repr trees. A patch of six ops (set, unset, insert, remove, move with
   rename, replace) is applied to an immutable root by `applyPatch`, which normalizes and validates what changed, keeps
   refs following a move, and refuses a dangling or silently retargeted ref unless the patch allows it. It returns the
@@ -353,7 +353,7 @@ summarized under [New packages](#new-packages), not listed change by change.
   `SortedArray` (the elements of a typical unit) is treated as a range. `find` 1.25–1.35× (one find per atom, 186k
   atoms: r 4 Å 108 → 82 ms, r 6.4 Å 199 → 153 ms; 7qpd r 4 Å 8.4 → 6.5 ms), `approxNearest` ~1.2×, `nearest` ~6 %
   (#1992)
-- `formatGenomic(n, step)` in `@molstar/core`'s `util/number`: a genomic position in bases, kb or Mb, chosen by a
+- `formatGenomic(n, step)` in `@molstar/core`'s `util/genomic`: a genomic position in bases, kb or Mb, chosen by a
   ruler's tick step.
 - `formatCount` (counts in words: exact, short, "N of M", an estimate, by locale).
 - `@molstar/core/util/sequence-constants`: the standard component of each letter by alphabet and its inverse

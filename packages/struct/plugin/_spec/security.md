@@ -257,31 +257,28 @@ first `mount`. Why: a composition without extensions carries only the stub check
 
 ### Lazy
 
-- **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (id, title, category, group,
-  shortcut, scope, and optionally `params`, their shape, and `effect`), behaviors (id, label), formats, generated
-  prefixes, menu prefixes, sequence tracks (id, label, `auto`), its command `areas`, its color `themes` (name, label,
-  category), its `presets` (pure choices), its label lines (`labels`: id, priority, group), its target `keywords` and
-  `session` (`kinds`, the `v5` transformer ids it translates). The themes are in the catalog from creation and a theme
-  of these named (a preset's, a pick, a document's) loads the part first (Themes › On demand); the presets, keywords and
-  labels are composed at creation (a label's line is the loaded part's, none before; a preset's `after` runs the part's
-  commands, so applying it loads the part: Presets › Apply). Why: what the start must offer (a model colored by its
-  confidence on load, v5's presets and queries) without the part's code. Its commands are registered as proxies (an
-  override's `null` leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked
-  before it loads (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do. Its formats
-  are listed `lazy`; its kinds and v5 ids are known to the session; its behaviors' overrides are checked at creation and
-  applied when it loads.
+- **A stub composes** (F-COMPOSE-5): `LazyStructExtension.stub` declares its commands (each whole but its run, ui's
+  commands §4.2.1: `params`, `when`, `icon`, …), behaviors (id, label), formats, generated prefixes, menu prefixes,
+  sequence tracks (id, label, `auto`), its command `areas`, its color `themes` (name, label, category), its `presets`
+  (pure choices), its label lines (`labels`: id, priority, group), its target `keywords` and `session` (`kinds`, the
+  `v5` transformer ids it translates). The themes are in the catalog from creation and a theme of these named (a
+  preset's, a pick, a document's) loads the part first (Themes › On demand); the presets, keywords and labels are
+  composed at creation (a label's line is the loaded part's, none before; a preset's `after` runs the part's commands,
+  so applying it loads the part: Presets › Apply). Why: what the start must offer (a model colored by its confidence on
+  load, v5's presets and queries) without the part's code. Its commands are registered as proxies (an override's `null`
+  leaves one out, a patch's title and key apply): listed, keyed, run. Declared `params` are checked before it loads
+  (wrong args: `invalid`, nothing loaded) and open the menu's form as a loaded command's do; a command without them is
+  loaded before it asks, and the catalogue says `unloaded`. Its formats are listed `lazy`; its kinds and v5 ids are
+  known to the session; its behaviors' overrides are checked at creation and applied when it loads.
 - **Its menu prefixes** (`stub.prefixes`: `char`, `title`, `placeholder`; a palette prefix is a place, its label
   declared) are the menu's from creation: typing one loads the part (a row says it is loading; a failed load says why,
   its row retries); its `changed` is `plugin.extensions.list`, so as the part lands its rows are the loaded part's
   prefix of that char without a keystroke, and none when the loaded part brings no such prefix.
-- **First use loads it**: a run of one of its commands (the plugin's `run` loads first, then runs: one outcome, the
-  loaded command's), from the menu, a key or a group (the stub's own run: with a declared `effect`, the runner's run in
-  its lane, which loads and runs the loaded command in place, its `check` first: one run, one outcome, its signal, so a
-  cancel while it loads runs nothing; without, beside the lane, a load then a replay through the manager with the
-  caller's signal, a group's run joining the group: two outcomes, the stub's and the replay's), a file of its format
-  (plugin › Loading › Formats), a session naming its kinds or v5 transformers (plugin › Session › Extensions),
-  `plugin.extensions.load`, a place's Retry. Calls while it loads share one load. The load is a task (`models.tasks`,
-  `Loading <title>`).
+- **First use loads it**: one of its commands, from the menu, a key, a group or a host (its definition's `load`, which
+  every way in waits for before it goes on with the loaded command: one run in that command's lane, one outcome, the
+  caller's signal, so a cancel while it loads runs nothing), a file of its format (plugin › Loading › Formats), a
+  session naming its kinds or v5 transformers (plugin › Session › Extensions), `plugin.extensions.load`, a place's
+  Retry. Calls while it loads share one load. The load is a task (`models.tasks`, `Loading <title>`).
 - **Checked against the stub** before anything changes (its id, behaviors, formats, prefixes, session kinds with its
   transformers' kinds, v5 translators, sequence tracks: one it does not declare), and its commands once made (one
   undeclared, or one declared and missing): `struct.extension.stub-mismatch` naming them.

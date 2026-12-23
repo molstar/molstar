@@ -9,14 +9,15 @@
 // The stage of the pattern pages (README.md): a UI root, the pattern in a docked view's place in both themes side by
 // side, and the rules it embodies under it, one line each citing its spec section. The page around the panels (the
 // theme columns, the rules list) is the story's; what is inside a `Docked` place is the pattern, built from
-// `@molstar/ui` only, setting no padding, gap or type of its own.
+// `@molstar/ui` and the viewer's parts only, setting no padding, gap or type of its own.
 
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { type Child, defineElements, domView } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewFrame } from '@molstar/ui/shell/view-frame';
 import { Docked as SharedDocked } from '../support/docked.js';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 class PatternRoot extends UiElement<() => Child> {
   static readonly tag = 'struct-pattern-root';
@@ -66,7 +67,7 @@ export function View(props: {
   closable?: boolean;
   view: () => Child;
 }) {
-  const shell = new ShellModel();
+  const shell = new ShellModel({ parts: standardParts() });
   const id = `struct-pattern-view-${next++}`;
   const def: ShellViewDef = {
     id,
@@ -91,13 +92,12 @@ export function View(props: {
 }
 
 /** A row's "…" menu at its button (what every row's menu holds in the patterns: stand-ins). */
-export function openRowMenu(anchor: HTMLElement, items: readonly ContextMenuItem[], at?: { x: number; y: number }) {
-  const r = anchor.getBoundingClientRect();
-  openContextMenu(anchor.closest<HTMLElement>('.msui-root') ?? document.body, at ?? { x: r.left, y: r.bottom }, items);
+export function openRowMenu(anchor: HTMLElement, items: readonly MenuItem[], at?: MenuAt) {
+  openMenu(at ?? { below: anchor }, items, { from: anchor });
 }
 
 /** The stand-in menu of a row: Focus, Rename, Remove. */
-export const rowMenu = (): ContextMenuItem[] => [
+export const rowMenu = (): MenuItem[] => [
   { id: 'focus', label: 'Focus', icon: 'focus', run: () => {} },
   { id: 'rename', label: 'Rename', run: () => {} },
   { id: 'remove', label: 'Remove', icon: 'trash-2', separated: true, run: () => {} },

@@ -51,8 +51,11 @@ export interface StructTool<A extends object = Record<string, unknown>> {
   pick(target: TargetInput, args: A, models: StructModels): ToolRun | undefined;
   /** What Escape cancels first while it is on (a drag in progress); none: Escape ends it (`tool.escape`). */
   escape?(args: A, models: StructModels): ToolRun | undefined;
-  /** Run when it ends (`tool.clear`, Escape, another tool). */
-  end?(args: A, models: StructModels): ToolRun | undefined;
+  /**
+   * Run when it ends (`tool.clear`, Escape, another tool), and before it starts over in another mode (`again`: it stays
+   * on, so nothing that turns it off).
+   */
+  end?(args: A, models: StructModels, again?: boolean): ToolRun | undefined;
 }
 
 /** A tool's modes: the arg a mode is, and each value with its name. */

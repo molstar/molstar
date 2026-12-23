@@ -83,7 +83,14 @@ export function lookDefaults(ctx: Pick<StructFeatureContext, 'config'>): CanvasL
  * unknown.
  */
 function patchProblem(patch: CanvasLookPatch, drawn: CanvasDrawn | undefined) {
-  const look = engineLook() as unknown as Record<string, Record<string, unknown>>;
+  const standard = engineLook();
+  // the look's own item, no engine prop
+  const look = { ...standard, background: { ...standard.background, own: false } } as unknown as Record<
+    string,
+    Record<string, unknown>
+  >;
+  const own = (patch as { background?: { own?: unknown } } | undefined)?.background?.own;
+  if (own !== undefined && typeof own !== 'boolean') return 'Whether the background is set (`own`) is true or false';
   const code = 'struct.canvas.unknown-item';
   for (const [section, items] of Object.entries(patch ?? {})) {
     if (!Sections.has(section))
@@ -119,6 +126,18 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     return id;
   };
 
+  /**
+   * A person's background color is theirs, whatever color (plugin › Canvas › Look and device, The shown background): the
+   * patch says so unless it says whose itself. Who asked as the runner reads it (a run with no origin, a row's
+   * transaction, is a person's).
+   */
+  const theirs = (id: string, patch: CanvasLookPatch, options: Parameters<typeof runOrigin>[0]): CanvasLookPatch => {
+    const b = patch.background;
+    if (b?.color === undefined || b.own !== undefined) return patch;
+    if (runOrigin(options) !== 'person' || model.backgroundSet(id).value) return patch;
+    return { ...patch, background: { ...b, own: true } };
+  };
+
   const set: StructCommand<{ view?: string; look: CanvasLookPatch }> = {
     id: 'canvas.set',
     title: 'Set the look',
@@ -130,15 +149,8 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     check: (args) => patchProblem((args as { look: CanvasLookPatch }).look, model.drawn.value),
     async run(args, _c, _s, options) {
       const id = viewId(args);
-      // a person's background edit: theirs, whatever color (plugin › Canvas › Look and device, The shown background);
-      // who asked as the runner reads it (a run with no origin, a row's transaction, is a person's)
-      if (
-        runOrigin(options) === 'person' &&
-        (args.look as { background?: { color?: unknown } }).background?.color !== undefined
-      )
-        model.markBackgroundSet(id, true);
       const now = model.committedLook(id).value;
-      const next = patchLook(now, args.look);
+      const next = patchLook(now, theirs(id, args.look, options));
       if (sameLook(now, next)) return Unchanged('The look is already so');
       model.setLook(id, next);
       return { changed: true, message: 'Changed the look', label: 'Look' };
@@ -276,6 +288,11 @@ export const CanvasFeature: StructFeature = {
           applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
         );
     };
+    /** The helper's place alone: what else is on the canvas (a scene's own spin) stays. */
+    const raise = () => {
+      const v = ctx.views.value[0];
+      if (v) void viewProps(({ raiseHelper }) => raiseHelper(v.canvas.canvas3d, model.helperRaise.value));
+    };
     // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in
     // effect): made again as they change (plugin › Canvas › Look and device)
     let drawnView: unknown;
@@ -328,11 +345,13 @@ export const CanvasFeature: StructFeature = {
     sub(model.committedLook(DefaultView).subscribe(draw));
     sub(model.shownBackground(DefaultView).subscribe(draw));
     sub(model.shownMark.subscribe(draw));
+    sub(model.helperRaise.subscribe(raise));
     let attached = 0;
     sub(
       ctx.views.subscribe((views) => {
         if (views.length > attached) {
           applyDeviceNow();
+          raise();
           draw();
         }
         if (views[0] !== drawnView) followDrawn();
@@ -365,6 +384,8 @@ export const CanvasFeature: StructFeature = {
             marking: 'adaptive' in now.marking ? { ...marking, adaptive: now.marking.adaptive } : marking,
           };
         }
+        // whose the background is stays too
+        next = { ...next, background: { ...next.background, own: now.background.own } };
         // the effects' order is the person's or a session's, never an engine write's (a reset to the defaults would
         // write the listed effects' own order into the look: a change no one made)
         const { effectOrder: written, ...rest } = next;
@@ -418,11 +439,9 @@ export const CanvasFeature: StructFeature = {
       provideLooks(engine, {
         read: () => model.all(),
         apply: async (id, saved) => {
+          if (isLook(saved)) return model.restore({ [id]: patchLook(lookDefaults(ctx), saved) });
           // an engine props object (a translated session): its look items only, the device's dropped
-          const look = isLook(saved)
-            ? patchLook(lookDefaults(ctx), saved)
-            : await viewProps(({ lookOfProps }) => lookOfProps(saved as never));
-          model.setLook(id, look);
+          model.setLook(id, await viewProps(({ lookOfProps }) => lookOfProps(saved as never)));
         },
       }),
     );

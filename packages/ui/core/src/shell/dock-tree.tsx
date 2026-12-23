@@ -7,9 +7,10 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { isMenuKey } from '../keys/keys.js';
+import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
-import { fitSize } from './fit.js';
+import { fitSize } from '../components/view/fit.js';
 import { Badge, badgedLabel, changedProps } from './badge.js';
 import { columnFolded, foldedToHeader, foldIcon, foldPlace, foldsContainer, isFolded } from './folds.js';
 import {
@@ -32,7 +33,6 @@ import {
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
 import {
-  acrossAxis,
   containsMain,
   DefaultGroupSize,
   findGroup,
@@ -51,9 +51,10 @@ import {
   type SplitNode,
   type ViewRef,
 } from './layout.js';
+import { flexIndex } from './pane-rects.js';
 import { type ShellModel } from './shell-model.js';
 import { paneMenu, viewMenu } from './view-menu.js';
-import { KeptFrame } from './layer-hosts.js';
+import { KeptFrame } from './kept-frame.js';
 import {
   activeOf,
   anchorIn,
@@ -61,13 +62,13 @@ import {
   isRemovable,
   hasShown,
   holds,
-  menuRoot,
   sameGroup,
   sameList,
   shownViews,
 } from './view-helpers.js';
-import { AcrossBar } from './pane-across-bar.js';
+import { AcrossBar, acrossAxis } from './pane-across-bar.js';
 import { ViewBodies } from './view-bodies.js';
+import { CutText } from '../components/cut-text/cut-text.js';
 
 export interface DockTreeOptions {
   shell: ShellModel;
@@ -172,7 +173,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && foldedToHeader(l, n.id));
+        setAttr(el, 'data-folded', n.kind === 'group' && foldedToHeader(l, n.id, shell.hasPart('rail')));
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         setAttr(el, 'data-toward', (n.kind === 'group' && toward) || false);
@@ -191,7 +192,11 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       if (n.kind === 'group') groups.get(n.id)?.scope.setActive(show && !covered);
       if (el && n.kind === 'group' && o.leaf === 'content') writeAcross(el, n, l);
       if (n.kind !== 'split') return;
-      const f = flexIndex(ix, n, o.leaf, shows, away);
+      const f = flexIndex(
+        n,
+        (c) => holds(ix, c, o.leaf) && !away(c),
+        (c) => shows(c) && !(c.kind === 'group' && c.fold) && !away(c),
+      );
       const main = n.children.findIndex(containsMain);
       for (let i = 0; i < n.children.length; i++) {
         const side: Side | undefined =
@@ -291,11 +296,12 @@ export function nodeShows(
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
     // What a folded group draws (shell §3.3): an edge container folded whole draws none of its groups here (the right
     // column folds into the rail, the left to its strip, the bottom group to one button); a lower group folded on its
-    // own draws its header; a head rested alone (§2, Folds) its header at the left, nothing at the right (the rail).
+    // own draws its header; a head rested alone (§2, Folds) its header at the left, nothing at the right (the rail; without it, its
+    // header too).
     const place = foldPlace(l, n.id);
     if (!place) return true;
     if (foldsContainer(place.head, place.home)) return false;
-    if (place.head.id === n.id && n.fold && place.home === 'right') return false;
+    if (place.head.id === n.id && n.fold && place.home === 'right' && shell.hasPart('rail')) return false;
     return place.home === 'bottom' || !columnFolded(l, place.home, (g) => !g.fold && hasShown(shell, g));
   }
   for (const c of n.children) if (shows(c)) return true;
@@ -337,25 +343,6 @@ export function sameShape(a: LayoutNode, b: LayoutNode): boolean {
   if (a.dir !== s.dir || a.children.length !== s.children.length) return false;
   for (let i = 0; i < a.children.length; i++) if (!sameShape(a.children[i], s.children[i])) return false;
   return true;
-}
-
-/**
- * The child of a split that takes the rest: the one holding the main area, else the first that shows open with no
- * size, else the first that shows open (a folded group gives its height to the other).
- */
-export function flexIndex(
-  ix: LayoutIndex,
-  n: SplitNode,
-  leaf: 'main' | 'content',
-  shows: (n: LayoutNode) => boolean,
-  away: (n: LayoutNode) => boolean,
-): number {
-  const open = (c: LayoutNode) => shows(c) && !(c.kind === 'group' && c.fold) && !away(c);
-  // The leaf takes the rest, unless it is away (another pane maximized): then the pane that shows does.
-  let flex = n.children.findIndex((c) => holds(ix, c, leaf) && !away(c));
-  if (flex < 0) flex = n.children.findIndex((c) => (c as GroupNode).size === undefined && open(c));
-  if (flex < 0) flex = n.children.findIndex(open);
-  return Math.max(0, flex);
 }
 
 export interface BuildContext {
@@ -549,11 +536,12 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   const { shell, id, bodies } = props;
   const node = groupNode(shell, (l) => findGroup(l, id)?.group);
   const isRail = derive(shell.layout, (l) => railGroup(l)?.id === id);
+  const hasRail = shell.hasPart('rail');
   // where it folds to (shell §3.3): its fold button's icon points there
   const folds = derive(shell.layout, (l) => {
     const place = foldPlace(l, id);
     // folded to its header: the button unfolds it
-    return foldedToHeader(l, id) ? 'chevron-up' : foldIcon(place);
+    return foldedToHeader(l, id, hasRail) ? 'chevron-up' : foldIcon(place);
   });
   const state = derive(
     [node, isRail, folds, shell.absent, shell.views, shell.hiddenViews],
@@ -564,7 +552,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   // Its body shows unless the group itself is folded to its header (shell §3.3, as `data-folded`); a group folded whole
   // (to its edge, into the rail), or under a folded column, keeps its body shown while its node slides out, and the
   // hidden node pauses it.
-  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldedToHeader(l, id)));
+  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldedToHeader(l, id, hasRail)));
   // The frame is made anew when what its header shows changes (a fold's icon, the tabs): the focus that was in it goes
   // to the new header (dom §7): to its fold button when it was on the old one (the press that folded or unfolded it),
   // else to its selected tab, else its fold button.
@@ -648,7 +636,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
 function toFoldedButton(group: HTMLElement, shell: ShellModel, id: string, ref: ViewRef): void {
   const l = shell.layout.value;
   const place = foldPlace(l, id);
-  if (!isFolded(l, id) || !place || place.kind === 'header' || foldedToHeader(l, id)) return;
+  if (!isFolded(l, id) || !place || place.kind === 'header' || foldedToHeader(l, id, shell.hasPart('rail'))) return;
   flush();
   const root = group.closest('[data-msui-shell]');
   if (!root) return;
@@ -744,7 +732,7 @@ export function Tabs(props: {
   shell: ShellModel;
   views: readonly ViewRef[];
   active: ViewRef;
-  menu: (ref: ViewRef) => ContextMenuItem[];
+  menu: (ref: ViewRef) => MenuItem[];
 }) {
   const { shell } = props;
   const list = (
@@ -766,20 +754,17 @@ export function Tabs(props: {
             onClick={() => shell.select(ref, { by: 'person' })}
             onContextMenu={(e: MouseEvent) => {
               e.preventDefault();
-              openContextMenu(menuRoot(e.currentTarget as Element), { x: e.clientX, y: e.clientY }, props.menu(ref));
+              openMenu({ x: e.clientX, y: e.clientY }, props.menu(ref), { from: e.currentTarget as Element });
             }}
             onKeyDown={(e: KeyboardEvent) => {
-              if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+              if (isMenuKey(e)) {
                 e.preventDefault();
-                const r = (e.currentTarget as Element).getBoundingClientRect();
-                openContextMenu(menuRoot(e.currentTarget as Element), { x: r.left, y: r.bottom }, props.menu(ref));
+                openMenu({ below: e.currentTarget as Element }, props.menu(ref));
               }
             }}
           >
             <Icon name={def.icon} />
-            <span class={classes.tabLabel} data-tip-overflow="">
-              {label}
-            </span>
+            <CutText text={label} />
             <Badge value={def.badge} />
           </button>
         );

@@ -13,7 +13,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
-import { PaneLinks } from '../pane-map.js';
 import { overRung } from '../placements.js';
 import { key, microtasks, type Mounted, mountShell, probeView } from './fixture.js';
 
@@ -238,23 +237,4 @@ it('Escape with only the over view: the focus back on the content’s group', ()
   flush();
   key(m.q('[data-over-view] [data-input="chart"]')!, 'Escape');
   expect(document.activeElement).toBe(m.q('[data-app-main]'));
-});
-
-describe('linked panes', () => {
-  it('a link mark on each linked pane, named by the panes it is linked with; gone at Unlink', () => {
-    const m = mountPlacements();
-    // made after the shell's view: followed
-    const links = new PaneLinks(m.shell);
-    m.shell.place('chart', 'beside', 'right');
-    flush();
-    const pane = () => m.q(`[data-pane="${m.shell.paneNode('chart')}"]`)!;
-    expect(pane().querySelector('[data-link-mark]')).toBeNull();
-    links.link('chart', 'content');
-    flush();
-    expect(pane().querySelector(':scope > [data-link-mark]')!.getAttribute('aria-label')).toBe('Linked with Main');
-    expect(m.q('[data-pane="content"] > [data-link-mark]')!.getAttribute('aria-label')).toBe('Linked with Chart');
-    links.unlink('chart');
-    flush();
-    expect(m.q('[data-link-mark]')).toBeNull();
-  });
 });

@@ -215,6 +215,7 @@ export async function probes(plugin: StructPlugin) {
   await plugin.api.measurement.start({ from: 'A:1.CA' });
   // @ts-expect-error: `measurement.pick` needs its target
   await plugin.api.measurement.pick({});
+  await plugin.api.measurement.tool();
   await plugin.api.measurement.cancel();
   const listed = await plugin.api.measurement.list();
   const first = listed.ok ? listed.value?.[0] : undefined;

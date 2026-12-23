@@ -105,20 +105,21 @@ rows over its columns, its own y inside its band (`axes: 2`).
   accent) or `chip` (a swatch of its category's color, `seq-cat-*` by the category's index in code-point order, and its
   text); `width` by `as` (text 96, number 44, bar 56, chip 56), `title` the field. A column whose values all read as
   numbers (numbers, or text that parses as a finite number: a `#=GS` TAXID, an untyped table's field) draws and orders
-  as numbers (`numericValues`); the data's own types are unchanged. Why: a Stockholm or TSV field is text, and a bar or
-  an order over it means its numbers. **Fields** (`RowsLay.fieldValue`, by origin): `label`, `first`, the rows' own
-  (`HeldCells.fields`: `#=GS` tags, an inline table's other columns), the measures (`length` the residues; `gaps` the
-  row's `-`; `identity` to the reference row: the same residues over the columns where either row has one, a gap against
-  a residue a mismatch, gap against gap and an insert on either side, a lowercase letter or a `.`, left out;
-  `ColumnMeasures.row*`), then the fields of a records source whose system is the rows system (its `system` param, or
-  its records' `target`: `/data/aln/(rows)`) joined by row key (a record's `id` names a held row by label, else its
-  position is the row). Why that identity (PID1-like, over aligned positions): it does not inflate a fragment's identity
-  by the columns it lacks, and an insert is no aligned position; the author may choose another. Only the fields a column
-  or the order names are joined; one an own field or a measure shadows, or that a second source has, is not read and
-  said once (`seq.render.rows.field`, info). The join is kept by the held rows, the prep and the entries' versions,
-  compared in place. A missing value is an empty cell, a summary row's cells are empty; a field no held row has is said
-  once (`seq.render.rows.column`, info) once no source that could join (its `system` the rows system, a runtime bound)
-  is still to attach, or the view has settled (a source that failed holds nothing). Columns read held rows only (a lazy
+  as numbers (`numericValues`), one holding digits past 2^53 − 1 as text in exact order ([data.md](data.md) "Data", Long
+  integers); the data's own types are unchanged. Why: a Stockholm or TSV field is text, and a bar or an order over it
+  means its numbers. **Fields** (`RowsLay.fieldValue`, by origin): `label`, `first`, the rows' own (`HeldCells.fields`:
+  `#=GS` tags, an inline table's other columns), the measures (`length` the residues; `gaps` the row's `-`; `identity`
+  to the reference row: the same residues over the columns where either row has one, a gap against a residue a mismatch,
+  gap against gap and an insert on either side, a lowercase letter or a `.`, left out; `ColumnMeasures.row*`), then the
+  fields of a records source whose system is the rows system (its `system` param, or its records' `target`:
+  `/data/aln/(rows)`) joined by row key (a record's `id` names a held row by label, else its position is the row). Why
+  that identity (PID1-like, over aligned positions): it does not inflate a fragment's identity by the columns it lacks,
+  and an insert is no aligned position; the author may choose another. Only the fields a column or the order names are
+  joined; one an own field or a measure shadows, or that a second source has, is not read and said once
+  (`seq.render.rows.field`, info). The join is kept by the held rows, the prep and the entries' versions, compared in
+  place. A missing value is an empty cell, a summary row's cells are empty; a field no held row has is said once
+  (`seq.render.rows.column`, info) once no source that could join (its `system` the rows system, a runtime bound) is
+  still to attach, or the view has settled (a source that failed holds nothing). Columns read held rows only (a lazy
   alignment's are empty). **The title row**: a rows layer with columns keeps a row of its own above its rows
   (`rows.columns.titlePx`, 16: its track grows by it; a `fill` band's rows take what is left; a text figure's every
   line), the titles in it (a figure's first line only), muted, the ordered field's marked `↑` or `↓`. Why its own: the
@@ -270,10 +271,11 @@ mark, as data; the viewer's `seq:tooltips` provider and an export's titles read 
   `role="group"` a track (`aria-label` and `<title>`: its label, its item count and its section) and in it a
   `role="img"` a named item (`LayerType.items`, which the ranges, secondary, variants, rows (a row an item: its label; a
   folded clade's summary row by its summary label, `HBA +12`) and pairs (a pair an item) layers have: the label, else
-  the key, with its extent, 1-based and inclusive: `DNA-binding, p53 94–292`), then a `role="img"` a highlight
-  (`Highlight 1: 10 positions, p53 11–20`). A track names at most `MaxNamedItemsPerTrack` (200) items and a figure
-  `MaxNamedItems` (2,000), saying "n more not named" on the track and in the description (a figure of 2,000 named items
-  adds about 190 bytes each: roughly the size of the picture itself for dense ranges). Each box is
+  the key, with its extent, 1-based and inclusive: `DNA-binding, p53 94–292`, its system by its name, one a source's
+  node brought too, `systemName`: a transcript's protein, never its address nor its row's index, `itemWords`), then a
+  `role="img"` a highlight (`Highlight 1: 10 positions, p53 11–20`). A track names at most `MaxNamedItemsPerTrack` (200)
+  items and a figure `MaxNamedItems` (2,000), saying "n more not named" on the track and in the description (a figure of
+  2,000 named items adds about 190 bytes each: roughly the size of the picture itself for dense ranges). Each box is
   `fill="none" pointer-events="none"`: the layer never takes a pointer from the picture beneath. Why boxes over the
   picture and not marks with names: the draw lists carry no semantics, and a layer's items are already what the hit test
   names. **Ids**: the default `idPrefix` is a hash of the spec, the title, the size, the token table, the view, the

@@ -18,8 +18,8 @@ import type { ResolvedView } from '@molstar/seq-core/view';
 import type { ViewerConfig } from './config.js';
 import { formatValue, type Legend, legendsEqual, legendTitle } from '@molstar/seq-core/theme/index';
 
-// The viewer's legends (_spec/commands.md "Legends"): derived from the layout's channels when the view settles, a theme,
-// scale or token table changes, or the hover moves onto another entry; never per frame, compared structurally. The
+// The viewer's legends (_spec/commands.md "Legends"): derived from the layout's channels at each still frame laid out,
+// never at a pan's, compared structurally; one of the values in view waits until its layers' data are there. The
 // reader's color-blind substitution (`theme.cvdSafe`) is state here: the reader's, never the spec's.
 
 /** The entry the hover is on: a legend's key and the value (text) or number the hovered item has. */
@@ -44,6 +44,13 @@ function drawnOf(layout: ViewLayout, layers: readonly string[], f: (lay: RangesL
           if (lay.hitem[k] >= 0 && lay.painted[lay.hitem[k]] !== undefined) f(lay, lay.hitem[k]);
       }
 }
+
+/** Whether what a legend says follows the marks in view: an open domain, painted values, the letters drawn. */
+const ofView = (l: Legend) =>
+  (l.open && l.entries.kind !== 'swatches') ||
+  l.source === 'painted' ||
+  l.notes.includes('unlisted') ||
+  (l.entries.kind === 'swatches' && l.entries.items.some((i) => i.value === undefined));
 
 /** The items an entry names in view (`LegendModel.entryItems`). */
 export type EntryItems = { readonly elements: Key[]; readonly location: Location };
@@ -96,15 +103,51 @@ export class LegendModel extends ReactiveModel {
     this._cvdSafe.set(on);
   }
 
-  /** The legends of a settled layout, published when they differ; and the entries whose items it draws. */
-  update(layout: ViewLayout, view?: ResolvedView): void {
+  /** A new document: nothing its layers said before is kept while their data come. */
+  forget(): void {
+    this._held = [];
+  }
+
+  /** The legends last derived, those a hidden layer keeps aside: what a layer still loading goes on saying. */
+  private _held: readonly Legend[] = [];
+
+  /**
+   * What the legends say while some layers' data are coming: a legend of the values in view that keys one of them stays
+   * as it was, or is not there yet; one that vanished with its layer's marks stays where it was; the others are as
+   * derived.
+   */
+  private _steady(derived: readonly Legend[], coming: ReadonlySet<string>): readonly Legend[] {
+    const loads = (l: Legend) => l.layers.some((k) => coming.has(k));
+    const was = new Map(this._held.map((l) => [legendId(l), l]));
+    const out = derived.flatMap((l) => {
+      const now = loads(l) && ofView(l) ? was.get(legendId(l)) : l;
+      return now ? [now] : [];
+    });
+    const keyed = (l: Legend) =>
+      out.some((o) => o.channel === l.channel && o.scale === l.scale && o.layers.some((k) => l.layers.includes(k)));
+    this._held.forEach((l, i) => {
+      if (!loads(l) || keyed(l)) return;
+      // after the last of those that were before it
+      const before = this._held.slice(0, i).map(legendId);
+      let at = out.length;
+      while (at > 0 && !before.includes(legendId(out[at - 1]))) at--;
+      out.splice(at, 0, l);
+    });
+    return out;
+  }
+
+  /**
+   * The legends of a still layout, published when they differ; and the entries whose items it draws. `coming`: the layers
+   * whose data in view are still loading (none once settled).
+   */
+  update(layout: ViewLayout, view?: ResolvedView, coming?: ReadonlySet<string>): void {
     this.derived++;
     this._layout = layout;
     this._items.clear();
     // every entry, not the first 12: a part opens a legend in place (`legendRows` caps what it shows)
-    this._legends.set(
-      keepHiddenLegends(layout, view, viewLegends(layout, Number.POSITIVE_INFINITY).legends, this._last, this._names),
-    );
+    const derived = viewLegends(layout, Number.POSITIVE_INFINITY).legends;
+    this._held = coming?.size ? this._steady(derived, coming) : derived;
+    this._legends.set(keepHiddenLegends(layout, view, this._held, this._last, this._names));
     // the entries with items drawn, read once a settled frame (never a frame, never a redraw of the part)
     const drawn = new Set<string>();
     for (const legend of this._legends.value)

@@ -154,10 +154,13 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
   it. A second view starts with a copy of the first's.
 - **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
-  by section). The canvas feature gives them (`provideLooks`, `session/looks.ts`, apart from the session's lazy code);
-  an engine props object (a v5 session's) is read as its look items, the device's dropped. A snapshot step keeps the
-  look as the engine's custom state (`struct:canvas-look`), never Canvas3D's props or its context; showing a step
-  restores its look through the model. Without the canvas feature nothing of the canvas is saved.
+  by section, with `background.own`, whether a person set the background's color: optional, a look without it judged by
+  its color; an engine props object's leaves it as it was). The model's look always says it, so a checkpoint takes the
+  look itself and undoing another step writes nothing to the canvas. The canvas feature gives them (`provideLooks`,
+  `session/looks.ts`, apart from the session's lazy code); an engine props object (a v5 session's) is read as its look
+  items, the device's dropped. A snapshot step keeps the look as the engine's custom state (`struct:canvas-look`), never
+  Canvas3D's props or its context; showing a step restores its look through the model. Without the canvas feature
+  nothing of the canvas is saved.
 - **The shown mark** (`models.canvas.shownMark`, the selection's reaction's, plugin › Selection › Marks): the selection
   color, edge and strength drawn over the look's, never saved, no undo step, never read back into the look. While one is
   shown, an engine-side write of the view's props keeps the look's `marking` as it was (the engine's own `marking`
@@ -166,11 +169,14 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
   `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
   (`models.canvas.backgroundSet`: a `canvas.set` of a person's origin with a background color, any color: the origin as
-  the runner reads it, `runOrigin`, so a run with none is a person's, as a look row's transaction is; a look restored by
-  undo, redo or a session says it by its color, the defaults' unset): the look's shows; switched off, the look's shows
-  again. An image asks for the look's background, but the engine's image pass draws with the canvas's renderer: the
-  picture is of the background shown. Why: what the person sees is what they export, and the look's would need the
-  engine's pass to honour `renderer.backgroundColor`.
+  the runner reads it, `runOrigin`, so a run with none is a person's, as a look row's transaction is; undone, redone and
+  saved with the look, `background.own`; a look saved without it says it by its color, the defaults' unset): the look's
+  shows; switched off, the look's shows again. Black picked over the theme's white is an undo step, though the look's
+  color is the same. The color's edit (`models.canvas.edit(view, 'background.color')`) starts from the color shown and
+  counts whose it is: the look's own color picked under the theme's is a change, cancelled the theme's shows again. Why:
+  black, the look's default, could not be picked in a light theme. An image asks for the look's background, but the
+  engine's image pass draws with the canvas's renderer: the picture is of the background shown. Why: what the person
+  sees is what they export, and the look's would need the engine's pass to honour `renderer.backgroundColor`.
 - **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
   it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn
   by the canvas settings as the style's Presets; a pick is an ordinary `canvas.set`. An id offered twice is refused. Why
@@ -192,11 +198,17 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   not in a session, set again it starts over). Every engine prop of the device side has a device setting that reaches
   it, every look prop is read into the look and written back (`features/canvas/_test/device.test.ts`, a sweep: a new
   engine prop fails until routed). The backend, power preference, XR, frame-rate cap and drawing while hidden are kept
-  for the viewer to apply (it makes the canvas and runs the loop). One default is the device's own: the checkered
-  transparent background is on (the engine's is off), so a transparent look shows as checkers on the canvas (its
-  element's style) while an image exported keeps the transparency, no checkers in it; the person may turn them off on
-  this device. Why: the page paints the stage's color behind a transparent canvas, so without them transparency looked
-  like the stage's color. Why not forced on while transparent: the setting would then do nothing.
+  for the viewer to apply (it makes the canvas and runs the loop). The camera helper is drawn further up from the
+  canvas's bottom edge while the viewer says something lies there (`canvas.setHelperRaise`, `helperAtBottom`: the room
+  it takes). Only its place is written (a scene's own spin goes on), and the canvas's props never say it
+  (`helper-raise.ts`): what reads them (a snapshot, a session, an image) has the helper where it was asked for, and what
+  writes them (a reset, a snapshot, an animation's frame) is drawn with the raise. Why there: a snapshot is a copy of
+  the props by whoever takes it, and one that held a raise would put it back with nothing over the canvas. One default
+  is the device's own: the checkered transparent background is on (the engine's is off), so a transparent look shows as
+  checkers on the canvas (its element's style) while an image exported keeps the transparency, no checkers in it; the
+  person may turn them off on this device. Why: the page paints the stage's color behind a transparent canvas, so
+  without them transparency looked like the stage's color. Why not forced on while transparent: the setting would then
+  do nothing.
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`); illumination's section is one param, the engine's group
@@ -234,9 +246,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
   the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
-  every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
-  `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
-  origin. The other moves (`reset`, `orient`, `reset-axes`, `back`) need a view (`struct.view.none`).
+  every top-level structure's, or, with none, every volume's where it is drawn (moved, its instances);
+  `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so `frame-on-load` frames a headless
+  load and what reads the camera (streaming around it) sees the structure, not the origin. The other moves (`reset`,
+  `orient`, `reset-axes`, `back`) need a view (`struct.view.none`).
 - **Framing (v5's)**: `camera.frame` frames a target at v5's focus (its sphere's `r` + 4 Å, at least 1: the engine's
   `extraRadius` and `minRadius`) and the whole scene as v5's reset (`r`), with a view and headless alike
   (`framedRadius`, `features/camera/headless.ts`). `config.camera.framePadding` (0) adds `r × padding` on top of either:
@@ -262,8 +275,12 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (`viewport`: the view's, else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a
   print size in mm or in at a DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound
   (`struct.export.too-large`, a print size with the largest DPI that fits), at least `config.export.crop.minPx` a side
-  (`struct.export.bad-size`), a crop box inside the frame (`struct.export.bad-crop`). All `invalid`, before any render.
-  A run resolves again when it starts (the look or the view may have changed while it waited).
+  (`struct.export.bad-size`), a crop box inside the frame (`struct.export.bad-crop`), an image its format can hold
+  (`struct.export.too-large`: a WebP's side at most 16,383 px, a JPEG's 32,767, the canvas that encodes it; with
+  Auto-crop not asked, its size known only once rendered). `models.export.frameSize` is the frame asked for even when
+  refused (a crop of it is in its pixels, and often the cure). The names' sizes, the print's pixels and what a format
+  holds are ui's (picture §1, §2). All `invalid`, before any render. A run resolves again when it starts (the look or
+  the view may have changed while it waited).
 - **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,

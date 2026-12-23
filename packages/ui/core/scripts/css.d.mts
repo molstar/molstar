@@ -4,6 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+export { Features, transform } from 'lightningcss';
+
 export interface CssPackage {
   root: string;
   srcRoot: string;

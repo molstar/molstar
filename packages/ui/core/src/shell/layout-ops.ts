@@ -39,7 +39,7 @@ import { bottomGroup, homeOf, splitsOutside, withEdge } from './layout-edges.js'
  * come back as they were is handed to `fn` as it is (the same object): an operation that changes one node rebuilds only
  * the path to it.
  */
-function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): LayoutNode | undefined {
+export function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): LayoutNode | undefined {
   if (n.kind === 'split') {
     let children: LayoutNode[] | undefined;
     for (let i = 0; i < n.children.length; i++) {
@@ -98,7 +98,7 @@ export function removeView(layout: ShellLayout, ref: ViewRef): ShellLayout {
  */
 export function moveView(layout: ShellLayout, ref: ViewRef, target: DockTarget, id?: string): ShellLayout {
   if (target.kind === 'edge') return moveToEdge(layout, ref, target.home, { ...target, id });
-  if (target.kind === 'band') return moveToBand(layout, ref, target.edge, target.size, id);
+  if (target.kind === 'band') return moveToBand(layout, ref, target, id);
   if (target.kind === 'split') id ??= keptId(layout, ref, homeOf(layout, target.node));
   // Into its own group, at an index: a reorder.
   const from = findView(layout, ref);
@@ -188,11 +188,16 @@ function keptId(layout: ShellLayout, ref: ViewRef, home: Home | undefined): stri
 }
 
 /**
- * `ref` laid along `edge` of the content (shell §2.1, Bands), last in that edge's stack (farthest from the edge); a band
- * there already keeps its place. A band moved from another edge keeps its mode, and its kept size while its axis stays
+ * `ref` laid along an edge of the content (shell §2.1, Bands), last in that edge's stack (farthest from the edge) or at
+ * `index` in it; a band there already keeps its place. A band moved from another edge keeps its mode, and its kept size while its axis stays
  * (a height at the top or the bottom, a width at the sides); unfolded and shown, as every move shows what it moves.
  */
-export function moveToBand(layout: ShellLayout, ref: ViewRef, edge: Side, size?: number, id?: string): ShellLayout {
+export function moveToBand(
+  layout: ShellLayout,
+  ref: ViewRef,
+  { edge, size, mode, index }: Omit<Extract<DockTarget, { kind: 'band' }>, 'kind'>,
+  id?: string,
+): ShellLayout {
   const from = findView(layout, ref)?.group;
   const was = from && 'edge' in from ? (from as BandNode) : undefined;
   const hidden = layout.hidden.filter((v) => v !== ref);
@@ -211,10 +216,13 @@ export function moveToBand(layout: ShellLayout, ref: ViewRef, edge: Side, size?:
     views: [ref],
     active: ref,
     edge,
-    mode: was?.mode,
+    mode: mode ?? was?.mode,
     size: kept === undefined ? undefined : Math.max(MinBandSize, Math.round(kept)),
   });
-  const root = mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, bands: [...(n.bands ?? []), band] } : n))!;
+  const bands = [...(mainNode(next).bands ?? [])];
+  const after = index === undefined ? undefined : bands.filter((b) => b.edge === edge)[index];
+  bands.splice(after ? bands.indexOf(after) : bands.length, 0, band);
+  const root = mapTree(next.root, (n) => (n.kind === 'main' ? { ...n, bands } : n))!;
   return normalize({ ...next, root, seq, hidden });
 }
 
@@ -459,6 +467,7 @@ export function columnOf(layout: ShellLayout, groupId: string): SplitNode | unde
 }
 
 export function setHidden(layout: ShellLayout, ref: ViewRef, hidden: boolean): ShellLayout {
+  if (layout.hidden.includes(ref) === hidden) return layout;
   const list = layout.hidden.filter((v) => v !== ref);
   return normalize({ ...layout, hidden: hidden ? [...list, ref] : list });
 }

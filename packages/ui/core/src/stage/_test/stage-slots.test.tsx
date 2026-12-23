@@ -16,6 +16,7 @@ import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { SlotsDemo, SlotText } from '../_stories/slots.js';
 import { Stage, type StageInsets, type StageProps, type StageTool, ToolChip } from '../stage.js';
 import { StageModel } from '../stage-model.js';
+import { hover } from '../../testing/gestures.js';
 
 const stageModule = path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts');
 const css = readFileSync(stageModule, 'utf8');
@@ -216,7 +217,7 @@ describe('the top-right column and the bottom row', () => {
     expect(px(upper, 'bottom')).toBe(20 + 8 + 48 + 8);
     const column = rule('.msui-stage-topRight');
     expect(column).toMatch(/max-height: 100%/);
-    expect(column).toMatch(/overflow-y: auto/);
+    expect(root.querySelector('.msui-stage-topRight')!.getAttribute('data-axis')).toBe('y');
   });
 
   it('the bottom row stays down: the corner’s toolbar keeps its place as a row slot and a notice show and go', () => {
@@ -302,7 +303,7 @@ describe('the slots one line each', () => {
     // the corner and the top-right column never cut
     for (const item of ['corner', 'top-right']) expect(line(slotOf(root, item)), item).toBe(false);
     // the lead shares its line with the top-right column
-    expect(slotOf(root, 'lead').parentElement).toBe(slotOf(root, 'top-right').parentElement);
+    expect(slotOf(root, 'lead').parentElement).toBe(root.querySelector('.msui-stage-topRight')!.parentElement);
   });
 
   it('a line never wraps: its items clip with an ellipsis, the first yielding first; the corner never yields', () => {
@@ -313,7 +314,7 @@ describe('the slots one line each', () => {
     const item = /:where\(\.msui-stage-line\) > \* \{([^}]*)\}/.exec(css)?.[1] ?? '';
     expect(item).toMatch(/min-width: 0/);
     expect(item).toMatch(/text-overflow: ellipsis/);
-    expect(css).toMatch(/:where\(\.msui-stage-line\) > :not\(:last-child\) \{\s*flex-shrink: 1000/);
+    expect(css).toMatch(/:where\(\.msui-stage-line\) > :where\(:not\(:last-child\)\) \{\s*flex-shrink: 1000/);
     expect(rule('.msui-stage-tools')).toMatch(/flex: none/);
     // the row no longer wraps above the toolbar, the status no longer onto a second line
     expect(rule('.msui-stage-row')).not.toMatch(/wrap/);
@@ -321,7 +322,7 @@ describe('the slots one line each', () => {
     // the top-right column scrolls in its column, never cut, and the lead yields to it
     const topRight = rule('.msui-stage-topRight');
     expect(topRight).toMatch(/flex: none/);
-    expect(topRight).toMatch(/overflow-y: auto/);
+    expect(topRight).toMatch(/max-height: 100%/);
     expect(rule('.msui-stage-lead')).toMatch(/flex: 0 (1 )?auto/);
   });
 
@@ -386,7 +387,7 @@ describe('the Slots story', () => {
     // jsdom has no layout: the pill is cut by its line
     Object.defineProperty(status, 'scrollWidth', { value: 453 });
     Object.defineProperty(status, 'clientWidth', { value: 344 });
-    status.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(status);
     vi.advanceTimersByTime(1000);
     const tip = container.querySelector<HTMLElement>('[role="tooltip"]')!;
     expect(tip.hidden).toBe(false);
@@ -403,7 +404,7 @@ describe('the Slots story', () => {
     expect(rule).toMatch(/white-space: normal/);
     expect(rule).toMatch(/text-overflow: clip/);
     // never past the window's bottom: a text taller than it is clamped inside it
-    expect(rule).toMatch(/max-height: calc\(100vh - /);
+    expect(rule).toMatch(/max-height: var\(--msui-float-height/);
     expect(rule).toMatch(/overflow: hidden/);
     vi.useRealTimers();
   });

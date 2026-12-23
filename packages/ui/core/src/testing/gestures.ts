@@ -101,6 +101,19 @@ export function pointer(type: string, at: PointerAt, buttons = 1): PointerEvent 
   } as PointerEventInit);
 }
 
+let hovered = 0;
+
+/**
+ * The pointer moved onto `el`, as a browser sends it: `pointerover`, `pointerenter`, then `pointermove`, at a place of
+ * its own (input §1: an event at the place before is a resting pointer's). `init` gives another place or type.
+ */
+export function hover(el: Element, init: PointerEventInit = {}): void {
+  const at = { pointerType: 'mouse', clientX: ++hovered, clientY: 1, composed: true, ...init };
+  el.dispatchEvent(new PointerEvent('pointerover', { ...at, bubbles: true }));
+  el.dispatchEvent(new PointerEvent('pointerenter', at));
+  el.dispatchEvent(new PointerEvent('pointermove', { ...at, bubbles: true }));
+}
+
 export interface GestureCase {
   /** The element pressed (found again each time: a gesture may re-render). */
   target(): Element;

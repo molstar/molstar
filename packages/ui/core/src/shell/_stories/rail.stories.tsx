@@ -9,10 +9,9 @@
 import { State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Heading, Note, page, story } from '../../_stories/support.js';
-import type { Child } from '../../dom/index.js';
-import { domView } from '../../dom/index.js';
+import { type Child, domView } from '../../dom/index.js';
 import { findView } from '../layout.js';
-import { ViewEmpty, ViewStack } from '../view-frame.js';
+import { ViewEmpty, ViewStack } from '../../components/view/blocks.js';
 import { type DemoOptions, DemoShell } from './demo.js';
 
 /**
@@ -114,8 +113,8 @@ export const States = stage(() => (
         options={{
           setup: (s) => {
             s.registerRailItems([
-              { id: 'pin', icon: 'pin', title: 'Pin the view', group: 'app', pressed: new State(true), run: () => {} },
-              { id: 'search', icon: 'search', title: 'Search', group: 'find', caption: '⌘F', run: () => {} },
+              { id: 'pin', icon: 'pin', label: 'Pin the view', group: 'app', on: new State(true), run: () => {} },
+              { id: 'search', icon: 'search', label: 'Search', group: 'find', caption: '⌘F', run: () => {} },
             ]);
             s.show('layers');
           },

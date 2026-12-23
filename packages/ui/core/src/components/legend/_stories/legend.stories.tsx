@@ -11,7 +11,7 @@ import { derive } from '@molstar/core/reactive';
 import { Note, story, ThemePair } from '../../../_stories/support.js';
 import { onCleanup } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { openMenuBelow } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { Segmented } from '../../segmented/segmented.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Legend, type LegendItem, type LegendRamp } from '../legend.js';
@@ -128,15 +128,13 @@ function ActingLegend(props: { answers: Readonly<Record<Question, readonly Legen
       selected={selected}
       select={(id) => picked.set({ ...picked.value, [question.value]: id })}
       menu={(id, anchor, open) =>
-        openMenuBelow(
-          anchor.closest<HTMLElement>('.msui-root') ?? document.body,
-          anchor,
+        openMenu(
+          { below: anchor },
           [
             { id: 'only', label: 'Show only this', run: () => shown.set(new Set([id])) },
             { id: 'all', label: 'Show all', run: () => shown.set(new Set(all.map((i) => i.id!))) },
           ],
-          open.onClose,
-          { pointer: !open.keyboard },
+          { onClose: open.onClose, pointer: !open.keyboard },
         )
       }
     />
@@ -162,7 +160,7 @@ export const Acting: StoryObj = {
           {() => (
             <>
               <ActingLegend answers={answers} />
-              <div style="width: 200px; height: 120px; display: grid; align-content: start; outline: 1px dashed var(--msui-border);">
+              <div style="width: 200px; height: 120px; display: grid; align-content: start;">
                 <ActingLegend answers={{ kind: twice(answers.kind), state: twice(answers.state) }} />
               </div>
             </>
@@ -206,7 +204,7 @@ export const Counts: StoryObj = {
 };
 
 /**
- * Paint (legend §1, tree §6): press an eye and drag down the column: every entry crossed takes the pressed entry's new
+ * Paint (legend §1, paint §1): press an eye and drag down the column: every entry crossed takes the pressed entry's new
  * value, drawn as it goes, set at the release in one call (`setShown`); Escape puts them back. A press without a move is a press.
  */
 export const Paint: StoryObj = {

@@ -7,7 +7,7 @@
 // A node row's "…" menu (viewer › Scene › Tree › Menus): each item runs its command as the person's, by ref (EC-33);
 // a representation's Show legend an on-off row; Focus the selection's where the node holds part of it.
 
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SceneNode } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
 import { showRepresentationLegend } from '../looks/theme-help.js';
@@ -17,11 +17,11 @@ import type { SceneRow } from './scene-row.js';
 import type { SceneTreeModel } from './scene-tree.js';
 
 /** The menu of a node's row (the structure menu: views' Scene). */
-export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): ContextMenuItem[] {
+export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): MenuItem[] {
   const run = (id: string, args: object) => () => void tree.host.run(id, args);
   // Focus: the selection where the node holds part of it (as the canvas's selection menu), else the node (viewer ›
   // Scene › Tree › Menus); read when it runs
-  const focus: ContextMenuItem = {
+  const focus: MenuItem = {
     id: 'focus',
     label: 'Focus',
     icon: 'focus',
@@ -33,18 +33,18 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
   const has = (id: string) => tree.has(id);
   // Clip this…: a plane through what the row draws (Front away), or a slab through it, active (its editor open in
   // Selection's Clipping, its handles shown), the selection left as it is
-  const clip: ContextMenuItem[] = has('clipping.add')
+  const clip: MenuItem[] = has('clipping.add')
     ? [
         { id: 'clip', label: 'Clip this…', icon: 'scissors', run: () => void tree.clipThis(n.id) },
         { id: 'slab', label: 'Slab through this…', icon: 'layers', run: () => void tree.clipThis(n.id, 'slab') },
       ]
     : [];
   // Move…: the move tool on the row's model, Selection's Move open (viewer › Scene › Tree)
-  const move: ContextMenuItem[] = has('move.start')
+  const move: MenuItem[] = has('move.start')
     ? [{ id: 'move', label: 'Move…', icon: 'move-3d', run: () => void tree.moveThis(n.id) }]
     : [];
   const target = tree.target(row);
-  const select: ContextMenuItem[] =
+  const select: MenuItem[] =
     target && has('selection.set')
       ? [{ id: 'select', label: 'Select', icon: 'mouse-pointer-click', run: run('selection.set', { target }) }]
       : [];
@@ -60,7 +60,7 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
                 icon: 'sparkles' as const,
                 run: () => {},
                 items: presets.map(
-                  (p, i): ContextMenuItem => ({
+                  (p, i): MenuItem => ({
                     id: `preset:${p.id}`,
                     label: p.title,
                     separated: i > 0 && p.group !== presets[i - 1].group,
@@ -104,7 +104,7 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
       const colors = themes
         ? themes.catalog.value.filter((t) => !structure || themes.appliesNow([structure], t.name) !== 'none')
         : [];
-      const modify: ContextMenuItem[] = has('selection.set')
+      const modify: MenuItem[] = has('selection.set')
         ? (
             [
               ['union', 'Include the selection', 'squares-unite'],
@@ -213,7 +213,7 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Con
  * (`lookMenu.hiddenLegends`); a press runs `representation.set-legend` (the view's, no undo step). Shown again while
  * the person hid every legend (`view.legends`), the corner is shown too: what the press asks to see.
  */
-function legendItem(tree: SceneTreeModel, n: SceneNode): ContextMenuItem[] {
+function legendItem(tree: SceneTreeModel, n: SceneNode): MenuItem[] {
   const plugin = tree.host.plugin;
   const hidden = plugin.models.lookMenu?.hiddenLegends;
   if (!hidden || !tree.has('representation.set-legend')) return [];
@@ -224,8 +224,7 @@ function legendItem(tree: SceneTreeModel, n: SceneNode): ContextMenuItem[] {
       id: 'legend',
       label: 'Show legend',
       icon: 'swatch-book',
-      checked: on,
-      toggle: true,
+      on,
       run: () => void showRepresentationLegend(plugin, (id, args) => tree.host.run(id, args), n.id, !on),
     },
   ];

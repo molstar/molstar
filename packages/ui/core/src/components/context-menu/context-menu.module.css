@@ -5,26 +5,30 @@
  */
 
 /* A menu's level (context-menu §1, the one menu level): a raised surface (styles §6) that pads its sides by the
-   surface's pad; its rows pad the rest of the inset (§5). A context menu and a flyout are placed by a transform once,
-   when they open; a toolbar's first level by its floating layer (`data-hosted`). */
+   surface's pad; its rows pad the rest of the inset (§5). A context menu and a flyout float (popover §1: a transform);
+   a toolbar's first level is in its floating layer (`data-hosted`). */
 .menu {
   /* Its icons mark commands: the small size (styles §4.1), centered in a 16px slot that keeps the labels' column. */
   --msui-icon-size: var(--msui-icon-sm);
 
   position: fixed;
-  /* its corner at the window's (a flyout in the top layer, a manual popover, drops the popover's centering and frame) */
+  /* its corner at the window's, moved by its transform (a popover's centering and frame dropped) */
   inset: 0 auto auto 0;
   margin: 0;
   border: 0;
+  padding: 0;
   z-index: var(--msui-z-overlay);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 180px;
-  padding: var(--msui-space-1) var(--msui-surface-pad);
+  /* A long value or label wraps rather than widen it across the window (context-menu, Its width). */
+  max-width: min(320px, var(--msui-float-width, 320px));
+  /* a long one scrolls inside the window, which a host bounds further (a stage's room above its toolbar) */
+  max-height: var(--msui-float-height, 100vh);
+  overflow: hidden;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
@@ -40,37 +44,40 @@
   }
 }
 
-/* A flyout in the top layer (its first level in a floating layer: a toolbar's menu) scrolls inside the window; low in
-   specificity, so a host bounds it further (a stage's room above its toolbar). */
-.menu:where([popover]) {
-  max-height: calc(100vh - 2 * var(--msui-space-1));
-}
-
-/* The first level placed by its host, in its floating layer's flow (a toolbar's menu): the layer floats it in; a long
-   one scrolls inside the window, which a host bounds further. */
+/* The first level placed by its host, in its floating layer's flow (a toolbar's menu): the layer floats it in. */
 .menu:where([data-hosted]) {
   position: static;
-  max-height: calc(100vh - var(--msui-space-4));
-  overflow-y: auto;
   animation: none;
+}
+
+/* Its rows, scrolled by its `ScrollArea`: the bar lies in the inset, clear of the text. */
+.rows {
+  display: grid;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
 }
 
 /* A list row (styles §4, §5): the label at the inset, or after an icon slot when the menu has icons; the key at its end. */
 .row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* the label's width first, the rest the end's: a long value wraps before the label does */
+  grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: var(--msui-icon-gap);
-  height: var(--msui-row);
-  padding-inline: var(--msui-inner);
+  min-height: var(--msui-row);
+  padding: calc((var(--msui-row) - var(--msui-leading-sm)) / 2) var(--msui-inner);
   border-radius: var(--msui-radius-md);
   /* A row that can run in the menu's ink, a refused one in the subtle ink below (styles §4): a muted row read as
      greyed. */
   color: var(--msui-text);
   text-align: left;
 
-  [data-icons] > & {
-    grid-template-columns: var(--msui-icon-slot) 1fr auto;
+  [data-icons] & {
+    grid-template-columns: var(--msui-icon-slot) auto 1fr;
+  }
+
+  /* a key, a value, a check: at the row's end */
+  & > :last-child {
+    justify-self: end;
   }
 
   &:hover:not([aria-disabled="true"]),
@@ -78,7 +85,6 @@
     &[aria-expanded="true"],
   &:focus-visible {
     background: var(--msui-control-hover);
-    color: var(--msui-text);
   }
 
   /* The chosen one of a choice: the accent text, not bold (as a toolbar's menu). */
@@ -90,6 +96,11 @@
 
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
+  }
+
+  /* It removes or ends something (context-menu §1): the danger ink, toward the text as far as it holds 4.5:1 marked. */
+  &[data-danger] {
+    color: color-mix(in oklab, var(--msui-danger), var(--msui-text) 40%);
   }
 
   &[aria-disabled="true"] {
@@ -114,23 +125,39 @@
   height: var(--msui-icon);
 }
 
-/* A UI label: whole (styles §2), the menu as wide as its longest. */
+/* A UI label: whole (styles §2), the menu as wide as its longest, wrapped past the menu's greatest width. */
 .label {
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
-/* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut with an ellipsis. */
-.menu[data-narrow] > .row {
-  grid-template-columns: minmax(0, 1fr) auto;
+/*
+ * Why a greyed row cannot run (context-menu §1): its description, drawn under its label, wrapping; it widens no menu past
+ * a tip's width. With no alternative text, so it is not in the row's name.
+ */
+.row[aria-disabled="true"][aria-description]::after {
+  content: attr(aria-description);
+  content: attr(aria-description) / "";
+  grid-row: 2;
+  grid-column: 1 / -1;
+  max-width: 240px;
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  overflow-wrap: break-word;
 }
 
-.menu[data-narrow][data-icons] > .row {
-  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) auto;
+[data-icons] .row[aria-disabled="true"][aria-description]::after {
+  grid-column: 2 / -1;
 }
 
-.menu[data-narrow] .label {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut text (styles §10). */
+.menu[data-narrow] .row {
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+}
+
+.menu[data-narrow][data-icons] .row {
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) fit-content(50%);
 }
 
 /* A command's key (a `kbd`) or a value, quiet at the row's end, clear of the label: with the columns' gap, the space
@@ -140,6 +167,15 @@
   font-family: inherit;
   font-size: var(--msui-text-xs);
   padding-inline-start: var(--msui-space-2);
+  text-align: end;
+  overflow-wrap: break-word;
+
+  /* a key is one thing: never cut in two */
+  &:is(kbd) {
+    /* the row's end, not the key's own (a key is left to right in every page) */
+    justify-self: end;
+    white-space: nowrap;
+  }
 }
 
 /* A choice's check, at the row's end: the chosen one's, the others' slot kept (the labels' column holds). */
@@ -149,6 +185,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: var(--msui-icon-slot);
   padding-inline-start: var(--msui-space-2);
 
@@ -165,7 +202,7 @@
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
 
-  [data-icons] > & {
+  [data-icons] & {
     padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
   }
 

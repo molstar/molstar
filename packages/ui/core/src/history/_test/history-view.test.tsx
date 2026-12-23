@@ -9,7 +9,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { KeyPlatform } from '../../commands/keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { CommandManager } from '../../commands/manager.js';
 import { flush, render } from '../../dom/index.js';
 import { shownInOrder } from '../../testing/virtual-list.js';
@@ -177,7 +177,7 @@ describe('HistoryView', () => {
     expect(labels(el)).toEqual(['Start', 'Set a to 1', 'Set a to 2', 'Set a to 3']);
     expect(states(el)).toEqual(['done', 'done', 'done', 'current']);
     expect(rows(el)[3].getAttribute('aria-current')).toBe('step');
-    expect(rows(el)[1].textContent).toContain('You · ');
+    expect(rows(el)[1].textContent).toContain('person · ');
     expect(el.textContent).toContain('3 steps');
   });
 
@@ -191,7 +191,7 @@ describe('HistoryView', () => {
     expect(s.get()).toBe(1);
     expect(states(el)).toEqual(['done', 'current', 'undone']);
     const redo = button(el, 'Redo');
-    expect(redo.disabled).toBe(false);
+    expect(redo.getAttribute('aria-disabled')).toBeNull();
     expect(redo.getAttribute('data-tip')).toBe('Redo Set a to 2 (Ctrl+Shift+Z)');
     redo.click();
     await settle();
@@ -227,7 +227,7 @@ describe('HistoryView', () => {
     expect(rows(el)[1].querySelector('[data-tip="Changed outside the history"]')).not.toBeNull();
     expect(el.querySelector('[role=note]')?.textContent).toBe('Changed outside the history');
     const undo = button(el, 'Undo');
-    expect(undo.disabled).toBe(true);
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
     expect(undo.getAttribute('data-tip')).toBe('Changed outside the history');
     // "Undo every step" cannot reach the start: greyed, and the model refuses it up front.
     expect((rows(el)[0].querySelector('button') as HTMLButtonElement).disabled).toBe(true);
@@ -262,12 +262,28 @@ describe('HistoryView', () => {
     flush();
     expect(history.undoBlocked.value?.code).toBe('running');
     expect(el.querySelector('[role=note]')).toBeNull();
-    expect(button(el, 'Undo').disabled).toBe(true);
+    expect(button(el, 'Undo').getAttribute('aria-disabled')).toBe('true');
     await settle();
     open();
     await run;
     flush();
     expect(el.querySelector('[role=note]')).toBeNull();
+  });
+
+  it('reads the keys of commands with the app’s own ids', async () => {
+    const history = new HistoryModel(store().port);
+    const commands = new CommandManager<unknown>({
+      context: new State<unknown>(undefined),
+      formats: { get: () => undefined },
+    });
+    const ids = { undo: 'history.undo', redo: 'history.redo' };
+    commands.register(historyCommands(history, { ids }));
+    commands.keymap.remap('history.undo', { key: 'u', alt: true });
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <HistoryView history={history} commands={commands} ids={ids} />, el);
+    flush();
+    expect(button(el, 'Undo').getAttribute('aria-keyshortcuts')).toBe('Alt+U');
   });
 
   it('says the keys of the app’s commands, a remap too; by platform without them', async () => {
@@ -347,8 +363,8 @@ describe('HistoryView', () => {
   it('says what goes here when nothing has happened', async () => {
     const { el } = await mount(0);
     expect(el.textContent).toContain('Nothing has happened yet.');
-    expect(button(el, 'Undo').disabled).toBe(true);
-    expect(button(el, 'Redo').disabled).toBe(true);
+    expect(button(el, 'Undo').getAttribute('aria-disabled')).toBe('true');
+    expect(button(el, 'Redo').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('runs the app’s actions (its commands) for Undo, Redo and the go-to, not the model’s methods (history §4)', async () => {
@@ -379,8 +395,8 @@ describe('HistoryView', () => {
     dispose = render(() => <HistoryView history={history} onOpenLog={onOpenLog} />, el);
     flush();
     expect(history.steps.value.map((x) => x.target)).toEqual(['haze', 'Strand A']);
-    expect(rows(el)[1].textContent).toContain('Strand A · You · ');
-    expect(rows(el)[2].textContent).toContain('haze · You · ');
+    expect(rows(el)[1].textContent).toContain('Strand A · person · ');
+    expect(rows(el)[2].textContent).toContain('haze · person · ');
     button(el, 'Log').click();
     expect(onOpenLog).toHaveBeenCalledTimes(1);
   });

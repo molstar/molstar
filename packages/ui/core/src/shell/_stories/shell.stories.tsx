@@ -12,7 +12,7 @@ import { Note, page, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
 import { findView, type Rect, RightGroup } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';
-import type { ShellBusy } from '../shell-view.js';
+import type { Busy as BusyTask } from '../../components/busy/busy.js';
 import { DemoShell, type DemoOptions } from './demo.js';
 
 const meta: Meta = { title: 'Shell/Shell', parameters: { layout: 'fullscreen' } };
@@ -31,7 +31,7 @@ export const EmptyStage = shellStory({ empty: true });
 /** Folded to the rail: the main area takes the room; a press on a rail button opens its view. */
 export const Folded = shellStory();
 
-/** The rail and the docked column hidden: the Mol* star in the main area's corner brings them back. */
+/** The rail and the docked column hidden: the button in the main area's corner brings them back. */
 export const RailHidden = shellStory({ setup: (s) => s.toggleRail(false) });
 
 /** The right column split: Inspect moved below Layers (its ⋯ menu: Split below), Settings into the lower group, its tabs. */
@@ -121,7 +121,7 @@ export const ClosedInPlace = shellStory({
  */
 export const UndoLayout = shellStory({
   setup: (s) => {
-    s.registerRailItems([{ id: 'undo-layout', icon: 'undo-2', title: s.labels.undoLayout, run: () => s.undoLayout() }]);
+    s.registerRailItems([{ id: 'undo-layout', icon: 'undo-2', label: s.labels.undoLayout, run: () => s.undoLayout() }]);
     s.show('home');
     s.float('inspect', undefined, { by: 'person' });
     s.move('layers', { kind: 'edge', home: 'left' }, { by: 'person' });
@@ -140,7 +140,7 @@ export const Modal = shellStory({ setup: (s) => s.show('confirm') });
 /** A task holding the app: its progress and Cancel. */
 export const Busy: StoryObj = {
   render: () => {
-    const busy = new State<ShellBusy | undefined>({
+    const busy = new State<BusyTask | undefined>({
       label: 'Loading 3 files…',
       progress: 0.4,
       cancel: () => busy.set(undefined),

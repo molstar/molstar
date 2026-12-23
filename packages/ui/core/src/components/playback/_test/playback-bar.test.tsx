@@ -14,7 +14,8 @@ import { flush, flushFrame, render } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import { generatedCss } from '../../../testing/sheet.js';
 import { ReferenceStory } from '../bar-model.js';
-import { PlaybackBar, type PlaybackBarLayout } from '../playback.js';
+import { PlaybackBar, type PlaybackBarLayout } from '../playback-bar.js';
+import { pointer } from '../../../testing/gestures.js';
 import { Stepper } from '../stepper-model.js';
 
 // The playback bar over its models (playback §4): when it shows, its groups in order, what a press or a scrub does, the
@@ -144,8 +145,8 @@ describe('the playback bar', () => {
     flush();
     expect(s.clip.playing.value).toBe(false);
     // the disabled ink: the bar's buttons' rule (nested, so read from the source: jsdom applies no nested rule)
-    const css = generatedCss(path.resolve(import.meta.dirname, '../_generated/playback.module.css.ts'));
-    const bar = css.slice(css.indexOf('.msui-playback-playbackBar {'));
+    const css = generatedCss(path.resolve(import.meta.dirname, '../_generated/bar.module.css.ts'));
+    const bar = css.slice(css.indexOf('.msui-playback-bar-playbackBar {'));
     const ink = bar.slice(bar.indexOf('&[aria-disabled="true"] {'));
     expect(ink.slice(0, ink.indexOf('}'))).toMatch(/color: var\(--msui-text-subtle\);\s*opacity: 0?\.4;/);
     expect(bar).toContain('&:hover:not(:disabled, [aria-disabled="true"])');
@@ -253,6 +254,23 @@ describe('the playback bar', () => {
     scrub(m.scrubber()!, '4');
     expect(frames.index.value).toBe(4);
     expect(frames.playing.value).toBe(false);
+    frames.dispose();
+  });
+
+  it('a scrub cancelled by Escape seeks back to where it was, and the rest of it seeks nothing', () => {
+    const frames = new Stepper({ steps: Array.from({ length: 10 }, (_, i) => ({ title: `Model ${i + 1}` })) });
+    frames.goTo(2);
+    const m = mount(() => <PlaybackBar sequence={frames} frames />);
+    const input = m.scrubber()!;
+    input.dispatchEvent(pointer('pointerdown', { x: 0, y: 0 }));
+    scrub(input, '6');
+    expect(frames.index.value).toBe(6);
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(frames.index.value).toBe(2);
+    scrub(input, '8');
+    input.dispatchEvent(pointer('pointerup', { x: 0, y: 0 }));
+    flush();
+    expect([frames.index.value, input.value]).toEqual([2, '2']);
     frames.dispose();
   });
 

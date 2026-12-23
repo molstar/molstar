@@ -58,7 +58,7 @@ describe('the group kind (language 0.11.0)', () => {
   it('is one level: a group in a group is refused as any parent the description refuses', () => {
     const spec = grouped().b.build();
     const g = spec.children![1].children![0].children![0].children![1];
-    g.children!.push({ kind: 'group', id: 'inner', children: [] });
+    (g.children as Node[]).push({ kind: 'group', id: 'inner', children: [] });
     expect(codes(spec)).toEqual([['repr.schema.parent.invalid', 'error']]);
   });
 
@@ -86,7 +86,7 @@ describe('the group kind (language 0.11.0)', () => {
     // a 0.15 container this reader lacks, holding a track: one warning (its children are read through it, Resolved view)
     const spec = grouped().b.build();
     const sec = spec.children![1].children![0].children![0];
-    sec.children!.push({ kind: 'bundle', id: 'x', children: [{ kind: 'track', id: 't', children: [] }] });
+    (sec.children as Node[]).push({ kind: 'bundle', id: 'x', children: [{ kind: 'track', id: 't', children: [] }] });
     expect(codes({ ...spec, params: { version: '0.15.0' } })).toEqual([['repr.schema.kind.unknown', 'warning']]);
     // at the reader's own minor it is an error
     expect(codes(spec)).toEqual([['repr.schema.kind.unknown', 'error']]);

@@ -171,3 +171,21 @@ describe('menu aim in Chromium', () => {
     });
   }
 });
+
+describe('a menu’s width', () => {
+  it('at most 320 px: a long value wraps at its row’s end, the labels whole, a short row as it was', async () => {
+    const { menu, rows } = await page.evaluate(() => window.menus.openLong());
+    expect(menu.width).toBeLessThanOrEqual(320);
+    const [short, long] = rows;
+    expect(short.row.height).toBe(24);
+    expect(short.label.height).toBe(16);
+    expect(long.label.height).toBe(16);
+    expect(long.hint.height).toBeGreaterThan(16);
+    expect(long.row.height).toBeGreaterThan(24);
+    // both end at the same place, inside the menu
+    expect(Math.abs(short.hint.right - long.hint.right)).toBeLessThan(1);
+    expect(long.hint.right).toBeLessThan(menu.right);
+    expect(long.hint.left).toBeGreaterThan(long.label.right);
+    await page.evaluate(() => window.menus.closeAll());
+  });
+});

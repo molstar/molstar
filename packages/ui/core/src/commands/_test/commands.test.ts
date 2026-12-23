@@ -7,10 +7,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { formFields } from '../../forms/flat-fields.js';
+import { formFields } from '../flat-fields.js';
 import { CommandManager } from '../manager.js';
 import type { CommandAssistant, CommandDefinition, CommandFormats } from '../types.js';
 import { hintsOf, inline, paramsOf, type TestField } from './inline.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   selection: string[];
@@ -97,6 +98,7 @@ function setup(options: { assistant?: CommandAssistant<Ctx> } = {}) {
     assist: { instruction: 'Beads to select.' },
   };
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats,
     preview,
@@ -245,6 +247,54 @@ describe('CommandManager.query', () => {
     subscription.unsubscribe();
   });
 
+  it('says why a plain key is refused when asked to (`tell`), once a press, the key still left', () => {
+    const { manager } = setup();
+    manager.register([
+      {
+        id: 'tool',
+        title: 'Tool',
+        category: 'T',
+        shortcut: { key: 'm' },
+        when: () => 'Nothing loaded',
+        run: () => ({}),
+      },
+    ]);
+    const said: unknown[] = [];
+    const sub = manager.outcomes.subscribe((o) => void said.push([o.command.id, o.kind, 'message' in o && o.message]));
+    expect(manager.handleKey({ key: 'm' }, false, { tell: true })).toBe(false);
+    expect(manager.handleKey({ key: 'm', repeat: true }, false, { tell: true })).toBe(false);
+    expect(said).toEqual([['tool', 'blocked', 'Nothing loaded']]);
+    sub.unsubscribe();
+  });
+
+  it('a focused part keeps the plain keys it uses alone: letters go on, but in an open list', () => {
+    const { manager } = setup();
+    const run = vi.fn(() => ({}));
+    for (const key of ['m', 'ArrowDown', 'Home', 'PageUp', ' ', 'Enter'])
+      manager.register([{ id: `k.${key}`, title: key, category: 'T', shortcut: { key }, run }]);
+    type Fake = { tagName: string; getAttribute(name: string): string | null; parentNode?: Fake };
+    const node = (attrs: Record<string, string>, parentNode?: Fake, tagName = 'DIV'): Fake => ({
+      tagName,
+      getAttribute: (name) => attrs[name] ?? null,
+      parentNode,
+    });
+    const press = (key: string, target: Fake) => manager.handleKey({ key, target }, false);
+    for (const role of ['treeitem', 'tab', 'option', 'menuitem', 'slider', 'radio', 'listbox']) {
+      expect(press('m', node({ role })), role).toBe(true);
+      for (const key of ['ArrowDown', 'Home', 'PageUp', ' ', 'Enter'])
+        expect(press(key, node({ role })), role + key).toBe(false);
+    }
+    const menu = node({ role: 'menu' });
+    const floating = node({ role: 'listbox' }, node({ popover: 'manual' }));
+    for (const target of [
+      menu,
+      node({ role: 'menuitem' }, menu),
+      node({ role: 'option' }, floating),
+      node({}, undefined, 'SELECT'),
+    ])
+      expect(press('m', target)).toBe(false);
+  });
+
   it('leaves the plain arrows to a slider, a radio and a tab, and still takes them elsewhere', () => {
     const { manager } = setup();
     const run = vi.fn(() => ({}));
@@ -313,7 +363,7 @@ describe('CommandManager.query', () => {
 describe('CommandInvocation', () => {
   it('starts from defaults and the typed tail, previews once complete, runs on Enter', async () => {
     const { manager, context, preview } = setup();
-    const r = manager.open('look.show', 'lines');
+    const r = manager.open('look.show', { tail: 'lines' });
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     expect(inv.state.value.values).toMatchObject({ target: 'A:315', repr: 'lines' });
@@ -332,7 +382,7 @@ describe('CommandInvocation', () => {
 
   it("reads a field's value after its before-word, up to the next one", () => {
     const { manager } = setup();
-    const r = manager.open('look.show', 'A:248-256, A:300 as filled in dark red');
+    const r = manager.open('look.show', { tail: 'A:248-256, A:300 as filled in dark red' });
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(r.invocation.state.value.values).toMatchObject({
       target: 'A:248-256, A:300',
@@ -340,7 +390,7 @@ describe('CommandInvocation', () => {
       color: 'dark red',
     });
     // A phrase that does not read is left for the rest: "as" before no drawing.
-    const loose = manager.open('look.show', 'A:300 as nothing');
+    const loose = manager.open('look.show', { tail: 'A:300 as nothing' });
     if (loose.kind !== 'form') throw new Error('expected a form');
     expect(loose.invocation.state.value.values.repr).toBeUndefined();
   });
@@ -387,7 +437,7 @@ describe('CommandInvocation', () => {
       })),
     };
     const { manager, context } = setup({ assistant });
-    const r = manager.open('view.select', 'the front loop and the keeper');
+    const r = manager.open('view.select', { tail: 'the front loop and the keeper' });
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     expect(inv.state.value.text).toBe('the front loop and the keeper');
@@ -410,7 +460,7 @@ describe('CommandInvocation', () => {
       propose: async () => ({ kind: 'escalate', reason: 'That needs two commands.' }),
     };
     const { manager } = setup({ assistant });
-    const r = manager.open('view.select', 'the pocket, and colour it red');
+    const r = manager.open('view.select', { tail: 'the pocket, and colour it red' });
     if (r.kind !== 'form') throw new Error('expected a form');
     await r.invocation.assist();
     expect(r.invocation.state.value.escalated).toBe('the pocket, and colour it red');
@@ -419,7 +469,7 @@ describe('CommandInvocation', () => {
 
   it('blocks the run when the command cannot run any more', async () => {
     const { manager, context } = setup();
-    const r = manager.open('look.show', 'lines');
+    const r = manager.open('look.show', { tail: 'lines' });
     if (r.kind !== 'form') throw new Error('expected a form');
     context.set({ ...context.asReadonly.value, working: true });
     expect(r.invocation.state.value.blocked).toBe('Waits for the agent');
@@ -430,7 +480,7 @@ describe('CommandInvocation', () => {
 
   it('goes back a field on backspace, clearing values first', () => {
     const { manager } = setup();
-    const r = manager.open('look.show', 'lines');
+    const r = manager.open('look.show', { tail: 'lines' });
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     inv.focus('repr');
@@ -484,7 +534,7 @@ describe('forms that follow their values', () => {
         return {};
       },
     };
-    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: context.asReadonly, formats });
     manager.register([load]);
     return { manager, context };
   }
@@ -492,7 +542,7 @@ describe('forms that follow their values', () => {
 
   it('builds the form again when a field that reshapes it is set or cleared, keeping the values it still has', async () => {
     const { manager, context } = setupLoad();
-    const r = manager.open('load', 'S-104');
+    const r = manager.open('load', { tail: 'S-104' });
     if (r.kind !== 'form') throw new Error('expected a form');
     const inv = r.invocation;
     expect(ids(inv.state.value.fields)).toEqual(['entry', 'source']);
@@ -521,7 +571,7 @@ describe('forms that follow their values', () => {
       if (v.source === 'composite') throw new Error('Archive-Composite is not available here.');
       return params?.(c, v) as ReturnType<NonNullable<typeof params>>;
     };
-    const r = manager.open('load', 'S-104');
+    const r = manager.open('load', { tail: 'S-104' });
     if (r.kind !== 'form') throw new Error('expected a form');
     r.invocation.set('source', 'composite');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'source']);
@@ -530,7 +580,7 @@ describe('forms that follow their values', () => {
 
   it('reshapes from the typed tail', () => {
     const { manager } = setupLoad();
-    const r = manager.open('load', 'S-104 from composite');
+    const r = manager.open('load', { tail: 'S-104 from composite' });
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'model', 'source']);
     expect(r.invocation.state.value.values).toEqual({ entry: 'S-104', source: 'composite' });
@@ -544,11 +594,11 @@ describe('forms that follow their values', () => {
     const composite = manager.query('archive-composite').matches;
     expect(composite[0]?.preset?.id).toBe('composite');
     expect(manager.query('sample integrative').matches.map((m) => m.preset?.id)).toEqual(['composite']);
-    const r = manager.open('load', undefined, 'composite');
+    const r = manager.open('load', { preset: 'composite' });
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(ids(r.invocation.state.value.fields)).toEqual(['entry', 'model', 'source']);
     expect(r.invocation.state.value.values).toEqual({ source: 'composite' });
-    expect(manager.open('load', undefined, 'nope')).toEqual({
+    expect(manager.open('load', { preset: 'nope' })).toEqual({
       kind: 'blocked',
       reason: 'Load sample… has no "nope".',
     });
@@ -575,9 +625,9 @@ describe('booleans and numbers', () => {
         return {};
       },
     };
-    const manager = new CommandManager<Ctx>({ context: context.asReadonly, formats });
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: context.asReadonly, formats });
     manager.register([around]);
-    const r = manager.open('select.around', 'whole off');
+    const r = manager.open('select.around', { tail: 'whole off' });
     if (r.kind !== 'form') throw new Error('expected a form');
     expect(r.invocation.state.value.values).toEqual({ radius: 5, whole: false });
     expect(r.invocation.state.value.formOnly).toEqual(['quality']);

@@ -10,6 +10,7 @@ import { State } from '@molstar/core/reactive';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandFormats, CommandOutcome, CommandResult } from '../types.js';
 import { inline, type TestField } from './inline.js';
+import { paramField } from '../../forms/param-fields.js';
 
 interface Ctx {
   current: string;
@@ -29,6 +30,7 @@ function make(
   const context = new State<Ctx>({ current: 's1', selection: ['A:1'], working: false, alignments: 0, log: [] });
   const preview = { set: vi.fn(), clear: vi.fn() };
   const manager = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: options.formats ?? none,
     preview,
@@ -41,7 +43,7 @@ function make(
 }
 
 function form(manager: CommandManager<Ctx>, id: string, tail?: string) {
-  const r = manager.open(id, tail);
+  const r = manager.open(id, tail ? { tail } : {});
   if (r.kind !== 'form')
     throw new Error(`expected a form, got ${r.kind}${r.kind === 'blocked' ? `: ${r.reason}` : ''}`);
   return r.invocation;
@@ -175,6 +177,7 @@ describe('values', () => {
     };
     const context = new State<Ctx>({ current: 's1', selection: [], working: false, alignments: 0, log: [] });
     const manager = new CommandManager<Ctx>({
+      readParam: paramField,
       context: context.asReadonly,
       formats: none,
       assistant: { propose: () => new Promise((r) => (answer = r as typeof answer)) },
@@ -278,7 +281,8 @@ describe('the open form', () => {
     const { manager } = make([show, broken]);
     form(manager, 'look.show');
     expect(manager.open('t.broken')).toEqual({ kind: 'blocked', reason: 'No form here.' });
-    expect(manager.active.value).toBeUndefined();
+    // refused, it leaves the form that is open (§4.4)
+    expect(manager.active.value?.command.id).toBe('look.show');
   });
 
   it('any param name is a field id', () => {
@@ -364,7 +368,7 @@ describe('runs and outcomes', () => {
     expect(manager.open('data.reload').kind).toBe('blocked');
     manager.cancel();
     expect(await r.result).toBeUndefined();
-    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled']);
+    expect(outcomes.map((o) => o.kind)).toEqual(['blocked', 'cancelled']);
     expect(manager.running.value).toBeUndefined();
   });
 

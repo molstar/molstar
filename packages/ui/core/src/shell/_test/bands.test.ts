@@ -13,6 +13,7 @@ import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model
 import { keyOf, viewIdOf, viewRef } from '../shell-types.js';
 import { putBackMenu } from '../view-menu.js';
 import { submenuRows } from '../../components/context-menu/context-menu.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -25,7 +26,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** A track (top or bottom), a scale (every edge), a colour bar (the sides), and Notes in the right column. */
 function shell(options: ShellOptions = {}) {
-  const s = new ShellModel(options);
+  const s = new ShellModel({ parts: standardParts(), ...options });
   s.setArea(1000, 600);
   s.registerViews([
     view('track', { placements: { offEdge: 'The track reads across: the top or the bottom' } }),
@@ -52,6 +53,21 @@ describe('the band placement', () => {
     expect(s.place('notes', 'band', 'bottom').ok).toBe(true);
     expect(bandOf(s.layout.value, 'notes')?.edge).toBe('bottom');
     expect(findGroup(s.layout.value, 'right')?.group.views).not.toContain('notes');
+  });
+
+  it('a hidden one placed again at its edge shows', () => {
+    const s = shell();
+    s.place('scale', 'band', 'left');
+    s.close('scale');
+    expect(s.shows('scale')).toBe(false);
+    expect(s.placements.placed('scale').placement).toBe('off');
+    expect(s.place('scale', 'band', 'left')).toEqual({ ok: true, changed: true });
+    expect(s.shows('scale')).toBe(true);
+    expect(s.placements.placed('scale')).toEqual({ placement: 'band', side: 'left' });
+    // taken off and moved by an app's own call: the same
+    s.place('scale', 'off');
+    expect(s.move('scale', { kind: 'band', edge: 'left' })).toBeUndefined();
+    expect(s.shows('scale')).toBe(true);
   });
 
   it('takes the first of its edges by default: the top and the bottom unless it names them', () => {
@@ -110,9 +126,7 @@ describe('hidden in place', () => {
     expect(s.layout.value.hidden).toContain('ruler');
     expect(s.bands.geometry.value.boxes.some((b) => b.ref === 'ruler')).toBe(false);
     const back = putBackMenu(s)!;
-    submenuRows(back)
-      .find((i) => i.label === 'Put back Ruler')!
-      .run();
+    submenuRows(back).find((i) => i.label === 'Put back Ruler')!.run!();
     expect(s.placements.placed('ruler')).toEqual({ placement: 'band', side: 'bottom' });
     expect(s.bands.modeOf('ruler')).toBe('push');
     expect(s.bands.of('ruler')?.size).toBe(70);
@@ -279,7 +293,7 @@ describe('saved with the layout', () => {
 describe('over or pushing', () => {
   /** A band of a known size: its view's default (`region.size`) before its content is measured. */
   function sized(options: ShellOptions = {}) {
-    const s = new ShellModel({ moves: 'all', ...options });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', ...options });
     s.setArea(1000, 600);
     s.registerViews([
       view('track', { region: { size: 60 } }),
@@ -302,16 +316,22 @@ describe('over or pushing', () => {
     expect(s.bands.boxOf('track')?.rect).toEqual({ x: 0, y: 0, width: 1000, height: 60 });
   });
 
-  it('push makes it a pane at that edge: the region (the content and the panes beside it) ends where it begins', () => {
+  it('push frames the main area: a strip around the content and the panes beside it, over bands on the content alone', () => {
     const s = sized();
     s.place('track', 'band', 'top');
     s.bands.setMode('track', 'push');
     expect(s.bands.geometry.value.push).toEqual({ top: 60, right: 0, bottom: 0, left: 0 });
     expect(s.free.value).toEqual({ x: 0, y: 60, width: 1000, height: 540 });
-    // a pane beside the content lies in the region, under the pushing band; over bands lie on it too
+    // a pane beside the content lies inside the frame: under the pushing band, which spans it
     s.place('plot', 'beside', 'right');
     const plot = 400;
     expect(s.contentRect.value).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 540 });
+    expect(s.bands.boxOf('track')?.rect).toEqual({ x: 0, y: 0, width: 1000, height: 60 });
+    expect(s.paneRects.value.get('plot')).toEqual({ x: 1000 - plot, y: 60, width: plot, height: 540 });
+    // one over the content lies on the content alone, inside the frame
+    s.place('scale', 'band', 'top');
+    expect(s.bands.boxOf('scale')?.rect).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 30 });
+    s.place('scale', 'off');
     s.bands.setMode('track', 'over');
     expect(s.contentRect.value).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 540 });
   });
@@ -333,7 +353,7 @@ describe('over or pushing', () => {
   });
 
   it('lies inside the docked parts in `over` docking, the docked rectangle less the bands', () => {
-    const s = new ShellModel({ moves: 'all', docking: 'over', sizes: { left: 200 } });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', docking: 'over', sizes: { left: 200 } });
     s.setArea(1000, 600);
     s.registerViews([view('files', { home: 'left' }), view('track', { region: { size: 60 } })]);
     s.place('track', 'band', 'top');
@@ -354,7 +374,7 @@ describe('over or pushing', () => {
 
 describe('the fit', () => {
   function fitted(options: ShellOptions = {}) {
-    const s = new ShellModel({ moves: 'all', ...options });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all', ...options });
     s.setArea(1000, 600);
     s.registerViews([view('track'), view('bar', { placements: { edges: ['left', 'right'] } })]);
     s.place('track', 'band', 'top');
@@ -420,7 +440,7 @@ describe('the fit', () => {
 
 describe('folded', () => {
   it('takes no room: the free rectangle given back, the band kept at its place, the fold one undo step', () => {
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(1000, 600);
     s.registerViews([view('track', { region: { size: 60 } })]);
     const docked = s.free.value;
@@ -442,8 +462,10 @@ describe('folded', () => {
   });
 
   it('stacks the folded buttons in the corner the app picks', () => {
-    expect(new ShellModel().bands.foldTo).toBe('top-right');
-    expect(new ShellModel({ band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe('bottom-left');
+    expect(new ShellModel({ parts: standardParts() }).bands.foldTo).toBe('top-right');
+    expect(new ShellModel({ parts: standardParts(), band: { foldTo: 'bottom-left' } }).bands.foldTo).toBe(
+      'bottom-left',
+    );
   });
 });
 

@@ -7,8 +7,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A status message's actions yield before its words (status §2, One line): short of room, an action with an icon drops
-// its words (icon only, its label still its name and its tip); with room again they come back.
+// A status message's actions beside its words (status §2, It wraps): where it would take more than two lines, an action
+// with an icon drops its words (icon only, its label still its name and its tip); with room again they come back.
 
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
@@ -29,7 +29,7 @@ const turn = async () => {
 };
 
 describe('a status message’s actions (status §2)', () => {
-  it('drop their words first short of room, the message’s words whole; back with room', async () => {
+  it('drop their words where the message has no room beside them, its words whole; back with room', async () => {
     const text = new State('Loaded notes-12');
     const host = document.createElement('div');
     document.body.append(host);
@@ -50,7 +50,7 @@ describe('a status message’s actions (status §2)', () => {
     );
     flush();
     const pill = host.querySelector<HTMLElement>(`.${classes.pill}`)!;
-    const words = pill.querySelector<HTMLElement>(`.${classes.text}`)!;
+    const words = pill.querySelector<HTMLElement>(`.${classes.message}`)!;
     // laid out by hand: 8 px a character; an action its words and 16, icon only 24; the ✕ 24
     let room = 260;
     const compact = () => pill.hasAttribute('data-compact');
@@ -86,6 +86,38 @@ describe('a status message’s actions (status §2)', () => {
     await turn();
     expect(compact()).toBe(false);
     expect(named('Open it').hasAttribute('data-tip')).toBe(false);
+  });
+
+  it('keep their words while the message takes two lines at most (status §2, It wraps)', async () => {
+    const text = new State('The data could not be read');
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(
+      () => (
+        <StatusPill
+          icon={null}
+          kind="error"
+          text={text}
+          actions={[{ label: 'Retry', icon: 'refresh-cw', run: () => {} }]}
+        />
+      ),
+      host,
+    );
+    const pill = host.querySelector<HTMLElement>(`.${classes.pill}`)!;
+    const words = pill.querySelector<HTMLElement>(`.${classes.message}`)!;
+    words.style.lineHeight = '16px';
+    let lines = 2;
+    Object.defineProperty(words, 'offsetHeight', { configurable: true, get: () => 16 * lines });
+    const after = async (n: number) => {
+      lines = n;
+      text.set(`The data could not be read (${n})`);
+      flush();
+      await turn();
+      return pill.hasAttribute('data-compact');
+    };
+    expect(await after(2)).toBe(false);
+    expect(await after(3)).toBe(true);
+    expect(await after(1)).toBe(false);
   });
 
   it('icon only by its own rule: an action with an icon hides its words, one without keeps them', () => {

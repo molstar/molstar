@@ -14,16 +14,16 @@ import { CommandManager } from '../../commands/manager.js';
 import { effect, onCleanup } from '../../dom/index.js';
 import { Stage, type StageTool } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { ToolbarLine, type ToolbarLineOption, type ToolbarLineTool } from '../toolbar-line.js';
+import { DrawingLine, type Field, type Tool } from './drawing-line.js';
 import { DemoCanvas } from './demo.js';
 
 // The toolbar line's story (stage §3.2): a drawing app's tools, their options and its view over a stand-in canvas.
 
-export const DemoTools: readonly ToolbarLineTool[] = [
-  { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-  { id: 'pen', icon: 'pencil', title: 'Pen' },
-  { id: 'shape', icon: 'shapes', title: 'Shape' },
-  { id: 'text', icon: 'text-cursor-input', title: 'Text', refused: 'Pick a shape to write on first' },
+export const DemoTools: readonly Tool[] = [
+  { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+  { id: 'pen', icon: 'pencil', label: 'Pen' },
+  { id: 'shape', icon: 'shapes', label: 'Shape' },
+  { id: 'text', icon: 'text-cursor-input', label: 'Text', reason: 'Pick a shape to write on first' },
 ];
 
 /** The options' fields with their declared widths (px). */
@@ -38,11 +38,11 @@ export const DemoFields: readonly { readonly id: string; readonly label: string;
 const field =
   'display: inline-flex; align-items: center; box-sizing: border-box; width: 100%; height: 24px; padding: 0 6px; border-radius: 6px; background: var(--msui-surface-sunken); color: var(--msui-text);';
 
-export function demoOptions(): ToolbarLineOption[] {
+export function demoOptions(): Field[] {
   return DemoFields.map((f) => ({
     id: f.id,
     width: f.width,
-    view: () => <span style={field}>{f.label}</span>,
+    view: () => (<span style={field}>{f.label}</span>) as HTMLElement,
     row: () => ({ id: f.id, label: f.label, run: () => {} }),
   }));
 }
@@ -51,9 +51,9 @@ export function demoView(): ToolbarItem[] {
   const grid = new State(true);
   const snap = new State(false);
   return [
-    { id: 'grid', icon: 'layout-grid', title: 'Grid', pressed: grid, run: () => grid.set(!grid.value) },
-    { id: 'snap', icon: 'crosshair', title: 'Snap', pressed: snap, run: () => snap.set(!snap.value) },
-    { id: 'fit', icon: 'maximize', title: 'Zoom to fit', run: () => {} },
+    { id: 'grid', icon: 'layout-grid', label: 'Grid', on: grid, run: () => grid.set(!grid.value) },
+    { id: 'snap', icon: 'crosshair', label: 'Snap', on: snap, run: () => snap.set(!snap.value) },
+    { id: 'fit', icon: 'maximize', label: 'Zoom to fit', run: () => {} },
   ];
 }
 
@@ -123,7 +123,7 @@ export function ToolbarLineDemo(props: { width?: number }) {
   const chipOn = new State(true);
   const chip = derive([tool, chipOn], (t, on): StageTool | undefined => {
     const def = DemoTools.find((d) => d.id === t);
-    return on && def && t !== 'select' ? { title: def.title, hint: 'Drag on the canvas' } : undefined;
+    return on && def && t !== 'select' ? { title: String(def.label), hint: 'Drag on the canvas' } : undefined;
   });
   return (
     <div
@@ -169,12 +169,12 @@ export function ToolbarLineDemo(props: { width?: number }) {
           canvasLabel="Drawing"
           canvasRole="canvas"
           toolbar={
-            <ToolbarLine
+            <DrawingLine
               stage={stage}
               tools={DemoTools}
               tool={tool}
               onTool={(id) => tool.set(id)}
-              options={demoOptions()}
+              fields={demoOptions()}
               view={demoView()}
               chip={{ tool: chip, onDone: () => tool.set('select') }}
               width={width}

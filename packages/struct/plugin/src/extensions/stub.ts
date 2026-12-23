@@ -5,9 +5,9 @@
  */
 
 // A lazy extension's stub (plugin › Extensions › Lazy): its commands registered as proxies before it loads (listed,
-// keyed, run: a run loads it, then replays the call), and what it brings when it loads checked against what it
-// declared (a command, behavior, format, prefix or session kind it did not declare fails the load; a declared command
-// missing does too).
+// keyed, run: every way in loads it first, ui's commands §4.2.1), and what it brings when it loads checked against
+// what it declared (a command, behavior, format, prefix or session kind it did not declare fails the load; a declared
+// command missing does too).
 
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { StructCommand, StructCommandContext } from '../commands/types.js';
@@ -98,56 +98,9 @@ export interface StubCommand {
   readonly loaded: boolean;
 }
 
-type Load = () => Promise<{ ok: true } | { ok: false; code: string; message: string }>;
-
 /** A failed load as the run's error: its code and message. */
 export function loadFailed(r: { code: string; message: string }): Error {
   return Object.assign(new Error(r.message), { code: r.code });
-}
-
-/**
- * A stub command that declares no `effect`: run beside the lane (what it runs is not known yet), it loads the
- * extension, then replays the call through the manager with the caller's own signal (a group's run joins the group, a
- * host's is the host's). A cancel while it loads (its own signal) ends it before the replay. Listed and keyed from the
- * stub, its declared `params` checked and shown as a loaded one's.
- */
-export function replayDefinition(
-  command: NonNullable<LazyStructExtension['stub']['commands']>[number],
-  load: Load,
-  replay: (id: string, args: object, options: object) => Promise<{ ok: boolean; message?: string; result?: object }>,
-): Def {
-  return {
-    id: command.id,
-    title: command.title,
-    category: command.category,
-    ...(command.group !== undefined ? { group: command.group } : {}),
-    ...(command.shortcut !== undefined ? { shortcut: command.shortcut } : {}),
-    ...(command.scope !== undefined ? { scope: command.scope } : {}),
-    ...(command.icon !== undefined ? { icon: command.icon } : {}),
-    ...(command.description !== undefined ? { description: command.description } : {}),
-    ...(command.alias !== undefined ? { alias: command.alias } : {}),
-    ...(command.priority ? { priority: command.priority } : {}),
-    ...(command.params ? { params: command.params as Def['params'] } : {}),
-    effect: 'view',
-    async run(args, _ctx, signal, options) {
-      const r = await load();
-      if (!r.ok) throw loadFailed(r);
-      if (signal.aborted) throw new Error('cancelled');
-      const {
-        signal: _,
-        callerSignal,
-        onProgress: __,
-        ...rest
-      } = (options ?? {}) as {
-        signal?: AbortSignal;
-        callerSignal?: AbortSignal;
-        onProgress?: unknown;
-      };
-      const outcome = await replay(command.id, args, { ...rest, ...(callerSignal ? { signal: callerSignal } : {}) });
-      if (!outcome.ok) throw new Error(outcome.message ?? `${command.title} failed`);
-      return outcome.result ?? {};
-    },
-  };
 }
 
 /** The proxy over a stub's definition: every field the stub's until `bind`, the loaded definition's after. */

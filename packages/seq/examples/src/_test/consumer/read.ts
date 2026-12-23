@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { DataStore, Tables, Want } from '@molstar/seq-core/data';
+import { CategoryColumn } from '@molstar/core/repr/tree';
+import type { DataStore, FieldColumn, Tables, Want } from '@molstar/seq-core/data';
 import type { LayerSource } from '@molstar/seq-core/render';
 
 // The second consumer's reading (EC-183, `_spec` Resolved view): what a layer draws is in the store, found through
@@ -38,8 +38,8 @@ export async function readTables(
   return { tables, pending };
 }
 
-/** A cell of a column: a number, a string, or null where missing. */
-export function cell(column: Column | undefined, i: number): string | number | null {
+/** A cell of a field's column: a number, a string (a long id's digits), or null where missing. */
+export function cell(column: FieldColumn | undefined, i: number): string | number | null {
   if (!column) return null;
   return column instanceof CategoryColumn ? column.get(i) : column[i];
 }

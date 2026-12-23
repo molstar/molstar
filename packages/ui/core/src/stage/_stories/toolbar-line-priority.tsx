@@ -8,48 +8,49 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
-import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
 import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
-import type { CommandItem } from '../../commands/items.js';
+import type { SelectionAction } from '../../status/selection-summary.js';
 import { effect, onCleanup } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { type LineSubject, type LineToolGroup, ToolbarLine, type ToolbarLineViewItem } from '../toolbar-line.js';
+import type { LineSubject } from '../toolbar-line.js';
+import { DrawingLine, type ToolGroup, type ViewButton } from './drawing-line.js';
 import { DemoCanvas } from './demo.js';
 import { demoOptions } from './toolbar-line.js';
 
 // The toolbar line by priority (stage §3.2, Items yield by priority): two tool groups, an activity, a subject and a
 // view of five, over a stand-in canvas at a width the story sets.
 
-export const PriorityGroups: readonly LineToolGroup[] = [
+export const PriorityGroups: readonly ToolGroup[] = [
   {
     id: 'pick',
     label: 'Pick',
     tools: [
-      { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-      { id: 'lasso', icon: 'line-squiggle', title: 'Lasso' },
+      { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+      { id: 'lasso', icon: 'line-squiggle', label: 'Lasso' },
     ],
   },
   {
     id: 'draw',
     label: 'Draw',
     tools: [
-      { id: 'pen', icon: 'pencil', title: 'Pen' },
-      { id: 'shape', icon: 'shapes', title: 'Shape' },
-      { id: 'measure', icon: 'ruler', title: 'Measure' },
+      { id: 'pen', icon: 'pencil', label: 'Pen' },
+      { id: 'shape', icon: 'shapes', label: 'Shape' },
+      { id: 'measure', icon: 'ruler', label: 'Measure' },
     ],
   },
 ];
 
-function priorityView(): ToolbarLineViewItem[] {
+function priorityView(): ViewButton[] {
   const grid = new State(true);
   return [
-    { id: 'grid', icon: 'layout-grid', title: 'Grid', pressed: grid, run: () => grid.set(!grid.value) },
-    { id: 'snap', icon: 'crosshair', title: 'Snap', run: () => {} },
-    { id: 'fit', icon: 'maximize', title: 'Zoom to fit', caption: 'Fit', priority: 35, run: () => {} },
-    { id: 'layers', icon: 'layers', title: 'Layers', run: () => {} },
-    { id: 'theme', icon: 'sun-moon', title: 'Theme', run: () => {} },
+    { id: 'grid', icon: 'layout-grid', label: 'Grid', on: grid, run: () => grid.set(!grid.value) },
+    { id: 'snap', icon: 'crosshair', label: 'Snap', run: () => {} },
+    { id: 'fit', icon: 'maximize', label: 'Zoom to fit', caption: 'Fit', priority: 35, run: () => {} },
+    { id: 'layers', icon: 'layers', label: 'Layers', run: () => {} },
+    { id: 'theme', icon: 'sun-moon', label: 'Theme', run: () => {} },
   ];
 }
 
@@ -70,14 +71,14 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
   const tool = new State<string | undefined>('measure');
   const measuring = new State(true);
   const activity: ToolbarItem[] = [
-    { id: 'undo-point', icon: 'undo-2', title: 'Undo the last point', caption: 'Undo point', run: () => {} },
-    { id: 'done', icon: 'check', title: 'Done', caption: 'Done', run: () => measuring.set(false) },
+    { id: 'undo-point', icon: 'undo-2', label: 'Undo the last point', caption: 'Undo point', run: () => {} },
+    { id: 'done', icon: 'check', label: 'Done', caption: 'Done', run: () => measuring.set(false) },
   ];
   const count = new State(props.count ?? 1204);
-  const actions = new State<readonly CommandItem[]>([
+  const actions = new State<readonly SelectionAction[]>([
     { id: 'hide', label: 'Hide', icon: 'eye-off', run: () => {} },
     { id: 'copy', label: 'Copy', icon: 'copy', run: () => {} },
-    { id: 'remove', label: 'Remove', icon: 'trash-2', disabled: 'Nothing removable is selected', run: () => {} },
+    { id: 'remove', label: 'Remove', icon: 'trash-2', reason: 'Nothing removable is selected', run: () => {} },
   ]);
   const subject: LineSubject = {
     count,
@@ -89,14 +90,12 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
     clear: () => count.set(0),
     focus: () => {},
     onMore: (anchor, { side, keyboard }) =>
-      (side === 'above' ? openMenuAbove : openMenuBelow)(
-        anchor.parentElement ?? anchor,
-        anchor,
+      openMenu(
+        side === 'above' ? { above: anchor } : { below: anchor },
         [
           { id: 'copy-names', label: 'Copy the names', run: () => {} },
           { id: 'invert', label: 'Invert the selection', run: () => {} },
         ],
-        undefined,
         { pointer: !keyboard },
       ),
   };
@@ -144,14 +143,14 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
           canvasLabel="Drawing"
           canvasRole="canvas"
           toolbar={
-            <ToolbarLine
+            <DrawingLine
               stage={stage}
               tools={PriorityGroups}
               tool={tool}
               onTool={(id) => tool.set(id)}
               activity={{ when: measuring, items: activity, label: 'Measuring' }}
               subject={subject}
-              options={demoOptions().slice(0, 2)}
+              fields={demoOptions().slice(0, 2)}
               view={priorityView()}
               width={width}
               // priorities alone decide (no width sends the whole view to its menu)

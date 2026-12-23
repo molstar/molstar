@@ -72,7 +72,7 @@ describe('resolved view: track groups', () => {
   it('a section without groups has no trackGroups and its tracks no group (a 0.10 spec reads unchanged)', () => {
     const b = groupsSpec();
     const sec = b.children![1].children![0].children![0];
-    sec.children = sec.children!.filter((c) => c.kind === 'track');
+    Object.assign(sec, { children: sec.children!.filter((c) => c.kind === 'track') });
     const flat = sectionOf({ ...b, params: { ...b.params, version: '0.10.0' } });
     expect(flat.trackGroups).toBeUndefined();
     expect(flat.tracks.map((t) => [t.address, t.group])).toEqual([['/views/v/p53/letters', undefined]]);

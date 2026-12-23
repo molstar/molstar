@@ -4,11 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The order a press takes a view's placements in (shell §2.1, Toolbar items; A view's handle: its first placement).
+// The order a press takes a view's placements in (shell §2.1, Where a press puts a view; A view's handle: its first
+// placement).
 
 import { describe, expect, it } from 'vitest';
-import { placementItem } from '../placement-items.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -19,7 +20,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 function shell(...views: ShellViewDef[]) {
-  const s = new ShellModel({ moves: 'all', sizes: { left: 200, right: 220 } });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all', sizes: { left: 200, right: 220 } });
   s.setArea(1000, 600);
   s.registerViews([view('files', { home: 'left' }), ...views]);
   return s;
@@ -74,11 +75,5 @@ describe('a view’s first placement (`placements.first`)', () => {
     t.place('crop', 'off');
     expect(t.placements.pressTarget('crop')).toEqual({ placement: 'beside', side: 'left' });
     expect(t.placements.pressTargets('crop')[1]).toEqual({ placement: 'over' });
-  });
-
-  it('the toolbar item’s press takes it', () => {
-    const s = shell(view('crop', { home: 'stage', placements: { first: 'over' } }));
-    placementItem(s, 'crop').run!(undefined as never);
-    expect(s.placements.placementOf('crop')).toBe('over');
   });
 });

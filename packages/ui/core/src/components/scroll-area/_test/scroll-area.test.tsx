@@ -9,8 +9,9 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
-import { render } from '../../../dom/index.js';
+import { flush, render } from '../../../dom/index.js';
 import { ScrollArea } from '../scroll-area.js';
 
 describe('ScrollArea', () => {
@@ -98,5 +99,34 @@ describe('ScrollArea', () => {
     track.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
     expect(track.hasAttribute('data-dragging')).toBe(false);
     container.remove();
+  });
+
+  const sized = (el: HTMLElement, size: Record<string, number>) => {
+    for (const [k, v] of Object.entries(size)) Object.defineProperty(el, k, { value: v, configurable: true });
+  };
+
+  it('its bar never lies over text: a gutter of 8px while it overflows, the bar in it, at the inline end', () => {
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/scroll-area.module.css.ts'), 'utf8');
+    expect(css).toMatch(/\[data-gutter\]\[data-overflow-y\][^{]*\{\s*padding-inline-end: 8px/);
+    expect(css).toMatch(/\[data-gutter\]\[data-overflow-x\][^{]*\{\s*padding-block-end: 8px/);
+    expect(css).toMatch(/\[data-gutter\][^{]*"vertical"\] \{\s*width: 8px;\s*inset-inline-end: 0/);
+    expect(css).not.toMatch(/"vertical"\] \{[^}]*\bright:/);
+    const container = document.createElement('div');
+    render(() => <ScrollArea gutter>x</ScrollArea>, container);
+    expect((container.firstElementChild as HTMLElement).hasAttribute('data-gutter')).toBe(true);
+  });
+
+  it('follows its axis: turned, the other way overflows and the first no more', async () => {
+    const axis = new State<'x' | 'y'>('y');
+    const container = document.createElement('div');
+    let viewport!: HTMLElement;
+    render(() => <ScrollArea axis={axis} viewportRef={(el) => (viewport = el)} />, container);
+    const root = container.firstElementChild as HTMLElement;
+    sized(viewport, { clientHeight: 100, scrollHeight: 300, clientWidth: 100, scrollWidth: 300 });
+    await Promise.resolve();
+    expect([root.dataset.axis, 'overflowY' in root.dataset, 'overflowX' in root.dataset]).toEqual(['y', true, false]);
+    axis.set('x');
+    flush();
+    expect([root.dataset.axis, 'overflowY' in root.dataset, 'overflowX' in root.dataset]).toEqual(['x', false, true]);
   });
 });

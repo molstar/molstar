@@ -12,7 +12,7 @@
 // of the type or the theme (v5's, all of them) stays in the Options fold.
 
 import { derive } from '@molstar/core/reactive';
-import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
+import type { CommandFormView, CommandViewProps } from '@molstar/ui/commands/command-menu/types';
 import { type ChoiceColumns, Choices } from '@molstar/ui/components/choices/choices';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { AddLayerForm, ColorByForm, PaletteForm } from '../looks/forms.js';
@@ -42,13 +42,15 @@ const valueOf = (props: CommandViewProps, field: string) =>
 export const ShowAsForm: CommandFormView = {
   fields: ['type'],
   render: (props) => (
-    <Choices
-      label="Type"
-      columns={FormColumns}
-      choices={Types.map(([id, label, icon]) => ({ id, label, icon }))}
-      active={valueOf(props, 'type')}
-      onPick={(id) => props.invocation.set('type', id, { stay: true })}
-    />
+    <div class="msui-block">
+      <Choices
+        label="Type"
+        columns={FormColumns}
+        choices={Types.map(([id, label, icon]) => ({ id, label, icon }))}
+        active={valueOf(props, 'type')}
+        onPick={(id) => props.invocation.set('type', id, { stay: true })}
+      />
+    </div>
   ),
 };
 

@@ -15,7 +15,8 @@ import { DomHost, flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { foldOf } from '../fold.js';
-import { RowMore } from '../../../shell/view-frame.js';
+import type { MenuAt } from '../../context-menu/context-menu.js';
+import { RowMore } from '../../view/row-more.js';
 import { selectionOfOne, Tree, type TreeProps } from '../tree.js';
 
 // The tree (tree §1–§3): the chevron is the row's toggle and never picks it; `aria-expanded` follows the host; only a
@@ -448,17 +449,17 @@ describe('a tree row’s keys and menu (Scene, the State tree)', () => {
   it('Space shows or hides a row with an eye, picks one without; Enter picks only (never opens), Shift+Enter adds; a right-click opens the row’s menu', () => {
     const shownOrHidden: string[] = [];
     const opened: string[] = [];
-    const menus: [string, number, number][] = [];
+    const menus: [string, MenuAt | undefined][] = [];
     const t = mount({
       extra: {
         // a and b have an eye; c does not
         onShowHide: (r) => (r.id === 'c' ? false : void shownOrHidden.push(r.id)),
         onActivate: (r) => opened.push(r.id),
-        onMenu: (r, at) => menus.push([r.id, at.x, at.y]),
+        onMenu: (r, at) => menus.push([r.id, at]),
         render: (r) => ({
           label: r.id,
           icon: 'box',
-          trailing: <RowMore label={`More for ${r.id}`} open={() => menus.push([r.id, -1, -1])} />,
+          trailing: <RowMore label={`More for ${r.id}`} open={() => menus.push([r.id, undefined])} />,
         }),
       },
     });
@@ -484,7 +485,10 @@ describe('a tree row’s keys and menu (Scene, the State tree)', () => {
     expect(more.getAttribute('aria-haspopup')).toBe('menu');
     more.click();
     expect(menus.map((m) => m[0])).toEqual(['b', 'b', 'a']);
-    expect(menus[0].slice(1)).toEqual([5, 6]);
+    expect(menus[0][1]).toEqual({ x: 5, y: 6 });
+    // by a key, by the row (under it, over it near the window's end), not at a point of it
+    const by = menus[1][1] as { below: () => Element | undefined };
+    expect(by.below()).toBe(t.item('b'));
     expect(t.picked.value).toBe('a');
     t.dispose();
   });

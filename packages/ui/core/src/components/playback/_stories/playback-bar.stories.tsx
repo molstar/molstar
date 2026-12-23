@@ -8,6 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { stageCanvas } from '../../../stage/stage-canvas.js';
 import { Heading, Note, StandInBackground, story } from '../../../_stories/support.js';
 import { type Child, onCleanup } from '../../../dom/index.js';
 import { DemoCanvas, demoGroups, StageBox } from '../../../stage/_stories/demo.js';
@@ -18,7 +19,7 @@ import { StatusLine } from '../../../status/status-line.js';
 import { StatusModel } from '../../../status/status-model.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { ReferenceStory, type StoryOptions, type StoryStep } from '../bar-model.js';
-import { PlaybackBar, type PlaybackBarLayout } from '../playback.js';
+import { PlaybackBar, type PlaybackBarLayout } from '../playback-bar.js';
 import { Stepper } from '../stepper-model.js';
 
 // The playback bar over the reference story (playback §4): folded (the steps and the animation's control) and unfolded,
@@ -231,7 +232,7 @@ function StageWithBar(props: { width?: string; height?: string }) {
         model={stage}
         canvasLabel="Stand-in view"
         canvas={<DemoCanvas stage={stage} />}
-        status={<StatusLine status={status} />}
+        status={<StatusLine status={status} returnFocus={stageCanvas} />}
         lead={<PlaybackBar sequence={s.sequence} clip={s.clip} layout={layout} foldable label="Story" />}
         corner={<StageToolbar groups={demoGroups()} stage={stage} />}
       />

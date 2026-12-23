@@ -9,7 +9,7 @@
 // prevent its default) and a field that claims it (`data-msui-escape="own"`). DOM-free: the root is any event target.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { KeyEventLike } from './keys.js';
+import type { KeyEventLike } from '../keys/keys.js';
 
 /** A rung of an Escape ladder (shell §4): active while it has something to undo, run once a press. */
 export interface EscapeRung {
@@ -80,7 +80,8 @@ function free(e: KeyEventLike): boolean {
 type Target = EventTarget & { readonly ownerDocument?: (EventTarget & Partial<Document>) | null };
 type Doc = EventTarget & Partial<Document>;
 
-const plainListen: EscapeListen = (target, type, fn, options) => {
+/** The default `listen`. */
+export const plainListen: EscapeListen = (target, type, fn, options) => {
   target.addEventListener(type, fn, options);
   return () => target.removeEventListener(type, fn, options);
 };

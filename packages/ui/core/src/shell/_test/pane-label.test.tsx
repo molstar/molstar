@@ -8,9 +8,11 @@
  */
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { paneMenu } from '../view-menu.js';
 import { flush, render } from '../../dom/index.js';
 import { PaneLabel } from '../pane-label.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // A pane's label (shell §2.1, The pane's label): its title, its menu, its double click. Its look beside the line is
 // `pane-label.browser.ts`'s.
@@ -32,7 +34,7 @@ afterEach(() => {
 });
 
 function mount(pane = 'left') {
-  const shell = new ShellModel({ moves: 'all' });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all' });
   shell.setArea(1000, 600);
   shell.registerViews([view('left'), view('right')]);
   shell.place('left', 'beside', 'right');
@@ -49,6 +51,7 @@ function mount(pane = 'left') {
           pane={pane}
           icon="eye"
           rows={() => [{ id: 'side', label: 'Side', run: () => (picked = 'side') }]}
+          menu={() => paneMenu(shell, pane)}
         />
       ),
       box,
@@ -82,7 +85,24 @@ describe('PaneLabel', () => {
     (document.querySelector('[role^="menuitem"]') as HTMLElement).click();
     flush();
     expect(picked()).toBe('side');
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('its button out of sight at a click, no menu; the next click opens one', () => {
+    const { button, rows } = mount();
+    let top = -50;
+    button.getBoundingClientRect = () =>
+      ({ left: 0, top, right: 20, bottom: top + 20, width: 20, height: 20 }) as DOMRect;
+    button.click();
+    flush();
+    expect(rows()).toEqual([]);
+    top = 50;
+    button.click();
+    flush();
+    expect(rows().length).toBeGreaterThan(0);
+    button.click();
+    flush();
+    expect(rows()).toEqual([]);
   });
 
   it('a double click beside its button fills the area with the pane, and a second brings every pane back', () => {

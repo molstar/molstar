@@ -16,13 +16,17 @@
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { derive, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { FormGroup, FormGroupSection, ParamsForm, shownRows } from '@molstar/ui/components/params/params-form';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm, shownRows } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { domView, flush, For, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { SwitchRow, ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { SwitchRow } from '@molstar/ui/components/view/switch-row';
+import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import type { StructViewContext } from '../../spec.js';
@@ -127,7 +131,7 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
                   icon="rotate-ccw"
                   title="Reset"
                   rowState={true}
-                  onClick={() => void model.reset(row.id).then((r) => props.say(r.ok ? 'Reset' : r.message))}
+                  onClick={() => void model.reset(row.id).then((r) => r.ok && props.say('Reset'))}
                 />
               )}
             </Show>
@@ -159,7 +163,7 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
                   </Button>
                 </div>
               ) : (
-                <ParamsForm form={form} />
+                <ParamsForm form={form} legend={LegendView} />
               )
             }
           </Show>
@@ -342,7 +346,7 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
     model.dispose();
     canvas.dispose();
   });
-  const say = (t: string) => viewer.status.post(t);
+  const say = (t: string) => t && viewer.status.post(t);
   // opened at `canvas` or a canvas section (`view.open { section }`, `lookFocus`'s words set the search): that part shows
   const opened = new State<string | undefined>(undefined);
   let canvasHead: HTMLElement | undefined;

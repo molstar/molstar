@@ -33,7 +33,7 @@ function loadModule(m: Mounted): () => void {
     probeView('plot').def,
     probeView('ruler', { home: 'band', region: { size: 40 }, moves: true }).def,
   ]);
-  const item: RailItem = { id: 'tool', icon: 'wrench', title: 'Tool', group: 'tools', run: () => {} };
+  const item: RailItem = { id: 'tool', icon: 'wrench', label: 'Tool', group: 'tools', run: () => {} };
   const items = m.shell.registerRailItems([item]);
   m.shell.show('ruler');
   flush();

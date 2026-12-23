@@ -14,6 +14,7 @@
 import { SeqCoreConfig } from '@molstar/seq-core/context';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
+import { hover } from '@molstar/ui/testing/gestures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HeadersBehavior, HeadersProvider } from '../behaviors/headers.js';
 import type { HoverCardBehavior } from '../behaviors/hover-card.js';
@@ -198,6 +199,42 @@ describe('the header menu over the view', () => {
     expect(container.querySelector('[role="menu"]')).not.toBeNull();
   });
 
+  it('a press on the "⋯" of its open menu closes it and opens none; it moves with its header, a page’s scroll elsewhere closes nothing', async () => {
+    const { v, container, headers, press } = await mount();
+    const r = container.getBoundingClientRect();
+    const dots = geo(v, Domains).slots.find((s) => s.name === 'seq:menu')!.box;
+    const xy = { clientX: r.left + dots.x + dots.width / 2, clientY: r.top + dots.y + dots.height / 2 };
+    const canvas = container.querySelector('canvas')!;
+    press(canvas, xy);
+    await v.settle();
+    expect(container.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    // what the drawn button is while its menu is open: an element in its box
+    const seat = container.querySelector<HTMLElement>('[data-header-menu-seat]')!;
+    expect([seat.style.left, seat.style.top, seat.style.width]).toEqual([
+      `${dots.x}px`,
+      `${dots.y}px`,
+      `${dots.width}px`,
+    ]);
+    const other = document.createElement('div');
+    document.body.append(other);
+    other.dispatchEvent(new Event('scroll'));
+    expect(container.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    // the header moved down (a track moved above it): the element goes with it
+    await v.execute('track.move', { address: Letters, after: 'domains' });
+    await v.settle();
+    frames.flush();
+    const now = geo(v, Domains).slots.find((s) => s.name === 'seq:menu')!.box;
+    expect(now.y).not.toBe(dots.y);
+    expect(seat.style.top).toBe(`${now.y}px`);
+    press(seat, xy);
+    await v.settle();
+    expect(container.querySelector('[role="menu"], [data-header-menu-seat]')).toBeNull();
+    expect(headers.menu.value).toBeUndefined();
+    press(canvas, { clientX: xy.clientX, clientY: r.top + now.y + now.height / 2 });
+    await v.settle();
+    expect(container.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  });
+
   it('each item applies its command when clicked as a browser clicks, over the data: Move up, Reverse, Hide', async () => {
     const { v, container, headers, press } = await mount();
     // the menu's rows over the data, where a press would begin the view's drag (and capture the pointer)
@@ -298,7 +335,7 @@ const key = (el: Element, k: string) =>
 
 describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
   it('a click opens it beside the row, the parent still open and its row marked; a hovered scheme previews, a choice applies and closes both', async () => {
-    const { v, container, headers, pointer } = await mount();
+    const { v, container, headers } = await mount();
     const menu = await openMenu(v, headers, container, Letters);
     const color = row(menu, /^Color/);
     expect(color.getAttribute('aria-expanded')).toBe('false');
@@ -316,7 +353,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     const choices = [...flyout.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
     const other = choices.find((c) => c.getAttribute('aria-checked') !== 'true')!;
     const name = other.textContent;
-    pointer('pointerover', other);
+    hover(other);
     frames.flush();
     await v.settle();
     expect(v.spec.preview.value).toBeDefined();
@@ -405,7 +442,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     const menu = await openMenu(v, headers, container, Letters);
     const color = row(menu, /^Color/);
     fakeTimers();
-    pointer('pointerover', color);
+    hover(color);
     expect(menusOf(container)).toHaveLength(1);
     runTimers();
     await v.settle();
@@ -435,7 +472,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
       const menu = await openMenu(v, headers, container, Letters);
       const color = row(menu, /^Color/);
       fakeTimers();
-      pointer('pointerover', color);
+      hover(color);
       if (dismiss === 'Escape') key(color, 'Escape');
       else if (dismiss === 'outside') pointer('pointerdown', document.body);
       else row(menu, /^Reverse/).click();
@@ -464,29 +501,29 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
   });
 
   it('waits the `submenuRestMs` param; 0 turns resting off', async () => {
-    const { v, container, headers, pointer } = await mount({ submenuRestMs: 120 });
+    const { v, container, headers } = await mount({ submenuRestMs: 120 });
     expect(headers.submenuRestMs).toBe(120);
     const color = row(await openMenu(v, headers, container, Letters), /^Color/);
     fakeTimers();
-    pointer('pointerover', color);
+    hover(color);
     expect(vi.mocked(DomHost.setTimeout)).toHaveBeenLastCalledWith(expect.any(Function), 120);
     headers.closeMenu();
     vi.mocked(DomHost.setTimeout).mockClear();
     const off = await mount({ submenuRestMs: 0 });
     const c0 = row(await openMenu(off.v, off.headers, off.container, Letters), /^Color/);
     vi.mocked(DomHost.setTimeout).mockClear();
-    off.pointer('pointerover', c0);
+    hover(c0);
     expect(vi.mocked(DomHost.setTimeout)).not.toHaveBeenCalled();
   });
 
   it('a move within a submenu’s row keeps its rest: it opens at the first rest, not later', async () => {
-    const { v, container, headers, pointer } = await mount();
+    const { v, container, headers } = await mount();
     const color = row(await openMenu(v, headers, container, Letters), /^Color/);
     fakeTimers();
-    pointer('pointerover', color);
+    hover(color);
     const n = [...timers.keys()];
     // onto the row's label (a child of the same row)
-    pointer('pointerover', color.querySelector('span:not(:empty)') ?? color.lastElementChild!);
+    hover(color.querySelector('span:not(:empty)') ?? color.lastElementChild!);
     expect([...timers.keys()]).toEqual(n);
   });
 });

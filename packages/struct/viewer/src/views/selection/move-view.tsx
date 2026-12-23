@@ -13,10 +13,11 @@
 
 import { derive } from '@molstar/core/reactive';
 import { ActionToolbar, passFocus } from '@molstar/ui/components/button/button';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Select, type SelectOption } from '@molstar/ui/components/select/select';
 import { Show } from '@molstar/ui/dom';
-import { ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { MoveInfo } from '@molstar/struct-plugin/default';
 import type { MoveSectionModel } from './move-model.js';
 
@@ -89,7 +90,7 @@ export function MoveBody(props: { model: MoveSectionModel }) {
                         label: 'Move by hand',
                         icon: 'move-3d',
                         labelled: true,
-                        pressed: model.byHand,
+                        on: model.byHand,
                         tip: 'Move it by hand: drag its arrows and rings on the canvas · Esc stops',
                         run: () => void model.toggleByHand(),
                       },
@@ -115,11 +116,9 @@ export function MoveBody(props: { model: MoveSectionModel }) {
                         label: 'Done',
                         icon: 'check',
                         labelled: true,
-                        run: (e) => {
+                        run: (at) => {
                           // Done goes with the mode: the focus to the mode's own toggle first
-                          passFocus(e.currentTarget as Element, () =>
-                            moveBar?.querySelector<HTMLElement>('[data-action="by-hand"]'),
-                          );
+                          passFocus(at, () => moveBar?.querySelector<HTMLElement>('[data-action="by-hand"]'));
                           void model.done();
                         },
                       },

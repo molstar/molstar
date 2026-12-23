@@ -7,8 +7,8 @@
 // The `structure` format (plugin › Commands, The adapter): a loaded structure by its name or its ref, its value the ref.
 // Apart from the menu's chunk: a host's run reads it before any menu exists (a name resolved to its ref).
 
-import { fuzzyScore } from '@molstar/ui/commands/match';
-import type { CommandFormat, FormatCompletion } from '@molstar/ui/commands/types';
+import { rankBy } from '@molstar/ui/text/match';
+import type { CommandFormat } from '@molstar/ui/commands/types';
 import { sceneDisplayLabels } from '../models/scene-labels.js';
 import type { SceneNode } from '../models/scene-types.js';
 import type { StructCommandContext } from './types.js';
@@ -75,13 +75,7 @@ export const StructureFormat: CommandFormat<Ctx> = {
     const q = text.trim();
     const rows = structuresOf(ctx).map((s) => ({ value: s.ref, label: s.name, detail: 'structure' }));
     if (!q) return rows.slice(0, MaxCompletions);
-    const scored: [FormatCompletion, number][] = [];
-    for (const r of rows) {
-      const sc = fuzzyScore(r.label, q);
-      if (sc !== undefined) scored.push([r, sc]);
-    }
-    scored.sort((a, b) => b[1] - a[1]);
-    return scored.slice(0, MaxCompletions).map(([r]) => r);
+    return rankBy(rows, q, (r) => r.label).slice(0, MaxCompletions);
   },
   label: (value, ctx) => structuresOf(ctx).find((s) => s.ref === value)?.name ?? Named.get(value),
 };

@@ -7,9 +7,11 @@
 // What a command is and the ports the layer reads through (commands §2). DOM-free.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { KeyChord } from '../keys/keys.js';
+import type { OwnAction } from '../components/action/action.js';
 import type { IconName } from '../components/icon/icon.js';
-import type { FieldHint, FieldValue, FieldValues } from '../forms/flat-fields.js';
+import type { CommandParams, Fields } from './fields.js';
+import type { FieldHint, FieldValue, FieldValues } from './flat-fields.js';
 
 /** A command's inline argument values by param name; primitive, as inline fields hold them. */
 export type CommandValue = FieldValue;
@@ -37,8 +39,9 @@ export interface CommandResult {
 }
 
 /**
- * What happened to a command: one event per settled run, never replayed. `blocked` is a keybinding the manager refused
- * (it has no caller to tell), or a host's queued run whose `when` refused it at its turn (commands §4.7).
+ * What happened to a person's run (commands §4.10): one event per run, however it was started, never replayed. A run of
+ * a host or a script tells its caller only. `blocked`: it could not run now; `failed`: it ran and failed, or its values
+ * did not fit (`code` says which).
  */
 export type CommandOutcome<Ctx> =
   | { kind: 'done'; command: CommandDefinition<Ctx>; result: CommandResult }
@@ -46,11 +49,19 @@ export type CommandOutcome<Ctx> =
       kind: 'failed';
       command: CommandDefinition<Ctx>;
       message: string;
-      /** The invocation stays open and shows the error itself. */
+      /** Refused before it ran, with the outcome's code (`failed`: its part did not load); absent: it ran. */
+      code?: 'invalid' | 'not-found' | 'failed';
+      /** What it was asked from (the open sentence) shows the error itself. */
       open?: boolean;
     }
   | { kind: 'cancelled'; command: CommandDefinition<Ctx> }
-  | { kind: 'blocked'; command: CommandDefinition<Ctx>; message: string };
+  | {
+      kind: 'blocked';
+      command: CommandDefinition<Ctx>;
+      message: string;
+      /** What it was asked from (the menu's row, a button) says why itself. */
+      open?: boolean;
+    };
 
 /**
  * What a run may change (commands §2.4): decides concurrency. `view`, `transient` and `read` runs go beside the rest;
@@ -68,10 +79,13 @@ export interface CommandRunOptions {
   /** What would change, changing nothing: the command's `dryRun`, beside every other run. */
   dryRun?: boolean;
   /**
-   * Who asked (a host's names: a link, a script); the command reads it, the manager does not. Absent: the menu's or a
-   * key's run, a person's.
+   * Who asked: `person` for one a person made (the menu's, a key's and a button's runs have it; a view's own `run`
+   * gives it), whose outcome is told to `outcomes` (commands §4.10); any other name (a link, a script) or none: its
+   * caller's only. The command reads it too.
    */
   origin?: string;
+  /** A person's run nobody waits on (a view's preview): not told to `outcomes`. */
+  quiet?: boolean;
   /** The gesture the run is part of (a slider drag): a host makes runs with the same gesture one history step. */
   gesture?: string;
   /**
@@ -147,15 +161,6 @@ export interface CommandRefusal {
   field?: string;
 }
 
-/** A key chord that runs a command without the menu, e.g. { key: 't', alt: true }. */
-export interface KeyChord {
-  key: string;
-  alt?: boolean;
-  shift?: boolean;
-  /** ⌘ on macOS, Ctrl elsewhere. */
-  mod?: boolean;
-}
-
 /** How a param reads inline (commands §2.2): a before-word and a format, and for a number the values it offers. */
 export interface CommandFieldHint extends FieldHint {
   /** A number's ready values, listed while the field is active: a value, or [value, label]. */
@@ -217,20 +222,42 @@ export interface CommandDefinition<Ctx> {
   yields?: boolean;
   /**
    * Its key held runs it at each repeated keydown (a step, a nudge; commands §6.1), one run at a time: a repeat while its
-   * key's run before is in flight is dropped. Default off: a held key runs once. Not for a command with `params`, whose
-   * key opens its form.
+   * key's run before is in flight is dropped. Default off: a held key runs once. Not for a command that asks, whose key
+   * opens its form.
    */
   repeats?: boolean;
   /**
    * Can it run now? A string says why not; the command stays listed, greyed. `{ message, code, data? }` says why for a
    * program too: the menu shows `message`, a host's run is `blocked` with `detail` `{ code, data }` (commands §4.6).
+   * `given`: the values it would run with, as far as they are set (the item a menu was opened for), when it matters
+   * which; none are given for a key.
    */
-  when?(ctx: Ctx): true | string | CommandRefusal;
+  when?(ctx: Ctx, given?: CommandArgs): true | string | CommandRefusal;
+  /** What its `when` reads besides the context: a button that shows the command asks `when` again as it changes. */
+  whenChanged?: ReadonlyState<unknown>;
   /**
-   * The arguments, as params. Without them, picking runs the command. Text, string selects, booleans and numbers read
-   * inline as a sentence; the rest are its options (commands §3.4). They may follow the values: see `reshapes`.
+   * A toggle's state now, for the values it would run with: the menu checks its row, a button is pressed, a program
+   * reads it (commands §2.6). A state where it lives in one (not made at each call), so what shows it follows it; a
+   * plain value is read again when the context changes, and only then. Undefined, or none: it has no state.
    */
-  params?(ctx: Ctx, values: CommandValues): PD.Params;
+  on?(ctx: Ctx, given?: CommandArgs): ReadonlyState<boolean | undefined> | boolean | undefined;
+  /**
+   * Set on a stub while the part the command comes from is not loaded, gone once it is (commands §4.2.1): loads it, or
+   * rejects saying why. Every way in waits for it, then goes on with the whole command. A stub without `params` does not
+   * say what it takes: it is loaded before it is opened, so it asks as any.
+   */
+  load?(): Promise<unknown>;
+  /**
+   * What it takes (commands §2.1), as fields or as what the manager's `readParam` reads (§2.7): the menu asks for them unless `ask` says not to. Text, string selects,
+   * booleans and numbers read inline as a sentence; the rest are its options (commands §3.4). They may follow the
+   * values: see `reshapes`.
+   */
+  params?(ctx: Ctx, values: CommandValues): CommandParams;
+  /**
+   * `false`: picked, it runs at once with its defaults and the values it is given, though it has `params` (commands
+   * §2.1): what it takes is said for a button, a script and a catalogue, and the menu does not ask. Default: it asks.
+   */
+  ask?: boolean;
   /** How params read inline: before-words, formats and a number's presets, by param name. */
   fields?: Readonly<Record<string, CommandFieldHint>>;
   /**
@@ -251,16 +278,16 @@ export interface CommandDefinition<Ctx> {
   listValues?: string;
   /** Changes when its presets do for a reason outside the context (a part loaded): the menu lists them again. */
   presetsChanged?: ReadonlyState<unknown>;
-  /** Initial values, e.g. from the selection. */
-  defaults?(ctx: Ctx): CommandValues;
+  /** What it starts with, however it is started (commands §2.5), e.g. from the selection. */
+  defaults?(ctx: Ctx): CommandArgs;
   /**
    * What it would do, handed to the `PreviewSink` as it is: while its invocation is open and its sentence complete, and,
-   * for a command without params, while its row is highlighted in the menu (commands §4.5).
+   * for one that runs at once, while its row is highlighted in the menu (commands §4.5).
    */
   preview?(args: CommandArgs, ctx: Ctx): unknown;
   /**
    * How much it would do, in a few words ("412 items"), shown on its highlighted row: computed for that row only, and
-   * `signal` aborts when the highlight moves (commands §4.5). Commands without params only.
+   * `signal` aborts when the highlight moves (commands §4.5). Commands that run at once only.
    */
   count?(args: CommandArgs, ctx: Ctx, signal: AbortSignal): string | undefined | Promise<string | undefined>;
   /**
@@ -331,7 +358,9 @@ export interface CommandPreset {
   id: string;
   /** Said after the command's title: "from Model DB". */
   title: string;
-  values: CommandValues;
+  /** Its title stands by itself: its row says it alone ("Side view", not "Set the camera Side view"). */
+  alone?: boolean;
+  values: CommandArgs;
   /** Other words it is found by (a source's id). */
   keywords?: readonly string[];
   /**
@@ -414,7 +443,8 @@ export interface PreviewSink {
 
 export interface AssistRequest<Ctx> {
   command: CommandDefinition<Ctx>;
-  params: PD.Params;
+  /** What it takes. */
+  takes: Fields;
   /** Values already set (they stay unless the assistant replaces them). */
   values: CommandValues;
   /** What the person typed, in words. */
@@ -452,12 +482,10 @@ export interface RecentsStore {
   save(ids: readonly string[]): void;
 }
 
-/** One thing a command-menu prefix offers (a scene node, a snapshot, a completion, …). */
-export interface CommandMenuItem {
+/** One thing a command-menu prefix offers (an item, a saved view, a completion, …): an own action (action §1). */
+export interface CommandMenuItem extends OwnAction {
   id: string;
-  label: string;
   detail?: string;
-  icon?: IconName;
   /**
    * Does it; return true to keep the menu open (it opened an invocation, or typed another prefix), or `{ text }` to put
    * that text in the menu and keep it open (a completion that edits the line rather than runs it).
@@ -466,7 +494,7 @@ export interface CommandMenuItem {
 }
 
 /**
- * A prefix that turns the menu into another list (`@` a scene node, `#` a snapshot, `pymol ` a PyMOL command); the host
+ * A prefix that turns the menu into another list (`@` an item, `#` a saved view, `calc ` a line of a command language); the host
  * gives them. `char` is matched as the text's start, so a word with its space works.
  */
 export interface CommandMenuPrefix {

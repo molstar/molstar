@@ -14,6 +14,12 @@
   overflow: hidden;
 }
 
+/* All a surface holds (a menu's rows): cut to its round corners, as the surface's own box is, so a pointer just past
+   one is on what is under it. */
+:where(.root:only-child, .root:only-child > .viewport) {
+  border-radius: inherit;
+}
+
 /* At the panel's edge (`edge`): the area takes its parent's side padding, the content gives it back, so the bar sits
    in the gutter by the panel's edge and rows keep their inset. */
 .root[data-edge] {
@@ -72,6 +78,16 @@
     padding-inline-end: var(--msui-scroll-edge, var(--msui-space-1));
   }
 
+  /* The bar's own 8px while it overflows (`gutter`): text ends before it. It narrows the content, never widens it, so
+     what overflowed still does. */
+  .root[data-gutter][data-overflow-y] > .viewport > & {
+    padding-inline-end: 8px;
+  }
+
+  .root[data-gutter][data-overflow-x] > .viewport > & {
+    padding-block-end: 8px;
+  }
+
   .root[data-axis="x"] > .viewport > &,
   .root[data-axis="both"] > .viewport > & {
     width: max-content;
@@ -88,11 +104,13 @@
   transition: opacity var(--msui-motion-base) var(--msui-ease);
   touch-action: none;
   user-select: none;
+  /* also in an area that lets the pointer through (the stage's column) */
+  pointer-events: auto;
 
   &[data-orientation="vertical"] {
     top: 2px;
-    right: 1px;
     bottom: 2px;
+    inset-inline-end: 1px;
     width: 10px;
     justify-content: center;
   }
@@ -121,10 +139,16 @@
     opacity: 1;
   }
 
-  /* At the panel's edge: the thumb in the gutter the area took (its last 4px), not over the content. */
-  .root[data-edge] > &[data-orientation="vertical"] {
-    right: 0;
+  /* At the panel's edge, or in its own gutter: the thumb in the gutter (its last 8px), not over the content. */
+  .root[data-edge] > &[data-orientation="vertical"],
+  .root[data-gutter] > &[data-orientation="vertical"] {
+    inset-inline-end: 0;
     width: 8px;
+  }
+
+  .root[data-gutter] > &[data-orientation="horizontal"] {
+    bottom: 0;
+    height: 8px;
   }
 
   .root:not([data-overflow-y]) > &[data-orientation="vertical"],
@@ -143,6 +167,10 @@
   [data-orientation="vertical"] > & {
     width: 4px;
     transform-origin: right;
+
+    &:dir(rtl) {
+      transform-origin: left;
+    }
   }
 
   [data-orientation="horizontal"] > & {

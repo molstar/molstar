@@ -110,6 +110,9 @@ describe('the header menu’s overlay', () => {
     // the menu's DOM (its chunk asked for at the first open)
     await v.settle();
     const menu = container.querySelector('[role="menu"]')!;
+    // titled with the track it is about, no item of it
+    const title = menu.querySelector('[role="presentation"] [data-words]')!;
+    expect([title.textContent, menu.getAttribute('aria-label')]).toEqual(['Domains', 'Domains']);
     const labels = [...menu.querySelectorAll('[role^="menuitem"]')].map((b) => b.textContent);
     // the track's items, then the section's (a key quiet at the row's end)
     expect(labels.map((l) => l!.replace(/Shift\+\w$/, ''))).toEqual([
@@ -161,6 +164,46 @@ describe('headerPartsDom()', () => {
     frames.flush();
     expect(v.view.resolved.value!.sections[0].tracks.map((t) => t.address)).toEqual([`${Section}/letters`]);
     expect((v.spec.history as UiHistory).stack.steps.value.length).toBe(steps + 1);
+  });
+
+  it('takes the library’s keys: Home and End go to the ends; Escape is an open layer’s first; drawn anew it keeps the focus', async () => {
+    const { v, container } = await mount(true);
+    const layer = container.querySelector<HTMLElement>('.seq-header-parts')!;
+    const hover = (track: string) => {
+      const g = geo(v, track);
+      container.dispatchEvent(
+        new PointerEvent('pointermove', { clientX: g.label.x + 2, clientY: g.line.y + 4, bubbles: true }),
+      );
+      frames.flush();
+    };
+    hover(Domains);
+    const parts = () => [...layer.querySelectorAll<HTMLElement>(`[data-track="${Domains}"] button`)];
+    const key = (k: string, taken = false) => {
+      const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      if (taken) e.preventDefault();
+      document.activeElement!.dispatchEvent(e);
+    };
+    parts()[0].focus();
+    key('End');
+    expect(document.activeElement).toBe(parts().at(-1));
+    key('Home');
+    expect(document.activeElement).toBe(parts()[0]);
+    // taken by a layer over it: the focus stays
+    key('Escape', true);
+    expect(document.activeElement).toBe(parts()[0]);
+    // drawn anew under the focus: the same part has it
+    key('End');
+    const [name, old] = [parts().at(-1)!.dataset.part, parts().at(-1)!];
+    await v.execute('layer.hide', { address: `${Section}/letters/l` });
+    await v.settle();
+    hover(Domains);
+    expect(old.isConnected).toBe(false);
+    expect((document.activeElement as HTMLElement).dataset.part).toBe(name);
+    // its header gone with the focus in it: the canvas has it
+    await v.execute('track.hide', { address: Domains });
+    await v.settle();
+    frames.flush();
+    expect(document.activeElement).toBe(container);
   });
 
   it('the keyboard cursor onto a header (← at the first position, ↓ across) puts the focus on its parts, after their redraw', async () => {

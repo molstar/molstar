@@ -14,20 +14,26 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ColorLists } from '@molstar/core/util/color/lists';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PresetsButton } from '@molstar/ui/forms/params/presets';
 import { Button } from '@molstar/ui/components/button/button';
 import { ColorPicker } from '@molstar/ui/components/color/color-picker';
-import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
-import { IsoLevelControl } from '@molstar/ui/components/iso-level/iso-level';
-import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { type LevelUnit, LevelUnits } from '../../parts/iso-level/units.js';
+import { IsoLevelControl } from '../../parts/iso-level/iso-level.js';
+import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Skeleton } from '@molstar/ui/components/skeleton/skeleton';
 import { ColorTile } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TransferFunction, type TransferPalette } from '@molstar/ui/components/transfer-function/transfer-function';
-import { type Child, For, onCleanup, Show, watch } from '@molstar/ui/dom';
+import { For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, ViewEmpty, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import type { IconOrNode } from '@molstar/ui/components/icon/icon';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
 import { Eye } from '../scene/scene-eye.js';
 import type { NodeInspector } from '../scene/scene-inspector.js';
@@ -54,8 +60,10 @@ const Palettes: readonly TransferPalette[] = Object.values(ColorLists).map((l) =
 /** A color tile that opens the color picker in place (a popover under it). */
 function PickedColor(props: {
   colors: ReadonlyState<readonly string[]>;
-  value(): number;
+  value: ReadonlyState<number>;
   onChange(c: number): void;
+  /** The color's edit: a drag across the picker one step (field §3). */
+  gesture: FieldGesture;
   label: string;
 }) {
   const open = new State<HTMLElement | undefined>(undefined);
@@ -71,7 +79,7 @@ function PickedColor(props: {
         {(anchor) => (
           <Popover anchor={anchor} onClose={() => open.set(undefined)} title={props.label} align="start">
             <div class="msui-block">
-              <ColorPicker value={props.value()} onChange={props.onChange} />
+              <ColorPicker value={props.value} onChange={props.onChange} gesture={props.gesture} />
             </div>
           </Popover>
         )}
@@ -131,13 +139,13 @@ function SlicePlane(props: { m: VolumeReprModel }) {
  * that is no number put back.
  */
 function LevelRow(props: {
-  icon: Child;
+  icon: IconOrNode;
   label: ReadonlyState<string> | string;
   /** The field's accessible name. */
   field: string;
   text: ReadonlyState<string>;
   other: ReadonlyState<string>;
-  unit: ReadonlyState<ValueUnit>;
+  unit: ReadonlyState<LevelUnit>;
   setText(raw: string): boolean;
   /** A streamed channel's name (`data-density-level`). */
   channel?: string;
@@ -194,8 +202,7 @@ function Level(props: { m: VolumeReprModel }) {
             levels={m.levels}
             unit={m.unit}
             onChange={(id, value) => m.moveLevel(id, value)}
-            onCommit={() => void m.commitLevel()}
-            onCancel={() => void m.cancelLevel()}
+            gesture={{ begin: () => {}, commit: () => void m.commitLevel(), cancel: () => void m.cancelLevel() }}
           />
           <div data-volume-level="">
             <LevelRow
@@ -203,8 +210,9 @@ function Level(props: { m: VolumeReprModel }) {
                 <PickedColor
                   colors={m.tile}
                   label="Color"
-                  value={() => m.i.uniform.value}
+                  value={m.i.uniform}
                   onChange={(c) => m.setColor(c)}
+                  gesture={m.i.press}
                 />
               }
               label={derive(m.i.type, (t) => m.i.types.find((x) => x.value === t)?.label ?? t ?? '')}
@@ -233,12 +241,13 @@ function Transfer(props: { m: VolumeReprModel }) {
             v ? { min: v.stats.min, max: v.stats.max, counts: v.histogram } : undefined,
           )}
           points={m.points}
+          units={LevelUnits}
           unit={m.unit}
           logMin={1e-3}
-          presets={m.presets}
+          presets={{ list: m.presets, button: PresetsButton }}
           palettes={Palettes}
           onChange={(points) => m.changePoints(points)}
-          onCommit={() => void m.commitPoints()}
+          gesture={{ begin: () => {}, commit: () => void m.commitPoints(), cancel: () => void m.cancelPoints() }}
         />
       )}
     </Show>
@@ -303,20 +312,25 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
         levels={m.levelsOf(group)}
         unit={m.unit}
         onChange={(id, value) => m.moveLevel(id, value)}
-        onCommit={() => void m.commitLevels(group)}
-        onCancel={() => void m.cancelLevels(group)}
+        gesture={{
+          begin: () => {},
+          commit: () => void m.commitLevels(group),
+          cancel: () => void m.cancelLevels(group),
+        }}
       />
       <div data-volume-level="">
         {group.channels.map((c) => {
           const color = m.colorOf(c.name);
+          const edit = m.colorEdit(c.name);
           return (
             <LevelRow
               icon={
                 <PickedColor
                   colors={derive(color, (x) => (x === undefined ? [] : [hexOf(x)]))}
                   label={`Color of ${c.label}`}
-                  value={() => color.value ?? 0}
-                  onChange={(x) => m.setColor(c.name, x)}
+                  value={derive(color, (x) => x ?? 0)}
+                  onChange={edit.set}
+                  gesture={edit.gesture}
                 />
               }
               label={c.label}

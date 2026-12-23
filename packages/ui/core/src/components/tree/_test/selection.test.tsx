@@ -9,10 +9,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, flush, render } from '../../../dom/index.js';
-import { KeyPlatform } from '../../../commands/keys.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { KeyPlatform } from '../../../keys/keys.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
-import { openContextMenu } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { selectionOfOne, Tree, type TreeProps } from '../tree.js';
 
 // The tree's selection (tree §1, selection §1): every member lit (`aria-selected`), a press and the list's keys through
@@ -364,7 +364,7 @@ describe('a focus a layer gives back', () => {
     const t = mount({}, ['a']);
     t.item('a').focus();
     t.item('e').focus();
-    openContextMenu(t.tree.parentElement!, { x: 4, y: 4 }, [{ id: 'rename', label: 'Rename', run: () => {} }]);
+    openMenu({ x: 4, y: 4 }, [{ id: 'rename', label: 'Rename', run: () => {} }], { root: t.tree.parentElement! });
     await new Promise((r) => setTimeout(r, 40));
     expect(document.activeElement?.closest('[role="menu"]')).not.toBeNull();
     document.activeElement!.dispatchEvent(

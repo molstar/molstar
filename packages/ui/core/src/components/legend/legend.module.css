@@ -25,13 +25,23 @@
   min-inline-size: var(--msui-legend-min, 180px);
   max-inline-size: var(--msui-legend-max, 240px);
   max-block-size: var(--msui-legend-max-height, 100%);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
   /* A unit of room inside the scroller for the focus rings of its title and entries, given back by the margin: its
      footprint and its text's place stay where they were (the bounds are its content's: content-box). */
   box-sizing: content-box;
   padding: var(--msui-space-1);
   margin: calc(-1 * var(--msui-space-1));
+}
+
+/* What an acting legend scrolls (`ScrollArea`): the scroller over that room, which its content pads. */
+.scroll {
+  margin: calc(-1 * var(--msui-space-1));
+}
+
+.scrolled {
+  display: flex;
+  flex-direction: column;
+  gap: var(--msui-space-1);
+  padding: var(--msui-space-1);
 }
 
 /* The title folds the legend to it and unfolds it (a button: it takes the pointer where the legend sits on a layer
@@ -54,13 +64,6 @@
   gap: var(--msui-space-1);
   max-width: 100%;
   min-width: 0;
-}
-
-.titleText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Right when folded, down when open: a folded legend reads as one, not as an empty card. */
@@ -90,17 +93,6 @@
   place-items: center;
   width: var(--msui-icon-slot);
   height: var(--msui-icon);
-}
-
-.label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* An entry's count (legend §1): muted, tabular, right-aligned on the entry's trailing column, before its ⋯ and eye. */
@@ -152,7 +144,7 @@
 /* The ⋯ on the entry's hover or focus (styles §8.5, a row's actions), and while its menu is open; the eye while the
    entry shows (a hidden entry's eye says so: `data-row-state`, always shown). Without hover, or with a coarse pointer,
    both always show. They keep their place (opacity only), so nothing moves. */
-.more,
+.more.msui-button-button,
 .eye:not([data-row-state]) {
   opacity: 0;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
@@ -170,7 +162,7 @@
 
 .eye {
   /* a hidden entry's eye in the muted ink: a state, not an action */
-  &[data-row-state] {
+  &.msui-button-button[data-row-state] {
     color: var(--msui-text-muted);
   }
 }

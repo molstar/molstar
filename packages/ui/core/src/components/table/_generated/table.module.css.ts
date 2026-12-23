@@ -19,7 +19,6 @@ export const classes = {
   'grid': 'msui-table-grid',
   'head': 'msui-table-head',
   'header': 'msui-table-header',
-  'label': 'msui-table-label',
   'row': 'msui-table-row',
   'table': 'msui-table-table',
   'trail': 'msui-table-trail',
@@ -82,13 +81,6 @@ defineStyles('components/table/table.module.css', `@layer msui.components {
   &:focus-visible {
     outline-offset: -2px;
   }
-}
-
-.msui-table-label {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .msui-table-arrow {

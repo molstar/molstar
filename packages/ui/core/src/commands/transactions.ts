@@ -40,7 +40,7 @@ export interface TxSpec<T> {
   readonly read: ReadonlyState<T>;
   /** Sends a value (a command run with the gesture: one history step); a refusal or a throw rolls back. */
   send(value: T, options: { readonly gesture: string }): Promise<TxSent>;
-  /** Default `Object.is`; a form passes `PD.isParamEqual`. */
+  /** Default `Object.is`; a form passes its param's own. */
   readonly equals?: (a: T, b: T) => boolean;
   /** Judged at commit only (§4.8: an intermediate value is allowed); a reason refuses and rolls back. */
   readonly validate?: (value: T) => string | undefined;

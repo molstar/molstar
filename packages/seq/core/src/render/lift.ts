@@ -13,8 +13,8 @@
 // Loaded with the genome chunk: a liftover is over assemblies.
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
-import { CategoryColumn, type Column, categoryColumn, issueOf } from '@molstar/core/repr/tree';
-import type { DataEntry, PairsList, RangesList, Want } from '@molstar/seq-core/data';
+import { CategoryColumn, categoryColumn, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn, DataEntry, PairsList, RangesList, Want } from '@molstar/seq-core/data';
 import {
   type AccessPlan,
   type AnnotationEntry,
@@ -87,14 +87,14 @@ function sameEntries(a: readonly DataEntry[] | undefined, b: readonly DataEntry[
 }
 
 /** A table's field by name. */
-function fieldOf(fields: Fields, name: string): Column | undefined {
+function fieldOf(fields: Fields, name: string): FieldColumn | undefined {
   if (!fields) return undefined;
   for (let k = 0; k < fields.length; k++) if (fields[k].name === name) return fields[k].column;
   return undefined;
 }
 
 /** A column's number at `i` (a strand's `+`/`-` as 1/−1), NaN when none. */
-function numberAt(c: Column | undefined, i: number): number {
+function numberAt(c: FieldColumn | undefined, i: number): number {
   if (!c) return Number.NaN;
   if (c instanceof CategoryColumn) {
     const v = c.get(i);
@@ -360,7 +360,7 @@ function carriedFields(st: LiftState) {
   for (let j = 0; j < n; j++) tables.add(st.srcFields[j]);
   for (const f of tables)
     for (const c of f ?? []) names.set(c.name, (names.get(c.name) ?? false) || c.column instanceof CategoryColumn);
-  const out: { name: string; column: Column }[] = [];
+  const out: { name: string; column: FieldColumn }[] = [];
   for (const [name, category] of names) {
     if (name === ThickStart || name === ThickEnd || name === Strand) continue;
     if (category) {

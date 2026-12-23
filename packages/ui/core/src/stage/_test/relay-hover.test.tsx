@@ -9,11 +9,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DomHost, flush, render } from '../../dom/index.js';
-import { relayHover } from '../hover-label.js';
+import { relayHover } from '../../components/hover-label/hover-label.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 
-// The hover relay (stage §3.1): the pointer over an element outside the stage drives the stage's hover label as a hover
+// The hover relay (hover-label §2): the pointer over an element outside the stage drives the stage's hover label as a hover
 // source inside it does, at most once a frame; disposal removes its listeners.
 
 const host = DomHost.requestAnimationFrame;

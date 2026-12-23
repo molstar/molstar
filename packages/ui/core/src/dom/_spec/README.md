@@ -8,16 +8,16 @@ its sections (`dom §2.2`). The code is the truth for how.
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `scope.ts`                                                       | `ViewScope`, `getScope`, `requireScope`, `runInScope`, `onCleanup`, `createRoot`, `onActive`, `MaybeReactive` (§1) |
 | `watch.ts`                                                       | `watch`, `bind`, `follow`, `effect`, `flush`, `frameState` (§2)                                                    |
-| `frame.ts`, `work.ts`, `host.ts`                                 | the frame lane, `FrameState`, frame callbacks; work queues, `latest`; `DomHost` (§3, §8)                           |
+| `frame.ts`, `host.ts`                                            | the frame lane, `FrameState`, frame callbacks; `DomHost` (§3)                                                      |
 | `jsx-runtime.ts`, `jsx-types.ts`, `render.ts`, `writes.ts`       | JSX, props, regions, event delegation, `render`; the writes (§4)                                                   |
 | `control-flow.ts`, `motion.ts`                                   | `Show`, `Switch`/`Match`, `Dynamic`, `For`, `activity`, time slicing; `Motion` (§5)                                |
 | `kept.ts`                                                        | `Kept` (§1)                                                                                                        |
-| `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `workQueue`, `latest`, `drag` (§6)                   |
+| `scoped.ts`                                                      | `on`, observers, `frame`, `frames`, `timeout`, `restartable`, `drag` (§6)                                          |
 | `drag-escape.ts`                                                 | `dragEscape` (§6)                                                                                                  |
 | `drop-target.ts`                                                 | `dropTarget`, `dragHasFiles` (§6)                                                                                  |
 | `long-press.ts`                                                  | `longPress` (§6)                                                                                                   |
 | `element.ts`, `view.ts`, `focus.ts`, `tree-keys.ts`, `events.ts` | `ViewElement`, the view contract, focus and keyboard helpers (§7)                                                  |
-| `probe.ts`                                                       | `DomProbe`, `DomCounts` (§9)                                                                                       |
+| `probe.ts`                                                       | `DomProbe`, `DomCounts` (§8)                                                                                       |
 | `announce.ts`                                                    | `announce`, `flushAnnouncements` (§7)                                                                              |
 
 ## 1. Scopes
@@ -81,27 +81,29 @@ its sections (`dom §2.2`). The code is the truth for how.
 - **A render owns nothing**: it runs outside any scope (a binding made in it throws); it reads `.value` and writes
   through `writes.ts` (`setText`, `setAttr`, `setClass`, `setStyle`, `setShown`: each compares with the DOM, reads no
   layout). A render that throws is reported and the watch goes on.
-- `flush()` renders now (the task lane's work first): for code that sets state and then reads the DOM. Every delegated
-  event's dispatch flushes at its end. `retarget(sources)` follows other sources (a recycled row).
+- `flush()` renders now: for code that sets state and then reads the DOM. Every delegated event's dispatch flushes at
+  its end. `retarget(sources)` follows other sources (a recycled row).
 
 ## 3. Scheduling
 
-- **Microtask lane**: marked watches and the task lane's work, one microtask a burst.
+- **Microtask lane**: marked watches, one microtask a burst.
 - **Frame lane**: a `FrameState` keeps only the latest `offer` (nothing allocated, no listener told); the first offer in
   a frame asks for the page's one animation frame (asked again of a new `DomHost.requestAnimationFrame`: a tick pending
   on a swapped host, a test's stub dropped with its queue, would never run and the lane would stall). The tick runs the
   frame callbacks (`requestFrameCallback`, in the order asked; a cancel reaches one of the running frame too), publishes
   the offered frame states in one `batch` (each a `set`: compared, marked in the graph, so `derive` follows it as any
-  state; a value over several sees none torn), runs the frame lane's work, then the microtask lane and the watches with
-  a frame state among their sources. Why: input comes several times a frame; it is batched at its source, once a frame
-  for the whole page. `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
-- **`DomHost`**: the microtask, frame, idle, timer and clock APIs are read through one object, whose defaults read the
-  globals at each call (fake timers drive them). A test or a host without a browser replaces them.
+  state; a value over several sees none torn), then runs the microtask lane and the watches with a frame state among
+  their sources. Why: input comes several times a frame; it is batched at its source, once a frame for the whole page.
+  `flushFrame()` runs the tick's publish and renders now; `flush()` never publishes.
+- **`DomHost`**: the microtask, frame, timer and clock APIs are read through one object, whose defaults read the globals
+  at each call (fake timers drive them). A test or a host without a browser replaces them.
 
 ## 4. JSX and rendering
 
-- The automatic runtime at `@molstar/ui/dom/jsx-runtime` (`"jsxImportSource": "@molstar/ui/dom"`). A component runs once
-  and returns DOM. Custom elements add their JSX props to `CustomElements` by declaration merging.
+- The automatic runtime at `@molstar/ui/dom/jsx-runtime` (`"jsxImportSource": "@molstar/ui/dom"`). Every source of the
+  library with JSX names it in its first line too. Why: an app with React's JSX may bundle the sources, its own setting
+  for all. A component runs once and returns DOM. Custom elements add their JSX props to `CustomElements` by declaration
+  merging.
 - **Namespace**: SVG tags in the SVG namespace. The tags HTML shares (`a`, `title`, `style`, `script`) are SVG when made
   under an SVG element (a function child of one, a region's or a `For` entry's render whose place is in one: not a
   `foreignObject`; a render into a fragment keeps the namespace of what renders it), when they hold SVG content (an
@@ -149,10 +151,11 @@ its sections (`dom §2.2`). The code is the truth for how.
 ## 6. Scoped attachments and gestures
 
 - What a component attaches imperatively is released by construction: `on` (detached while paused, removed at the end),
-  `observeResize`, `observeIntersection` (disconnected at the end), `frame` (the next tick; after a resume when paused),
-  `frames` (a request from anywhere, once a frame, put off while paused), `timeout`, `restartable` (one wait at a time,
-  held while paused; a start after the end does nothing), `workQueue` (paused with the scope), `latest` (aborted at the
-  end). Each asks for its scope before it makes anything (outside one it throws, and leaks nothing); so does `held`.
+  `observeResize`, `observeIntersection` (disconnected at the end), `onRemoved` (an element out of the document: what
+  floats over a UI ends with it), `frame` (the next tick; after a resume when paused), `frames` (a request from
+  anywhere, once a frame, put off while paused), `timeout`, `restartable` (one wait at a time, held while paused; a
+  start after the end does nothing). Each asks for its scope before it makes anything (outside one it throws, and leaks
+  nothing); so does `held`.
 - **`drag(target, { start, move, end })`**: listeners attached once with the scope; the pointer captured at the press.
   It follows the pointer that started it. It ends on a release (`up`, the only commit), and as a cancel on
   `pointercancel`, a lost capture, a move with no button held, a new press, and the scope's pause or end. A capture lost
@@ -163,7 +166,11 @@ its sections (`dom §2.2`). The code is the truth for how.
   `release()`) the key cancels it, its default prevented, and reaches nothing else, its repeats neither; the next Escape
   is whatever is open's. One listener a document, on the window's capture, there while a gesture that asked for it
   lives. Why: the hand is on the drag, not on the card around it; heard any later, a layer's dismissal (the document's
-  capture) takes the key first.
+  capture) takes the key first. A text's edit holds it too (field §3), so a key that ends an IME composition is let
+  through. **A pointer's drag that began says so** (`dragBegan`, by `hold` but for an edit by a key or by typing, and by
+  a drag without it; `onDragBegan` hears it, `isDragging` asks whether it is on still, so it ends however it ends): a
+  tip goes and a held press shows none until the release (styles §10). Why: a drag lifts under the same held finger, and
+  neither knows the other.
 - **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
   scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
   the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says
@@ -172,9 +179,10 @@ its sections (`dom §2.2`). The code is the truth for how.
   prevented) is left to that one. Why: the files are one gesture, and a well that is a drop target must not leave the
   overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
 - **`longPress(el, { onPress, ms?, slopPx? })`** (`long-press.ts`): a touch or pen press held `ms` (500) without moving
-  past `slopPx` (10) calls `onPress` at its client point; a mouse is left to its right-click; once it fired, the
-  `contextmenu` and `click` the browser sends for that press are prevented. Why: iOS sends no `contextmenu`, so a view's
-  menu on touch is this one gesture, never each view's own timer.
+  past `slopPx` (10) calls `onPress` at its client point; a mouse is left to its right-click; once it fired (unless
+  `onPress` said `false`: not taken), the `contextmenu` and `click` the browser sends for that press are prevented (none
+  within 350 ms of the release, or a key: the next click is its own). Why: iOS sends no `contextmenu`, so a view's menu
+  on touch is this one gesture, never each view's own timer.
 
 ## 7. Elements, views, focus
 
@@ -245,15 +253,7 @@ its sections (`dom §2.2`). The code is the truth for how.
   tree's), across shadow roots; `events.ts` for composed targets. A menu's `aria-disabled` items take the focus (APG:
   their reason is read), only `disabled` or hidden ones are skipped.
 
-## 8. Work queues
-
-- `workQueue` wants work by key: a later want of a key replaces it (one run a burst), in the `task` (before the
-  watches), `frame` or `idle` lane, ordered by `priority` (asked each run), dropped when no longer `stillWanted`, cut by
-  a `budgetMs` (the rest carried; in the task lane after a macrotask). A task-lane chain of wants past 100 runs waits
-  for a macrotask. A queue disposed by its own work runs nothing more; paused by it, the rest stays wanted and runs on
-  the resume (`flush` runs it regardless). `latest(fn)` lets only the newest call land.
-
-## 9. Probe
+## 8. Probe
 
 - `DomProbe` (unset: one branch a write and a render): `on(kind, scope)` is told each binding write and watch render;
   `run(kind, site, first, fn)` runs each with where it was made and whether it is a binding's first write since it
@@ -265,6 +265,11 @@ its sections (`dom §2.2`). The code is the truth for how.
 run by the tests through `DomHost.requestAnimationFrame`. `pnpm -C packages/ui/core test:perf` (opt in, by hand): the
 quick allocation tier (`*.quick.ts`, `src/_test/perf-baseline.json`): a binding's write, a watch of five states, a set
 back in a batch, ten frame offers: 0 bytes a step, each with its positive control.
+
+**Helpers** (`testing/`): what a test of any package here needs of a view (axe, the announcer's region, gestures,
+popovers in jsdom, a virtual list's rows, a sheet as jsdom applies it), imported as `@molstar/ui/testing/<file>`. Its
+export has the workspace's source condition alone and the package ships none of it. Why: an app's own copy drifts from
+the helper it copied, and a canary guards one of the two.
 
 **Canaries**: every check helper the tests share has one, a test that plants what the check must report inside the real
 composition it guards and fails when the check reports nothing (`testing/_test/`); each helper's comment names it. Why:

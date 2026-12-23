@@ -9,14 +9,14 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { installMenuPress } from '../components/context-menu/context-menu.js';
 import { type IconRef } from '../components/icon/icon.js';
 import { installTooltips } from '../components/tooltip/tooltip.js';
-import { columnWidth } from './card-width.js';
 import {
-  activity,
+  announce,
   type Child,
   deepActiveElement,
   DomHost,
   effect,
   focusables,
+  follow,
   getScope,
   observeResize,
   on,
@@ -27,38 +27,22 @@ import {
   setAttr,
   watch,
 } from '../dom/index.js';
+import { isRtl } from '../dom/focus.js';
 import { classes } from './_generated/shell.module.css.js';
-import { layoutIndex, railGroup } from './layout.js';
+import { layoutIndex } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { followPlacements, Region, MaximizedHost, OverHost } from './region-view.js';
-import { MainCorner, Rail } from './rail-view.js';
-import { WindowsLayer } from './windows-view.js';
-import { CardHost, PageHost, ModalHost } from './layer-hosts.js';
-import { BusyOverlay, FileDrop } from './shell-overlays.js';
-import { Compact } from './compact-view.js';
-import { DockDrag } from './dock-drag.js';
-import { handleMenus } from './handle-menu.js';
-import { BottomHandle, LeftEdge } from './folds-view.js';
+import { Region } from './region-view.js';
+import { type Busy, BusyOverlay } from '../components/busy/busy.js';
+import { FileDrop } from '../components/file-drop/file-drop.js';
+import { PutBack } from './put-back-view.js';
+import { BottomHandle, FoldedEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
-import { overRung } from './placements.js';
+import type { PartView, PartViewHost } from './part-view.js';
 import { escapeLadder } from '../commands/escape.js';
-import { BandsLayer, followBands } from './band-view.js';
 
-// the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
-export { FoldedBands } from './band-view.js';
-import type { CornerPart } from '../stage/corner-stack.js';
-
-/**
- * What holds the app (shell §3.6, busy): a label, a progress 0–1 (none: indeterminate), a cancel. The overlay shows the
- * current value: a task replacing another changes its label, its progress and its Cancel (shown while it has one).
- */
-export interface ShellBusy {
-  readonly label: string;
-  readonly progress?: number;
-  cancel?(): void;
-}
+import type { CornerPart } from '../components/corner-stack/corner-stack.js';
 
 export interface ShellViewProps {
   readonly shell: ShellModel;
@@ -79,7 +63,7 @@ export interface ShellViewProps {
    */
   readonly bandCorner?: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
   /** While set, a scrim and its card hold the app. */
-  readonly busy?: ReadonlyState<ShellBusy | undefined>;
+  readonly busy?: ReadonlyState<Busy | undefined>;
   /** Files dropped anywhere on the shell; without it, no drop overlay (it says `labels.dropFiles`). */
   readonly onDropFiles?: (files: File[]) => void;
   /** What can be dropped, a hint under the overlay's words (a list of formats). */
@@ -91,8 +75,8 @@ export interface ShellViewProps {
   readonly fill?: 'shell' | 'page';
   /**
    * The rail can be hidden (default on): a Hide button at its foot, and a button in the main area's corner that shows
-   * it again, with `railToggleIcon` (default the app's Home: the icon of its view at the rail's head, shell › 1; the
-   * Mol* star when it has none).
+   * it again, with `railToggleIcon` (default the app's Home: the icon of its view at the rail's head, shell › 1; a
+   * panel's when it has none).
    */
   readonly railToggle?: boolean;
   readonly railToggleIcon?: IconRef;
@@ -151,15 +135,22 @@ export function ShellView(props: ShellViewProps) {
       })}
     </div>
   ) as HTMLElement;
+  const root = (
+    <div
+      class={props.class ? `${classes.shell} ${props.class}` : classes.shell}
+      role="application"
+      aria-roledescription={t.workspaceRole}
+      aria-label={t.workspace}
+      data-msui-shell=""
+    />
+  ) as HTMLElement;
   // The main area's region: the content and the views docked beside it (shell §2.1); the app's chrome over it.
   const paneMark = props.paneMark === true ? () => true : props.paneMark || undefined;
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
-  // The bands along the content's edges (shell §2.1, Bands), over the region.
-  mainArea.append((<BandsLayer shell={shell} bodies={bodies} parts={props.bandCorner} />) as Node);
-  followBands(shell, mainArea);
-  // A view placed over the content (shell §2.1, Placements).
-  mainArea.append((<OverHost shell={shell} bodies={bodies} />) as Node);
-  followPlacements(shell, mainArea);
+  // What the shell's parts put in each of its places (shell §2.2), in their order.
+  const host: PartViewHost = { shell, root, main: mainArea, content: mainContent, bodies, props };
+  const views = shell.parts.flatMap((p) => p.view ?? []);
+  mainArea.append(slot(host, views, 'content'));
   if (props.over) {
     const status = (<div class={classes.overStatus}>{props.over.status?.() ?? null}</div>) as HTMLElement;
     const corner = (<div class={classes.overCorner}>{props.over.corner?.() ?? null}</div>) as HTMLElement;
@@ -178,27 +169,27 @@ export function ShellView(props: ShellViewProps) {
     observeResize(status, measure);
     observeResize(corner, measure);
   }
-  observeResize(mainArea, () => shell.setArea(mainArea.clientWidth, mainArea.clientHeight));
+  // In `over` the docked parts lie mirrored over it in a right-to-left page: its direction is read with its size, and as
+  // the page's changes (which moves no size).
+  const over = shell.docking === 'over';
+  const measureArea = () => shell.setArea(mainArea.clientWidth, mainArea.clientHeight, over && isRtl(mainArea));
+  observeResize(mainArea, measureArea);
+  if (over && typeof MutationObserver !== 'undefined') {
+    const direction = new MutationObserver(measureArea);
+    direction.observe(root.ownerDocument.documentElement, { attributeFilter: ['dir'], subtree: true });
+    onCleanup(() => direction.disconnect());
+  }
   followFree(shell, mainArea);
   focusOnPress(shell, mainArea, mainContent);
   // Under a page, the app's main view takes no pointer or focus (the page covers it).
   watch([shell.page], () => setAttr(mainContent, 'inert', !!shell.page.value));
 
-  const root = (
-    <div
-      class={props.class ? `${classes.shell} ${props.class}` : classes.shell}
-      role="application"
-      aria-roledescription={t.workspaceRole}
-      aria-label={t.workspace}
-      data-msui-shell=""
-    />
-  ) as HTMLElement;
   observeResize(root, () => shell.setWidth(root.clientWidth));
   // Docking (shell §2.1): in `over`, the main area fills the layout's box, the docked parts over its margins.
   setAttr(root, 'data-docking', shell.docking === 'over' && 'over');
   if (props.tooltips !== false) {
     onCleanup(installTooltips(root));
-    // Its menus open at the closest `.msui-root` (`menuRoot`), outside it when the app's root wraps it: the layer there
+    // Its menus open at the closest `.msui-root` (popover §1), outside it when the app's root wraps it: the layer there
     // too, once the shell is in the document (shell §3.5); inside the shell, its own layer answers (the nearest).
     const scope = getScope();
     DomHost.queueMicrotask(() => {
@@ -209,38 +200,36 @@ export function ShellView(props: ShellViewProps) {
   // menus open on the press, a release on a row runs it (context-menu §3)
   installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));
-  // Where a long press can start a drag (shell §3.10: the desktop layout, not locked): its sources take no pan.
-  watch([shell.mode, shell.locked], () =>
-    setAttr(root, 'data-msui-drags', shell.mode.value !== 'compact' && !shell.locked.value),
-  );
   // Expand (shell §3.9): the main area alone; with `fill: 'page'`, the shell over the page.
   watch([shell.expanded], () => {
     setAttr(root, 'data-expanded', shell.expanded.value);
     setAttr(root, 'data-fill', shell.expanded.value && props.fill === 'page' ? 'page' : false);
   });
-  // The shell's Escape ladder (shell §4), after whatever is inside took it (a menu, a card: the dismissal rule): a view
-  // over the content off (the focus back to the content; heard with the focus on nothing too, in the shell last used),
-  // then out of Expand, then out of a maximized pane.
-  const over = overRung(shell);
+  // The shell's Escape ladder (shell §4), after whatever is inside took it (a menu, a card: the dismissal rule): what its
+  // parts end (a view over the content off, the focus back to the content; heard with the focus on nothing too, in the
+  // shell last used), then out of Expand, then out of a maximized pane.
+  const rungs = views.flatMap((v) => v.escape?.(shell) ?? []);
   const ladder = escapeLadder(
     root,
     [
-      {
-        ...over,
+      ...rungs.map((rung) => ({
+        ...rung,
         run: () => {
-          over.run();
+          rung.run();
           focusShown(shell, mainArea, mainContent);
         },
-      },
+      })),
       { id: 'expanded', active: () => shell.expanded.value, run: () => shell.toggleExpanded(false) },
-      { id: 'maximized', active: () => !!shell.maximized.value, run: () => shell.maximize(undefined) },
+      {
+        id: 'maximized',
+        active: () => !!shell.maximized.value,
+        run: () => shell.maximize(undefined, { by: 'person' }),
+      },
     ],
     // a press on the stage's canvas gives the body's keys to the app's canvas (its tool's Escape first)
     { unfocused: { leaves: '[data-msui-stage-canvas]' }, listen: on },
   );
   onCleanup(() => ladder.dispose());
-  // a view's handle's press: its places, in every layout (shell §2.1, A view's handle)
-  handleMenus(shell, root);
   // Fullscreen: the model asks, the view does it on the shell's root and writes back what the browser did (its own Esc
   // too); where the page or an iframe forbids it, the model says why.
   const doc = root.ownerDocument;
@@ -271,8 +260,8 @@ export function ShellView(props: ShellViewProps) {
   // shell takes no pointer, focus or assistive tech), decided as it changes, whatever is in it then.
   const layout = (
     <div class={classes.layout}>
-      <Show when={compact} fallback={() => <Desktop shell={shell} bodies={bodies} main={mainArea} props={props} />}>
-        {() => <Compact shell={shell} bodies={bodies} main={mainArea} />}
+      <Show when={compact} fallback={() => <Desktop host={host} views={views} />}>
+        {() => views.find((v) => v.compact)?.compact!(host) ?? mainArea}
       </Show>
     </div>
   ) as HTMLElement;
@@ -282,7 +271,7 @@ export function ShellView(props: ShellViewProps) {
     (
       <>
         {layout}
-        <ModalHost shell={shell} bodies={bodies} />
+        {slot(host, views, 'over')}
         {props.busy ? (
           <BusyOverlay
             busy={props.busy}
@@ -297,30 +286,18 @@ export function ShellView(props: ShellViewProps) {
       </>
     ) as Node,
   );
-  // The layers over the main area (in it in both modes): windows (desktop only), a window's maximized pane, the page,
-  // the corner (Put back, the rail toggle).
+  // Over the main area, in it in every mode, in the order Tab and F6 take: the parts' (windows), the folded bottom
+  // group's button (the desktop's), what covers them (a maximized pane, a page), the corner.
   mainArea.append(
     (
       <>
-        {/* Covered by a page, the windows are inert and paused (hidden UI does no work, shell §1). */}
-        <Show when={derive(compact, (c) => !c)}>
-          {() =>
-            activity(
-              // Covered by a page: inert and paused (away while expanded: each window pauses its own frame, below).
-              derive(shell.page, (p) => !p),
-              () => <WindowsLayer shell={shell} bodies={bodies} />,
-            )
-          }
-        </Show>
+        {slot(host, views, 'main')}
         <Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>
-        <MaximizedHost shell={shell} bodies={bodies} />
-        <PageHost shell={shell} bodies={bodies} />
-        <MainCorner
-          shell={shell}
-          compact={compact}
-          railToggle={props.railToggle !== false}
-          icon={props.railToggleIcon}
-        />
+        {slot(host, views, 'cover')}
+        <div class={classes.corner}>
+          <PutBack shell={shell} />
+          {slot(host, views, 'corner')}
+        </div>
       </>
     ) as Node,
   );
@@ -342,18 +319,24 @@ function focusShown(shell: ShellModel, main: HTMLElement, content: HTMLElement):
   target.focus({ preventScroll: true });
 }
 
-function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLElement; props: ShellViewProps }) {
-  const { shell, bodies } = props;
-  const dock = (<div class={classes.dock} />) as HTMLElement;
-  // The card's place in the dock, kept apart from the tree (which is replaced at each layout change).
-  const cardSlot = (<div class={classes.cardSlot} />) as HTMLElement;
+/** What the parts put in one of the shell's places (`PartView`), in their order. */
+function slot(host: PartViewHost, views: readonly PartView[], name: Exclude<keyof PartView, 'escape'>): Node {
+  return (<>{views.map((v) => v[name]?.(host) ?? null)}</>) as Node;
+}
+
+function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
+  const { host, views } = props;
+  const { shell, bodies, main } = host;
   // `over` (shell §2.1): the tree's leaf an empty slot, the main area on the ground under the parts
-  const over = overMain(shell, props.main);
+  const over = overMain(shell, main);
+  // what the shell says itself (a view the person hid, with its way back); what it said before is not said again
+  const owner = requireScope('ShellView');
+  follow(shell.said, (s, first) => !first && s && announce(s.text, { scope: owner, from: host.root }));
   const tree = DockTree({
     shell,
     bodies,
     leaf: 'main',
-    leafEl: over?.slot ?? props.main,
+    leafEl: over?.slot ?? main,
     rootOf: (l) => l.root,
     // Covered by the card (it takes the right column's place): paused and inert, as hidden UI is.
     covered: (l, n) => !!shell.card.value && n.kind === 'group' && l.rail && layoutIndex(l).rightGroups.has(n.id),
@@ -361,28 +344,17 @@ function Desktop(props: { shell: ShellModel; bodies: ViewBodies; main: HTMLEleme
     away: (_, n) => shell.expanded.value && n.kind === 'group',
     sources: [shell.card, shell.expanded],
   });
-  dock.append(tree, cardSlot);
-  // The card: over the right column (the rail beside it), or at the main area's right edge.
-  const cardWidth = columnWidth(shell);
-  watch([cardWidth], () => dock.style.setProperty('--msui-shell-card', `${cardWidth.value}px`));
-  dock.style.position = 'relative';
   return (
     <>
       {over?.ground ?? null}
-      <LeftEdge shell={shell} expanded={shell.expanded} />
-      {dock}
-      <CardHost shell={shell} bodies={bodies} into={cardSlot} column={cardWidth} />
-      <Show
-        when={derive(
-          [shell.layout, shell.absent, shell.views, shell.expanded],
-          (l, _a, _v, e) => !!railGroup(l) && l.rail && !e,
-        )}
-        reveal="side"
-      >
-        {() => <Rail shell={shell} hideable={bodies.ui.railToggle} />}
-      </Show>
-      {/* Every move of a view as one drag onto a target (shell §3.10): the overlay and its one listener. */}
-      <DockDrag shell={shell} />
+      <FoldedEdge shell={shell} home="left" />
+      {/* The parts' place in the dock beside the tree (which is replaced at each layout change). */}
+      <div class={classes.dock}>
+        {tree}
+        {slot(host, views, 'dock')}
+      </div>
+      {shell.hasPart('rail') ? null : <FoldedEdge shell={shell} home="right" />}
+      {slot(host, views, 'beside')}
     </>
   );
 }

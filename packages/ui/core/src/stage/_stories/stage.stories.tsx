@@ -6,22 +6,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
+import { stageCanvas } from '../stage-canvas.js';
 import { StandInBackground, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
-import { PlaybackDeck, StepperRow } from '../../components/playback/playback.js';
+import { PlaybackDeck } from '../../components/playback/playback-deck.js';
+import { StepperRow } from '../../components/playback/stepper.js';
 import { TimelineRow } from '../../components/playback/timeline-row.js';
 import { Stepper } from '../../components/playback/stepper-model.js';
 import { Durationless, Timeline } from '../../components/playback/timeline-model.js';
 import { onCleanup } from '../../dom/index.js';
-import { StatusChips, StatusLine } from '../../status/status-line.js';
+import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
-import { GlassEmptyMark } from '../glass-empty-mark.js';
 import { Stage } from '../stage.js';
 import { StageModel, type StageModelOptions } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
+import { DemoChips } from './chips.js';
+import { EmptyMark } from './empty-mark.js';
+import { LassoDemo } from './lasso.js';
 import { PaintDemo } from './paint.js';
 import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
@@ -50,7 +54,7 @@ export const Loaded: StoryObj = {
             model={stage}
             canvasLabel="Stand-in view"
             canvas={<DemoCanvas stage={stage} />}
-            status={<StatusLine status={status} />}
+            status={<StatusLine status={status} returnFocus={stageCanvas} />}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />
         </StageBox>
@@ -67,7 +71,7 @@ export const Empty: StoryObj = {
         <StageBox>
           <Stage
             model={stage}
-            emptyMark={GlassEmptyMark}
+            emptyMark={EmptyMark}
             canvas={<DemoCanvas stage={stage} />}
             lead={
               <div style="display: flex; gap: var(--msui-space-2)">
@@ -143,7 +147,7 @@ export const Busy: StoryObj = {
         <StageBox>
           <Stage
             model={stage}
-            emptyMark={GlassEmptyMark}
+            emptyMark={EmptyMark}
             canvas={<DemoCanvas stage={stage} />}
             lead={
               <Button size="sm" onClick={() => stage.setBusy(!stage.busy.value)}>
@@ -229,16 +233,8 @@ export const StatusAndChips: StoryObj = {
         status.putTask({ id: 'load', label: 'Loading S-102', progress, abort: () => status.removeTask('load') });
       }, 300);
       onCleanup(() => clearInterval(timer));
-      const select = () =>
-        status.setChips([
-          {
-            id: 'sel',
-            label: '12 beads',
-            activate: () => status.post('Focused 12 beads'),
-            dismiss: () => status.setChips([]),
-          },
-        ]);
-      select();
+      const chips = new State<readonly string[]>(['12 beads']);
+      const select = () => chips.set(['12 beads']);
       return (
         <StageBox>
           <Stage
@@ -261,8 +257,8 @@ export const StatusAndChips: StoryObj = {
                 </Button>
               </div>
             }
-            status={<StatusLine status={status} />}
-            chips={<StatusChips status={status} />}
+            status={<StatusLine status={status} returnFocus={stageCanvas} />}
+            chips={<DemoChips chips={chips.asReadonly} clear={() => chips.set([])} />}
             corner={<StageToolbar groups={demoGroups()} stage={stage} />}
           />
         </StageBox>
@@ -347,3 +343,14 @@ export const Card: StoryObj = { render: () => story(() => <StageCardDemo />) };
  * cut into chords and start past the press. The count says how many samples the last stroke's moves carried.
  */
 export const PaintStroke: StoryObj = { render: () => story(() => <PaintDemo />) };
+
+/**
+ * A tool an app writes in a few lines (stage §3.4; `_stories/lasso.tsx`): a lasso picks the shapes inside its loop, by
+ * mouse, finger or pen (its line as wide as a pen presses).
+ *
+ * Try: draw a loop; press Escape in mid drag, then again; hold Space and drag; turn the wheel; pinch.
+ *
+ * What should happen: the loop is drawn over the canvas and under the chip, and the shapes inside are picked at the
+ * release; Escape in mid drag leaves nothing and keeps the tool, the next ends it; with Space held the canvas pans.
+ */
+export const Lasso: StoryObj = { render: () => story(() => <LassoDemo />) };

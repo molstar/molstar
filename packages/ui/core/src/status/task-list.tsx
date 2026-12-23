@@ -12,8 +12,10 @@
 import { derive } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
-import { For, Show } from '../dom/index.js';
-import { ViewEmpty, ViewRow } from '../shell/view-frame.js';
+import { deepActiveElement, effect, For, frames, on, setAttr, Show } from '../dom/index.js';
+import { ViewEmpty } from '../components/view/blocks.js';
+import { ViewRow } from '../components/view/row.js';
+import { keepFocus } from './focus.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-line.js';
 import type { StatusModel } from './status-model.js';
 
@@ -49,24 +51,70 @@ export function cancelTask(status: StatusModel, id: string): boolean {
 
 /**
  * Every running task and its parts, a level in (`taskTree`), each its label, its progress and its Cancel
- * (`cancelTask`: its own abort, else its task's). Rows are made once per id. Nothing running: `labels.noTasks`.
+ * (`cancelTask`: its own abort, else its task's). Rows are made once per id. Nothing running: `labels.noTasks`. The task
+ * a pill's press asked for (`StatusModel.showTask`) is brought into view with the focus on its row; Escape there gives
+ * the focus back.
  */
-export function TaskList(props: { status: StatusModel; labels?: Partial<TaskListLabels>; class?: string }) {
+export function TaskList(props: {
+  status: StatusModel;
+  labels?: Partial<TaskListLabels>;
+  class?: string;
+  /** Where the focus goes when the row that has it ends; none: another row, if one runs. */
+  returnFocus?(): HTMLElement | null | undefined;
+}) {
   const { status } = props;
+  let root: HTMLElement | undefined;
+  let back: { readonly id: string; readonly to?: () => boolean } | undefined;
+  let tries = 0;
+  const rowOf = (id: string) =>
+    [...(root?.querySelectorAll<HTMLElement>('[data-task-row]') ?? [])].find((r) => r.dataset.taskRow === id);
+  // once it is drawn (a view that loads, a panel that opens: the next frames)
+  const take = frames(() => {
+    const asked = status.asked.value;
+    if (!asked) return;
+    const row = rowOf(asked.id);
+    row?.focus({ preventScroll: true });
+    if (row && deepActiveElement(row.ownerDocument) === row) {
+      row.scrollIntoView?.({ block: 'nearest' });
+      back = { id: asked.id, to: asked.back };
+      status.tookTask();
+    } else if (--tries > 0) take.request();
+  });
+  effect(status.asked, (asked) => {
+    tries = 60;
+    if (asked) take.request();
+  });
+  const listen = (el: HTMLElement) => {
+    root = el;
+    on<KeyboardEvent>(el, 'keydown', (e) => {
+      const row = (e.target as Element).closest<HTMLElement>('[data-task-row]');
+      if (e.key !== 'Escape' || e.defaultPrevented || !row || row.dataset.taskRow !== back?.id) return;
+      // one it cannot give back is the app's Escape
+      if (back?.to?.()) e.preventDefault();
+      back = undefined;
+    });
+  };
+  const next = () => props.returnFocus?.() ?? root?.querySelector<HTMLElement>('[data-task-row]');
   const l = { ...DefaultTaskListLabels, ...props.labels };
   return (
-    <div class={props.class} style="display: flex; flex-direction: column; min-width: 0;">
+    <div class={props.class} style="display: flex; flex-direction: column; min-width: 0;" ref={listen}>
       <Show when={derive(status.taskTree, (t) => t.length === 0)}>{() => <ViewEmpty>{l.noTasks}</ViewEmpty>}</Show>
       <div role="list" aria-label={l.tasks}>
         <For each={status.taskTree} by={(r) => `${r.id}|${r.level}`}>
-          {(r) => <TaskRow status={status} id={r.id} level={r.level} labels={l} />}
+          {(r) => <TaskRow status={status} id={r.id} level={r.level} labels={l} next={next} />}
         </For>
       </div>
     </div>
   );
 }
 
-function TaskRow(props: { status: StatusModel; id: string; level: number; labels: TaskListLabels }) {
+function TaskRow(props: {
+  status: StatusModel;
+  id: string;
+  level: number;
+  labels: TaskListLabels;
+  next(): HTMLElement | null | undefined;
+}) {
   const { status, id, labels: l } = props;
   const task = status.task(id);
   const label = derive(task, (t) => t?.label ?? '');
@@ -76,7 +124,7 @@ function TaskRow(props: { status: StatusModel; id: string; level: number; labels
   );
   // its own abort or an ancestor's: the whole list, so a task above gaining or losing its abort is told
   const cancelable = derive(status.tasks, () => !!abortOf(status, id));
-  return (
+  const row = (
     <ViewRow
       role="listitem"
       level={props.level}
@@ -96,5 +144,8 @@ function TaskRow(props: { status: StatusModel; id: string; level: number; labels
         />
       }
     />
-  );
+  ) as HTMLElement;
+  setAttr(row, 'tabindex', '-1');
+  keepFocus(row, props.next);
+  return row;
 }

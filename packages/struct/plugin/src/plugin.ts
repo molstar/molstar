@@ -15,6 +15,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { paramField } from '@molstar/ui/forms/param-fields';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { addComposed, BehaviorRegistry } from './behaviors/registry.js';
 import type { CommandRunEvent } from './behaviors/types.js';
@@ -43,7 +44,6 @@ import type { ImageResult } from './features/export/plan.js';
 import { StructTargetReader } from './selection/reader.js';
 import { codedError, isCodedError } from './reporting/errors.js';
 import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
-import { runLoadingStubs } from './extensions/stub-run.js';
 import { previewPort } from './features/look/preview-port.js';
 import type { ExtensionInfo } from './extensions/types.js';
 import { type StructIssue, StructLog } from './reporting/log.js';
@@ -242,6 +242,8 @@ export async function createStructPlugin(
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
       // `structure` before any menu: a host's run resolves a name to its ref (plugin › Commands, The adapter)
       formats: { get: (name) => menuHost.formats.get(name) ?? (name === 'structure' ? StructureFormat : undefined) },
+      // the parts say what a command takes as core's params (plugin › Commands)
+      readParam: paramField,
       groupHooks: runner.groupHooks,
       // a gesture's step ends at its end (a transaction's commit), not at the next other run (plugin › History)
       endGesture: (gesture, options) => runner.endGesture(gesture, options),
@@ -255,10 +257,6 @@ export async function createStructPlugin(
     const group = manager.group.bind(manager);
     manager.group = (label, fn, hooks, options = {}) =>
       group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
-    // A stub command's run loads its extension first, then runs (plugin › Extensions › Lazy): one outcome, the loaded
-    // command's. The stub's own definition replays the same way for what runs it from inside (keys, the menu, a group).
-    const run = manager.run.bind(manager);
-    manager.run = runLoadingStubs(manager, context, () => extHost);
     const commands = manager as unknown as StructCommandManager;
     // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
     // join the parts' in the menu's groups.
@@ -503,7 +501,6 @@ export async function createStructPlugin(
         ext,
         commands,
         list: extensionList,
-        run: (id, args, o) => run(id, args, o),
         patch,
         define: (command, owner) => {
           const def = patch(command, owner);

@@ -115,6 +115,8 @@ export async function readSession(
     if (big) return { refused: refusal(big) };
     let value: unknown;
     try {
+      // not `parseJson`, which reads digits past 2^53 - 1 as a bigint: an engine param is a number, and the session's
+      // language types none of them (`any`), so it would reach the engine as one
       value = JSON.parse(text);
     } catch {
       return { refused: notASession('the text is not JSON') };

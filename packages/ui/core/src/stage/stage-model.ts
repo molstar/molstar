@@ -5,38 +5,12 @@
  */
 
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { HoverAt, HoverLabelModel, HoverLine } from '../components/hover-label/hover-label-model.js';
 import { type CanvasInk, inkForColor } from './canvas-ink.js';
 
 // The stage's state (stage §1): DOM-free, on core's states. The views (`Stage`, `EmptyStage`, `HoverLabel`) read it
 // and write what they measure (`setTopInset`, `setSize`); an app, a script or an agent drives the same methods with no
 // document. Its one wait (the empty mark's) runs on injectable timers.
-
-/** A run of a formatted hover line: text only (shown by `textContent`, never as markup). */
-export interface HoverRun {
-  readonly text: string;
-  readonly bold?: boolean;
-  readonly italic?: boolean;
-  readonly small?: boolean;
-  readonly code?: boolean;
-  readonly sub?: boolean;
-  readonly sup?: boolean;
-  /** Link text: shown as a link, not followed (a label takes no pointer). */
-  readonly link?: boolean;
-}
-
-/** A formatted line: its runs; `item`, a list item (indented). */
-export interface HoverRichLine {
-  readonly runs: readonly HoverRun[];
-  readonly item?: boolean;
-}
-
-/** A hover label's line: plain text or formatted runs. The first line, whichever, is the title (stage §3.1). */
-export type HoverLine = string | HoverRichLine;
-
-/** What a hover label shows: its lines, empty when nothing is hovered. */
-export interface HoverLabelModel {
-  readonly lines: ReadonlyState<readonly HoverLine[]>;
-}
 
 /**
  * Where the hover label shows: `corner`, the stage's bottom right, above the toolbar; `top-right`, below the band;
@@ -44,9 +18,6 @@ export interface HoverLabelModel {
  * short one (a small pane, a window), where a corner label would sit on the canvas's middle or be squeezed.
  */
 export type HoverPlacement = 'auto' | 'corner' | 'top-right' | 'cursor';
-
-/** Where the label is now (`auto` decided by the stage's size). */
-export type HoverAt = 'corner' | 'top-right' | 'cursor';
 
 /**
  * The empty mark's phase: `gone`, `in` (the stage has been empty and idle a while: the wordmark is up), `out` (fading
@@ -135,6 +106,7 @@ function sameLines(a: readonly HoverLine[], b: readonly HoverLine[]): boolean {
  */
 export class StageModel {
   readonly #background: State<string>;
+  readonly #uiTheme = new State<string>('light');
   readonly #empty: State<boolean>;
   readonly #busy = new State(false);
   readonly #lines = new State<readonly HoverLine[]>([], sameLines);
@@ -152,7 +124,9 @@ export class StageModel {
 
   /** The canvas's background (a CSS color). */
   readonly background: ReadonlyState<string>;
-  /** The chrome's theme and color on the background (`inkForColor`). */
+  /** The theme of the UI around the stage (`data-msui-theme`), as the view last read it; `light` headless. */
+  readonly uiTheme: ReadonlyState<string>;
+  /** The chrome's theme and color on the background, in the UI's theme (`inkForColor`). */
   readonly ink: ReadonlyState<CanvasInk>;
   readonly empty: ReadonlyState<boolean>;
   readonly busy: ReadonlyState<boolean>;
@@ -229,9 +203,10 @@ export class StageModel {
     this.#timers = options.timers ?? GlobalTimers;
 
     this.background = this.#background;
+    this.uiTheme = this.#uiTheme;
     this.ink = derive(
-      this.#background,
-      inkForColor,
+      [this.#background, this.#uiTheme],
+      (color, ui) => inkForColor(color, ui),
       (a, b) => a.theme === b.theme && a.color === b.color && a.resolved === b.resolved,
     );
     this.empty = this.#empty;
@@ -326,6 +301,11 @@ export class StageModel {
   /** The canvas's background, a CSS color: the chrome follows it (`ink`). */
   setBackground(color: string): void {
     this.#background.set(color);
+  }
+
+  /** The theme of the UI around the stage (the view tells it): dark chrome is high contrast in a high contrast UI. */
+  setUiTheme(theme: string): void {
+    this.#uiTheme.set(theme);
   }
 
   /** Whether anything is drawn: empty and idle a while, the mark shows; something drawn, the canvas shows. */

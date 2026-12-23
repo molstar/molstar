@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { type FilteredNode, filterTree, flattenTree } from '../virtual-list.js';
 
-// A tree filtered (list §1): a match kept with its ancestors (and, by an option, all under it); every kept node its
+// A tree filtered (tree §1): a match kept with its ancestors (and, by an option, all under it); every kept node its
 // kept and total counts.
 
 interface N {

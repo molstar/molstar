@@ -24,6 +24,7 @@ export {
   type LayoutNode,
   type Rect,
   type WindowNode,
+  type KeptPlace,
   type ShellLayout,
   RightGroup,
   MinGroupSize,
@@ -46,7 +47,6 @@ export {
   defaultLayout,
 } from './layout-types.js';
 export { containsLeaf } from './layout-tree.js';
-export { acrossAxis } from './pane-across.js';
 export {
   type LayoutIndex,
   layoutIndex,
@@ -97,7 +97,7 @@ export {
 } from './layout-ops.js';
 export { validateLayout } from './layout-persist.js';
 export { moveTarget, moveGroup } from './layout-move.js';
-export { type ViewMoves, type MoveRules, type Refusal, NoRules, isRefusal, moveRefusal } from './move-rules.js';
+export { type ViewMoves, type MoveRules, type Refusal, NoRules, isRefusal, moveRefusal, noPart } from './move-rules.js';
 export {
   clampRect,
   type AreaCorner,

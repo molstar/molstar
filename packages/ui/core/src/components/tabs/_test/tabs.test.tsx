@@ -80,6 +80,7 @@ describe('TabStrip', () => {
     const { list, tabs, shownPanel } = mount({ tabs: three, value });
     expect(list.getAttribute('aria-label')).toBe('Sections');
     expect(tabs.map((t) => t.textContent)).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(tabs.map((t) => t.dataset.tab)).toEqual(['a', 'b', 'c']);
     expect(tabs.map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
     expect(tabs[1].querySelector('svg')).not.toBeNull();
     const [panel] = shownPanel();
@@ -306,7 +307,9 @@ describe('TabStrip overflow: menu', () => {
   it('its menu lists them in order; a pick selects the tab, brought into the strip with the focus', () => {
     const value = state('one');
     const { tabs, more, resize, gone } = measured({
-      tabs: eight.map((t) => (t.id === 'six' ? { ...t, disabled: 'Not yet' } : t)),
+      tabs: eight.map((t) =>
+        t.id === 'six' ? { ...t, disabled: 'Not yet' } : t.id === 'five' ? { ...t, disabled: true } : t,
+      ),
       value,
       labels: { more: 'Other sections' },
     });
@@ -324,6 +327,8 @@ describe('TabStrip overflow: menu', () => {
       'Eight',
     ]);
     expect(rows[2].getAttribute('aria-disabled')).toBe('true');
+    // why, never its name again; a tab that gives no reason says the strip's word
+    expect([rows[1], rows[2]].map((r) => r.getAttribute('aria-description'))).toEqual(['Not available now', 'Not yet']);
     rows[3].click();
     flush();
     expect(value.value).toBe('seven');

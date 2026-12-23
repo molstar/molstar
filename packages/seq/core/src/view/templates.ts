@@ -6,6 +6,7 @@
 
 import { refsAsText } from '@molstar/seq-core/lang';
 import { parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
+import { operandFits } from '@molstar/seq-core/theme/ids';
 import type { Overlay, OverlayNode, StaticModel } from '@molstar/seq-core/resolve';
 import { type ResolvedLayer, type ResolvedSection, type ResolvedTrack, type ResolvedView } from './view.js';
 
@@ -25,17 +26,28 @@ export function templateNeeds(view: ResolvedView): Map<string, number> {
   return out;
 }
 
-function atom(written: Value | undefined): string | number | undefined {
+function atom(written: Value | undefined): string | number | bigint | undefined {
   // a ref (an address atom once normalized) compares by its text
   const v = refsAsText(written);
-  return typeof v === 'string' || typeof v === 'number' ? v : typeof v === 'boolean' ? String(v) : undefined;
+  return typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint'
+    ? v
+    : typeof v === 'boolean'
+      ? String(v)
+      : undefined;
 }
 
-function compare(a: string | number | undefined, b: string | number | undefined): number {
+/** A param as a filter compares it: always text, so a value matches as written. */
+function atomText(written: Value | undefined): string | undefined {
+  const v = atom(written);
+  return v === undefined ? undefined : String(v);
+}
+
+function compare(a: string | number | bigint | undefined, b: string | number | bigint | undefined): number {
   if (a === b) return 0;
   if (a === undefined) return 1;
   if (b === undefined) return -1;
-  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  // `<`, never a difference: a bigint minus a number throws
+  if (typeof a !== 'string' && typeof b !== 'string') return a < b ? -1 : a > b ? 1 : 0;
   const x = String(a);
   const y = String(b);
   return x < y ? -1 : x > y ? 1 : 0;
@@ -55,13 +67,14 @@ export function templateNodes(track: ResolvedTrack, overlay: Overlay): OverlayNo
   const by = t.order.startsWith('-') ? t.order.slice(1) : t.order;
   const sign = t.order.startsWith('-') ? -1 : 1;
   const value = (n: OverlayNode) => (by === 'key' ? n.key : atom(n.node.params?.[by]));
+  const filter = Object.entries(t.filter).map(([k, v]) => [k, operandFits(v)] as const);
   return overlay.nodes
     .filter(
       (n) =>
         n.root === t.source &&
         n.depth === t.depth &&
         n.kind === t.kind &&
-        Object.entries(t.filter).every(([k, v]) => String(atom(n.node.params?.[k])) === v),
+        filter.every(([k, fits]) => fits(atomText(n.node.params?.[k]))),
     )
     .sort((a, b) => sign * compare(value(a), value(b)) || compare(a.address, b.address));
 }

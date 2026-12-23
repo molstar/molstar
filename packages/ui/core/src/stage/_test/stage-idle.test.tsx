@@ -13,7 +13,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { flush, render } from '../../dom/index.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { Stage } from '../stage.js';
-import { StageCard } from '../stage-card.js';
+import { FloatingCard } from '../../components/card/floating-card.js';
+import { staysWhileIdle } from '../stage-idle.js';
 import { StageModel } from '../stage-model.js';
 
 // The idle chrome (stage §2, Idle): the model's wait, and what the stage tells it. How it looks is
@@ -100,9 +101,9 @@ describe('the stage idle', () => {
             canvasLabel="Drawing"
             toolbar={<button type="button">Tool</button>}
             lead={
-              <StageCard stage={model} title="Step">
+              <FloatingCard title="Step" ref={staysWhileIdle}>
                 <button type="button">In the card</button>
-              </StageCard>
+              </FloatingCard>
             }
             status={<span data-notice="">A notice</span>}
             corner={<button type="button">Corner</button>}
@@ -164,7 +165,7 @@ describe('the stage idle', () => {
     expect(s.idle()).toBe(false);
     window.dispatchEvent(pointer('pointerup'));
     expect(s.idle()).toBe(true);
-    s.box.querySelector('[data-stage-card] button')!.dispatchEvent(pointer('pointermove'));
+    s.box.querySelector('[data-msui-card] button')!.dispatchEvent(pointer('pointermove'));
     expect(s.idle()).toBe(false);
     s.canvas.dispatchEvent(pointer('pointermove'));
     expect(s.idle()).toBe(true);
@@ -231,6 +232,6 @@ describe('the stage idle', () => {
     expect(rule).toContain(':not([data-msui-stage-stays])');
     expect(css).not.toMatch(/\[data-idle\][^{]*\{[^}]*(visibility|inert|display)/);
     const s = mount();
-    expect(s.box.querySelector('[data-stage-card]')!.hasAttribute('data-msui-stage-stays')).toBe(true);
+    expect(s.box.querySelector('[data-msui-card]')!.hasAttribute('data-msui-stage-stays')).toBe(true);
   });
 });

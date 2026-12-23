@@ -7,6 +7,7 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
+import { stageCanvas } from '../stage-canvas.js';
 import { escapeLadder } from '../../commands/escape.js';
 import { Button } from '../../components/button/button.js';
 import { Icon } from '../../components/icon/icon.js';
@@ -17,11 +18,12 @@ import { effect, For, on, onCleanup, Show } from '../../dom/index.js';
 import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { Stage } from '../stage.js';
-import { StageBlock, StageBlockWords } from '../stage-block.js';
-import { StageCard } from '../stage-card.js';
+import { StageBlock, StageBlockWords } from '../../components/stage-block/stage-block.js';
+import { FloatingCard } from '../../components/card/floating-card.js';
+import { staysWhileIdle } from '../stage-idle.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
-import { ToolbarLine } from '../toolbar-line.js';
+import { DrawingLine } from './drawing-line.js';
 import { DemoCanvas, demoGroups } from './demo.js';
 
 // A captioned walk over a stage (stage §2, The card): the card under the line and a deck, for its story and its browser
@@ -72,11 +74,8 @@ export function StageCardDemo(props: StageCardDemoProps) {
   const go = (by: number) => at.set((at.value + by + Steps.length) % Steps.length);
   const play: ToolbarItem = {
     id: 'play',
-    icon: 'play',
-    title: 'Play',
-    face: derive(playing, (p) =>
-      p ? { icon: 'pause' as const, title: 'Pause' } : { icon: 'play' as const, title: 'Play' },
-    ),
+    icon: derive(playing, (p) => (p ? 'pause' : 'play')),
+    label: derive(playing, (p) => (p ? 'Pause' : 'Play')),
     run: () => playing.set(!playing.value),
   };
   const toggle = (on: State<boolean>, label: string) => (
@@ -137,14 +136,14 @@ export function StageCardDemo(props: StageCardDemoProps) {
           canvasLabel="Drawing"
           canvasRole="canvas"
           toolbar={
-            <ToolbarLine
+            <DrawingLine
               stage={stage}
               tools={[
-                { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-                { id: 'draw', icon: 'pencil', title: 'Draw' },
+                { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+                { id: 'draw', icon: 'pencil', label: 'Draw' },
               ]}
               tool={new State<string | undefined>('select')}
-              view={[play, { id: 'grid', icon: 'layout-grid', title: 'Grid' }]}
+              view={[play, { id: 'grid', icon: 'layout-grid', label: 'Grid' }]}
               width={width}
             />
           }
@@ -165,11 +164,12 @@ export function StageCardDemo(props: StageCardDemoProps) {
               </Show>
               <Show when={card}>
                 {() => (
-                  <StageCard
-                    stage={stage}
+                  <FloatingCard
+                    startsFolded={stage.compact}
                     title={derive(at, (i) => Steps[i][0])}
                     onClose={() => card.set(false)}
-                    stays={stays}
+                    refocus={stageCanvas}
+                    ref={(el) => staysWhileIdle(el, stays)}
                     footer={
                       <>
                         <Button variant="ghost" icon="chevron-left" title="Back" onClick={() => go(-1)} />
@@ -211,12 +211,12 @@ export function StageCardDemo(props: StageCardDemoProps) {
                         )}
                       </For>
                     </div>
-                  </StageCard>
+                  </FloatingCard>
                 )}
               </Show>
             </>
           }
-          status={<StatusLine status={status} />}
+          status={<StatusLine status={status} returnFocus={stageCanvas} />}
           corner={<StageToolbar groups={demoGroups()} stage={stage} />}
         />
       </div>

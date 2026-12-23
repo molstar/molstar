@@ -21,9 +21,9 @@ import {
   validateLayout,
 } from '../layout.js';
 import { rightLayout } from './layouts.js';
-import { PaneMap } from '../pane-map.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 // The main area's region (shell §2.1): views beside the app's content, the content always there and taking the rest,
 // no tree once only the content is left; the bands; stored layouts.
@@ -204,7 +204,7 @@ describe('ShellModel: the main area’s region, headless', () => {
     ...extra,
   });
   const shell = () => {
-    const s = new ShellModel();
+    const s = new ShellModel({ parts: standardParts() });
     s.registerViews([
       view('home'),
       view('3d', { canvas: true, home: 'stage', instances: 'many' }),
@@ -357,22 +357,6 @@ describe('ShellModel: the main area’s region, headless', () => {
     s.maximize('3d#b');
     expect(b.value).toEqual({ bottomLeft: 120, bottomRight: 96 });
     expect(content.value).toEqual({ bottomLeft: 0, bottomRight: 0 });
-  });
-
-  it('the app’s pane map: what the app keeps a pane, the active one’s entry following the shell’s active pane', () => {
-    const s = shell();
-    s.show('3d', { key: 'b' });
-    const panes = new PaneMap<{ name: string }>(s.activePane);
-    const a = { name: 'A' };
-    const b = { name: 'B' };
-    panes.set('content', a);
-    const undo = panes.set('3d#b', b);
-    expect(panes.active.value).toEqual({ pane: 'content', value: a });
-    s.setActivePane('3d#b');
-    expect(panes.active.value).toEqual({ pane: '3d#b', value: b });
-    undo();
-    expect(panes.active.value).toBeUndefined();
-    expect(panes.get('content')).toBe(a);
   });
 
   it('saves and restores the region (a stage beside the content, a band)', () => {

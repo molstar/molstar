@@ -7,7 +7,7 @@
 // `config.security` (plugin › Configuration; plugin › Security › Defaults): which host's defaults apply, each host's
 // policy per origin, where relative and `file:` locations resolve, the `data:` bound, the bounds and the link list.
 
-import { DefaultSecurityBounds, type SecurityBounds } from './bounds.js';
+import { DefaultSecurityBounds, type SecurityBounds } from './default-bounds.js';
 import type { LinkCommands } from './links.js';
 import {
   appSecurityDefaults,

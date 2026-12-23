@@ -4,7 +4,6 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { listen } from '@molstar/core/reactive';
 import type { ShellModel } from './shell-model.js';
 
 // The keeper (shell §2, Persistence: the keeper): the one debounce every app wrote around `save`.
@@ -85,8 +84,9 @@ export function keepLayout(shell: ShellModel, store: LayoutPort, options: KeepOp
   } catch (e) {
     fail(e);
   }
-  const stop = listen(shell.layout, () => {
-    if (stopped) return;
+  const stop = shell.onChange(({ by }) => {
+    // what a hold changes is never kept: nothing to write as it begins or lets go (shell §2, Holds)
+    if (stopped || by.startsWith('hold:')) return;
     if (timer !== undefined) clock.clearTimeout(timer);
     timer = clock.setTimeout(() => {
       timer = undefined;

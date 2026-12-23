@@ -7,12 +7,15 @@
  */
 
 import { derive } from '@molstar/core/reactive';
+import { isMenuKey } from '../../keys/keys.js';
 import { deepActiveElement } from '../../dom/index.js';
-import { ViewRow } from '../../shell/view-frame.js';
+import { ViewRow } from '../view/row.js';
 import { held } from '../../state.js';
-import type { ContextMenuItem } from '../context-menu/context-menu.js';
-import { Icon } from '../icon/icon.js';
+import type { MenuItem } from '../context-menu/context-menu.js';
+import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { classes } from './_generated/tree.module.css.js';
+import { inSameRow } from './same-row.js';
 import type { TreeProps } from './tree.js';
 
 // A tree's row (tree §2): its `ViewRow`, its toggle, its press and keys; and a row's focus kept when its element is made
@@ -54,7 +57,7 @@ export interface RowContext<R> {
   /** A pointer press on the row itself, the focus not in it: the row focused, its ring hidden (tree §1). */
   pressRow(row: HTMLElement): void;
   /** The row's Move to… for its menu (tree §5), with a `move`. */
-  readonly moveItem?: (item: R) => ContextMenuItem;
+  readonly moveItem?: (item: R) => MenuItem;
   /** The scroll kept where the press began (tree §1). */
   keepScroll(): void;
   /**
@@ -79,9 +82,8 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
   const menu = (e: Event, el: HTMLElement, at?: { x: number; y: number }) => {
     if (!props.onMenu) return;
     e.preventDefault();
-    const r = el.getBoundingClientRect();
     const move = ctx.moveItem?.(item);
-    props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el, move ? { move } : undefined);
+    props.onMenu(item, at ?? { below: inSameRow(el, '[role="treeitem"]') }, el, move ? { move } : undefined);
   };
   ctx.keys(key, (e, row) => {
     if (e.key === 'Enter') {
@@ -98,7 +100,7 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
       if (v.busy) return;
       if (props.onShowHide && props.onShowHide(item) !== false) return;
       pick(item, e);
-    } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) menu(e, row);
+    } else if (isMenuKey(e)) menu(e, row);
   });
   return (
     <ViewRow
@@ -129,12 +131,12 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
               toggle(item, !open.value);
             }}
           >
-            <Icon name="chevron-down" class={classes.chevron} />
+            <Icon name={lucideChevronDown} class={classes.chevron} />
           </span>
         ) : empty ? (
           // An empty row with no open state to follow: the chevron's slot kept, dimmed and inert (tree §2).
           <span class={classes.toggle} data-tree-empty="" aria-hidden="true">
-            <Icon name="chevron-down" class={classes.chevron} />
+            <Icon name={lucideChevronDown} class={classes.chevron} />
           </span>
         ) : (
           v.icon

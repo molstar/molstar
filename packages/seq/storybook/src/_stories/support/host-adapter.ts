@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { lucideBox } from '@molstar/ui/components/icon/_generated/lucide/box';
+import { lucideBox } from '@molstar/ui/components/icon/lucide/box';
 import type { ComponentExpressionT, HexColorT } from '@molstar/mvs-builder/tree/mvs/param-types';
 import { location } from '@molstar/seq-core/query';
 import {

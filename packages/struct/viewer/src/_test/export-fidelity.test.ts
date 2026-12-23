@@ -7,6 +7,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { dragCrop } from '@molstar/ui/picture/crop-box';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct-plugin/testing-canvas';
@@ -144,7 +145,7 @@ describe("v5's screenshot (packages/engine/core/src/util/viewport-screenshot.ts)
     expect(m.autoCrop.value).toBe(false);
     expect(box.width).toBeGreaterThan(auto.width);
     expect(box.x).toBeLessThan(auto.x);
-    m.nudge(4, 0);
+    m.setCrop(dragCrop(box, 'move', 4 / 400, 0));
     expect(m.crop.value!.x).toBeCloseTo(box.x + 4 / 400, 10);
     expect(m.request.value.crop).toEqual(m.crop.value);
     // Reset crop: the whole frame (v5's), Auto-crop off

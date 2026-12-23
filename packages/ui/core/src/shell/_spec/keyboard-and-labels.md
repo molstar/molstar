@@ -51,7 +51,8 @@ Part of the specification indexed in [README.md](README.md).
   an `unfocused` first active rung runs. A press where the ladder `leaves` the body's keys gives them away (the shell:
   the stage's canvas, `data-msui-stage-canvas`, whose app reads them, a tool's Escape first). Why: a control removed
   under the focus leaves it on the body and what is over the content must still go, but a host page's Escape is never a
-  shell's, and two shells never both take it.
+  shell's, and two shells never both take it. An app's own ladder comes with its root's keys (`rootKeys`, commands
+  §6.7).
 - **Back** in a card: no key of the shell's; the host binds `view.back` (§3.6).
 - **Menus from the keyboard**: a rail button's menu by Shift+F10 or the menu key; a view's layout menu by its ⋯ button
   (`aria-haspopup="menu"`).
@@ -101,15 +102,13 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
   rows (D2, D11): `resetLocation`, `layoutsMenu`, `resetLayout`; Move to (docking L5): `moveTo`, `moveBeside(title)`
   ("Beside Notes"), `moveOutOfGroup`, `moveBesideContent`.
 - **Placements** (§2.1): a row each, `placeReplace`, `placeBeside(side)`, `placeOver`, `placeOff`; a side a view does
-  not take, `notAtSide(title, side)`; a view's toolbar item's menu button, `placeView(title)`; the over view's item's ✕,
-  `closeOver(title)`; a grid given views its shape does not take, `gridViews(shape, n)`; the command, `placeViewTitle`,
-  `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"), an edge a view
-  does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`, `bandNearer`, its fold's
-  `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`, its header's menu of its edge's bands
-  `bandsAt(edge)` ("Bands at the top"; its close `close(title)`); linked panes (`PaneLinks`), the pane menu's
-  `linkMenu`, `linkWith(title)`, `unlink`, the mark's `linkedWith(titles)`.
+  not take, `notAtSide(title, side)`; a grid given views its shape does not take, `gridViews(shape, n)`; the command,
+  `placeViewTitle`, `placedMessage(title, where)`; a band (§2.1, Bands), its row `placeBand(edge)` ("Band at the top"),
+  an edge a view does not take `notAtEdge(title, edge)`, its menu's `bandOver`, `bandPush`, `bandEdge(edge)`,
+  `bandNearer`, its fold's `foldBand(title)` and `unfoldBand(title)`, its resize bar's `resizeBand(title)`, its header's
+  menu of its edge's bands `bandsAt(edge)` ("Bands at the top"; its close `close(title)`).
 - **Why a move or a close is refused**: `cannotMove(title)`, `standsAlone(title)`, `layoutLocked`,
-  `cannotRemove(title)`.
+  `cannotRemove(title)`; `noPart(part)`, what the app is without (§2.2).
 - **The commands** (`shellCommands`): `commandCategory`, then each one's title and what it says back: `backTitle`,
   `noBack`; `expandTitle`, `expandedMessage`, `notExpandedMessage`; `fullscreenTitle`; `toggleRailTitle`,
   `viewsShownMessage`, `viewsHiddenMessage`; `maximizePaneTitle`, `paneOptions` (a pane's label's button),
@@ -129,6 +128,7 @@ key is named here (`shell-model.test.ts` checks it), by what it says:
 | Item                           | Default                                         | Why                                                                             | Alternatives                                               |
 | ------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | `ShellOptions.moves`           | `chosen` (views with `ShellViewDef.moves` move) | an app's frame is its own design; the views a person arranges opt in            | `all`: every view                                          |
+| `ShellOptions.parts`           | none: the core alone                            | an app loads and offers what it uses (§2.2)                                     | `standardParts()`, some of them, an app's own              |
 | `ShellViewDef.moves`           | none (fixed under `chosen`)                     | where a view may go is the app's, said once                                     | `true`; `float`, `region`, `docked`, `join` false; `homes` |
 | `ShellOptions.locked`          | off (`ShellModel.locked`, a state)              | arranging is the person's                                                       | on: kiosk, embedded                                        |
 | `ShellOptions.sizes`           | left and right 340 px, bottom 180 px            | a column wide enough for a form; a bottom group a few rows high                 | any px, clamped by `MinMainSize`                           |

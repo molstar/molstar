@@ -37,7 +37,7 @@ const formatSignature = (plugin: StructPlugin) => plugin.models.formats.value.ma
 /** A load command's params as the plugin defines them for `values` (plugin › Loading › Params): the one source. */
 function commandParams(plugin: StructPlugin, id: string, values: object = {}): PD.Params {
   const def = plugin.commands.get(id);
-  return def?.params?.(plugin.commands.context.value, values as never) ?? {};
+  return (def?.params?.(plugin.commands.context.value, values as never) ?? {}) as PD.Params;
 }
 
 /**

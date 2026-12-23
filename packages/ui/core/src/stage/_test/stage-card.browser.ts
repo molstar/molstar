@@ -38,7 +38,7 @@ const blocks = async (id: string) => {
   );
   return all;
 };
-const card = (id: string) => `#${id} [data-stage-card]`;
+const card = (id: string) => `#${id} [data-msui-card]`;
 const open = (id: string) => page.$$eval(card(id), (els) => els.length === 1);
 
 describe('the stage’s card in Chromium', () => {
@@ -53,7 +53,9 @@ describe('the stage’s card in Chromium', () => {
       for (const b of column) {
         expect.soft([b.name, b.left, b.nested], b.name).toEqual([b.name, line.left, false]);
         expect.soft(b.top - above.bottom, `${b.name} under ${above.name}`).toBeCloseTo(8, 1);
-        expect.soft([b.radius, b.shadow, b.background], b.name).toEqual([line.radius, line.shadow, line.background]);
+        // the deck is the line's block; the card's edge, shadow and ground are a window's (card §1)
+        expect.soft(b.radius, b.name).toEqual(line.radius);
+        if (b.name === 'deck') expect.soft([b.shadow, b.background]).toEqual([line.shadow, line.background]);
         expect.soft(b.room, `${b.name}'s shadow`).toBeGreaterThanOrEqual(8);
         if (b.name === 'deck') expect.soft(b.height).toBe(36);
         above = b;
@@ -81,13 +83,13 @@ describe('the stage’s card in Chromium', () => {
     expect(await page.$eval(`${card('long')} [tabindex="0"]`, (el) => el.scrollTop)).toBe(0);
   });
 
-  it('compact, it starts as its title alone, as high as the line; unfolded and folded by its button', async () => {
+  it('compact, it starts as its title alone; unfolded and folded by its button', async () => {
     const height = async () => (await blocks('compact')).find((b) => b.name === 'card')!.height;
-    expect(await height()).toBe(36);
+    expect(await height()).toBe(32);
     await page.click(`${card('compact')} button[aria-label="Unfold"]`);
     expect(await height()).toBeGreaterThan(100);
     await page.click(`${card('compact')} button[aria-label="Fold"]`);
-    expect(await height()).toBe(36);
+    expect(await height()).toBe(32);
     expect(await page.$eval(card('compact'), (el) => el.querySelectorAll('button:not([hidden] *)').length)).toBe(2);
   });
 

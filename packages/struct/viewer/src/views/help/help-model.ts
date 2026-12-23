@@ -13,7 +13,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Binding } from '@molstar/core/util/binding';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { personKeys, remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
-import { chordId, chordKeys, formatChord, isMac, parseChord } from '@molstar/ui/commands/keys';
+import { chordId, chordKeys, formatChord, isMac, type KeyChord, parseChord } from '@molstar/ui/keys/keys';
 import type { KeyConflict, KeyShadow } from '@molstar/ui/commands/keymap';
 import {
   type InputBinding,
@@ -23,7 +23,7 @@ import {
   KeysModel,
 } from '@molstar/ui/commands/keys-model';
 import type { CommandManager } from '@molstar/ui/commands/manager';
-import type { CommandDefinition, KeyChord } from '@molstar/ui/commands/types';
+import type { CommandDefinition } from '@molstar/ui/commands/types';
 
 /**
  * What Help reads of the engine and the plugin (its trackball's bindings, the bindings' reader), handed

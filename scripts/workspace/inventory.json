@@ -193,6 +193,12 @@
       "private": true
     },
     {
+      "name": "@molstar/ui-react-example",
+      "path": "examples/ui-react",
+      "kind": "example",
+      "private": true
+    },
+    {
       "name": "@molstar/slim-plugin-example",
       "path": "examples/slim-plugin",
       "kind": "example",

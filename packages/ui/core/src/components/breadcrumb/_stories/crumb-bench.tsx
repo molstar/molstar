@@ -6,18 +6,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The breadcrumb's stories' bench (breadcrumb §1): a `PickPath`'s breadcrumb, widen and narrow commands of a real
+// The breadcrumb's stories' bench (breadcrumb §1): a pick's path, its breadcrumb, widen and narrow commands of a real
 // `CommandManager`.
 
 import { derive, State } from '@molstar/core/reactive';
 import { CommandManager } from '../../../commands/manager.js';
 import { onCleanup } from '../../../dom/index.js';
-import { PickPath, type PickStep } from '../../../selection/pick-path.js';
+import type { PickStep } from '../../selection/pick-path.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Breadcrumb } from '../breadcrumb.js';
 
 type Level = 'root' | 'folder' | 'subfolder' | 'file' | 'section' | 'line';
-const Levels: readonly Level[] = ['root', 'folder', 'subfolder', 'file', 'section', 'line'];
 const Steps: readonly PickStep<Level>[] = [
   { level: 'root', id: 'root', label: 'Workspace' },
   { level: 'folder', id: 'source', label: 'source' },
@@ -29,8 +28,8 @@ const Steps: readonly PickStep<Level>[] = [
 
 /** The bench of the stories (and their test): a width, the breadcrumb, a log. */
 export function CrumbBench(props: { width: number }) {
-  const path = new PickPath<Level>({ levels: Levels });
-  path.pick(Steps);
+  // the step the pick is at: the app's
+  const at = new State(Steps.length - 1);
   const width = new State(props.width);
   const log = new State('');
   const manager = new CommandManager<object>({
@@ -43,9 +42,9 @@ export function CrumbBench(props: { width: number }) {
       title: 'Widen the pick',
       category: 'Pick',
       shortcut: { key: 'ArrowUp', alt: true },
-      when: () => (path.canWiden() ? true : 'At the root'),
+      when: () => (at.value > 0 ? true : 'At the root'),
       run: () => {
-        path.widen();
+        at.set(at.value - 1);
         return {};
       },
     },
@@ -54,14 +53,14 @@ export function CrumbBench(props: { width: number }) {
       title: 'Narrow the pick',
       category: 'Pick',
       shortcut: { key: 'ArrowDown', alt: true },
-      when: () => (path.canNarrow() ? true : 'At the deepest step'),
+      when: () => (at.value < Steps.length - 1 ? true : 'At the deepest step'),
       run: () => {
-        path.narrow();
+        at.set(at.value + 1);
         return {};
       },
     },
   ]);
-  const steps = derive(path.value, (v) => v.steps.slice(0, v.at + 1));
+  const steps = derive(at, (i) => Steps.slice(0, i + 1));
   return (
     <div
       tabIndex={0}
@@ -83,7 +82,7 @@ export function CrumbBench(props: { width: number }) {
         <Breadcrumb
           steps={steps}
           go={(s) => {
-            path.pick(path.value.value.steps, { at: path.value.value.steps.indexOf(s as PickStep<Level>) });
+            at.set(Steps.indexOf(s as PickStep<Level>));
             log.set(`Go: ${s.label}`);
           }}
         />

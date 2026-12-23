@@ -23,6 +23,11 @@
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
     },
+    "./frames": {
+      "molstar-src": "./src/frames.ts",
+      "types": "./lib/frames.d.ts",
+      "import": "./lib/frames.js"
+    },
     "./struct-plugin": {
       "molstar-src": "./src/struct-plugin.ts",
       "types": "./lib/struct-plugin.d.ts",
@@ -68,6 +73,7 @@
     "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
+    "react": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
@@ -78,7 +84,8 @@
     "@molstar/plugin-ui-v5": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/struct-viewer": "workspace:^",
-    "@molstar/ui": "workspace:^"
+    "@molstar/ui": "workspace:^",
+    "react": ">=16.14.0"
   },
   "homepage": "https://molstar.org",
   "bugs": {
@@ -89,6 +96,18 @@
     "tag": "dev"
   },
   "peerDependenciesMeta": {
+    "@molstar/graphics": {
+      "optional": true
+    },
+    "@molstar/engine": {
+      "optional": true
+    },
+    "@molstar/engine-headless": {
+      "optional": true
+    },
+    "@molstar/plugin-ui-v5": {
+      "optional": true
+    },
     "@molstar/struct-plugin": {
       "optional": true
     },
@@ -96,6 +115,9 @@
       "optional": true
     },
     "@molstar/ui": {
+      "optional": true
+    },
+    "react": {
       "optional": true
     }
   }

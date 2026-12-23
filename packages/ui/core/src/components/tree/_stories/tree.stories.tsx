@@ -9,10 +9,10 @@
 import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../../_stories/support.js';
-import { ListSelection } from '../../../selection/list-selection.js';
+import { ListSelection } from '../../selection/list-selection.js';
 import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';
-import { openContextMenu } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { Icon } from '../../icon/icon.js';
 import { flattenTree, keepRows } from '../../virtual-list/virtual-list.js';
 import { cascadeShown, paintToggles, Tree, type TreeDropWhere } from '../tree.js';
@@ -451,16 +451,16 @@ function MoveDemo() {
             },
           }}
           onMenu={(r, at, anchor, more) => {
-            const root = anchor.closest<HTMLElement>('msui-story-root') ?? document.body;
-            openContextMenu(root, at, [
-              { id: 'open', label: `Open ${r.item.label}`, run: () => {} },
-              ...(more?.move ? [more.move] : []),
-            ]);
+            openMenu(
+              at,
+              [{ id: 'open', label: `Open ${r.item.label}`, run: () => {} }, ...(more?.move ? [more.move] : [])],
+              { from: anchor },
+            );
           }}
           render={(r) => {
             const on = derive(shown, (s) => s.has(r.id));
             return {
-              icon: r.item.kids ? 'folder' : 'file',
+              icon: r.item.kids ? 'folder-open' : 'file',
               label: r.item.label,
               muted: derive(on, (v) => !v),
               trailing: (

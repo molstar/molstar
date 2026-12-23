@@ -7,11 +7,15 @@
 import { isState, type ReadonlyState, State, type Subscription } from '@molstar/core/reactive';
 import {
   bind,
+  type Child,
+  deepActiveElement,
   drag,
   dragEscape,
   eventTarget,
+  focusedByKeyboard,
   frames,
   InteractiveSelector,
+  isEditable,
   type MaybeReactive,
   on,
   requireScope,
@@ -36,24 +40,26 @@ export interface StagePointer extends StagePoint {
   readonly meta: boolean;
 }
 
-/** A position the pointer passed through, and when (its event's `timeStamp`: ms on `performance.now()`'s clock). */
+/** A position the pointer passed through, when, and how hard. */
 export interface StageSample extends StagePoint {
+  /** Its event's `timeStamp`: ms on `performance.now()`'s clock. */
   readonly time: number;
+  /** 0 to 1, as the pointer event's: a pen's own (some fingers' too), 0.5 from what measures none (a mouse). */
+  readonly pressure: number;
 }
 
 /**
- * A move as a claim is told it (stage §3.4, A move's samples): where the pointer is and when, and every position it
- * passed through since the last move told, oldest first, the last this move's own point: the browser's coalesced ones
- * (a frame's moves are one event), and with the first move those inside the click's slop. A position the one before
- * was is no sample again (a release where the last move was has none), nor is a modifier's repeat (it did not move).
+ * A move as a claim is told it (stage §3.4, A move's samples): where the pointer is, when and how hard, and every
+ * position it passed through since the last move told, oldest first, the last this move's own point: the browser's coalesced ones
+ * (a frame's moves are one event), and with the first move those inside the click's slop. The one before again (its
+ * place and its pressure: a release where the last move was) is no sample, nor is a modifier's repeat (it did not move).
  */
-export interface StageMove extends StagePointer {
-  readonly time: number;
+export interface StageMove extends StagePointer, StageSample {
   readonly samples: readonly StageSample[];
 }
 
-/** A press on the canvas, as a tool is offered it. */
-export interface StagePress<Hit = unknown> extends StagePointer {
+/** A press on the canvas, as a tool is offered it: a stroke's first sample too. */
+export interface StagePress<Hit = unknown> extends StagePointer, StageSample {
   /** The button, as a pointer event's (0 the main one). */
   readonly button: number;
   /** `mouse`, `pen` or `touch`. */
@@ -93,6 +99,11 @@ export interface StagePressTool<Hit = unknown> {
   down?(press: StagePress<Hit>, mode: string | undefined): StageClaim | undefined;
   /** The pointer over the canvas outside a drag, once a frame; none as it leaves, or as a drag begins. */
   hover?(at: StagePointer | undefined): void;
+  /**
+   * What it draws over the canvas while it is on (a lasso, an outline): SVG content in the stage's points, in the
+   * canvas's ink, under all chrome. It takes no pointer. Made as the tool comes on, disposed as it goes.
+   */
+  draw?(): Child;
 }
 
 export interface StageToolsOptions<Hit> {
@@ -112,6 +123,8 @@ export interface StageTools {
   readonly passing: ReadonlyState<boolean>;
   /** Cancels the claim, if a tool has one. */
   cancel(): void;
+  /** @internal The tool on: the stage draws what it draws. */
+  readonly tool: ReadonlyState<{ draw?(): Child } | undefined>;
   /** @internal The stage's: listens on its canvas's box, in the current scope. */
   attach(box: HTMLElement, stage: HTMLElement): void;
 }
@@ -119,6 +132,8 @@ export interface StageTools {
 /** How far a press moves before it is a drag, not a click (CSS pixels): a mouse or a pen, and a finger. */
 const ClickSlopPx = 4;
 const TouchSlopPx = 10;
+/** Layers whose rows a Space presses, however they were opened. */
+const OwnSpace = '[role="menu"], [role="listbox"], [role="dialog"], dialog';
 const ModifierKeys = new Set(['Shift', 'Control', 'Alt', 'Meta']);
 
 interface Claimed {
@@ -128,9 +143,9 @@ interface Claimed {
   readonly from: StagePointer;
   last: StagePointer;
   moved: boolean;
-  /** The samples not told yet (the slop's, until the first move), and the position of the last one. */
+  /** The samples not told yet (the slop's, until the first move), and the last one. */
   pending: StageSample[];
-  tail: StagePoint;
+  tail: StageSample;
 }
 
 const sameKeys = (a: StagePointer, b: StagePointer) =>
@@ -148,6 +163,7 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
   return {
     claimed,
     passing,
+    tool: options.tool,
     cancel: () => cancel(),
     attach(box, stage) {
       const scope = requireScope('stageTools');
@@ -164,17 +180,22 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
         ...keysOf(e),
       });
       /** The event's coalesced positions (none: the event itself), in the stage's terms. */
-      const samplesOf = (e: PointerEvent, r: DOMRect): StageSample[] => {
+      const samplesOf = (e: PointerEvent, r: DOMRect, pressure?: number): StageSample[] => {
         const coalesced = e.getCoalescedEvents?.();
-        const list: readonly { clientX: number; clientY: number; timeStamp: number }[] = coalesced?.length
-          ? coalesced
-          : [e];
-        return list.map((p) => ({ x: p.clientX - r.left, y: p.clientY - r.top, time: p.timeStamp }));
+        const list: readonly PointerEvent[] = coalesced?.length ? coalesced : [e];
+        return list.map((p) => ({
+          x: p.clientX - r.left,
+          y: p.clientY - r.top,
+          time: p.timeStamp,
+          pressure: pressure ?? p.pressure,
+        }));
       };
       /** A pointer event's move: its point, its time, its samples. */
       const moveOf = (c: Claimed, e: PointerEvent) => {
         const r = stage.getBoundingClientRect();
-        moveTo(c, pointerAt(e, r), e.timeStamp, samplesOf(e, r));
+        // a release presses no more (0): its sample is as hard as the one before, or a stroke would end in a point
+        const pressure = e.type === 'pointerup' ? c.tail.pressure : undefined;
+        moveTo(c, pointerAt(e, r), e.timeStamp, samplesOf(e, r, pressure));
       };
 
       // --- Space: the canvas has the press (a tap is the keymap's, at its release)
@@ -201,13 +222,32 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
         },
         { capture: true },
       );
-      /** From the canvas itself, or from nothing that takes keys while the pointer is over it. */
+      /**
+       * From the canvas itself, or while the pointer is over it from what takes no Space: nothing, or a control a press
+       * left the focus on (the button that armed the tool). Never from a field, a menu, or what the keyboard focused.
+       */
       const holds = (target: EventTarget) => {
         const el = target instanceof Element ? target : undefined;
         const taking = el?.closest(InteractiveSelector);
         if (taking === box || taking?.contains(box)) return over || taking === box;
-        return !taking && (over || (!!el && box.contains(el)));
+        if (!taking) return over || (!!el && box.contains(el));
+        return over && !isEditable(el!) && !taking.closest(OwnSpace) && taking !== keyed;
       };
+      /** The control the keyboard focused, told as it is: the Space itself makes its focus ring show (`:focus-visible`). */
+      let keyed: Element | undefined;
+      const focused = (el: Element | null | undefined) => {
+        keyed = focusedByKeyboard(el) ? (el!.closest(InteractiveSelector) ?? undefined) : undefined;
+      };
+      focused(deepActiveElement(doc));
+      on<FocusEvent>(win, 'focusin', (e) => focused(eventTarget(e) as Element), { capture: true });
+      on<PointerEvent>(
+        win,
+        'pointerdown',
+        (e) => {
+          if (keyed?.contains(eventTarget(e) as Node)) keyed = undefined;
+        },
+        { capture: true, passive: true },
+      );
       on<KeyboardEvent>(
         win,
         'keyup',
@@ -216,12 +256,16 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
           if (e.key !== ' ' || !space) return;
           const { target, used } = space;
           space = undefined;
+          // (a button in Firefox is pressed at the key's release, whatever its press was told)
+          e.preventDefault();
           passing.set(false);
           if (used) return;
           // a tap: its press told now, to whoever has the key
           replaying = true;
           try {
-            const at = target instanceof Node && !target.isConnected ? box : target;
+            const control = target instanceof Element && target.closest(InteractiveSelector);
+            const at =
+              (target instanceof Node && !target.isConnected) || (control && !control.contains(box)) ? box : target;
             const init = { key: ' ', code: 'Space', bubbles: true, cancelable: true, composed: true };
             at.dispatchEvent(new KeyboardEvent('keydown', init));
           } finally {
@@ -246,14 +290,14 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
       // A move's samples (stage §3.4): kept until a move is told, so the slop's come with the first.
       const moveTo = (c: Claimed, at: StagePointer, time: number, samples: readonly StageSample[]) => {
         for (const p of samples) {
-          if (p.x === c.tail.x && p.y === c.tail.y) continue;
+          if (p.x === c.tail.x && p.y === c.tail.y && p.pressure === c.tail.pressure) continue;
           c.pending.push(p);
           c.tail = p;
         }
         c.last = at;
         if (!c.moved && Math.hypot(at.x - c.from.x, at.y - c.from.y) <= slopOf(c)) return;
         c.moved = true;
-        const move: StageMove = { ...at, time, samples: c.pending };
+        const move: StageMove = { ...at, time, pressure: c.tail.pressure, samples: c.pending };
         c.pending = [];
         c.claim.move?.(move);
       };
@@ -294,6 +338,8 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
             let hit: { readonly of: Hit | undefined | Promise<Hit | undefined> } | undefined;
             const press: StagePress<Hit> = {
               ...from,
+              time: e.timeStamp,
+              pressure: e.pressure,
               button: e.button,
               pointerType: e.pointerType,
               signal: abort.signal,
@@ -315,7 +361,7 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
               last: from,
               moved: false,
               pending: [],
-              tail: from,
+              tail: { x: from.x, y: from.y, time: e.timeStamp, pressure: e.pressure },
             };
             escape.hold(() => gesture.cancel());
             claimed.set(true);
@@ -389,6 +435,8 @@ export function stageTools<Hit = unknown>(options: StageToolsOptions<Hit>): Stag
       bind(tool, (t) => {
         cursorOf?.unsubscribe();
         cursorOf = undefined;
+        // a finger's or a pen's drag is the tool's, never the page's pan (read at its start, so set before it)
+        box.style.touchAction = t?.down ? 'none' : '';
         const c = t?.cursor;
         if (isState(c)) cursorOf = (c as ReadonlyState<string | undefined>).subscribe((v) => cursor.set(v));
         else cursor.set(c as string | undefined);

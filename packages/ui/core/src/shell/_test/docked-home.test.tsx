@@ -13,7 +13,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
 import { findView, homeOf } from '../layout.js';
-import { placementItem } from '../placement-items.js';
 import { type Mounted, microtasks, mountShell, probeView } from './fixture.js';
 
 let mounted: Mounted | undefined;
@@ -160,12 +159,12 @@ describe('a docked home (`placements.home`)', () => {
     expect(m.shell.placements.inHomeGroup('files')).toBe(true);
   });
 
-  it('the toolbar item’s press takes it out and back', () => {
+  it('a press takes it out (`pressTarget`), and `off` back', () => {
     const m = mount(true);
-    const item = placementItem(m.shell, 'files');
-    item.run!(undefined as never);
+    expect(m.shell.placements.pressTarget('files')).toMatchObject({ placement: 'beside' });
+    m.shell.place('files', 'beside', undefined, { by: 'person' });
     expect(m.shell.placements.placementOf('files')).toBe('beside');
-    item.run!(undefined as never);
+    m.shell.place('files', 'off', undefined, { by: 'person' });
     expect(groupOf(m, 'files')!.views).toEqual(['files', 'outline', 'notes']);
     expect(groupOf(m, 'files')!.active).toBe('files');
   });

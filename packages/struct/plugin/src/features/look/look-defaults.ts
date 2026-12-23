@@ -13,6 +13,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
 import { StructureComponentManager } from '@molstar/engine/state/manager/structure/component';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { CheckpointLevel } from '../../commands/checkpoint.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -129,9 +130,11 @@ export function lookCommands(engine: PluginContext, initial: Options): StructCom
     title: 'Set the look',
     category: 'Look',
     effect: 'commit',
+    // a slider's drag with a `gesture` is one step
+    coalesce: 'look.set',
     params: () => ({ values: PD.Value<Partial<LookValues>>({}), reset: optional(PD.Value<readonly LookKey[]>([])) }),
     async run(args) {
-      const problem = checkArgs(LookParams, args.values ?? {});
+      const problem = checkArgs(paramFields(LookParams), args.values ?? {});
       if (problem) {
         throw codedError('struct.look.bad-value', problem.message, undefined, undefined, {
           field: `values.${problem.field}`,

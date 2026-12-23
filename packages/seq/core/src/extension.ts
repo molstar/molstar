@@ -76,7 +76,8 @@ export {
   type ThemeContext,
   TranslateWarp,
 } from '@molstar/seq-core/render';
-export type { Legend, SchemeEntry, SchemeSubject } from '@molstar/seq-core/theme';
+export { formatValue, type Legend, type SchemeEntry, type SchemeSubject } from '@molstar/seq-core/theme';
+export { jsonText } from '@molstar/seq-core/theme/ids';
 export type { NavigatorWindow } from '@molstar/seq-core/render/navigator';
 export {
   type BlockPlace,

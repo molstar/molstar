@@ -8,21 +8,7 @@
 
 import { defineStyles } from '../registry.js';
 
-defineStyles('styles/reset.css', `@property --msui-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@supports (animation-timeline: scroll()) {
-  @keyframes msui-fade-overflow {
-    from, to {
-      --msui-fade: 20px;
-    }
-  }
-}
-
-@property --msui-fade-top {
+defineStyles('styles/reset.css', `@property --msui-fade-top {
   syntax: "<length>";
   inherits: false;
   initial-value: 0;
@@ -144,6 +130,11 @@ defineStyles('styles/reset.css', `@property --msui-fade {
 
   :where(.msui-root) :where(button:disabled) {
     cursor: default;
+  }
+
+  :where(.msui-root) :where(kbd), :where(.msui-root) :where([data-key-hint]):before {
+    direction: ltr;
+    unicode-bidi: isolate;
   }
 
   :where(.msui-root) :where(svg) {

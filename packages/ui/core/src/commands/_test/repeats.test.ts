@@ -9,6 +9,7 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition, CommandOutcome } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // A held key's repeats run a command that `repeats`, one run at a time (commands §6.1).
 
@@ -19,6 +20,7 @@ const held = { ...press, repeat: true };
 function setup(more: Partial<CommandDefinition<object>>) {
   const context = new State<object>({});
   const m = new CommandManager<object>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: { get: () => undefined },
   });

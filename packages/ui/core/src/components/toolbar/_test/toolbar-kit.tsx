@@ -12,9 +12,10 @@
 import { setImmediate } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { DomProbe, flush, render, type ViewScope } from '../../../dom/index.js';
-import { stubPointerCapture } from '../../../testing/gestures.js';
+import { hover, stubPointerCapture } from '../../../testing/gestures.js';
 import { showPopovers } from '../../../testing/popovers.js';
-import { Toolbar, type ToolbarGroup, type ToolbarMenuRow, type ToolbarProps } from '../toolbar.js';
+import type { MenuItem } from '../../context-menu/context-menu.js';
+import { Toolbar, type ToolbarGroup, type ToolbarProps } from '../toolbar.js';
 
 /** The toolbars a test mounted and did not dispose: the fixture disposes them after the test (their timers and listeners). */
 const mounted = new Set<() => void>();
@@ -59,14 +60,13 @@ export function mount(props: ToolbarProps, parent?: ViewScope) {
     })!;
   const menu = () => container.querySelector<HTMLElement>('[role="menu"]');
   const menus = () => [...container.querySelectorAll<HTMLElement>('[role="menu"]')];
-  const rows = (m: Element | null = menu()) => [...(m?.children ?? [])].filter((r) => r.hasAttribute('data-menu-row'));
+  const rows = (m: Element | null = menu()) => [...(m?.querySelectorAll('[data-menu-row]') ?? [])];
   return { container, dispose, buttons, button, menu, menus, rows };
 }
 
 export const key = (el: Element, k: string) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-export const over = (el: Element, from: Element | null = null) =>
-  el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse', relatedTarget: from }));
+export const over = (el: Element, from: Element | null = null) => hover(el, { relatedTarget: from });
 export const out = (el: Element, to: Element | null = null) =>
   el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: to }));
 /** The microtasks: a floating menu shows, then the focus goes into it. */
@@ -75,7 +75,7 @@ export const settle = async () => {
   flush();
 };
 
-export const levels: ToolbarMenuRow[] = [
+export const levels: MenuItem[] = [
   { id: 'point', label: 'Point', icon: 'circle', group: 'level', choice: true },
   { id: 'group', label: 'Group', icon: 'hexagon', group: 'level', choice: true },
 ];
@@ -86,16 +86,16 @@ export function groups(over: Partial<Record<string, unknown>> = {}): ToolbarGrou
       id: 'view',
       label: 'View',
       items: [
-        { id: 'rotate', icon: 'rotate-3d', title: 'Rotate', run: vi.fn(), ...(over.rotate as object) },
-        { id: 'select', icon: 'mouse-pointer-2', title: 'Select', menu: levels, ...(over.select as object) },
+        { id: 'rotate', icon: 'rotate-3d', label: 'Rotate', run: vi.fn(), ...(over.rotate as object) },
+        { id: 'select', icon: 'mouse-pointer-2', label: 'Select', menu: levels, ...(over.select as object) },
       ],
     },
     {
       id: 'camera',
       label: 'Camera',
       items: [
-        { id: 'focus', icon: 'focus', title: 'Focus', run: vi.fn() },
-        { id: 'expand', icon: 'maximize-2', title: 'Expand', run: vi.fn(), ...(over.expand as object) },
+        { id: 'focus', icon: 'focus', label: 'Focus', run: vi.fn() },
+        { id: 'expand', icon: 'maximize-2', label: 'Expand', run: vi.fn(), ...(over.expand as object) },
       ],
     },
   ];

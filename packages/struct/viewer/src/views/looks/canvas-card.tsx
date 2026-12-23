@@ -13,16 +13,11 @@
 import { derive, type FedState, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
-import {
-  FormGroup,
-  formSearch,
-  ParamsForm,
-  type ParamsSearch,
-  shownRows,
-} from '@molstar/ui/components/params/params-form';
-import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { formSearch, ParamsForm, type ParamsSearch, shownRows } from '@molstar/ui/forms/params/params-form';
+import { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewHeading } from '@molstar/ui/shell/view-frame';
+import { ViewHeading } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '../../spec.js';
 import type { CanvasCardForm, CanvasCardModel, CanvasCardSection } from './canvas-card-model.js';
 import { EffectOrderList, effectOrderParts } from './effect-order-view.js';

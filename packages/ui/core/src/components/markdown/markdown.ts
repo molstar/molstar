@@ -7,10 +7,11 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { decodeHtmlEntities } from '@molstar/core/util/html-entities';
 import { bind, getScope, onCleanup } from '../../dom/index.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/markdown.module.css.js';
 
 /**
- * What a host's link does, per event (markdown §3): a click (Enter, a tap), and the pointer or the focus entering and
+ * What a host's link does, per event (markdown §2): a click (Enter, a tap), and the pointer or the focus entering and
  * leaving it (a highlight).
  */
 export type MarkdownLinkEvent = 'click' | 'enter' | 'leave';
@@ -22,7 +23,7 @@ export type MarkdownLinkEvent = 'click' | 'enter' | 'leave';
 export type MarkdownLinkHandler = ((event: MarkdownLinkEvent) => void) & { readonly hoverOnly?: boolean };
 
 /**
- * A link that runs nothing here, drawn muted with its reason in its tooltip (markdown §3): `inert` (it names nothing
+ * A link that runs nothing here, drawn muted with its reason in its tooltip (markdown §2): `inert` (it names nothing
  * in this document: a step that is not there) or `blocked` (refused: not safe for a link, unknown).
  */
 export interface MarkdownLinkState {
@@ -68,7 +69,7 @@ export interface MarkdownProps {
   remoteImages?: boolean;
   /**
    * An image's height at most (px; none: the text's width only): a taller one is shown that high at its aspect, a
-   * click (or Enter) shows it whole and again bounded (markdown §4).
+   * click (or Enter) shows it whole and again bounded (markdown §3).
    */
   maxImageHeight?: number;
 }
@@ -118,7 +119,7 @@ export function Markdown(props: MarkdownProps): HTMLElement {
       const code: string[] = [];
       for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
       const pre = document.createElement('pre');
-      pre.appendChild(element('code', code.join('\n')));
+      pre.appendChild(across(element('code', code.join('\n')), classes.code));
       root.appendChild(pre);
     } else if (isTableStart(lines, i)) {
       list = paragraph = undefined;
@@ -153,6 +154,19 @@ export function Markdown(props: MarkdownProps): HTMLElement {
     }
   }
   return root;
+}
+
+/**
+ * What is wider than the text (code, a table) scrolls across by itself (`ScrollArea`): its bar under it in a gutter of
+ * its own, the wheel the page's. With no view around (a one-off render) nothing would end it: as it is.
+ */
+function across(el: HTMLElement, contentClass?: string): HTMLElement {
+  if (getScope())
+    return ScrollArea({ axis: 'x', chain: true, gutter: true, contentClass, children: el }) as HTMLElement;
+  const box = document.createElement('div');
+  if (contentClass) box.className = contentClass;
+  box.appendChild(el);
+  return box;
 }
 
 interface InlineContext {
@@ -214,7 +228,7 @@ function table(root: HTMLElement, lines: readonly string[], start: number, ctx: 
   // A wide table scrolls by itself, not the description.
   const wrap = document.createElement('div');
   wrap.className = classes.table;
-  wrap.appendChild(el);
+  wrap.appendChild(across(el));
   root.appendChild(wrap);
   return i;
 }
@@ -285,7 +299,7 @@ function link(href: string, text: string, ctx: InlineContext, button = false): H
 }
 
 /**
- * A host's link: a click (Enter on a link is one), the pointer's enter and leave, the focus's too (markdown §3); on
+ * A host's link: a click (Enter on a link is one), the pointer's enter and leave, the focus's too (markdown §2); on
  * touch a tap is the click only, and a link that only highlights shows its enter until the next press elsewhere.
  */
 function hostLink(a: HTMLAnchorElement, own: MarkdownLinkHandler) {
@@ -331,7 +345,7 @@ function hostLink(a: HTMLAnchorElement, own: MarkdownLinkHandler) {
   });
   a.addEventListener('focus', enter);
   a.addEventListener('blur', leave);
-  // A link removed under the pointer (the next snapshot's description) gets no pointerleave: its highlight would stay.
+  // A link removed under the pointer (the next page's text) gets no pointerleave: its highlight would stay.
   if (getScope()) onCleanup(leave);
 }
 

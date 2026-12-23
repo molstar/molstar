@@ -64,16 +64,8 @@
 /* An info line takes the room between set defaults and the actions; after the reset, at the text column. */
 .info {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
   color: var(--msui-text-subtle);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 .reset + .info {
@@ -122,7 +114,7 @@
 }
 
 .secondary {
-  /* Gives way before the apply action does: a long label ends in an ellipsis, never past the inset. */
+  /* Gives way before the apply action does: a long label is cut (styles §10), never past the inset. */
   flex: 0 1 auto;
   min-width: 0;
   padding-inline: var(--msui-control-inset);
@@ -142,12 +134,6 @@
       text-underline-offset: 3px;
     }
   }
-}
-
-.secondaryLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Without an info line the lesser action starts the group at the end. */

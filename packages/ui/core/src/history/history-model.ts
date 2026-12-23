@@ -35,7 +35,8 @@ export interface HistoryOrigin {
 export interface HistoryPort<C> {
   /** Synchronous and cheap; measured against the budget (history §3). */
   checkpoint(): C;
-  restore(checkpoint: C): Promise<void>;
+  /** `label`: the step undone or redone by it; none when it takes back a run or a group that failed. */
+  restore(checkpoint: C, label?: string): Promise<void>;
   /** The checkpoint's size in bytes; absent: not measured. */
   size?(checkpoint: C): number;
 }
@@ -772,7 +773,7 @@ export class HistoryModel<C = unknown> {
       if (stop) return stop;
       const target = this.#entries[last];
       const epoch = this.#epoch;
-      await this.#restore({ value: target.checkpoint, epoch });
+      await this.#restore({ value: target.checkpoint, epoch }, target.step.label);
       // Cleared or changed while it restored: the lists are no longer the ones it undid.
       if (epoch !== this.#epoch) return { ok: true, step: target.step };
       const undone = this.#entries.slice(0, last + 1);
@@ -872,7 +873,7 @@ export class HistoryModel<C = unknown> {
     // (history §3); none when they are off or Redo keeps none.
     const after = this.#limits.maxRedo > 0 ? this.#take(false).value : undefined;
     const epoch = this.#epoch;
-    await this.#restore({ value: top.checkpoint, epoch });
+    await this.#restore({ value: top.checkpoint, epoch }, top.step.label);
     if (epoch !== this.#epoch) return { ok: true, step: top.step };
     this.#entries = this.#entries.slice(1);
     batch(() => {
@@ -888,7 +889,7 @@ export class HistoryModel<C = unknown> {
     const next = this.#redo[0];
     if (!next) return this.#refuse('nothing-to-redo');
     const epoch = this.#epoch;
-    await this.#restore({ value: next.after, epoch });
+    await this.#restore({ value: next.after, epoch }, next.entry.step.label);
     if (epoch !== this.#epoch) return { ok: true, step: next.entry.step };
     batch(() => {
       this.#setEntries([next.entry, ...this.#entries]);
@@ -1107,11 +1108,11 @@ export class HistoryModel<C = unknown> {
   }
 
   /** Restores a checkpoint, unless a clear or an invalidate came after it (it would undo that change too, §1). */
-  async #restore(checkpoint: Checkpoint<C>): Promise<boolean> {
+  async #restore(checkpoint: Checkpoint<C>, label?: string): Promise<boolean> {
     if (checkpoint.value === undefined || checkpoint.epoch !== this.#epoch) return false;
     this.#restoring.set(true);
     try {
-      await this.#port.restore(checkpoint.value);
+      await this.#port.restore(checkpoint.value, label);
       return true;
     } finally {
       this.#restoring.set(false);

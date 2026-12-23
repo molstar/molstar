@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { Refusal } from './move-rules.js';
 import type { Home, Side } from './layout-types.js';
 
 /**
@@ -81,8 +82,8 @@ export interface ShellLabels {
   /** ⋯'s close row (docking L2: hidden in place), and a hidden view's row back (shell §3.2, Put back). */
   readonly removeFromLayout: string;
   readonly putBack: (title: string) => string;
-  /** What the polite status says when the person hides a view: its way back. */
-  readonly hiddenMessage: (title: string) => string;
+  /** What the polite status says when the person hides a view: its way back, the Put back button when no frame shows (`alone`). */
+  readonly hiddenMessage: (title: string, alone: boolean) => string;
   /** The row (and the control, where no frame shows) that lists every hidden view's Put back (shell §3.1). */
   readonly putBackMenu: string;
   readonly hideRail: string;
@@ -120,13 +121,6 @@ export interface ShellLabels {
   readonly resizeBand: (title: string) => string;
   readonly placeViewTitle: string;
   readonly placedMessage: (title: string, where: string) => string;
-  /** A view's toolbar item's menu button (`placementItem`): "Place Chart". */
-  readonly placeView: (title: string) => string;
-  /** Linked panes (`PaneLinks`, shell §2.1): the pane menu's Link › and its rows, Unlink, the mark's name. */
-  readonly linkMenu: string;
-  readonly linkWith: (title: string) => string;
-  readonly unlink: string;
-  readonly linkedWith: (titles: string) => string;
   /** `view.move`: its title, its param's label, why it cannot run or did not. */
   readonly moveViewTitle: string;
   readonly noSuchPlace: string;
@@ -138,6 +132,8 @@ export interface ShellLabels {
   readonly cannotMove: (title: string) => string;
   readonly standsAlone: (title: string) => string;
   readonly layoutLocked: string;
+  /** What an app is without (shell §2.2), said to who asked for it: a part's id. */
+  readonly noPart: (part: string) => string;
   /** Why the person's close is refused (`ShellViewDef.removable: false`). */
   readonly cannotRemove: (title: string) => string;
   // The commands (`shellCommands`): titles, then what they say back
@@ -212,9 +208,6 @@ export interface ShellLabels {
   /** Why a place is refused with no rule behind it: the view is there already; a split that would leave the edge. */
   readonly dockUnchanged: (title: string) => string;
   readonly dockNoSplit: string;
-  // The over view's line item (shell §2.1, An over view as a card)
-  /** Its trailing ✕: "Close <title>" (`overItem`). */
-  readonly closeOver: (title: string) => string;
   /** A grid given views its shape does not take (`ShellModel.grid`): how many it takes. */
   readonly gridViews: (shape: string, views: number) => string;
   // a band's header (shell §2.1, A band's header)
@@ -223,6 +216,13 @@ export interface ShellLabels {
 }
 
 /** The shell's words in English (shell §6). */
+/** A part in words (shell §2.2), where its id is not one. */
+const PartWords: Readonly<Record<string, string>> = {
+  layers: 'cards',
+  placements: 'places for a view over its main area',
+  compact: 'compact mode',
+};
+
 export const DefaultShellLabels: ShellLabels = {
   workspace: 'Workspace',
   workspaceRole: 'workspace',
@@ -270,7 +270,7 @@ export const DefaultShellLabels: ShellLabels = {
   hide: 'Hide',
   removeFromLayout: 'Remove from layout',
   putBack: (title) => `Put back ${title}`,
-  hiddenMessage: (title) => `${title} hidden. Put back from ⋯`,
+  hiddenMessage: (title, alone) => `${title} hidden. Put back from ${alone ? 'the eye button' : '⋯'}`,
   putBackMenu: 'Put back',
   hideRail: 'Hide the rail',
   resetLayout: 'Reset layout',
@@ -296,11 +296,6 @@ export const DefaultShellLabels: ShellLabels = {
   resizeBand: (title) => `Resize ${title}`,
   placeViewTitle: 'Place a view on the stage',
   placedMessage: (title, where) => `${title}: ${where}`,
-  placeView: (title) => `Place ${title}`,
-  linkMenu: 'Link',
-  linkWith: (title) => `Link with ${title}`,
-  unlink: 'Unlink',
-  linkedWith: (titles) => `Linked with ${titles}`,
   moveViewTitle: 'Move a view to a place',
   noSuchPlace: 'No such place',
   maximize: 'Maximize',
@@ -310,6 +305,7 @@ export const DefaultShellLabels: ShellLabels = {
   cannotMove: (title) => `${title} cannot go there`,
   standsAlone: (title) => `${title} keeps a group of its own`,
   layoutLocked: 'The layout is locked',
+  noPart: (part) => `This app has no ${PartWords[part] ?? part}`,
   cannotRemove: (title) => `${title} cannot be removed`,
   commandCategory: 'View',
   expandTitle: 'Expand the main area',
@@ -370,9 +366,26 @@ export const DefaultShellLabels: ShellLabels = {
   dockNowhere: 'Not moved: that place is gone',
   dockUnchanged: (title) => `${title} is already there`,
   dockNoSplit: 'A split on that side would take the edge’s place',
-  closeOver: (title) => `Close ${title}`,
   gridViews: (shape, views) =>
     `A ${shape.replace('x', ' × ')} grid takes ${views === 1 ? 'one view' : `${views} views`} beside the content`,
   // a band's header (shell §2.1, A band's header)
   bandsAt: (edge) => `Bands at the ${edge}`,
 };
+
+/** A refusal's reason in the shell's words, `title` the view it is about; none for one that has none (`Refusal`). */
+export function refusalWords(t: ShellLabels, r: Refusal, title: string): string | undefined {
+  switch (r.refused) {
+    case 'layoutLocked':
+      return t.layoutLocked;
+    case 'cannotMove':
+      return t.cannotMove(title);
+    case 'standsAlone':
+      return t.standsAlone(title);
+    case 'cannotRemove':
+      return t.cannotRemove(title);
+    case 'noPart':
+      return t.noPart(r.part ?? '');
+    default:
+      return undefined;
+  }
+}

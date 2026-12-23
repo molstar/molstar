@@ -11,7 +11,7 @@
 
 import { PaeGlyph } from '@molstar/model-archive-extension/struct-viewer';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { pattern } from '../patterns/support.js';
 

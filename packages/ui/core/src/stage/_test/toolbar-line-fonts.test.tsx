@@ -16,7 +16,7 @@ import { flush, render, Show } from '../../dom/index.js';
 import { useMeasureContext } from '../../styles/measure.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { ToolbarLine } from '../toolbar-line.js';
+import { DrawingLine } from '../_stories/drawing-line.js';
 import { stubResizeObserver } from '../../shell/_test/fixture.js';
 
 /** Every measure, its font and text; a width of half the font's size a character. */
@@ -62,17 +62,17 @@ function themedLine(detached = false) {
   const on = new State(true);
   const label = new State('Selected residues of chain A');
   const line = () => (
-    <ToolbarLine
+    <DrawingLine
       stage={model}
       width={new State(600)}
       viewMenuBelow={0}
       tools={[
-        { id: 'a', icon: 'eye', title: 'A' },
-        { id: 'b', icon: 'eye', title: 'B' },
+        { id: 'a', icon: 'eye', label: 'A' },
+        { id: 'b', icon: 'eye', label: 'B' },
       ]}
       view={[
-        { id: 'v1', icon: 'eye', title: 'Look', caption: 'Look' },
-        { id: 'v2', icon: 'eye', title: 'Sky', caption: 'Sky' },
+        { id: 'v1', icon: 'eye', label: 'Look', caption: 'Look' },
+        { id: 'v2', icon: 'eye', label: 'Sky', caption: 'Sky' },
       ]}
       subject={{ count: new State(3), label, clear: () => {} }}
     />
@@ -80,7 +80,7 @@ function themedLine(detached = false) {
   disposers.push(render(() => <Stage model={model} canvas={<div />} toolbar={<Show when={on}>{line}</Show>} />, theme));
   disposers.push(() => model.dispose());
   flush();
-  const fit = () => theme.querySelector('[data-msui-toolbar-line]')?.getAttribute('data-fit');
+  const fit = () => theme.querySelector('[data-msui-item-line]')?.getAttribute('data-fit');
   return { on, label, fit, theme };
 }
 
@@ -94,8 +94,8 @@ describe('the toolbar line’s widths in its theme', () => {
     await new Promise((r) => setTimeout(r, 0));
     document.body.append(theme);
     // the line gets a box: its resize
-    sizes.resize(theme.querySelector('[data-msui-toolbar-line]')!, { width: 600 });
-    expect(fit()).toBe('view-menu');
+    sizes.resize(theme.querySelector('[data-msui-item-line]')!, { width: 600 });
+    expect(fit()).toBe('menus');
     expect(measured.filter((m) => m.endsWith('| Selected residues of chain A'))).toEqual([
       '40px sans-serif | Selected residues of chain A',
     ]);
@@ -105,7 +105,7 @@ describe('the toolbar line’s widths in its theme', () => {
     const { fit } = themedLine();
     await microtasks();
     expect(measured).toContain('40px sans-serif | Selected residues of chain A');
-    expect(fit()).toBe('view-menu');
+    expect(fit()).toBe('menus');
   });
 
   it('a remount’s first fit: its words measured at the theme’s tokens before any fit, never at the page’s', async () => {
@@ -118,17 +118,17 @@ describe('the toolbar line’s widths in its theme', () => {
     measured = [];
     on.set(true);
     flush();
-    expect(fit()).toBe('view-menu');
+    expect(fit()).toBe('menus');
     expect(measured.filter((m) => m.endsWith('| Selected atoms of chain B too'))).toEqual([
       '40px sans-serif | Selected atoms of chain B too',
     ]);
     await microtasks();
-    expect(fit()).toBe('view-menu');
+    expect(fit()).toBe('menus');
   });
 
   it('its first mount’s first fit, as a remount’s', () => {
     const { fit } = themedLine();
-    expect(fit()).toBe('view-menu');
+    expect(fit()).toBe('menus');
     expect(measured.filter((m) => m.endsWith('| Selected residues of chain A'))).toEqual([
       '40px sans-serif | Selected residues of chain A',
     ]);

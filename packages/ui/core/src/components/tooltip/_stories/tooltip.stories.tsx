@@ -9,7 +9,7 @@
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { onCleanup } from '../../../dom/index.js';
 import { story } from '../../../_stories/support.js';
-import { ViewRow } from '../../../shell/view-frame.js';
+import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
 import { SelectionBar } from '../../../status/selection-bar.js';
 import { Icon } from '../../icon/icon.js';
@@ -82,8 +82,8 @@ export const Overflow: StoryObj = {
 export const CutText: StoryObj = {
   render: () =>
     story(() => (
-      <div style={`${panel}; width: 240px`} ref={tips} data-tip-edge="">
-        <div>
+      <div style={`${panel}; width: 390px`} ref={tips} data-tip-edge="">
+        <div style="width: 216px">
           <ViewRow icon="box" label="A long name that does not fit the row" description="what it holds" />
           <ViewRow icon="box" label="Short" description="fits" />
         </div>
@@ -95,11 +95,11 @@ export const CutText: StoryObj = {
                 {
                   id: 'allow',
                   icon: 'shield',
-                  title: 'Allow these addresses, once',
+                  label: 'Allow these addresses, once',
                   caption: 'Allow once: first.example.org, second.example.org, third.example.org',
                   run() {},
                 },
-                { id: 'cancel', icon: 'x', title: 'Cancel', caption: 'Cancel', run() {} },
+                { id: 'cancel', icon: 'x', label: 'Cancel', caption: 'Cancel', run() {} },
               ],
             },
           ]}

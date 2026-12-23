@@ -12,23 +12,27 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import type { Action } from '@molstar/ui/components/action/action';
+import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { LayerList } from '../../parts/layer-row/layer-row.js';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { type Child, domView, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
-import { ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { RepresentationsWords } from './clipping-model.js';
 import { ClippingBody } from './clipping-view.js';
-import { Choice, FieldRow } from '../field-row.js';
+import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
+import { Row } from '@molstar/ui/components/field/row';
 import type { MoveBody as MoveBodyFn } from './move-view.js';
 import { MeasureBody } from './measure-view.js';
 import type { SuperposeBody as SuperposeBodyFn } from './superpose-view.js';
@@ -69,9 +73,9 @@ const ShowActionApply: Readonly<Record<'add' | 'replace' | 'component', string>>
 export const SelectionId = 'core.tab.selection';
 
 /** A menu opened under the button pressed (its items read at the press; the button its anchor: `aria-expanded`). */
-function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
-  const el = e.currentTarget as HTMLElement;
-  openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
+const openMenuAt = (e: MouseEvent, items: MenuItem[]) => openMenuBy(e.currentTarget as HTMLElement, items);
+function openMenuBy(el: HTMLElement, items: MenuItem[]) {
+  openMenu({ below: el }, items);
 }
 
 /** A button that opens a menu (`aria-haspopup`). */
@@ -89,14 +93,13 @@ function menuTrigger(button: Child): HTMLElement {
 function SummaryActions(props: { model: SelectionPanelModel }) {
   const { model } = props;
   const needs = model.needsSelection;
-  const of = (id: string) => model.actions().find((i) => i.id === id)!;
-  const press = (id: string) => (e: MouseEvent) => {
-    const now = of(id);
-    if (now.disabled) return;
-    if (now.items) openMenuAt(e, [...(typeof now.items === 'function' ? now.items() : now.items)]);
-    else now.run();
+  // the rows are made at the press: what they offer is the selection's then
+  const press = (id: string) => (at?: HTMLElement) => {
+    const now = model.actions().find((i) => i.id === id);
+    if (now?.items && at) openMenuBy(at, [...(typeof now.items === 'function' ? now.items() : now.items)]);
+    else now?.run?.(at);
   };
-  const actions: ToolbarAction[] = [
+  const actions: ActionToolbarItem[] = [
     {
       id: 'focus',
       label: 'Focus',
@@ -114,7 +117,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
       run: () => void model.clear(),
     },
     ...model.actions().map(
-      (a): ToolbarAction => ({
+      (a): ActionToolbarItem => ({
         id: a.id,
         label: a.label,
         short: a.id === 'expand' ? 'Expand' : undefined,
@@ -210,7 +213,7 @@ function Section(props: {
   label?: ReadonlyState<string> | string;
   apply?: () => Promise<StructResult | undefined | void>;
   trailing?: Child;
-  secondary?: { label: string; onClick(): void; reason?: ReadonlyState<string | undefined> };
+  secondary?: Action;
   /** A lazy body's state: its footer shows with the body, never alone while the body loads. */
   ready?: ReadonlyState<boolean>;
   children: () => Child;
@@ -231,10 +234,7 @@ function Section(props: {
             footer: () => {
               const footer = () => (
                 <ActionFooter
-                  label={props.label ?? 'Apply'}
-                  disabled={derive(reason, (r) => r !== undefined)}
-                  reason={reason}
-                  onApply={() => void props.apply?.()}
+                  action={{ label: props.label ?? 'Apply', reason, run: () => void props.apply?.() }}
                   {...(props.secondary ? { secondary: props.secondary } : {})}
                 />
               );
@@ -263,8 +263,7 @@ function Section(props: {
   return el;
 }
 
-const count = (n: ReadonlyState<readonly unknown[]>) =>
-  derive(n, (l) => (l.length ? <span class="msui-muted">{l.length}</span> : null));
+const count = (n: ReadonlyState<readonly unknown[]>) => derive(n, (l) => (l.length ? String(l.length) : ''));
 
 /** Color, transparency, glow: the kind's strip, its value, Apply; the layers applied below. */
 function ColorSection(props: { model: SelectionPanelModel }) {
@@ -279,7 +278,7 @@ function ColorSection(props: { model: SelectionPanelModel }) {
       // no Reset (it added an entry): each entry its own ✕, Clear all at the footer's start (the author, 2026-11-30)
       secondary={{
         label: 'Clear all',
-        onClick: () => void model.clearLayers(),
+        run: () => void model.clearLayers(),
         reason: derive(model.layers, (l) =>
           l.length ? undefined : 'Nothing to clear: no color, transparency or glow here',
         ),
@@ -397,7 +396,8 @@ function Sections(props: { model: SelectionPanelModel }) {
             <FormGroup>
               <Show when={derive(model.showAction, (a) => (a === 'component' ? 'none' : 'types'))}>
                 {(which) => (
-                  <Choice
+                  <ChoiceRow
+                    inset
                     label="Type"
                     options={which === 'none' ? [['none', 'None'], ...ShowTypes] : ShowTypes}
                     value={model.showType}
@@ -405,7 +405,8 @@ function Sections(props: { model: SelectionPanelModel }) {
                   />
                 )}
               </Show>
-              <Choice
+              <ChoiceRow
+                inset
                 label="Action"
                 options={ShowActions}
                 value={model.showAction}
@@ -413,14 +414,14 @@ function Sections(props: { model: SelectionPanelModel }) {
               />
               <Show when={derive(model.showAction, (a) => a === 'component' || undefined)}>
                 {() => (
-                  <FieldRow label="Name">
+                  <Row inset head="Name">
                     <TextInput
                       value={model.componentName}
                       placeholder={model.componentPlaceholder}
                       aria-label="Name"
                       onInput={(v) => model.typeName(v)}
                     />
-                  </FieldRow>
+                  </Row>
                 )}
               </Show>
             </FormGroup>

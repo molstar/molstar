@@ -14,6 +14,7 @@
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
 import type { SwatchOption } from '@molstar/ui/components/swatches/swatches';
 import type { Transaction, Transactions } from '@molstar/ui/commands/transactions';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -170,7 +171,7 @@ export class NodeInspector {
   /** What the form was made from (`formShape`): another shape read is a new form, once no edit is open. */
   readonly shape: string;
   /** The edits open on this node (`editing`). */
-  readonly #open = new Set<Transaction<unknown>>();
+  readonly #open = new Set<Transaction<any>>();
   /** Called when the last open edit ends (the model reads the node again then). */
   idle: (() => void) | undefined;
   /** What the quick section was made for: the type, and whether its params had a size factor. */
@@ -230,7 +231,10 @@ export class NodeInspector {
             })
           : [];
     this.quick = this.#quick.asReadonly;
-    this.source = first.node.kind === 'structure' && first.definition ? new StructureSource(host, first) : undefined;
+    this.source =
+      first.node.kind === 'structure' && first.definition
+        ? new StructureSource(host, first, (tx) => this.#track(tx))
+        : undefined;
     if (this.form) {
       this.#quick.set(this.#quickForm(first));
       void this.#paint();
@@ -433,8 +437,14 @@ export class NodeInspector {
     const tx = this.host.plugin.models.scene.editParam(this.node.value.id, path, update, () => ({
       run: (id: string, args: object, o: { gesture?: string }) => this.host.run(id, args, o),
     }));
-    // an edit open (a drag): the form is never made again under it; once the last one ends, `idle` (a new definition
-    // that came meanwhile is read then)
+    return this.#track(tx);
+  }
+
+  /**
+   * An edit open (a drag): the form is never made again under it; once the last one ends, `idle` (a new definition that
+   * came meanwhile is read then).
+   */
+  #track<T>(tx: Transaction<T>): Transaction<T> {
     this.#open.add(tx);
     void tx.outcome.then(() => {
       this.#open.delete(tx);
@@ -477,6 +487,13 @@ export class NodeInspector {
     this.#press = new Map();
     return gesture;
   }
+
+  /** The press as a field of no form row takes it (the swatches' picker; field §3): Escape puts what it edited back. */
+  readonly press: FieldGesture = {
+    begin: () => void this.beginGesture(),
+    commit: () => this.endGesture(),
+    cancel: () => this.endGesture(true),
+  };
 
   /**
    * The press ended: its transactions commit (one step each), or a `pointercancel` cancels them (put back). With a

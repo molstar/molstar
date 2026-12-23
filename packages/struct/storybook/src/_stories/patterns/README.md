@@ -55,8 +55,9 @@ story's iframe (`/iframe.html?id=…`), with transitions off where it says so
    kept (nothing moves when they show).
 8. **Picked and hovered**: a picked row has the selected fill (`--msui-control-active`) and nothing else: no accent
    edge, no box; a hovered item row the hover step; a row of facts neither.
-9. **Cut text**: a name cut off fades (no ellipsis); hovering it shows the side tooltip beside the panel, at the row's
-   top and height. The UI's own labels are never cut (a strip whose words do not fit wraps: `Choices`).
+9. **Cut text**: a name is cut after a whole word, then "…", what trails it first; hovering it shows the side tooltip
+   beside the panel, at the row's top and height. The UI's own labels are never cut (a strip whose words do not fit
+   wraps: `Choices`).
 10. **The lint-able subset** (styles §5, §8.5: what a view never sets itself): no raw `<input|select|textarea|button>`,
     no inline border, radius, background, shadow, outline, padding, margin, font or color on a control or row, no
     `--msui-accent`, no hex or rgb but data colors.

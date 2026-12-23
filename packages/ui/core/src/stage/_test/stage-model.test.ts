@@ -5,11 +5,8 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { colorHex, inkForColor, InkThreshold, luminance, parseColorAlpha, themeForLuminance } from '../canvas-ink.js';
+import { inkForColor, InkThreshold, luminance, themeForLuminance } from '../canvas-ink.js';
 import { StageModel, type StageTimers } from '../stage-model.js';
-
-/** A color's `0xRRGGBB`, its alpha left out. */
-const rgbOf = (text: string) => parseColorAlpha(text)?.[0];
 
 // The stage's model in plain Node (stage §1, headless): the ink, the measured inputs with their defaults, the hover
 // lines, and the empty mark's wait on fake timers.
@@ -29,35 +26,6 @@ describe('canvas ink', () => {
     // Mid grey (0x76: luminance 0.181) is light, one step darker (0x75: 0.178) dark.
     expect(inkForColor('#767676').theme).toBe('light');
     expect(inkForColor('#757575').theme).toBe('dark');
-  });
-
-  it('parses the colors an app sets', () => {
-    expect(rgbOf('#abc')).toBe(0xaabbcc);
-    expect(rgbOf('#A1B2C3')).toBe(0xa1b2c3);
-    expect(rgbOf('#a1b2c3ff')).toBe(0xa1b2c3);
-    expect(rgbOf('rgb(1, 2, 3)')).toBe(0x010203);
-    expect(rgbOf('rgba(255 0 0 / 0.5)')).toBe(0xff0000);
-    expect(rgbOf(' black ')).toBe(0);
-    expect(rgbOf('linear-gradient(red, blue)')).toBeUndefined();
-    expect(colorHex(0x0a0b0c)).toBe('#0a0b0c');
-  });
-
-  it('parses names, hsl(), percent channels, alphas and transparent', () => {
-    expect(rgbOf('navy')).toBe(0x000080);
-    expect(rgbOf('PapayaWhip')).toBe(0xffefd5);
-    expect(rgbOf('rgb(50% 0% 0%)')).toBe(0x800000);
-    expect(rgbOf('rgba(100%, 50%, 0%, 0.5)')).toBe(0xff8000);
-    expect(rgbOf('hsl(0 0% 5%)')).toBe(0x0d0d0d);
-    expect(rgbOf('hsla(120, 100%, 25%, 1)')).toBe(0x008000);
-    expect(rgbOf('hsl(0.5turn 100% 50%)')).toBe(0x00ffff);
-    expect(rgbOf('#0008')).toBe(0x000000);
-    expect(parseColorAlpha('#00000080')?.[1]).toBeCloseTo(0.5, 2);
-    expect(parseColorAlpha('rgb(0 0 0 / 0%)')).toEqual([0, 0]);
-    expect(parseColorAlpha('transparent')).toEqual([0, 0]);
-    expect(rgbOf('oklch(0.2 0 0)')).toBeUndefined();
-    expect(rgbOf('var(--bg)')).toBeUndefined();
-    expect(rgbOf('constructor')).toBeUndefined();
-    expect(rgbOf('rgb(1, 2)')).toBeUndefined();
   });
 
   it('keeps the app’s color; one it cannot read (or a transparent one) is light and unresolved: the view’s', () => {
@@ -94,6 +62,20 @@ describe('StageModel', () => {
     expect(stage.ink.value).toEqual({ theme: 'dark', color: '#101418', resolved: true });
     expect(seen.at(-1)).toBe('dark');
     off.unsubscribe();
+    stage.dispose();
+  });
+
+  it('in a high contrast UI the ink of a dark canvas is high contrast, a light one’s stays light', () => {
+    const stage = new StageModel({ empty: false, background: '#000000' });
+    expect(stage.ink.value.theme).toBe('dark');
+    stage.setUiTheme('contrast');
+    expect(stage.ink.value.theme).toBe('contrast');
+    stage.setBackground('#ffffff');
+    expect(stage.ink.value.theme).toBe('light');
+    stage.setBackground('#000000');
+    // the other themes' colors are the UI's, not the canvas's
+    stage.setUiTheme('blue');
+    expect(stage.ink.value.theme).toBe('dark');
     stage.dispose();
   });
 

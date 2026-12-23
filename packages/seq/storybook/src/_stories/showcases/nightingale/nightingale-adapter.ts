@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { DataStore, RangesField, Tables, Want } from '@molstar/seq-core/data';
+import { CategoryColumn } from '@molstar/core/repr/tree';
+import type { DataStore, FieldColumn, RangesField, Tables, Want } from '@molstar/seq-core/data';
 import type { Location } from '@molstar/seq-core/query';
 import { DarkTokens, LightTokens, layerSource } from '@molstar/seq-core/render';
 import type { StaticModel } from '@molstar/seq-core/resolve';
@@ -65,7 +65,7 @@ export function themeColors(theme: ThemeName) {
   };
 }
 
-const cell = (column: Column | undefined, i: number): string | number | null =>
+const cell = (column: FieldColumn | undefined, i: number): string | number | null =>
   !column ? null : column instanceof CategoryColumn ? column.get(i) : column[i];
 
 const fieldOf =

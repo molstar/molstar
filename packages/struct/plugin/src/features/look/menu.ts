@@ -10,8 +10,8 @@
 // with `config.presets.preview` (off by default) a pure one previews on its row's rest (a transient overlay,
 // `PresetPreviewModel`) and counts what it makes, else a row runs on pick; the mode
 // (keep mine, replace all, add) is the group's shared argument. Styles: color by, color, palette, layers, the quick
-// styles (`structure.apply-style.<id>`) and wiggle. The rows act on the menu's target (its values: the family's, which
-// the viewer gives when it opens the menu), else the current structures.
+// styles (`structure.apply-style.<id>`) and wiggle. A preset's row takes a target (what the menu was opened for: the
+// family's, the viewer's) and runs at once; without one it acts on the current structures.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -19,7 +19,6 @@ import type { CommandGroup } from '@molstar/ui/commands/types';
 import type { Cmd } from '../../commands/table.js';
 import { nodeOf, optional, Unchanged } from '../../models/scene-edit.js';
 import type { GeneratedCommands, GeneratedPrefix } from '../../commands/menu-generated.js';
-import { menuValues } from '../../commands/menu-values.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
@@ -122,9 +121,7 @@ function presetIcon(info: PresetInfo): StructCommand['icon'] {
 function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
   const presets = ctx.models.presets;
   let made: readonly PresetInfo[] | undefined;
-  // the menu's target (the family's, the viewer's), else the current structures
-  const scope = () => menuValues(ctx.commands)?.target as TargetInput | undefined;
-  const structures = (target = scope()) => structuresFor(ctx, target);
+  const structures = (target?: TargetInput) => structuresFor(ctx, target);
   const row = (info: PresetInfo): StructCommand => {
     const pure = !info.wrapped;
     const args = (a: { mode?: string; target?: TargetInput }) => ({
@@ -145,19 +142,22 @@ function lookRows(ctx: StructFeatureContext, preview: PresetPreviewModel) {
       effect: 'view',
       queues: true,
       needs: ['loaded-structure'],
-      // the menu's values: its target
-      defaults: () => {
-        const target = scope();
-        return (target !== undefined ? { target } : {}) as Readonly<Record<string, never>>;
-      },
+      // picked, it runs at once: the target is the menu's, the mode the group's (commands §2.1)
+      ask: false,
+      params: () => ({
+        target: optional(PD.Value<TargetInput>('')),
+        mode: optional(PD.Select<string>('keep-mine', PresetModes)),
+      }),
       // greyed with its reason where it does not apply (EC-253)
-      when: () => {
+      when: (_c, given) => {
         let refs: readonly Ref[];
         try {
-          refs = structures();
+          refs = structures(given?.target as TargetInput | undefined);
         } catch (e) {
           return e instanceof Error ? e.message : String(e);
         }
+        // a target that names no structure there is (one removed meanwhile)
+        if (!refs.length) return { message: 'No structure to apply it to', code: 'struct.target.no-structure' };
         for (const s of refs) {
           const applies = presets.offeredNow(s, info.id);
           if (applies !== true) return applies;

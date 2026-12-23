@@ -34,7 +34,7 @@ describe('Caption', () => {
     expect(shown.textContent).toBe('Filled');
   });
 
-  it('is one line at any width: the name keeps its width, the value fades where cut, whole in its tooltip (styles §5)', () => {
+  it('is one line at any width: the name keeps its width, the value is cut, whole in its tooltip (styles §5)', () => {
     // jsdom lays nothing out: the rules the Inspector pattern measured at 180 px are held here as text.
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/caption.module.css.ts'), 'utf8');
     const rule = (selector: string) => {
@@ -45,20 +45,15 @@ describe('Caption', () => {
     expect(caption).toContain('display: flex');
     expect(caption).not.toContain('wrap');
     expect(rule('.msui-caption-label')).toMatch(/flex: none/);
-    const shown = rule('.msui-caption-value');
-    for (const decl of [
-      'min-width: 0',
-      'white-space: nowrap',
-      'overflow: hidden',
-      'animation-name: msui-fade-overflow',
-    ])
-      expect(shown).toContain(decl);
-    expect(shown).toContain('var(--msui-fade)');
+    expect(rule('.msui-caption-value')).toMatch(/flex: 0 (1 )?auto/);
 
     const container = document.createElement('div');
     document.body.append(container);
     render(() => <Caption label="Color" value="Phase" />, container);
     flush();
-    expect((container.firstElementChild!.children[1] as HTMLElement).hasAttribute('data-tip-overflow')).toBe(true);
+    // cut text (styles §10)
+    const value = container.firstElementChild!.children[1] as HTMLElement;
+    expect(value.hasAttribute('data-words')).toBe(true);
+    expect(value.hasAttribute('data-tip-overflow')).toBe(true);
   });
 });

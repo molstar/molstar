@@ -240,7 +240,7 @@ describe("assembly symmetry's Scene other row", () => {
     await plugin!.settle();
     await settle();
     // the full form over its params (v5's: the mesh's, then visuals, scale, the axes' and cage's colors under Advanced)
-    const form = () => inspector().querySelector<HTMLElement>('.msui-params-params-form-form')!;
+    const form = () => inspector().querySelector<HTMLElement>('.msui-field-form')!;
     expect(form().textContent).toContain('Opacity');
     await click([...form().querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'Advanced'));
     expect(form().textContent).toContain('Scale');

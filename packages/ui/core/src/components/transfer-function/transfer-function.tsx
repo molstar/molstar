@@ -6,10 +6,20 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { clamp } from '@molstar/core/math/interpolate';
 import { Color } from '@molstar/core/util/color/color';
-import { For, type MaybeReactive, Show, setAttr, setClass, setStyle, uniqueId, watch } from '../../dom/index.js';
+import {
+  type Child,
+  For,
+  type MaybeReactive,
+  Show,
+  setAttr,
+  setClass,
+  setStyle,
+  uniqueId,
+  watch,
+} from '../../dom/index.js';
 import { held, state } from '../../state.js';
 import { Button } from '../button/button.js';
 import { ColorPicker, colorToHex } from '../color/color-picker.js';
@@ -18,21 +28,19 @@ import {
   controlClass,
   type Histogram,
   HistogramPlot,
-  keySteps,
   PlotHeader,
-  plotGesture,
   statsState,
   UnitSwitch,
-  unitState,
   type ValueAxis,
   type ValueStats,
   type ValueUnit,
+  type ValueUnitProps,
   valueAxis,
-  valueNumber,
-  valueText,
+  valueUnits,
 } from '../histogram/histogram.js';
+import type { FieldGesture } from '../field/field-binding.js';
+import { editDrag, endKey, fieldEdit } from '../field/field-edit.js';
 import { Icon } from '../icon/icon.js';
-import { PresetsButton } from '../params/presets.js';
 import { Popover } from '../popover/popover.js';
 import { classes } from './_generated/transfer-function.module.css.js';
 
@@ -59,11 +67,20 @@ export interface TransferPalette {
   readonly sequential?: boolean;
 }
 
-export interface TransferFunctionProps {
+/** Draws the button of a curve's presets: named by `label`, the one the points match marked, a pick applied. */
+export type TransferPresetsButton = (props: {
+  label: string;
+  presets: () => readonly (readonly [TransferPreset, string])[];
+  /** The preset the points match, by index; undefined: none. */
+  current: ReadonlyState<number | undefined>;
+  onPick(preset: TransferPreset): void;
+}) => Child;
+
+export interface TransferFunctionProps<Unit extends string = string> extends ValueUnitProps<Unit> {
   /** The header's title (default "Transfer function"); also names the section. */
   title?: string;
   /**
-   * The values' statistics: the axis spans [min, max]; σ is counted from the mean. A state or a stream when they change
+   * The values' statistics: the axis spans [min, max]. A state or a stream when they change
    * (another map): the control is drawn again for them, and only for other numbers (`statsState`: a copy of the same
    * ones, a map read again mid-drag, keeps the control and its drag).
    */
@@ -72,21 +89,23 @@ export interface TransferFunctionProps {
   histogram?: MaybeReactive<Histogram | undefined>;
   /** The control points in order of `x`, with any change made through `onChange` already in (a state the caller sets). */
   points: MaybeReactive<readonly TransferPoint[]>;
-  /** The unit values are written in: shared between controls when given; else the control's own (σ). */
-  unit?: State<ValueUnit>;
   /**
    * The opacity axis: logarithmic from this up to 1 (opacities per step of a volume are small), its bottom band zero;
    * none: linear from 0 to 1.
    */
   logMin?: number;
-  /** Curves to start from (the Presets menu; none: no button). */
-  presets?: readonly TransferPreset[];
+  /** Curves to start from, and what draws their button in the header (`PresetsButton` of `forms/params/presets`). */
+  presets?: { readonly list: readonly TransferPreset[]; readonly button: TransferPresetsButton };
   /** Palettes to color the points with (the palette button; none: no button). */
   palettes?: readonly TransferPalette[];
   /** The points changed (pointer rate: once a frame while dragged; a key; a color picked). */
   onChange(points: readonly TransferPoint[]): void;
-  /** The end of a gesture (a drag let go, a key released, the color closed, a preset): the changes are one step. */
-  onCommit?(): void;
+  /**
+   * The host's edit (field §3): each change comes between its `begin` and its `commit` (a drag let go, a key released, a
+   * color, a preset: one step) or its `cancel` (Escape, a lost pointer, the control gone), which is the host's to undo.
+   * None: a cancel tells `onChange` the points before.
+   */
+  gesture?: FieldGesture;
 }
 
 /** The bottom of a log plot (this fraction of its height) is opacity zero. */
@@ -173,7 +192,7 @@ const alphaText = (a: number) => (a === 0 ? '0' : a < 0.01 ? a.toPrecision(2) : 
 
 /**
  * A transfer function over a histogram of the values: a "Transfer function" header with the presets, the palette
- * button and the σ / abs switch; over the histogram, the opacity as a polyline through its points (x the value, y the
+ * button and the units' switch (several units); over the histogram, the opacity as a polyline through its points (x the value, y the
  * opacity, a log axis with `logMin`) with the area under it in the points' colors; under the plot the color bar with a
  * handle per point (a click opens its color); the axis' ends in the unit.
  *
@@ -181,23 +200,31 @@ const alphaText = (a: number) => (a === 0 ? '0' : a < 0.01 ? a.toPrecision(2) : 
  * the plot adds one there (in the color the curve has there) and drags it; a double click removes one, as do Delete
  * and the color popover's Remove (two stay). A point is focusable (a slider: its value in the unit, its opacity): the
  * arrows move it (left and right along the axis, up and down in opacity; Shift: further), Enter opens its color.
- * Model-free: the points come in as data (a state the caller sets from `onChange`), the end of a gesture `onCommit`.
+ * Model-free: the points come in as data (a state the caller sets from `onChange`), a drag or a held key one edit of the
+ * host's `gesture` (field §3).
  */
-export function TransferFunction(props: TransferFunctionProps) {
+export function TransferFunction<Unit extends string = string>(props: TransferFunctionProps<Unit>) {
   const stats = statsState(props.stats);
   return <Show when={stats}>{(s) => <TransferCurve {...props} stats={s} />}</Show>;
 }
 
 /** The control for one set of statistics. */
-function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
+function TransferCurve<Unit extends string>(props: TransferFunctionProps<Unit> & { stats: ValueStats }) {
   const { stats } = props;
   const axis = valueAxis(stats);
-  const unit = unitState(props.unit);
+  const { units, id: unitId, unit } = valueUnits(props);
   const points = held<readonly TransferPoint[]>(props.points, []);
   const histogram = held<Histogram | undefined>(props.histogram, undefined);
   const title = props.title ?? 'Transfer function';
-  const commit = () => props.onCommit?.();
-  const change = (p: readonly TransferPoint[]) => props.onChange(p);
+  const edit = fieldEdit<readonly TransferPoint[]>({
+    value: () => points.value,
+    set: (list) => props.onChange(list),
+    ...(props.gesture ? { gesture: props.gesture } : {}),
+  });
+  const change = (list: readonly TransferPoint[]) => void edit.change(list);
+  // What was given out last: a point just added is dragged even when the caller applies `onChange` later, and never a
+  // neighbour that is still at that index in the points shown.
+  const latest = () => edit.value();
 
   // The opacity axis.
   const logMin = props.logMin;
@@ -216,7 +243,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
       : y < ZeroBand
         ? 0
         : 10 ** (logLo - logLo * clamp((y - ZeroBand) / (1 - ZeroBand), 0, 1));
-  const pointText = (p: TransferPoint, u: ValueUnit) => `${valueText(u, p.x, stats)}, opacity ${alphaText(p.alpha)}`;
+  const pointText = (p: TransferPoint, u: ValueUnit) => `${u.text(p.x, stats)}, opacity ${alphaText(p.alpha)}`;
 
   /** The point whose color is open. */
   const editing = state<number | undefined>(undefined);
@@ -237,33 +264,25 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
     return derive(points, (l) => (last = l[i] ?? last));
   };
 
-  /**
-   * A point moved to (x, alpha), kept between its neighbours, in `base` (a gesture's own list: what it last gave out,
-   * whether or not the caller has applied it yet) or the points shown. Returns the list given out.
-   */
-  const moveTo = (i: number, x: number, alpha: number, base: readonly TransferPoint[] = points.value) => {
-    const list = [...base];
-    if (!list[i]) return base;
+  /** A point moved to (x, alpha), kept between its neighbours. */
+  const moveTo = (i: number, x: number, alpha: number) => {
+    const list = [...latest()];
+    if (!list[i]) return;
     const lo = i > 0 ? list[i - 1].x + Gap * axis.span : stats.min;
     const hi = i < list.length - 1 ? list[i + 1].x - Gap * axis.span : stats.max;
     list[i] = { ...list[i], x: clamp(x, lo, hi), alpha: clamp(alpha, 0, 1) };
     change(list);
-    return list;
   };
   const remove = (i: number) => {
-    const list = [...points.value];
+    const list = [...latest()];
     // A curve keeps two points at least.
     if (list.length <= 2 || !list[i]) return;
     list.splice(i, 1);
     if (editing.value !== undefined) editing.set(undefined);
     change(list);
-    commit();
   };
 
-  // ---- Points dragged on the plot (the shared plot gesture: once a frame, the plot's box read at each step) ----
-  // The gesture keeps its own list (what it last gave out): a point it added is dragged even when the caller applies
-  // `onChange` later (its own state commit), and never a neighbour that is still at that index in the points shown.
-  let working: readonly TransferPoint[] | undefined;
+  // ---- Points dragged on the plot (`editDrag`: once a frame, the plot's box read at each step) ----
   let lastPress: { index: number; time: number } | undefined;
   const pressedTwice = (index: number) => {
     const now = performance.now();
@@ -272,7 +291,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
     return twice;
   };
   const plotDrag = (el: HTMLElement) =>
-    plotGesture<number>(el, {
+    editDrag<{ index: number; added: boolean }>(el, edit, {
       start: (e, at) => {
         const hit = (e.target as Element).closest?.<HTMLElement>('[data-point]')?.dataset.point;
         let index: number;
@@ -282,32 +301,30 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
             remove(index);
             return undefined;
           }
-          working = points.value;
         } else {
+          index = points.value.findIndex((q) => q.x > axis.valueAt(at.x));
+          if (index < 0) index = points.value.length;
+        }
+        // the point takes the focus itself
+        e.preventDefault();
+        return { index, added: hit === undefined };
+      },
+      begun: ({ index, added }, at) => {
+        if (added) {
           // A new point where it was pressed, in the color the curve has there, then dragged from there.
           const x = axis.valueAt(at.x);
-          const list = [...points.value];
-          index = list.findIndex((q) => q.x > x);
-          if (index < 0) index = list.length;
+          const list = [...latest()];
           list.splice(index, 0, { x, alpha: alphaAt(clamp(at.y, 0, 1)), color: transferColorAt(list, x) });
           change(list);
-          working = list;
         }
         markers[index]?.focus({ preventScroll: true });
-        return index;
       },
-      move: (i, at) => {
-        working = moveTo(i, axis.valueAt(at.x), alphaAt(clamp(at.y, 0, 1)), working);
-      },
-      end: () => {
-        working = undefined;
-        commit();
-      },
+      move: ({ index }, at) => moveTo(index, axis.valueAt(at.x), alphaAt(clamp(at.y, 0, 1))),
     });
 
-  const keys = keySteps(commit);
+  const keyUp = endKey(edit);
   const onPointKey = (i: number) => (e: KeyboardEvent) => {
-    const p = points.value[i];
+    const p = latest()[i];
     if (!p || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
@@ -338,7 +355,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
               : undefined;
     if (!next) return;
     e.preventDefault();
-    keys.stepped();
+    edit.begin('key');
     moveTo(i, next[0], next[1]);
   };
   // What a point's keys do (a slider in two directions): said once, for every point.
@@ -390,7 +407,8 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
         aria-label={`Point ${i + 1}`}
         aria-describedby={keysHelp}
         onKeyDown={onPointKey(i)}
-        onKeyUp={keys.up}
+        onKeyUp={keyUp}
+        onBlur={() => keyUp()}
       />
     ) as HTMLElement;
     markers[i] = el;
@@ -402,9 +420,9 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
       const u = unit.value;
       setStyle(track, 'transform', `translate(${axis.at(p.x) * 100}%, ${(1 - yOf(p.alpha)) * 100}%)`);
       setClass(el, classes.on, open.value);
-      setAttr(el, 'aria-valuemin', valueNumber(u, stats.min, stats));
-      setAttr(el, 'aria-valuemax', valueNumber(u, stats.max, stats));
-      setAttr(el, 'aria-valuenow', valueNumber(u, p.x, stats));
+      setAttr(el, 'aria-valuemin', u.number(stats.min, stats));
+      setAttr(el, 'aria-valuemax', u.number(stats.max, stats));
+      setAttr(el, 'aria-valuenow', u.number(p.x, stats));
       setAttr(el, 'aria-valuetext', pointText(p, u));
     });
     return track;
@@ -427,7 +445,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
       const p = point.value;
       setStyle(track, 'transform', `translateX(${axis.at(p.x) * 100}%)`);
       setStyle(el, '--msui-stop', colorToHex(p.color));
-      setAttr(el, 'aria-label', `Color at ${valueText(unit.value, p.x, stats)}`);
+      setAttr(el, 'aria-label', `Color at ${unit.value.text(p.x, stats)}`);
       setAttr(el, 'aria-expanded', String(open.value));
     });
     return track;
@@ -438,20 +456,19 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
   return (
     <section class={controlClass} aria-label={title}>
       <PlotHeader title={title}>
-        {presets?.length ? (
-          <PresetsButton
-            label="Curve"
-            presets={() => presets.map((p) => [p, p.label] as const)}
-            current={derive(points, (list) => {
-              const i = presets.findIndex((p) => samePoints(p.points, list, axis.span));
-              return i < 0 ? undefined : i;
-            })}
-            onPick={(p) => {
-              change(presetPoints(p, points.value));
-              commit();
-            }}
-          />
-        ) : null}
+        {presets?.list.length
+          ? presets.button({
+              label: 'Curve',
+              presets: () => presets.list.map((p) => [p, p.label] as const),
+              current: derive(points, (list) => {
+                const i = presets.list.findIndex((p) => samePoints(p.points, list, axis.span));
+                return i < 0 ? undefined : i;
+              }),
+              onPick: (p) => {
+                change(presetPoints(p, points.value));
+              },
+            })
+          : null}
         {palettes?.length ? (
           <span ref={(el: HTMLElement) => (paletteAnchor = el)} style="display: inline-flex;">
             <Button
@@ -464,7 +481,7 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
             />
           </span>
         ) : null}
-        <UnitSwitch unit={unit} />
+        <UnitSwitch units={units} unit={unitId} />
       </PlotHeader>
       <HistogramPlot
         stats={stats}
@@ -496,14 +513,15 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
           <PointColor
             anchor={handles[i]}
             point={pointAt(i)}
-            label={derive([pointAt(i), unit], (p, u) => `Color at ${valueText(u, p.x, stats)}`)}
+            label={derive([pointAt(i), unit], (p, u) => `Color at ${u.text(p.x, stats)}`)}
             canRemove={derive(points, (l) => l.length > 2)}
             onColor={(color) => {
               const list = [...points.value];
               if (!list[i]) return;
               list[i] = { ...list[i], color };
-              change(list);
+              props.onChange(list);
             }}
+            gesture={props.gesture}
             onRemove={() => {
               // The focus to a neighbour's handle: the one before; for the first, its own (handles are by place: it
               // shows the next point once this one goes).
@@ -512,7 +530,6 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
             }}
             onClose={(refocus) => {
               editing.set(undefined);
-              commit();
               if (refocus) handles[i]?.focus();
             }}
           />
@@ -537,7 +554,6 @@ function TransferCurve(props: TransferFunctionProps & { stats: ValueStats }) {
                     onClick={() => {
                       palettesOpen.set(false);
                       change(applyPalette(points.value, p, axis));
-                      commit();
                     }}
                   >
                     <span class={classes.swatches} aria-hidden="true">
@@ -564,13 +580,14 @@ function PointColor(props: {
   label: ReadonlyState<string>;
   canRemove: ReadonlyState<boolean>;
   onColor(color: number): void;
+  gesture: FieldGesture | undefined;
   onRemove(): void;
   onClose(refocus?: boolean): void;
 }) {
   return (
     <Popover anchor={props.anchor} align="start" title={props.label} onClose={props.onClose}>
       <div class={classes.panel}>
-        <ColorPicker value={derive(props.point, (p) => p.color)} onChange={props.onColor} />
+        <ColorPicker value={derive(props.point, (p) => p.color)} onChange={props.onColor} gesture={props.gesture} />
         <div class={classes.foot}>
           <Button
             variant="ghost"

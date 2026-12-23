@@ -16,6 +16,10 @@ selection's gestures and the cursor's moves are session state; the cursor's focu
 session state, and so are `search.next`, `search.previous` and `search.go` (the current hit is its channel; the reveal a
 step runs is a jump of the view's history of its own, as `clades.reveal`'s); `search.save` is a patch.
 
+The viewer runs its commands and matches its keys itself, not by `@molstar/ui`'s `CommandManager` and `Keymap`. Why: the
+manager makes a viewer of its own 4 to 5 % heavier, gzipped, and the keymap saves fewer than 100 lines, since a loose
+Shift and the keys a layout shifts stay the viewer's.
+
 - **Tested as the table says** (`_test/changes.test.ts`): every command of the default viewer, run with the default
   spec's history, changes exactly what its kind names (a patch: the revision and one history step; a preview: the
   preview; session; navigate; `none`: nothing), and undo restores the spec alone: the session, the viewports and the
@@ -99,7 +103,7 @@ step runs is a jump of the view's history of its own, as `clades.reveal`'s); `se
 
 ## Legends
 
-`legends.ts`: `LegendModel`, derived when the view settles (never per frame: `viewLegends` over the settled layout,
+`legends.ts`: `LegendModel`, derived at each still frame laid out (never at a pan's: `viewLegends` over the layout,
 merged), the entry under the hover (`updateHover`: a mark's value), and the reader's substitution (`cvdSafe`, from
 `theme.cvdSafe`, part of the frame's key). `legendRows(viewer, { of, omit, maxItems })` is what a view of them shows (a
 size entry's `size` is the channel's value in the layer's own units; the part draws circles by ratio to the row's
@@ -110,16 +114,20 @@ marks, never of the items only read: "values in view" is true). **A legend's "+n
 `setOpen(legendId, on)`): the session's state per legend (`legendId`: channel, scale, first layer, so it survives a
 redraw and a pan that changes the values, never in the spec), a `row.open` and `more` 0 while open. The part draws it a
 `<button aria-expanded>` ("Show n more", then "Show fewer"; Enter and Space click it, never select an entry) and an open
-group wraps and scrolls past a maximum height (14em) and builds at most `OpenCap` (200) rows, the rest counted inside
-the box (`row.beyond`); closed, rows are built for the first `maxItems` only. The button's accessible name starts with
-its visible text ("+28, show 28 more"). Bands and variants list drawn values as ranges does. **A legend states its
+group wraps and scrolls past a maximum height (14em; the browser's own bar, in 12px kept free of text: the part loads no
+UI runtime, which a `ScrollArea` needs, but for its eyes) and builds at most `OpenCap` (200) rows, the rest counted
+inside the box (`row.beyond`); closed, rows are built for the first `maxItems` only. The button's accessible name starts
+with its visible text ("+28, show 28 more"). Bands and variants list drawn values as ranges does. **A legend states its
 domain**: a continuous legend (a ramp, steps) over an open domain notes "in view" (`row.note`, shown after its title in
 both forms, as the export's band writes "(in view)"), its ends the domain the view settled on (the label "0 to 25", the
 name "Score: 0 to 25, in view"), derived again when a pan or zoom settles; a closed one states its own ends and no note;
 a palette's domain is its own, never the y domain beside it. A categorical legend says which values it lists: a palette
 listing its values keys all of them (`source: vocabulary`, no note), one listing none keys what was painted (`painted`,
-"values in view"). Why derived on settle: a legend that changes during a pan reads as noise, and its cost stays off the
-frame.
+"values in view"). Why derived at rest: a legend that changes during a pan reads as noise, and its cost stays off the
+frame. **While data come**, a legend known without them (a listed palette, a closed domain) shows at once; one of the
+values in view (an open domain, painted values, the letters drawn) waits for its own layers' tiles in view, meanwhile as
+it last was, or not there yet; no layer waits for another's source. Why: a source of 600 tiles, or one that never
+answers, held back every legend, and one derived a tile at a time grew under the reader's eyes.
 
 - **The legend behavior's commands** (`behaviors/theming.ts`, patches unless said): `layer.channel` (a channel's value
   or form set or unset, on one layer or several in one patch; on one layer's color its choices are a select param,
@@ -187,13 +195,14 @@ frame.
   icon button (eye; eye-off while hidden), a toggle of one name, "Visibility of <layer>" (its tooltip the same), pressed
   while shown (`aria-pressed` the state, `data-eye`: `@molstar/ui`'s eye, styles §10), runs `layer.hide` or `layer.show`
   on the layer it keys: a patch, one undo step. A legend over several layers has one button ("Layers of <title>",
-  `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, each checked while shown (the track header's
-  Layers menu: the same component and rows, opened in the part's own element so the host's UI root styles them, never on
-  `document.body`), a choice the same command; the menu ends with a separator and "Show all" and "Hide all"
-  (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that are in the
-  other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when it would
-  change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters",
-  never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id
+  `aria-haspopup`) opening `@molstar/ui`'s context menu of its layers, titled with the button's name, each checked while
+  shown (the track header's Layers menu: the same component and rows, opened in the part's own element so the host's UI
+  root styles them, never on `document.body`), a choice the same command; the menu ends with a separator and "Show all"
+  and "Hide all" (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed
+  that are in the other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden"
+  when it would change nothing). It stays open, by the eye found again, while the legend is drawn anew (every hover, pan
+  and tile). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters", never
+  the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id
   (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it, never
   select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and the
   row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a hidden
@@ -227,16 +236,16 @@ frame.
   `address` names when it names one: every one a single patch, one undo step) and `track.hide`, the menu's **"Show
   hidden ▸"** (`seq:hidden-tracks`, a menu-only section entry: a flyout of each hidden track, then "Show all" when there
   is more than one) so the keyboard and the palette reach them, and **`mountHiddenTracks(viewer, element, options?)`**
-  (`mount-hidden-tracks.ts`, beside `mountLegend`): one `@molstar/ui` toolbar button (eye-off) with a menu of each
-  hidden track (a section's name over its group when more than one section has some) then "Show all"; always mounted,
-  disabled with "No hidden tracks" while there are none (a host's layout never shifts on a hide); `menuSide` its option;
-  taken away by what it returns. The host places it outside the view (a toolbar, a panel): the default viewer's
-  Storybook composition mounts it in its toolbar (`toolbarWithHiddenTracks`), the minimal viewer none. Why: a library's
-  view never decides where a host's controls go, and chrome that appears on a hide moves what the user was looking at; a
-  host that mounts no list leaves its hidden tracks reachable only by the menu, the palette and the spec. Every entry is
-  listed by a name (`hiddenTrackName`): its label, its id without one, and for an empty label (a ruler's, the rows': the
-  author's) its layer's `label` or `title`, else its type as a word ("Ruler", "Rows"); the list and the menu share it.
-  Why: the list has no header to read a label from.
+  (`mount-hidden-tracks.ts`, beside `mountLegend`): one `@molstar/ui` toolbar button (eye-off, the toolbar's `count` how
+  many) with a menu of each hidden track (a section's name over its group when more than one section has some) then
+  "Show all"; always mounted, disabled with "No hidden tracks" while there are none (a host's layout never shifts on a
+  hide); `menuSide` its option; taken away by what it returns. The host places it outside the view (a toolbar, a panel):
+  the default viewer's Storybook composition mounts it in its toolbar (`toolbarWithHiddenTracks`), the minimal viewer
+  none. Why: a library's view never decides where a host's controls go, and chrome that appears on a hide moves what the
+  user was looking at; a host that mounts no list leaves its hidden tracks reachable only by the menu, the palette and
+  the spec. Every entry is listed by a name (`hiddenTrackName`): its label, its id without one, and for an empty label
+  (a ruler's, the rows': the author's) its layer's `label` or `title`, else its type as a word ("Ruler", "Rows"); the
+  list and the menu share it. Why: the list has no header to read a label from.
 - **Hidden groups**: `track.hide`, `track.show` and `track.move` take a group's address (`nodeOf`: a `group` where a
   `track` is asked), its `hidden` and its place among the section's children; a hidden group is one entry of the host's
   list (`HiddenTrackEntry.kind: 'group'`, "Signals (2 tracks)") and of the section menu's Show hidden, its `track.show`
@@ -444,7 +453,7 @@ settings form.
 | `story.maxChain`                                                 | 8                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | deltas at most between a step and its keyframe: reaching a step costs at most that many applies                                                                                                                                                                                                                                                        |
 | `view.keys`                                                      | `view.back`: Alt+ArrowLeft, Backspace; `view.forward`: Alt+ArrowRight; `view.fit`: 0; `view.zoom-in`: = and +; `view.zoom-out`: -; `view.pan-left`, `view.pan-right`, `view.pan-up`, `view.pan-down`: Shift+Alt+Arrow; `selection.copy-letters`: Mod+c; `selection.bookmark`: Mod+d; `section.reverse`: Shift+R; `section.collapse`: Shift+C; `rows.zoom-in`: ]; `rows.zoom-out`: [; `cursor.page-down`: PageDown; `cursor.page-up`: PageUp; `cursor.scroll-start`: Home; `cursor.scroll-end`: End; `cursor.first-row`: Mod+ArrowUp; `cursor.last-row`: Mod+ArrowDown; `rows.order-next`: Shift+O; `rows.tree`: Shift+T; `help.keys`: ? | the view's commands' keys by command id, the first the shortcut, and the one shown in the toolbar's tooltip (Cmd/Ctrl+D bookmarks the selection: the browser's own bookmark key, taken only while the canvas has focus); an override merges by id (`[]`: none)                                                                                         |
 | `ui.canvas` (in `SeqViewerSpec`)                                 | `true` in the default spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | the canvas stack mounted; a headless viewer (no `ui`) draws through its backend alone                                                                                                                                                                                                                                                                  |
-| `ui.history` (in `SeqViewerSpec`)                                | `uiHistory` in the default spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | a mounted viewer with no `history` given gets a `@molstar/ui/history` stack from it (the standalone viewer's Undo); a headless viewer never does; not listed, not in the bundle                                                                                                                                                                        |
+| `ui.history` (in `SeqViewerSpec`)                                | `uiHistory` in the default spec                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | a mounted viewer with no `history` given gets a `@molstar/ui/history/history-model` stack from it (the standalone viewer's Undo); a headless viewer never does; not listed, not in the bundle                                                                                                                                                          |
 | `ui.toolbar` (in `SeqViewerSpec`)                                | none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | a function mounting the bar above the canvas (`mountToolbar`: Back and Forward, their keys and disabled state); the host places it, as it would a legend: the bar is `@molstar/ui`'s and heavy                                                                                                                                                         |
 | `ui.navigators` (in `SeqViewerSpec`)                             | `navigatorsMount`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | the host places parts; `mountNavigator` by hand                                                                                                                                                                                                                                                                                                        |
 | `ui.railToggle` (in `SeqViewerSpec`)                             | none (the standalone viewer); `railToggleMount` in an embedded layout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | a cell's room is the reader's                                                                                                                                                                                                                                                                                                                          |

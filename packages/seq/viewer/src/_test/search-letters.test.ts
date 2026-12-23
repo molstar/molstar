@@ -46,6 +46,7 @@ function deferredSource(fail = false) {
           ),
         ),
       ),
+    dispose() {},
   };
   return {
     source,

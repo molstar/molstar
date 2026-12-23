@@ -21,7 +21,7 @@ import { type Location, location } from './location.js';
  */
 function nameOf(form: Node, key: string): string {
   const v = required(form, key);
-  if (typeof v === 'number')
+  if (typeof v === 'number' || typeof v === 'bigint')
     fail('seq.query.form.param', `A name for :${key} reads as the number ${v}`, { hint: `Quote it: :${key} "…"` });
   if (typeof v !== 'string') fail('seq.query.form.param', `A form of kind ${form.kind} takes a name for :${key}`);
   return v as string;

@@ -9,6 +9,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -19,7 +20,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 function shell(options: ShellOptions = {}) {
-  const s = new ShellModel({ moves: 'all', sizes: { left: 200 }, ...options });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all', sizes: { left: 200 }, ...options });
   s.setArea(1000, 600);
   s.registerViews([
     view('files', { home: 'left' }),
@@ -55,6 +56,14 @@ describe('the content share’s insets', () => {
     const before = s.contentInsets.value;
     s.setStageChrome({ top: 44, bottom: 0 });
     expect(s.contentInsets.value).toBe(before);
+  });
+
+  it('over, a pushing band: from the region’s box, inside the band, past a pane beside the content', () => {
+    const s = shell({ docking: 'over' });
+    s.place('plot', 'beside', 'top');
+    s.show('track');
+    s.bands.setMode('track', 'push');
+    expect(s.contentInsets.value).toEqual({ ...none, top: s.paneRects.value.get('plot')!.height, left: 200 });
   });
 
   it('under a maximize, as without it (the content away under the pane)', () => {

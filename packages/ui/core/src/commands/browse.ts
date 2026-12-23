@@ -7,7 +7,8 @@
 // The menu's highlighted row (commands §4.5): previewed and counted once the highlight rests, for that row only.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { CommandDefinition, PreviewSink } from './types.js';
+import { runsAtOnce } from './arguments.js';
+import type { CommandArgs, CommandDefinition, PreviewSink } from './types.js';
 
 /** The menu's highlighted row: its command, and how much it would do once counted. */
 export interface CommandBrowse {
@@ -20,13 +21,14 @@ export interface BrowseHost<Ctx> {
   preview: PreviewSink | undefined;
   /** Ms the highlight rests before the row is previewed and counted. */
   delay: number;
-  blocked(command: CommandDefinition<Ctx>): string | undefined;
-  /** What a command without params runs with. */
-  args(command: CommandDefinition<Ctx>, ctx: Ctx): Record<string, unknown>;
+  blocked(command: CommandDefinition<Ctx>, given?: CommandArgs): string | undefined;
+  /** What it would run with, offered these values (commands §2.5). */
+  args(command: CommandDefinition<Ctx>, ctx: Ctx, offered: CommandArgs | undefined): Record<string, unknown>;
 }
 
 interface Browse<Ctx> {
   command: CommandDefinition<Ctx>;
+  offered: CommandArgs | undefined;
   abort: AbortController;
   timer?: ReturnType<typeof setTimeout>;
 }
@@ -51,19 +53,19 @@ export class CommandBrowser<Ctx> {
   }
 
   /**
-   * Highlights a command: one without params that can run is previewed and counted after the delay; a move of the
+   * Highlights a command: one that runs at once and can is previewed and counted after the delay; a move of the
    * highlight (or none) aborts the count's signal and clears the preview first. Why the delay: moving through the list
    * computes only where it rests.
    */
-  browse(command: CommandDefinition<Ctx> | undefined): void {
+  browse(command: CommandDefinition<Ctx> | undefined, offered?: CommandArgs): void {
     if (command && command === this.#at?.command) return;
     this.end();
     if (!command) return;
-    const at: Browse<Ctx> = { command, abort: new AbortController() };
+    const at: Browse<Ctx> = { command, offered, abort: new AbortController() };
     this.#at = at;
     this.#browsing.set({ id: command.id });
     const host = this.#host;
-    if (command.params || (!command.preview && !command.count) || host.blocked(command)) return;
+    if (!runsAtOnce(command) || (!command.preview && !command.count) || host.blocked(command, offered)) return;
     if (host.delay > 0) at.timer = setTimeout(() => void this.#start(at), host.delay);
     else void this.#start(at);
   }
@@ -89,7 +91,7 @@ export class CommandBrowser<Ctx> {
     const ctx = host.context.value;
     let args: Record<string, unknown>;
     try {
-      args = host.args(command, ctx);
+      args = host.args(command, ctx, at.offered);
     } catch {
       return;
     }

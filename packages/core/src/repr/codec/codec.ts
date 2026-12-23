@@ -51,6 +51,11 @@ export interface Codec<T extends string | Uint8Array = string | Uint8Array> {
 /** The codecs' codes: reading text or bytes that are no tree. */
 export const CodecIssues = defineIssues('repr.codec', {
   'repr.codec.json.syntax': { severity: 'error', description: 'The text is not JSON' },
+  'repr.codec.json.long_integer': {
+    severity: 'error',
+    description: 'The text holds an integer past 2^53 - 1, which this engine cannot read exactly',
+    hint: 'write it as { "$bigint": "…" }',
+  },
   'repr.codec.json.duplicate_key': {
     severity: 'error',
     description: 'An object names the same key twice (JSON.parse would keep the last silently)',

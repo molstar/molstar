@@ -18,7 +18,7 @@ import {
   setAttr,
   watch,
 } from '../../dom/index.js';
-import type { ListSelection } from '../../selection/list-selection.js';
+import type { ListSelection } from '../selection/list-selection.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/virtual-list.module.css.js';
 import { listWindow, revealMs, type VirtualListHandle } from './list-window.js';
@@ -48,8 +48,8 @@ export function listHeight(count: number): string {
  *
  * Rows are of one height, measured: the window's height over its rows, read from a `ResizeObserver` entry (no layout
  * read). `rowHeight` holds until the first rows lay out, so rows a host makes taller (a touch layout) need nothing.
- * What would make a row taller goes elsewhere: an inline menu to a popover, a body opened under a row to a `GroupedList`
- * (`components/list`, rows of their own heights on this window's `offsets`); a tree's extra lines (Show all, Loading…)
+ * What would make a row taller goes elsewhere: an inline menu to a popover, a body opened under a row to a list of
+ * rows of their own heights, on the same window (`listWindow`'s `offsets`); a tree's extra lines (Show all, Loading…)
  * are rows of their own.
  */
 /** What in a row is a control of its own (a press on it is the control's, not the row's; a label is its field's). */

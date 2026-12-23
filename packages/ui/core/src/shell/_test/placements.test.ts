@@ -11,11 +11,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import { findView, mainNode } from '../layout.js';
-import { placementItem, placementRows } from '../placement-items.js';
+import { placementRows } from '../placement-items.js';
 import { BesideShare, motionOf, sideOf } from '../placements.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { placementViews } from '../_stories/placements.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -27,7 +28,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files at the left (200 px); Chart and Notes in the right column (220 px); Plot a stage view (placed at show). */
 function shell(options: ShellOptions = {}, area = true) {
-  const s = new ShellModel({ moves: 'all', sizes: { left: 200, right: 220 }, ...options });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all', sizes: { left: 200, right: 220 }, ...options });
   if (area) s.setArea(1000, 600);
   s.registerViews([
     view('files', { home: 'left' }),
@@ -153,7 +154,7 @@ describe('place: replace, over, off', () => {
     expect(s.placements.over.value).toBeUndefined();
     // the app's own call places it
     expect(s.place('chart', 'beside', 'left').ok).toBe(true);
-    const t = new ShellModel({ moves: 'all' });
+    const t = new ShellModel({ parts: standardParts(), moves: 'all' });
     t.registerViews([view('fixed', { moves: { region: false } })]);
     expect(t.place('fixed', 'over')).toEqual({ ok: false, reason: t.labels.cannotMove('Fixed') });
     expect(t.place('fixed', 'beside')).toEqual({ ok: false, reason: t.labels.cannotMove('Fixed') });
@@ -196,7 +197,7 @@ describe('refusals', () => {
   /** Properties refuses beside (too wide); Chart sits only at the right or the bottom; Notes refuses over by a state. */
   function refusing() {
     const busy = new State<string | undefined>(undefined);
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(1000, 600);
     s.registerViews([
       view('properties', { placements: { refuse: { beside: 'Properties is too wide to sit beside the content' } } }),
@@ -238,13 +239,13 @@ describe('refusals', () => {
     const { s, busy } = refusing();
     s.place('chart', 'beside', 'right');
     const rows = placementRows(s, 'chart');
-    expect(rows.find((r) => r.id === 'place:beside-right')!.checked).toBe(true);
-    expect(rows.find((r) => r.id === 'place:beside-left')!.disabled).toBe(s.labels.notAtSide('Chart', 'left'));
+    expect(rows.find((r) => r.id === 'place:beside-right')!.on).toBe(true);
+    expect(rows.find((r) => r.id === 'place:beside-left')!.reason).toBe(s.labels.notAtSide('Chart', 'left'));
     const over = () => placementRows(s, 'notes').find((r) => r.id === 'place:over')!;
-    expect(over().disabled).toBeUndefined();
+    expect(over().reason).toBeUndefined();
     busy.set('Notes is saving');
-    expect(over().disabled).toBe('Notes is saving');
-    over().run();
+    expect(over().reason).toBe('Notes is saving');
+    over().run!();
     expect(s.placements.placementOf('notes')).toBe('off');
   });
 
@@ -283,7 +284,7 @@ describe('refusals', () => {
 describe('review fixes', () => {
   it('a view flagged off while over the content is no longer over', () => {
     const shown = new State(true);
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews([view('chart', { home: 'stage', visible: shown })]);
     s.place('chart', 'over');
     shown.set(false);
@@ -314,8 +315,7 @@ describe('review fixes', () => {
     s.move('notes', { kind: 'tab', group: g });
     expect(groupOf(s, 'chart').active).toBe('notes');
     expect(s.placements.placementOf('chart')).toBe('off');
-    expect(placementRows(s, 'chart').find((r) => r.id === 'place:beside-right')!.checked).toBe(false);
-    expect(placementItem(s, 'chart').pressed!.value).toBe(false);
+    expect(placementRows(s, 'chart').find((r) => r.id === 'place:beside-right')!.on).toBe(false);
     expect(s.place('chart', 'beside', 'right')).toEqual({ ok: true, changed: true });
     expect(groupOf(s, 'chart')).toMatchObject({ id: g, active: 'chart' });
     expect(groupOf(s, 'notes').id).toBe(g);
@@ -366,121 +366,30 @@ describe('review fixes', () => {
     s.place('plot', 'off');
     expect(s.subject('plot').value).toBeUndefined();
   });
-
-  it('a toolbar item’s menu keeps its rows while nothing they show changes (a splitter’s frames)', () => {
-    const s = shell();
-    s.place('chart', 'beside', 'right');
-    const item = placementItem(s, 'chart');
-    const menu = item.menu as unknown as { value: unknown };
-    const rows = menu.value;
-    s.resize(groupOf(s, 'chart').id, 250);
-    s.resize(groupOf(s, 'chart').id, 260);
-    expect(menu.value).toBe(rows);
-    s.place('chart', 'beside', 'left');
-    expect(menu.value).not.toBe(rows);
-  });
 });
 
-describe('the toolbar item’s press (shell §2.1, Toolbar items)', () => {
-  const story = () => {
-    const s = new ShellModel({ docking: 'over', moves: 'all', sizes: { left: 180 } });
+describe('where a press puts a view (`pressTarget`, shell §2.1)', () => {
+  it('a view refusing beside (the story’s Properties) goes over; its last placement refused now, to the first it allows', () => {
+    const s = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all', sizes: { left: 180 } });
     s.setArea(1440, 900);
     s.registerViews(placementViews);
-    return s;
-  };
-
-  it('a view refusing beside (the story’s Properties) is laid over by a press, never pressed into nothing', () => {
-    const s = story();
-    const item = placementItem(s, 'properties');
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('properties')).toBe('over');
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('properties')).toBe('off');
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('properties')).toBe('over');
-  });
-
-  it('its last placement refused now, a press takes the first it allows; allowed, the last again', () => {
-    const s = shell();
+    expect(s.placements.pressTarget('properties')).toEqual({ placement: 'over' });
     const reason = new State<string | undefined>(undefined);
     s.registerViews([
       view('table', { home: 'stage', placements: { sides: ['left', 'bottom'], refuse: { beside: reason } } }),
     ]);
-    const item = placementItem(s, 'table');
-    s.place('table', 'beside', 'bottom');
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('table')).toBe('off');
-    reason.set('Too wide');
-    item.run!(undefined as never);
-    expect(s.placements.placed('table')).toEqual({ placement: 'over' });
-    item.run!(undefined as never);
-    reason.set(undefined);
     s.place('table', 'beside', 'bottom');
     s.place('table', 'off');
-    item.run!(undefined as never);
-    expect(s.placements.placed('table')).toEqual({ placement: 'beside', side: 'bottom' });
+    reason.set('Too wide');
+    expect(s.placements.pressTarget('table')).toEqual({ placement: 'over' });
+    reason.set(undefined);
+    expect(s.placements.pressTarget('table')).toEqual({ placement: 'beside', side: 'bottom' });
   });
 
-  it('a view refusing every placement: the press does nothing and the item says why (greyed)', () => {
+  it('every placement refused: the reason, not a place', () => {
     const s = shell();
     const no = 'Needs a document';
     s.registerViews([view('doc', { home: 'stage', placements: { refuse: { beside: no, over: no, replace: no } } })]);
-    const item = placementItem(s, 'doc');
-    const disabled = item.disabled as unknown as { value: unknown };
-    expect(disabled.value).toBe(no);
-    const before = s.layout.value;
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('doc')).toBe('off');
-    expect(s.layout.value).toBe(before);
-    expect((placementItem(s, 'chart').disabled as unknown as { value: unknown }).value).toBe(false);
-  });
-});
-
-describe('the toolbar item’s press is never silent', () => {
-  const title = (item: ReturnType<typeof placementItem>) => item.face?.value.title ?? item.title;
-
-  it('a placement its move refuses on the way passes to the next; every one refused, the item says why', () => {
-    const s = shell();
-    s.registerViews([view('table', { home: 'stage' })]);
-    const item = placementItem(s, 'table');
-    const move = vi.spyOn(s, 'move').mockReturnValue({ refused: 'cannotMove' });
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('table')).toBe('over');
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('table')).toBe('off');
-    // over refused too: nothing moves, and the item's tip says why
-    s.registerViews([view('table', { home: 'stage', placements: { refuse: { over: 'No room' } } })]);
-    const item2 = placementItem(s, 'table');
-    const before = s.layout.value;
-    item2.run!(undefined as never);
-    expect(s.layout.value).toBe(before);
-    expect(title(item2)).toContain(s.labels.cannotMove('Table'));
-    move.mockRestore();
-  });
-
-  it('a placed view the person may not remove: the press does nothing and the item says why, its menu still open', () => {
-    const s = shell();
-    s.registerViews([view('fixed', { home: 'stage', removable: false })]);
-    s.place('fixed', 'beside', 'right');
-    const item = placementItem(s, 'fixed');
-    item.run!(undefined as never);
-    expect(s.placements.placementOf('fixed')).toBe('beside');
-    expect(title(item)).toContain(s.labels.cannotRemove('Fixed'));
-    expect((item.disabled as unknown as { value: unknown }).value).toBe(false);
-    // the next change of what it shows: the tip is its own again
-    s.place('fixed', 'over');
-    expect(title(item)).not.toContain(s.labels.cannotRemove('Fixed'));
-  });
-
-  it('the item’s greyed state follows its refusal as a state changes', () => {
-    const s = shell();
-    const no = new State<string | undefined>(undefined);
-    s.registerViews([view('doc', { home: 'stage', placements: { refuse: { beside: no, over: no, replace: no } } })]);
-    const disabled = placementItem(s, 'doc').disabled as unknown as { value: unknown };
-    expect(disabled.value).toBe(false);
-    no.set('Needs a document');
-    expect(disabled.value).toBe('Needs a document');
-    no.set(undefined);
-    expect(disabled.value).toBe(false);
+    expect(s.placements.pressTarget('doc')).toEqual({ reason: no });
   });
 });

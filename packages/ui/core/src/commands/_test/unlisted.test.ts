@@ -10,6 +10,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { KeysModel } from '../keys-model.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // A command kept out of the menu by its definition (commands §4.3, Unlisted): its key and its callers as they are.
 
@@ -21,6 +22,7 @@ function setup(listed: boolean | undefined, recents: string[] = []) {
   const context = new State<Ctx>({ log: [] });
   const saved: string[][] = [];
   const m = new CommandManager<Ctx>({
+    readParam: paramField,
     context: context.asReadonly,
     formats: { get: () => undefined },
     recents: { load: () => recents, save: (ids) => saved.push([...ids]) },

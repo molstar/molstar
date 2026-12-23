@@ -27,7 +27,7 @@ it. An app keeps its content, its tools, its views, its words and where it store
 - JupyterLab, Linear: taken, contributions ordered by id with a rest marker and overridden by a configuration; a
   failed lazy part showing its own failure line, the rest of the app working.
 - `@molstar/ui` itself: taken, its one docking model, the main area's region (split, top, maximize, grid), its ports
-  (a pane's port, `PaneMap`), its layers and its compact sheet; this design extends them, it never adds a second
+  (a pane's port), its layers and its compact sheet; this design extends them, it never adds a second
   engine.
 
 ## Decision
@@ -142,44 +142,28 @@ it. An app keeps its content, its tools, its views, its words and where it store
 
 - **One line over the main area** (`ToolbarLine`, `stage/`), in the stage's `toolbar` slot (D6): 36 px
   (`--msui-stage-line`), `--msui-stage-edge` in from the free rectangle's top, left and right edges, so it follows the
-  parts as they fold. Its segments in one order: the **chip** (a state the app sets: a word and Done, the existing
-  `ToolChip`'s pill, never cut), the **tool** segment (the app's tools as a toggle group, the active one pressed, one
-  that cannot run greyed with its reason), the **options** segment (the active tool's fields, or the app's options
-  when no tool is active), and the **view** segment at the end (buttons, menus or both).
-- **Items yield by priority, never a second line** (`lineFit`, pure, over measured widths): each item of the line has a
-  `priority` (a number, higher yields later) and a ladder of `forms`: `full` (icon and words, or a field at its width),
-  `icon` (icon only, its words the tip), `menu` (a row of its segment's ⋯ or of the line's one menu). While the line
-  does not fit, the item with the lowest priority that has a next form takes it; ties go to the later item. The
-  segments stay the line's order and grouping. The defaults keep the line's order without priorities: option fields
-  (10) under ⋯ first, view items (20) to `icon` then to the View menu (`viewMenuBelow` still sends the view items
-  that carry no priority of their own to its menu below its width; with priorities the fit alone decides), tools (30) to one menu; the chip never yields. Widths are the items' own, each form measured once
-  and kept, read once a layout write or a resize, never a frame. Why by item: an app keeps its most used items longest
-  at every width, across segments (the ribbon's group reduction).
-- **An activity after the tools** (`ToolbarLine.activity?: LineActivity`): one item the app owns, drawn after the tool
-  segment only while it holds something (`when`, a state), its width taken from the subject, so the tools and the view
-  keep the line's edges as it comes and goes. It never yields but to its `narrow` form (its icons), a step of the fit
-  at its priority (default 40, after the tools fold). Why after the tools: it is what a tool left the person in, read
-  beside it; before them, the tools would move as it comes and goes.
-- **Tool groups** (`tools` takes groups `{ id, label, tools }`): drawn with the toolbar's separators; folded to one
-  menu, the groups are its sections.
-- **The subject** (`ToolbarLine.subject?: LineSubject`): one item at the start of the options segment, with a
-  `minWidth` (default 120 px) and no maximum: it takes the width the other items' current forms leave. Its content is
-  the selection bar's (`count`, `label`, `focus`, `clear`, `actions`, `onMore`), both drawn by one part
-  (`SelectionSummary`, `status/`) that has no surface of its own and takes its host's button size
-  (`--msui-button-height`: the line's 28 px, the bar's 24 px) and type (`size`: the line's `sm`, the bar's `md`). Inside, the bar's fit: actions drop their words, then the
-  label cuts in the middle keeping its head and the count; its priority (default 25) decides when it falls to
-  `minWidth`, then to its `icon` form (the count a badge on one button, its menu the actions).
-- **A middle cut** (`CutText`, `cut: 'end' | 'middle'`, `components/cut-text/`): the end cut is CSS's ellipsis; the
-  middle cut is measured by `measureText(text, token)` (`styles/measure.ts`: one canvas 2D context, widths cached per
+  parts as they fold. It is a line of items (`ItemLine`, `components/item-line/`): one list of actions and content, each
+  item telling its block (a shared surface), its group, its priority and its forms. Why one list: named segments (tools,
+  options, view) are one app's layout; what a view's head or another app holds has other names and the same rule.
+- **Items yield by priority, never a second line** (`lineFit`, pure, over told or once measured widths): each item has a
+  ladder of `forms`: `full` (icon and words, or content at its width), `min` (content at its least), `icon` (its words the
+  tip), `menu` (a row of its block's menu, or of the line's one menu). While the line does not fit, the item with the
+  lowest priority that has a next form takes it; ties go to the later item. Items of one set fold `together`. Why by item:
+  an app keeps its most used items longest at every width, across blocks (the ribbon's group reduction).
+- **The selection as an item** (`subjectItem`), with a `minWidth` (default 120 px) and no maximum: it takes the width the
+  other items' forms leave. Its content is the selection bar's (`count`, `label`, `focus`, `clear`, `actions`, `onMore`),
+  both drawn by one part (`SelectionSummary`, `status/`) that has no surface of its own and takes its host's button size
+  (`--msui-button-height`: the line's 28 px, the bar's 24 px) and type (`size`: the line's `sm`, the bar's `md`). Inside,
+  the bar's fit: actions drop their words, then the label cuts in the middle keeping its head and the count; then its
+  `icon` form (the count beside one button's icon, its menu the actions).
+- **A middle cut** (`CutMiddle`, `components/cut-text/cut-middle.tsx`; the end cut is the styles' alone, styles › 10)
+  is measured by `measureText(text, token)` (`styles/measure.ts`: one canvas 2D context, widths cached per
   token and string, at most 2,000 entries; headless, a per-token average advance), the longest head and tail that fit
   around "…", the head kept whole up to `keep` characters, a 2 px slack; the whole text in the tip (styles › 10's cut
   text). Why measured: CSS has no middle cut; a long name keeps both its ends (window titles, breadcrumbs).
-- **Compact keeps four**: under `StageModel.compact`, the items with `keep: 'compact'` stay (by default the activity
-  narrow, the active tool, the subject in its icon form with its ⋯) and the rest go to the view's one menu; with
-  neither activity nor subject, the line is one menu whose face is the active tool's icon (the tools as a choice, then
-  the options, then the view rows).
-- **Idle hide** (`idleHideMs`, default off): with no pointer move or key over the stage for that long, the segments
-  fade and take no pointer; `:focus-within` and any move bring them back. Off under reduced motion's fade (they show).
+- **Compact keeps what the person is doing**: under `StageModel.compact`, the items with `keep` stay in their last form on
+  the line, with the one that is on of those kept so, and the rest go to one menu; with none kept, the line is one menu
+  whose face is the icon of the tool that is on.
 - **The corner toolbar stays** (`StageToolbar`, stage › 3.2): an app picks the line, the corner, or both. Why: an app
   with a handful of view actions keeps a pill in its corner; one with tools and their options needs the line.
 
@@ -198,19 +182,15 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   `place` returns `{ ok: true, changed }` or `{ ok: false, reason }`; the reason is the app's words. A command for it,
   `view.place` (`shellCommands`), greys a refused row with its reason. Why: a view that cannot sit beside the content
   (too wide, a document lacking its data) says so where the person asked.
-- **An over view as a card** (`placements.overFrame?: 'frame' | 'card'`, default `frame`): with `card` the over host
-  draws the view's body on a raised card (the surface, its line and shadow) with no header and no ✕, centred in the
-  content's rectangle clear of the line and the status row (`contentInsets`), at most `placements.cardMax` (default
-  960 × 640 px), the content dimmed to 60 % behind it. Its name, menu and close are the line's over item. Escape removes
-  it as it does a framed one. A property of the view, not of a `place` call: two calls never draw one view two ways.
-  Why: a drawing over the content whose marks never mix with the content's, one line over both (the authors,
-  2026-12-11).
-- **The over view's item** (`overItem(shell, labels?)`, `shell/placement-items.ts`): one toolbar item for the view that
-  is over (none without one): its icon and title (cut by its form), a press opening its menu (the placements by
-  `placementRows`, then the view's own rows), a trailing ✕ placing it off ("Close <title>", `ShellLabels.closeOver`).
-  For a framed view too; the app puts it where it wants, as `placementItem`. Its face is the view's drag handle (docking
-  L2: a drag from it moves the view, a press opens its menu). Why: the thing in focus puts its name and close on the
-  shared bar, one line over both.
+- **An over view as a card** (`placements.card?: { at?, width?, height?, header? }`): the view on a floating card in the
+  content's rectangle clear of the line and the status row (`contentInsets`), at most its size (default 960 × 640 px).
+  In the middle the content is dimmed to 60 % under it; at a corner the rest stays live. Its header is a window's; with
+  `header: false` its name, menu and close are the app's, on the line. Escape removes it as it does a view over the whole
+  content. A property of the view, not of a `place` call: two calls never draw one view two ways. Why: a drawing over the
+  content whose marks never mix with the content's, one line over both (the authors, 2026-12-11).
+- **An over view's name and close on the shared bar** are the app's item: the shell gives which view is over
+  (`placements.over`), its places as rows (`placementRows`), its close (`place(ref, 'off')`) and its handle
+  (`viewHandle`, docking L2). Why: the thing in focus puts its name and close on the shared bar, one line over both.
 - **A replace that keeps the content's chrome** (`placements.replaceKeeps?: 'none' | 'chrome'`, default `none`): with
   `chrome`, `place(ref, 'replace')` draws the view in the content's share over the content's ground, the stage's line,
   its status row and its bands kept over it (the content's picture paused under it, its chrome live); the content pane
@@ -227,8 +207,7 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   past the slop starts the shell's drag of that view (docking L2's compass, Over and In place among the targets); a
   press without a drag opens the view's places as a menu (`placementRows`). Why: a view drawn by the app (a grip in a
   body, a chip on the line) moves as one the shell frames.
-- **A view's first placement** (`placements.first?: StagePlacement`): the placement a press of its `placementItem` (and
-  `pressTarget`) takes first, then its others in the order beside, over, replace. Why: a view whose first place is
+- **A view's first placement** (`placements.first?: StagePlacement`): the placement a press takes first (`pressTarget`), then its others in the order beside, over, replace. Why: a view whose first place is
   over.
 - **A docked home** (`placements.home?: true`): a placed view keeps its tab's place in the group it lives in (where
   the person last put it, docking L2's "home follows a move"; else its def's `home`); `place(ref, 'home')`, `off` and
@@ -237,14 +216,8 @@ the focus on the page too when the shell was the last used. `over` and `replace`
 - **Motion** (styles › 7.1): to or from `off`, a cut; into or out of `over`, a fade (`--msui-motion-base`); between
   `beside` and `replace`, a slide; under reduced motion, a fade at most. The panes still show and hide at once where
   shell › 2.1 says (maximize); a placement's motion is the placed view's, never every pane's.
-- **Linked panes** (`PaneLinks`, `shell/pane-map.ts`, app side, DOM-free): sets of pane ids the app keeps in step
-  (`link(a, b)`, `unlink(pane)`, `linked(pane)`); the shell draws a link mark on a linked pane's header and offers
-  Link and Unlink in the pane menu; what is kept in step (a camera, a selection, a range) is the app's. Why: the shell
-  knows panes, not what they show.
-- **The stage's views and the toolbar**: `placementItem(shell, ref, labels)` makes the view segment's item for one
-  view: a press toggles it (off to its last placement, else off), its menu offers the placements as a choice with
-  refused rows greyed. `paneToggle(shell, ref)` makes an item pressed while a view shows (a toolbar part bound to a
-  pane).
+- **The stage's views and a toolbar**: the app makes the item. `placements.pressTarget(ref)` says where a press puts a
+  view (its last placement when it is allowed, else the first it allows) or why nowhere; `placementRows` its menu.
 
 ### D5. Homes at the left, the right and the bottom
 
@@ -264,7 +237,7 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   bar an app shows while something waits on the person), `lead` (top left, under `top`), `topRight` (stage › 2's
   column), the bottom row (`status`, the `row` slots, `corner`), `overlays`. Each slot is one line that yields by
   cutting (`overflow: clip`, its text with an ellipsis and whole on hover, components C1), never by overlapping or
-  wrapping, in an order per line (the bottom row: `status`, then the `row` slots; the top: `lead` before `top`);
+  wrapping (a status message alone wraps, upwards: status › 2), in an order per line (the bottom row: `status`, then the `row` slots; the top: `lead` before `top`);
   `corner`, `toolbar`'s chip and the hover label never yield, and `topRight` never cuts: it scrolls in its own column
   (stage › 2). `lead` is a column of lines: its items stack, each one line that cuts on its own (an app's bars under
   each other, GATE 2). Why per line: slots on different lines never compete for the same width.
@@ -282,7 +255,7 @@ the focus on the page too when the shell was the last used. `over` and `replace`
   `max` shown (a state: the app gives 1 while compact), the rest behind "N more" and back with "Fewer"
   (`StageLabels.more(n)`, `fewer`); each part's own `when` decides whether it counts.
 - **The hover relay** (`relayHover(from, stage)`): pointer moves over an element outside the stage (a band above it)
-  drive the stage's hover label, at most once a frame, as stage › 3.1's `data-msui-hover-source` does inside it.
+  drive the stage's hover label, at most once a frame, as hover-label › 1's `data-msui-hover-source` does inside it.
 
 ### D7. Views registered after mount
 
@@ -319,12 +292,14 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   tries again. Why: every app wrote the same debounce around `save`. The layout is a preference of the person, not part of
   what they view: the port is the app's preference storage, never a saved session or snapshot of the content. Why: a
   shared session opens in the receiver's own layout.
-- **A window's place is kept** (`ShellLayout.places?: Record<ref, Rect>`): a view's last window rectangle, saved with
-  the layout (not only for this visit, shell › 2 Window geometry), unless `remember` is false. **A free corner**
-  (`freeCorner(area, size, occupied, { inset, top })`, `layout.ts`): the first corner, top right then top left, bottom
-  left, bottom right, that no occupied corner takes, under a top inset (a band). Window placement with no kept place
-  uses it when the app gives `occupied` (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is
-  dropped and the layout kept: a window's place is secondary to the layout.
+- **A view's place is kept** (`ShellLayout.places?: Record<ref, KeptPlace>`, `{ floating?, rect?, edge?, mode?, at?, size? }`): where a view
+  was left (in a window or docked, its last window rectangle, the edge, mode, order and kept size of a band it left),
+  part of the layout, unless `remember` is false: only a reset forgets it, the reset's undo brings it back; a named
+  layout's own places win over it, an undo gives back what its step changed. **A free corner**
+  (`freeCorner(area, size, occupied, { inset, within })`, `layout.ts`): the first corner, top right then top left, bottom
+  left, bottom right, that nothing takes, of the free rectangle. Window placement with no kept place uses it when the app
+  says what is taken (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is dropped and the layout
+  kept: a view's place is secondary to the layout.
 - **A conditional view gives way to the one before**: when the active view of a group becomes absent (`visible` false),
   the group shows the view it showed before it that is still there (a short history per group, kept for the session),
   else its first; a folded group stays folded.
@@ -332,7 +307,7 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   failed load draws one line in the view ("<what> could not load", `ShellLabels.loadFailed`) with a Retry, and the app
   goes on.
 - **Ordered contributions** (`ordered(entries, order, { rest: RestMarker })`, `overridden(entries, overrides)`,
-  `shell/contributions.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
+  `contribution-order.ts`): an id list where a rest marker stands for the others in their own order, an unknown id
   or a second rest marker refused with a reason; an override `null` removes an entry, an object patches it keeping its
   id, and an override of an unknown id is ignored (a part registered late, D7, may be overridden before it exists). For views, rail items, sections and toolbar items alike. `@molstar/core` is checked first for a fit
   (`data/util/`); none orders by an id list with a rest marker today: both stay in the
@@ -362,8 +337,8 @@ under a chart). It is one concept for every edge and every app, in place of the 
   inner edge sets a size the person keeps (saved with the layout, D9's keeper), a double-click fits it again.
 - **Little chrome**: no frame header and no title; at its end, on hover or focus, its fold and, when it has rows, its
   menu (Over or Push, Move to another edge, Nearer the edge, Hide: hidden in place, Put back returns it, docking L2;
-  never Fold, the button beside it), also on a right-click; the view places them to line up with its content
-  (`band.end`, px from the end corner). Why: a band reads as part of the content, not as a panel; the authors at
+  never Fold, the button beside it), also on a right-click; they lie past the band's inner edge, `band.end` px from its end (in line
+  with the view's content), or in room of their own at its end where another band, a pane's header or the folded ones' stack is there. Why: a band reads as part of the content, not as a panel; the authors at
   GATE 2: "we don't need to be this verbose about the panel", "if we are showing the fold button, we don't need the
   fold in ...", and the button "aligned with the sequence bar".
 - **Folded, it takes no room**: the content gets its height (or width) back, the free rectangle is not inset, and its
@@ -454,19 +429,16 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | `ShellOptions.sizes` | left, right 340; bottom 180 | a column's and a strip's usual size | any px |
 | `ShellOptions.bottomFold` | `rail` | every folded thing on the rail, nothing over the main area | `handle` |
 | `--msui-shell-edge` | 28 px | an icon button and its inset | not built |
-| `ToolbarLine.viewMenuBelow` | 800 px | the view segment's room beside tools and options | any px |
-| line item `priority` | fields 10, view 20, subject 25, tools 30, activity 40 | the line's order without priorities | segment order only (rejected) |
-| line item `forms` | fields `full, menu`; view `full, icon, menu`; tools `full, menu`; activity `full, narrow` | each kind's own steps | |
-| `ToolbarLine.activity` | none | | |
+| line item `priority` | 0, ties to the later item | the list's order alone decides until an app says more | per kind (one app's order) |
+| line item `forms` | an action `full, icon, menu`; content `full`, and `menu` with a row | each kind's own steps | |
 | `LineSubject.minWidth` | 120 px | a count and a few characters each side of a middle cut | any px |
 | `measureText`'s cache | 2,000 entries | a line, a breadcrumb, a legend | unbounded |
-| `placements.overFrame` | `frame` | the over view as built | `card`; a `place` option (rejected) |
-| `placements.cardMax` | 960 × 640 px | a drawing's room beside the content's edge | px |
+| `placements.card` | none | the over view covers the content's share | a card at the middle or a corner; a `place` option (rejected) |
+| `placements.card.width`, `height` | 960 × 640 px | a drawing's room beside the content's edge | px or a share |
 | `placements.first` | beside, over, replace | the press order as built | any placement |
 | `placements.drop` | `window` | a drop on the content's centre as built | `stage`: In place and Over on the compass |
 | `placements.replaceKeeps` | `none` | the replace as built | `chrome` |
 | `region.size` | one number | | by side |
-| `ToolbarLine.idleHideMs` | off | a toolbar hiding by itself surprises | ms |
 | `Stage` over dim (`--msui-stage-over-dim`) | 0.6 | the content stays readable under a view over it | 0..1 |
 | `CornerStack.max` | 2 | a corner never covers the content | a state |
 | `band.mode` | the view's (default `over`) | a band reads with the content | `push` |
@@ -498,26 +470,26 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 
 - **Amends** shell › 1 ("Docked is beside the main area" becomes one of two layouts), › 2 (homes, folds, `free`,
   `places`, `placements`, `badge`, late registration, the fold's `by` in the layout's version), › 2.1 (placements, the
-  `over` home, `PaneLinks`), › 3.1 (the fold button), › 3.3 (edges and headers), › 3.6 (nothing), › 5; stage › 2 (the
+  `over` home), › 3.1 (the fold button), › 3.3 (edges and headers), › 3.6 (nothing), › 5; stage › 2 (the
   `toolbar` slot, four-edge insets, corner stacks, the hover relay), › 3.3 (the chip in the line); styles › 8.1 (the
   edge's and the line's sizes).
 - **Parts added**: bands (the `band` placement, its fit, its fold, its guides), `ToolbarLine`, `CornerStack`, `keepLayout`, `freeCorner`, `lazyView`, `ordered`/`overridden`,
-  `placementItem`, `paneToggle`, `relayHover`, `PaneLinks`.
+  `relayHover`.
 - **Reconciled with Struct\*'s viewer** (each a lane; Struct\* composes the shared part, its defaults stay its own):
   its layout keeper becomes `keepLayout` with its settings group as the store and `freeCorner`; its conditional tabs
   become D9's fallback; its open list of panes uses `ShellModel.float`/`dock` and the kept places; `ordered`,
   `overridden` and `chunkView` become D9's; its corner overlays become `CornerStack`; its toolbar's overflow group and
-  pane items become the toolbar's overflow block and `paneToggle`; its hover relay becomes `relayHover`; its `view.*`
+  pane items become the toolbar's overflow block; its hover relay becomes `relayHover`; its `view.*`
   commands that duplicate `shellCommands` (back, expand, fullscreen, reset layout) are taken from `shellCommands`
   (Struct\*'s `view.set-layout` and `view.show-tabs` stay its own); its sequence band (a `top` view, its kept height, its fit at
   `maxShare` 0.4, its hover relay) becomes a band at the top. Struct\* keeps `docking: 'beside'` and its corner
   pill unless the authors move it (Tensions).
-- **The line by items**: `lineFit` reads items' widths, `LineSizes` keeps the paddings; `SelectionBar` draws
-  `SelectionSummary` in its frame, its behaviour unchanged; `CutText` and `measureText` are parts of their own; a line
-  with only `tools`, `options` and `view` lays out as without priorities (a test at 13 widths). `ToolbarLine` is
+- **The line by items**: `lineFit` reads items' widths, `DefaultLineSizes` keeps the paddings; `SelectionBar` draws
+  `SelectionSummary` in its frame, its behaviour unchanged; `CutText` and `measureText` are parts of their own; a
+  drawing app's line is pinned at 13 widths. `ToolbarLine` is
   composed by the package's stories only: Struct\*'s and Seq\*'s viewers are untouched.
-- **Over, in place, the grid, strips**: `OverHost` reads `overFrame`, `data-dimmed` only when framed; the region's
-  replace has a second form; `PlaceResult` gains `folded`; `ShellLabels` gains `closeOver(title)` and the band header's
+- **Over, in place, the grid, strips**: `OverHost` reads `card`, `data-dimmed` only when framed; the region's
+  replace has a second form; `PlaceResult` gains `folded`; `ShellLabels` gains the band header's
   labels; `arrangeGrid` reads the free rectangle under `over`. Struct\*'s placements, bands and grid under `beside` are
   unchanged (its tests).
 - **Edge cases**: a lower group folded under a folded column reports folded and unfolds with it; a moved group folds
@@ -528,7 +500,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
   the main area's canvas never resized (a test: the main area's size unchanged across a fold); a fold's slide reads no
   layout per frame; `_test/free.quick.ts` (allocation, a drag's frame: 0 B warm).
 - **Matrix cells** (§interaction-matrix): a docked part × fold, unfold, reveal, remove, put back; a stage view ×
-  replace, beside, over, off, link; each a test that drives its gesture.
+  replace, beside, over, off; each a test that drives its gesture.
 
 ## Tensions
 
@@ -564,7 +536,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | D8 sections with a count | shell/model › 2. The model |
 | D9 keeping the layout, lazy views, ordered contributions | shell/model › 2. The model |
 | D10 bands along an edge of the content | shell/model › 2.1 The main area's region: the split stage |
-| D3 items by priority, the activity, tool groups, the subject, compact keeps four | stage › 3.2 The toolbar › Items yield by priority |
+| D3 items by priority, the activity, tool groups, the subject, compact keeps four | item-line › 2. The fit › By priority |
 | D3 the subject's shared summary | status › 2. The views › SelectionSummary |
 | D3 a middle cut | styles › 10. Shared patterns › A middle cut |
 | D1 the content share's insets | shell/model › 2.1 The main area's region › The content share's insets |

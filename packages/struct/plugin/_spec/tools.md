@@ -25,12 +25,14 @@ dispose read `models.tool` as optional, and `measurement` depends on `tools`. Th
 (`tool-runs.ts`, plugin › Commands › Lazy).
 
 - `tool.set { tool?, args? }` turns one on: none named, the last one on (else the first declared), its args the tool's
-  last (the M key; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends first
-  (its `end`), then its `start` (a start that fails leaves no tool on); a tool no part declares is `struct.tool.unknown`
-  (`data.tools`: those composed). `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its
-  `pick` (no tool on: `blocked`). All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make
-  what the tool makes: a measurement, its own step). A tool's command runs as the tool's run does (origin, signal:
-  inside a group, the group's); its failure is the run's, with its code, else `struct.tool.failed`.
+  last (`measurement.tool`; "Measure from here" keeps the kind); on already as asked, `changed: false`; the one on ends
+  first (its `end`), then its `start` (a start that fails leaves no tool on); the tool on in another mode starts over
+  without going off (its `end` is told `again`), so its chip keeps the focus, and a start that then fails or is stopped
+  runs the `end` whole, whatever stopped it; a tool no part declares is `struct.tool.unknown` (`data.tools`: those
+  composed). `tool.clear` ends it (nothing on: `changed: false`). `tool.pick { target }` runs its `pick` (no tool on:
+  `blocked`). All `view`, unrecorded, no step; `set` and `pick` declare `queues` (a pick may make what the tool makes: a
+  measurement, its own step). A tool's command runs as the tool's run does (origin, signal: inside a group, the
+  group's); its failure is the run's, with its code, else `struct.tool.failed`.
 - **The canvas is the tool's** while it is on (`tools.behavior.canvas`): a canvas click on something runs `tool.pick`
   with its target, whatever the modifiers, and never a double click's (the pointer input counts each click alone); the
   pointer bindings yield every canvas gesture (plugin › Events › Bindings), so a tool's clicks never change the
@@ -211,16 +213,18 @@ layers), what they share (the cuts, the representations, the one commit a step w
 ### Superposition
 
 Each method superposes structures onto the reference (the first loaded, or `reference`) with the engine's algorithms
-(`alignAndSuperpose`, `tmAlign`, `superposeLigandsByMccs`, the SIFTS mapping, `superpose`) and writes one conformation
-transform per structure in one step, tagged with what it was superposed onto, how and the RMSD (the tree is the record:
-undo, sessions). The positions are the structures as loaded, so the result is the reference's own transform composed
-with it, and the same inputs give the same transform: "already so", `changed: false`. What a structure contributes is
-its `targets` entry, else its selection, else its first polymer chain; why it cannot is `struct.superposition.unusable`
-(no polymer, not one chain, fewer than `config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes
-`atoms`, each structure's targets in the order given (the picks: v5's one-atom history entries, paired in that order,
-never merged), else `target` in every structure it selects in; the first of `atoms` leads unless `reference` names one.
-`by-database` leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the
-structures still where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
+(`alignAndSuperpose`, `tmAlign`, `superposeLigandsByMccs`, the SIFTS mapping, `superpose`: with the runs in `run.ts`, a
+chunk loaded at the first run; `superposition.list` and what reads the record, `record.ts`, are not in it: the panel
+reads the list after every step, offline too) and writes one conformation transform per structure in one step, tagged
+with what it was superposed onto, how and the RMSD (the tree is the record: undo, sessions). The positions are the
+structures as loaded, so the result is the reference's own transform composed with it, and the same inputs give the same
+transform: "already so", `changed: false`. What a structure contributes is its `targets` entry, else its selection, else
+its first polymer chain; why it cannot is `struct.superposition.unusable` (no polymer, not one chain, fewer than
+`config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes `atoms`, each structure's targets in the
+order given (the picks: v5's one-atom history entries, paired in that order, never merged), else `target` in every
+structure it selects in; the first of `atoms` leads unless `reference` names one. `by-database` leaves out the
+structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures still where a
+superposition put them; `.remove` puts one (or every) structure back and drops the record.
 
 ### State tree
 
@@ -370,9 +374,10 @@ the other numbering beside it, named ("MET 23 label 1"), when they differ: EC-32
 23–34 · 12 residues"), `core.chain` (the chain in the numbering, the entity's description), `core.structure` (entry,
 model, operator; muted).
 
-- **A line says its format**: `text` (default), `html` (inline markup for `@molstar/ui`'s safe inline parser: its tags
-  only, the data escaped with `escapeHtml`), `markdown`. A format left out of `config.interaction.labels.formats` is
-  shown as its text (`lineText`: tags dropped, references decoded). `label` is the lines as text, one a line.
+- **A line says its format**: `text` (default), `html` (inline markup: `b`, `strong`, `i`, `em`, `sub`, `sup`, `small`,
+  `br` only, the data escaped with `escapeHtml`), `markdown`. The viewer shows every line as its text. A format left out
+  of `config.interaction.labels.formats` is shown as its text (`lineText`: tags dropped, references decoded). `label` is
+  the lines as text, one a line.
 - **A group's lines merge** into one ("Validation: clash; outlier"), at the first's place, a warning when one is.
 - **Bounded**: lines are made for the hovered target only, when read; a provider past
   `config.interaction.labels.budgetMs` (2, timed on the clock port's `now`: a test's `manualClock({ now: 'frame' })`

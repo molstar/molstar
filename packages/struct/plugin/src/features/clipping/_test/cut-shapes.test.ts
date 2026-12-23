@@ -74,7 +74,7 @@ describe('a cut drawn on the view (plugin › Tools › Clipping, Draw)', () => 
     const plane = drawnCut('plane', frame, [140, 100], drawn, placement);
     close(plane.position, [20, 20, 30]);
     // dragged to the right: the side below the line (the screen's down) is cut away, as the outline's arrow shows
-    // (`clip-draw-layer.tsx`: the line turned a quarter clockwise on the screen)
+    // (`clip-draw.tsx`: the line turned a quarter clockwise on the screen)
     close(plane.normal, [0, -1, 0]);
     close(drawnCut('plane', frame, [60, 100], drawn, placement).normal, [0, 1, 0]);
     const shaft = drawnCut('cylinder', frame, [110, 100], drawn, placement);

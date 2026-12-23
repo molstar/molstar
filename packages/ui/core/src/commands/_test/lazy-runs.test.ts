@@ -16,6 +16,16 @@ type Def = CommandDefinition<object>;
 const stub = (id: string): CommandStub<Def> => ({ id, title: id, category: 'Test', effect: 'read' });
 const call = (c: Def) => c.run({}, {}, new AbortController().signal, {});
 const formats: CommandFormats<object> = { get: () => undefined };
+/** A load settled by hand. */
+const deferred = () => {
+  let resolve!: (m: object) => void;
+  let reject!: (e: Error) => void;
+  const promise = new Promise<object>((ok, no) => {
+    resolve = ok;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
 
 describe('lazyRuns', () => {
   it('keeps the stub whole and runs its id; the chunk is loaded and made once', async () => {
@@ -123,6 +133,88 @@ describe('lazyRuns', () => {
     resolve({});
     await expect(pending).rejects.toMatchObject({ code: 'commands.lazy.disposed' });
     expect(make).not.toHaveBeenCalled();
+  });
+
+  describe('a run ended while its chunk loads', () => {
+    const setup = () => {
+      const chunk = deferred();
+      const load = vi.fn(() => chunk.promise);
+      const effect = vi.fn(() => ({ data: 1 }));
+      const manager = new CommandManager<object>({ context: new State({}).asReadonly, formats });
+      const lane = { category: 'Test', effect: 'commit' as const };
+      manager.register(lazyRuns<Def, object>([{ id: 'x.a', title: 'A', ...lane }], load, () => ({ 'x.a': effect })));
+      manager.register([{ id: 'x.next', title: 'Next', ...lane, run: () => ({ data: 'next' }) }]);
+      return { chunk, load, effect, manager };
+    };
+
+    it('ends then, though the load never settles, and the lane goes on', async () => {
+      const { manager, load, effect } = setup();
+      const cancel = new AbortController();
+      const run = manager.run('x.a', {}, { signal: cancel.signal });
+      const next = manager.run('x.next');
+      await vi.waitFor(() => expect(load).toHaveBeenCalled());
+      cancel.abort();
+      expect(await run).toMatchObject({ ok: false, code: 'aborted' });
+      expect(await next).toMatchObject({ ok: true, value: 'next' });
+      expect(effect).not.toHaveBeenCalled();
+      manager.retire();
+    });
+
+    it('never runs when the chunk arrives; the next run has it', async () => {
+      const { manager, chunk, load, effect } = setup();
+      const cancel = new AbortController();
+      const run = manager.run('x.a', {}, { signal: cancel.signal });
+      await vi.waitFor(() => expect(load).toHaveBeenCalled());
+      // the chunk first, the cancel before the run has gone on
+      chunk.resolve({});
+      cancel.abort();
+      expect(await run).toMatchObject({ ok: false, code: 'aborted' });
+      expect(effect).not.toHaveBeenCalled();
+      expect(await manager.run('x.a')).toMatchObject({ ok: true, value: 1 });
+      expect(load).toHaveBeenCalledTimes(1);
+      manager.retire();
+    });
+
+    it('cancelled between the chunk and the run, it does not run', async () => {
+      const cancel = new AbortController();
+      const effect = vi.fn(() => ({}));
+      const [a] = lazyRuns<Def, object>(
+        [stub('x.a')],
+        async () => ({}),
+        () => {
+          cancel.abort();
+          return { 'x.a': effect };
+        },
+      );
+      await expect(a!.run({}, {}, cancel.signal, {})).rejects.toMatchObject({ name: 'AbortError' });
+      expect(effect).not.toHaveBeenCalled();
+    });
+
+    it('leaves another run of the same load waiting; a failure after both left is nobody’s', async () => {
+      const [a] = lazyRuns<Def, object>(
+        [stub('x.a')],
+        () => Promise.resolve({}),
+        () => ({ 'x.a': () => ({ data: 1 }) }),
+      );
+      const cancel = new AbortController();
+      const cancelled = Promise.resolve(a!.run({}, {}, cancel.signal, {}));
+      const other = call(a!);
+      const reason = new Error('left');
+      cancel.abort(reason);
+      await expect(cancelled).rejects.toBe(reason);
+      expect((await other).data).toBe(1);
+
+      const failing = deferred();
+      const load = vi.fn().mockReturnValueOnce(failing.promise).mockResolvedValue({});
+      const [b] = lazyRuns<Def, object>([stub('x.b')], load, () => ({ 'x.b': () => ({ data: 2 }) }));
+      const left = new AbortController();
+      const run = Promise.resolve(b!.run({}, {}, left.signal, {}));
+      left.abort();
+      await expect(run).rejects.toMatchObject({ name: 'AbortError' });
+      failing.reject(new Error('offline'));
+      await new Promise((r) => setTimeout(r, 0));
+      expect((await call(b!)).data).toBe(2);
+    });
   });
 
   it("the host's errors replace the default ones", async () => {

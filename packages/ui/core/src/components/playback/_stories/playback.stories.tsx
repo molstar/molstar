@@ -14,7 +14,10 @@ import { Button } from '../../button/button.js';
 import { Segmented } from '../../segmented/segmented.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import type { PlaybackLabels } from '../labels.js';
-import { MuteButton, PlaybackDeck, StepCard as StepCardView, StepperRow } from '../playback.js';
+import { PlaybackDeck } from '../playback-deck.js';
+import { MuteButton } from '../playback-parts.js';
+import { StepCard as StepCardView } from '../step-card.js';
+import { StepperRow } from '../stepper.js';
 import { TimelineRow } from '../timeline-row.js';
 import { type Step, Stepper as StepperRef } from '../stepper-model.js';
 import {

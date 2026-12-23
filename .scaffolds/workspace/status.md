@@ -19,6 +19,7 @@ release. This scaffold holds the v6-wide plans and designs, written before the m
 |---|---|---|
 | v6 | the remaining architecture and release work | [plans/checklist.md](plans/checklist.md) |
 | workers | web workers: proposed, a first use | [plans/workers.md](plans/workers.md) |
+| plugin size | the minimal Struct\* plugin is 1,375 kB gzipped: a composition takes a part, or opts in to its lazy loader | [plans/plugin-size.md](plans/plugin-size.md) |
 | release | 6.0.0-dev.1: the Struct\* and Seq\* packages public, publish metadata, a local registry rehearsal, the publish | not started |
 
 ## Next

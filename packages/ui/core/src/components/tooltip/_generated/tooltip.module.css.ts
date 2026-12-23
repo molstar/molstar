@@ -17,13 +17,13 @@ export const classes = {
 defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
 .msui-tooltip-tooltip {
   z-index: var(--msui-z-tooltip);
-  max-width: 240px;
+  max-width: min(240px, var(--msui-float-width, 240px));
   padding: var(--msui-space-1) var(--msui-space-2);
   border-radius: var(--msui-radius-md);
   background: var(--msui-text);
   color: var(--msui-bg);
   font-size: var(--msui-text-xs);
-  max-height: calc(100vh - 2 * var(--msui-space-1));
+  max-height: var(--msui-float-height, 100vh);
   white-space: normal;
   overflow-wrap: anywhere;
   pointer-events: none;
@@ -41,7 +41,7 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
 }
 
 .msui-tooltip-tooltip[data-kind="overflow"] {
-  max-height: calc(100vh - 2 * var(--msui-space-1));
+  max-height: var(--msui-float-height, 100vh);
   white-space: normal;
   text-overflow: clip;
   overflow-wrap: anywhere;
@@ -49,13 +49,12 @@ defineStyles('components/tooltip/tooltip.module.css', `@layer msui.components {
 }
 
 .msui-tooltip-tooltip[data-kind="row"] {
-  max-width: 480px;
+  max-width: min(480px, var(--msui-float-width, 480px));
   padding: var(--msui-space-1) var(--msui-control-inset);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   color: var(--msui-text);
-  box-shadow: 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   font-size: var(--msui-text-sm);
   white-space: normal;
   overflow-wrap: anywhere;

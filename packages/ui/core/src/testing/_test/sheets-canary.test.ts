@@ -13,6 +13,7 @@
 // computed style, and the axe helper that reads the shell's clip, see nothing when the flattening is off; this fails.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { classes as bands } from '../../shell/_generated/bands.module.css.js';
 import { classes } from '../../shell/_generated/shell.module.css.js';
 import { adoptStyles, releaseStyles } from '../../styles/registry.js';
 
@@ -35,15 +36,11 @@ describe('the registry’s sheet is applied flat in jsdom (its canary)', () => {
     expect(getComputedStyle(element(classes.shell)).overflow).toBe('hidden');
   });
 
-  it('a nested rule whose selector does not begin with `&`, in a layer: a band’s body under its edge', () => {
+  it('a rule under another element’s attributes: an upright band’s content', () => {
     adoptStyles(document);
-    const top = element(classes.bandBody, element('', document.body, { edge: 'top' }));
-    const left = element(classes.bandBody, element('', document.body, { edge: 'left' }));
-    expect(getComputedStyle(top).overflowX).toBe('hidden');
-    expect(getComputedStyle(left).overflowY).toBe('hidden');
-    // the rule it nests in applies alone where no edge holds the body
-    const alone = getComputedStyle(element(classes.bandBody));
-    expect(alone.overflow).toBe('auto');
-    expect(alone.overflowX).not.toBe('hidden');
+    const left = element(bands.content, element('', document.body, { band: 'x', edge: 'left' }));
+    expect(getComputedStyle(left).height).toBe('100%');
+    // the nested rule only: nothing where no edge holds the body
+    expect(getComputedStyle(element(bands.content)).height).not.toBe('100%');
   });
 });

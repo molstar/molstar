@@ -172,7 +172,8 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
         if (p && p !== 'indeterminate' && p.label) seen.push(p.label);
         if (n === 2 && task) plugin.models.tasks.cancel(task.id);
       };
-      expect(await m.render()).toBe('Cancelled · nothing saved');
+      // the status line says a person's run: the view has nothing to add
+      expect(await m.render()).toBe('');
       expect(seen).toEqual(['Rendering frame 1 of 12', 'Rendering frame 2 of 12']);
       expect(m.info.value).toBe('Cancelled · nothing saved');
       expect(saved).toHaveLength(0);
@@ -187,6 +188,39 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
       await settle();
       expect(m.footer.value.kind).toBe('ready');
     } finally {
+      gate = undefined;
+      m.dispose();
+    }
+  });
+
+  it('a run that fails or is cancelled is said once, by the status line (ui’s commands §4.10)', async () => {
+    const m = new AnimationModel(plugin, ports);
+    const lines: string[] = [];
+    const sub = viewer.status.current.subscribe((x) => x && lines.push(x.text));
+    const create = backend.create;
+    try {
+      m.form.set('length', 0.2);
+      await settle();
+      for (const way of ['cancelled', 'failed'] as const) {
+        if (way === 'failed') {
+          backend.create = async () => {
+            throw new Error('no encoder');
+          };
+        } else {
+          gate = () => {
+            const task = plugin.models.tasks.list.value.find((t) => t.holds);
+            if (task) plugin.models.tasks.cancel(task.id);
+          };
+        }
+        lines.length = 0;
+        const text = await m.render();
+        await settle();
+        gate = undefined;
+        expect([text, new Set(lines).size], `${way}: ${lines.join(' | ')}`).toEqual(['', 1]);
+      }
+    } finally {
+      sub.unsubscribe();
+      backend.create = create;
       gate = undefined;
       m.dispose();
     }
@@ -208,7 +242,8 @@ describe('Export › Animation (Struct* viewer part)', { shuffle: false }, () =>
         const task = plugin.models.tasks.list.value.find((t) => t.holds);
         if (task) plugin.models.tasks.cancel(task.id);
       };
-      expect(await m.render()).toBe('Cancelled · nothing saved');
+      // the status line says a person's run: the view has nothing to add
+      expect(await m.render()).toBe('');
       expect(region()).toBeUndefined();
       // a run to the end: the run's region
       gate = undefined;

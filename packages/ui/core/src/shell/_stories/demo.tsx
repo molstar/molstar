@@ -7,6 +7,8 @@
  */
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { paneMenu } from '../view-menu.js';
+import { stageCanvas } from '../../stage/stage-canvas.js';
 import { CommandManager } from '../../commands/manager.js';
 import { shellCommands } from '../shell-commands.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -14,27 +16,29 @@ import { ActionFooter } from '../../components/action-footer/action-footer.js';
 import { Button } from '../../components/button/button.js';
 import { Expandable, ExpandableList } from '../../components/expandable/expandable.js';
 import { Icon } from '../../components/icon/icon.js';
-import { GlassWordmark } from '../../components/logo/glass-wordmark.js';
-import { ParamsForm } from '../../components/params/params-form.js';
+import { ParamsForm } from '../../forms/params/params-form.js';
 import { SkeletonRows } from '../../components/skeleton/skeleton.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
 import { type Child, domView, For, onCleanup, Show } from '../../dom/index.js';
-import { GlassEmptyMark } from '../../stage/glass-empty-mark.js';
-import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/placeholders.js';
+import { EmptyMark } from '../../stage/_stories/empty-mark.js';
+import { BandPlaceholder, StagePlaceholder, standInLines } from '../../stage/_stories/placeholders.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { StageToolbar } from '../../stage/toolbar.js';
-import { StatusChips, StatusLine } from '../../status/status-line.js';
+import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { ParamsFormModel } from '../../forms/params-form.js';
-import { PaneMap } from '../pane-map.js';
 import { PaneLabel } from '../pane-label.js';
 import { type PanePort, ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
-import { type ShellBusy, ShellView } from '../shell-view.js';
+import type { Busy } from '../../components/busy/busy.js';
+import { ShellView } from '../shell-view.js';
 import { SectionList } from '../section-list.js';
-import { ViewEmpty, ViewFooter, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '../view-frame.js';
+import { ViewEmpty, ViewFooter, ViewHeading, ViewStack, ViewToolbar } from '../../components/view/blocks.js';
+import { ViewRow } from '../../components/view/row.js';
 import { StandInBackground } from '../../_stories/support.js';
+import { paramField } from '../../forms/param-fields.js';
+import { standardParts } from '../standard-parts.js';
 
 // Generic views for the shell's stories: what an app (or an extension) contributes, written only with the view
 // primitives (shell foundations, styles §8): no padding, gaps or type of their own.
@@ -155,7 +159,7 @@ function SettingsView() {
       })}
     </ViewStack>,
     <ViewFooter>
-      <ActionFooter label="Apply" onApply={() => {}} onReset={() => {}} />
+      <ActionFooter action={{ label: 'Apply', run: () => {} }} onReset={() => {}} />
     </ViewFooter>,
   ];
 }
@@ -215,9 +219,7 @@ export function demoViews(): ShellViewDef[] {
     {
       id: 'home',
       title: 'Home',
-      // The Mol* wordmark as glass: it assembles each time Home opens.
-      heading: () => <GlassWordmark />,
-      icon: 'molstar',
+      icon: 'house',
       place: 'head',
       order: 0,
       compactBar: true,
@@ -273,9 +275,8 @@ export function demoViews(): ShellViewDef[] {
         </ViewStack>,
         <ViewFooter>
           <ActionFooter
-            label="Discard"
-            onApply={() => ctx.close()}
-            secondary={{ label: 'Keep', onClick: () => ctx.close() }}
+            action={{ label: 'Discard', run: () => ctx.close() }}
+            secondary={{ label: 'Keep', run: () => ctx.close() }}
           />
         </ViewFooter>,
       ]),
@@ -299,7 +300,7 @@ interface CameraTarget {
   readonly title: string;
 }
 
-/** What the demo keeps a pane (app side, `PaneMap`): its stage and its name. */
+/** What the demo keeps a pane (app side): its stage and its name. */
 interface DemoPane {
   readonly stage: StageModel;
   readonly title: string;
@@ -307,11 +308,11 @@ interface DemoPane {
 
 /**
  * The stage toolbar's camera tools, acting on `target()`: a pane's own stage (its toolbar), or the active pane's
- * (a shared toolbar: the app's `PaneMap` of the shell's active pane). The message goes to that pane's status line.
+ * (a shared toolbar: what the app keeps for the shell's active pane). The message goes to that pane's status line.
  */
 function cameraGroup(target: () => CameraTarget | undefined, status: StatusModel, own?: StageModel): ToolbarGroup {
   // A pane's own toolbar greys out on its empty stage; a shared one says so when used (its pane changes under it).
-  const disabled = own ? derive(own.empty, (e) => (e ? 'Nothing is loaded' : false)) : false;
+  const reason = own ? derive(own.empty, (e) => (e ? 'Nothing is loaded' : undefined)) : undefined;
   const act = (verb: string, fn?: (s: StageModel) => void) => () => {
     const t = target();
     if (!t) return;
@@ -326,8 +327,8 @@ function cameraGroup(target: () => CameraTarget | undefined, status: StatusModel
     id: 'scene',
     label: 'Scene',
     items: [
-      { id: 'reset', icon: 'refresh-cw', title: 'Reset the camera', disabled, run: act('Camera reset') },
-      { id: 'clear', icon: 'trash-2', title: 'Clear', disabled, run: act('Cleared', (s) => s.setEmpty(true)) },
+      { id: 'reset', icon: 'refresh-cw', label: 'Reset the camera', reason, run: act('Camera reset') },
+      { id: 'clear', icon: 'trash-2', label: 'Clear', reason, run: act('Cleared', (s) => s.setEmpty(true)) },
     ],
   };
 }
@@ -344,15 +345,15 @@ function viewGroup(shell: ShellModel, pane?: PanePort): ToolbarGroup {
     ? {
         id: 'maximize',
         icon: 'maximize' as const,
-        title: 'Maximize',
-        pressed: derive(pane.status, (p) => p.maximized),
+        label: 'Maximize',
+        on: derive(pane.status, (p) => p.maximized),
         run: () => pane.toggleMaximized(),
       }
     : {
         id: 'expand',
         icon: 'maximize-2' as const,
-        title: 'Expand the main area',
-        pressed: shell.expanded,
+        label: 'Expand the main area',
+        on: shell.expanded,
         run: () => shell.toggleExpanded(),
       };
   return {
@@ -363,9 +364,9 @@ function viewGroup(shell: ShellModel, pane?: PanePort): ToolbarGroup {
       {
         id: 'fullscreen',
         icon: 'fullscreen',
-        title: 'Fullscreen',
-        pressed: shell.fullscreen,
-        disabled: derive(shell.fullscreenAvailable, (a) => (a === true ? false : a)),
+        label: 'Fullscreen',
+        on: shell.fullscreen,
+        reason: derive(shell.fullscreenAvailable, (a) => (a === true ? undefined : a)),
         run: () => shell.requestFullscreen(),
       },
     ],
@@ -404,7 +405,7 @@ function DemoStage(props: {
     <Stage
       model={stage}
       canvasLabel="Stand-in view"
-      emptyMark={GlassEmptyMark}
+      emptyMark={EmptyMark}
       canvas={
         <Show
           when={stage.empty}
@@ -418,8 +419,7 @@ function DemoStage(props: {
           {() => <StagePlaceholder empty />}
         </Show>
       }
-      status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} />}
-      chips={props.rest ? <StatusChips status={status} /> : undefined}
+      status={<StatusLine status={status} scope={{ id: props.port.id, rest: props.rest }} returnFocus={stageCanvas} />}
       corner={groups.length ? <StageToolbar groups={groups} stage={stage} /> : undefined}
       toolbarShown={
         props.label
@@ -447,8 +447,9 @@ function DemoLabel(props: { shell: ShellModel; port: PanePort; name: string }) {
       pane={props.port.id}
       icon="eye"
       rows={() =>
-        Shows.map((s) => ({ id: `shows:${s}`, label: s, checked: shows.value === s, run: () => shows.set(s) }))
+        Shows.map((s) => ({ id: `shows:${s}`, label: s, choice: true, on: shows.value === s, run: () => shows.set(s) }))
       }
+      menu={() => paneMenu(props.shell, props.port.id)}
     />
   );
 }
@@ -467,7 +468,7 @@ const PaneColors: readonly (readonly string[])[] = [
 function stageViews(
   shell: ShellModel,
   status: StatusModel,
-  panes: PaneMap<DemoPane>,
+  panes: Map<string, DemoPane>,
   toolbars: DemoToolbars,
   activeOnly: boolean,
   labels: boolean,
@@ -488,7 +489,8 @@ function stageViews(
         const name = `Stage ${(ctx.key ?? '').toUpperCase()}`;
         // Its title to the layout (its port: tabs, a window's header); its stage to the app's map (a shared toolbar).
         onCleanup(ctx.pane.setTitle(name));
-        onCleanup(panes.set(ctx.ref, { stage: model, title: name }));
+        panes.set(ctx.ref, { stage: model, title: name });
+        onCleanup(() => panes.delete(ctx.ref));
         return (
           <DemoStage
             shell={shell}
@@ -530,7 +532,7 @@ function stageViews(
 export interface DemoOptions extends ShellOptions {
   /** Called with the shell once its views are registered (to put it in a state). */
   setup?(shell: ShellModel): void;
-  busy?: ReadonlyState<ShellBusy | undefined>;
+  busy?: ReadonlyState<Busy | undefined>;
   width?: string;
   height?: string;
   /** The stage starts empty (the glass mark) until files are dropped. */
@@ -541,7 +543,7 @@ export interface DemoOptions extends ShellOptions {
   activeOnly?: boolean;
   /** A label on each pane's stage, and its toolbar on the active pane only. */
   paneLabels?: boolean;
-  /** The Mol* star that shows a hidden rail (default on). */
+  /** The button that shows a hidden rail (default on). */
   railToggle?: boolean;
   /** What can be dropped (a hint under the drop overlay's words, `labels.dropFiles`). */
   dropFormats?: string;
@@ -553,7 +555,7 @@ export interface DemoOptions extends ShellOptions {
 export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   const o = props.options ?? {};
   // the demo plays the layout: every view movable unless a story says `chosen` (docking L1)
-  const shell = new ShellModel({ moves: 'all', ...o });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all', ...o });
   const toolbars = o.toolbars ?? 'pane';
   const stage = new StageModel({ empty: o.empty ?? false, background: StandInBackground });
   const status = new StatusModel();
@@ -562,7 +564,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     status.retire();
   });
   // What the demo keeps a pane (app side): the shell says which pane is active, this says what it holds.
-  const panes = new PaneMap<DemoPane>(shell.activePane);
+  const panes = new Map<string, DemoPane>();
   shell.registerViews([...demoViews(), ...stageViews(shell, status, panes, toolbars, !!o.activeOnly, !!o.paneLabels)]);
   shell.registerSections([
     {
@@ -602,7 +604,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     {
       id: 'theme',
       icon: 'sun-moon',
-      title: 'Theme',
+      label: 'Theme',
       // In the rail's bottom section (no group: the foot's tools).
       order: 1,
       menu: () =>
@@ -610,7 +612,8 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
           id,
           label,
           icon,
-          checked: theme.value === id,
+          choice: true,
+          on: theme.value === id,
           run: () => theme.set(id),
         })),
     },
@@ -618,7 +621,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
     {
       id: 'commands',
       icon: 'command',
-      title: 'Commands',
+      label: 'Commands',
       caption: '⌘K',
       corner: true,
       run: () => shell.show('confirm'),
@@ -628,15 +631,17 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
   // As a host does: the shell's commands with a command manager (their default keys, as ⌥⌘Z for undo), the shell's
   // keydowns forwarded to it.
   const commands = new CommandManager<unknown>({
+    readParam: paramField,
     context: new State<unknown>({}).asReadonly,
     formats: { get: () => undefined },
   });
   onCleanup(commands.register(shellCommands(shell)));
   onCleanup(() => commands.retire());
-  // A shared toolbar acts on the active pane: the app's entry for it (`PaneMap`), the shell saying only which pane.
+  // A shared toolbar acts on the active pane: the app's entry for it, the shell saying only which pane.
   const activeTarget = (): CameraTarget | undefined => {
-    const a = panes.active.value;
-    return a && { stage: a.value.stage, pane: a.pane, title: a.value.title };
+    const pane = shell.activePane.value;
+    const a = panes.get(pane);
+    return a && { stage: a.stage, pane, title: a.title };
   };
   // The demo has no loader: a drop fills the stage and names the files in the status.
   const onDropFiles = (files: File[]) => {
@@ -659,7 +664,8 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
         main={({ pane }) => {
           // The app's content as a pane: its title to the layout, its stage to the app's map.
           onCleanup(pane.setTitle('Stage A'));
-          onCleanup(panes.set('content', { stage, title: 'Stage A' }));
+          panes.set('content', { stage, title: 'Stage A' });
+          onCleanup(() => panes.delete('content'));
           return (
             <DemoStage
               shell={shell}
@@ -678,12 +684,7 @@ export function DemoShell(props: { options?: DemoOptions; children?: Child }) {
           toolbars === 'pane'
             ? undefined
             : {
-                status: () => (
-                  <>
-                    <StatusLine status={status} scope={{ rest: true }} />
-                    <StatusChips status={status} />
-                  </>
-                ),
+                status: () => <StatusLine status={status} scope={{ rest: true }} returnFocus={stageCanvas} />,
                 corner: () => (
                   <StageToolbar
                     groups={[...(toolbars === 'shared' ? [cameraGroup(activeTarget, status)] : []), viewGroup(shell)]}

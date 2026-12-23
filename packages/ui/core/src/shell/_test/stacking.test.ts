@@ -8,10 +8,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// The main area's stacking (shell §3.4), from the stylesheet (jsdom draws no layers): the windows over everything the
+// The main area's stacking (shell §3.4), from its stylesheets (jsdom draws no layers): the windows over everything the
 // region draws, under a card, a maximized pane and a page.
 
-const css = readFileSync(resolve(process.cwd(), 'packages/ui/core/src/shell/shell.module.css'), 'utf8');
+const Sheets = ['shell', 'windows', 'layers'];
+const css = Sheets.map((s) =>
+  readFileSync(resolve(process.cwd(), `packages/ui/core/src/shell/${s}.module.css`), 'utf8'),
+).join('\n');
 
 /** The `z-index` of the first rule whose selector is exactly `selector` (its own block, not a nested one). */
 function z(selector: string): number {
@@ -25,7 +28,7 @@ function z(selector: string): number {
 
 describe('the main area stacking', () => {
   it("the windows over the region's hairlines, splitters and pane marks (a band's divider never over a window)", () => {
-    const windows = z('.windows');
+    const windows = z('.layer');
     // the divider between panes (a band's over the canvas) and its splitter: under the windows
     for (const s of ['.region [data-dir] > .node + .node::before', '.splitter', '.over'])
       expect(windows, s).toBeGreaterThan(z(s));
@@ -34,19 +37,10 @@ describe('the main area stacking', () => {
   });
 
   it('a card, a maximized pane and a page over the windows', () => {
-    const windows = z('.windows');
+    const windows = z('.layer');
     expect(z('.card')).toBeGreaterThan(windows);
     expect(z('.page')).toBeGreaterThanOrEqual(z('.card'));
     // later in the main area than the windows: an equal z-index is over them
-    expect(z('.maximizedPane')).toBeGreaterThanOrEqual(windows);
-  });
-});
-
-describe('what holds the app over a GPU canvas', () => {
-  it('the busy overlay is a compositing layer of its own: a canvas drawing each frame (a video) never paints over it', () => {
-    const at = css.indexOf('\n.busy {');
-    expect(at).toBeGreaterThanOrEqual(0);
-    const block = css.slice(at, css.indexOf('\n}', at));
-    expect(block).toMatch(/\n {2}will-change: transform;/);
+    expect(z('.maximized')).toBeGreaterThanOrEqual(windows);
   });
 });

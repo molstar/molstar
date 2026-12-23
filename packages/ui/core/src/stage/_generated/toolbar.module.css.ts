@@ -25,7 +25,7 @@ defineStyles('stage/toolbar.module.css', `@layer msui.components {
   display: flex;
 
   & [role="menu"] {
-    max-height: var(--msui-stage-menu-room, calc(100vh - var(--msui-space-4)));
+    max-height: var(--msui-stage-menu-room, var(--msui-float-height, 100vh));
   }
 }
 

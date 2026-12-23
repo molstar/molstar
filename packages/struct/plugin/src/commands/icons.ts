@@ -17,6 +17,9 @@
 import { type IconGlyph, registerIcons } from '@molstar/ui/icons';
 
 export const StructIcons = {
+  /** Mol*'s mark (the viewer's Home): the outline of its eight-armed star, sharp corners as in the logo. */
+  molstar:
+    '<path stroke-linejoin="miter" d="M10.07 3.1h3.86v4.24l3-3 2.73 2.73-3 3h4.24v3.86h-4.24l3 3-2.73 2.73-3-3v4.24h-3.86v-4.24l-3 3-2.73-2.73 3-3H3.1v-3.86h4.24l-3-3 2.73-2.73 3 3z"/>',
   /** Three balls of one size joined by two bonds. */
   'ball-and-stick':
     '<circle cx="12" cy="6.5" r="3"/><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="m10.5 9.1-3 5.3M13.5 9.1l3 5.3"/>',

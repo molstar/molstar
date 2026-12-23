@@ -14,7 +14,7 @@ import { flush } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { accessibleName, axeViolations } from '../../../testing/axe.js';
 import { applyGeneratedSheet, jsdomSheetText } from '../../../testing/sheet.js';
-import { type ToolbarFace } from '../toolbar.js';
+import type { IconRef } from '../../icon/icon.js';
 import { groups, key, mount, toolbarFixtures } from './toolbar-kit.js';
 
 toolbarFixtures();
@@ -93,7 +93,7 @@ describe('Toolbar: a caption that changes', () => {
   it('a state caption is followed in place: the same button, its focus kept', () => {
     const count = state('8 beads');
     const t = mount({
-      groups: [{ id: 'g', items: [{ id: 's', icon: 'box', title: 'The selection', caption: count }] }],
+      groups: [{ id: 'g', items: [{ id: 's', icon: 'box', label: 'The selection', caption: count }] }],
     });
     const b = t.button('The selection');
     b.focus();
@@ -110,7 +110,7 @@ describe('Toolbar: a caption that changes', () => {
 });
 
 describe('Toolbar: a caption kept whole (styles §10)', () => {
-  it('an item’s caption can say it is never cut: it wraps in the room its bar is given, no fade, no tip; every other cut', () => {
+  it('an item’s caption can say it is never cut: it wraps in the room its bar is given, no cut, no tip; every other cut', () => {
     const long = 'A caption far longer than the bar’s 240 pixels allow before it cuts the rest of these words off';
     const remove = applyGeneratedSheet(toolbarModule);
     try {
@@ -120,12 +120,12 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
           {
             id: 'g',
             items: [
-              { id: 'whole', icon: 'shield', title: 'Agree', caption: long, captionWhole: true, run: vi.fn() },
-              { id: 'cut', icon: 'box', title: 'Other', caption: long, run: vi.fn() },
+              { id: 'whole', icon: 'shield', label: 'Agree', caption: long, captionWhole: true, run: vi.fn() },
+              { id: 'cut', icon: 'box', label: 'Other', caption: long, run: vi.fn() },
               {
                 id: 'menu',
                 icon: 'box',
-                title: 'Menu',
+                label: 'Menu',
                 caption: long,
                 captionWhole: true,
                 menu: [{ id: 'one', label: 'One' }],
@@ -139,11 +139,12 @@ describe('Toolbar: a caption kept whole (styles §10)', () => {
       const caption = (b: HTMLElement) => getComputedStyle(b.querySelector<HTMLElement>('.msui-toolbar-caption')!);
       expect(whole.hasAttribute('data-caption-whole')).toBe(true);
       expect(cut.hasAttribute('data-caption-whole')).toBe(false);
-      // the whole one: no bound and no fade; the other bounded at 60 units (240px) and faded
+      // the whole one: no bound and no cut; the other bounded at 60 units (240px) and cut
       expect(caption(whole).maxWidth).toBe('none');
-      expect(caption(whole).getPropertyValue('mask-image')).toBe('none');
+      const cuts = (b: HTMLElement) => b.querySelector('.msui-toolbar-caption')!.hasAttribute('data-words');
+      expect(cuts(whole)).toBe(false);
       expect(caption(cut).maxWidth).toBe('calc(60 * var(--msui-unit))');
-      expect(caption(cut).getPropertyValue('mask-image')).toMatch(/^linear-gradient/);
+      expect(cuts(cut)).toBe(true);
       // never past the room the bar is given: the button shrinks with it, the caption wraps onto the lines it needs
       const button = getComputedStyle(whole);
       expect(button.flexShrink).toBe('1');
@@ -182,8 +183,8 @@ describe('Toolbar: a caption and a badge as one item', () => {
           {
             id: 'g',
             items: [
-              { id: 'pick', icon: 'mouse-pointer-2', title: 'Pick', caption: '12 picked', badge: 'box', run: vi.fn() },
-              { id: 'next', icon: 'rotate-3d', title: 'Next', run: vi.fn() },
+              { id: 'pick', icon: 'mouse-pointer-2', label: 'Pick', caption: '12 picked', badge: 'box', run: vi.fn() },
+              { id: 'next', icon: 'rotate-3d', label: 'Next', run: vi.fn() },
             ],
           },
         ],
@@ -223,8 +224,8 @@ describe('Toolbar: a caption and a badge as one item', () => {
         {
           id: 'g',
           items: [
-            { id: 'c', icon: 'x', title: 'Cancel: nothing opens', caption: 'Cancel', run: vi.fn() },
-            { id: 'f', icon: 'box', title: 'Frame 3 of 10', caption: 'frame 3 of 10', run: vi.fn() },
+            { id: 'c', icon: 'x', label: 'Cancel: nothing opens', caption: 'Cancel', run: vi.fn() },
+            { id: 'f', icon: 'box', label: 'Frame 3 of 10', caption: 'frame 3 of 10', run: vi.fn() },
           ],
         },
       ],
@@ -240,9 +241,9 @@ describe('Toolbar: a caption and a badge as one item', () => {
         {
           id: 'g',
           items: [
-            { id: 't', icon: 'sun', title: 'Theme', caption: '⌘T', run: vi.fn() },
-            { id: 'u', icon: 'box', title: 'Undo', caption: 'Ctrl+Shift+Z', run: vi.fn() },
-            { id: 'w', icon: 'box', title: 'Pick', caption: '12 picked', run: vi.fn() },
+            { id: 't', icon: 'sun', label: 'Theme', caption: '⌘T', run: vi.fn() },
+            { id: 'u', icon: 'box', label: 'Undo', caption: 'Ctrl+Shift+Z', run: vi.fn() },
+            { id: 'w', icon: 'box', label: 'Pick', caption: '12 picked', run: vi.fn() },
           ],
         },
       ],
@@ -266,7 +267,7 @@ describe('Toolbar: a caption and a badge as one item', () => {
   it('is a square button while its caption is empty, a captioned one as it has words', () => {
     const caption = state('');
     const t = mount({
-      groups: [{ id: 'g', items: [{ id: 'a', icon: 'rotate-3d', title: 'Rotate', badge: 'box', caption }] }],
+      groups: [{ id: 'g', items: [{ id: 'a', icon: 'rotate-3d', label: 'Rotate', badge: 'box', caption }] }],
     });
     const a = t.button('Rotate');
     const words = a.querySelector<HTMLElement>('[data-tip-part]')!;
@@ -283,13 +284,15 @@ describe('Toolbar: a caption and a badge as one item', () => {
     t.dispose();
   });
 
-  it('its face changing keeps the badge (the icon is replaced, not the badge)', () => {
-    const face = new State<ToolbarFace>({ icon: 'rotate-3d', title: 'Rotate' });
+  it('its icon changing keeps the badge (the icon is replaced, not the badge)', () => {
+    const icon = new State<IconRef>('rotate-3d');
+    const label = new State('Rotate');
     const t = mount({
-      groups: [{ id: 'g', items: [{ id: 'a', icon: 'rotate-3d', title: 'Rotate', face, badge: 'box', caption: 'x' }] }],
+      groups: [{ id: 'g', items: [{ id: 'a', icon, label, badge: 'box', caption: 'x' }] }],
     });
     flush();
-    face.set({ icon: 'mouse-pointer-2', title: 'Pick' });
+    icon.set('mouse-pointer-2');
+    label.set('Pick');
     flush();
     const [a] = t.buttons();
     expect(a.getAttribute('aria-label')).toBe('x, Pick');

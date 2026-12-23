@@ -16,7 +16,6 @@ import type { StructPlugin, StructPluginInternals } from '../plugin.js';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructMenuContext } from './menu-contribution.js';
 import { menuFormats } from './menu-formats.js';
-import { setMenuValues } from './menu-values.js';
 import { DefaultGroupMin, MenuGroups } from './menu-groups.js';
 import type { MenuHost, MenuPart } from './menu-host.js';
 import type { StructCommandManager } from './table.js';
@@ -38,8 +37,6 @@ export interface StructMenu<F = unknown> {
   formOf(id: string): F | undefined;
   /** The ids that have a form and a registered command now. */
   formIds(): readonly string[];
-  /** The values the menu is open with (a family's target): rows without a sentence read them; none closes them. */
-  setValues(values: Readonly<Record<string, unknown>> | undefined): void;
   /** Its `groupMin` released: the one held before it (another menu's) applies again. */
   dispose(): void;
 }
@@ -178,10 +175,6 @@ export function createStructMenu<F = unknown>(plugin: StructPlugin, options: Str
     },
     formOf: (id) => (Object.hasOwn(forms, id) && commands.get(id) ? forms[id] : undefined),
     formIds: () => Object.keys(forms).filter((id) => commands.registered(id)),
-    setValues: (values) => setMenuValues(commands, values),
-    dispose: () => {
-      setMenuValues(commands, undefined);
-      release();
-    },
+    dispose: release,
   };
 }

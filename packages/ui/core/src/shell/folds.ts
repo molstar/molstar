@@ -9,6 +9,7 @@
 
 import type { IconName } from '../components/icon/icon.js';
 import { type FoldPlace, foldPlace, foldsContainer } from './fold-place.js';
+import { hasEdge } from './free-rect.js';
 import { edgeNodes } from './layout-edges.js';
 import { findGroup } from './layout-index.js';
 import { selectView, setFold } from './layout-ops.js';
@@ -37,14 +38,16 @@ export function isFolded(layout: ShellLayout, groupId: string): boolean {
 
 /**
  * Folded to its 32 px header in its column (shell §3.3): a lower group folded on its own, or the left column's head its
- * part rested (alone: the column open under it). The right column's head rested alone draws nothing (the rail is its
- * strip).
+ * part rested (alone: the column open under it), the right one's too without a `rail`. With it, the right column's head
+ * rested alone draws nothing (the rail is its strip).
  */
-export function foldedToHeader(layout: ShellLayout, groupId: string): boolean {
+export function foldedToHeader(layout: ShellLayout, groupId: string, rail: boolean): boolean {
   const g = findGroup(layout, groupId)?.group;
   const place = g?.fold && foldPlace(layout, groupId);
   if (!place) return false;
-  return place.kind === 'header' || (place.kind === 'edge' && place.home === 'left' && !foldsContainer(g, 'left'));
+  return (
+    place.kind === 'header' || (place.kind === 'edge' && hasEdge(place.home, rail) && !foldsContainer(g, place.home))
+  );
 }
 
 /**
@@ -90,22 +93,6 @@ export function restGroup(layout: ShellLayout, groupId: string): ShellLayout {
   const g = findGroup(layout, groupId)?.group;
   if (!g || g.fold || !foldPlace(layout, groupId)) return layout;
   return setFold(layout, groupId, { by: 'part' });
-}
-
-/**
- * The shell's own fold of a side column's head (shell §3.3, the crowded rule): the column folds whole for the main
- * area's room; an open group only.
- */
-export function squeezeGroup(layout: ShellLayout, groupId: string): ShellLayout {
-  const g = findGroup(layout, groupId)?.group;
-  if (!g || g.fold || !foldPlace(layout, groupId)) return layout;
-  return setFold(layout, groupId, { by: 'shell' });
-}
-
-/** The room came back: what the shell folded unfolds (`squeezeGroup`); any other fold stays. */
-export function unsqueezeGroup(layout: ShellLayout, groupId: string): ShellLayout {
-  const g = findGroup(layout, groupId)?.group;
-  return g?.fold?.by === 'shell' ? setFold(layout, groupId, undefined) : layout;
 }
 
 /** Its content came back: what the part folded unfolds; the person's fold and the shell's stay (shell §2, Folds). */

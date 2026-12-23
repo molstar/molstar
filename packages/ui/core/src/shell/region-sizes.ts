@@ -5,8 +5,8 @@
  */
 
 import { eachColumn } from './crowded.js';
+import type { GroupShows } from './free-rect.js';
 import {
-  clampRect,
   findView,
   type GroupNode,
   gridPeers,
@@ -17,12 +17,10 @@ import {
   MinMainSize,
   MinPaneSize,
   RailWidth,
-  type Rect,
   resizeNode,
   type ShellLayout,
   type SplitNode,
   setSizes,
-  setWindowRect,
   type ViewRef,
   mainNode,
 } from './layout.js';
@@ -56,35 +54,8 @@ export function followPane(ix: LayoutIndex, pane: string, maximized: boolean, re
   return shown.group.id === group ? next : undefined;
 }
 
-/**
- * The windows as a layout write leaves them (shell §2): each at least its views' least size (`minSize`), inside the
- * main area when it is measured. The same layout when every window is.
- */
-export function fitWindows(
-  l: ShellLayout,
-  area: Area,
-  minSizeOf: (ref: ViewRef) => { readonly width: number; readonly height: number } | undefined,
-): ShellLayout {
-  let next = l;
-  for (const w of l.windows) {
-    let { width, height } = w.rect;
-    for (const v of w.group.views) {
-      const min = minSizeOf(v);
-      if (min) {
-        width = Math.max(width, min.width);
-        height = Math.max(height, min.height);
-      }
-    }
-    let r: Rect = width === w.rect.width && height === w.rect.height ? w.rect : { ...w.rect, width, height };
-    if (area.width && area.height) r = clampRect(r, area);
-    const same = r.x === w.rect.x && r.y === w.rect.y && r.width === w.rect.width && r.height === w.rect.height;
-    if (!same) next = setWindowRect(next, w.group.id, r);
-  }
-  return next;
-}
-
 /** How many panes of the main area's region show (the content and the groups with a view that shows), up to `max`. */
-export function regionPanes(root: LayoutNode | undefined, max: number, groupShows: (g: GroupNode) => boolean): number {
+export function regionPanes(root: LayoutNode | undefined, max: number, groupShows: GroupShows): number {
   if (!root) return 1;
   let count = 0;
   const walk = (n: LayoutNode) => {
@@ -100,10 +71,7 @@ export function regionPanes(root: LayoutNode | undefined, max: number, groupShow
  * The panes in the main area's bottom corners, of those that show: down the last child of each column, the first or
  * last of each row.
  */
-export function cornerPanes(
-  root: LayoutNode | undefined,
-  groupShows: (g: GroupNode) => boolean,
-): { left?: string; right?: string } {
+export function cornerPanes(root: LayoutNode | undefined, groupShows: GroupShows): { left?: string; right?: string } {
   if (!root) return { left: 'content', right: 'content' };
   const shows = (n: LayoutNode): boolean =>
     n.kind === 'content' || (n.kind === 'group' ? groupShows(n) : n.kind === 'split' && n.children.some(shows));
@@ -127,7 +95,7 @@ export function paneNodeIn(l: ShellLayout, pane: string): string | undefined {
 }
 
 /**
- * The region's sizes kept within the main area (shell §2.1): in each split, its sized children leave the child that
+ * The region's sizes kept within its box, `area` (shell §2.1): in each split, its sized children leave the child that
  * takes the rest its least size (its even share of the room, at most `MinMainSize`); over that, `prefer` (the node
  * being resized, with its grid peers) gives way first, then the rest shrink in proportion, each at least
  * `MinPaneSize`. Nothing while the main area's size is not known. Why: a main area made smaller (a window, a panel
@@ -193,10 +161,11 @@ export function clampSizes(
   l: ShellLayout,
   width: number,
   wanted: Map<string, number>,
-  groupShows: (g: GroupNode) => boolean,
+  groupShows: GroupShows,
+  rail = true,
 ): ShellLayout {
   if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
-  const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
+  const room = width - (rail && l.rail ? RailWidth : 0) - MinMainSize;
   const sizedOf = (n: ShellLayout) => {
     const out: (GroupNode | SplitNode)[] = [];
     eachColumn(n, groupShows, (c, side, takes) => {

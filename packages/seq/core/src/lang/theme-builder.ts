@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { orderValue } from '@molstar/seq-core/theme/ids';
 import { isColumn, type Node, type Value } from '@molstar/core/repr/tree';
 
 // The builder's theme forms (_spec/language.md, Language builder): `theme.field('label')`, `theme.scheme('zappo')`,
@@ -132,7 +133,9 @@ function listed(v: Node, rows: Readonly<Record<string, unknown>> | undefined): N
   if (typeof v !== 'object' || v === null || v.kind !== 'field' || !v.params?.[ListMarker]) return unmark(v);
   const { [ListMarker]: _, ...params } = v.params as P;
   const values = rows ? distinct(rows[String(params.name)]) : undefined;
-  const text = values && !values.every((x) => x !== '' && !Number.isNaN(Number(x)));
+  // ids are text, though they read as numbers
+  const text =
+    values && !values.every((x) => x !== '' && !Number.isNaN(Number(x)) && typeof orderValue(x) !== 'bigint');
   if (!values || !text) return { ...v, params } as Node;
   return {
     ...v,

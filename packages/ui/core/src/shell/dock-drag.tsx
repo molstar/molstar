@@ -6,9 +6,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
+import './_generated/dragging.module.css.js';
 import {
   announce,
   DomHost,
+  dragBegan,
   follow,
   eventTarget,
   flush,
@@ -17,12 +20,16 @@ import {
   onCleanup,
   requireScope,
   runInScope,
+  setAttr,
+  watch,
 } from '../dom/index.js';
 import type { DockSession } from './dock-session.js';
 import { dockLoader } from './dock-load.js';
 import { type DockSource, dockSource, viewsOf } from './dock-source.js';
 import { type ViewRef } from './layout.js';
 import { moveToArrived, registerMoveTo } from './move-to.js';
+import type { PartView } from './part-view.js';
+import type { PlacementMove } from './placements.js';
 import type { ShellModel } from './shell-model.js';
 
 // Every move of a view as one drag onto a target (shell §3.10, docking L4): a press on a tab, a docked view's header, a
@@ -91,8 +98,6 @@ export function DockDrag(props: { shell: ShellModel }) {
 
   const shellRoot = () => place.closest<HTMLElement>('[data-msui-shell]') ?? undefined;
   const say = (text: string) => announce(text, { scope: owner, from: place });
-  // what the shell says itself (a view the person hid, with its way back); what it said before is not said again
-  follow(shell.said, (s, first) => !first && s && say(s.text));
   const movable = (source: DockSource, ignoreLock = false) => {
     const views = viewsOf(shell, source.dragged);
     return views.length > 0 && views.every((v) => shell.mayMove(v, ignoreLock));
@@ -115,13 +120,9 @@ export function DockDrag(props: { shell: ShellModel }) {
 
   // A view back in its docked home (shell §2.1, A docked home) from where the focus was (its frame over the content, its
   // pane, its menu's button, gone with it): the focus on its tab there; the focus anywhere else stays.
-  follow(shell.placements.moved, (m, first) => {
-    if (
-      !first &&
-      m?.to.placement === 'off' &&
-      shell.view(m.ref)?.placements?.home &&
-      shell.placements.inHomeGroup(m.ref)
-    )
+  const placed = shell.hasPart('placements') ? shell.placements : undefined;
+  follow(placed?.moved ?? NothingMoved, (m, first) => {
+    if (!first && m?.to.placement === 'off' && shell.view(m.ref)?.placements?.home && placed?.inHomeGroup(m.ref))
       DomHost.setTimeout(() => {
         const a = doc.activeElement;
         if (!a?.isConnected || a === doc.body) focusView(m.ref);
@@ -188,9 +189,13 @@ export function DockDrag(props: { shell: ShellModel }) {
   const begin = (p: Press, x: number, y: number) => {
     endPress();
     const s = ensure();
-    if (s) return s.begin(p.source, p.pointer, p, { x, y });
+    if (s) {
+      s.begin(p.source, p.pointer, p, { x, y });
+      return dragBegan(doc, dragging);
+    }
     const w: Waiting = { press: p, x, y };
     waiting = w;
+    dragBegan(doc, dragging);
     dockLoader.load().then(
       () => {
         if (waiting !== w) return;
@@ -418,3 +423,18 @@ export function DockDrag(props: { shell: ShellModel }) {
 }
 
 const noop = () => {};
+
+/** What a shell without placements moves on its stage. */
+const NothingMoved = new State<PlacementMove | undefined>(undefined).asReadonly;
+
+/**
+ * The dragging part drawn (shell §2.2): every move of a view as one drag onto a target, the overlay and its one
+ * listener; the shell marked while a long press can start one (the desktop layout, not locked): its sources take no pan.
+ */
+export const draggingView: PartView = {
+  beside: ({ shell, root }) => {
+    watch([shell.locked], () => setAttr(root, 'data-msui-drags', !shell.locked.value));
+    onCleanup(() => setAttr(root, 'data-msui-drags', false));
+    return <DockDrag shell={shell} />;
+  },
+};

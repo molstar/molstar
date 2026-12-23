@@ -28,7 +28,9 @@ v5's `image` and `durationInMs`: `thumbnail` (a PNG data URL the caller made, at
   `struct.session.unknown-kind` issue each on open. `camera-views` (the camera's named views, with `camera`),
   `sequence-bands` (the bands of the loaded structures, with `sequences`, ids the structures') and `palette` (the
   scene's, with `scene`; Themes › Palette). The looks stay on their own provider (`session/looks.ts`: TODO, a level like
-  these).
+  these); a look's `background.own` says whether a person set its background's color, and one saved without it is judged
+  by the color, the defaults' unset (Canvas › The shown background). Why: black picked in a light theme is the default
+  color too, and opened again it must stay black.
 
 ### Summary
 
@@ -60,10 +62,11 @@ host's own panel read one value.
   (another tool's) gets a new ref. Step keys use it too.
 - **What JSON lacks**: an absent value is left out (opening completes it: a session round-trips by value, never bytes);
   a value reference is `{ ref }` (the engine binds `getValue` on build); an asset is `{ _asset: <id> }`; a record key
-  `kind`, a reserved one or one starting with `_` gets one more `_`; a function is dropped
-  (`struct.session.param-dropped`, an engine bug where it is a default). Raw data is always a held asset, deduplicated
-  by its hash; inputs the engine marks not serializable (`read-file`, `import-string`, `import-json`) follow
-  `config.session.unsavedInputs`.
+  `kind`, a reserved one or one starting with `_` gets one more `_`; a function or a bigint is dropped
+  (`struct.session.param-dropped`, an engine bug where it is a default). JSON is read by `JSON.parse`, never repr's
+  exact reader: an engine param is a number, and the language types no param (`any`), so digits past 2^53 − 1 read as a
+  bigint would reach the engine as one. Raw data is always a held asset, deduplicated by its hash; inputs the engine
+  marks not serializable (`read-file`, `import-string`, `import-json`) follow `config.session.unsavedInputs`.
 
 ### Runtime
 
@@ -289,10 +292,9 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
   `structure.apply-preset` (a `view` that queues it: one step, "Preset: <title>").
 - **The mode** (keep mine, replace all, add) is the Preset group's shared argument, `keep-mine` by default; it is shown
   always (a group's shared argument is static), not only while the structure has the person's components.
-- **The target**: the menu's values (`StructMenu.setValues`, `commands/menu-values.ts`): the viewer opens a family's
-  group with its target (the picked structure) and gives it to the menu's model; the rows read it as their `defaults`;
-  none, the current structures. Why the menu's: the scope is navigation, the app's; no view writes a plugin model, and a
-  row without params runs at once and previews on its rest, so it takes no sentence.
+- **The target** is a row's own param, with `ask: false` (ui's commands §2.1): picked, it runs at once, on what the menu
+  was opened for (a family's target, offered to every row: ui's commands §2.5), else on the current structures. A script
+  gives it as it gives any argument. Why the menu's: the scope is navigation, the app's; no view writes a plugin model.
 - **The preview** (`preview.ts`, pure presets only, `config.presets.preview`, **off by default**: the author found the
   live preview confusing, so the menu is a plain command bar, a preset run on pick; the code stays behind the flag): on
   a row's rest the result is built (a dry run), its empty components dropped, and shown as a transient overlay: the
@@ -346,8 +348,8 @@ The `look-menu` feature (`features/look/menu.ts`, the default spec's): the Prese
 (`ThemeInfo`: name, label, category, params, applies, legend, description, needs). The look registers chain, entity,
 element and uniform beside what the representations bring; residue name, sequence, secondary structure and uncertainty
 load on first use (`lazy.ts`), listed before by name, label and category (applying, previewing or listing annotations
-loads them). A late part reads the state as it is and a picker lists the catalog, never only what has loaded
-(§late-parts-read-now, ui dom §7): see Catalog.
+loads them). A late part reads the state as it is and a picker lists the catalog, never only what has loaded (ui dom
+§7): see Catalog.
 
 - **Applies** per structure, by the provider's `isApplicable` (a lazy extension's theme before it loads: its stub's
   `applies`, so the pickers offer it): `all`, `{ some: n }` or `none`. `choices(target)` is a form's list (a choice's
@@ -392,8 +394,8 @@ charges, several frames; a lazy extension's theme by its stub's `applies`, model
 test holds each to its provider on the fixtures). A pick no cheap read ruled out that does not apply is refused in words
 ("Carbohydrate Symbol doesn't apply to this structure"), one whose chunk failed says it could not load
 (`struct.representation.bad-value`). Why: a form built from the engine's definition listed only what was registered
-then, so v5's types and most themes were never offered (§late-parts-read-now); offering what does not apply
-("none-structure ones absent") made a pick fail and vanish.
+then, so v5's types and most themes were never offered; offering what does not apply ("none-structure ones absent") made
+a pick fail and vanish.
 
 ### Look
 

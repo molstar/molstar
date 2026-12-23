@@ -12,6 +12,7 @@ export const classes = {
   'badge': 'msui-toolbar-badge',
   'button': 'msui-toolbar-button',
   'caption': 'msui-toolbar-caption',
+  'count': 'msui-toolbar-count',
   'face': 'msui-toolbar-face',
   'glyph': 'msui-toolbar-glyph',
   'group': 'msui-toolbar-group',
@@ -53,8 +54,7 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
   [data-elevated] > & {
     background: var(--msui-surface-raised);
-    box-shadow: inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-float);
+    box-shadow: var(--msui-float);
   }
 
   &:not(:has( > .msui-toolbar-button:not([hidden]))) {
@@ -71,8 +71,7 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 
   &[data-elevated] {
     background: var(--msui-surface-raised);
-    box-shadow: inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-float);
+    box-shadow: var(--msui-float);
   }
 
   & > .msui-toolbar-group {
@@ -181,11 +180,8 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  text-align: start;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 
   &[hidden] {
@@ -209,8 +205,6 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   overflow-wrap: anywhere;
   text-align: start;
   max-width: none;
-  animation: none;
-  mask-image: none;
 }
 
 .msui-toolbar-toolbar:has(.msui-toolbar-button[data-caption-whole]), .msui-toolbar-group:has( > .msui-toolbar-button[data-caption-whole]) {
@@ -251,6 +245,28 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 [data-captions="below"] .msui-toolbar-button[data-captioned] .msui-toolbar-badge {
   top: calc(-1 * var(--msui-space-1));
   bottom: auto;
+}
+
+.msui-toolbar-count {
+  top: calc(2px - var(--msui-surface-pad));
+  right: calc(2px - var(--msui-surface-pad));
+  min-width: calc(3.5 * var(--msui-unit));
+  height: calc(3.5 * var(--msui-unit));
+  padding-inline: calc(var(--msui-space-1) - 1px);
+  border-radius: calc(1.75 * var(--msui-unit));
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: calc(3.5 * var(--msui-unit));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  position: absolute;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-toolbar-menuRoot {

@@ -9,21 +9,18 @@
    as its column (the panel it opens from: `Floating`'s `column`), never wider; with none, as its content needs, at
    least 280px and at most 340px. */
 .popover {
-  display: grid;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
   width: max-content;
   /* At least a new docked group's width (styles §8.4: 280): a form in it is a size container with no width of its own
      to give, and would be squeezed into the anchor's width or into the narrow form's stacked labels. */
-  min-width: min(280px, calc(100vw - 16px));
-  max-width: min(340px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
-  padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
+  min-width: min(280px, var(--msui-float-width, 280px));
+  max-width: min(340px, var(--msui-float-width, 340px));
+  max-height: var(--msui-float-height, 100vh);
+  overflow: hidden;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow:
-    inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-overlay);
+  box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
@@ -35,6 +32,16 @@
     width: auto;
     min-width: 0;
     max-width: none;
+  }
+}
+
+/* What it holds, scrolled by its `ScrollArea`: the bar lies in the inset, clear of the text. */
+.body {
+  display: grid;
+  align-content: start;
+  padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
+
+  [data-column] & {
     padding-inline: var(--msui-view-pad, var(--msui-surface-pad));
   }
 }

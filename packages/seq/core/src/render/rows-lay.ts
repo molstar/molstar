@@ -28,7 +28,7 @@ import {
   type HeldCells,
   isGap,
   measureEntries,
-  numericValues,
+  orderValues,
   type RowColumn,
   RowMeasureFields,
   upper,
@@ -580,10 +580,10 @@ function fieldOrder(
   o: { readonly field: string; readonly direction: string },
 ): Int32Array {
   const n = held.rows;
-  const values: (string | number | undefined)[] = new Array(n);
+  const values: (string | number | bigint | undefined)[] = new Array(n);
   for (let i = 0; i < n; i++) values[i] = lay.fieldValue(i, o.field);
   // a field whose values all read as numbers orders by value (a `#=GS` TAXID, an untyped table's field)
-  const nums = numericValues(values.map((v) => v ?? null));
+  const nums = orderValues(values.map((v) => v ?? null));
   if (nums) for (let i = 0; i < n; i++) values[i] = nums[i] ?? undefined;
   const idx = Array.from({ length: n }, (_, i) => i);
   const sign = o.direction === 'descending' ? -1 : 1;
@@ -592,8 +592,12 @@ function fieldOrder(
     const y = values[b];
     if (x === undefined || y === undefined) return x === y ? a - b : x === undefined ? 1 : -1;
     const c =
-      typeof x === 'number' && typeof y === 'number'
-        ? x - y
+      typeof x !== 'string' && typeof y !== 'string'
+        ? x < y
+          ? -1
+          : x > y
+            ? 1
+            : 0
         : String(x) < String(y)
           ? -1
           : String(x) > String(y)

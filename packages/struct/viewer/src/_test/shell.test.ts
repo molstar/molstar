@@ -7,7 +7,8 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { isMac } from '@molstar/ui/commands/keys';
+import { isMac } from '@molstar/ui/keys/keys';
+import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { DomCounts, domView, flush } from '@molstar/ui/dom';
 import { dockPlaces } from '@molstar/ui/shell/dock-read';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
@@ -15,9 +16,11 @@ import { viewMenu } from '@molstar/ui/shell/view-menu';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
 import { loadExportPanel } from '../views/export/export-view.js';
-import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, holdStyles, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The shell (viewer › Layout): a test per F-SHELL row, over a real plugin, every move a command.
+
+holdStyles();
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -374,6 +377,26 @@ describe('the shell', () => {
     expect(e.viewer.shell.modeOption.value).toBe('embedded');
     expect((await run('view.set-layout', { panel: 'full' })).ok).toBe(true);
     expect(e.viewer.shell.mode.value).toBe('embedded');
+  });
+
+  it('the button that brings a hidden rail back is Home’s icon, the app’s own mark where the tabs omit Home', async () => {
+    const d = DefaultStructViewerSpec();
+    const mark = async (spec: typeof d) => {
+      const m = await mountViewer(plugin, spec);
+      close = m.close;
+      await run('view.show-tabs', { on: false });
+      flush();
+      const drawn = m.el.querySelector('[data-rail-toggle] svg')?.innerHTML;
+      await run('view.show-tabs', { on: true });
+      await m.close();
+      close = undefined;
+      return drawn;
+    };
+    const of = (name: IconName) => Icon({ name }).innerHTML;
+    expect(await mark(d)).toBe(of('molstar'));
+    expect(await mark({ ...d, tabs: ['core.tab.scene', 'core.tab.settings'] })).toBe(of('molstar'));
+    // a host's own icon for Home stays its mark
+    expect(await mark({ ...d, overrides: { 'core.tab.home': { icon: 'house' } } })).toBe(of('house'));
   });
 
   it('the kept layout: a hidden tab stays hidden in the next viewer over the plugin; embedded keeps nothing', async () => {

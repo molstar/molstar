@@ -12,13 +12,14 @@ import { Icon } from '../../components/icon/icon.js';
 import { domView, For, onCleanup } from '../../dom/index.js';
 import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
-import type { CornerPart } from '../../stage/corner-stack.js';
+import type { CornerPart } from '../../components/corner-stack/corner-stack.js';
 import type { Rect } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import type { ContentCorner } from '../shell-types.js';
 import { ShellView } from '../shell-view.js';
 import { StandInBackground } from '../../_stories/support.js';
+import { standardParts } from '../standard-parts.js';
 
 // The Bands story's shell (shell §2.1, Bands): a stand-in Track, Scale and Colour bar laid along the content's edges,
 // over a stand-in scene on a stage whose hover label the bands drive; Files at the left. The shell's commands with a
@@ -183,7 +184,12 @@ export function BandsDemo(props: BandsDemoOptions = {}) {
   const rows = new State(2);
   const stage = new StageModel({ empty: false, hoverPlacement: 'corner', background: StandInBackground });
   onCleanup(() => stage.dispose());
-  const shell = new ShellModel({ moves: 'all', sizes: { left: 180 }, band: { foldTo: props.foldTo } });
+  const shell = new ShellModel({
+    parts: standardParts(),
+    moves: 'all',
+    sizes: { left: 180 },
+    band: { foldTo: props.foldTo },
+  });
   shell.registerViews(bandViews(rows, stage));
   shell.show('track');
   shell.place('scale', 'band', 'bottom');

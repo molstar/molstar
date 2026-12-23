@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
@@ -14,14 +14,15 @@ import { domView } from '../../dom/index.js';
 import { keepLayout } from '../keep.js';
 import { SectionList } from '../section-list.js';
 import type { ShellModel, ShellViewContext, ShellViewDef } from '../shell-model.js';
-import { lazyView, ViewStack } from '../view-frame.js';
+import { lazyView } from '../view-frame.js';
+import { ViewStack } from '../../components/view/blocks.js';
 import { type DemoOptions, DemoShell } from './demo.js';
 
 /**
  * Keeping the layout and its contributions (shell §2): the keeper, a window's kept place, a conditional view giving
  * way, a lazy view, sections that count.
  */
-const meta: Meta = { title: 'Shell/Keeper', parameters: { layout: 'fullscreen' } };
+const meta: Meta = { title: 'Shell/Keeper', excludeStories: ['KeeperDemo'], parameters: { layout: 'fullscreen' } };
 export default meta;
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
@@ -116,32 +117,32 @@ export const SectionsThatCount = (() => {
   );
 })();
 
-/** The keeper: float a view, drag it; the store (here a list) gets one write after you stop. */
-export const Keeper: StoryObj = {
-  render: () =>
-    story(() => {
-      const writes = new State<readonly string[]>([]);
-      return (
-        <div style="display: grid; grid-template-rows: auto 1fr; height: 100vh;">
-          <div style={page}>
-            <Note>
-              The keeper writes the layout 150 ms after the last change. Writes so far:{' '}
-              {() => writes.value.map((w) => w.length).join(', ')}.
-            </Note>
-          </div>
-          <DemoShell
-            options={{
-              height: '100%',
-              setup: (s) => {
-                const k = keepLayout(s, {
-                  read: () => undefined,
-                  write: (v) => void writes.set([...writes.value, JSON.stringify(v).length + ' chars']),
-                });
-                void k;
-              },
-            }}
-          />
-        </div>
-      );
-    }),
-};
+/** The keeper on a store (here a list): what it wrote, said above the shell. */
+export function KeeperDemo(props: { setup?: (s: ShellModel) => void }) {
+  const writes = new State<readonly number[]>([]);
+  return (
+    <div style="display: grid; grid-template-rows: auto 1fr; height: 100vh;">
+      <div style={page}>
+        <Note>
+          The keeper writes the layout 150 ms after the last change. Writes so far (characters):{' '}
+          <span data-writes="">{derive(writes, (w) => w.join(', ') || 'none')}</span>.
+        </Note>
+      </div>
+      <DemoShell
+        options={{
+          height: '100%',
+          setup: (s) => {
+            keepLayout(s, {
+              read: () => undefined,
+              write: (v) => writes.set([...writes.value, JSON.stringify(v).length]),
+            });
+            props.setup?.(s);
+          },
+        }}
+      />
+    </div>
+  );
+}
+
+/** The keeper: float a view, drag it; the store gets one write after you stop. */
+export const Keeper: StoryObj = { render: () => story(() => <KeeperDemo />) };

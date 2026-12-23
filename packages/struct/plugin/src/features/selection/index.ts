@@ -7,6 +7,8 @@
 // The `selection` feature (plugin › Selection): `plugin.models.selection`, its operations as `view` commands (never an
 // undo step) and the named selections as `commit` ones, kept in the session's `selections` level.
 
+import { derive } from '@molstar/core/reactive';
+import { memoize1 } from '@molstar/core/util/memoize';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Loci } from '@molstar/model/model/loci';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
@@ -507,6 +509,13 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  // which mode, which level is on now: what a choice of them shows (ui's commands §2.6), a state each, made once
+  const inMode = memoize1((mode: string) => derive(model().mode, (m) => m === mode));
+  const atLevel = memoize1((at: string) => {
+    const [kind, level] = at.split(' ');
+    return derive(model().levels, (l) => l[kind as SelectionKind] === level);
+  });
+
   const setMode: StructCommand<{ mode: 'interact' | 'select' }> = {
     id: 'selection.set-mode',
     title: 'Set click mode',
@@ -514,6 +523,7 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     safe: true,
     params: () => ({ mode: PD.Select('interact', PD.arrayToOptions(['interact', 'select'] as const)) }),
+    on: (_c, given) => (typeof given?.mode === 'string' ? inMode(given.mode) : undefined),
     async run(args) {
       if (!model().setMode(args.mode)) return Unchanged(`Already in ${args.mode} mode`);
       return { changed: true, message: args.mode === 'select' ? 'Select mode' : 'Interact mode' };
@@ -531,6 +541,8 @@ export function selectionCommands(ctx: StructFeatureContext): StructCommand[] {
       kind: optional(PD.Select<SelectionKind>('structure', PD.arrayToOptions(Kinds))),
       level: PD.Select<Granularity | NodeLevel>('residue', PD.arrayToOptions([...Levels, ...NodeLevels])),
     }),
+    on: (_c, given) =>
+      typeof given?.level === 'string' ? atLevel(`${given.kind ?? 'structure'} ${given.level}`) : undefined,
     // one level kept per kind: a level of another kind is refused on its field
     check: (args) => {
       const kind = (args.kind as SelectionKind | undefined) ?? 'structure';
@@ -700,6 +712,7 @@ export const Selection: StructFeature = {
         revision: () => selection.namedRevision,
         checkpoint: () => selection.named.value,
         restore: (saved) => selection.setNamed(saved as readonly NamedSelection[]),
+        hold: () => selection.hold(),
       }),
       selectionFollowsStructures(selection, ctx.engineData),
       selectionMarks(ctx.engine, selection, ctx.settle, ctx.engineRepresentations, ctx.views),

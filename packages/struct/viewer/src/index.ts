@@ -15,7 +15,7 @@ export {
   type ViewCommandHost,
 } from './commands.js';
 export { type EngineXr, type ViewerXr, withXr, XrPort } from './xr.js';
-export { layoutStore, type PanePlace, PanePlaces, type PanePlacesOptions } from './layout.js';
+export { layoutStore } from './layout.js';
 export { loadPaneChrome, StagePanes, type StagePanesOptions } from './panes.js';
 export { composePlaces, menuRows, partIdsOf, placeEntries, type ResolvedPlaces, resolvePlaces } from './places.js';
 export {
@@ -61,29 +61,19 @@ export {
   type StructViewerLayoutSpec,
   type StructViewerSpec,
   type ToolbarPart,
-  type UiTheme,
-  UiThemes,
 } from './spec.js';
 export { bindStage, StructStage, storyBarShown, toolbarGroups } from './stage.js';
 export { statusBridge } from './status.js';
 export {
-  forgetStoredTheme,
-  keepTheme,
-  nextTheme,
   pickedTheme,
-  readStoredTheme,
   setTheme,
-  ThemeLabels,
-  ThemeStorageKey,
-  type ThemeStorage,
   themeState,
   ViewerCss,
   ViewerRoot,
-  writeStoredTheme,
 } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export type { KeptItem } from './views/settings/settings-model.js';
-export { CornerOverlays, cornerOverlays } from './overlays.js';
+export { CornerOverlays } from './overlays.js';
 export { DefaultParts } from './views.js';
 export { UnitCellRow, UnitCellRowId } from './views/scene/scene-unit-cell.js';
 export { loadSequenceBand, mountSequenceBand, sequenceBandShown } from './views/sequence/sequence-band.js';
@@ -108,5 +98,4 @@ export {
 export { CommandMenuLayer, loadCommandMenu } from './views/menu/menu-view.js';
 export { DefaultMenuForms, FormColumns, ShowAsForm } from './views/menu/forms.js';
 export { ColorByForm, PaletteForm } from './views/looks/forms.js';
-export { CanvasCardModel, type CanvasCardSection } from './views/looks/canvas-card-model.js';
 export { type StructViewerLegendsSpec, StageLooks } from './views/looks/stage-looks.js';

@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { sameShallow } from '@molstar/core/util/object';
 import {
   activity,
   bind,
@@ -23,14 +24,18 @@ import {
   setStyle,
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
+import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import { SegmentedStrip } from '../components/segmented/strip.js';
-import { onThemeChange } from '../components/logo/theme-change.js';
+import { resolveColors } from '../styles/drawing.js';
+import { themeOf } from '../styles/theme.js';
+import { onThemeChange } from '../styles/theme-change.js';
 import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
-import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
+import { inkIn, type InkTheme, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
-import { HoverLabel } from './hover-label.js';
+import { HoverLabel } from '../components/hover-label/hover-label.js';
 import { idleChrome } from './stage-idle.js';
+import { type DrawnRaise, NoRaise, raiseDrawn, type RowBox, type StageDrawn } from './stage-drawn.js';
 import type { StageModel } from './stage-model.js';
 import type { StageTools } from './stage-tools.js';
 
@@ -75,7 +80,7 @@ export interface StageProps {
   /** The app's canvas (a WebGL canvas, an SVG, a document): it fills the stage; its role and name are the app's. */
   canvas: Child;
   /**
-   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("3D view: Sample A"), given, the canvas's
+   * The canvas reached by the keyboard (stage §2, The canvas's keys): its name ("Sample A"), given, the canvas's
    * box is a focusable group in the tab order, with `canvasScope` (the keymap's scope of its keys) and `canvasKeys`
    * (`aria-keyshortcuts`). None: the box is not focusable (an app whose canvas takes no keys, or names itself).
    */
@@ -84,21 +89,21 @@ export interface StageProps {
   canvasScope?: string;
   /** The canvas's keys as `aria-keyshortcuts` ("R F B Control+A"). */
   canvasKeys?: MaybeReactive<string>;
-  /** What the canvas is called as a kind (`aria-roledescription`; default "3D view"). */
+  /** What the canvas is called as a kind (`aria-roledescription`: "3D view"); default "Canvas". */
   canvasRole?: string;
   /**
    * The toolbar line (stage §2, §3.2): one line over the content's top, `--msui-stage-edge` in from the insets' top, left
    * and right (a `ToolbarLine`); the chrome under it starts below it while it draws anything.
    */
   toolbar?: Child;
-  /** A band over the canvas's top (the sequences), under the toolbar line: its backdrop the canvas's color, fading out. */
+  /** A band over the canvas's top (tracks, a ruler), under the toolbar line: its backdrop the canvas's color, fading out. */
   top?: Child;
   /** The top left, below the band (a playback deck). */
   lead?: Child;
   /** The bottom left (the status line). */
   status?: Child;
   /**
-   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it (`StatusChips`) are
+   * The bottom centre (what the person works on: chips). The children of a `data-msui-chips` in it are
    * cut to their own `min-width` (px) and no more: without room for that they are hidden whole, the first one first.
    */
   chips?: Child;
@@ -128,6 +133,13 @@ export interface StageProps {
    */
   reserve?: MaybeReactive<number>;
   /**
+   * What the canvas itself draws at its bottom edge (stage §2; default nothing), by its place there: the status starts
+   * past what is at the left, and `onDrawnRaise` says how far up each goes to be clear of the row (at once, then as it
+   * changes; measured once a resize). The row never moves for it.
+   */
+  drawn?: MaybeReactive<StageDrawn>;
+  onDrawnRaise?: (raise: DrawnRaise) => void;
+  /**
    * The top right (stage §2), below the band: one column, the hover label first while it is at the top right
    * (`top-right`), then this, stacked (never overlapping: what shows there moves down while the label shows).
    */
@@ -135,8 +147,7 @@ export interface StageProps {
   /** Anything else over the canvas (full size; only its content takes the pointer). */
   overlays?: Child;
   /**
-   * What shows on the empty stage (stage §4), the app's; none by default (the mark's wait and `quiet` still run). The
-   * Mol* glass is `GlassEmptyMark` (`./glass-empty-mark.js`, not bundled unless imported).
+   * What shows on the empty stage (stage §4), the app's; none by default (the mark's wait and `quiet` still run).
    */
   emptyMark?: EmptyMark;
   /** The tools that work by presses and drags (`stageTools`, stage §3.4): offered each press before the canvas. */
@@ -189,23 +200,6 @@ const holdPinch = (e: WheelEvent) => {
 };
 const holdGesture = (e: Event) => e.preventDefault();
 
-/** A 1 px 2D canvas: what the CSS engine draws a color as (any syntax it knows), read back as sRGB. */
-let probe: OffscreenCanvasRenderingContext2D | null | undefined;
-
-/** A computed CSS color as `[0xRRGGBB, alpha]`: parsed, or drawn and read back where it is in another syntax. */
-function readComputed(css: string): readonly [number, number] | undefined {
-  const parsed = parseColorAlpha(css);
-  if (parsed) return parsed;
-  if (probe === undefined)
-    probe = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
-  if (!probe) return undefined;
-  probe.clearRect(0, 0, 1, 1);
-  probe.fillStyle = css;
-  probe.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
-  return [(r << 16) | (g << 8) | b, a / 255];
-}
-
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 
 /**
@@ -224,7 +218,7 @@ function resolveInk(el: Element): InkTheme | undefined {
   let b = 0;
   let rest = 1;
   for (let e: Element | null = el; e && rest > 0; e = e.parentElement) {
-    const c = readComputed(view.getComputedStyle(e).backgroundColor);
+    const [c] = resolveColors(el, [view.getComputedStyle(e).backgroundColor]);
     if (!c || c[1] <= 0) continue;
     const w = c[1] * rest;
     r += ((c[0] >> 16) & 0xff) * w;
@@ -240,9 +234,9 @@ function resolveInk(el: Element): InkTheme | undefined {
 
 /**
  * The stage (stage §2): the app's canvas, and over it one layer of chrome in the canvas's ink (`StageModel.ink`: its
- * theme follows the canvas's color, not the UI's). The layer takes no pointer, only what is in its slots does: the band
- * on top (its faded part lets the pointer through), the empty mark, the lead below the band, the hover label, and the
- * bottom bar (status | chips | corner). It measures the band (`topInset`) and itself (`size`) into the model.
+ * theme follows the canvas's color, not the UI's, but for high contrast). The layer takes no pointer, only what is in
+ * its slots does: the band on top (its faded part lets the pointer through), the empty mark, the lead below the band,
+ * the hover label, and the bottom bar (status | chips | corner). It measures the band (`topInset`) and itself (`size`) into the model.
  */
 export function Stage(props: StageProps) {
   const { model } = props;
@@ -298,6 +292,18 @@ export function Stage(props: StageProps) {
         )) as HTMLElement);
   const ink = (
     <div class={classes.ink}>
+      {/* what the tool on draws (stage §3.4): the stage's points, under the marks and every slot */}
+      {props.tools ? (
+        <Show when={props.tools.tool}>
+          {(tool) =>
+            tool.draw ? (
+              <svg class={classes.toolDrawing} data-msui-tool-drawing="" aria-hidden="true">
+                {tool.draw()}
+              </svg>
+            ) : null
+          }
+        </Show>
+      ) : null}
       {props.marks === undefined ? null : (
         <div class={classes.marks} data-msui-stage-marks="">
           {props.marks}
@@ -318,7 +324,13 @@ export function Stage(props: StageProps) {
             {props.lead}
           </div>
         )}
-        <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="" data-stage-chrome="">
+        <ScrollArea
+          class={classes.topRight}
+          contentClass={`${classes.slot} ${classes.topRightParts}`}
+          gutter
+          data-msui-stage-top-right=""
+          data-stage-chrome=""
+        >
           <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
             {() => (
               <HoverLabel
@@ -330,7 +342,7 @@ export function Stage(props: StageProps) {
             )}
           </Show>
           {props.topRight}
-        </div>
+        </ScrollArea>
       </div>
       {bottom}
       {props.overlays === undefined ? null : (
@@ -355,11 +367,11 @@ export function Stage(props: StageProps) {
   const resolve = () => {
     unresolved = false;
     const theme = resolveInk(root);
-    if (theme) setAttr(ink, 'data-msui-theme', theme);
+    if (theme) setAttr(ink, 'data-msui-theme', inkIn(theme, model.uiTheme.value));
     else unresolved = !root.isConnected;
   };
   // The canvas's color shared with the shell's main area it sits in (stage §2): the area paints it, so what shows past
-  // the stage (a closed panel's room before the canvas follows, the panes beside it, the sequence band's) is the canvas,
+  // the stage (a closed panel's room before the canvas follows, the panes beside it, the top band's) is the canvas,
   // not the shell's gray (the author: "the main part of the shell should have the same background as the canvas").
   // Written where the stage is now (it moves between the desktop and compact layouts), taken back when it goes.
   let color = '';
@@ -374,6 +386,10 @@ export function Stage(props: StageProps) {
   onCleanup(() => shared?.style.removeProperty('--msui-stage-color'));
   // once placed (its parents, not the page: `closest` needs no layout), and again at each measure (a move)
   queueMicrotask(share);
+  // The theme of the UI it is in, told to the model (the ink of a dark canvas in high contrast): as the color is, once
+  // placed and at each measure, and at each switch.
+  const around = () => model.setUiTheme(themeOf(root));
+  queueMicrotask(around);
   bind(model.ink, (v) => {
     setStyle(root, '--msui-stage-color', v.color);
     color = v.color;
@@ -384,6 +400,7 @@ export function Stage(props: StageProps) {
     else unresolved = false;
   });
   onThemeChange(root, () => {
+    around();
     if (resolving) resolve();
   });
   bind(model.quiet, (q) => setAttr(canvasBox, 'data-quiet', q));
@@ -391,7 +408,7 @@ export function Stage(props: StageProps) {
   if (props.canvasLabel !== undefined) {
     canvasBox.tabIndex = 0;
     canvasBox.setAttribute('role', 'group');
-    canvasBox.setAttribute('aria-roledescription', props.canvasRole ?? '3D view');
+    canvasBox.setAttribute('aria-roledescription', props.canvasRole ?? 'Canvas');
     if (props.canvasScope) canvasBox.setAttribute(ScopeAttribute, props.canvasScope);
     bind(props.canvasLabel, (l) => setAttr(canvasBox, 'aria-label', l));
     if (props.canvasKeys !== undefined)
@@ -408,6 +425,8 @@ export function Stage(props: StageProps) {
   let boxHeight = 0;
   let covered = 0;
   let coveredBelow = 0;
+  let coveredLeft = 0;
+  let drawnLeft = 0;
   let reserved = 0;
   let toolsWidth = 0;
   let cornerWidth = 0;
@@ -427,10 +446,11 @@ export function Stage(props: StageProps) {
     const widths = chips.map((c) => Math.ceil(Number.parseFloat(getComputedStyle(c).minWidth) || 0));
     const least = widths.reduce((sum, w) => sum + w, Math.max(0, chips.length - 1) * between);
     setStyle(root, '--msui-stage-chips-least', `${least}px`);
-    // the status's own side of the row, as its rule caps it
+    // the status's own side of the row, as its rule caps it, past what the canvas draws at the left
+    const past = Math.max(0, drawnLeft - coveredLeft - px('--msui-stage-edge', 8));
     const beside = free - toolsWidth - Math.max(reserved, least) - 2 * gap;
     const side = reserved > 0 ? Math.min(beside, (free - reserved) / 2 - gap) : beside;
-    const stacked = statusSlot.hasChildNodes() && side < StatusLeast * px('--msui-unit', 4);
+    const stacked = statusSlot.hasChildNodes() && side - past < StatusLeast * px('--msui-unit', 4);
     setAttr(root, 'data-stacked', stacked);
     const barred = !!bars?.firstElementChild;
     let room =
@@ -454,6 +474,7 @@ export function Stage(props: StageProps) {
     for (const [key, name] of InsetProps) setStyle(root, name, `${Math.max(0, i[key] ?? 0)}px`);
     const c = Math.max(0, i.left ?? 0) + Math.max(0, i.right ?? 0);
     const below = Math.max(0, i.bottomLeft ?? 0) + Math.max(0, i.bottomRight ?? 0);
+    coveredLeft = Math.max(0, i.left ?? 0) + Math.max(0, i.bottomLeft ?? 0);
     if (c === covered && below === coveredBelow) return;
     const told = c === covered;
     covered = c;
@@ -467,6 +488,50 @@ export function Stage(props: StageProps) {
     reserved = Math.max(0, px);
     fitRow();
   });
+  // What the canvas draws at its bottom edge (stage §2): the row's parts measured as one of them resizes, what is drawn
+  // told how far up it goes when that changed. The hover label comes and goes with the pointer: it raises nothing.
+  let raised: DrawnRaise | undefined;
+  let drawn: StageDrawn = {};
+  const tellRaise = () => {
+    const told = props.onDrawnRaise;
+    if (!told) return;
+    const at = root.getBoundingClientRect();
+    if (at.width <= 0) return;
+    let next = NoRaise;
+    if (drawn.left || drawn.middle || drawn.right) {
+      const row: RowBox[] = [];
+      const add = (el: Element | null | undefined, status = false) => {
+        const b = el?.getBoundingClientRect();
+        if (b && b.width > 0 && b.height > 0)
+          row.push({
+            left: b.left - at.left,
+            right: b.right - at.left,
+            bottom: at.bottom - b.bottom,
+            top: at.bottom - b.top,
+            status,
+          });
+      };
+      for (const el of statusSlot.children) add(el, true);
+      for (const el of chipsSlot.children) add(el);
+      for (const el of bars?.children ?? []) add(el);
+      add(tools);
+      next = raiseDrawn(drawn, at.width, row);
+    }
+    if (raised && raised.left === next.left && raised.middle === next.middle && raised.right === next.right) return;
+    raised = next;
+    told(next);
+  };
+  if (props.drawn !== undefined) {
+    bind(props.drawn, (d) => {
+      drawn = d;
+      drawnLeft = d.left?.width ?? 0;
+      setStyle(root, '--msui-stage-drawn-left', `${drawnLeft}px`);
+      fitRow();
+      tellRaise();
+    });
+    // the canvas outlives its stage: back on the edge
+    onCleanup(() => props.onDrawnRaise?.(NoRaise));
+  }
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
   bind(props.toolbarShown ?? true, (shown) => setAttr(root, 'data-toolbar', shown ? false : 'hidden'));
   bind(model.topInset, (px) => setStyle(root, '--msui-stage-top-inset', `${px}px`));
@@ -483,8 +548,14 @@ export function Stage(props: StageProps) {
       fitRow();
     }
     share();
+    around();
     if (unresolved) resolve();
   });
+  if (props.drawn !== undefined) {
+    // after the stage's own size is read
+    for (const el of [root, bottom, statusSlot, chipsSlot, cornerSlot]) observeResize(el, tellRaise);
+    if (tools) observeResize(tools, tellRaise);
+  }
   // The bottom row's height (stage §2): the lead's line ends above it, so a tall top-right column scrolls before it
   // reaches the row. Written when it changed, once a resize.
   let bottomHeight = -1;
@@ -565,6 +636,8 @@ export function Stage(props: StageProps) {
   return root;
 }
 
+export type { DrawnRaise, DrawnSize, StageDrawn } from './stage-drawn.js';
+
 /** The tool on, as its chip says it (the plugin's active tool). */
 export interface StageTool {
   /** Its name ("Measure", "Clip"). */
@@ -600,41 +673,56 @@ export interface ToolChipProps {
  * the Escape key named, and Done; a polite live region, so a reader hears it change. Only while a tool is on.
  */
 export function ToolChip(props: ToolChipProps) {
+  const of = <T,>(f: (tool: StageTool) => T) => derive(props.tool, (t) => t && f(t));
+  // The chip stays while a tool is on, what it says followed in place: a mode chosen by a key keeps the focus, and a
+  // reader hears the words that changed. Only its strip is another one, with other modes.
+  const modes = derive(props.tool, (t) => t?.modes && { title: t.title, options: t.modes.options }, sameModes);
   return (
-    <Show when={props.tool}>
-      {(tool) => {
-        return (
-          <div class={classes.hint} data-stage-hint="" data-tool-chip="" data-placement={props.placement ?? 'over'}>
-            {tool.modes ? (
+    <Show when={of(() => true)}>
+      {() => (
+        <div class={classes.hint} data-stage-hint="" data-tool-chip="" data-placement={props.placement ?? 'over'}>
+          <Show when={modes}>
+            {(m) => (
               <SegmentedStrip
-                options={tool.modes.options}
-                value={tool.modes.value}
+                options={m.options}
+                value={of((t) => t.modes?.value)}
                 onChange={(v) => props.onMode?.(v)}
+                bare
                 class={classes.hintModes}
-                aria-label={`${tool.title} mode`}
+                aria-label={`${m.title} mode`}
               />
-            ) : null}
-            {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
-            <span class={classes.hintText} role="status" aria-live="polite">
-              <strong class={classes.hintTitle}>{tool.title}</strong> {tool.hint}
-              {tool.status ? (
-                <Show when={tool.status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>
-              ) : null}
-            </span>
-            <kbd class={classes.hintKey} title="Escape ends it">
-              Esc
-            </kbd>
-            <Button
-              variant="ghost"
-              size="xs"
-              title={`End ${tool.title.toLowerCase()} (Escape)`}
-              onClick={() => props.onDone()}
-            >
-              Done
-            </Button>
-          </div>
-        );
-      }}
+            )}
+          </Show>
+          {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
+          <span class={classes.hintText} role="status" aria-live="polite">
+            <strong class={classes.hintTitle}>{of((t) => t.title)}</strong> {of((t) => t.hint)}
+            <Show when={of((t) => t.status)}>
+              {(status) => <Show when={status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>}
+            </Show>
+          </span>
+          <kbd class={classes.hintKey} title="Escape ends it">
+            Esc
+          </kbd>
+          <Button
+            variant="ghost"
+            title={of((t) => `End ${t.title.toLowerCase()} (Escape)`)}
+            onClick={() => props.onDone()}
+          >
+            Done
+          </Button>
+        </div>
+      )}
     </Show>
   );
 }
+
+type ChipModes = { readonly title: string; readonly options: NonNullable<StageTool['modes']>['options'] };
+
+/** The same strip: a tool's name and its modes, whatever arrays they come in. */
+const sameModes = (a: ChipModes | undefined, b: ChipModes | undefined) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.title === b.title &&
+    a.options.length === b.options.length &&
+    a.options.every((o, i) => sameShallow(o, b.options[i])));

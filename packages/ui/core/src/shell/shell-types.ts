@@ -4,13 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ShellPart } from './shell-part.js';
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
+import type { Action, ActionSource } from '../components/action/action.js';
+import type { MenuItem } from '../components/context-menu/context-menu.js';
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child, MaybeReactive } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
-import type { BandMode, DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
+import type { AreaCorner, BandMode, DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
+import type { CardAt } from '../components/card/floating-card.js';
 import type { ShellModel } from './shell-model.js';
 
 /**
@@ -82,20 +85,11 @@ export interface ViewPlacements {
   readonly home?: true;
   // How the view is drawn over or in place of the content (shell §2.1, An over view as a card)
   /**
-   * Over the content (`frame`, default: its frame with a header and ✕; `card`: its body on a raised card, no header nor
-   * ✕, centred in the content's rectangle clear of the stage's chrome, `ShellModel.contentInsets`): the view's, never a
-   * `place` call's, so one view is never drawn two ways.
+   * Over the content as a card of its size (shell §2.1, An over view as a card), in the content's rectangle clear of the
+   * stage's chrome (`ShellModel.contentInsets`). None: its frame covers the content's share and dims it. The view's,
+   * never a `place` call's, so one view is never drawn two ways.
    */
-  readonly overFrame?: 'frame' | 'card';
-  /** A card's largest size (px; default `CardMax`, 960 × 640). */
-  readonly cardMax?: { readonly width: number; readonly height: number };
-  /**
-   * A framed over view of a size (shell §2.1, An over view of a size): px or a share (`'40%'`) of the content's
-   * rectangle clear of the stage's chrome, each at most all of it; at that rectangle's top right, the content outside it
-   * neither dimmed nor covered (a pick there reaches the content). Without it, the frame covers the content's share and
-   * dims the content.
-   */
-  readonly overSize?: { readonly width: RegionSize; readonly height: RegionSize };
+  readonly card?: OverCard;
   /**
    * In place (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
    * line, status row and bands kept over it, the content pane not maximized).
@@ -130,8 +124,19 @@ export function regionSizeOf(
 /** A grid's shape, columns × rows (`ShellModel.grid`; shell §2.1, A grid over the free rectangle). */
 export type GridShape = '2x1' | '1x2' | '2x2';
 
-/** A card's largest size when its view gives none (`ViewPlacements.cardMax`; shell §2.1). */
-export const CardMax = Object.freeze({ width: 960, height: 640 });
+/** An over view's card (`ViewPlacements.card`; shell §2.1). */
+export interface OverCard {
+  /** Its place (card §2): `center` (default) dims what lies under it, a corner leaves the rest live. */
+  readonly at?: CardAt;
+  /** px, or a share of that rectangle; never past it. Default 960 × 640 (`CardSize`). */
+  readonly width?: RegionSize;
+  readonly height?: RegionSize;
+  /** Its header (title, menu, ✕), as a window's (default true). `false`: its name and close are the app's, on its line. */
+  readonly header?: false;
+}
+
+/** An over view's card when it gives no size (shell §2.1). */
+export const CardSize = Object.freeze({ width: 960, height: 640 });
 
 /** The edges a band lies at when its view names none (`ViewPlacements.edges`; shell §2.1, Bands). */
 export const DefaultBandEdges: readonly StageSide[] = ['top', 'bottom'];
@@ -192,7 +197,7 @@ export const NoInsets: PaneInsets = { bottomLeft: 0, bottomRight: 0 };
 /**
  * A pane's port (shell §2.1): the layout's side of a pane. The layout tells the pane where it stands (`status`, `insets`)
  * and does to it what a person does (maximize, float, close); the pane tells the layout only its title. What a pane
- * holds (a stage, a plugin) is the app's: the layout never stores it (`PaneMap` keeps it, app side).
+ * holds (a stage, a plugin) is the app's: the layout never stores it.
  */
 export interface PanePort {
   /** The pane's id: `content` (the app's main view) or a view's ref (one kind of id in every pane API, shell §2.1). */
@@ -201,7 +206,7 @@ export interface PanePort {
   readonly insets: ReadonlyState<PaneInsets>;
   /**
    * Its title (an instance's own: "Stage D"): tabs, a window's header, a frame's name; a state is followed in place (a
-   * snapshot's name, a summary). Returns the undo.
+   * file's name, a summary). Returns the undo.
    */
   setTitle(title: string | ReadonlyState<string>): () => void;
   /**
@@ -225,7 +230,7 @@ export interface ShellViewDef {
   readonly render: ViewRenderer<ShellViewContext>;
   /**
    * What kind of thing the view shows now, when its title names the thing ("Style" under a title "Body"):
-   * a muted word in its header after the title, before the actions; a narrow header drops it before the title fades
+   * a muted word in its header after the title, before the actions; it goes before the title is cut
    * (styles §8.3).
    */
   readonly kind?: string | ReadonlyState<string>;
@@ -277,19 +282,21 @@ export interface ShellViewDef {
   readonly placements?: ViewPlacements;
   /**
    * As a band (shell §2.1, Bands): `mode`, over the content (default) or pushing it, until the person picks; `end`, px
-   * from the band's end corner (its top right; a band at the left or right, its bottom right) to its fold and menu, so
-   * they line up with the view's own content (default 0, the corner).
+   * from the band's end (its right; a band at the left or right, its bottom) to its fold and menu past its inner edge, so
+   * they line up with the view's own content (default 0).
    */
   readonly band?: {
     readonly mode?: BandMode;
-    readonly end?: { readonly x?: number; readonly y?: number };
+    readonly end?: number;
+    /** No padding around the view in its band: it draws from edge to edge and insets itself. */
+    readonly bare?: boolean;
     // a band's header (shell §2.1, A band's header)
     /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
     readonly header?: BandHeader;
   };
   /** `many`: the app opens instances by a key, each its own place and state (two plots side by side). */
   readonly instances?: 'single' | 'many';
-  /** False: its geometry is not part of a saved layout (it opens at its default place and size each time). */
+  /** False: its geometry is not kept (it opens at its default place and size each time; shell §2, A place kept). */
   readonly remember?: boolean;
   /** A card that stays on a press outside it (Escape or its ✕ close it). */
   readonly persistent?: boolean;
@@ -297,6 +304,7 @@ export interface ShellViewDef {
    * A docked view opened on demand (shell §2, hidden views): a story, a plot, a form opened from another view. Placed
    * at its home hidden (at registration, restore and reset; a saved layout leaves it out), on its strip from its
    * `show` until it is closed (another view shown over it keeps it there: Settings never closes a plot); its ✕ hides it and its group goes back to the view it was opened over (none: the group folds).
+   * It opens where it was left (shell §2, A place kept); a band leaves the layout as it closes, its kept size remembered.
    */
   readonly onDemand?: boolean;
   /**
@@ -347,11 +355,9 @@ export interface ShellSection {
   readonly render: ViewRenderer<ShellViewContext>;
 }
 
-/** A button on the rail that is no view: an app-wide tool (the theme, the command menu). */
-export interface RailItem {
+/** Where a tool stands on the rail, and what else its button shows or opens. */
+export interface RailPlace {
   readonly id: string;
-  readonly icon: IconRef;
-  readonly title: string;
   /** Items of one group sit together, a hairline between groups; items without one go at the foot. */
   readonly group?: string;
   /**
@@ -361,18 +367,21 @@ export interface RailItem {
   readonly corner?: boolean;
   readonly order?: number;
   readonly priority?: number;
-  /** A small caption under its icon (a shortcut). */
+  /** A small caption under its icon, in place of the action's key. */
   readonly caption?: string;
-  readonly pressed?: ReadonlyState<boolean>;
   readonly visible?: ReadonlyState<boolean>;
   /**
-   * What a press does; `anchor` is the button (to place what it opens). An item with a `menu` and no `run` opens the
-   * menu on a press (not on hover: the pointer travels along the rail, and the hover is the tooltip's).
+   * Its menu, read as it opens: beside the button, on a press of an item whose action runs nothing (not on hover: the
+   * pointer travels along the rail, and the hover is the tooltip's).
    */
-  run?(anchor: Element): void;
-  /** Its menu, read as it opens (a choice's rows mark the chosen one with `checked`): beside the button, on a press. */
-  menu?(): readonly ContextMenuItem[];
+  menu?(): readonly MenuItem[];
 }
+
+/**
+ * A button on the rail that is no view, an app-wide tool (the theme, the command menu): an action (action §1) and its
+ * place, its key drawn under the icon.
+ */
+export type RailItem = Action & RailPlace;
 
 /** A view open in one of the shell's layers (a card, a page, a modal). */
 export interface OpenLayer {
@@ -395,15 +404,20 @@ export interface NamedLayout {
 
 /** What the app says of the corners new windows take (`ShellOptions.windowCorners`). */
 export interface WindowCorners {
-  /** The parts that lie over the main area now (relative to it). */
-  readonly occupied: () => readonly Rect[];
-  /** Px a window keeps from the area's edges (default 16). */
+  /** What lies over the main area now: a corner by name, or rectangles relative to the area. */
+  readonly occupied: () => readonly (Rect | AreaCorner)[];
+  /** Px a window keeps from the edges (default 16). */
   readonly inset?: number;
-  /** Px of the area's top that a band takes: the top corners lie under it. */
-  readonly top?: number;
 }
 
 export interface ShellOptions {
+  /**
+   * What the shell has beyond its docked views and the main area (shell §2.2): `standardParts()`, some of them (`windows()`,
+   * `rail()` …), an app's own. Default none.
+   */
+  readonly parts?: readonly ShellPart[];
+  /** Reads the rail's items that name a command (action §2): the app's command manager. */
+  readonly source?: ActionSource;
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
   readonly mode?: 'auto' | ShellMode;
   readonly compactWidth?: number;
@@ -415,7 +429,7 @@ export interface ShellOptions {
    */
   readonly layouts?: readonly NamedLayout[];
   /**
-   * Where a new window with no kept place opens (shell §2, Window geometry): at the first free corner of the main area
+   * Where a new window with no kept place opens (shell §2, Window geometry): at the first free corner of the free rectangle
    * (`freeCorner`: top right, top left, bottom left, bottom right), what `occupied` returns (rectangles relative to the
    * main area) taking a corner. Without it, the cascade.
    */
@@ -471,11 +485,53 @@ export interface Insets {
 
 /**
  * Who does a layout operation (docking L1, Whose moves the locks govern; L2, Undo), said by its caller: `person`, a
- * control's or a command the person runs: under the lock and the chosen views, and one undo step; the app's (the
- * default, `by` left out): only a view's `moves`, and no step.
+ * control's, a drag's or a command's the person runs: under the lock and the chosen views, and one undo step; the app's
+ * (the default, `by` left out): only a view's `moves`, and no step.
  */
 export interface ActOptions {
   readonly by?: 'person' | 'app';
+  /**
+   * `app`: the person's act through a control of the app's own (a plot opened by its button), said as theirs
+   * (`LayoutChange.by`) under the app's rules: no lock, no chosen views, no undo step.
+   */
+  readonly under?: 'app';
+}
+
+/** Whose rules an operation is under: the person's only where it is theirs and not under the app's (`ActOptions`). */
+export const ruledByPerson = (options: ActOptions | undefined) => options?.by === 'person' && options.under !== 'app';
+
+/**
+ * Who changed the layout (shell §2, Who did it): the person, the app, a hold of that name (as it begins and as it lets
+ * go), a stored layout restored, or the shell itself fitting what shows (its width or the main area's size changed, a
+ * view that shows on a condition came or went).
+ */
+export type LayoutBy = 'person' | 'app' | 'restore' | 'fit' | `hold:${string}`;
+
+/**
+ * A change of the layout as told to `ShellModel.onChange`: one an act, whatever the act wrote on its way. `previous` is
+ * `layout` itself when only what is kept changed (`ShellModel.unheld`: a view closed that a hold hides).
+ */
+export interface LayoutChange {
+  readonly layout: ShellLayout;
+  readonly previous: ShellLayout;
+  readonly by: LayoutBy;
+}
+
+/** How long a hold lasts beside its own `release` (`ShellModel.hold`): it is released when its owner is gone. */
+export interface HoldOptions {
+  /** A view the hold belongs to: closed, hidden, not there any more, the hold is released. */
+  readonly owner?: ViewRef;
+  /** Aborted, the hold is released (an extension that unloads). */
+  readonly signal?: AbortSignal;
+}
+
+/** A change of the layout for a while (`ShellModel.hold`; shell §2, Holds). */
+export interface LayoutHold {
+  readonly name: string;
+  /** Whether it still lasts (not released, not replaced by another of its name, its owner there). */
+  readonly active: boolean;
+  /** Gives back what it changed, but what someone else changed since; again, nothing. */
+  release(): void;
 }
 
 /** Options of `show` (`by: 'person'`: a put back, an undo step; a target under the person's rules). */

@@ -201,16 +201,17 @@ binding table; per move one hit record and one modifiers record are reused.
   held for GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering,
   the hover card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once,
   after a second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
-- **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through
-  `readCssTokens`, a configured theme's table through `forcedColorTokens` over `readSystemColors`; `css-tokens.ts`):
-  `readCssTokens` reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe
-  element's computed `color`; the platform's defaults where none resolves) into the chrome and emphasis tokens: the page
-  and tracks `Canvas`; ink, the sequence, lines, breaks, the ruler, the window's grips and a letter cell's hairline
-  `CanvasText`; muted text, missing and pending `GrayText`; the accent, the hover and the window `Highlight` (the wash
-  and the muted accent a translucent `Highlight`). The data's colors stay (the meaning is in them: a residue class, a
-  category, a ramp), and the legend's swatches opt out of forcing (`forced-color-adjust: none`) to match. The mount
-  listens to the media query's change and reads the table again; the table keeps its theme (`light` or `dark`: schemes
-  pick by it), only its colors and version differ. An export never uses forced colors.
+- **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through `themeTables`,
+  a configured theme's table through `forcedColorTokens` over `readSystemColors`; `theme-tokens.ts`): `themeTables`
+  reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe element's computed
+  `color`; the platform's defaults where none resolves) into the chrome and emphasis tokens: the page and tracks
+  `Canvas`; ink, the sequence, lines, breaks, the ruler, the window's grips and a letter cell's hairline `CanvasText`;
+  muted text, missing and pending `GrayText`; the accent, the hover and the window `Highlight` (the wash and the muted
+  accent a translucent `Highlight`). The data's colors stay (the meaning is in them: a residue class, a category, a
+  ramp), and the legend's swatches opt out of forcing (`forced-color-adjust: none`) to match. The table is read again as
+  the query changes (the theme's watch; the mount's own query under a configured theme); the table keeps its theme
+  (`light` or `dark`: schemes pick by it), only its colors and version differ. An export never uses forced colors: the
+  viewer keeps its own table beside the one shown (`setTokens(shown, own)`).
 - **Toolbar** (`toolbar.ts`, `toolbarButtons(viewer, commands)`, DOM-free; `mount-toolbar.ts` mounts `@molstar/ui`'s
   toolbar over it, above the canvas): a part the host places (`ui.toolbar: mountToolbar`; the default spec lists none:
   `@molstar/ui`'s toolbar with its icons and menus is about 85 kB, the default viewer 508 kB without it), one button a
@@ -449,18 +450,22 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   a weak map: 0 B a held hover, the storybook's `allele-card.quick.ts`). A behavior's part over the canvas is
   `BehaviorHandle.attach(container, viewer)` (`viewer-spec.ts`): `mountCanvas` calls it for every behavior that has one,
   and the function it returns takes the part away.
-- `keysPanel` (`KeysPanelProvider`, in the default spec): `help.keys` (`?` in `view.keys`; the toolbar's button) opens a
-  `@molstar/ui` surface over the canvas's corner listing what the view answers to, `describeKeys(viewer)` (`keys.ts`,
-  DOM-free, so a host draws its own): generated from the viewer's commands with their keys (`view.keys`, else the
-  shortcut, as the input reads them) and from the binding table's gestures, grouped (move, zoom, select, edit, view), an
-  entry a command or a method once with every key and gesture that runs it; `help.keys` again or Esc closes it (on the
-  canvas a running drag's Esc cancels the drag first; then an open panel's Esc closes it and does nothing else). Open or
-  closed is the reader's (`none`: nothing in the models changes). Non-modal: opened, it takes the focus (its Close
-  button); closed, it gives the focus back to what opened it (the canvas, a toolbar's button), else to the canvas; the
-  focus may leave it (no trap). Its events are its own: no pointer event or key in it reaches the canvas (an arrow moves
-  no cursor, Enter on Close runs no command), and Esc on it closes it wherever the focus came from. Its DOM is a lazy
-  chunk (`keys-panel-dom.ts`) asked for at the first open (`loaded`, which `settle` waits for). Why: a reader opens it
-  rarely, and the default viewer's size has no room for what it does not draw.
+- `keysPanel` (`KeysPanelProvider`, in the default spec): `help.keys` (`?` in `view.keys`; the toolbar's button) opens
+  `@molstar/ui`'s card (`FloatingCard`: its head, fold, Close and scroll area) in the canvas's corner, with the
+  library's list of bindings (`BindingGroups`) of what the view answers to: `keyBindings(viewer)`, the library's form of
+  `describeKeys(viewer)` (`keys.ts`, DOM-free, so a host draws its own). Generated from the viewer's commands with their
+  keys (`view.keys`, else the shortcut, as the input reads them) and from the binding table's gestures, grouped (move,
+  zoom, select, edit, view), an entry a command or a method once with every key and gesture that runs it (`ways`: a
+  gesture on several targets once, with all of them, "on data, an item"; one that works anywhere says no place).
+  `help.keys` again or Esc closes it (on the canvas a running drag's Esc cancels the drag first; then an open panel's
+  Esc closes it and does nothing else). Open or closed is the reader's (`none`: nothing in the models changes).
+  Non-modal: opened, the card itself takes the focus (none of its buttons: no tip opens with it, and Enter closes
+  nothing, as a layer of the shell); closed, it gives the focus back to what opened it (the canvas, a toolbar's button),
+  else to the canvas; the focus may leave it (no trap). No pointer event or key in it reaches the canvas (an overlay's
+  event is not the view's, above), and Esc on it closes it wherever the focus came from. Its height is the page's (420
+  px, 80 % of the window), not the canvas's, which may be two rows high. Its DOM is a lazy chunk (`keys-panel-dom.ts`)
+  asked for at the first open (`loaded`, which `settle` waits for). Why: a reader opens it rarely, and the default
+  viewer's size has no room for what it does not draw.
 - `linkedPairs` (`LinkedPairsProvider`, in the default spec, removed to opt out; `linked-pairs.ts`): on a hovered or
   selected range element (a feature, a CDR), the pairs with an end in its extent, on every pairs layer of the view
   (`layers`: those named by address, all when absent), written to its own highlight channel (`linked-pairs`, element
@@ -494,24 +499,24 @@ rows' commands) reads the last frame's rows layers through the behavior context'
     `element`, `kind` `action` or `state`, `icon` `@molstar/ui`'s, `label`, `when`, `command`, `args`, `text`,
     `pressed`, `order`, `slot`, `items` a submenu of other commands or args: a layer's checkboxes, a chip's list, an
     item's own `items` a flyout of the flyout; on `element` only: `alone`, its element's menu its entries without the
-    track's and the section's, and `atCursor(viewer)`, the element at the keyboard cursor the menu key opens: Gestures),
-    listed in the registry as `{ kind: 'header-action', entry }` (`SeqViewerRegistryEntry`) or registered at run time
-    (`register(...entries)`, returning its undo). Registration is atomic: every problem in one error before anything
-    changes (a name twice, no namespace, a command the viewer lacks, `seq.viewer.header.command`); the registry's are
-    checked once every behavior is made (`BehaviorHandle.composed`). The label and icon default to the command's. **A
-    command whose one param is a select is a submenu** of its options (an entry with no `items`): each item the entry's
-    args with the choice under the param's name, the param's default checked, previewed while hovered through the
-    command's `preview`; a command reads the choice from its args (a palette's) or its context (`viewer.execute`'s).
-    Why: the command owns its choices, so the menu, a palette and an agent offer the same. Why entries: one list for a
-    slot, a menu item, a DOM part, a key and an agent; the registry's rules (atomic, undoable, namespaced) for free.
-    **`pressed`** (an action that is on now: the track the structure is colored by) makes its item `pressed` and a DOM
-    part's `aria-pressed`; a pressed part is drawn where it is also when the other slots go with the hover (a canvas
-    header's too: the part's `pressed`, its icon in the accent over an underline, hit at rest by a finger), and the
-    parts are made again after a run, so one at a time follows the source (its label says what it is: the tooltip). Why:
-    a host's state is told where the reader looks for the action, not in a line of its own. The state is read when the
-    parts are made (a layout, a change of the hovered header, a run of a header entry): a host whose coloring changes
-    outside a command is not seen until the next of those, and no call asks the headers to refresh (a followup, not API
-    yet).
+    track's and the section's, and `atCursor(viewer)`, the element at the keyboard cursor the menu key opens: Gestures,
+    and `title`, its menu's title), listed in the registry as `{ kind: 'header-action', entry }`
+    (`SeqViewerRegistryEntry`) or registered at run time (`register(...entries)`, returning its undo). Registration is
+    atomic: every problem in one error before anything changes (a name twice, no namespace, a command the viewer lacks,
+    `seq.viewer.header.command`); the registry's are checked once every behavior is made (`BehaviorHandle.composed`).
+    The label and icon default to the command's. **A command whose one param is a select field is a submenu** of its
+    options (an entry with no `items`): each item the entry's args with the choice under the param's name, the param's
+    default checked, previewed while hovered through the command's `preview`; a command reads the choice from its args
+    (a palette's) or its context (`viewer.execute`'s). Why: the command owns its choices, so the menu, a palette and an
+    agent offer the same. Why entries: one list for a slot, a menu item, a DOM part, a key and an agent; the registry's
+    rules (atomic, undoable, namespaced) for free. **`pressed`** (an action that is on now: the track the structure is
+    colored by) makes its item `pressed` and a DOM part's `aria-pressed`; a pressed part is drawn where it is also when
+    the other slots go with the hover (a canvas header's too: the part's `pressed`, its icon in the accent over an
+    underline, hit at rest by a finger), and the parts are made again after a run, so one at a time follows the source
+    (its label says what it is: the tooltip). Why: a host's state is told where the reader looks for the action, not in
+    a line of its own. The state is read when the parts are made (a layout, a change of the hovered header, a run of a
+    header entry): a host whose coloring changes outside a command is not seen until the next of those, and no call asks
+    the headers to refresh (a followup, not API yet).
   - **Built-ins** (`BuiltInHeaderEntries`, in the default spec's registry; a host leaves one out to remove it):
     `seq:hide` (`eye-off`, `track.hide`), `seq:color` (menu only, "Color ▸": one place, never also a slot; the first
     shown layer with more than one fitting scheme: `layer.channel`'s choices a submenu, previewed while focused or

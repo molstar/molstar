@@ -4,7 +4,21 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { observeResize, on, restartable } from '../../dom/index.js';
+import {
+  createRoot,
+  eventTarget,
+  longPress,
+  observeResize,
+  on,
+  onCleanup,
+  isDragging,
+  onDragBegan,
+  restartable,
+} from '../../dom/index.js';
+import { float } from '../popover/float.js';
+import type { FloatSide } from '../popover/place.js';
+import { inputRest } from '../../input/rest.js';
+import { editsText } from '../../keys/keys.js';
 import { classes } from './_generated/tooltip.module.css.js';
 
 /** Shown after the pointer rests this long; moving to the next item of the group while one is shown switches at once. */
@@ -19,12 +33,32 @@ const GroupGraceMs = 300;
 const answered = new WeakSet<Event>();
 const answer = (e: Event) => !answered.has(e) && (answered.add(e), true);
 
+/** The roots with a layer: what is held in an inner one is that one's. */
+const layers = new Set<Element>();
+
+/** The nearest layer's root around `at`, out of shadow roots too. */
+function layerOf(at: Element): Element | undefined {
+  for (let n: Node | null = at; n; n = n.parentNode ?? (n as Partial<ShadowRoot>).host ?? null)
+    if (layers.has(n as Element)) return n as Element;
+  return undefined;
+}
+
+/** A finger held this long shows a cut text whole: past a held press's menu (context-menu §3), which goes first. */
+const HoldMs = 600;
+
+/** What the keyboard reaches, and a finger holds, as one thing: the text cut inside it is its own. */
+const Controls =
+  'button, a[href], summary, [role="button"], [role="link"], [role="option"], [role="treeitem"], [role="tab"], [role="row"], [role="listitem"], [role^="menuitem"], [role="checkbox"], [role="radio"], [role="switch"]';
+
 /** What carries a tip: a title, an element's own text while cut, a row's parts while one is cut. */
 const Anchors = '[data-tip], [data-tip-overflow], [data-tip-row]';
 
 /** The containers that are a tooltip group without `data-tip-group`: composite widgets and lists' rows. */
 const ImplicitGroups =
   '[role="toolbar"], [role="menu"], [role="menubar"], [role="listbox"], [role="tree"], [role="tablist"], [role="grid"], [role="list"], ul, ol';
+
+/** Lists of things one under another: a tip under one covers the next. */
+const Lists = '[role="menu"], [role="listbox"], [role="tree"], [role="grid"], [role="list"], ul, ol';
 
 /**
  * The tooltip group of an anchor: its nearest ancestor with `data-tip-group` (`none` opts out: no group), else an
@@ -39,9 +73,9 @@ function groupOf(el: HTMLElement): Element | undefined {
  * Tooltips for icon buttons: any element in `root` with `data-tip` (the text) gets one, placed by `data-tip-side`
  * (`left` for the rail and the canvas stack, `right`, `top` for the bottom of the canvas, `bottom` by default; to the
  * other side where there is no room), on hover or keyboard focus (never for an element in an `inert` part: hidden UI takes no pointer). One element is reused,
- * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
+ * tied to its anchor while it shows (popover §1); buttons keep their `aria-label` for assistive technology (no native `title` as well).
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
- * long label, faded at its end), whole: wrapped as every tip (a title too: wrapped at the tip's width, never cut); never over a native `title` the
+ * long label), whole: wrapped as every tip (a title too: wrapped at the tip's width, never cut); never over a native `title` the
  * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside
  * a `data-tip`: a toolbar button's caption) are said whole with its title only while cut, never a word twice
  * (`titleWithCut`: the title alone when it says them, else the words, " · ", the title when it adds to them).
@@ -52,35 +86,50 @@ function groupOf(el: HTMLElement): Element | undefined {
  * or `"right"` if there is room there, else the side with more room (toward the content a panel sits beside); none
  * where neither has room (a card over the panel would cover the next rows).
  * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
- * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
- * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
+ * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the
+ * nearest ancestor with `data-tip-group` (`none` opts out), else a toolbar, menu, menubar, listbox, tree, tablist, grid
+ * or list. The keyboard's focus always shows at once.
+ * The keyboard and a finger ask the thing, not the text: a focused control or row with text cut inside it
+ * (`data-tip-overflow` in it) says that text, and so does a press held on it (`HoldMs`), which then clicks nothing;
+ * a held press on text that is whole, or that opened a menu, shows none. A tip a finger brought stays until the next press,
+ * key or scroll. It stands over its anchor, clear of the finger. A focused one of a list (its own text, no title) has it
+ * beside the list, as a row has its card, and keeps it through the scroll that brings it into view (the wheel, a press
+ * and a key end it). A drag that begins takes the tip, and none comes until its release.
+ * What comes under a resting pointer has no tip until the pointer moves, and a text field none unless Tab came to it (the
+ * program's focus is not a question: input §1).
  * A layer inside another (on an element in the other's root) answers the pointer and the focus in it; the outer one
  * leaves those events, so one tip shows, the nearest layer's.
- * Called in a scope (its listeners are `on`'s: paused and released with it); returns the uninstall function.
+ * Called in a scope (its listeners are `on`'s: paused with it), which takes it all away as it ends, its element too; so
+ * does the uninstall function it returns.
  */
 export function installTooltips(root: HTMLElement): () => void {
   const tip = document.createElement('div');
   tip.className = classes.tooltip;
   tip.setAttribute('role', 'tooltip');
-  // In the top layer (a manual popover, as Select's floating options): its fixed position is the viewport's whatever
-  // its ancestors are. Without it, a transformed, filtered or contained ancestor (a host's dialog, an animated panel, a
-  // docs page's story frame) would be the box it is placed in, and the tip would land offset by that box.
   tip.setAttribute('popover', 'manual');
   tip.hidden = true;
   root.append(tip);
-  const reveal = () => {
-    tip.hidden = false;
-    if (typeof tip.showPopover === 'function' && tip.isConnected && !tip.matches(':popover-open')) tip.showPopover();
-  };
+  layers.add(root);
+  // while it shows: tied to its anchor (popover §1), in the top layer
+  let letGo: (() => void) | undefined;
   const conceal = () => {
+    letGo?.();
+    letGo = undefined;
     // no write when hidden already: every key hides the tip, and a layer per root would write on each
-    if (!tip.hidden) tip.hidden = true;
-    if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
+    if (tip.hidden) return;
+    tip.hidden = true;
+    tip.hidePopover?.();
   };
 
+  const rest = inputRest();
   let target: HTMLElement | undefined;
   // Whether the pointer (not the keyboard focus) brought the tip: it then ends when the pointer is not over the anchor.
   let byPointer = false;
+  // What a finger held brought (it stays as the finger leaves), and whether the text cut inside the anchor is its own.
+  let byHold = false;
+  // Whether the wheel turned since the tip came.
+  let wheeled = false;
+  let whole = false;
   // The group of the last tip shown, and when it hid (0 while shown): the next anchor of that group shows at once while
   // one is shown or within `GroupGraceMs` of it hiding.
   let shownGroup: Element | undefined;
@@ -108,76 +157,55 @@ export function installTooltips(root: HTMLElement): () => void {
     const row = el.dataset.tipRow !== undefined;
     const title = el.dataset.tip;
     // A titled control's own words cut inside it (its parts): said whole with its title, while cut, never twice.
-    const text = title === undefined || row ? title : titleWithCut(title, cutWords(el));
-    if (row) fillRow(tip, el);
-    else tip.textContent = text ?? shownWords(el);
+    const text = title === undefined || row ? title : titleWithCut(title, cutWords(el, whole));
+    if (row && cutOff(el)) fillRow(tip, el);
+    // a control's own text, cut or a text cut in it
+    else tip.textContent = isolateKeys(text ?? (whole && !cutOff(el) ? cutWords(el, true) : shownWords(el)));
     // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
     // without a name (axe `aria-tooltip-name`), shown empty.
     if (!tip.textContent?.trim()) return hide();
     // A cut element's own text (`data-tip-overflow`) is shown whole: it wraps, never cut again (stage §2, whole on hover)
     tip.dataset.kind = row ? 'row' : title === undefined || text !== title ? 'overflow' : '';
     tip.style.paddingBlock = '';
-    reveal();
-    // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
-    // own padding.
-    if (row) {
+    tip.hidden = false;
+    letGo?.();
+    // a row's card: outside the panel the row is in, on the side it asks for if there is room, else the roomier
+    // (so one of a list asked by the keyboard; a finger's is over it, wherever it is)
+    const list = row || (!byPointer && title === undefined) ? el.closest<HTMLElement>(Lists) : null;
+    const panel =
+      !byHold && (row || list)
+        ? (el.closest<HTMLElement>(row ? '[data-tip-edge]' : '[data-tip-edge], [popover]') ??
+          el.closest<HTMLElement>('[role="tabpanel"]') ??
+          (row ? null : list))
+        : null;
+    createRoot((dispose) => {
+      letGo = dispose;
+      const floating = float(tip, {
+        anchor: el,
+        side: byHold
+          ? 'above'
+          : panel || row
+            ? rowSide(panel ?? el, panel?.dataset.tipEdge)
+            : Sides[el.dataset.tipSide ?? 'bottom'],
+        align: 'center',
+        gap: TipGap,
+        ...(panel ? { beside: panel } : {}),
+        // with no room outside either edge there is no card: over its panel it would cover the next rows
+        placed: ({ room }) => panel && tip.offsetWidth > room && hide(),
+        away: (gone) => gone && hide(),
+        gone: hide,
+      });
+      if (!row || tip.hidden) return;
+      // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
+      // own padding.
       const line = Number.parseFloat(getComputedStyle(tip).lineHeight);
-      const height = el.getBoundingClientRect().height;
+      const height = el.offsetHeight;
       if (line > 0 && height > line) {
         tip.style.paddingBlock = `${(height - line) / 2}px`;
-        if (tip.getBoundingClientRect().height > height + 0.5) tip.style.paddingBlock = '';
+        if (tip.offsetHeight > height + 1) tip.style.paddingBlock = '';
       }
-    }
-    const side = row ? 'beside' : (el.dataset.tipSide ?? 'bottom');
-    const r = el.getBoundingClientRect();
-    const t = tip.getBoundingClientRect();
-    const gap = 8;
-    let x: number;
-    let y: number;
-    let panel: DOMRect | undefined;
-    if (side === 'beside') {
-      // Outside the panel the row is in, clear of its edge: on the side it asks for if there is room, else the roomier.
-      const host = el.closest<HTMLElement>('[data-tip-edge]') ?? el.closest<HTMLElement>('[role="tabpanel"]');
-      const edge = host?.getBoundingClientRect() ?? r;
-      panel = edge;
-      const clear = 8;
-      const left = edge.left - clear - t.width;
-      const right = edge.right + clear;
-      const fitsLeft = left >= 4;
-      const fitsRight = right + t.width <= window.innerWidth - 4;
-      const asked = host?.dataset.tipEdge;
-      const roomLeft = edge.left;
-      const roomRight = window.innerWidth - edge.right;
-      x =
-        asked === 'left' && fitsLeft
-          ? left
-          : asked === 'right' && fitsRight
-            ? right
-            : fitsLeft && (!fitsRight || roomLeft >= roomRight)
-              ? left
-              : right;
-      y = r.top + (r.height - t.height) / 2;
-    } else if (side === 'left' || side === 'right') {
-      // Beside it; to the other side when there is no room (never pushed back over the element).
-      const left = r.left - gap - t.width;
-      const right = r.right + gap;
-      x = side === 'left' ? (left >= 4 ? left : right) : right + t.width <= window.innerWidth - 4 ? right : left;
-      y = r.top + (r.height - t.height) / 2;
-    } else {
-      // Below it (or above, `top`); to the other side when there is no room.
-      const above = r.top - gap - t.height;
-      const below = r.bottom + gap;
-      const fitsBelow = below + t.height <= window.innerHeight - 4;
-      y = side === 'top' ? (above >= 4 ? above : below) : fitsBelow || above < 4 ? below : above;
-      x = r.left + (r.width - t.width) / 2;
-    }
-    x = Math.max(4, Math.min(x, window.innerWidth - t.width - 4));
-    y = Math.max(4, Math.min(y, window.innerHeight - t.height - 4));
-    // A card beside its panel never lies over it: with no room outside either edge there is no card (it would cover the
-    // next rows).
-    if (panel && x < panel.right && x + t.width > panel.left && panel !== r) return hide();
-    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    tip.dataset.side = side;
+      floating.place();
+    });
   };
 
   const hide = () => {
@@ -186,6 +214,7 @@ export function installTooltips(root: HTMLElement): () => void {
     watch?.disconnect();
     target = undefined;
     if (!tip.hidden) hiddenAt = Date.now();
+    byHold = false;
     conceal();
   };
 
@@ -199,13 +228,21 @@ export function installTooltips(root: HTMLElement): () => void {
     watch?.observe(el);
   };
 
-  const show = (el: HTMLElement, immediate: boolean, pointer: boolean) => {
+  const show = (el: HTMLElement, immediate: boolean, by: 'pointer' | 'focus' | 'hold') => {
+    if (isDragging(root.ownerDocument)) return;
+    const pointer = by === 'pointer';
     timer.cancel();
     pending = undefined;
     byPointer = pointer;
+    byHold = by === 'hold';
+    wheeled = false;
+    whole = !pointer;
     // Its own text, only when cut off (by more than rounding: scrollWidth rounds a fractional width up, clientWidth
     // down, so text that fits can read 1 px over), and never over a title it has (the browser's own tip).
-    if (el.dataset.tip === undefined && (el.hasAttribute('title') || !cutOff(el))) {
+    if (
+      el.dataset.tip === undefined &&
+      ((pointer && el.hasAttribute('title')) || !(cutOff(el) || (whole && cutWords(el, true))))
+    ) {
       target = undefined;
       conceal();
       return;
@@ -233,7 +270,8 @@ export function installTooltips(root: HTMLElement): () => void {
   };
 
   const onOver = (e: PointerEvent) => {
-    if (!answer(e)) return;
+    // a finger is over nothing: it presses, or holds (below)
+    if (!answer(e) || e.pointerType === 'touch') return;
     try {
       // A pointer event anywhere: a tip whose anchor was removed ends now (a connected check, nothing more).
       if (target && !target.isConnected) hide();
@@ -243,22 +281,41 @@ export function installTooltips(root: HTMLElement): () => void {
       // a second one over it.
       if (titledBetween(e.target as Element, el)) return hide();
       if (el === target) return;
+      // came under a resting pointer (input §1): what was here is gone or covered, whether or not this one's tip comes
+      if (!rest.moved) hide();
       // warm by where the pointer was before this move (entering the group from outside is not staying in it)
-      show(el, handsOff(el), true);
+      rest.over(el, () => show(el, handsOff(el), 'pointer'));
     } finally {
       inGroup = !!shownGroup && shownGroup.contains(e.target as Node);
     }
   };
   const onOut = (e: PointerEvent) => {
-    if (!answer(e)) return;
+    if (!answer(e) || e.pointerType === 'touch') return;
     if (shownGroup && !shownGroup.contains(e.relatedTarget as Node | null)) inGroup = false;
     const el = tipOf(e);
     if (el && !el.contains(e.relatedTarget as Node)) hide();
   };
   const onFocus = (e: FocusEvent) => {
     if (!answer(e)) return;
-    const el = tipOf(e, true);
-    if (el?.matches(':focus-visible')) show(el, true, false);
+    const at = eventTarget(e) as HTMLElement | null;
+    const el = tipOf(e, true) ?? (at?.matches?.(Controls) && !at.closest('[inert]') ? at : undefined);
+    if (!el?.matches(':focus-visible')) return;
+    // a text field always matches it, whoever put the focus there
+    if (editsText(eventTarget(e)) && rest.lastKey !== 'Tab') return;
+    show(el, true, 'focus');
+  };
+
+  const onHold = (_: unknown, at: Element) => {
+    if (layerOf(at) !== root) return false;
+    // the text under the finger, else what is cut in the control it is on
+    const anchor = at.closest<HTMLElement>(Anchors);
+    const el = [anchor, at.closest<HTMLElement>(Controls)].find((x) => x && (cutOff(x) || cutWords(x, true)));
+    // a menu this press opened covers it, or it is under one
+    const menu = (root.getRootNode() as ParentNode).querySelector('[role="menu"]');
+    if (!el || el.closest('[inert]') || (menu && !el.closest('[role="menu"]'))) return false;
+    show(el, true, 'hold');
+    byHold = !tip.hidden;
+    return byHold ? undefined : false;
   };
 
   const onMove = (e: PointerEvent) => {
@@ -266,31 +323,54 @@ export function installTooltips(root: HTMLElement): () => void {
     // contains check on the one anchor, only while a tip is pending or shown.
     if (target && (!target.isConnected || (byPointer && !target.contains(e.target as Node)))) hide();
   };
-  // Scoped (rendering.md §2.4): detached while the scope is paused, gone with it (or with the returned function).
+  // Scoped (dom/_spec §6): detached while the scope is paused, gone with it (or with the returned function).
   const offs = [
     on(root, 'pointerover', onOver),
     on(root, 'pointermove', onMove, { passive: true }),
     on(root, 'pointerout', onOut),
     on(root, 'focusin', onFocus),
-    on(root, 'focusout', hide),
+    // the finger's own release moves the focus
+    on(root, 'focusout', () => byHold || hide()),
     on(root, 'pointerdown', hide),
     on(window, 'keydown', hide),
-    on(window, 'scroll', hide, { capture: true }),
+    on(window, 'wheel', () => (wheeled = true), { capture: true, passive: true }),
+    // the focus brings its element into view: that scroll is not the person's, and the tip goes with its anchor
+    on(window, 'scroll', () => (byPointer || byHold || wheeled) && hide(), { capture: true }),
+    onDragBegan(root.ownerDocument, hide),
+    longPress(root, { ms: HoldMs, onPress: onHold }),
   ];
-  return () => {
+  // one end: the uninstall, or the scope it was made in (its listeners went with that, and the element stayed)
+  const end = () => {
     hide();
+    layers.delete(root);
     tip.remove();
     watch?.disconnect();
     for (const off of offs) off();
   };
+  onCleanup(end);
+  return end;
+}
+
+/** A tip's distance from its anchor, px. */
+const TipGap = 8;
+
+/** `data-tip-side`'s words. */
+const Sides: Readonly<Record<string, FloatSide>> = { bottom: 'below', top: 'above', left: 'left', right: 'right' };
+
+/** The side of a row's card: what its panel asks for, else the roomier. */
+function rowSide(panel: Element, asked: string | undefined): FloatSide {
+  if (asked === 'left' || asked === 'right') return asked;
+  const r = panel.getBoundingClientRect();
+  return r.left >= window.innerWidth - r.right ? 'left' : 'right';
 }
 
 /**
- * Whether the anchor can still carry a tip: in the document, rendered (not under a `display: none` or `hidden`), and not
- * in an inert part (a hidden panel).
+ * Whether the anchor can still carry a tip: in the document, rendered (not under a `display: none` or `hidden`), not in an
+ * inert part (a hidden panel), and with no menu of its own open, which the tip would cover (context-menu §3).
  */
 function usable(el: HTMLElement | undefined): el is HTMLElement {
-  return !!el && el.isConnected && (el.checkVisibility?.() ?? true) && !el.closest('[inert]');
+  if (!el?.isConnected || !(el.checkVisibility?.() ?? true) || el.closest('[inert]')) return false;
+  return !(el.getAttribute('aria-haspopup') === 'menu' && el.getAttribute('aria-expanded') === 'true');
 }
 
 /** Whether an element from `at` up to `anchor` (both included) has a native `title`. */
@@ -306,6 +386,17 @@ function titledBetween(at: Element | null, anchor: HTMLElement): boolean {
  * 1 px over). */
 const cut = (el: HTMLElement) => el.scrollWidth - el.clientWidth > 1;
 
+/** A part of a line that does not fit after what it trails: gone below it, whole (`CutLine`, styles §10). */
+function gone(part: HTMLElement): boolean {
+  const line = part.closest<HTMLElement>('[data-cut-line]');
+  if (!line || line === part) return false;
+  const box = line.getBoundingClientRect();
+  return box.height > 0 && part.getBoundingClientRect().top >= box.bottom - 1;
+}
+
+/** Whether a part's text is not all there to read. */
+const lost = (part: HTMLElement) => cut(part) || gone(part);
+
 /** An anchor's own parts (`data-tip-part`), not those of an anchor inside it. */
 function partsOf(el: HTMLElement): HTMLElement[] {
   return [...el.querySelectorAll<HTMLElement>('[data-tip-part]')].filter((p) => p.closest(Anchors) === el);
@@ -316,15 +407,19 @@ function partsOf(el: HTMLElement): HTMLElement[] {
  */
 function cutOff(el: HTMLElement): boolean {
   if (el.dataset.tipRow === undefined && cut(el)) return true;
-  return partsOf(el).some(cut);
+  return partsOf(el).some(lost);
 }
 
-/** A titled anchor's words cut inside it (its parts, whole, joined by " · "); empty while none is cut. */
-function cutWords(el: HTMLElement): string {
+/**
+ * The words cut inside an anchor (its parts, whole, joined by " · "); empty while none is cut. `all`: the texts in it
+ * with a tip of their own too (`data-tip-overflow`), for who asks the control, not its text.
+ */
+function cutWords(el: HTMLElement, all = false): string {
   const words: string[] = [];
-  for (const part of partsOf(el)) {
+  const own = all ? [...el.querySelectorAll<HTMLElement>('[data-tip-overflow]')].filter(cutOff) : [];
+  for (const part of [...partsOf(el).filter(lost), ...own]) {
     const text = shownWords(part).trim();
-    if (text && cut(part)) words.push(text);
+    if (text) words.push(text);
   }
   return words.join(' · ');
 }
@@ -371,6 +466,12 @@ export function titleWithCut(title: string, words: string): string {
   if ([...inTitle].every((w) => inWords.has(w))) return words;
   return `${words} · ${title}`;
 }
+
+/**
+ * A tip's text, each combination of keys in it as `formatChord` writes it (`⌥←`, `Ctrl+Shift+Z`) between Unicode's
+ * isolate marks (nothing drawn): it reads left to right in every page (keys §1).
+ */
+const isolateKeys = (text: string) => text.replace(/(?:[⌃⌥⇧⌘]|\w+\+)[^\s)]+/g, '\u2066$&\u2069');
 
 /**
  * A row's tip: its parts' text joined by " · ", the first as it is, the rest muted, each in its part's size and weight.

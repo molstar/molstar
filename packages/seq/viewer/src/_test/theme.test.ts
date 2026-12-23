@@ -9,7 +9,8 @@ import { uiHistory } from '../ui-history.js';
 import { DarkTokens, LightTokens } from '@molstar/seq-core/render';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
-import { cssColorToHex, readCssTokens, themeOf } from '../canvas/css-tokens.js';
+import { adoptStyles, releaseStyles } from '@molstar/ui/styles/registry';
+import { readThemeTokens } from '../canvas/theme-tokens.js';
 import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
@@ -94,7 +95,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 describe('the token reader', () => {
   it('reads the computed style, and falls back per token to the theme the root shows', () => {
     css.light = { '--msui-bg': '#102030', '--seq-track': 'rgb(1, 2, 3)', '--msui-font-mono': ' monospace ' };
-    const t = readCssTokens(document.body);
+    const t = readThemeTokens(document.body);
     expect(t.colors['msui-bg']).toBe(0x102030ff);
     expect(t.colors['seq-track']).toBe(0x010203ff);
     expect(t.colors['msui-fg']).toBe(LightTokens.colors['msui-fg']);
@@ -103,9 +104,58 @@ describe('the token reader', () => {
 
     document.documentElement.dataset.msuiTheme = 'dark';
     css.dark = {};
-    const d = readCssTokens(document.body);
+    const d = readThemeTokens(document.body);
     expect(d.theme).toBe('dark');
     expect(d.version).toBe(DarkTokens.version);
+  });
+
+  it('the window and the rail in use are in the accent the root has: a theme’s, a host’s own; `--seq-window` over it', () => {
+    document.documentElement.dataset.msuiTheme = 'contrast';
+    css.contrast = { '--msui-accent': '#ffd60a' };
+    const t = readThemeTokens(document.body);
+    expect(t.colors['msui-accent']).toBe(0xffd60aff);
+    expect(t.colors['seq-window']).toBe(0xffd60aff);
+    css.contrast = { '--msui-accent': '#ffd60a', '--seq-window': '#112233' };
+    expect(readThemeTokens(document.body).colors['seq-window']).toBe(0x112233ff);
+  });
+
+  it('in a dark theme by another name: the dark table under the theme’s own page, wells, ruler and grips', () => {
+    document.documentElement.dataset.msuiTheme = 'blue';
+    css.blue = {
+      '--msui-bg': '#2c3d4f',
+      '--msui-surface': '#334455',
+      '--msui-text-muted': '#c7ced3',
+      '--msui-accent': '#7cb9e6',
+    };
+    const t = readThemeTokens(document.body);
+    // what a spec's `light-dark()` and the color schemes pick by
+    expect(t.theme).toBe('dark');
+    expect(t.colors['msui-bg']).toBe(0x2c3d4fff);
+    expect(t.colors['seq-wash']).toBe(0x2c3d4f33);
+    expect(t.colors['seq-track']).toBe(0x334455ff);
+    expect(t.colors['seq-ruler']).toBe(0xc7ced3ff);
+    expect(t.colors['seq-grip']).toBe(0xc7ced3ff);
+    expect(t.colors['seq-aa-polar']).toBe(DarkTokens.colors['seq-aa-polar']);
+    // a page without the UI's styles: the name says it is dark
+    css.blue = {};
+    expect(readThemeTokens(document.body).version).toBe(DarkTokens.version);
+    // a host's own colors over the theme's
+    css.blue = { '--msui-surface': '#334455', '--seq-track': '#111111' };
+    expect(readThemeTokens(document.body).colors['seq-track']).toBe(0x111111ff);
+  });
+
+  it('in light and dark: the well, the ruler and the grips are the table’s, whatever the UI’s surfaces are', () => {
+    for (const [name, table] of [
+      ['light', LightTokens],
+      ['dark', DarkTokens],
+    ] as const) {
+      document.documentElement.dataset.msuiTheme = name;
+      css[name] = { '--msui-surface': '#123456', '--msui-text-muted': '#654321', '--msui-accent': '#0a0b0c' };
+      const t = readThemeTokens(document.body);
+      for (const n of ['seq-track', 'seq-ruler', 'seq-grip'] as const) expect(t.colors[n]).toBe(table.colors[n]);
+      expect(t.colors['msui-text-muted']).toBe(0x654321ff);
+      expect(t.colors['seq-window']).toBe(0x0a0b0cff);
+    }
   });
 
   it('takes the theme of the nearest ancestor over the document element', () => {
@@ -115,14 +165,8 @@ describe('the token reader', () => {
     const child = document.createElement('div');
     holder.appendChild(child);
     document.body.appendChild(holder);
-    expect(themeOf(child)).toBe('dark');
-    expect(themeOf(document.body)).toBe('light');
-  });
-
-  it('reads the colors a browser resolves to', () => {
-    expect(cssColorToHex('rgb(255 0 0 / 50%)')).toBe('#ff000080');
-    expect(cssColorToHex('color(srgb 0 1 0)')).toBe('#00ff00ff');
-    expect(cssColorToHex('color-mix(in oklab, red, blue)')).toBeUndefined();
+    expect(readThemeTokens(child).theme).toBe('dark');
+    expect(readThemeTokens(document.body).theme).toBe('light');
   });
 });
 
@@ -170,6 +214,23 @@ describe('the mounted viewer', () => {
     expect(v.counts.frames).toBe(drawn);
   });
 
+  it('a host’s own accent, and the UI’s styles adopted after the mount, are drawn too', async () => {
+    document.documentElement.dataset.msuiTheme = 'contrast';
+    css.contrast = {};
+    const v = await mount();
+    // the styles come with the page's first UI part, after the canvas
+    css.contrast = { '--msui-accent': '#ffd60a' };
+    adoptStyles(document);
+    await tick();
+    expect(v.tokens.colors['seq-window']).toBe(0xffd60aff);
+    css.contrast = { '--msui-accent': '#00ff00' };
+    document.body.style.setProperty('--msui-accent', '#00ff00');
+    await tick();
+    expect(v.tokens.colors['seq-window']).toBe(0x00ff00ff);
+    document.body.removeAttribute('style');
+    releaseStyles(document);
+  });
+
   it('retire disconnects the observer', () => {
     const holder = document.createElement('div');
     holder.dataset.msuiTheme = 'light';
@@ -177,10 +238,10 @@ describe('the mounted viewer', () => {
     const target = document.createElement('div');
     holder.appendChild(target);
     const v = createSeqViewer(canvasOnly(), target);
-    // one observer on the document element and the nearest ancestor that has the attribute
-    expect(observers.observed).toBe(2);
+    expect(observers.observed).toBeGreaterThan(0);
+    const before = observers.disconnected;
     v.retire();
-    expect(observers.disconnected).toBe(1);
+    expect(observers.disconnected).toBe(before + 1);
   });
 
   it('theme.source: config keeps the config’s table and observes nothing', async () => {

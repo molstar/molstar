@@ -14,9 +14,12 @@ export interface LongPressOptions {
   readonly ms?: number;
   /** A move past it (px) is a pan or a rotate, never a long press. Default 10 (the touch click slop). */
   readonly slopPx?: number;
-  /** The press, at its client point. */
-  onPress(at: { readonly x: number; readonly y: number }): void;
+  /** The press, at its client point and on what it began. `false`: it is not taken, its `click` and `contextmenu` go on. */
+  onPress(at: { readonly x: number; readonly y: number }, target: Element): void | false;
 }
+
+/** A browser's click after a release comes within this (ms). */
+const ClickMs = 350;
 
 /**
  * Makes a touch (or pen) press held on `el` call `onPress` at its point; returns its removal. A mouse is left to its
@@ -29,20 +32,32 @@ export function longPress(el: HTMLElement, options: LongPressOptions): () => voi
   let timer: unknown;
   let start: [number, number] | undefined;
   let fired = false;
+  let ending: unknown;
+  const forget = () => {
+    if (ending !== undefined) DomHost.clearTimeout(ending);
+    ending = undefined;
+    fired = false;
+  };
   const stop = () => {
     if (timer !== undefined) DomHost.clearTimeout(timer);
     timer = start = undefined;
   };
+  // the release's click comes with it, or never (a finger that moved off): no later one is this press's
+  const up = () => {
+    stop();
+    if (fired && ending === undefined) ending = DomHost.setTimeout(forget, ClickMs);
+  };
   const down = (e: PointerEvent) => {
     stop();
-    fired = false;
+    forget();
     if (e.pointerType === 'mouse' || e.isPrimary === false) return;
     const at = { x: e.clientX, y: e.clientY };
+    // read now: a shadow root's event says its host once it is over
+    const target = e.target as Element;
     start = [at.x, at.y];
     timer = DomHost.setTimeout(() => {
       timer = start = undefined;
-      fired = true;
-      options.onPress(at);
+      fired = options.onPress(at, target) !== false;
     }, ms);
   };
   const move = (e: PointerEvent) => {
@@ -53,20 +68,23 @@ export function longPress(el: HTMLElement, options: LongPressOptions): () => voi
     if (!fired) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    if (e.type === 'click') fired = false;
+    if (e.type === 'click') forget();
   };
   el.addEventListener('pointerdown', down);
   el.addEventListener('pointermove', move);
-  el.addEventListener('pointerup', stop);
-  el.addEventListener('pointercancel', stop);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('keydown', forget, true);
   el.addEventListener('contextmenu', swallow, true);
   el.addEventListener('click', swallow, true);
   return () => {
     stop();
+    forget();
     el.removeEventListener('pointerdown', down);
     el.removeEventListener('pointermove', move);
-    el.removeEventListener('pointerup', stop);
-    el.removeEventListener('pointercancel', stop);
+    el.removeEventListener('pointerup', up);
+    el.removeEventListener('pointercancel', up);
+    el.removeEventListener('keydown', forget, true);
     el.removeEventListener('contextmenu', swallow, true);
     el.removeEventListener('click', swallow, true);
   };

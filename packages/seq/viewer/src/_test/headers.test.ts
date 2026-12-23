@@ -10,12 +10,14 @@
 // once per ask (EC-156); the cursor onto a header and back, and off a hidden track; the geometry published on change
 // only (a hover publishes nothing); the parts' items the menu's; the export alike under both renderings.
 
+import type { SelectField } from '@molstar/ui/commands/fields';
 import type { Node } from '@molstar/core/repr/tree';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SeqCoreConfig } from '@molstar/seq-core/context';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { recordDrawLists } from '@molstar/seq-core/render';
 import { actionsShown } from '@molstar/seq-core/render/headers-draw';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeadersBehavior } from '../behaviors/headers.js';
 import { HeadersProvider } from '../behaviors/headers.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
@@ -65,15 +67,23 @@ afterEach(() => {
   frames.restore();
 });
 
-async function make(params?: HeadersParams, root = spec()): Promise<SeqViewer> {
+async function make(
+  params?: HeadersParams,
+  root = spec(),
+  host?: { behaviors: readonly unknown[]; entries: readonly unknown[] },
+): Promise<SeqViewer> {
   const base = DefaultSeqViewerSpec();
   const v = createSeqViewer({
     ...base,
     ui: undefined,
+    registry: [...(base.registry ?? []), ...((host?.entries ?? []) as NonNullable<typeof base.registry>)],
     history: uiHistory(),
     // a label column of 140 px: two slots and the "⋯"
     config: [[SeqCoreConfig.render, { labelWidth: 140 }]],
-    behaviors: base.behaviors.map((b) => (b.provider === HeadersProvider ? { provider: HeadersProvider, params } : b)),
+    behaviors: [
+      ...base.behaviors.map((b) => (b.provider === HeadersProvider ? { provider: HeadersProvider, params } : b)),
+      ...((host?.behaviors ?? []) as typeof base.behaviors),
+    ],
   });
   viewers.push(v);
   await v.load(root);
@@ -110,6 +120,37 @@ const settled = async (r: unknown) => {
   await new Promise((done) => setTimeout(done, 0));
   frames.flush();
 };
+
+describe('a host command’s choices as a submenu', () => {
+  const host = (scheme: object) => {
+    const command = {
+      id: 'host.scheme',
+      title: 'Scheme',
+      category: 'Host',
+      params: () => ({ scheme }),
+      run: () => ({}),
+    };
+    const entry = { name: 'host:scheme', on: 'track', label: 'Scheme', command: 'host.scheme' } satisfies HeaderEntry;
+    return {
+      behaviors: [{ provider: { name: 'host', create: () => ({ commands: [command] }) }, params: undefined }],
+      entries: [{ kind: 'header-action', entry }],
+    };
+  };
+
+  it('are its one select’s options; of a definition that is no field, none, and the error is said once', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const options = [{ value: 'a', label: 'A' }];
+    const plain = await make(undefined, spec(), host({ kind: 'select', defaultValue: 'a', options }));
+    expect(item(plain, Letters, 'host:scheme').items!.map((s) => s.label)).toEqual(['A']);
+    expect(said).not.toHaveBeenCalled();
+    const own = await make(undefined, spec(), host(PD.Select('a', [['a', 'A']])));
+    expect(item(own, Letters, 'host:scheme').items).toBeUndefined();
+    expect(item(own, Letters, 'host:scheme').label).toBe('Scheme');
+    expect(said.mock.calls.map((c) => String(c[0]))).toEqual([
+      expect.stringMatching(/^Command "host\.scheme": "scheme" is not a field/),
+    ]);
+  });
+});
 
 describe('the built-in entries: a slot, a menu item and the command alike', () => {
   it('seq:hide: the slot, the menu item and track.hide each one patch, one undo', async () => {
@@ -163,13 +204,13 @@ describe('the built-in entries: a slot, a menu item and the command alike', () =
     const ctx = item(v, Letters, 'seq:color').args!;
     const params = channel.params!(ctx as never, {});
     expect(Object.keys(params)).toEqual(['scheme']);
-    const scheme = params.scheme as { type: string; options: readonly (readonly [string, string])[] };
-    expect(scheme.type).toBe('select');
+    const scheme = params.scheme as SelectField;
+    expect(scheme.kind).toBe('select');
     const sub = item(v, Letters, 'seq:color').items!;
-    expect(sub.map((s) => s.label)).toEqual(scheme.options.map(([, label]) => label));
-    expect(sub.map((s) => s.args!.scheme)).toEqual(scheme.options.map(([name]) => name));
+    expect(sub.map((s) => s.label)).toEqual(scheme.options.map((o) => o.label));
+    expect(sub.map((s) => s.args!.scheme)).toEqual(scheme.options.map((o) => o.value));
     // a palette runs it with the param's value (its args), as the menu's item does through its context
-    const name = scheme.options[2][0];
+    const name = scheme.options[2].value;
     await settled(channel.run({ scheme: name }, ctx as never, new AbortController().signal) as never);
     expect(item(v, Letters, 'seq:color').items!.find((s) => s.checked)?.args!.scheme).toBe(name);
     // several layers, or a channel other than color: no choices (the command's value is the context's)
@@ -360,6 +401,37 @@ describe('the menu', () => {
       ['seq:reverse', 'seq:collapse', 'seq:fold'],
     ]);
     expect(item(v, undefined, 'seq:reverse')).toMatchObject({ key: expect.stringMatching(/R/), enabled: true });
+  });
+
+  it('its title: what it is about, as its header reads: the element’s, the track’s, a nameless one’s type, the section’s', async () => {
+    const v = await make();
+    const title = (t: object) => headerMenu(v, { section: Section, ...t })!.title;
+    expect(title({})).toBe('p');
+    expect(title({ track: Domains })).toBe('Domains');
+    const element = { layer: `${Domains}/d`, key: 'A' };
+    expect(title({ track: Domains, element })).toBe('Domains');
+    headers(v).register({
+      name: 'myapp:stem',
+      on: 'element',
+      alone: true,
+      label: 'Stem things',
+      title: (f) => `Stem ${f.element!.key}`,
+      command: 'address.focus',
+      args: (f) => ({ address: `${f.element!.layer}` }),
+    });
+    expect(title({ track: Domains, element })).toBe('Stem A');
+    // a submenu opened from a slot: its header's too
+    headers(v).openMenu({ section: Section, track: Domains }, { x: 0, y: 0 }, 'seq:layers');
+    expect(headers(v).menu.value!.menu.title).toBe('Domains');
+    // a header that draws no name (a ruler's): its layer's type, as the list of hidden tracks says it
+    const b = createSeqSpec({ title: 'ruler' });
+    const p = b.data.sequence('p', { alphabet: 'protein', letters: 'MEEPQSDPSV' });
+    b.views.view('main', (m) => {
+      m.section('protein', { of: p }).track('r', { label: '' }).layer('r', { type: 'ruler' });
+    });
+    expect(headerMenu(await make(undefined, b.build()), { section: Section, track: `${Section}/r` })!.title).toBe(
+      'Ruler',
+    );
   });
 
   it('an element entry `alone`: the element’s entries are its menu, the track’s and the section’s in their headers', async () => {

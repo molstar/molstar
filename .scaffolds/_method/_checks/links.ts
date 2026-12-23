@@ -12,7 +12,8 @@
 // Usage: links.ts [root] [--instance .scaffolds/<name>] [--history]
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
-import { args, finish, trackedFiles } from "../../principles/_checks/lib.ts";
+import { args } from "../../principles/_checks/lib.ts";
+import { closedHistory, finish, trackedFiles } from "./lib.ts";
 
 const argv = process.argv.slice(2);
 const HISTORY = argv.includes("--history");
@@ -31,16 +32,8 @@ const dirs = new Set<string>();
 for (const f of tracked) for (let d = dirname(f); d !== "." && !dirs.has(d); d = dirname(d)) dirs.add(d);
 const exists = (p: string): boolean => present.has(p) || dirs.has(p) || existsSync(join(ROOT, p));
 
-/** Closed work folders: `<scaffold>/execution/<id>/` whose `state.md` ends with a `Closed` line. */
-const closed = new Set<string>();
-for (const f of tracked) {
-  const m = /^(\.scaffolds\/[^/]+\/execution\/[^/]+)\/state\.md$/.exec(f);
-  if (!m || !existsSync(join(ROOT, f))) continue;
-  const lines = readFileSync(join(ROOT, f), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
-  if (/^Closed\b/.test(lines[lines.length - 1] ?? "")) closed.add(`${m[1]}/`);
-}
-const isHistory = (f: string): boolean =>
-  /^\.scaffolds\/[^/]+\/records\/[^/]+\//.test(f) || [...closed].some((c) => f.startsWith(c));
+const closed = closedHistory(ROOT, tracked);
+const isHistory = (f: string): boolean => closed.some((c) => f.startsWith(c));
 
 /** Relative link targets of a Markdown text, code spans and fenced blocks blanked first. */
 function links(text: string): { target: string; line: number }[] {

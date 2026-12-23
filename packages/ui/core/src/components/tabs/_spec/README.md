@@ -15,6 +15,7 @@ menu or the strip one select. Code comments cite its sections (`tabs §1`).
   button, `aria-selected` the selected one; one panel shown, the selected tab's, `role="tabpanel"` labelled by its tab
   (`aria-labelledby`), the tab `aria-controls` it once it is built. Why not `Segmented`: a radio group's semantics (a
   value, not panels) hide the panels' relation.
+- **A key** (`data-tab`, the tab's id): what a test or a tour finds a tab by. Why: a label is translated and may repeat.
 - **The value is the caller's** (`value: State<string>`): a pick writes it; a write elsewhere selects that tab.
 - **Keys**: one Tab stop (`rovingFocus`: the focused tab, else the selected; the focus back in lands on the selected); ←
   → (swapped right to left) move along the strip, wrapping; Home and End jump; Enter or Space selects (manual
@@ -24,6 +25,7 @@ menu or the strip one select. Code comments cite its sections (`tabs §1`).
   it to the selected tab.
 - **Icon only** (`iconOnly`): each tab a square a strip high, its label its accessible name and its tip.
 - **Disabled** (`disabled: true | reason`): greyed, reached by the arrows (its reason read in its tip), never selected.
+  In the overflow's menu one without a reason says `labels.disabled`: a greyed row says why, never its own name again.
   Why reached: a reason no one can reach says nothing.
 - **Hidden** (`hidden`, a value or a state): the tab takes no place and moves no other (the others keep their order and
   their panels); the arrows, the menu and the select skip it. A hidden tab's panel never shows.

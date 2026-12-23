@@ -9,6 +9,7 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
+import { paramField } from '../../forms/param-fields.js';
 
 // A command's priority and aliases (commands §4.3): suggested first while browsing, by the context; equal search matches
 // by priority; an alias found by a search, below the title.
@@ -19,7 +20,11 @@ interface Ctx {
 
 function setup(defs: CommandDefinition<Ctx>[]) {
   const ctx = new State<Ctx>({ loaded: 0 });
-  const m = new CommandManager<Ctx>({ context: ctx.asReadonly, formats: { get: () => undefined } });
+  const m = new CommandManager<Ctx>({
+    readParam: paramField,
+    context: ctx.asReadonly,
+    formats: { get: () => undefined },
+  });
   m.register(defs);
   return { m, ctx };
 }
@@ -73,6 +78,27 @@ describe('a command’s priority', () => {
     expect(m.query('download').matches.map((x) => x.command.id)).toEqual(['b', 'a']);
     ctx.set({ loaded: 1 });
     expect(m.query('download').matches.map((x) => x.command.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('how well a search fits (commands §4.3)', () => {
+  const titles = (text: string, all: string[]) =>
+    setup(all.map((t, i) => cmd(`c${i}`, t)))
+      .m.query(text)
+      .matches.map((x) => x.command.title);
+
+  it('a whole word, then a word’s start, then letters together, scattered ones only alone', () => {
+    expect(titles('settle', ['Set the pick level', 'Settle copies apart'])).toEqual(['Settle copies apart']);
+    expect(titles('settle', ['Set the pick level'])).toEqual(['Set the pick level']);
+    const map = ['Move all parts', 'Remap the colors', 'Mapping', 'Show the density of the map'];
+    expect(titles('map', map)).toEqual([...map.slice(1)].reverse());
+    // the words of a query each: the worst one says
+    expect(titles('color ch', ['Color and touch', 'Color by chain'])).toEqual(['Color by chain', 'Color and touch']);
+    // one letter is a word's start, never the word "a"
+    expect(titles('a', ['Show a layer', 'Animate'])).toEqual(['Animate', 'Show a layer']);
+    // what matters now does not lift a scattered match over a word
+    const { m } = setup([cmd('a', 'Set the pick level', { priority: () => 90 }), cmd('b', 'Settle copies apart')]);
+    expect(m.query('settle').matches.map((x) => x.command.id)).toEqual(['b']);
   });
 });
 

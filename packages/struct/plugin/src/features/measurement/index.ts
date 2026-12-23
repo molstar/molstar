@@ -14,6 +14,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { StructureMeasurementParams } from '@molstar/engine/state/manager/structure/measurement';
 import { MultiStructureSelectionFromBundle } from '@molstar/engine/state/transforms/structure/selection';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import {
@@ -77,6 +78,8 @@ declare module '../../commands/table.js' {
     'measurement.add': Cmd<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }>;
     /** The measure tool: a kind, a first pick; a new start ends the one in progress. */
     'measurement.start': Cmd<{ kind: MeasureKind; from?: TargetInput }>;
+    /** The measure tool on at its last kind (M; plugin › Tools › Tool mode). */
+    'measurement.tool': Cmd<Record<never, never>>;
     /** One pick for the tool in progress (a view's `scene.pick`, a host's); the last one makes the measurement. */
     'measurement.pick': Cmd<{ target: TargetInput }>;
     /** Ends the tool in progress, its picks dropped (the viewer's Escape ladder). */
@@ -358,7 +361,7 @@ export function measurementCommands(ctx: StructFeatureContext): StructCommand[] 
         };
       }
       // each value as its definition takes it (a number in its range, a color, text)
-      const problem = checkArgs(params, values, 'values.');
+      const problem = checkArgs(paramFields(params), values, 'values.');
       return problem
         ? { message: problem.message, code: 'struct.measurement.bad-value', field: problem.field }
         : undefined;

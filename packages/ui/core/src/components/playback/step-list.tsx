@@ -13,9 +13,10 @@ import { For, frame, rovingFocus, Show } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
-import { classes } from './_generated/playback.module.css.js';
+import { classes } from './_generated/step-list.module.css.js';
 import type { PlaybackLabels } from './labels.js';
 import type { StepperModel } from './stepper-model.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** From this many steps, the list has a filter. */
 export const FilterFrom = 12;
@@ -146,7 +147,7 @@ export function StepList(props: {
                   }}
                 >
                   <span class={classes.listIndex}>{String(r.index + 1)}</span>
-                  <span class={classes.listTitle}>{r.title}</span>
+                  <CutText text={r.title} />
                 </button>
               </li>
             )}

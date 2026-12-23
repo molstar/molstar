@@ -13,17 +13,19 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axeViolations } from '../../testing/axe.js';
 import { type Child, DomHost, flush, render, ViewScope } from '../../dom/index.js';
-import { fakeContext, stubPath2D } from '../../components/logo/_test/fake-canvas.js';
 import { classes } from '../_generated/stage.module.css.js';
 import type { EmptyMark } from '../empty-stage.js';
-import { GlassEmptyMark } from '../glass-empty-mark.js';
-import { BandPlaceholder, standInLines, StagePlaceholder } from '../placeholders.js';
+import { EmptyMark as DemoMark } from '../_stories/empty-mark.js';
+import { BandPlaceholder, standInLines, StagePlaceholder } from '../_stories/placeholders.js';
 import { Stage, type StageInsets } from '../stage.js';
 import { StageModel } from '../stage-model.js';
 import { StageToolbar } from '../toolbar.js';
 
 const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
-const hoverCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/hover-label.module.css.ts'), 'utf8');
+const hoverCss = readFileSync(
+  path.resolve(import.meta.dirname, '../../components/hover-label/_generated/hover-label.module.css.ts'),
+  'utf8',
+);
 
 // The stage (stage §2): its layers and their pointer rules, the ink, the band's inset measured into the model, the
 // empty mark, and axe over its states.
@@ -41,9 +43,8 @@ const frames = (n = 1) => {
 };
 
 beforeEach(() => {
-  stubPath2D();
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(fakeContext().ctx as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   DomHost.requestAnimationFrame = (f) => {
     queue.push(f);
     return 0;
@@ -127,6 +128,34 @@ describe('Stage', () => {
     stage.setBackground('hsl(0 0% 95%)');
     flush();
     expect(ink.getAttribute('data-msui-theme')).toBe('light');
+  });
+
+  it('a dark canvas in a high contrast UI: its chrome is high contrast, followed as the UI’s theme switches', async () => {
+    const stage = new StageModel({ empty: false, background: '#000000' });
+    const holder = document.body.appendChild(document.createElement('div'));
+    holder.setAttribute('data-msui-theme', 'contrast');
+    const { root, ink } = mount(stage);
+    holder.append(root);
+    await Promise.resolve();
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+    holder.setAttribute('data-msui-theme', 'blue');
+    await Promise.resolve();
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('dark');
+    holder.setAttribute('data-msui-theme', 'contrast');
+    await Promise.resolve();
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+    // a color only the CSS engine reads: its ink too
+    const computed = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation(() => ({ backgroundColor: 'rgb(12, 12, 14)' }) as CSSStyleDeclaration);
+    stage.setBackground('oklch(0.2 0.01 260)');
+    flush();
+    expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+    computed.mockRestore();
+    holder.remove();
   });
 
   it('keeps a color the model cannot read, and themes by what the CSS engine makes of it', () => {
@@ -247,7 +276,7 @@ describe('Stage', () => {
     }));
     expect(canvas.tabIndex).toBe(0);
     expect(canvas.getAttribute('role')).toBe('group');
-    expect(canvas.getAttribute('aria-roledescription')).toBe('3D view');
+    expect(canvas.getAttribute('aria-roledescription')).toBe('Canvas');
     expect(canvas.getAttribute('data-msui-scope')).toBe('canvas');
     expect(canvas.getAttribute('aria-keyshortcuts')).toBe('R F');
     label.set('Nothing loaded');
@@ -345,14 +374,14 @@ describe('Stage', () => {
   it('shows the mark after the wait, quiets the canvas, and takes it out when something comes', () => {
     vi.useFakeTimers();
     const stage = new StageModel();
-    const { root, canvas } = mount(stage, () => ({ emptyMark: GlassEmptyMark }));
+    const { root, canvas } = mount(stage, () => ({ emptyMark: DemoMark }));
     expect(canvas.hasAttribute('data-quiet')).toBe(true);
     expect(root.querySelector('[data-msui-stage-empty]')).toBeNull();
     vi.advanceTimersByTime(700);
     flush();
     const empty = root.querySelector<HTMLElement>('[data-msui-stage-empty]')!;
     expect(empty.getAttribute('data-phase')).toBe('in');
-    expect(empty.querySelector('[data-msui-splash]')).not.toBeNull();
+    expect(empty.querySelector('[data-demo-mark]')).not.toBeNull();
     stage.setEmpty(false);
     flush();
     expect(canvas.hasAttribute('data-quiet')).toBe(false);
@@ -371,7 +400,7 @@ describe('Stage', () => {
     expect(stage.mark.value).toBe('in');
     expect(canvas.hasAttribute('data-quiet')).toBe(true);
     expect(root.querySelector('[data-msui-stage-empty]')).toBeNull();
-    expect(root.querySelector('[data-msui-splash]')).toBeNull();
+    expect(root.querySelector('[data-demo-mark]')).toBeNull();
   });
 
   it('renders the mark again as the stage turns compact; fades it out over the model’s time', () => {
@@ -417,7 +446,7 @@ describe('Stage', () => {
     flush();
     expect(root.querySelector('[data-placement="cursor"]')).toBeNull();
     const top = root.querySelector<HTMLElement>('[data-placement="top-right"]')!;
-    expect(top.parentElement!.classList.contains(classes.topRight)).toBe(true);
+    expect(top.parentElement!.classList.contains(classes.topRightParts)).toBe(true);
     expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
   });
 
@@ -431,10 +460,10 @@ describe('Stage', () => {
       'legend',
     ]);
     // in a column's flow, not placed on its own: what is under the label moves down while it shows
-    expect(css).toMatch(/\.msui-stage-topRight \{[^}]*flex-direction: column/);
-    expect(hoverCss).toMatch(/\.msui-stage-hover-label-top \{[^}]*position: relative/);
+    expect(css).toMatch(/\.msui-stage-topRightParts \{[^}]*flex-direction: column/);
+    expect(hoverCss).toMatch(/\.msui-hover-label-top \{[^}]*position: relative/);
     // hidden, it leaves the flow after its fade (what is under it never sits under the fading label)
-    expect(hoverCss).toMatch(/\.msui-stage-hover-label-top\.msui-stage-hover-label-out \{[^}]*display: none/);
+    expect(hoverCss).toMatch(/\.msui-hover-label-top\.msui-hover-label-out \{[^}]*display: none/);
     // the label elsewhere: the column holds the app's only
     stage.setHoverPlacement('corner');
     flush();
@@ -515,11 +544,11 @@ describe('the stage is accessible (axe)', () => {
           id: 'camera',
           label: 'Camera',
           items: [
-            { id: 'reset', icon: 'refresh-cw', title: 'Reset the camera', run: () => {} },
+            { id: 'reset', icon: 'refresh-cw', label: 'Reset the camera', run: () => {} },
             {
               id: 'mode',
               icon: 'camera',
-              title: 'Projection',
+              label: 'Projection',
               menu: [
                 { id: 'p', label: 'Perspective', run: () => {} },
                 { id: 'o', label: 'Orthographic', run: () => {} },
@@ -532,7 +561,7 @@ describe('the stage is accessible (axe)', () => {
   );
   const states: [string, () => StageModel, (s: StageModel) => ReturnType<NonNullable<Parameters<typeof mount>[1]>>][] =
     [
-      ['empty, the mark up', () => new StageModel(), () => ({ emptyMark: GlassEmptyMark })],
+      ['empty, the mark up', () => new StageModel(), () => ({ emptyMark: DemoMark })],
       [
         'loaded, toolbar and status',
         () => new StageModel({ empty: false }),

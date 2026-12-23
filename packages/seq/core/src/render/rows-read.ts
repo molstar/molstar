@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
-import type { CellsCodes, RangesList } from '@molstar/seq-core/data';
+import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn, CellsCodes, RangesList } from '@molstar/seq-core/data';
 import { RenderIssues } from './issues.js';
 import { type LayerSource, readTiles } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';
@@ -16,7 +16,7 @@ import type { RowsLay, RowsPrep } from './rows-lay.js';
 // whole (shared by the layers reading it), a lazy one's rows in view, and the records sources' fields joined by row key.
 
 /** A column's value at `i` (`null` missing: a missing category, a NaN). */
-function cellOf(c: Column, i: number): string | number | null {
+function cellOf(c: FieldColumn, i: number): string | number | null {
   if (c instanceof CategoryColumn) return c.get(i);
   const v = (c as ArrayLike<number>)[i];
   return v === undefined || Number.isNaN(v) ? null : v;

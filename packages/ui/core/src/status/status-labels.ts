@@ -12,14 +12,12 @@ export interface StatusLabels {
   showProblems: string;
   /** The message's tooltip when a click opens the whole log. */
   showLog: string;
+  /** A task's tooltip when a press opens the running tasks. */
+  showTasks: string;
   /** A pill's ✕. */
   dismiss: string;
   /** A task's Cancel, named after its task (two running tasks are told apart). */
   cancel: (task: string) => string;
-  /** A chip's ✕: its accessible name, after the chip. */
-  clear: (chip: string) => string;
-  /** A chip's ✕: its tooltip. */
-  clearTip: string;
   /** A task's progress as a share done (0..100), and while it is indeterminate. */
   progress: (percent: number) => string;
   /** The selection bar's words for a count, when the app gives none (`SelectionBar`'s `label`): "3 items", "24,512 items". */
@@ -41,10 +39,9 @@ const EnglishPlural = new Intl.PluralRules('en');
 export const DefaultStatusLabels: StatusLabels = {
   showProblems: 'Show the problems in the log',
   showLog: 'Show the log',
+  showTasks: 'Show the running tasks',
   dismiss: 'Dismiss',
   cancel: (task) => `Cancel ${task}`,
-  clear: (chip) => `Clear ${chip}`,
-  clearTip: 'Clear',
   progress: (p) => `${p} %`,
   count: (n) => `${formatCount(n)} ${EnglishPlural.select(n) === 'one' ? 'item' : 'items'}`,
   selection: 'Selection',

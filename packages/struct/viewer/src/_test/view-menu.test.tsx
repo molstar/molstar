@@ -8,14 +8,14 @@
 
 import { BehaviorSubject, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CanvasHost } from '@molstar/struct-plugin';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flush } from '@molstar/ui/dom';
 import { railGroup } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StructViewer, type ToolbarPart, toolbarGroups, withXr, XrPort } from '../index.js';
 import { loadGroupInspectors } from '../views/sequence/sequence-band.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer, nowOf } from './fixture.js';
 
 // The view menu (viewer › Stage › The toolbar; viewer › Layout, Layout modes): its rows follow their parts' states
 // (Fullscreen once the shell knows, XR once the browser answers), Illumination and XR as v5's viewport toggles, the
@@ -37,10 +37,10 @@ const menu = () => {
     viewer,
     viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
   );
-  return groups.at(-1)!.items[0].menu as ReadonlyState<readonly ToolbarMenuRow[]>;
+  return groups.at(-1)!.items[0].menu as ReadonlyState<readonly MenuItem[]>;
 };
-const row = (m: ReadonlyState<readonly ToolbarMenuRow[]>, id: string) =>
-  m.value.find((r) => r.id === `core.toolbar.${id}`);
+const row = (m: ReadonlyState<readonly MenuItem[]>, id: string) => m.value.find((r) => r.id === `core.toolbar.${id}`);
+const now = (m: ReadonlyState<readonly MenuItem[]>, id: string) => nowOf(plugin, row(m, id));
 const settle = async () => {
   await plugin.settle();
   await microtasks();
@@ -51,10 +51,10 @@ describe('the view menu', () => {
     const m = menu();
     const at = viewer.shell.fullscreenAvailable.value;
     viewer.shell.setFullscreenAvailable('Fullscreen is not allowed here');
-    expect(row(m, 'fullscreen')!.disabled).toBe('Fullscreen is not allowed here');
+    expect(now(m, 'fullscreen').reason).toBe('Fullscreen is not allowed here');
     viewer.shell.setFullscreenAvailable(true);
-    expect(row(m, 'fullscreen')!.disabled).toBeUndefined();
-    expect(row(m, 'fullscreen')!.pressed).toBe(viewer.shell.fullscreen);
+    expect(now(m, 'fullscreen').reason).toBeUndefined();
+    expect(now(m, 'fullscreen').on).toBe(viewer.shell.fullscreen.value);
     viewer.shell.setFullscreenAvailable(at);
   });
 
@@ -62,11 +62,11 @@ describe('the view menu', () => {
     const m = menu();
     const on = () => plugin.models.canvas.look().value.illumination.on;
     const was = on();
-    row(m, 'illumination')!.run!();
+    now(m, 'illumination').run!();
     await settle();
     expect(on()).toBe(!was);
-    expect(row(m, 'illumination')!.pressed!.value).toBe(!was);
-    row(m, 'illumination')!.run!();
+    expect(now(m, 'illumination').on).toBe(!was);
+    now(m, 'illumination').run!();
     await settle();
     expect(on()).toBe(was);
   });
@@ -86,13 +86,13 @@ describe('the view menu', () => {
     });
     expect(row(m, 'xr')).toBeUndefined();
     supported.next(true);
-    expect(row(m, 'xr')!.pressed!.value).toBe(false);
-    row(m, 'xr')!.run!();
+    expect(now(m, 'xr').on).toBe(false);
+    now(m, 'xr').run!();
     await settle();
-    expect([calls, row(m, 'xr')!.pressed!.value]).toEqual([['request'], true]);
-    row(m, 'xr')!.run!();
+    expect([calls, now(m, 'xr').on]).toEqual([['request'], true]);
+    now(m, 'xr').run!();
     await settle();
-    expect([calls, row(m, 'xr')!.pressed!.value]).toEqual([['request', 'end'], false]);
+    expect([calls, now(m, 'xr').on]).toEqual([['request', 'end'], false]);
     const device = plugin.models.settings.device.value;
     plugin.models.settings.set('device', { ...device, xr: 'never' });
     expect(row(m, 'xr')).toBeUndefined();
@@ -115,34 +115,34 @@ describe('the view menu', () => {
     expect(items.filter((r) => r.heading).map((r) => r.heading)).toEqual(['Panel', 'Display']);
     const { shell } = viewer;
     shell.show('core.tab.scene');
-    items[1].run!();
+    nowOf(plugin, items[1]).run!();
     await settle();
-    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.fold, items[1].pressed!.value]).toEqual([
+    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.fold, nowOf(plugin, items[1]).on]).toEqual([
       true,
       true,
       true,
     ]);
-    items[2].run!();
+    nowOf(plugin, items[2]).run!();
     await settle();
     // the controls row says what it does now (decided), no check: hidden, it offers to show them
-    expect([shell.railShown.value, items[2].pressed!.value, row(menu(), 'show-controls')!.label]).toEqual([
+    expect([shell.railShown.value, nowOf(plugin, items[2]).on, now(menu(), 'show-controls').label]).toEqual([
       false,
       true,
       'Show controls',
     ]);
-    expect(row(menu(), 'show-controls')!.pressed).toBeUndefined();
-    items[0].run!();
+    expect(now(menu(), 'show-controls').on).toBeUndefined();
+    nowOf(plugin, items[0]).run!();
     await settle();
-    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.fold, items[0].pressed!.value]).toEqual([
+    expect([shell.railShown.value, !!railGroup(shell.layout.value)?.fold, nowOf(plugin, items[0]).on]).toEqual([
       true,
       false,
       true,
     ]);
-    expect(row(menu(), 'show-controls')!.label).toBe('Hide controls');
-    items[5].run!();
+    expect(now(menu(), 'show-controls').label).toBe('Hide controls');
+    nowOf(plugin, items[5]).run!();
     await settle();
-    expect([shell.mode.value, items[5].pressed!.value]).toEqual(['compact', true]);
-    items[3].run!();
+    expect([shell.mode.value, nowOf(plugin, items[5]).on]).toEqual(['compact', true]);
+    nowOf(plugin, items[3]).run!();
     await settle();
     expect([shell.modeOption.value, shell.mode.value]).toEqual(['auto', 'desktop']);
   });

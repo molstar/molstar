@@ -12,8 +12,8 @@
 // A style layer (`representation.add-layer`) lists the layers already applied under its sentence, as ui's layer list.
 
 import { derive, State } from '@molstar/core/reactive';
-import { LayerList } from '@molstar/ui/components/layer-row/layer-row';
-import type { CommandFormView, CommandViewProps } from '@molstar/ui/components/command-menu/types';
+import { LayerList } from '../../parts/layer-row/layer-row.js';
+import type { CommandFormView, CommandViewProps } from '@molstar/ui/commands/command-menu/types';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For, onCleanup, Show } from '@molstar/ui/dom';
@@ -56,7 +56,7 @@ export const ColorByForm: CommandFormView = {
     };
     const help = derive(theme, (t) => themeHelp(plugin, t, model.structure));
     return (
-      <div data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
+      <div class="msui-block" data-theme-tiles="" style="display: grid; gap: var(--msui-space-2);">
         <For each={model.groups} by={(g) => g.title}>
           {(g) => (
             <Swatches
@@ -96,7 +96,7 @@ export const PaletteForm: CommandFormView = {
       props.invocation.set('palette', colors, { stay: true });
     };
     return (
-      <div data-palette-form="" style="display: grid; gap: var(--msui-space-2);">
+      <div class="msui-block" data-palette-form="" style="display: grid; gap: var(--msui-space-2);">
         <Swatches
           label="Palette"
           options={options}
@@ -134,7 +134,7 @@ export const AddLayerForm: CommandFormView = {
     const labels = derive(scene.roots, (roots) => sceneDisplayLabels(roots));
     const label = (ref: Ref) => labels.value.get(ref) ?? scene.get(ref)?.label ?? ref;
     const list = new StructLayerList(plugin, scene.current, label, {
-      run: (id, args, gesture) => props.manager.run(id, args, gesture ? { gesture } : {}),
+      run: (id, args) => props.manager.run(id, args),
       clear: (structures) =>
         props.manager.group('Clear the style layers', async (scope) => {
           for (const structure of structures) {

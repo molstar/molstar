@@ -12,7 +12,7 @@
 
 import { afterEach, describe, it } from 'vitest';
 import { flush, flushFrame, render } from '../../../dom/index.js';
-import { grammarCases, type MountedList } from '../../../selection/_test/grammar-table.js';
+import { grammarCases, type MountedList } from '../../selection/_test/grammar-table.js';
 import { state } from '../../../state.js';
 import { Table } from '../table.js';
 

@@ -207,13 +207,14 @@ the UX foundations' numbers, CSS px, settled by the foundation stories; where no
   object (`Anchor.start`: read once into a module constant; a site whose feedback was cleared deoptimized a warm draw
   without end), nor an imported binding in a loop (`NoColor`: a property read under a module runner, it boxed a number a
   frame in the window's grips); the hit's numbers are read where they are used. A layout sets a buffer it reuses in
-  place, never to a length of 0 (that lets the array's storage go).
+  place, never to a length of 0 (that lets the array's storage go). A number field is never compared with a value that
+  may be undefined (undefined is asked first): the comparison boxes it.
 - **A layout allocates a bounded amount a frame**, not nothing: what it makes once (the wants, the regions, the key's
   text, the tiles' keys) and a little an item in view (ranges: an item's key, the lane maps). On the section's own
   system nothing a position or a bin (a values layer places through a kept placer, `AxisTransform.spanIn` and inline
   stores; marks, merges and sorts in kept typed scratch); through a path, each position or bin placed carries its range
-  along it (`toSection`: an array a placement), bounded by the screen and the gap between levels. The bounds a scenario
-  are the allocation tier's.
+  along it (`toSection`: an array a placement), bounded by the screen and the gap between levels. A font's size is
+  parsed once a font (`fontPx`), not a frame. The bounds a scenario are the allocation tier's.
 - **Reused buffers are tested against fresh ones**: a layer's layout of an input into buffers warmed by another, smaller
   input gives the same lists as a layout into fresh buffers. Why: purity is by contract, not by new objects, and a
   buffer that grows without keeping its contents passes every test whose input fits the first size.

@@ -8,6 +8,7 @@
 
 import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
+import { isMenuKey } from '../../keys/keys.js';
 import {
   bind,
   type Child,
@@ -27,10 +28,13 @@ import {
   uniqueId,
   watch,
 } from '../../dom/index.js';
-import { ListSelection, type SelectionPort } from '../../selection/list-selection.js';
+import { inlineSign } from '../../dom/inline-scroll.js';
+import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
-import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
-import { Icon } from '../icon/icon.js';
+import { inputRest } from '../../input/rest.js';
+import { type MenuItem, openMenu } from '../context-menu/open-menu.js';
+import { Glyph } from '../icon/glyph.js';
+import { lucideArrowUp } from '../icon/_generated/lucide/arrow-up.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/table.module.css.js';
@@ -45,6 +49,7 @@ import {
   tableModel,
   WidthStep,
 } from './table-model.js';
+import { CutText, isWords } from '../cut-text/cut-text.js';
 
 export { type SortDir, type TableSort, TableHeaderHeight, TableRowHeight } from './table-model.js';
 
@@ -74,13 +79,19 @@ export interface TableLabels {
   readonly first?: (shown: string, total: string) => string;
   readonly wider?: string;
   readonly narrower?: string;
+  /** Why Narrower cannot go on. */
+  readonly narrowest?: string;
   readonly fit?: string;
 }
+
+/** A cell's words are cut one way (styles §10), its whole text the cell's tip; what draws itself is taken as it is. */
+const cellContent = (content: Child): Child => (isWords(content) ? <CutText text={content} part /> : content);
 
 const DefaultLabels: Required<TableLabels> = {
   first: (shown, total) => `First ${shown} of ${total}`,
   wider: 'Wider',
   narrower: 'Narrower',
+  narrowest: 'At its least width',
   fit: 'Fit',
 };
 
@@ -99,6 +110,11 @@ export interface TableProps<R, K> {
   readonly selection?: SelectionPort<K>;
   /** A row's menu: a right-click, Shift+F10 or the menu key on its cell (`anchor`, the cell). */
   readonly menu?: (row: R, anchor: HTMLElement) => void;
+  /**
+   * The row the pointer or the focus came to last, and its element (what a card beside it is anchored to); undefined on
+   * none (table §1). The pointer gone, the focused row again.
+   */
+  readonly onOver?: (row: R | undefined, el: HTMLElement | undefined) => void;
   /** The one line shown when there are no rows: the grid's one row, a cell across the columns (table §1). */
   readonly empty?: MaybeReactive<string>;
   readonly labels?: TableLabels;
@@ -181,7 +197,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     grid.style.setProperty(name, was);
     setWidth(i, fitWidth(cols[i], measured));
   };
-  const rtl = () => typeof getComputedStyle === 'function' && getComputedStyle(grid).direction === 'rtl';
+  const rtl = () => inlineSign(grid) < 0;
 
   // --- The cursor and the one Tab stop ---
   let cursor: At<K> | undefined;
@@ -264,8 +280,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     const view = viewport.clientWidth;
     let start = cell.offsetLeft;
     let end = start + cell.offsetWidth;
-    // right to left, `scrollLeft` is 0 at the right edge and negative leftward: measured from the right edge
-    const sign = rtl() ? -1 : 1;
+    const sign = inlineSign(grid);
     if (sign < 0) [start, end] = [grid.offsetWidth - end, grid.offsetWidth - start];
     const at = sign * viewport.scrollLeft;
     if (start < at) viewport.scrollLeft = sign * start;
@@ -290,21 +305,19 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     if (sortable(cols[i])) sort.set(nextSort(sort.value, cols[i].id));
   };
   const headerMenu = (i: number, anchor: HTMLElement, at?: { x: number; y: number }) => {
-    const root = anchor.closest<HTMLElement>('.msui-root') ?? anchor.ownerDocument.body;
-    const items: ContextMenuItem[] = [
+    const items: MenuItem[] = [
       { id: 'wider', label: labels.wider, run: () => setWidth(i, widthOf(i) + WidthStep) },
       {
         id: 'narrower',
         label: labels.narrower,
-        disabled: widthOf(i) <= minWidthOf(cols[i]) || undefined,
+        reason: widthOf(i) <= minWidthOf(cols[i]) ? labels.narrowest : undefined,
         run: () => setWidth(i, widthOf(i) - WidthStep),
       },
       { id: 'fit', label: labels.fit, run: () => fit(i) },
     ];
-    if (at) openContextMenu(root, at, items, undefined, { pointer: true, from: anchor });
-    else openMenuBelow(root, anchor, items);
+    if (at) openMenu(at, items, { pointer: true, from: anchor });
+    else openMenu({ below: anchor }, items);
   };
-  const isMenuKey = (e: KeyboardEvent) => e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey);
 
   /** A row's keys (table §1): the cursor's moves, with Shift the selection's range. True when taken. */
   const move = (e: KeyboardEvent, at: At<K>, gone?: number): boolean => {
@@ -403,10 +416,32 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     }
   };
 
+  // --- The row the pointer or the focus is on, for the caller (table §1) ---
+  const rest = props.onOver ? inputRest() : undefined;
+  let pointed: K | undefined;
+  let focusedRow: K | undefined;
+  let told: { readonly key: K; readonly el: HTMLElement } | undefined;
+  const over = (key: K | undefined) => {
+    const el = key === undefined ? undefined : rowEls.get(key);
+    if (el === told?.el) return;
+    told = el && { key: key as K, el };
+    props.onOver?.(el && rowValues.get(el), el);
+  };
+  /** The rows were drawn: one made again for a new record is told again, one gone is told gone. */
+  const settleOver = () => {
+    if (pointed !== undefined && !rowEls.has(pointed)) pointed = undefined;
+    if (focusedRow !== undefined && !rowEls.has(focusedRow)) focusedRow = undefined;
+    if (told) over(rowEls.has(told.key) ? told.key : (pointed ?? focusedRow));
+  };
+  onCleanup(() => over(undefined));
+  /** The grid holds the focus for a row being made again. */
+  let holding = false;
+
   /** A focus coming onto the grid itself from outside (a Tab while the stop's row is not made) goes on to the stop. */
   const focusIn = (e: FocusEvent) => {
     const from = e.relatedTarget;
     const entering = e.target === grid && !(from instanceof Node && grid.contains(from)) && !pressing;
+    if (!holding) over((focusedRow = keyOf(e)));
     const at = posOf(e.target);
     if (at) {
       cursor = at;
@@ -418,6 +453,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   const focusOut = (e: FocusEvent) => {
     const to = e.relatedTarget;
     if (to instanceof Node && grid.contains(to)) return;
+    focusedRow = undefined;
+    over(pointed);
     pressing = false;
     syncStop(false);
   };
@@ -437,7 +474,9 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       const focused = doc.activeElement;
       if (grid && focused && row.contains(focused)) {
         grid.tabIndex = 0;
+        holding = true;
         grid.focus({ preventScroll: true });
+        holding = false;
         DomHost.queueMicrotask(() => {
           if (doc.activeElement !== grid || !cursor || cursor.row !== key) return;
           const again = cellAt(cursor);
@@ -474,6 +513,10 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       el = el.parentElement;
     }
     return el instanceof HTMLElement && rowKeys.has(el) ? { row: el, cell } : undefined;
+  };
+  const keyOf = (e: Event): K | undefined => {
+    const row = rowOf(e)?.row;
+    return row && rowKeys.get(row);
   };
   const onPress = (e: MouseEvent) => {
     const hit = rowOf(e);
@@ -524,7 +567,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
         if (e.button !== 0) return undefined;
         e.preventDefault();
         e.stopPropagation();
-        return { x: e.clientX, w: widthOf(i), dir: rtl() ? -1 : 1, before: widths.value };
+        return { x: e.clientX, w: widthOf(i), dir: inlineSign(grid), before: widths.value };
       },
       move: (e, s) => {
         pending = s.w + s.dir * (e.clientX - s.x);
@@ -564,10 +607,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
           headerMenu(i, e.currentTarget as HTMLElement, { x: e.clientX, y: e.clientY });
         }}
       >
-        <span class={classes.label} data-tip-overflow="">
-          {c.label}
-        </span>
-        <Icon name="arrow-up" class={classes.arrow} />
+        <CutText text={c.label} />
+        <Glyph glyph={lucideArrowUp} class={classes.arrow} />
         {edge}
       </div>
     ) as HTMLElement;
@@ -621,6 +662,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
             refocus = undefined;
             if (back && el.ownerDocument.activeElement !== back) back.focus({ preventScroll: true });
             syncStop();
+            settleOver();
           });
         }}
       >
@@ -647,6 +689,20 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
             ref={(el: HTMLElement) => {
               windowEl = el;
               on<MouseEvent>(el, 'click', onPress);
+              if (rest) {
+                on<PointerEvent>(el, 'pointerover', (e) => {
+                  const row = rowOf(e)?.row;
+                  const key = keyOf(e);
+                  if (!row || key === pointed || e.pointerType === 'touch') return;
+                  // one that came under a resting pointer is told once the pointer moves (input §1)
+                  rest.over(row, () => over((pointed = key)));
+                });
+                on<PointerEvent>(el, 'pointerleave', (e) => {
+                  if (e.pointerType === 'touch') return;
+                  pointed = undefined;
+                  over(focusedRow);
+                });
+              }
               // a Shift press extends the selection, not the page's text (selection §1)
               on<MouseEvent>(el, 'mousedown', (e) => {
                 if (!selection || !e.shiftKey || e.button !== 0) return;
@@ -681,7 +737,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
                         data-tip-overflow=""
                         style={`width: var(${widthVar(i)})`}
                       >
-                        {c.cell(item)}
+                        {cellContent(c.cell(item))}
                       </div>
                     ))}
                   </div>

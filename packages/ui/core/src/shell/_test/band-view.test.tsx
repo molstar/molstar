@@ -19,8 +19,8 @@ import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
-import { bandMenu } from '../band-view.js';
-import { FoldedBands } from '../shell-view.js';
+import { BandChromeLingerMs, bandMenu } from '../band-view.js';
+import { FoldedBands } from '../parts/bands.js';
 import type { ShellOptions } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
@@ -48,7 +48,8 @@ function mountBands(options: ShellOptions = {}): Mounted {
 const band = (m: Mounted, ref: string) => m.q<HTMLElement>(`[data-band="${ref}"]`)!;
 const px = (el: HTMLElement, p: 'left' | 'top' | 'width' | 'height') => Number.parseFloat(el.style[p]);
 
-const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'), 'utf8');
+const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'), 'utf8');
+const shellCss = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'), 'utf8');
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   return at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
@@ -71,12 +72,86 @@ describe('bands drawn', () => {
     const track = band(m, 'track');
     expect(track.dataset.mode).toBe('over');
     expect(track.querySelector('[data-band-fade]')).not.toBeNull();
-    expect(rule('.msui-shell-bandFade')).toContain('pointer-events: none');
-    expect(rule('.msui-shell-bands')).toContain('pointer-events: none');
-    expect(rule('.msui-shell-band')).toContain('pointer-events: auto');
-    expect(rule('.msui-shell-band')).toContain('color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%');
+    expect(rule('.msui-shell-bands-fade')).toContain('pointer-events: none');
+    expect(rule('.msui-shell-bands-layer')).toContain('pointer-events: none');
+    expect(rule('.msui-shell-bands-band')).toContain('pointer-events: auto');
+    expect(rule('.msui-shell-bands-band')).toContain(
+      'color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%',
+    );
     // nothing pushed: the region fills the main area
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('0px');
+  });
+
+  it('what it draws to press is a row high (24 px), none a small control: a band’s end, its header, a pane’s header', () => {
+    m = mountShell(
+      [
+        probeView('track', { region: { size: 60 }, moves: true }),
+        probeView('titled', { region: { size: 60 }, moves: true, band: { header: {} } }),
+        probeView('plot', { moves: true }),
+      ],
+      { moves: 'all' },
+    );
+    m.shell.setArea(800, 400);
+    m.shell.place('track', 'band', 'top');
+    m.shell.place('titled', 'band', 'bottom');
+    m.shell.place('plot', 'beside', 'right');
+    flush();
+    const buttons = (at: string) => m!.root.querySelectorAll(`${at} button`).length;
+    expect(buttons('[data-band-end]')).toBe(2);
+    expect(buttons('[data-band-header]')).toBe(3);
+    expect(buttons('[data-msui-view="plot"] > header')).toBeGreaterThan(0);
+    expect(m.root.querySelectorAll('button.msui-button-small, button.msui-button-tiny')).toHaveLength(0);
+    // the icon keeps a small control's size
+    const sheets = ['bands', 'view'].map((n) =>
+      applyGeneratedSheet(path.resolve(import.meta.dirname, '..', `_generated/${n}.module.css.ts`)),
+    );
+    try {
+      for (const b of m.root.querySelectorAll('[data-band-end] button, [data-band-header] button, header button'))
+        expect(getComputedStyle(b).getPropertyValue('--msui-button-icon')).toBe('var(--msui-icon-sm)');
+    } finally {
+      for (const remove of sheets) remove();
+    }
+  });
+
+  it('bare: no padding around its view', () => {
+    const shown = mountShell([
+      probeView('plain', { home: 'band', region: { size: 40 } }),
+      probeView('bare', { home: 'band', band: { bare: true }, region: { size: 40 } }),
+    ]);
+    m = shown;
+    m.shell.setArea(800, 400);
+    m.shell.show('plain');
+    m.shell.show('bare');
+    flush();
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/view.module.css.ts'));
+    try {
+      // its content's box, in the view's body
+      const box = (ref: string) => band(shown, ref).querySelector('.msui-shell-view-bodyContent')!;
+      expect(getComputedStyle(box('plain')).padding).not.toBe('0px');
+      expect(getComputedStyle(box('bare')).padding).toBe('0px');
+    } finally {
+      remove();
+    }
+  });
+
+  it('bare, pushing: no line of its own (its view covers it but in the room of its buttons, a stub there)', () => {
+    const shown = mountShell([
+      probeView('plain', { home: 'band', band: { mode: 'push' }, region: { size: 40 } }),
+      probeView('bare', { home: 'band', band: { mode: 'push', bare: true }, region: { size: 40 } }),
+    ]);
+    m = shown;
+    m.shell.setArea(800, 400);
+    m.shell.show('plain');
+    m.shell.show('bare');
+    flush();
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'));
+    try {
+      const line = (ref: string) => getComputedStyle(band(shown, ref)).getPropertyValue('box-shadow');
+      expect(line('plain')).toMatch(/^inset /);
+      expect(line('bare')).toBe('none');
+    } finally {
+      remove();
+    }
   });
 
   it('push: no fade, its hairline on its inner edge, the region inset by it', () => {
@@ -87,15 +162,15 @@ describe('bands drawn', () => {
     expect(track.dataset.mode).toBe('push');
     expect(track.querySelector('[data-band-fade]')).toBeNull();
     // its hairline on its inner edge: a top band's under it
-    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'));
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'));
     try {
       expect(getComputedStyle(track).getPropertyValue('box-shadow')).toMatch(/^inset 0 -1px 0\b/);
     } finally {
       remove();
     }
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
-    // the content's own box inset, not the panes beside it
-    expect(css).toMatch(/\.msui-shell-mainContent \{[^}]*margin: var\(--msui-shell-push-top, 0\)/);
+    // the region inset: the content and the panes beside it
+    expect(shellCss).toMatch(/\.msui-shell-region \{[^}]*inset: var\(--msui-shell-push-top, 0\)/);
   });
 
   it('keeps the body as the band moves to another edge; hidden, it is gone and the region whole', () => {
@@ -146,12 +221,13 @@ describe('along the content’s own edge', () => {
     });
   }
 
-  it('pushing: only the content is inset (beside: its pane; over: from the main area’s edges)', () => {
+  it('pushing: the band spans the content and the pane beside it, the region inside it', () => {
     const m = withPane();
     m.shell.bands.setMode('track', 'push');
     flush();
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
     expect(m.shell.contentRect.value).toEqual({ x: 0, y: 60, width: 600, height: 340 });
+    expect(px(band(m, 'track'), 'width')).toBe(800);
   });
 
   it('under a replace the bands and their stack are away; back when it ends', () => {
@@ -199,7 +275,9 @@ describe('the fit drawn', () => {
     expect(px(band(m, 'track'), 'height')).toBe(80);
     ro.resize(frame, { height: 500 });
     expect(px(band(m, 'track'), 'height')).toBe(160);
-    expect(css).toMatch(/\.msui-shell-bandBody \{[^}]*overflow: auto/);
+    // by the one bar, in a gutter of its own (never over the content), the wheel going on at its end
+    const area = band(m, 'track').querySelector<HTMLElement>('[data-band-body]')!.closest<HTMLElement>('[data-axis]')!;
+    expect({ ...area.dataset }).toMatchObject({ axis: 'y', chain: '', gutter: '' });
   });
 
   it('a drag on its inner edge keeps a size, written once a frame; a double-click fits again; the arrows step it', () => {
@@ -256,9 +334,19 @@ describe('little chrome', () => {
     track.dispatchEvent(new PointerEvent('pointerenter'));
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    // the pointer on its way to them leaves the band: they wait for it, and go when it does not come
+    vi.useFakeTimers();
     track.dispatchEvent(new PointerEvent('pointerleave'));
+    vi.advanceTimersByTime(BandChromeLingerMs - 1);
+    track.dispatchEvent(new PointerEvent('pointerenter'));
+    vi.advanceTimersByTime(BandChromeLingerMs);
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    track.dispatchEvent(new PointerEvent('pointerleave'));
+    vi.advanceTimersByTime(BandChromeLingerMs);
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
+    vi.useRealTimers();
     // the keys reach them: the focus in it shows them
     const menuButton = end(m, 'track').querySelector<HTMLButtonElement>('[data-band-menu] button')!;
     expect(menuButton.tabIndex).toBe(0);
@@ -297,11 +385,11 @@ describe('little chrome', () => {
     expect(end(m, 'fixed').querySelector('[data-band-fold] button')).not.toBeNull();
   });
 
-  it('puts its fold and menu at the view’s offset from its end corner (`band.end`), the corner by default', () => {
+  it('puts its fold and menu past its inner edge, over none of its content, `band.end` px from its end', () => {
     m = mountShell(
       [
         probeView('track', { region: { size: 60 }, moves: true }),
-        probeView('ruled', { region: { size: 60 }, moves: true, band: { end: { x: 8, y: 6 } } }),
+        probeView('ruled', { region: { size: 60 }, moves: true, band: { end: 8 } }),
       ],
       { moves: 'all' },
     );
@@ -309,12 +397,118 @@ describe('little chrome', () => {
     m.shell.place('track', 'band', 'top');
     m.shell.place('ruled', 'band', 'top');
     flush();
-    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-x')).toBe('8px');
-    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-y')).toBe('6px');
-    expect(band(m, 'track').style.getPropertyValue('--msui-band-end-x')).toBe('0px');
-    expect(
-      rule('[data-edge="top"] > .msui-shell-bandEnd,\n  [data-edge="bottom"] > .msui-shell-bandEnd') || css,
-    ).toMatch(/top: var\(--msui-band-end-y, 0px\);\s*right: var\(--msui-band-end-x, 0px\)/);
+    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end')).toBe('8px');
+    expect(band(m, 'track').style.getPropertyValue('--msui-band-end')).toBe('0px');
+    const chrome = rule('.msui-shell-bands-end');
+    for (const [edge, past, along] of [
+      ['top', 'top', 'right'],
+      ['bottom', 'bottom', 'right'],
+      ['left', 'left', 'bottom'],
+      ['right', 'right', 'bottom'],
+    ]) {
+      const at = chrome.slice(chrome.indexOf(`[data-edge="${edge}"] > & {`)).split('}')[0];
+      expect(at).toContain(`${past}: 100%`);
+      expect(at).toContain(`${along}: var(--msui-band-end, 0px)`);
+    }
+  });
+
+  it('keeps room for them at its own end where another band lies past its inner edge, over neither’s content', () => {
+    const m = mountBands();
+    m.shell.place('bar', 'band', 'right');
+    flush();
+    // the track's right end lies over the bar's top; the bar's bottom end over the content
+    expect(end(m, 'track').hasAttribute('data-inside')).toBe(true);
+    expect(end(m, 'bar').hasAttribute('data-inside')).toBe(false);
+    // two at one edge: the outer one's
+    m.shell.move('bar', { kind: 'band', edge: 'top' });
+    flush();
+    expect(end(m, 'track').hasAttribute('data-inside')).toBe(true);
+    expect(end(m, 'bar').hasAttribute('data-inside')).toBe(false);
+    m.shell.bands.fold('bar', true);
+    flush();
+    expect(end(m, 'track').hasAttribute('data-inside')).toBe(false);
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'));
+    try {
+      expect(getComputedStyle(end(m, 'track')).position).toBe('absolute');
+      m.shell.bands.fold('bar', false);
+      flush();
+      expect(getComputedStyle(end(m, 'track')).position).toBe('static');
+    } finally {
+      remove();
+    }
+  });
+
+  it('keeps that room where a pane’s header lies past it: a pushing band over a pane beside the content', () => {
+    m = mountShell(
+      [
+        probeView('track', { region: { size: 60 }, moves: true, band: { mode: 'push' } }),
+        probeView('plot', { region: { size: 200 }, moves: true }),
+        probeView('stage', { canvas: true, region: { size: 200 }, moves: true }),
+      ],
+      { moves: 'all' },
+    );
+    const { shell } = m;
+    shell.setArea(800, 400);
+    shell.place('track', 'band', 'top');
+    flush();
+    const inside = () => end(m!, 'track').hasAttribute('data-inside');
+    expect(inside()).toBe(false);
+    shell.place('plot', 'beside', 'right');
+    flush();
+    expect(inside()).toBe(true);
+    // over the content alone, no pane is under them
+    shell.bands.setMode('track', 'over');
+    flush();
+    expect(inside()).toBe(false);
+    shell.bands.setMode('track', 'push');
+    shell.close('plot');
+    // a canvas alone in its pane has no header
+    shell.place('stage', 'beside', 'right');
+    flush();
+    expect(inside()).toBe(false);
+  });
+
+  it('waits only for a pointer that left by its inner edge near them and comes nearer; not for one that goes elsewhere', () => {
+    vi.useFakeTimers();
+    const m = mountBands();
+    m.shell.close('bar');
+    flush();
+    const track = band(m, 'track');
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 800, 60);
+    end(m, 'track').getBoundingClientRect = () => new DOMRect(748, 60, 52, 24);
+    const at = (type: string, clientX: number, clientY: number, pointerType = 'mouse') => {
+      const to = type === 'pointermove' ? document : track;
+      to.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerType }));
+      flush();
+      return end(m, 'track').hasAttribute('data-shown');
+    };
+    const wait = () => (
+      vi.advanceTimersByTime(BandChromeLingerMs), flush(), end(m, 'track').hasAttribute('data-shown')
+    );
+    // far from them, or by another side: gone at once
+    expect(at('pointerenter', 300, 30)).toBe(true);
+    expect(at('pointerleave', 300, 61)).toBe(false);
+    at('pointerenter', 780, 30);
+    expect(at('pointerleave', 801, 30)).toBe(false);
+    // near: while it comes nearer
+    at('pointerenter', 680, 30);
+    expect(at('pointerleave', 690, 62)).toBe(true);
+    expect(at('pointermove', 710, 66)).toBe(true);
+    expect(at('pointermove', 700, 80)).toBe(false);
+    // it stands still: gone after a while; a press past the band ends it
+    at('pointerenter', 680, 30);
+    expect(at('pointerleave', 690, 62)).toBe(true);
+    expect(wait()).toBe(false);
+    at('pointerenter', 680, 30);
+    at('pointerleave', 690, 62);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
+    // a finger lifted: they stay a while to be pressed
+    at('pointerenter', 300, 30, 'touch');
+    expect(at('pointerleave', 300, 30, 'touch')).toBe(true);
+    expect(wait()).toBe(false);
+    vi.useRealTimers();
   });
 
   it('has no Nearer the edge when nothing of its mode is before it', () => {
@@ -383,7 +577,7 @@ describe('folded, no room', () => {
     const f = m.shell.free.value;
     expect(stack(m).style.top).toBe(`${f.y + 8}px`);
     expect(stack(m).style.right).toBe(`${800 - (f.x + f.width) + 8}px`);
-    expect(css).toMatch(/\.msui-shell-bandStack \{[^}]*z-index: 3/);
+    expect(css).toMatch(/\.msui-shell-bands-stack \{[^}]*z-index: 3/);
     // the bar folds into the same stack, after the track; its width given back
     band(m, 'bar').querySelector<HTMLElement>('[data-band-fold] button')!.click();
     flush();
@@ -394,6 +588,19 @@ describe('folded, no room', () => {
     flush();
     expect(px(band(m, 'track'), 'height')).toBe(60);
     expect(buttons(m).map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Bar']);
+  });
+
+  it('lies further in than an open band’s fold and menu at its corner: neither over the other', () => {
+    const m = mountBands();
+    m.shell.move('bar', { kind: 'band', edge: 'top' });
+    m.shell.bands.fold('bar', true);
+    flush();
+    // the track open at the top, its buttons 24 px under it at the right
+    expect(stack(m).style.top).toBe(`${60 + 24 + 8}px`);
+    expect(stack(m).style.right).toBe('8px');
+    m.shell.bands.fold('track', true);
+    flush();
+    expect(stack(m).style.top).toBe('8px');
   });
 
   it('opens its menu on a right-click on its button (Unfold first); the corner and the app’s parts are the app’s', () => {

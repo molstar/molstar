@@ -17,7 +17,8 @@ import { CommandManager } from '../../commands/manager.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { ShellView } from '../shell-view.js';
-import { ViewEmpty, ViewStack } from '../view-frame.js';
+import { ViewEmpty, ViewStack } from '../../components/view/blocks.js';
+import { standardParts } from '../standard-parts.js';
 
 /** What the cards show: a step's name, renamed in its card. */
 export interface CardsModel {
@@ -108,7 +109,7 @@ export function CardsShell(props: {
   height?: string;
 }) {
   const model = props.model ?? { name: new State('Contact site') };
-  const shell = new ShellModel(props.options);
+  const shell = new ShellModel({ parts: standardParts(), ...props.options });
   shell.registerViews(cardViews(model));
   shell.show('home');
   props.setup?.(shell);

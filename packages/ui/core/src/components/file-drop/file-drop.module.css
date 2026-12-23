@@ -1,0 +1,35 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* Files dragged over the parent: one overlay saying what a drop does. */
+.drop {
+  position: absolute;
+  inset: var(--msui-space-2);
+  z-index: var(--msui-z-overlay);
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--msui-accent);
+  border-radius: var(--msui-radius-lg);
+  background: color-mix(in oklab, var(--msui-bg) 80%, transparent);
+  color: var(--msui-text);
+  font-size: var(--msui-text-md);
+  font-weight: var(--msui-weight-strong);
+  pointer-events: none;
+}
+
+/* The drop overlay's words: what a drop does, then what can be dropped (quiet). */
+.dropText {
+  display: grid;
+  gap: var(--msui-space-1);
+  justify-items: center;
+  text-align: center;
+}
+
+.dropFormats {
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  font-weight: var(--msui-weight-regular);
+}

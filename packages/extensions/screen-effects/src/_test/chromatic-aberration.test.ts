@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -99,7 +100,9 @@ describe('the screen effects', () => {
   });
 
   it('sets and reads its value, typed, off until set', () => {
-    const props = PD.getDefaultValues(Canvas3DParams) as Canvas3DProps;
+    // a copy: the params' own default is every file's of this worker
+    const defaults = PD.getDefaultValues(Canvas3DParams) as Canvas3DProps;
+    const props: Canvas3DProps = { ...defaults, postprocessing: { ...defaults.postprocessing } };
     expect(getEffectValue(props, ChromaticAberrationEffect)).toBeUndefined();
     const on = { name: 'on' as const, params: { ...PD.getDefaultValues(ChromaticAberrationParams), strength: 2 } };
     const change = effectProps(ChromaticAberrationEffect, on);

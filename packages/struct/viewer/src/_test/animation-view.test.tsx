@@ -12,7 +12,7 @@
 import { flush } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructViewer } from '../viewer.js';
 import { AnimationModel } from '../views/animation/animation-model.js';
 import { loadAnimationPanel } from '../views/animation/animation-tab.js';
@@ -170,6 +170,58 @@ describe('the Animation panel (viewer › Animation)', () => {
     await m.stop();
     expect(m.playing.value).toBeUndefined();
     expect(ran.map((r) => r.id)).toEqual(['animation.play', 'animation.stop']);
+  });
+
+  it('Stop while Play is starting wins: nothing plays after it, whatever the start was at', async () => {
+    const m = new AnimationModel(plugin);
+    // from nothing: the start's one command in flight
+    for (const id of ['spin', 'structure-spin'] as const) {
+      m.picked.set(id);
+      const start = m.play();
+      const stopped = m.stop();
+      expect(m.busy.value).toBe(true);
+      await Promise.all([start, stopped]);
+      expect(m.allPlaying.value, id).toEqual([]);
+    }
+    // from another: Stop while Play stops that one; the one picked never starts
+    m.picked.set('spin');
+    await m.play();
+    ran = [];
+    m.picked.set('structure-spin');
+    await Promise.all([m.play(), m.stop()]);
+    expect(m.allPlaying.value).toEqual([]);
+    expect(ran.map((r) => r.id)).not.toContain('animation.play');
+    expect(m.busy.value).toBe(false);
+    // the next Play plays
+    await m.play();
+    expect(m.allPlaying.value).toEqual(['structure-spin']);
+    await m.stop();
+  });
+
+  it('Stop between the frames’ options and their play: they do not play', async () => {
+    // the frames as a plugin with a trajectory runs them: each command answered when the test says
+    const calls: { id: string; done: () => void }[] = [];
+    const run = vi
+      .spyOn(plugin.commands, 'run')
+      .mockImplementation(
+        ((id: string) =>
+          new Promise((r) => calls.push({ id, done: () => r({ ok: true, result: {} } as never) }))) as never,
+      );
+    try {
+      const m = new AnimationModel(plugin);
+      m.picked.set('frames');
+      const start = m.play();
+      const stopped = m.stop();
+      await microtasks();
+      expect(calls.map((c) => c.id)).toEqual(['trajectory.set-options']);
+      calls[0].done();
+      await microtasks();
+      expect(calls.map((c) => c.id)).toEqual(['trajectory.set-options']);
+      await Promise.all([start, stopped]);
+      expect(calls.map((c) => c.id)).toEqual(['trajectory.set-options']);
+    } finally {
+      run.mockRestore();
+    }
   });
 
   it('Wiggle: Apply runs representation.wiggle with the mode (and the amplitude for Uncertainty); Clear clears', async () => {

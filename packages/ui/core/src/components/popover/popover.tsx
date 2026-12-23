@@ -7,9 +7,10 @@
  */
 
 import { type Child, frame, type MaybeReactive } from '../../dom/index.js';
-import { Floating } from '../select/floating.js';
+import { Floating } from './floating.js';
 import { classes } from './_generated/popover.module.css.js';
 import { dismissable } from './dismiss.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 
 /**
  * A panel of controls in a popover from its button (a header's settings): a raised surface placed as a menu is
@@ -19,7 +20,8 @@ import { dismissable } from './dismiss.js';
  * (styles §5): what is in it (a form, rows) pads the rest of the inset.
  */
 export function Popover(props: {
-  anchor: HTMLElement;
+  /** What it opens from; a function finds it again where a row drawn anew has another (popover §1). */
+  anchor: HTMLElement | (() => HTMLElement | undefined);
   onClose(refocus?: boolean): void;
   children: Child;
   /** A heading at its top (a header, styles §4), which also names it. */
@@ -34,6 +36,7 @@ export function Popover(props: {
   column?: HTMLElement | null;
 }) {
   let panel: HTMLElement | undefined;
+  const from = typeof props.anchor === 'function' ? props.anchor() : props.anchor;
   // One rule with the other overlays (dismiss.ts): a layer opened from it (a select's options) takes its own presses and
   // keys first; Escape with the focus on another surface is that surface's. A dialog: Tab stays in it.
   dismissable({
@@ -44,10 +47,11 @@ export function Popover(props: {
   return (
     <Floating
       anchor={props.anchor}
+      onGone={() => props.onClose()}
       align={props.align ?? 'end'}
       column={
         props.column === undefined
-          ? (props.anchor.closest<HTMLElement>('.msui-surface') ?? undefined)
+          ? (from?.closest<HTMLElement>('.msui-surface') ?? undefined)
           : (props.column ?? undefined)
       }
     >
@@ -60,8 +64,10 @@ export function Popover(props: {
           frame(() => el.querySelector<HTMLElement>('button:not(:disabled), input, select, [tabindex="0"]')?.focus());
         }}
       >
-        {props.title !== undefined ? <div class={classes.title}>{props.title}</div> : null}
-        {props.children}
+        <ScrollArea contentClass={classes.body}>
+          {props.title !== undefined ? <div class={classes.title}>{props.title}</div> : null}
+          {props.children}
+        </ScrollArea>
       </div>
     </Floating>
   );

@@ -292,7 +292,7 @@ export function unionLegends(legends: readonly Legend[], maxItems = 12): Legend[
   });
 }
 
-/** A number as a legend writes it: up to 4 significant digits. */
+/** A number as a legend writes it: a whole one whole, a fraction to 4 significant digits. */
 export function formatValue(v: number): string {
   return Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(4)));
 }

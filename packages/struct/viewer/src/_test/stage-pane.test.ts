@@ -16,7 +16,7 @@ import { domView } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec, type StagePanePart, type StructViewerSpec } from '../index.js';
 import { DefaultStagePaneBox } from '../spec.js';
-import { findView, viewOpen } from '@molstar/ui/shell/layout';
+import { findView, setHidden, viewOpen } from '@molstar/ui/shell/layout';
 import { loadPaneChrome } from '../panes.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -148,6 +148,51 @@ describe('the stage pane', () => {
     expect(marks().has('ext.pane.rama')).toBe(false);
   });
 
+  it('the shell told who: the person’s command as theirs with no undo step, a script’s as the app’s; one change a move', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')]);
+    const shell = m.viewer.shell;
+    const told: string[] = [];
+    const lists: (readonly string[])[] = [];
+    const off = shell.onChange((c) => told.push(c.by));
+    const sub = m.viewer.panes.subscribe((p) => lists.push(p));
+    const as = async (id: string, args: object, origin?: 'person' | 'script') => {
+      told.length = 0;
+      await (plugin.commands as unknown as { run(id: string, a: object, o?: object): Promise<unknown> }).run(
+        id,
+        args,
+        origin && { origin },
+      );
+      return [...told];
+    };
+    expect(await as('view.open', { view: 'pae' }, 'person')).toEqual(['person']);
+    expect(await as('view.pop-out', { pane: 'pae' }, 'person')).toEqual(['person']);
+    expect(await as('view.dock', { pane: 'pae' }, 'script')).toEqual(['app']);
+    expect(await as('view.show-tabs', {}, 'person')).toEqual(['person']);
+    expect(await as('view.close', { pane: 'pae' }, 'person')).toEqual(['person']);
+    expect(shell.canUndoLayout.value).toBe(false);
+    // the open list never emptied on the way of a move
+    expect(lists).toEqual([[], ['ext.pane.pae'], []]);
+    off();
+    sub.unsubscribe();
+  });
+
+  it('a hold hides an open pane for a while: it stays open, its marks and its kept place too', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')]);
+    const shell = m.viewer.shell;
+    await run('view.open', { view: 'pae' });
+    await run('view.pop-out', { pane: 'pae' });
+    await run('highlight.mark', { owner: 'ext.pane.pae', target: 'A:1-10' });
+    const rect = findView(shell.layout.value, 'ext.pane.pae')!.window!.rect;
+    const hold = shell.hold('tour', (l) => setHidden(l, 'ext.pane.pae', true));
+    await plugin.settle();
+    expect(shell.shows('ext.pane.pae')).toBe(false);
+    expect(m.viewer.panes.value).toEqual(['ext.pane.pae']);
+    expect(plugin.models.highlight.marks.value.has('ext.pane.pae')).toBe(true);
+    hold.release();
+    expect(shell.shows('ext.pane.pae')).toBe(true);
+    expect(findView(shell.layout.value, 'ext.pane.pae')!.window!.rect).toEqual(rect);
+  });
+
   it('a floating pane opens inside the canvas below the sequence band, in its free corner', async () => {
     const m = await mount([pane('ext.pane.dist', 'Distances')]);
     const shell = m.viewer.shell;
@@ -180,6 +225,8 @@ describe('the stage pane', () => {
     await run('view.pop-out', { pane: 'dist' });
     const at = (id: string) => shell.layout.value.windows.find((w) => w.group.views.includes(id))!.rect;
     expect(at('ext.pane.dist').y).toBe(cap + inset);
+    // its corner free again for the next
+    shell.close('ext.pane.dist');
     // folded: it takes no room
     shell.bands.fold('core.top.sequence', true);
     await run('view.open', { view: 'pae' });
@@ -215,14 +262,39 @@ describe('the stage pane', () => {
     shell.setWindowRect(win()!.group.id, { x: 100, y: 120, width: 420, height: 480 });
     await m.close();
     close = undefined;
-    const kept = plugin.models.settings.group('layout').value as { shell?: unknown; panes?: Record<string, unknown> };
-    expect(kept.shell).toBeDefined();
-    expect(kept.panes?.['ext.pane.pae']).toEqual({ floating: true, rect: { x: 100, y: 120, width: 420, height: 480 } });
+    const kept = plugin.models.settings.group('layout').value as { shell?: { places?: Record<string, unknown> } };
+    expect(kept.shell?.places?.['ext.pane.pae']).toEqual({
+      floating: true,
+      rect: { x: 100, y: 120, width: 420, height: 480 },
+    });
     const n = await mount([pane('ext.pane.pae', 'PAE')]);
     expect(n.viewer.shell.hiddenViews.value).toContain('core.tab.snapshots');
     await run('view.open', { view: 'pae' });
     const again = n.viewer.shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
     expect(again?.rect).toEqual({ x: 100, y: 120, width: 420, height: 480 });
+  });
+
+  it('`stagePane.open` floating: a pane opens in a window, docked again once the person docked it', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')], { stagePane: { open: 'floating' } });
+    const at = () => findView(m.viewer.shell.layout.value, 'ext.pane.pae');
+    await run('view.open', { view: 'pae' });
+    expect(at()?.window).toBeDefined();
+    await run('view.dock', { pane: 'pae' });
+    await run('view.close', { pane: 'pae' });
+    await run('view.open', { view: 'pae' });
+    expect(at()?.window).toBeUndefined();
+    expect(viewOpen(m.viewer.shell.layout.value, 'ext.pane.pae')).toBe(true);
+  });
+
+  it('a second floating pane takes another corner, not the first one’s', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE'), pane('ext.pane.dist', 'Distances')]);
+    m.viewer.shell.setArea(1200, 1200);
+    for (const view of ['pae', 'dist']) {
+      await run('view.open', { view });
+      await run('view.pop-out', { pane: view });
+    }
+    const [a, b] = m.viewer.shell.layout.value.windows.map((w) => w.rect);
+    expect([a.x, a.y]).not.toEqual([b.x, b.y]);
   });
 
   it('compact: the pane in the sheet over the canvas, never a third column', async () => {

@@ -1,15 +1,28 @@
 # Findings: <work id>
 
-<!-- The template for a work folder's findings, `execution/<work-id>/findings.md` (§used-before-done): append-only, one
-     row per merged lane and one per gate, the novice pass and the author's use, so the fold-back can count which gate
-     catches what. Written by the orchestrator at each merge (loop, Each step: record) and never rewritten; a correction
-     is a new row. Findings are counted by kind: a bug, a missing design, a look. The Items cell answers every numbered item of the
-     lane's brief, `<n> ✓ <proof: the test or output by name>` or `<n> ✗ not landed: <where it went: fixes.md, followups>`, separated
-     by `;` (a `|` inside a proof is written `\|`); `_checks/features-planned.ts --brief <brief.md> --findings <findings.md>` fails an item answered neither
-     way, and a lane with no row (the first cell is the brief's lane id). A new test's proof says it failed on the
-     parent; the Model cell gives the review's cost beside its model. Delete this comment once filled. -->
+<!-- The template for `execution/<work-id>/findings.md`: what was found, by whom, and where it went. One file, so nothing
+     found is in two lists. Delete the comments once filled. -->
 
-| Lane or gate | Merged | Model | Items | Bug | Missing design | Look | Who looked | Notes |
-|---|---|---|---|---|---|---|---|---|
-| <LANE> | <date> (`<merge commit>`) | <strong or fast> | 1 ✓ <proof>; 2 ✗ not landed: <where it went> (every item of the brief) | <n (what)> | <n> | <n> | <who, at what: light and dark, the gestures> | <the review's refuted or unfixed findings> |
-| GATE <n> | <date> | | | | | | | <the gate's findings> |
+## Lanes and gates
+
+<!-- A row at each merge and gate, never rewritten. Items answers each numbered item of the brief: `1 ✓ <proof>; 2 ✗ not
+     landed: <where it went>` (`features-planned.ts --brief <brief.md> --findings <this file>` fails one left out). -->
+
+| Lane or gate | Merged | Items | Failures | Polish | Left |
+|---|---|---|---|---|---|
+| <LANE> | <date> (`<commit>`) | 1 ✓ <proof> | <n: what, by the review, the look or the use> | <n> | <what, where it went> |
+
+## Open items
+
+<!-- The maintainer's words the same turn, quoted; the novice pass's; a review's leftovers; a flaky test, its file and
+     seed. Failures first: they are fixed. Polish waits for the gate. An item leaves when it is fixed (its commit in the
+     row above), or at the close, to the TODO or the next plan. -->
+
+- **<failure | polish>**: <what is seen, where; who, "<their words>">. Done when: <the test or the use>.
+
+## Questions for the next gate
+
+<!-- A choice, or a place where code, spec and design disagree (§drift-notes): what each says, the options, the
+     recommendation. Answered, it goes into the design and leaves this list. -->
+
+1. <question>. Recommended: <answer>, since <why>. Goes to: <the design, the lane>.

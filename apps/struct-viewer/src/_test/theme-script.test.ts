@@ -10,16 +10,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { State } from '@molstar/core/reactive';
-import {
-  DefaultStructViewerSpec,
-  forgetStoredTheme,
-  keepTheme,
-  readStoredTheme,
-  type ThemeStorage,
-  ThemeStorageKey,
-} from '@molstar/struct-viewer';
+import { DefaultStructViewerSpec } from '@molstar/struct-viewer';
+import { ThemeNames as Themes, type ThemeStorage, themeStore } from '@molstar/ui/styles/theme';
 import { fixtureAssets, manualClock } from '@molstar/struct-plugin/testing';
-import { appViewerSpec, composeApp } from '../compose.js';
+import { appViewerSpec, composeApp, ThemeStorageKey } from '../compose.js';
 import { readUrlOptions } from '../url.js';
 
 // The kept theme (viewer › Themes): the viewer side over a throwing storage, and the page's inline script (read by
@@ -38,23 +32,23 @@ const blocked = () => {
   throw new Error('blocked');
 };
 const throwing: ThemeStorage = { getItem: blocked, setItem: blocked, removeItem: blocked };
-const Themes = ['auto', 'light', 'dark', 'blue', 'contrast'] as const;
+const store = (storage: ThemeStorage) => themeStore(ThemeStorageKey, storage);
 
 describe('the kept theme', () => {
   it('is read back, and an unknown or unavailable value is the spec’s default', () => {
-    expect(readStoredTheme(memory({ [ThemeStorageKey]: 'blue' }))).toBe('blue');
-    expect(readStoredTheme(memory({ [ThemeStorageKey]: 'toString' }))).toBeUndefined();
-    expect(readStoredTheme(memory())).toBeUndefined();
-    expect(readStoredTheme(throwing)).toBeUndefined();
+    expect(store(memory({ [ThemeStorageKey]: 'blue' })).read()).toBe('blue');
+    expect(store(memory({ [ThemeStorageKey]: 'toString' })).read()).toBeUndefined();
+    expect(store(memory()).read()).toBeUndefined();
+    expect(store(throwing).read()).toBeUndefined();
     // the spec's is the app's own: the kept one is the person's pick (forgotten, the spec's shows)
     expect(appViewerSpec(readUrlOptions('')).theme).toBe(DefaultStructViewerSpec().theme);
-    expect(forgetStoredTheme(throwing)).toBe(false);
+    expect(store(throwing).forget()).toBe(false);
   });
 
   it('keeps each change picked (none picked writes nothing), and a refusing storage never throws', () => {
     const theme = new State<(typeof Themes)[number] | undefined>('auto');
     const storage = memory();
-    const stop = keepTheme(theme, storage);
+    const stop = store(storage).follow(theme);
     theme.set('contrast');
     expect(storage.map.get(ThemeStorageKey)).toBe('contrast');
     theme.set(undefined);
@@ -62,7 +56,7 @@ describe('the kept theme', () => {
     stop();
     theme.set('light');
     expect(storage.map.get(ThemeStorageKey)).toBe('contrast');
-    const stop2 = keepTheme(theme, throwing);
+    const stop2 = store(throwing).follow(theme);
     expect(() => theme.set('dark')).not.toThrow();
     stop2();
   });

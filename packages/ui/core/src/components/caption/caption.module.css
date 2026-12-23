@@ -6,7 +6,7 @@
 
 /* A caption over a strip (styles §5, captions): sm text on one line of its own, the name muted, the value strong a gap
    after it. It never wraps (a second line would push the strip down as the value changes): the name keeps its width,
-   the value fades where it is cut (styles §2), whole in its tooltip. */
+   the value is cut (styles §10). */
 .caption {
   display: flex;
   column-gap: var(--msui-space-2);
@@ -23,15 +23,8 @@
 
 .value {
   flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
   color: var(--msui-text);
   font-weight: var(--msui-weight-strong);
-  white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 
   &:empty {
     display: none;

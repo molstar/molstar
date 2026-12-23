@@ -18,6 +18,8 @@ them as records in the file's order, for `@molstar/model` to make a particle lis
 - **A line of a type the reader does not read is counted**, by its type, in the result's warnings. Why: the portal adds
   types, and a file that opens with less than it holds should say so; the warnings are every reader's, no field of this
   one's.
+- **A line that is not JSON is an error with its number**, of the whole file. Why: such a file is damaged or cut short,
+  and opened with less than it holds it would look whole.
 - **A file with no record the reader reads is an error**, not an empty list. Why: a file of another kind would
   otherwise open as nothing.
 
@@ -36,7 +38,8 @@ them as records in the file's order, for `@molstar/model` to make a particle lis
 
 ## Self-check
 
-The claim: a line is a record. Negated: a record spans lines. That is JSON, not NDJSON, and is refused by the parse.
+The claim: a line is a record. Negated: a record spans lines. That is JSON, not NDJSON: its first line is refused, by
+number.
 
 ## In the specs
 

@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +21,7 @@ import { manualClock } from '@molstar/struct-plugin/testing';
 import { DefaultStructViewerSpec } from '../index.js';
 import { domView } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
-import { ligandsCif, microtasks, mountViewer } from './fixture.js';
+import { ligandsCif, microtasks, mountViewer, labelsOf, nowOf } from './fixture.js';
 
 const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'));
 
@@ -136,8 +137,8 @@ describe('the session line (F-HOME-1)', () => {
     expect(home().querySelector('[data-home-session]')).toBeNull();
     // no confirm dialog: the status line says it, with Undo
     expect(m.el.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo']);
-    status()!.actions![0].run();
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo']);
+    nowOf(plugin, status()!.actions![0]).run!();
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(1);
@@ -231,6 +232,25 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
     m.viewer.menu.close();
   });
 
+  it('the footer’s key is the keymap’s: changed there it shows changed, taken away it shows none', async () => {
+    await open();
+    const remap = async (to: readonly string[] | null | undefined) => {
+      await plugin.commands.run('behavior.update', remapUpdate({ 'view.open-commands': to }));
+      await microtasks();
+      const at = button(home(), 'Search every command');
+      return [at.getAttribute('aria-keyshortcuts'), at.nextElementSibling?.textContent ?? ''];
+    };
+    try {
+      expect(await remap(['mod+j'])).toEqual([
+        expect.stringMatching(/^(Meta|Control)\+J$/),
+        expect.stringMatching(/J$/),
+      ]);
+      expect(await remap(null)).toEqual([null, '']);
+    } finally {
+      await remap(undefined);
+    }
+  });
+
   it('narrow: the shell is a sheet and Home keeps its wells, the first open', async () => {
     const spec = DefaultStructViewerSpec();
     await open({ ...spec, layout: { ...spec.layout, mode: 'compact' } });
@@ -244,23 +264,14 @@ describe('the wells (F-LOAD-9, F-HOME-2)', () => {
 });
 
 describe('the wells' + ' look', () => {
-  it('L1, L2: every well shows its action’s title whole, open or folded, with the description after it that gives way; the glass wordmark; the Open files tooltip lists the readable formats', async () => {
+  it('L1, L2: every well shows its action’s title, cut as every name is where the header is narrower; the glass wordmark; the Open files tooltip lists the readable formats', async () => {
     await open();
     const sections = [...home().querySelectorAll('[data-well]')];
     for (const [i, w] of sections.entries()) {
-      const title = w.querySelector('[role="heading"] button > span')!;
+      const title = w.querySelector('[role="heading"] button [data-words]')!;
       expect(title.textContent).toBe(plugin.models.loadActions.value[i].title);
       expect(w.hasAttribute('data-title-fixed')).toBe(true);
     }
-    // the rule: the description gives way first (a zero basis), ending in an ellipsis; the title only where the header
-    // is narrower than it, with an ellipsis too
-    const css = readFileSync(
-      resolve(import.meta.dirname, '../../../../ui/core/src/components/expandable/expandable.module.css'),
-      'utf8',
-    );
-    expect(css).toMatch(/\[data-title-fixed\] \.title \{[^}]*flex: 0 1 auto;[^}]*text-overflow: ellipsis/);
-    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*flex: 1 1 0/);
-    expect(css).toMatch(/\[data-title-fixed\] \.trailing \{[^}]*text-overflow: ellipsis/);
     // the heading is the glass wordmark
     expect(home().querySelector('header [data-glass], header canvas, header svg, header [role="img"]')).not.toBeNull();
     // the Open files tooltip lists the readable formats
@@ -275,7 +286,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await download('1cbs');
     expect(structures()).toBe(1);
     expect(status()).toMatchObject({ kind: 'success' });
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo']);
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo']);
     expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')?.group.active).toBe('core.tab.scene');
   });
 
@@ -301,8 +312,8 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await microtasks();
     expect(steps()).toBe(before);
     expect(status()?.text).toMatch(/loaded already/);
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Load a copy']);
-    status()!.actions![0].run();
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Load a copy']);
+    nowOf(plugin, status()!.actions![0]).run!();
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(2);
@@ -315,8 +326,8 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await microtasks();
     await download('1cbs 1grm');
     expect(structures()).toBe(2);
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo', 'Load a copy']);
-    status()!.actions![1].run();
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo', 'Load a copy']);
+    nowOf(plugin, status()!.actions![1]).run!();
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(3);
@@ -344,7 +355,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await download('9xyz');
     expect(structures()).toBe(0);
     expect(status()).toMatchObject({ kind: 'error' });
-    expect(status()?.actions?.map((a) => a.label)).toContain('Retry');
+    expect(labelsOf(plugin, status()?.actions)).toContain('Retry');
     expect(idsField().value).toBe('9xyz');
     // the well is the same element, its class unchanged (its height is the pane's look, not jsdom's)
     expect(well('data.load-entry')).toBe(w);

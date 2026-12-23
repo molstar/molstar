@@ -29,9 +29,11 @@ import {
   updateCellParamsChecked,
 } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
+import type { CommandPreset } from '@molstar/ui/commands/types';
 import type { StructCommand } from '../../commands/types.js';
 import { lazyCommands } from '../../commands/lazy.js';
 import { ensureLookNames } from '../look/index.js';
+import { LazyRepresentations } from '../look/lazy.js';
 import { childDefinition, currentDefinition, optional, setParamPath } from '../../models/scene-edit.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import type { Ref } from '../../models/scene-types.js';
@@ -67,6 +69,13 @@ const CatalogKinds: Readonly<Record<string, 'representations' | 'colorThemes' | 
   sizeTheme: 'sizeThemes',
 };
 
+/** What else a person calls a type. */
+const TypeWords: Readonly<Record<string, readonly string[]>> = {
+  cartoon: ['ribbon'],
+  'ball-and-stick': ['sticks'],
+  spacefill: ['space filling', 'cpk', 'spheres'],
+};
+
 type ReprParams = { type: { name: string; params: object } } & Record<string, unknown>;
 
 export function representationCommands(ctx: StructFeatureContext): StructCommand[] {
@@ -82,6 +91,22 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     return PD.Group(registry.get(type).getParams(engine.representation.structure.themes, data));
   };
 
+  /** "Show as <type>" for every type registered or loaded on first use, each the same object at every reading. */
+  const ways = new Map<string, CommandPreset>();
+  const typeWays = () => {
+    const { registry } = engine.representation.structure;
+    const labels = new Map(registry.types.map(([name, label]) => [name, label]));
+    for (const [name, r] of Object.entries(LazyRepresentations)) if (!labels.has(name)) labels.set(name, r.label);
+    return [...labels].map(([type, title]) => {
+      let way = ways.get(type);
+      if (way?.title !== title) {
+        way = { id: type, title, values: { type }, ...(TypeWords[type] ? { keywords: TypeWords[type] } : {}) };
+        ways.set(type, way);
+      }
+      return way;
+    });
+  };
+
   const set: StructCommand<{
     target: TargetInput;
     type: string;
@@ -93,6 +118,8 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     needs: ['loaded-structure'],
     title: 'Show as',
     category: 'Representation',
+    // a row per type, found by its name ("spacefill"): the target is asked for (plugin › Commands, Priority and aliases)
+    presets: () => typeWays(),
     effect: 'commit',
     reshapesScene: true,
     // the type's own params as a group (v5's, every one; in the menu's Options fold), made again for another type

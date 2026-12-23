@@ -43,9 +43,7 @@
   /* Floating over content (a canvas): raised, a hairline and a shadow (styles §6: elevation for what floats). */
   [data-elevated] > & {
     background: var(--msui-surface-raised);
-    box-shadow:
-      inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-float);
+    box-shadow: var(--msui-float);
   }
 
   /* Every button hidden: no empty block (and no gap for it). */
@@ -65,9 +63,7 @@
 
   &[data-elevated] {
     background: var(--msui-surface-raised);
-    box-shadow:
-      inset 0 0 0 1px var(--msui-line),
-      var(--msui-shadow-float);
+    box-shadow: var(--msui-float);
   }
 
   & > .group {
@@ -184,7 +180,7 @@
 }
 
 /* Its words (styles §10, cut text): one line up to 60 units (240px, a docked panel's width less its frame), past it
-   faded at its end and said whole in the button's tip (`data-tip-part`), before its title. */
+   cut and said whole in the button's tip (`data-tip-part`), before its title. */
 .caption {
   min-width: 0;
   max-width: calc(60 * var(--msui-unit));
@@ -192,11 +188,9 @@
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  /* the button centres: a cut line would stand off its icon (styles §10) */
+  text-align: start;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 
   &[hidden] {
     display: none;
@@ -223,8 +217,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
-  mask-image: none;
-  animation: none;
 }
 
 /* What holds it shrinks too (a group, the bar), down to its content's least (the longest unbreakable part). */
@@ -274,6 +266,30 @@
 [data-captions="below"] .button[data-captioned] .badge {
   top: calc(-1 * var(--msui-space-1));
   bottom: auto;
+}
+
+/* How many (`count`): a pill in the accent at the button's top right, 2px into the block's own padding so it covers less
+   of the icon, clear of the badge and the mark below it, taking no pointer (the press is the button's). */
+.count {
+  position: absolute;
+  top: calc(2px - var(--msui-surface-pad));
+  right: calc(2px - var(--msui-surface-pad));
+  min-width: calc(3.5 * var(--msui-unit));
+  height: calc(3.5 * var(--msui-unit));
+  padding-inline: calc(var(--msui-space-1) - 1px);
+  border-radius: calc(1.75 * var(--msui-unit));
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: calc(3.5 * var(--msui-unit));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 /* The open menu (its first level and its flyouts, all in the top layer): the shared menu level's (context-menu). */

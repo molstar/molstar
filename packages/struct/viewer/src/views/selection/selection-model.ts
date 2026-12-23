@@ -11,8 +11,9 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { LayerItem, LayerListModel } from '@molstar/ui/components/layer-row/layer-list-model';
+import type { OwnAction } from '@molstar/ui/components/action/action';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { LayerItem, LayerListModel } from '../../parts/layer-row/layer-list-model.js';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import {
   type Granularity,
@@ -295,7 +296,7 @@ export class SelectionPanelModel {
     // the layers of the selection's structures, else of every current one (one list model for every view, viewer › Looks)
     const where = derive([this.structures, scene.current], (sel, cur) => (sel.length ? sel : cur));
     const layers = new StructLayerList(plugin, where, label, {
-      run: (id, args, gesture) => this.#run(id, args, gesture),
+      run: (id, args) => this.#run(id, args),
       clear: () => this.clearLayers(),
     });
     this.#off.push(() => layers.dispose());
@@ -431,14 +432,14 @@ export class SelectionPanelModel {
    * The summary's row (viewer › Selection › Panel): the common actions on the selection, each a button; Expand to and
    * Around open their choices. Select all and Invert run with nothing selected; the others are greyed with the reason.
    */
-  actions(): ContextMenuItem[] {
+  actions(): (OwnAction & MenuItem)[] {
     // Expand to and Around read every part (plugin › Selection › A selection of any kind); Expand's levels but
     // Structure are atoms': over other kinds only they say why
     const summary = this.#host.plugin.models.selection.summary.value;
-    const off = summary.empty ? { disabled: Empty } : {};
+    const off = summary.empty ? { reason: Empty } : {};
     const atomsOnly = (by: Granularity) =>
       by !== 'structure' && !summary.empty && !summary.atoms
-        ? { disabled: `No ${LevelWords[by][1]} in ${summary.others}: Whole structures makes each whole` }
+        ? { reason: `No ${LevelWords[by][1]} in ${summary.others}: Whole structures makes each whole` }
         : {};
     const run =
       (id: string, args: object = {}) =>
@@ -486,10 +487,10 @@ export class SelectionPanelModel {
    * The summary's menu (…, viewer › Selection › Panel): what is kept rather than done: the history, the named
    * selections, Save as…; then Subtract from every component (it edits the components, not the selection).
    */
-  menu(): ContextMenuItem[] {
+  menu(): MenuItem[] {
     const s = this.#host.plugin.models.selection;
     const empty = s.summary.value.count.atoms === 0;
-    const off = (why: string | false) => (why ? { disabled: why } : {});
+    const off = (why: string | false) => (why ? { reason: why } : {});
     const history = s.previous.value;
     const named = s.named.value;
     const run =

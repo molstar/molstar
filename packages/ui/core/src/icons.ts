@@ -8,7 +8,7 @@
 // (a plugin whose commands carry icon names) registers its glyphs without loading a view; `Icon`
 // (`components/icon/icon.ts`) reads them when it draws.
 
-import type { LucideIcons } from './components/icon/_generated/lucide.js';
+import type { LucideName } from './icons/_generated/names.js';
 
 /**
  * The names an app registers (`registerIcons`), as keys of this interface the app augments, so a registered name
@@ -18,10 +18,9 @@ import type { LucideIcons } from './components/icon/_generated/lucide.js';
 export interface AppIconNames {}
 
 /**
- * A name `Icon` draws: Lucide's, the library's mark (`molstar`: Mol*'s brand, the rail's default), or one an app
- * registered.
+ * A name `Icon` draws: Lucide's, or one an app registered.
  */
-export type IconName = keyof typeof LucideIcons | 'molstar' | keyof AppIconNames;
+export type IconName = LucideName | keyof AppIconNames;
 
 /**
  * A glyph an icon set does not have: the inner markup of an SVG on the 24x24 grid (strokes only, drawn to the rule for
@@ -33,22 +32,21 @@ export type IconGlyph = `<${string}`;
 
 /** The glyphs apps registered, by name. */
 const registered = new Map<string, IconGlyph>();
-/** The names `Icon`'s own set draws (Lucide's, the mark), once its module has loaded. */
-const reserved = new Set<string>();
 
 const taken = (name: string) => console.warn(`registerIcons: the icon "${name}" is taken; the first kept`);
 
 /**
- * An app's named glyphs, once at its composition: `Icon` draws them by name. A name the set or another registration
- * already has is warned and the first kept; the same glyph under the same name again is a no-op (an app composed twice
- * on a page). Returns what removes the names this call added (a test that registers its own restores: files share
- * their worker's registry).
+ * An app's named glyphs, once at its composition: `Icon` draws them by name, before the set's of that name, loaded or
+ * not. A name another registration has is warned and the first kept; the same glyph under the same name again is a no-op (an app composed twice
+ * on a page). A page with a few of the set's icons registers those (`{ 'undo-2': lucideUndo2 }`): they draw at once and
+ * the set is never loaded. Returns what removes the names this call added (a test that registers its own restores: files
+ * share their worker's registry).
  */
 export function registerIcons(glyphs: Readonly<Record<string, IconGlyph>>): () => void {
   const added: string[] = [];
   for (const [name, glyph] of Object.entries(glyphs)) {
     if (registered.get(name) === glyph) continue;
-    if (reserved.has(name) || registered.has(name)) {
+    if (registered.has(name)) {
       taken(name);
       continue;
     }
@@ -63,15 +61,4 @@ export function registerIcons(glyphs: Readonly<Record<string, IconGlyph>>): () =
 /** The glyph an app registered under `name`, if any. */
 export function registeredIcon(name: string): IconGlyph | undefined {
   return registered.get(name);
-}
-
-/**
- * The names of `Icon`'s own set (its module calls this when it loads): a registration of one of them is warned and
- * dropped, the set's kept (the set came first), also one made before the set loaded.
- */
-export function reserveIconNames(names: Iterable<string>): void {
-  for (const name of names) {
-    reserved.add(name);
-    if (registered.delete(name)) taken(name);
-  }
 }

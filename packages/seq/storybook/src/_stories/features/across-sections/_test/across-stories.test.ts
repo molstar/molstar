@@ -16,7 +16,6 @@ import {
 } from '@molstar/seq-examples/across/views';
 import {
   BinsPitch,
-  type Blocks,
   blocksOf,
   Gap,
   Inversion,

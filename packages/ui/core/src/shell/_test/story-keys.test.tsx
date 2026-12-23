@@ -11,7 +11,7 @@
 // person's last layout step, with the event macOS sends (⌥Z types "Ω": the key code says which key it was).
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { KeyPlatform } from '../../commands/keys.js';
+import { KeyPlatform } from '../../keys/keys.js';
 import { flush, render } from '../../dom/index.js';
 import { findView } from '../layout.js';
 import type { ShellModel } from '../shell-model.js';

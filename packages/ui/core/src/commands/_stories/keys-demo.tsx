@@ -6,23 +6,25 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The keys stories' demos (commands §6.2, §6.6; shell §4): two contexts over a real `CommandManager`, and an Escape
-// ladder.
+// The keys stories' demos (commands §6.2, §6.6, §6.7; shell §4): two contexts over a real `CommandManager`, an Escape
+// ladder, and an app's root with its keys.
 
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../../components/button/button.js';
 import { dismissable } from '../../components/popover/dismiss.js';
 import { TextInput } from '../../components/text-input/text-input.js';
 import { For, on, onCleanup, Show } from '../../dom/index.js';
+import { CommandMenu } from '../command-menu/command-menu.js';
 import { type EscapeRung, escapeLadder } from '../escape.js';
 import { HelpView } from '../help-view.js';
 import { KeysModel } from '../keys-model.js';
 import { CommandManager } from '../manager.js';
-import type { CommandDefinition, KeyChord } from '../types.js';
+import { rootKeys } from '../root-keys.js';
+import type { CommandDefinition } from '../types.js';
+import type { KeyChord } from '../../keys/keys.js';
 
 const box = 'display: grid; gap: var(--msui-space-2); padding: var(--msui-space-3); width: 360px;';
-const pad =
-  'padding: var(--msui-space-3); border: 1px dashed var(--msui-border); border-radius: var(--msui-radius-md, 4px); outline-offset: 2px;';
+const pad = 'padding: var(--msui-space-3); border-radius: var(--msui-radius-md, 4px); outline-offset: 2px;';
 const row = 'display: flex; gap: var(--msui-space-1); flex-wrap: wrap; align-items: center;';
 
 interface Demo {
@@ -228,4 +230,68 @@ function Menu(props: { anchor: () => HTMLElement | undefined; close: () => void 
       <div role="menuitem">Rename</div>
     </div>
   );
+}
+
+/**
+ * An app with every key of its root routed (`rootKeys`, commands §6.7): N counts, T turns its tool on, L cannot run (it
+ * is said), mod+K opens its menu; the drawing reads its own keys.
+ */
+export function RootKeysView(props: { name: string }) {
+  const count = new State(0);
+  const tool = new State(false);
+  const menu = new State(false);
+  const manager = new CommandManager<object>({
+    context: new State({}).asReadonly,
+    formats: { get: () => undefined },
+  });
+  const refused = new State(0);
+  const outcomes = manager.outcomes.subscribe((o) => void (o.kind === 'blocked' && refused.set(refused.value + 1)));
+  onCleanup(() => outcomes.unsubscribe());
+  const act = (id: string, title: string, shortcut: KeyChord, does: () => void): CommandDefinition<object> => ({
+    id,
+    title,
+    category: 'App',
+    shortcut,
+    effect: 'view',
+    run: () => (does(), {}),
+  });
+  manager.register([
+    act('count', 'Count', { key: 'n' }, () => count.set(count.value + 1)),
+    act('tool', 'Turn the tool on', { key: 't' }, () => tool.set(true)),
+    { ...act('last', 'Go to the last', { key: 'l' }, () => {}), when: () => 'There is no last one yet' },
+    act('menu', 'Search commands', { key: 'k', mod: true }, () => menu.set(true)),
+  ]);
+  const root = (
+    <div
+      tabIndex={-1}
+      role="group"
+      aria-label={props.name}
+      style={`${box} ${pad} position: relative; height: 320px;`}
+    />
+  ) as HTMLElement;
+  const keys = rootKeys(root, {
+    commands: manager,
+    rungs: [{ id: 'tool', title: 'Tool', active: () => tool.value, run: () => tool.set(false) }],
+    menu: { open: menu, close: () => menu.set(false), command: 'menu' },
+    content: '[data-drawing]',
+    listen: on,
+  });
+  onCleanup(() => keys.dispose());
+  root.append(
+    (
+      <>
+        <p style="margin: 0;">
+          {props.name}: counted {derive(count, String)}, tool {derive(tool, (t) => (t ? 'on' : 'off'))}, refused{' '}
+          {derive(refused, String)}
+        </p>
+        <TextInput size="sm" aria-label={`${props.name}, a name`} placeholder="N types here" />
+        <div data-drawing="" style="height: 80px; background: var(--msui-surface-sunken);">
+          The drawing: its keys are its own
+        </div>
+        <div role="status">{derive(keys.say, (s) => (s ? `Escape ran: ${s}` : 'Nothing run yet'))}</div>
+        <Show when={menu}>{() => <CommandMenu manager={manager} onClose={() => menu.set(false)} passThrough />}</Show>
+      </>
+    ) as Node,
+  );
+  return root;
 }
