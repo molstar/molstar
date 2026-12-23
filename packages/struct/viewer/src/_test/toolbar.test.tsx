@@ -11,7 +11,7 @@ import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu'
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
+import { DefaultStructViewerSpec, type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
 import { actionKeys } from '@molstar/ui/components/action/action';
 import { flush } from '@molstar/ui/dom';
 import { collapsedRows } from '@molstar/ui/stage/toolbar';
@@ -81,6 +81,45 @@ describe('Reset camera', () => {
     await plugin.settle();
     expect(press).toHaveBeenCalledWith('camera.reset-axes', undefined);
     press.mockRestore();
+  });
+});
+
+describe('a button pressed while something runs (ui: commands §7)', () => {
+  it('waits its turn, runs in order, and pressed twice runs once', async () => {
+    const id = 'structure.apply-style';
+    const style = (label: string, values: object): ToolbarPart => ({
+      place: 'canvas-toolbar',
+      id: `test.${label}`,
+      group: 'test',
+      label,
+      icon: 'eye',
+      command: id,
+      values: values as never,
+    });
+    const own = await defaultPlugin();
+    const spec = DefaultStructViewerSpec();
+    const places = [...spec.places, style('Stylized', { style: 'stylized' }), style('Default', { style: 'default' })];
+    const m = await mountViewer(own, { ...spec, places }, { timers: manualTimers() });
+    await load1cbs(own);
+    let end!: () => void;
+    own.commands.register([
+      { id: 'test.slow', title: 'Slow', category: 'Test', run: () => new Promise<object>((r) => (end = () => r({}))) },
+    ]);
+    const said: unknown[] = [];
+    own.commands.outcomes.subscribe((o) => said.push('message' in o ? o.message : o.kind));
+    const press = (label: string) => m.el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+    own.commands.press('test.slow');
+    press('Stylized');
+    press('Default');
+    press('Stylized');
+    expect(own.commands.runs.value.map((r) => r.command.id)).toEqual(['test.slow', id, id]);
+    expect(said).toEqual([`${own.commands.get(id)!.title} is still running.`]);
+    end();
+    await own.settle();
+    await vi.waitFor(() => expect(said.slice(1)).toEqual(['done', 'done', 'done']));
+    expect(own.commands.recents.value[0]).toBe(id);
+    await m.close();
+    await own.dispose();
   });
 });
 

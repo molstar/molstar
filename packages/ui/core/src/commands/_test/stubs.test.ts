@@ -189,17 +189,16 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     },
   );
 
-  it('picked again while it loads, only the last goes on; a button says nothing of the first', async () => {
+  it('pressed again while it loads, it runs once, and the second press is told (§7)', async () => {
     const { manager, release, load, ran } = setup();
     const said: string[] = [];
-    manager.outcomes.subscribe((o) => o.kind !== 'cancelled' && said.push(o.kind));
+    manager.outcomes.subscribe((o) => said.push(o.kind));
     const item = manager.resolve({ command: 'show.membrane' })!;
     item.run!();
     item.run!();
     release();
-    await vi.waitFor(() => expect(said).toEqual(['done']));
-    expect(ran).toHaveLength(1);
-    expect(load.mock.calls.length).toBeLessThanOrEqual(2);
+    await vi.waitFor(() => expect(said).toEqual(['blocked', 'done']));
+    expect([ran.length, load.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('a held key’s repeats wait for the end of the run, also of one that loaded first', async () => {

@@ -9,6 +9,7 @@
 import { State } from '@molstar/core/reactive';
 import { describe, expect, it, vi } from 'vitest';
 import type { ActionNow } from '../../components/action/action.js';
+import { lazyRuns } from '../lazy-runs.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
 
@@ -85,7 +86,6 @@ describe('a press on an action that names a command', () => {
   it('runs with its values as the person, never asking what has a value', async () => {
     const { manager, run, told } = setup({ params: () => ({ amount }) });
     manager.resolve({ command: 'view.reset', values: { amount: 7 } })!.run!();
-    await settle();
     manager.resolve({ command: 'view.reset' })!.run!();
     await settle();
     expect(run.mock.calls.map(([a]) => a)).toEqual([{ amount: 7 }, { amount: 2 }]);
@@ -100,23 +100,135 @@ describe('a press on an action that names a command', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it('is a pick: kept in the recents; again while a slow one runs, refused, not run twice', async () => {
-    let end!: () => void;
-    const slow = vi.fn(() => new Promise<object>((r) => (end = () => r({}))));
-    const { manager, told } = setup({ run: slow, params: () => ({ amount }) });
-    const { run: press } = manager.resolve({ command: 'view.reset' })!;
-    press!();
+  /** Two more commands that run until ended, in the lane: what ran, in order, and `end` for the one that runs. */
+  const slow = (
+    manager: CommandManager<{ busy: boolean }>,
+    extra: Partial<CommandDefinition<{ busy: boolean }>> = {},
+  ) => {
+    const ran: string[] = [];
+    let end!: (error?: Error) => void;
+    const command = (id: string): CommandDefinition<{ busy: boolean }> => ({
+      id,
+      title: id.toUpperCase(),
+      category: 'All',
+      params: () => ({ amount }),
+      run: (a) => {
+        ran.push(`${id}${a.amount}`);
+        return new Promise<object>((r, no) => (end = (e) => (e ? no(e) : r({}))));
+      },
+      ...extra,
+    });
+    manager.register([command('a'), command('b')]);
+    const said: unknown[] = [];
+    manager.outcomes.subscribe((o) => said.push([o.command.id, 'message' in o ? o.message : o.kind]));
+    return { ran, said, end: async (e?: Error) => (end(e), settle()) };
+  };
+
+  it('waits its turn behind another, told as the person’s when it then fails, and is kept in the recents', async () => {
+    const { manager } = setup();
+    const { ran, said, end } = slow(manager);
+    manager.press('a');
+    manager.press('b');
     await settle();
-    press!();
-    await settle();
-    expect(told).toEqual(['blocked']);
-    end();
-    await settle();
-    expect([slow.mock.calls.length, told]).toEqual([1, ['blocked', 'done']]);
-    expect(manager.recents.value).toEqual(['view.reset']);
+    expect([ran, said]).toEqual([['a2'], []]);
+    await end();
+    expect(ran).toEqual(['a2', 'b2']);
+    manager.press('a');
+    await end();
+    await end(new Error('No room.'));
+    expect(said).toEqual([
+      ['a', 'done'],
+      ['b', 'done'],
+      ['a', 'No room.'],
+    ]);
+    expect(manager.recents.value).toEqual(['b', 'a']);
   });
 
-  it('beside the lane, runs while a form’s run goes on, as a view command does (§4.7)', async () => {
+  it('again while it runs or waits with the same values is refused; with other values it waits', async () => {
+    const { manager } = setup();
+    const { ran, said, end } = slow(manager);
+    manager.press('a');
+    manager.press('a', { amount: 2 });
+    manager.press('b');
+    manager.press('b');
+    manager.press('a', { amount: 3 });
+    await settle();
+    expect(said).toEqual([
+      ['a', 'A is still running.'],
+      ['b', 'B is still running.'],
+    ]);
+    await end();
+    await end();
+    await end();
+    expect(ran).toEqual(['a2', 'b2', 'a3']);
+    // over: it runs again
+    manager.press('a');
+    await settle();
+    expect(ran.length).toBe(4);
+    await end();
+  });
+
+  it('is refused as well while the same runs from its form, or waits for the edits before it', async () => {
+    const { manager } = setup();
+    const { ran, said, end } = slow(manager, { awaitsEdits: true });
+    const form = manager.open('a', { values: { amount: 1 } });
+    if (form.kind !== 'form') throw new Error(form.kind);
+    void form.invocation.confirm();
+    await settle();
+    manager.press('a', { amount: 1 });
+    expect(said).toEqual([['a', 'A is still running.']]);
+    await end();
+    const edit = manager.transactions.begin({ key: 'k', read: () => 1, send: async () => ({ ok: true }) } as never);
+    manager.press('b');
+    manager.press('b');
+    expect(said.at(-1)).toEqual(['b', 'B is still running.']);
+    expect(ran).toEqual(['a1']);
+    await edit.commit();
+    await settle();
+    expect(ran).toEqual(['a1', 'b2']);
+    await end();
+  });
+
+  it('while others load their parts, they all run; the same one is refused', async () => {
+    const { manager } = setup();
+    const ran: string[] = [];
+    let release!: () => void;
+    const loaded = new Promise<void>((r) => (release = r));
+    // one that says what it takes, one that does not (§4.2.1)
+    const stubs = lazyRuns(
+      ['says', 'silent'].map(
+        (id): CommandDefinition<{ busy: boolean }> => ({
+          id,
+          title: id,
+          category: 'All',
+          ...(id === 'says' ? { params: () => ({ amount }) } : {}),
+          run: () => ({}),
+        }),
+      ),
+      () => loaded,
+      () => ({ says: () => (ran.push('says'), {}), silent: () => (ran.push('silent'), {}) }),
+    );
+    manager.register([...stubs, { id: 'whole', title: 'Whole', category: 'All', run: () => (ran.push('whole'), {}) }]);
+    const said: unknown[] = [];
+    manager.outcomes.subscribe((o) => said.push('message' in o ? o.message : o.kind));
+    for (const id of ['says', 'says', 'silent', 'silent', 'whole']) manager.press(id);
+    await settle();
+    release();
+    await settle();
+    expect(ran.sort()).toEqual(['says', 'silent', 'whole']);
+    expect(said.filter((s) => s !== 'done')).toEqual(['says is still running.', 'silent is still running.']);
+  });
+
+  it('Undo is refused while something runs, never waits (§4.7)', async () => {
+    const { manager, run } = setup({ effect: 'history' });
+    const { said, end } = slow(manager);
+    manager.press('a');
+    manager.press('view.reset');
+    await end();
+    expect([said[0], run.mock.calls.length]).toEqual([['view.reset', 'A is still running.'], 0]);
+  });
+
+  it('beside the lane, runs each time, also while a form’s run goes on (§4.7)', async () => {
     const { manager, run } = setup({ effect: 'view' });
     let end!: () => void;
     manager.register([
@@ -133,8 +245,9 @@ describe('a press on an action that names a command', () => {
     void form.invocation.confirm();
     await settle();
     manager.press('view.reset');
+    manager.press('view.reset');
     await settle();
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledTimes(2);
     expect(manager.active.value).toBe(form.invocation);
     end();
     await settle();

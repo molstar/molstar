@@ -7,7 +7,7 @@
 // Every run in flight and the lane (commands §4.7): concurrency by effect. DOM-free.
 
 import { batch, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { CommandDefinition, CommandEffect } from './types.js';
+import type { CommandArgs, CommandDefinition, CommandEffect } from './types.js';
 
 /** A run in flight, queued or running. */
 export interface CommandRun<Ctx> {
@@ -49,6 +49,8 @@ export function waitTurn(turn: Promise<void>, signal: AbortSignal): Promise<bool
 export interface RunEntry<Ctx> {
   readonly id: number;
   readonly command: CommandDefinition<Ctx>;
+  /** What it runs with; none for an invocation's, which has them. */
+  readonly args?: CommandArgs;
   readonly effect: CommandEffect;
   /** The registration it ran under: its outcome reports only while that lasts. */
   readonly owner: object | undefined;

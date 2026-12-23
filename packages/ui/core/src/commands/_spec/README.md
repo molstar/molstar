@@ -308,10 +308,10 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 - **A pick that loads first** (a stub without `params`, which does not say what it takes, or one that does not ask):
   `open` gives `loading` with the `result` to come (`form`, `ran`, `blocked`, `dropped`), as its part loads before it is
   opened. The menu stays and says that it loads.
-- **It is one thing with one end**: loaded, or left. `close`, `cancel`, its removal and the next pick, refused or not,
-  leave it, and so does whatever the person does next in the menu's list (types, enters a group, picks another row):
-  `dropped`, told `cancelled`, and nothing opens or runs later; who asked says nothing of it. Why: what opens a second
-  after the person went on is over what they do now.
+- **It is one thing with one end**: loaded, or left. `close`, `cancel`, its removal and the next pick, refused or not (a
+  press that runs leaves the presses that load alone, §7), leave it, and so does whatever the person does next in the
+  menu's list (types, enters a group, picks another row): `dropped`, told `cancelled`, and nothing opens or runs later;
+  who asked says nothing of it. Why: what opens a second after the person went on is over what they do now.
 - **A stub without `params`** is told by the catalogue as `unloaded`, and `manager.load(id)` loads the part, so a
   program asks again (§4.9). Why not run at once: the first pick would do something else than the next.
 - **A part that does not load** is the run's failure (`failed`, `detail.code` the loader's), told to a person as any
@@ -359,11 +359,11 @@ match lists what the whole text matches after it.
 `open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params: with the preset's or the
 given values over its defaults and its groups' shared ones, as a host's run, §4.6), `loading` (a stub that does not say
 what it takes, §4.2.1), or `blocked` with a reason (the open invocation running; a lane command while the lane is busy,
-"X is still running.", §4.7; `when`, an unknown preset, params that throw). A person sees the lane busy; a host's `run`
-waits in it. A form opened while the lane was free and confirmed after a lane run started waits for its turn (`onRun`
-returns the turn; its status stays `running`). `close()` (false while its run is in flight, queued or not),
-`cancel(id?)` (the run with that id, else the open invocation's, else the one holding the lane), `running` (the run
-holding the lane), `runs` (every run in flight, §4.7), `outcomes`, `recents`.
+"X is still running.", §4.7; `when`, an unknown preset, params that throw). A pick (the menu's, a key's) is refused
+then; a host's `run` and a part's press (§7) wait in it. A form opened while the lane was free and confirmed after a
+lane run started waits for its turn (`onRun` returns the turn; its status stays `running`). `close()` (false while its
+run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open invocation's, else the one holding
+the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7), `outcomes`, `recents`.
 
 ### 4.5 Browsing
 
@@ -471,7 +471,8 @@ Every run (the menu's invocation, a command that does not ask, a key, a host's `
 - **Groups in the lane**: a group holds the lane as one `commit` run; its runs (`commit` and `output` too) pass it
   inline, never queued, and are listed in `runs` beside it without holding the lane (`running` stays the group); they
   list flat, with no link to their group. A `history` run inside a group is refused as anywhere while the lane is busy.
-  A host's run, a form and a key that come while a group runs queue behind it, or are refused, as behind any lane run.
+  A host's run, a form, a press and a key that come while a group runs queue behind it, or are refused, as behind any
+  lane run.
 - `runs` lists every run in flight as `CommandRun` (`id`, `command`, `effect`, `status`: `queued` or `running`,
   `cancelling`, `progress?`: the last `onProgress`, §4.6); `running` is the lane's running one. Why both: `running`
   keeps the one-at-a-time meaning every existing reader has (all their commands are `commit` by default), `runs` is for
@@ -881,13 +882,14 @@ item gives `{ command, values?, label?, icon? }` and its part the manager as `so
   reason that has passed is worse than none.
 - **A choice** is one command with a value each (`{ command: 'mode.set', values: { mode } }`), its `on` a state per
   value, made once.
-- **A press** (`press(id, values?)`) is a pick, as a key's (§4.4): refused while the lane is busy ("X is still
-  running."), never queued, kept in the recents, and told when it is refused (§4.10), whatever the part showed. Why: a
-  second press on a slow command would run it twice. Two things are its own:
+- **A press** (`press(id, values?)`) is the person's run: it waits its turn in the lane as a `run` does (§4.7), beside
+  other presses that wait or load, is kept in the recents, and told when it is refused or fails (§4.10), then or at its
+  turn, whatever the part showed. Why: what a person pressed while something loads is still wanted when it ends.
+  - A lane command that runs or waits with the same values, whoever asked, or one whose part still loads for the same
+    press, is refused ("X is still running."); with other values it waits. Why: a second press on a slow command would
+    run it twice. Beside the lane each press runs (a step of the camera, twice). Undo and Redo: §4.7.
   - It asks in a form only where a value the command needs is left: none given and none it starts at, or one it starts
-    at that it refuses. A given value it refuses fails the run and is said (§2.5). Why: a part names what it means; a
-    form for it would ask what was answered.
-  - One that asks nothing and runs beside the lane (`view`, `transient`, `read`, §4.7) runs while an open form's run
-    goes on. Why: it opens nothing in that form's place, and the camera's buttons work while a file loads.
+    at that it refuses; then it is a pick (§4.4). A given value it refuses fails the run and is said (§2.5). Why: a part
+    names what it means; a form for it would ask what was answered.
 - **None registered**: nothing drawn, so an override that removes a command takes its buttons and rows. Why: a part
   repeats no command's logic, and keys, overrides and enablement apply everywhere at once.
