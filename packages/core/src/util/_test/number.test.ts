@@ -5,9 +5,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { float32Text, formatCount, formatGenomic } from '../number.js';
+import { round as barrelRound } from '../index.js';
+import { float32Text, formatCount, formatGenomic, round } from '../number.js';
 import { digits, patterns, powers, shortest } from './float-oracle.js';
 import { formatValue } from '../string-format.js';
+
+it('round: to a number of decimals, one function by either path', () => {
+  expect(round(1.2345, 2)).toBe(1.23);
+  expect(round(1250, -2)).toBe(1300);
+  expect(barrelRound).toBe(round);
+});
 
 describe('formatGenomic', () => {
   it('bases below a step of 1,000, grouped by thousands', () => {

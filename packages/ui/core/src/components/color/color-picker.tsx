@@ -7,7 +7,7 @@
  */
 
 import { derive } from '@molstar/core/reactive';
-import { Color } from '@molstar/core/util/color';
+import { Color } from '@molstar/core/util/color/color';
 import { ColorNames } from '@molstar/core/util/color/names';
 import { activeElement, type MaybeReactive, setAttr, setStyle, watch } from '../../dom/index.js';
 import { held, state } from '../../state.js';

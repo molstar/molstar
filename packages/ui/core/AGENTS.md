@@ -13,6 +13,8 @@ and specs cite the `_spec/` sections).
   lies with it, and what a lower layer needs of a higher one is handed to it as a prop. The table and its check:
   `scripts/workspace/ui-layers.mjs`, in `pnpm lint`. Why: an app that takes one part gets what it is made of and nothing
   else.
+- **No barrel of core** (`@molstar/core/util`, `util/color`, `math/linear-algebra`): the module itself. Biome's rule for
+  this package holds it. Why: a barrel loads all it names in a page that takes one part.
 - **Every area's behaviour is in its `_spec/`** (`src/<area>/_spec/README.md`, `src/components/<part>/_spec/README.md`);
   a change that moves what a spec says updates it in the same commit.
 - **Every new behaviour has a story** (`_stories/`) **and a jsdom test** (`_test/`).

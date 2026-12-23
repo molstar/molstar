@@ -17,13 +17,9 @@ export { BitFlags, StringBuilder, UUID, Mask };
 
 export const noop = function () {};
 
-export function round(n: number, d: number) {
-  const f = Math.pow(10, d);
-  return Math.round(f * n) / f;
-}
-
-// One implementation each, in `object.ts` and `array.ts`; the names here are kept.
+// One implementation each, in `object.ts`, `array.ts` and `number.ts`; the names here are kept.
 export { arrayEqual } from './array.js';
+export { round } from './number.js';
 export { deepEqual, shallowEqualArrays, shallowEqualObjects } from './object.js';
 
 /** Two arrays item by item, two objects by their own keys (`Object.is`); `null` and `undefined` differ. */
