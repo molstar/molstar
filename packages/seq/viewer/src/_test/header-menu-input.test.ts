@@ -14,6 +14,7 @@
 import { SeqCoreConfig } from '@molstar/seq-core/context';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { DomHost } from '@molstar/ui/dom';
+import { hover } from '@molstar/ui/testing/gestures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type HeadersBehavior, HeadersProvider } from '../behaviors/headers.js';
 import type { HoverCardBehavior } from '../behaviors/hover-card.js';
@@ -316,7 +317,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     const choices = [...flyout.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
     const other = choices.find((c) => c.getAttribute('aria-checked') !== 'true')!;
     const name = other.textContent;
-    pointer('pointerover', other);
+    hover(other);
     frames.flush();
     await v.settle();
     expect(v.spec.preview.value).toBeDefined();
@@ -405,7 +406,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     const menu = await openMenu(v, headers, container, Letters);
     const color = row(menu, /^Color/);
     fakeTimers();
-    pointer('pointerover', color);
+    hover(color);
     expect(menusOf(container)).toHaveLength(1);
     runTimers();
     await v.settle();
@@ -435,7 +436,7 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
       const menu = await openMenu(v, headers, container, Letters);
       const color = row(menu, /^Color/);
       fakeTimers();
-      pointer('pointerover', color);
+      hover(color);
       if (dismiss === 'Escape') key(color, 'Escape');
       else if (dismiss === 'outside') pointer('pointerdown', document.body);
       else row(menu, /^Reverse/).click();
@@ -468,14 +469,14 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     expect(headers.submenuRestMs).toBe(120);
     const color = row(await openMenu(v, headers, container, Letters), /^Color/);
     fakeTimers();
-    pointer('pointerover', color);
+    hover(color);
     expect(vi.mocked(DomHost.setTimeout)).toHaveBeenLastCalledWith(expect.any(Function), 120);
     headers.closeMenu();
     vi.mocked(DomHost.setTimeout).mockClear();
     const off = await mount({ submenuRestMs: 0 });
     const c0 = row(await openMenu(off.v, off.headers, off.container, Letters), /^Color/);
     vi.mocked(DomHost.setTimeout).mockClear();
-    off.pointer('pointerover', c0);
+    hover(c0);
     expect(vi.mocked(DomHost.setTimeout)).not.toHaveBeenCalled();
   });
 
@@ -483,10 +484,10 @@ describe('Color ▸ (a flyout beside its row: the menu stays)', () => {
     const { v, container, headers, pointer } = await mount();
     const color = row(await openMenu(v, headers, container, Letters), /^Color/);
     fakeTimers();
-    pointer('pointerover', color);
+    hover(color);
     const n = [...timers.keys()];
     // onto the row's label (a child of the same row)
-    pointer('pointerover', color.querySelector('span:not(:empty)') ?? color.lastElementChild!);
+    hover(color.querySelector('span:not(:empty)') ?? color.lastElementChild!);
     expect([...timers.keys()]).toEqual(n);
   });
 });

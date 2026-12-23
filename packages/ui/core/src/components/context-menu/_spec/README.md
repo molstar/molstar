@@ -50,8 +50,10 @@ wide as the window.
   restarting the wait, and the row under the pointer takes over once it stops (`AimStopMs`, 100 ms) or turns away. Why:
   a diagonal move into a flyout crosses the rows between; a time window alone switched or closed it under the pointer;
   the four corners, not the near two: a flyout moved to stay in the window reaches above or below its row, and a move
-  toward its far part is aimed at it too. Where it was is the move before: a move to the same spot (sent after a scroll
-  or a layout) is a still pointer, and the row under it takes over at once.
+  toward its far part is aimed at it too. Where it was is the move before.
+- **A pointer at rest opens, switches and previews nothing** (input §1): the row that comes under it (the menu opened
+  there, a scroll, a layout) waits for its first move; a wait already running goes on. Why: a menu opened by a press
+  showed the submenu, or drew the preview, of a row nobody pointed at.
 - **Hover is a mouse's or a pen's**: a touch's pointerover, sent before its tap, starts no preview, no rest and no aim
   (the tap does what it does); a level that opens on hover (`openOnHover`) takes a mouse's alone. Why: a long press's
   menu previewed the row under the finger, and a toolbar's menu opened on a mouse's hover only.

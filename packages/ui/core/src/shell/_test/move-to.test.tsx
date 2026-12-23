@@ -11,6 +11,7 @@ import { type ContextMenuItem, submenuRows } from '../../components/context-menu
 import { flush } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
+import { hover } from '../../testing/gestures.js';
 import { dockLoader } from '../dock-load.js';
 import { findView, inRegion, railGroup } from '../layout.js';
 import { shellCommands } from '../shell-commands.js';
@@ -267,7 +268,7 @@ describe('Move to: the pointer alone', () => {
     row('Beside Notes').click();
     flush();
     // the pointer only: no focus moves
-    row('Below Notes').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(row('Below Notes'));
     expect(overlay(m).hidden).toBe(false);
     escape();
     expect(overlay(m).hidden).toBe(true);

@@ -5,7 +5,7 @@ comments cite its sections (`input §1`). What a key runs is the commands' (comm
 
 ## 1. The last input
 
-`inputRest(document?)`, called in a scope, answers for that document while the scope lives:
+`inputRest(document?)`, called in a scope, answers for that document while the scope is active:
 
 - **`moved`**: whether the pointer event in hand came of the pointer's own move. A browser sends `pointerover` and
   `pointerenter`, and some a `pointermove`, when a thing appears, goes or scrolls under a pointer at rest: an event at
@@ -17,9 +17,10 @@ comments cite its sections (`input §1`). What a key runs is the commands' (comm
 - **`lastKey`**: the key pressed last, not a modifier alone; none once a pointer was pressed. How a focus got where it
   is: a text field matches `:focus-visible` whoever focused it.
 
-**Nothing opens under a pointer that did not move**: a toolbar's menu (styles §4.1), a tip (shell §3.5) and a message's
-hold (status §2) ask it. Why: a menu a run closed opened again, and a message that came under the pointer never went.
+**Nothing opens under a pointer that did not move**: a toolbar's menu (styles §4.1), a menu's submenu and preview
+(context-menu §2), a tip (shell §3.5) and a message's hold (status §2) ask it. Why: a menu a run closed opened again,
+and a message that came under the pointer never went.
 
 One set of listeners a document, at its capture (what a part's own listener asks is known by then), passive, taken off
-with the last user. Why shared: a page holds a toolbar, a tip layer and a status line a viewer, and every pointer move
-comes here.
+with the last user gone or paused. Why shared: a page holds a toolbar, a tip layer and a status line a viewer, and every
+pointer move comes here.
