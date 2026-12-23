@@ -38,9 +38,9 @@ const AllCases = [
   { name: 'button', entry: 'button.ts', target: 71_000 },
   // the same, its press an action (action §1) and no source: what reads one that names a command is an interface
   { name: 'button with an action', entry: 'action.ts', target: 71_000 },
-  // 126.4 kB: the set of icons with it, the rows' cut text (3.5: its sheet and where a line may end)
+  // 127.0 kB: the set of icons with it, the rows' cut text (3.5: its sheet and where a line may end)
   { name: 'tree', entry: 'tree.ts', target: 128_000 },
-  // 113.3 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none) and the cut text (3.5);
+  // 113.9 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none) and the cut text (3.5);
   // half of it the set of icons and the DOM runtime: no shell, no commands (popover §1)
   { name: 'tip, popover, menu', entry: 'floating.ts', target: 114_000 },
   // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB
@@ -53,9 +53,9 @@ const AllCases = [
   // (manager and `arguments`, 3.8), fields (0.7), the search's tiers (0.8),
   // and above 240 for a task's wait in the status and the log's entry read whole (1.5)
   { name: 'headless models', entry: 'models.ts', target: 250_000 },
-  // 283.2 kB, the scroll area and the cut text with it, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
+  // 283.7 kB, the scroll area and the cut text with it, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
   { name: 'shell view', entry: 'shell-view.ts', target: 285_000, lazy: true },
-  // 222.7 kB, the scroll area and the cut text with it: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
+  // 223.3 kB, the scroll area and the cut text with it: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
   { name: 'stage view', entry: 'stage-view.ts', target: 226_000 },
 ];
 
