@@ -267,9 +267,9 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
     const ps = c.params(args, {});
     const names = Object.keys(ps);
     const p = names.length === 1 ? ps[names[0]] : undefined;
-    if (p?.type !== 'select') return undefined;
-    return p.options.map(([value, label]) => ({
-      label: String(label),
+    if (p?.kind !== 'select') return undefined;
+    return p.options.map(({ value, label }) => ({
+      label,
       command: e.command!,
       args: { ...args, [names[0]]: value },
       checked: value === p.defaultValue,

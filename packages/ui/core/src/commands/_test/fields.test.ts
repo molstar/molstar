@@ -115,16 +115,17 @@ describe('plain fields', () => {
   it('a command that says them runs, asks and is told as data with no reader', async () => {
     const { def, run } = command('draw', () => every);
     const manager = setup([def]);
-    expect((await manager.run('draw', { size: 7 })).status).toBe('done');
+    expect((await manager.run('draw', { size: 7 })).ok).toBe(true);
     expect(run.mock.calls[0]).toEqual(expect.arrayContaining([expect.objectContaining({ size: 7, name: 'a' })]));
-    expect((await manager.run('draw', { size: 700 })).status).not.toBe('done');
+    expect((await manager.run('draw', { size: 700 })).ok).toBe(false);
     const told = Object.fromEntries(manager.catalogue()[0].arguments.map((a) => [a.name, a]));
     expect(told.size).toMatchObject({ kind: 'number', min: 1, max: 100, value: 2, description: 'How large.' });
     expect(told.when).toMatchObject({ kind: 'date', note: 'A date, as 2026-01-01.' });
     expect(told.look.variants).toMatchObject({ flat: [], ramp: [{ name: 'steps', kind: 'number', value: 3 }] });
     expect(told.note).toMatchObject({ optional: true });
-    const inv = manager.open('draw')!;
-    expect(inv.state.value.fields.map((f) => [f.id, f.kind])).toEqual([
+    const opened = manager.open('draw');
+    if (opened.kind !== 'form') throw new Error('expected an invocation');
+    expect(opened.invocation.state.value.fields.map((f) => [f.id, f.kind])).toEqual([
       ['name', 'text'],
       ['size', 'slider'],
       ['mark', 'boolean'],

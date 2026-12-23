@@ -67,7 +67,7 @@ import {
   TokenLists,
 } from '@molstar/seq-core/theme/index';
 import { jsonText } from '@molstar/seq-core/theme/ids';
-import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Fields, SelectField } from '@molstar/ui/commands/fields';
 import type { CommandArgs, CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { AddressModel, EditOutcome, SpecModel } from '@molstar/seq-viewer/models';
 import type { EditOrigin } from '@molstar/seq-viewer/ports';
@@ -215,21 +215,20 @@ export function themingBehavior(
   };
   /**
    * `layer.channel`'s choices (_spec/commands.md "Legends", the legend behavior's commands: the command owns them): on one
-   * layer's color, its fitting schemes as one select param, `scheme`, its default the scheme the layer has (none: no
-   * default, optional). What a header's menu (a submenu), a palette and an agent read. A literal, not `PD.Select`: the
-   * module stays out of the bundle.
+   * layer's color, its fitting schemes as one select, `scheme`, its default the scheme the layer has (none: no
+   * default, optional). What a header's menu (a submenu), a palette and an agent read.
    */
-  const channelParams = (ctx: ThemingContext): PD.Params => {
+  const channelParams = (ctx: ThemingContext): Fields => {
     const ls = layers(ctx);
     const fit = ls.length === 1 && (ctx.channel ?? 'color') === 'color' ? fittingSchemes(ls[0]) : [];
     if (!fit.length) return {};
     const c = node(ls[0], 'layer')?.params?.color;
-    const scheme = {
-      type: 'select',
-      isOptional: true,
+    const scheme: SelectField = {
+      kind: 'select',
+      optional: true,
       defaultValue: isNode(c) && c.kind === 'scheme' ? c.params?.name : paletteScheme(c, fit),
-      options: fit.map((s) => [s.name, s.label]),
-    } as PD.Select<string>;
+      options: fit.map((s) => ({ value: s.name, label: s.label })),
+    };
     return { scheme };
   };
 

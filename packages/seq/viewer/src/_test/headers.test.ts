@@ -10,6 +10,7 @@
 // once per ask (EC-156); the cursor onto a header and back, and off a hidden track; the geometry published on change
 // only (a hover publishes nothing); the parts' items the menu's; the export alike under both renderings.
 
+import type { SelectField } from '@molstar/ui/commands/fields';
 import type { Node } from '@molstar/core/repr/tree';
 import { SeqCoreConfig } from '@molstar/seq-core/context';
 import { createSeqSpec } from '@molstar/seq-core/lang';
@@ -163,13 +164,13 @@ describe('the built-in entries: a slot, a menu item and the command alike', () =
     const ctx = item(v, Letters, 'seq:color').args!;
     const params = channel.params!(ctx as never, {});
     expect(Object.keys(params)).toEqual(['scheme']);
-    const scheme = params.scheme as { type: string; options: readonly (readonly [string, string])[] };
-    expect(scheme.type).toBe('select');
+    const scheme = params.scheme as SelectField;
+    expect(scheme.kind).toBe('select');
     const sub = item(v, Letters, 'seq:color').items!;
-    expect(sub.map((s) => s.label)).toEqual(scheme.options.map(([, label]) => label));
-    expect(sub.map((s) => s.args!.scheme)).toEqual(scheme.options.map(([name]) => name));
+    expect(sub.map((s) => s.label)).toEqual(scheme.options.map((o) => o.label));
+    expect(sub.map((s) => s.args!.scheme)).toEqual(scheme.options.map((o) => o.value));
     // a palette runs it with the param's value (its args), as the menu's item does through its context
-    const name = scheme.options[2][0];
+    const name = scheme.options[2].value;
     await settled(channel.run({ scheme: name }, ctx as never, new AbortController().signal) as never);
     expect(item(v, Letters, 'seq:color').items!.find((s) => s.checked)?.args!.scheme).toBe(name);
     // several layers, or a channel other than color: no choices (the command's value is the context's)
