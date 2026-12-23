@@ -31,3 +31,6 @@ by chance.
 Stage 4 is done: merge checks of ui, struct, seq pass; 89 pictures against stage 3's, 68 differ, each by a merged lane (the scale line and
 messages stand clear, names of tabs apart, the strip's Fold below it, text a pixel over); both apps used by mouse and keys: strip, panels
 floated, moved, closed, opened, docked, undone, reset, a distance measured, 390 to 1440 px.
+
+Stage 5, so far: SEQDOM's merge checks of ui, struct, seq pass; Seq\* used by mouse and keys on one story: hover card, selection, menu,
+Escape, a range dragged, zoom, the keys panel.
