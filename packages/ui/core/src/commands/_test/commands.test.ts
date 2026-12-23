@@ -258,7 +258,7 @@ describe('CommandManager.query', () => {
       },
     ]);
     const said: unknown[] = [];
-    const sub = manager.outcomes.subscribe((o) => void said.push([o.command.id, o.kind, o.message]));
+    const sub = manager.outcomes.subscribe((o) => void said.push([o.command.id, o.kind, 'message' in o && o.message]));
     expect(manager.handleKey({ key: 'm' }, false, { tell: true })).toBe(false);
     expect(manager.handleKey({ key: 'm', repeat: true }, false, { tell: true })).toBe(false);
     expect(said).toEqual([['tool', 'blocked', 'Nothing loaded']]);
