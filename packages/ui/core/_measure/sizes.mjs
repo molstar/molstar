@@ -44,11 +44,12 @@ const AllCases = [
   { name: 'commands alone', entry: 'commands.ts', target: 98_000 },
   // 318.4 kB: core's params with what they import (vectors, colors, assets: about 90 kB) and every control
   { name: 'params form', entry: 'form.ts', target: 335_000 },
-  // 236.0 kB: the commands, the form's model with core's params, the history, the log, the status and a picture's sizes
+  // 240.4 kB: the commands, the form's model with core's params, the history, the log, the status and a picture's sizes
   // and formats (1.8). Above 220 for the
   // reader of core's params (3.5), the catalogue (2.0), one way to build a run's arguments and what a pick reports
-  // (manager and `arguments`, 3.8), fields (0.7), the search's tiers (0.8)
-  { name: 'headless models', entry: 'models.ts', target: 240_000 },
+  // (manager and `arguments`, 3.8), fields (0.7), the search's tiers (0.8),
+  // and above 240 for a task's wait in the status and the log's entry read whole (1.5)
+  { name: 'headless models', entry: 'models.ts', target: 250_000 },
   // 262.6 kB, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
   { name: 'shell view', entry: 'shell-view.ts', target: 278_000, lazy: true },
   // 200.3 kB: the stage and its chrome, its subject always loaded
