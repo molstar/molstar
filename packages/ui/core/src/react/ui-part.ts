@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 import { sameShallow } from '@molstar/core/util/object';
-import { type CSSProperties, createElement, type ReactElement, useRef, useState } from 'react';
+import { type CSSProperties, createElement, type ReactElement, type ReactNode, useRef, useState } from 'react';
 import type { Component } from '../dom/index.js';
 import { render } from '../dom/render.js';
 import '../styles/base.js';
@@ -12,6 +12,16 @@ import { adoptStyles, releaseStyles, type StyleRoot } from '../styles/registry.j
 import { useClasses, useCommit } from './host.js';
 
 type Props = Readonly<Record<string, unknown>>;
+
+/** A part's props, its content left out where React's children may give it. */
+type GivenProps<P> = P extends unknown
+  ? 'children' extends keyof P
+    ? Omit<P, 'children'> & { readonly children?: P['children'] }
+    : P
+  : never;
+
+/** React's nodes, for a part whose content may be an element. */
+type PartContent<P> = 'children' extends keyof P ? (HTMLElement extends P['children'] ? ReactNode : never) : never;
 
 export interface UiPartProps<P extends object> {
   /** A part of the library (`Slider`, `Tree<Row>`), or one of the page's own written with `@molstar/ui/dom`. */
@@ -21,7 +31,12 @@ export interface UiPartProps<P extends object> {
    * part follows it in place. Any other value that changes renders the part again. A function may be new each render:
    * the last render's is called.
    */
-  props: NoInfer<P>;
+  props: GivenProps<NoInfer<P>>;
+  /**
+   * The part's content, React's own (react §4): laid where the part puts it, with React's context, state and events; the
+   * part follows its states around it.
+   */
+  children?: PartContent<NoInfer<P>>;
   className?: string;
   style?: CSSProperties;
 }
@@ -37,16 +52,25 @@ interface Mounted {
  * styles adopted where it is (the document, a shadow root), and gone with it, its listeners and its use of the styles
  * too.
  */
-export function UiPart<P extends object>({ part, props, className, style }: UiPartProps<P>): ReactElement {
+export function UiPart<P extends object>(given: UiPartProps<P>): ReactElement {
+  const { part, props, className, style } = given;
+  const children = given.children as ReactNode;
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef<Props>({});
   const mounted = useRef<Mounted | undefined>(undefined);
   const again = useRef({ inARow: 0, warned: false });
   const [first] = useState(className);
   useClasses(host, className);
+  // The children's element is React's, and the part lays it where its content goes. Once made it is kept, children or
+  // not: React would take it out of the host, where it no longer is. The children come once the part holds it, so their
+  // effects, their focus and a part among them find where they lie.
+  const slot = useRef<HTMLDivElement>(null);
+  const [slotted, setSlotted] = useState(children !== undefined);
+  if (children !== undefined && !slotted) setSlotted(true);
+  const [placed, setPlaced] = useState(false);
   // Every commit: what the functions call, and whether what is mounted is still what was asked for.
   useCommit(() => {
-    const next = props as Props;
+    const next = (children === undefined ? props : { ...props, children: slot.current }) as Props;
     latest.current = next;
     const was = mounted.current;
     if (was && was.part === part && sameProps(was.props, next)) {
@@ -58,6 +82,8 @@ export function UiPart<P extends object>({ part, props, className, style }: UiPa
       was.dispose();
     }
     mounted.current = undefined;
+    // (a part that shows no content shows none of it)
+    slot.current?.remove();
     mounted.current = mount(host.current!, part as Component<any>, latest);
   });
   useCommit(
@@ -67,8 +93,16 @@ export function UiPart<P extends object>({ part, props, className, style }: UiPa
     },
     [],
   );
-  return createElement('div', { ref: host, className: first, style });
+  useCommit(() => setPlaced(slotted), [slotted]);
+  return createElement(
+    'div',
+    { ref: host, className: first, style },
+    slotted ? createElement('div', { ref: slot, style: Contents }, placed ? children : undefined) : undefined,
+  );
 }
+
+/** The children's element makes no box: they are laid out as the part's own content. */
+const Contents: CSSProperties = { display: 'contents' };
 
 function mount(host: HTMLElement, part: Component<any>, latest: { readonly current: Props }): Mounted {
   const props = latest.current;

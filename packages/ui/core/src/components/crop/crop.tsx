@@ -101,7 +101,6 @@ export function Crop(props: CropProps) {
   const labels = { ...DefaultCropLabels, ...props.labels };
   const min = () => cropMin(props.minSide ?? 1, size.value);
   const { gesture } = props;
-  let before: CropBox | undefined;
   const edit = fieldEdit<CropBox | undefined>({
     value: () => value.value,
     set: (box) => props.onChange(box),
@@ -109,12 +108,9 @@ export function Crop(props: CropProps) {
     ...(gesture
       ? {
           gesture: {
-            begin: () => {
-              before = value.value;
-              gesture.begin();
-            },
+            begin: () => gesture.begin(),
             // the box where it was (a click, a drag out and back): no edit, so the host's own state comes back too
-            commit: () => (sameCrop(edit.value(), before) ? gesture.cancel() : gesture.commit()),
+            commit: () => (edit.differs ? gesture.commit() : gesture.cancel()),
             cancel: () => gesture.cancel(),
           },
         }

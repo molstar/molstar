@@ -6,6 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../../_stories/support.js';
 import { state } from '../../../state.js';
@@ -69,6 +70,38 @@ export const Search: StoryObj = {
             <span class="msui-value">{query}</span>
             <span class="msui-label">Submitted</span>
             <span class="msui-value">{submitted}</span>
+          </div>
+        </div>
+      );
+    }),
+};
+
+/** A name with undo (`gesture`): typing is one step, at Enter or as the field is left; Escape gives the text back. */
+export const OneStep: StoryObj = {
+  render: () =>
+    story(() => {
+      const name = state('Low tide');
+      const steps = state<readonly string[]>([]);
+      let before = '';
+      return (
+        <div class="msui-surface" style={panel}>
+          <div class="msui-form">
+            <span class="msui-label">Name</span>
+            <TextInput
+              size="sm"
+              aria-label="Name"
+              value={name}
+              onInput={(v) => name.set(v)}
+              gesture={{
+                begin: () => void (before = name.value),
+                commit: () => steps.set([...steps.value, `${before} → ${name.value}`]),
+                cancel: () => name.set(before),
+              }}
+            />
+            <span class="msui-label">As typed</span>
+            <span class="msui-value">{name}</span>
+            <span class="msui-label">Steps</span>
+            <span class="msui-value">{derive(steps, (s) => s.join(', ') || 'none')}</span>
           </div>
         </div>
       );

@@ -371,4 +371,34 @@ describe('fromPointer and fromKey', () => {
       KeyPlatform.mac = was;
     }
   });
+
+  it('a disabled row is taken by no way in: a press, a toggle, a range from it, over it and onto it', () => {
+    const value = new State<ReadonlySet<string>>(new Set(['docs/notes.txt']));
+    const set = vi.fn((keys: readonly string[]) => value.set(new Set(keys)));
+    const selectOne = vi.fn();
+    const port: SelectionPort<string> = { value, set, clear: () => value.set(new Set()) };
+    const off = new Set(['docs/plan.txt', 'docs/todo.txt']);
+    const disabled = (k: string) => off.has(k);
+    const list = new ListSelection({ port, rows: () => Files, disabled });
+    for (const e of [{}, { shiftKey: true }, { ctrlKey: true }]) {
+      expect(list.fromPointer(e, 'docs/plan.txt', false)).toBe(false);
+    }
+    list.click('docs/plan.txt');
+    list.toggle('docs/plan.txt');
+    list.extend('docs/plan.txt');
+    new ListSelection({ port, rows: () => Files, disabled, selectOne }).click('docs/plan.txt');
+    // keys from one disabled row to the next: a range that takes none
+    list.extendFrom('docs/plan.txt', 'docs/todo.txt');
+    new ListSelection({ port, rows: () => ['docs/plan.txt'], disabled }).all();
+    expect(set).not.toHaveBeenCalled();
+    expect(selectOne).not.toHaveBeenCalled();
+    // the anchor stays where it was pressed
+    list.click('docs/notes.txt');
+    list.fromPointer({}, 'docs/todo.txt', false);
+    expect(list.anchor).toBe('docs/notes.txt');
+    list.extendFrom('docs/notes.txt', 'docs/todo.txt');
+    expect([...value.value]).toEqual(['docs/notes.txt']);
+    list.fromPointer({ shiftKey: true }, 'pictures/cover.png', false);
+    expect([...value.value]).toEqual(['docs/notes.txt', 'pictures/cover.png']);
+  });
 });

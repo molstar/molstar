@@ -16,6 +16,7 @@ import type { CropBox } from '@molstar/ui/picture/crop-box';
 
 export interface Photo {
   readonly id: string;
+  readonly title: string;
   readonly album: string;
   /** Its light, percent. */
   readonly light: number;
@@ -29,7 +30,7 @@ export const Papers = [
   ['cotton', 'Cotton'],
 ] as const;
 
-const photo = (album: string, id: string, light = 100): Photo => ({ id, album, light, paper: 'matte' });
+const photo = (album: string, id: string, light = 100): Photo => ({ id, title: id, album, light, paper: 'matte' });
 const Taken = [
   photo('Coast', 'Harbor at dawn', 90),
   photo('Coast', 'Lighthouse'),
@@ -57,9 +58,13 @@ export function createAlbum() {
     rows: () => rows.value,
     disabled: isAlbum,
   });
+  const label = (row: string) => derive(photos, (all) => all.find((p) => p.id === row)?.title || row);
   const chosen = derive([photos, picked], (all, ids) => all.filter((p) => ids.has(p.id)));
+  // The last one picked, on the picture's place
+  const shown = derive(chosen, (c) => c.at(-1));
+  const crop = derive(shown, (p) => p?.crop);
 
-  // One undo step an edit: a drag's from its press to its release, anything else at once
+  // One undo step an edit: a drag's from its press to its release, a text's from its first letter, anything else at once
   const history = new HistoryModel<readonly Photo[]>({
     checkpoint: () => photos.value,
     restore: async (before) => photos.set(before),
@@ -111,7 +116,23 @@ export function createAlbum() {
       run: (args) => (step('Set the paper', { paper: String(args.paper) }), {}),
     },
   ]);
-  return { picked, open, menu, rows, isAlbum, selection, chosen, history, commands, change, gesture, step };
+  return {
+    picked,
+    open,
+    menu,
+    rows,
+    isAlbum,
+    label,
+    selection,
+    chosen,
+    shown,
+    crop,
+    history,
+    commands,
+    change,
+    gesture,
+    step,
+  };
 }
 
 export type Album = ReturnType<typeof createAlbum>;

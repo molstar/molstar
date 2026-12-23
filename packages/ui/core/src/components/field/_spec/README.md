@@ -1,8 +1,8 @@
 # Field: the specification
 
 `packages/ui/core/src/components/field/`: a form's rows and its fields without a params model, so an app's own form is
-drawn as a generated one, and the one edit of every field that a press or a drag changes. Layout is the styles spec's
-(styles §5). Code comments cite its sections (`field §1`).
+drawn as a generated one, and the one edit of every field that a press, a drag or typing changes. Layout is the styles
+spec's (styles §5). Code comments cite its sections (`field §1`).
 
 | File               | What                                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------- |
@@ -61,8 +61,15 @@ drawn as a generated one, and the one edit of every field that a press or a drag
 
 - **An edit has a phase, one for every field** (`fieldEdit`): `begin` at the press, `change` live between, `commit` at
   the release (one step), `cancel` to the value before. A change outside a press (typed, a pick, a wheel of keys that
-  hold nothing) is an edit of its own. Used by `Slider`, `Interval`, `ColorPicker`, `Swatches`' color, the histogram's
-  markers, `TransferFunction`, a line graph and the playback scrubbers; an app's own field takes it too.
+  hold nothing) is an edit of its own. One whose value is the one before (`FieldEdit.differs`) can be told as a cancel,
+  so it is no step. Used by `Slider`, `Interval`, `ColorPicker`, `Swatches`' color, the histogram's markers,
+  `TransferFunction`, a line graph and the playback scrubbers; an app's own field takes it too.
+- **A text typed live** (`TextInput`'s `gesture`, `begin('text')`) is one edit: the first letter begins it, Enter or
+  leaving the field (blur, the window left, the field disabled) commits one step, Escape gives the text back with the
+  focus kept, and typing on is the next edit. Text as it was is no step, and Escape is then not the field's. The field
+  gone commits. A text put in without the focus is a step of its own. Without a `gesture` the field tells what is typed
+  and holds nothing; a search never has one (its Escape empties it). Why a commit where a drag cancels: a text is whole
+  at every letter. A text applied at Enter alone is a draft (§2), not this.
 - **What ends it.** The release: a pointer's up, a range's `change`, a held key's keyup or blur. Cancelled: Escape
   anywhere while it is held (`dragEscape`, dom §6: no popover and no Escape ladder hears that key), a `pointercancel` or
   lost capture, a move with no button down (the release was missed), another press, the field gone or paused. What a
