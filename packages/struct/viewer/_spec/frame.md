@@ -343,8 +343,8 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   inner edge): it takes its own room and the canvas ends below it, so the camera's framing never goes under it (the
   author: "before it took normal space ... in this case it should be taking space"; `over` lay on the canvas and a
   structure's default zoom went behind it); the stage keeps its chrome below it (the content pane's insets), and a
-  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits at the
-  part's `endInset` (the sequence band's in the ruler's well, 8 px in: Seq*'s frame inset); shown while its
+  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits under
+  its right end, the part's `endInset` in (the sequence band's 8 px, in line with the tracks: Seq*'s frame inset); shown while its
   `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout never brings back a
   band that should not show, and its view unmounts with its brush); its size the shell's band's (ui shell §2.1, Bands):
   what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it changes, as the band

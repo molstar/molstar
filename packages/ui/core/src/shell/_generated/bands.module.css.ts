@@ -136,14 +136,25 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
     background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 85%, transparent);
   }
 
-  [data-edge="top"] > &, [data-edge="bottom"] > & {
-    top: var(--msui-band-end-y, 0px);
-    right: var(--msui-band-end-x, 0px);
+  [data-edge="top"] > & {
+    top: 100%;
+    right: var(--msui-band-end, 0px);
   }
 
-  [data-edge="left"] > &, [data-edge="right"] > & {
-    right: var(--msui-band-end-x, 0px);
-    bottom: var(--msui-band-end-y, 0px);
+  [data-edge="bottom"] > & {
+    right: var(--msui-band-end, 0px);
+    bottom: 100%;
+  }
+
+  [data-edge="left"] > & {
+    bottom: var(--msui-band-end, 0px);
+    flex-direction: column-reverse;
+    left: 100%;
+  }
+
+  [data-edge="right"] > & {
+    right: 100%;
+    bottom: var(--msui-band-end, 0px);
     flex-direction: column-reverse;
   }
 }

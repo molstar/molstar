@@ -302,11 +302,11 @@ describe('little chrome', () => {
     expect(end(m, 'fixed').querySelector('[data-band-fold] button')).not.toBeNull();
   });
 
-  it('puts its fold and menu at the view’s offset from its end corner (`band.end`), the corner by default', () => {
+  it('puts its fold and menu past its inner edge, over none of its content, `band.end` px from its end', () => {
     m = mountShell(
       [
         probeView('track', { region: { size: 60 }, moves: true }),
-        probeView('ruled', { region: { size: 60 }, moves: true, band: { end: { x: 8, y: 6 } } }),
+        probeView('ruled', { region: { size: 60 }, moves: true, band: { end: 8 } }),
       ],
       { moves: 'all' },
     );
@@ -314,12 +314,19 @@ describe('little chrome', () => {
     m.shell.place('track', 'band', 'top');
     m.shell.place('ruled', 'band', 'top');
     flush();
-    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-x')).toBe('8px');
-    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-y')).toBe('6px');
-    expect(band(m, 'track').style.getPropertyValue('--msui-band-end-x')).toBe('0px');
-    expect(
-      rule('[data-edge="top"] > .msui-shell-bands-end,\n  [data-edge="bottom"] > .msui-shell-bands-end') || css,
-    ).toMatch(/top: var\(--msui-band-end-y, 0px\);\s*right: var\(--msui-band-end-x, 0px\)/);
+    expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end')).toBe('8px');
+    expect(band(m, 'track').style.getPropertyValue('--msui-band-end')).toBe('0px');
+    const chrome = rule('.msui-shell-bands-end');
+    for (const [edge, past, along] of [
+      ['top', 'top', 'right'],
+      ['bottom', 'bottom', 'right'],
+      ['left', 'left', 'bottom'],
+      ['right', 'right', 'bottom'],
+    ]) {
+      const at = chrome.slice(chrome.indexOf(`[data-edge="${edge}"] > & {`)).split('}')[0];
+      expect(at).toContain(`${past}: 100%`);
+      expect(at).toContain(`${along}: var(--msui-band-end, 0px)`);
+    }
   });
 
   it('has no Nearer the edge when nothing of its mode is before it', () => {

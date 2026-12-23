@@ -282,12 +282,12 @@ export interface ShellViewDef {
   readonly placements?: ViewPlacements;
   /**
    * As a band (shell §2.1, Bands): `mode`, over the content (default) or pushing it, until the person picks; `end`, px
-   * from the band's end corner (its top right; a band at the left or right, its bottom right) to its fold and menu, so
-   * they line up with the view's own content (default 0, the corner).
+   * from the band's end (its right; a band at the left or right, its bottom) to its fold and menu past its inner edge, so
+   * they line up with the view's own content (default 0).
    */
   readonly band?: {
     readonly mode?: BandMode;
-    readonly end?: { readonly x?: number; readonly y?: number };
+    readonly end?: number;
     // a band's header (shell §2.1, A band's header)
     /** A 28 px line at the band's top (default none: its little chrome): its name, words and controls, its edge's menu. */
     readonly header?: BandHeader;

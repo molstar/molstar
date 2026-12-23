@@ -197,8 +197,6 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   const mode = derive(box, (b) => b?.mode ?? 'over');
   const title = shell.paneTitle(ref);
   const shown = new State(false);
-  // where its fold and menu sit: the view's offset from the band's end corner (shell §2.1, Bands)
-  const endAt = shell.view(ref)?.band?.end;
   // its header line, when the view has one (shell §2.1, A band's header): the end chrome's fold not drawn then
   const header = shell.view(ref)?.band?.header;
   const el = (
@@ -206,7 +204,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       class={classes.band}
       data-band={ref}
       data-header={header ? '' : undefined}
-      style={`--msui-band-end-x: ${endAt?.x ?? 0}px; --msui-band-end-y: ${endAt?.y ?? 0}px`}
+      style={`--msui-band-end: ${shell.view(ref)?.band?.end ?? 0}px`}
     >
       {header ? <BandHead shell={shell} ref={ref} header={header} box={box} /> : null}
       {/* across the content it scrolls down, on a side across; at its end the wheel goes on to the page */}
@@ -402,9 +400,8 @@ function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: MenuAt
 }
 
 /**
- * A band's little chrome (shell §2.1, Bands): no header and no title; at its end its fold and, when its menu has rows,
- * its menu (⋯), their tips naming the band; shown while
- * the pointer is over the band or the focus in it (`data-shown`; the keys reach them in the tab order).
+ * A band's little chrome (shell §2.1, Bands): no header and no title; at its end, past its inner edge (over none of its
+ * content), its fold and, when its menu has rows, its menu (⋯), their tips naming the band; shown while the pointer is over the band or the focus in it (`data-shown`; the keys reach them in the tab order).
  */
 function BandEnd(props: {
   shell: ShellModel;

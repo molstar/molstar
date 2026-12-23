@@ -119,7 +119,7 @@ describe('each part alone is drawn', () => {
     expect(m.q('[data-band="strip"]')!.dataset.edge).toBe('top');
     const { bandMenu } = await import('../band-view.js');
     const move = bandMenu(m.shell, 'strip').find((i) => i.id === 'band-move')!;
-    const rows = move.items as { id: string; reason?: unknown; run(): void }[];
+    const rows = move.items as readonly { id: string; reason?: unknown; run(): void }[];
     // the edges it may not lie at are said, the shell's words
     expect(rows.map((r) => [r.id, !!r.reason])).toEqual([
       ['band-edge:bottom', false],
