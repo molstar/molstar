@@ -48,7 +48,6 @@ export const classes = {
   typed: 'mscl-console-typed',
   chips: 'mscl-console-chips',
   fileChip: 'mscl-console-file-chip',
-  chipName: 'mscl-console-chip-name',
   field: 'mscl-console-field',
   input: 'mscl-console-input',
   status: 'mscl-console-status',
@@ -119,7 +118,6 @@ defineStyles(
   padding-inline-start: var(--msui-space-1); border-radius: var(--msui-radius-md); background: var(--msui-control);
   font-size: var(--msui-text-sm);
 }
-.mscl-console-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mscl-console-input {
   resize: none; min-width: 0; padding: var(--msui-space-1) var(--msui-control-inset); border: 0; margin: 0;
   border-radius: var(--msui-radius-md); background: var(--msui-control); box-shadow: inset 0 0 0 1px var(--msui-field-edge);
@@ -128,8 +126,7 @@ defineStyles(
 .mscl-console-input:focus-visible { outline: 2px solid var(--msui-focus); outline-offset: -1px; }
 .mscl-console-status { min-height: var(--msui-row); padding-inline: var(--msui-inner); display: flex; align-items: center; min-width: 0; }
 .mscl-console-live {
-  flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  color: var(--msui-text-muted); font-size: var(--msui-text-xs);
+  flex: 1; color: var(--msui-text-muted); font-size: var(--msui-text-xs);
 }
 .mscl-console-live[data-kind="error"] { color: var(--msui-danger); }
 .mscl-console-drop {

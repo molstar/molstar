@@ -30,21 +30,6 @@
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--msui-text), transparent 88%);
 }
 
-/* A value (data): fades when cut (styles §2). */
-.channels,
-.fileNames,
-.meta,
-.itemLabel {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-}
-
 .channels {
   font-variant-numeric: tabular-nums;
 }

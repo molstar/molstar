@@ -174,27 +174,28 @@ describe('Expandable', () => {
 
   it('a fixed title keeps the start; its description goes to the end against the chevron, cut with its tooltip', () => {
     const m = mount(() => (
-      <Expandable title="Download sample" fixedTitle trailing={<span>From Archive, Model DB</span>}>
+      <Expandable title="Download sample" fixedTitle trailing="From Archive, Model DB">
         {() => <p>body</p>}
       </Expandable>
     ));
     const header = m.header();
-    const [title, trailing, chevron] = [...header.children];
+    const [line, chevron] = [...header.children];
+    const [title, trailing] = [...line.children];
     expect(title.textContent).toBe('Download sample');
     expect(trailing.textContent).toBe('From Archive, Model DB');
-    // whole in its tooltip when cut; the chevron after it, never under it
-    expect(trailing.hasAttribute('data-tip-overflow')).toBe(true);
+    // gone before the title is cut, whole in the line's tooltip (styles §10); the chevron after it, never under it
+    expect(line.hasAttribute('data-cut-line')).toBe(true);
+    expect(line.hasAttribute('data-tip-overflow')).toBe(true);
+    expect(trailing.hasAttribute('data-trails')).toBe(true);
+    expect(trailing.hasAttribute('data-tip-part')).toBe(true);
     expect(chevron.tagName.toLowerCase()).toBe('svg');
     expect(m.container.firstElementChild!.hasAttribute('data-title-fixed')).toBe(true);
-    // the rule (styles §5): the description takes the room left, aligned to the end, ellipsis, muted (its own rule)
+    // the rule (styles §5): the description takes the room left, aligned to the end, muted
     const css = readFileSync(
       resolve(process.cwd(), 'packages/ui/core/src/components/expandable/expandable.module.css'),
       'utf8',
     );
-    const fixed = /\[data-title-fixed\] \.trailing \{([^}]*)\}/.exec(css)![1];
-    expect(fixed).toMatch(/flex: 1 1 0;/);
-    expect(fixed).toMatch(/text-align: end;/);
-    expect(fixed).toMatch(/text-overflow: ellipsis;/);
+    expect(/\n\.trailing \{[^}]*text-align: end;/.test(css)).toBe(true);
     expect(/\n\.trailing \{[^}]*color: var\(--msui-text-muted\)/.test(css)).toBe(true);
     m.dispose();
   });

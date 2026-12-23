@@ -24,31 +24,8 @@ defineStyles('components/view/row.module.css', `@layer msui.components {
   min-width: 0;
 }
 
-.msui-view-row-rowText {
-  align-items: baseline;
-  gap: var(--msui-space-1);
-  white-space: nowrap;
-  min-width: 0;
-  display: flex;
-  overflow: hidden;
-}
-
-.msui-view-row-rowLabel, .msui-view-row-rowDescription {
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
-}
-
-.msui-view-row-rowLabel {
-  flex: 0 auto;
-}
-
 .msui-view-row-rowDescription {
   color: var(--msui-text-muted);
-  flex: 1 1 0;
 }
 
 .msui-view-row-row[data-plain] {
@@ -95,9 +72,10 @@ defineStyles('components/view/row.module.css', `@layer msui.components {
   }
 
   & .msui-view-row-rowText {
-    flex-direction: column;
+    flex-flow: column;
     align-items: stretch;
     gap: 0;
+    height: auto;
   }
 
   & .msui-view-row-rowLabel, & .msui-view-row-rowDescription {

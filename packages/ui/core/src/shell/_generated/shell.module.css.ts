@@ -65,7 +65,6 @@ export const classes = {
   'split': 'msui-shell-split',
   'splitter': 'msui-shell-splitter',
   'tab': 'msui-shell-tab',
-  'tabLabel': 'msui-shell-tabLabel',
   'tabs': 'msui-shell-tabs',
   'tree': 'msui-shell-tree',
   'window': 'msui-shell-window',
@@ -1033,12 +1032,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     box-shadow: inset 0 -2px 0 var(--msui-accent);
     flex-shrink: .2;
   }
-}
-
-.msui-shell-tabLabel {
-  text-overflow: ellipsis;
-  min-width: 0;
-  overflow: hidden;
 }
 
 .msui-shell-grip {

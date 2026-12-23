@@ -56,13 +56,6 @@
   min-width: 0;
 }
 
-.titleText {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* Right when folded, down when open: a folded legend reads as one, not as an empty card. */
 .fold {
   --msui-icon-size: var(--msui-icon-sm);
@@ -90,17 +83,6 @@
   place-items: center;
   width: var(--msui-icon-slot);
   height: var(--msui-icon);
-}
-
-.label {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* An entry's count (legend §1): muted, tabular, right-aligned on the entry's trailing column, before its ⋯ and eye. */

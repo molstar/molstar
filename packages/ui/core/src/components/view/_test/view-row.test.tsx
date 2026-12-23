@@ -61,11 +61,11 @@ describe('ViewRow sizes (styles §8.5)', () => {
     expect(row.getAttribute('data-size')).toBe('lg');
     const parts = [...row.querySelectorAll('[data-tip-part]')].map((p) => p.textContent);
     expect(parts).toEqual(['2. The contact site', '#contact site · The pocket']);
-    // The text column stacks its parts (two lines) and each stays one line, cut and faded, not wrapped.
+    // The text column stacks its parts (two lines), each one line of its own: neither trails the other.
+    expect(row.querySelector('[data-trails]')).toBeNull();
     const lg = block('.msui-view-row-row[data-size="lg"]');
     expect(lg).toContain('height: calc(2 * var(--msui-row))');
-    expect(lg).toMatch(/\.msui-view-row-rowText \{[^}]*flex-direction: column/);
-    expect(block('.msui-view-row-rowText')).toContain('white-space: nowrap');
+    expect(lg).toMatch(/\.msui-view-row-rowText \{[^}]*flex-flow: column/);
     dispose();
   });
 

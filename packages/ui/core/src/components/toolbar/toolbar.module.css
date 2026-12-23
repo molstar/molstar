@@ -180,7 +180,7 @@
 }
 
 /* Its words (styles §10, cut text): one line up to 60 units (240px, a docked panel's width less its frame), past it
-   faded at its end and said whole in the button's tip (`data-tip-part`), before its title. */
+   cut and said whole in the button's tip (`data-tip-part`), before its title. */
 .caption {
   min-width: 0;
   max-width: calc(60 * var(--msui-unit));
@@ -189,10 +189,6 @@
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 
   &[hidden] {
     display: none;
@@ -219,8 +215,6 @@
   white-space: normal;
   overflow-wrap: anywhere;
   text-align: start;
-  mask-image: none;
-  animation: none;
 }
 
 /* What holds it shrinks too (a group, the bar), down to its content's least (the longest unbreakable part). */

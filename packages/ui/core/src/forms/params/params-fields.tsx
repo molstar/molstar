@@ -13,7 +13,7 @@ import { Asset } from '@molstar/core/util/assets';
 import { filePickerAccept } from '@molstar/core/util/browser';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Switch } from '../../components/switch/switch.js';
-import { type Child, dropTarget, Show, setAttr, setStyle, setText, watch } from '../../dom/index.js';
+import { type Child, dropTarget, Show, setAttr, setStyle, watch } from '../../dom/index.js';
 import { Button } from '../../components/button/button.js';
 import { ColorPicker, colorToHex, colorToRgb } from '../../components/color/color-picker.js';
 import { Icon } from '../../components/icon/icon.js';
@@ -27,16 +27,18 @@ import { Interval } from '../../components/field/interval.js';
 import { NumberField } from '../../components/field/number-field.js';
 import { setValue } from '../../components/field/number-input.js';
 import { Slider } from '../../components/field/slider.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 
 /** A color: the swatch and its channels (decimal) in a field; the picker in a panel under it. */
 export function ColorRow(props: { label: string; labelId: string; head: Child; binding: FieldBinding }) {
   const { binding, labelId } = props;
   const swatch = (<span class={classes.swatch} />) as HTMLElement;
-  const channels = document.createTextNode('');
+  const channels = (<CutText text="" class={classes.channels} id={`${labelId}-value`} />) as HTMLElement;
   watch([binding.value], () => {
     const v = binding.value.value as number;
     setStyle(swatch, 'background', colorToHex(v));
-    setText(channels, colorToRgb(v));
+    writeCutText(channels, colorToRgb(v));
   });
   return (
     <PanelRow
@@ -46,9 +48,7 @@ export function ColorRow(props: { label: string; labelId: string; head: Child; b
       field={
         <>
           {swatch}
-          <span class={classes.channels} id={`${labelId}-value`}>
-            {channels}
-          </span>
+          {channels}
         </>
       }
       panel={() => <ColorPicker value={binding.value} onChange={(c) => binding.set(c)} gesture={binding.gesture} />}
@@ -88,11 +88,8 @@ function FileControl(props: {
   const names = derive(binding.value, (v: Asset.File | Asset.File[] | null) =>
     (v ? (Array.isArray(v) ? v : [v]) : []).map((f) => f.name),
   );
-  const namesText = document.createTextNode('');
   const nameField = (
-    <span class={classes.fileNames} id={labelId ? `${labelId}-value` : undefined}>
-      {namesText}
-    </span>
+    <CutText text="" class={classes.fileNames} id={labelId ? `${labelId}-value` : undefined} />
   ) as HTMLElement;
   const root = (
     <div class={classes.file}>
@@ -125,7 +122,7 @@ function FileControl(props: {
   watch([names], () => {
     const n = names.value;
     setAttr(nameField, 'data-empty', n.length === 0);
-    setText(namesText, n.length === 0 ? (multiple ? l.selectFiles : l.selectFile) : l.files(n));
+    writeCutText(nameField, n.length === 0 ? (multiple ? l.selectFiles : l.selectFile) : l.files(n));
   });
   return root;
 }
@@ -201,13 +198,9 @@ export function Unclaimed(props: {
   open?: () => void;
   labels: ParamsFormLabels;
 }) {
-  const text = document.createTextNode('');
-  watch([props.binding.value], () => setText(text, summarize(props.binding.value.value)));
   return (
     <>
-      <span class={classes.count} id={`${props.labelId}-value`} data-tip-overflow="">
-        {text}
-      </span>
+      <CutText text={derive(props.binding.value, summarize)} class={classes.count} id={`${props.labelId}-value`} />
       {props.open ? (
         <Button
           variant="ghost"

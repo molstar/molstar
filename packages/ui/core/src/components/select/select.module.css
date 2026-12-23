@@ -49,14 +49,6 @@
 
 .label {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  white-space: nowrap;
 }
 
 .chevron {

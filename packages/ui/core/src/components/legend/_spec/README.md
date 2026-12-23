@@ -76,8 +76,8 @@ acts on what it lists when the app asks it to. Code comments cite its sections (
   given back by a negative margin, keeps its title's and entries' focus rings whole; its footprint and its text's place
   are unchanged. Why: a label and its mark read at every width, a long label cut rather than widening the legend over
   the canvas, and many entries scroll rather than run off the slot.
-- **A cut label** fades at its end and shows its whole text on hover (`data-tip-overflow`: the tooltip layer, only while
-  cut); the title too.
+- **A long label** is cut (styles §10) and shows its whole text on hover (`data-tip-overflow`: the tooltip layer, only
+  while cut); the title too.
 
 ## Configuration
 

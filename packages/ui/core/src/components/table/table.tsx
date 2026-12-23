@@ -46,6 +46,7 @@ import {
   tableModel,
   WidthStep,
 } from './table-model.js';
+import { CutText, isWords } from '../cut-text/cut-text.js';
 
 export { type SortDir, type TableSort, TableHeaderHeight, TableRowHeight } from './table-model.js';
 
@@ -79,6 +80,9 @@ export interface TableLabels {
   readonly narrowest?: string;
   readonly fit?: string;
 }
+
+/** A cell's words are cut one way (styles §10), its whole text the cell's tip; what draws itself is taken as it is. */
+const cellContent = (content: Child): Child => (isWords(content) ? <CutText text={content} part /> : content);
 
 const DefaultLabels: Required<TableLabels> = {
   first: (shown, total) => `First ${shown} of ${total}`,
@@ -566,9 +570,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
           headerMenu(i, e.currentTarget as HTMLElement, { x: e.clientX, y: e.clientY });
         }}
       >
-        <span class={classes.label} data-tip-overflow="">
-          {c.label}
-        </span>
+        <CutText text={c.label} />
         <Icon name="arrow-up" class={classes.arrow} />
         {edge}
       </div>
@@ -683,7 +685,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
                         data-tip-overflow=""
                         style={`width: var(${widthVar(i)})`}
                       >
-                        {c.cell(item)}
+                        {cellContent(c.cell(item))}
                       </div>
                     ))}
                   </div>

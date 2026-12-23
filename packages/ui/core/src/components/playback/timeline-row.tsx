@@ -50,6 +50,7 @@ import {
   timelineShown,
   timelineValueText,
 } from './timeline-model.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** A timeline row's props. */
 export interface TimelineRowProps {
@@ -188,7 +189,7 @@ function NoClock(props: TimelineRowProps & { timeline?: string; refocus?: () => 
       }}
     >
       {cell('names', props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />)}
-      <span class={classes.empty}>{labels.noClock}</span>
+      <CutText text={labels.noClock} class={classes.empty} />
     </div>
   );
 }
@@ -292,18 +293,9 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
       {cell(
         'names',
         props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />,
-        props.label === undefined ? null : (
-          <span class={classes.label} data-tip-overflow="">
-            {label}
-          </span>
-        ),
+        props.label === undefined ? null : <CutText text={label} class={classes.label} />,
       )}
-      {cell(
-        'readout',
-        <span class={classes.counter} data-tip-overflow="">
-          {position}
-        </span>,
-      )}
+      {cell('readout', <CutText text={position} class={classes.counter} />)}
       {cell('track', track)}
       {cell(
         'controls',
@@ -383,25 +375,19 @@ function Durationless(props: TimelineRowProps & { model: TimelineModel; timeline
       {cell(
         'names',
         props.lead === false ? null : <Lead icon={props.icon ?? 'film'} />,
-        props.label === undefined ? null : (
-          <span class={classes.label} data-tip-overflow="">
-            {label}
-          </span>
-        ),
+        props.label === undefined ? null : <CutText text={label} class={classes.label} />,
       )}
       {/* Indeterminate progress (no end): its value said as text, not live (it changes every step). */}
       {cell(
         'readout',
-        <span
+        <CutText
+          text={position}
           class={classes.status}
           role="progressbar"
           aria-label={derive(label, labels.status)}
           aria-valuetext={valueText}
           data-playing={model.playing}
-          data-tip-overflow=""
-        >
-          {position}
-        </span>,
+        />,
       )}
       {cell(
         'controls',
@@ -669,9 +655,7 @@ function Lane(props: { lane: TimelineLane; depth: number; path: readonly string[
   if (!lane.lanes?.length) {
     return (
       <div class={classes.lane} role="listitem" aria-level={level} style={{ '--msui-depth': depth }}>
-        <span class={classes.laneName} data-tip-overflow="">
-          {lane.label}
-        </span>
+        <CutText text={lane.label} class={classes.laneName} />
         <LaneTrack lane={lane} folded={false} ctx={ctx} />
       </div>
     );
@@ -700,9 +684,7 @@ function Lane(props: { lane: TimelineLane; depth: number; path: readonly string[
           }}
         >
           <Icon name="chevron-right" />
-          <span class={classes.laneLabel} data-tip-overflow="">
-            {lane.label}
-          </span>
+          <CutText text={lane.label} />
         </button>
         <Show when={folded} fallback={() => <LaneTrack lane={lane} folded={false} ctx={ctx} />}>
           {() => (

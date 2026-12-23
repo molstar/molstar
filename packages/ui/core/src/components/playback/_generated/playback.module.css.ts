@@ -33,7 +33,6 @@ export const classes = {
   'lane': 'msui-playback-lane',
   'laneCount': 'msui-playback-laneCount',
   'laneInstant': 'msui-playback-laneInstant',
-  'laneLabel': 'msui-playback-laneLabel',
   'laneName': 'msui-playback-laneName',
   'laneSpan': 'msui-playback-laneSpan',
   'laneSpanName': 'msui-playback-laneSpanName',
@@ -46,7 +45,6 @@ export const classes = {
   'listRow': 'msui-playback-listRow',
   'listRows': 'msui-playback-listRows',
   'listRowsContent': 'msui-playback-listRowsContent',
-  'listTitle': 'msui-playback-listTitle',
   'mark': 'msui-playback-mark',
   'marks': 'msui-playback-marks',
   'plain': 'msui-playback-plain',
@@ -170,14 +168,8 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   min-width: 0;
   max-width: 168px;
   padding-inline: var(--msui-space-2);
-  white-space: nowrap;
   font-weight: var(--msui-weight-strong);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 0 auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-playback-title {
@@ -194,11 +186,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 0 auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 }
 
@@ -207,11 +195,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   padding-inline: var(--msui-space-2);
   color: var(--msui-text-muted);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 }
 
@@ -399,13 +383,9 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   color: inherit;
   font: inherit;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   background: none;
   border: 0;
   grid-column: names;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   display: flex;
   overflow: hidden;
 
@@ -437,11 +417,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
 
 .msui-playback-lanes:has(button.msui-playback-laneName) .msui-playback-laneName:not(button) {
   --msui-lane-fold: calc(12px + var(--msui-space-1));
-}
-
-.msui-playback-laneLabel {
-  min-width: 0;
-  overflow: hidden;
 }
 
 .msui-playback-laneTrack {
@@ -717,16 +692,6 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
-}
-
-.msui-playback-listTitle {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-playback-description {

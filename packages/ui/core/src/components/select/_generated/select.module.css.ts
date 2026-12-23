@@ -69,14 +69,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 }
 
 .msui-select-label {
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  white-space: nowrap;
   flex: 1;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-select-chevron {

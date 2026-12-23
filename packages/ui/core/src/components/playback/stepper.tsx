@@ -19,6 +19,7 @@ import { type PlaybackLabels } from './labels.js';
 import { StepList } from './step-list.js';
 import { type StepperModel } from './stepper-model.js';
 import { Lead, PlayButton, labelsOf } from './playback-parts.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */
 export const MaxDots = 7;
@@ -78,9 +79,10 @@ export function StepperBar(props: {
       <div class={classes.bar} role="group" aria-label={label}>
         {props.lead ? <Lead icon={props.icon ?? 'list'} /> : null}
         {props.title ? (
-          <span class={classes.title}>
-            {props.repeated ? derive([model.title, props.repeated], (t, r) => (r ? '' : (t ?? ''))) : model.title}
-          </span>
+          <CutText
+            text={props.repeated ? derive([model.title, props.repeated], (t, r) => (r ? '' : (t ?? ''))) : model.title}
+            class={classes.title}
+          />
         ) : null}
         <Show when={several}>
           {() => (

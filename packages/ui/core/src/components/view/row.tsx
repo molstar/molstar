@@ -10,11 +10,13 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Child, ElementProps, MaybeReactive } from '../../dom/index.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { classes } from './_generated/row.module.css.js';
+import { CutLine, CutText } from '../cut-text/cut-text.js';
+import { held } from '../../state.js';
 
 /**
  * A list or tree row (styles §8.5): an icon slot (kept when empty), the label, then a muted description on the same line,
- * what trails (a count, an action). Its label and description fade where they are cut off, and the row carries the
- * shell's side tooltip: while either is cut off, a card beside the view shows both whole (`data-tip-row`, from a pointer
+ * what trails (a count, an action). The description goes before the label is cut (`CutLine`, styles §10), and the row
+ * carries the shell's side tooltip: while either is cut off, a card beside the view shows both whole (`data-tip-row`, from a pointer
  * over the text or the keyboard's focus on the row). `level` indents it a step per level (a tree: `--msui-tree-indent`).
  * `size: 'lg'` is a list's expanded view: a picture and two lines.
  */
@@ -65,16 +67,18 @@ export function ViewRow(
           {content}
         </span>
       ) : (
-        <span class={classes.rowText}>
-          <span class={classes.rowLabel} data-tip-part="">
-            {label}
-          </span>
+        <CutLine tip={false} class={classes.rowText}>
+          <CutText text={label} part />
           {description !== undefined ? (
-            <span class={classes.rowDescription} data-tip-part="">
-              {description}
-            </span>
+            // under the label in an expanded row, a line of its own
+            <CutText
+              text={description}
+              part
+              trails={typeof size === 'object' ? derive(held(size, 'md'), (s) => s !== 'lg') : size !== 'lg'}
+              class={classes.rowDescription}
+            />
           ) : null}
-        </span>
+        </CutLine>
       )}
       {trailing !== undefined ? <span class={classes.rowTrailing}>{trailing}</span> : null}
     </div>

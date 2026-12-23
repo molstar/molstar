@@ -173,15 +173,11 @@ describe('a section’s body is one inset', () => {
     }
   });
 
-  it('the footer’s lesser action gives way (an ellipsis), so the footer ends on the inset', () => {
+  it('the footer’s lesser action gives way (cut text), so the footer ends on the inset', () => {
     const css = generated('components/action-footer/_generated/action-footer.module.css.ts');
     const secondary = rule(css, '.msui-action-footer-secondary {');
     expect(secondary).toMatch(/flex: 0 (?:1 )?auto/);
     expect(secondary).toContain('min-width: 0');
-    // the label's ellipsis is on the component's own label class, whatever element the label renders as
-    const label = rule(css, '.msui-action-footer-secondaryLabel {');
-    expect(label).toContain('text-overflow: ellipsis');
-    expect(label).toContain('overflow: hidden');
     const box = document.createElement('div');
     document.body.append(box);
     render(
@@ -192,7 +188,7 @@ describe('a section’s body is one inset', () => {
     );
     flush();
     const button = box.querySelector<HTMLElement>('.msui-action-footer-secondary')!;
-    expect(button.querySelector('.msui-action-footer-secondaryLabel')?.textContent).toBe('Measure on the canvas');
+    expect(button.querySelector('[data-words]')?.textContent).toBe('Measure on the canvas');
   });
 });
 

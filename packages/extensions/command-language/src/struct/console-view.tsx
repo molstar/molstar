@@ -9,6 +9,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { Button } from '@molstar/ui/components/button/button';
+import { CutLine, CutText } from '@molstar/ui/components/cut-text/cut-text';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { chordFromEvent, chordId, formatChord } from '@molstar/ui/keys/keys';
@@ -167,28 +168,28 @@ function LiveLine(props: { inspection: ConsoleInspection; usageShown: boolean })
   const i = props.inspection;
   if (i.kind === 'empty') {
     const keys = `Enter runs · Shift+Enter a new line · Tab completes · ${formatChord(ListChord)} lists · ↑ ↓ history`;
-    return (
-      <span class={classes.live} data-tip={keys} data-console-live="">
-        {keys}
-      </span>
-    );
+    return <CutText text={keys} part="none" class={classes.live} data-tip={keys} data-console-live="" />;
   }
   if (i.kind === 'error') {
     const full = i.hint ? `${i.message} ${i.hint}` : i.message;
     return (
-      <span class={classes.live} data-kind="error" data-tip={full} data-console-live="">
-        {i.message}
+      <CutLine tip={false} class={classes.live} data-kind="error" data-tip={full} data-console-live="">
+        <CutText text={i.message} part="none" />
         {/* the hint is mostly the usage: left to the card while it shows it (still in the tip) */}
-        {i.hint && !props.usageShown ? <span class={classes.hint}> {i.hint}</span> : null}
-      </span>
+        {i.hint && !props.usageShown ? <CutText text={i.hint} trails part="none" class={classes.hint} /> : null}
+      </CutLine>
     );
   }
   const does = i.does ? `${i.does.charAt(0).toLowerCase()}${i.does.slice(1)}` : 'run nothing';
   const said = [does, ...i.warnings].join(' · ');
   return (
-    <span class={classes.live} data-tip={`Enter will ${said}`} data-console-live="">
-      Enter will {said}
-    </span>
+    <CutText
+      text={`Enter will ${said}`}
+      part="none"
+      class={classes.live}
+      data-tip={`Enter will ${said}`}
+      data-console-live=""
+    />
   );
 }
 
@@ -508,7 +509,7 @@ export function ConsoleView(props: { model: ConsoleModel; compact?: ReadonlyStat
               {files.map((f) => (
                 <span class={classes.fileChip} role="listitem" data-console-chip="">
                   <Icon name="file-code" />
-                  <span class={classes.chipName}>{f.name}</span>
+                  <CutText text={f.name} />
                   <Button
                     variant="ghost"
                     size="xs"

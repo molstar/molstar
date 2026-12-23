@@ -30,9 +30,6 @@
    ends where a section's chevron and a field's chevron do). 32 high, or a rail button tall beside the rail
    (`data-head="rail"`), so the content starts where the rail's first button ends. */
 .header {
-  /* A container: a narrow header lets its kind word go before the title fades (styles §8.3). */
-  container: msui-view-header / inline-size;
-
   /* Beside the rail (shell §3.1): the rail's padding above, then a row as tall as a rail item, so the title, the
      actions and ✕ are centred on the rail's first item (`--msui-shell-head-inset`, `--msui-shell-head-row`). */
   &[data-head="rail"] {
@@ -42,17 +39,24 @@
   }
 }
 
+/* The title, then what kind of thing it names, at the end before the actions: the kind goes before the title is cut. */
+.words {
+  flex: 1 1 auto;
+
+  & > .title {
+    flex: 1 1 auto;
+  }
+}
+
 /* A heading that is a view (a wordmark): drawn whole, its effects reaching past its box. */
 .title[data-view] {
   display: flex;
   align-items: center;
   overflow: visible;
-  mask-image: none;
-  animation: none;
 }
 
 /* What kind of thing the view shows (`kind`): muted, regular, whole, a unit before the actions (the header's gap) and a
-   unit more after the title; in a narrow header it goes before the title fades. */
+   unit more after the title. */
 .kind {
   flex: none;
   padding-inline: var(--msui-space-1);
@@ -171,12 +175,6 @@
   gap: var(--msui-space-2);
   min-width: 0;
   color: var(--msui-text-muted);
-}
-
-@container msui-view-header (width < 240px) {
-  .kind {
-    display: none;
-  }
 }
 
 /* A search or filter field leading a view's scrolling body (Settings' search; any view's toolbar that starts with a

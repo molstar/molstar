@@ -17,6 +17,7 @@ export const classes = {
   'list': 'msui-expandable-list',
   'title': 'msui-expandable-title',
   'trailing': 'msui-expandable-trailing',
+  'words': 'msui-expandable-words',
 } as const;
 
 defineStyles('components/expandable/expandable.module.css', `@layer msui.components {
@@ -67,15 +68,9 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   }
 }
 
-.msui-expandable-title {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
+.msui-expandable-words {
+  column-gap: var(--msui-space-2);
   flex: auto;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-expandable-expandable[data-dragging] {
@@ -83,33 +78,17 @@ defineStyles('components/expandable/expandable.module.css', `@layer msui.compone
   outline-offset: -1px;
 }
 
-[data-title-fixed] .msui-expandable-title {
-  text-overflow: ellipsis;
-  flex: 0 auto;
-  animation: none;
-  mask-image: none;
-}
-
 [data-title-fixed] .msui-expandable-trailing {
-  text-align: end;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  flex: 1 1 0;
   margin-inline-start: var(--msui-space-2);
-  overflow: hidden;
 }
 
 .msui-expandable-trailing {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
+  text-align: end;
   color: var(--msui-text-muted);
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-regular);
   line-height: var(--msui-leading-sm);
-  flex: 0 1000 auto;
-  overflow: hidden;
+  flex: auto;
 }
 
 .msui-expandable-chevron {

@@ -179,9 +179,9 @@ row has them.
   after its eye's fetch); its ⋯ › Hide dismisses it (`SceneOther.dismiss`; forgotten with its structure, so a later load
   asks again). What is cheaply known stays in `when` (`SceneFacts.pdbEntry`: the symmetry row is not offered for a Model
   Archive entry). Assembly symmetry and the PAE are the two consumers: their loaded rows keep the stub's `when`.
-- **The row**: its icon (`shapes` without one), its label (cut by the tree's ellipsis before its buttons), its `line`
-  muted on the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the
-  row busy (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
+- **The row**: its icon (`shapes` without one), its label (cut before its buttons, ui styles §10), its `line` muted on
+  the same line, then while its eye's command, its `opens` (an async one until it settles) or its load runs the row busy
+  (ui's `Pending`: the eye's spinner, or a mark for a row without an eye; a spinner in Open's place), Open
   (`panel-right`, the `opens.title` its name; disabled while `opens.refused(on)` gives a reason, the reason its tip) and
   the eye (`eye.shown`; a press runs `eye.command` with `{ structure, visible }` or its `args`; the row dims while
   hidden). A double-click runs `opens` (Enter picks the row). Open and the eye are drawn only while their command is

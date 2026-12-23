@@ -12,6 +12,7 @@ import { held } from '../../state.js';
 import { type Action, type ActionNow, type ActionSource, actionKeys, actionTip, readAction } from '../action/action.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/action-footer.module.css.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** A lesser action beside the footer's own: an action (action §1), drawn while `shown`. */
 export type FooterAction = Action & {
@@ -116,7 +117,7 @@ export function ActionFooter(props: ActionFooterProps) {
           <Icon name="list-restart" />
         </button>
       ) : null}
-      {props.info !== undefined ? <span class={classes.info}>{props.info}</span> : null}
+      {props.info !== undefined ? <CutText text={props.info} class={classes.info} /> : null}
       {clear ? (
         <Show when={held(clear.shown, true)}>
           {() => (
@@ -183,7 +184,7 @@ function Lesser(props: { action: Action; source: ActionSource | undefined }) {
       data-tip={derive(now, (n) => (n?.reason || n?.keys ? actionTip(n) : undefined))}
       onClick={(e: MouseEvent) => reader.press(e.currentTarget as HTMLElement)}
     >
-      <span class={classes.secondaryLabel}>{derive(now, (n) => n?.label ?? '')}</span>
+      <CutText text={derive(now, (n) => n?.label ?? '')} part />
     </button>
   );
 }

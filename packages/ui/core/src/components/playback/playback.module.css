@@ -130,20 +130,14 @@
   color: var(--msui-text-muted);
 }
 
-/* What plays, and a step's title in its card: cut off, they fade (styles §2). */
+/* What plays, and a step's title in its card. */
 .label,
 .title {
   flex: 0 1 auto;
   min-width: 0;
   max-width: 168px;
   padding-inline: var(--msui-space-2);
-  overflow: hidden;
-  white-space: nowrap;
   font-weight: var(--msui-weight-strong);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* A card's title takes the bar; the controls end it. */
@@ -153,8 +147,7 @@
   padding-inline-start: var(--msui-inner);
 }
 
-/* Where it is ("3 / 10", "0.4 s / 0.8 s", "12 s · step 340"): figures in place; where the row is too narrow for it, cut
-   with a fade as a name is (styles §2), whole on hover. */
+/* Where it is ("3 / 10", "0.4 s / 0.8 s", "12 s · step 340"): figures in place. */
 .counter,
 .status {
   flex: 0 1 auto;
@@ -166,13 +159,9 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
-/* A row with no clock: one line in its place, muted, cut with a fade as a name is (styles §2). */
+/* A row with no clock: one line in its place, muted. */
 .empty {
   flex: 1 1 auto;
   min-width: 0;
@@ -180,10 +169,6 @@
   overflow: hidden;
   color: var(--msui-text-muted);
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* A durationless model's status: as wide as it says; its buttons after it. */
@@ -375,7 +360,7 @@
   height: var(--msui-lane);
 }
 
-/* A lane's name, indented by its depth; cut with the fade, whole on hover (styles §2). A group's is a button. */
+/* A lane's name, indented by its depth; cut text (styles §10). A group's is a button. */
 .laneName {
   display: flex;
   grid-column: names;
@@ -397,10 +382,6 @@
   color: inherit;
   font: inherit;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 
   &:is(button) {
     cursor: pointer;
@@ -431,11 +412,6 @@
 /* Lanes that hold a group: a lane without a fold keeps the fold's room, its name where a group's starts. */
 .lanes:has(button.laneName) .laneName:not(button) {
   --msui-lane-fold: calc(12px + var(--msui-space-1));
-}
-
-.laneLabel {
-  min-width: 0;
-  overflow: hidden;
 }
 
 /* The marks' track: the scrubber's edges (the lanes' track column). */
@@ -747,16 +723,6 @@
   font-size: var(--msui-text-xs);
   font-variant-numeric: tabular-nums;
   text-align: end;
-}
-
-.listTitle {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 .description {

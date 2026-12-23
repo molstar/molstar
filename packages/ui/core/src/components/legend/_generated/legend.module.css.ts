@@ -33,7 +33,6 @@ export const classes = {
   'slot': 'msui-legend-slot',
   'swatch': 'msui-legend-swatch',
   'title': 'msui-legend-title',
-  'titleText': 'msui-legend-titleText',
 } as const;
 
 defineStyles('components/legend/legend.module.css', `@layer msui.components {
@@ -75,13 +74,6 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   display: inline-flex;
 }
 
-.msui-legend-titleText {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  overflow: hidden;
-}
-
 .msui-legend-fold {
   --msui-icon-size: var(--msui-icon-sm);
   color: var(--msui-text-subtle);
@@ -106,16 +98,6 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   height: var(--msui-icon);
   place-items: center;
   display: grid;
-}
-
-.msui-legend-label {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-legend-count {

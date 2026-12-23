@@ -78,13 +78,13 @@ const leave = (el: Element) => el.dispatchEvent(new PointerEvent('pointerout', {
 const shown = () => (tip().hidden ? undefined : tip().textContent);
 
 describe('a row (ViewRow)', () => {
-  const css = generated('components/view', 'row.module.css.ts');
-
-  it('its label and description clip on one line (the styles a cut needs)', () => {
-    expect(rule(css, '.msui-view-row-rowText')).toContain('white-space: nowrap');
-    const part = rule(css, '.msui-view-row-rowLabel, .msui-view-row-rowDescription');
-    expect(part).toContain('overflow: hidden');
-    expect(part).toContain('min-width: 0');
+  it('is a line of a name and what trails it (styles §10), its tip the row’s', () => {
+    const host = mount(() => <ViewRow label="A name" description="what it holds" />);
+    const line = host.querySelector('[data-cut-line]')!;
+    expect(line.hasAttribute('data-tip-overflow')).toBe(false);
+    const [label, description] = line.children;
+    expect(label.hasAttribute('data-words') && !label.hasAttribute('data-trails')).toBe(true);
+    expect(description.hasAttribute('data-words') && description.hasAttribute('data-trails')).toBe(true);
   });
 
   it('shows its parts whole beside it while one is cut, none while both fit', () => {

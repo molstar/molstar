@@ -1063,7 +1063,7 @@
 }
 
 /* A labelled tab: the open one its text, the others muted, an accent line under it. Its label is whole while the strip has
-   the room; in a narrow strip the tabs shrink and the labels end in an ellipsis, so a header's ✕ (flex: none) stays whole
+   the room; in a narrow strip the tabs shrink and the labels are cut (styles §10), so a header's ✕ (flex: none) stays whole
    (shell §3.3, narrow widths) and no tab is cut against it. */
 .tab {
   position: relative;
@@ -1100,13 +1100,6 @@
     color: var(--msui-text);
     box-shadow: inset 0 -2px 0 var(--msui-accent);
   }
-}
-
-/* A tab's label: the part of a tab that gives way. */
-.tabLabel {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* The resize grips: the window's right and bottom edges and its bottom right corner. */

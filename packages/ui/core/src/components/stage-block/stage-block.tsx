@@ -8,6 +8,7 @@
 
 import type { Child, MaybeReactive } from '../../dom/index.js';
 import { classes } from './_generated/stage-block.module.css.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 export interface StageBlockProps {
   /** Its accessible name (`role="group"`). */
@@ -40,5 +41,5 @@ export function StageBlock(props: StageBlockProps) {
 
 /** Words in a `StageBlock`, as far in as a button's, cut where the room is short. */
 export function StageBlockWords(props: { children: Child }) {
-  return <span class={classes.words}>{props.children}</span>;
+  return <CutText text={props.children} class={classes.words} />;
 }

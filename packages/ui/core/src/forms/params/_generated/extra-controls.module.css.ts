@@ -67,14 +67,7 @@ defineStyles('forms/params/extra-controls.module.css', `@layer msui.components {
 }
 
 .msui-params-extra-controls-value {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 1;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-params-extra-controls-chevron {

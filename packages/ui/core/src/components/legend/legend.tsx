@@ -24,6 +24,7 @@ import { menuPressActive } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { paintToggles } from '../paint/paint.js';
 import { classes } from './_generated/legend.module.css.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /** One entry of a legend: what a color means. */
 export interface LegendItem {
@@ -230,9 +231,7 @@ export function Legend(props: LegendProps) {
       return (
         <div class={classes.item} data-counted={count ? '' : undefined}>
           {mark}
-          <span class={classes.label} data-tip-overflow="">
-            {item.label}
-          </span>
+          <CutText text={item.label} class={classes.label} />
           {count}
         </div>
       );
@@ -271,12 +270,10 @@ export function Legend(props: LegendProps) {
             data-tip-overflow=""
             onClick={() => props.select!(id)}
           >
-            {item.label}
+            <CutText text={item.label} part />
           </button>
         ) : (
-          <span class={classes.label} data-tip-overflow="">
-            {item.label}
-          </span>
+          <CutText text={item.label} class={classes.label} />
         )}
         {count}
         {props.menu
@@ -362,9 +359,7 @@ export function Legend(props: LegendProps) {
             aria-expanded={derive(open, (o) => String(o))}
             onClick={() => folded.set(!folded.value)}
           >
-            <span class={classes.titleText} data-tip-overflow="">
-              {title}
-            </span>
+            <CutText text={title} />
             {/* the fold's mark: a folded legend reads as one, not as an empty card */}
             <Icon name="chevron-right" class={classes.fold} />
           </button>
