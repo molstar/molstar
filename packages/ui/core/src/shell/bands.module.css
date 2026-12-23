@@ -54,6 +54,11 @@
   &[data-mode="push"][data-edge="right"] {
     box-shadow: inset 1px 0 0 var(--msui-line);
   }
+
+  /* a bare one is part of the content: no line (its view covers it, but not the room of its end's buttons) */
+  &[data-mode="push"][data-edge][data-bare] {
+    box-shadow: none;
+  }
 }
 
 /* Its body: the view's, scrolling (`ScrollArea`) along the band's axis once its content is larger than the band (its size at most

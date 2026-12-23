@@ -593,8 +593,8 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   are its bands and their stack, back when it ends. A layout write that moves no band computes no geometry
   (`_test/free.quick.ts`).
 - **A bare band** (`band.bare`): no padding around the view, which draws from the band's edges and insets itself (a view
-  that is part of the content: a track on its colour). Why: an app took the padding off by reaching into the shell's
-  elements.
+  that is part of the content: a track on its colour), nor a hairline: the view covers it, all but the room its end's
+  buttons may have, where a stub of it would show. Why: an app took the padding off by reaching into the shell's elements.
 - **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
   own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
   `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole

@@ -134,6 +134,26 @@ describe('bands drawn', () => {
     }
   });
 
+  it('bare, pushing: no line of its own (its view covers it but in the room of its buttons, a stub there)', () => {
+    const shown = mountShell([
+      probeView('plain', { home: 'band', band: { mode: 'push' }, region: { size: 40 } }),
+      probeView('bare', { home: 'band', band: { mode: 'push', bare: true }, region: { size: 40 } }),
+    ]);
+    m = shown;
+    m.shell.setArea(800, 400);
+    m.shell.show('plain');
+    m.shell.show('bare');
+    flush();
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'));
+    try {
+      const line = (ref: string) => getComputedStyle(band(shown, ref)).getPropertyValue('box-shadow');
+      expect(line('plain')).toMatch(/^inset /);
+      expect(line('bare')).toBe('none');
+    } finally {
+      remove();
+    }
+  });
+
   it('push: no fade, its hairline on its inner edge, the region inset by it', () => {
     const m = mountBands();
     m.shell.bands.setMode('track', 'push');
