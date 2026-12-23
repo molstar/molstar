@@ -6,12 +6,12 @@
 
 // One key path (plugin › Keys): `@molstar/ui`'s `manager.handleKey(event)` reads a keydown as the plugin's key input,
 // so a viewer that calls it runs a key once, through `core.behavior.keys`. The keydown is read as ui reads it (commands
-// §6.1–6.2): repeats, IME and handled events ignored; in a text field only ⌘/Ctrl chords without Alt; a control that
-// steps with arrows keeps plain keys; a control a press activates (a button, a link, a check) keeps Space and Enter;
-// the scope the nearest `data-msui-scope` around the target. DOM-free: an event is
-// the fields it has. (ui keeps these readers private; exported, this would reuse them.)
+// §6.1–6.2): repeats, IME and handled events ignored; in a text field only ⌘/Ctrl chords without Alt; a part that
+// steps keeps its arrows, Home, End, Page, Space and Enter, an open menu every plain key; a control a press
+// activates (a button, a link, a check) keeps Space and Enter; the scope the nearest `data-msui-scope` around the target. DOM-free: an event is
+// the fields it has.
 
-import { chordFromEvent, chordId, type KeyEventLike } from '@molstar/ui/keys/keys';
+import { chordFromEvent, chordId, type KeyEventLike, partKeepsKey, typesText } from '@molstar/ui/keys/keys';
 import { ScopeAttribute } from '@molstar/ui/commands/keymap';
 import type { ModifierKeys } from '../../behaviors/types.js';
 
@@ -26,17 +26,6 @@ const NotText = /* @__PURE__ */ new Set([
   'reset',
   'submit',
 ]);
-const KeyRoles = /* @__PURE__ */ new Set([
-  'slider',
-  'spinbutton',
-  'radio',
-  'tab',
-  'menuitem',
-  'option',
-  'treeitem',
-  'listbox',
-]);
-
 const PressRoles = /* @__PURE__ */ new Set([
   'button',
   'link',
@@ -50,7 +39,6 @@ interface NodeLike {
   getAttribute?(name: string): string | null;
   tagName?: string;
   type?: string;
-  isContentEditable?: boolean;
   parentNode?: unknown;
   host?: unknown;
 }
@@ -59,25 +47,6 @@ const attribute = (n: unknown, name: string) => {
   const node = n as NodeLike | null | undefined;
   return node && typeof node.getAttribute === 'function' ? node.getAttribute(name) : null;
 };
-
-function typesText(target: unknown): boolean {
-  const t = target as NodeLike | null | undefined;
-  if (!t || typeof t !== 'object') return false;
-  if (t.isContentEditable) return true;
-  const editable = attribute(t, 'contenteditable');
-  if (editable !== null && editable !== 'false') return true;
-  const tag = t.tagName?.toUpperCase();
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
-}
-
-function usesKeys(target: unknown): boolean {
-  const t = target as NodeLike | null | undefined;
-  if (!t || typeof t !== 'object') return false;
-  if (t.tagName?.toUpperCase() === 'INPUT' && /^(range|radio)$/i.test(t.type ?? '')) return true;
-  const role = attribute(t, 'role');
-  return role !== null && KeyRoles.has(role);
-}
 
 /** A control that Space or Enter presses: the press is its own, never a key's command. */
 function pressedByKeys(target: unknown): boolean {
@@ -117,10 +86,11 @@ export function keyInputOf(
   if (e.defaultPrevented || e.repeat || e.isComposing || e.key === 'Process') return undefined;
   const chord = chordFromEvent(e, mac);
   if (!chord) return undefined;
-  const target = e.composedPath?.()[0] ?? e.target;
+  const path = e.composedPath?.();
+  const target = path?.[0] ?? e.target;
   const plain = !chord.mod && !chord.alt && !chord.shift;
   if (typesText(target) && !(chord.mod && !chord.alt)) return undefined;
-  if (plain && usesKeys(target)) return undefined;
+  if (plain && partKeepsKey(target, path, chord.key.toLowerCase())) return undefined;
   if (plain && (chord.key === ' ' || chord.key.toLowerCase() === 'enter') && pressedByKeys(target)) return undefined;
   const modifiers = { shift: !!e.shiftKey, alt: !!e.altKey, control: !!e.ctrlKey, meta: !!e.metaKey };
   return { key: chordId(chord), modifiers, scope: scopeOf(e) };

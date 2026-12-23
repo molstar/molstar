@@ -67,7 +67,10 @@ describe('the focus in the root', () => {
     expect(await key(first, 'n')).toBe(true);
     expect(await key(first, 'q')).toBe(false);
     expect(await key(first.querySelector('input')!, 'n')).toBe(false);
-    expect([says(first), says(second)]).toEqual(['First: counted 1, tool off', 'Second: counted 0, tool off']);
+    expect([says(first), says(second)]).toEqual([
+      'First: counted 1, tool off, refused 0',
+      'Second: counted 0, tool off, refused 0',
+    ]);
   });
 
   it('Escape ends the tool, then closes the menu; one that ends a composition too', async () => {
@@ -77,7 +80,7 @@ describe('the focus in the root', () => {
       await key(first, 'k', Mod);
       expect(menu(first)).not.toBeNull();
       expect(await key(first, 'Escape', init)).toBe(true);
-      expect(says(first)).toContain('tool off');
+      expect(says(first)).toContain('tool off, refused 0');
       expect(menu(first)).not.toBeNull();
       expect(await key(first, 'Escape', init)).toBe(true);
       expect(menu(first)).toBeNull();
@@ -95,7 +98,7 @@ describe('the focus in the root', () => {
     expect(menu(first)).toBeNull();
     expect(says(first)).toContain('tool on');
     expect(await key(first, 'Escape')).toBe(true);
-    expect(says(first)).toContain('tool off');
+    expect(says(first)).toContain('tool off, refused 0');
   });
 
   it('with the menu open its keys are its own; its own key closes it, found by its mark', async () => {
@@ -128,7 +131,40 @@ describe('the focus in the root', () => {
   });
 });
 
+describe('a plain key refused', () => {
+  it('is said once a press, the key left, with the focus in the root; from the body it is silent', async () => {
+    first.focus();
+    expect(await key(first, 'l')).toBe(false);
+    await key(first, 'l', { repeat: true });
+    expect(says(first)).toContain('refused 1');
+    press(first.querySelector('p')!);
+    blur();
+    expect(await key(document.body, 'l')).toBe(false);
+    expect(says(first)).toContain('refused 1');
+  });
+});
+
 describe('the focus on nothing', () => {
+  it('an open menu takes no key of the body once the last press was in another app or in the page', async () => {
+    first.focus();
+    await key(first, 'k', Mod);
+    blur();
+    for (const elsewhere of [second.querySelector('p')!, document.body]) {
+      press(elsewhere);
+      for (const k of ['Escape', 'Tab']) expect(await key(document.body, k), k).toBe(false);
+      expect(menu(first)).not.toBeNull();
+    }
+    press(second.querySelector('p')!);
+    expect(await key(document.body, 'k', Mod)).toBe(true);
+    expect([!!menu(first), !!menu(second)]).toEqual([true, true]);
+    blur();
+    expect(await key(document.body, 'Escape')).toBe(true);
+    expect([!!menu(first), !!menu(second)]).toEqual([true, false]);
+    press(drawing(first));
+    expect(await key(document.body, 'Escape')).toBe(true);
+    expect(menu(first)).toBeNull();
+  });
+
   it('the keys are the app’s last pressed, not its content’s; stopped before the window', async () => {
     const heard = vi.fn();
     window.addEventListener('keydown', heard);
@@ -140,7 +176,10 @@ describe('the focus on nothing', () => {
     press(first.querySelector('p')!);
     await key(document.body, 't');
     expect(await key(document.body, 'Escape')).toBe(true);
-    expect([says(first), says(second)]).toEqual(['First: counted 0, tool off', 'Second: counted 1, tool off']);
+    expect([says(first), says(second)]).toEqual([
+      'First: counted 0, tool off, refused 0',
+      'Second: counted 1, tool off, refused 0',
+    ]);
     press(drawing(first));
     expect(await key(document.body, 'n')).toBe(false);
     press(document.body);

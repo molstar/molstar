@@ -279,6 +279,46 @@ export function typesText(target: unknown): boolean {
   return tag === 'INPUT' && !NotText.has((t.type ?? 'text').toLowerCase());
 }
 
+const SteppingRoles = new Set(['slider', 'spinbutton', 'radio', 'tab', 'menuitem', 'option', 'treeitem', 'listbox']);
+const SteppingKeys = new Set([
+  'arrowup',
+  'arrowdown',
+  'arrowleft',
+  'arrowright',
+  'home',
+  'end',
+  'pageup',
+  'pagedown',
+  ' ',
+  'enter',
+]);
+
+/**
+ * Does the focused part keep this plain key for itself (commands §6.1): one that steps (a slider, a radio, a tab, a tree
+ * row, an option, a menu item) the arrows, Home, End, Page, Space and Enter; what is in an open menu, or in a list that
+ * floats, every plain key. `path`: the event's composed path, if it has one; `key` in lower case. What types is
+ * `typesText`'s.
+ */
+export function partKeepsKey(target: unknown, path: readonly unknown[] | undefined, key: string): boolean {
+  if (!target || typeof target !== 'object') return false;
+  if (SteppingKeys.has(key)) {
+    const { tagName, type } = target as Node;
+    if (tagName?.toUpperCase() === 'INPUT' && /^(range|radio)$/i.test(type ?? '')) return true;
+    if (SteppingRoles.has(attributeOf(target, 'role') ?? '')) return true;
+  }
+  let inList = false;
+  let node: unknown = target;
+  for (let i = 0; node && i < 256; i++) {
+    const role = attributeOf(node, 'role');
+    if (role === 'menu') return true;
+    inList ||= role === 'listbox';
+    if (inList && attributeOf(node, 'popover') !== null) return true;
+    const up = node as { parentNode?: unknown; host?: unknown };
+    node = path?.length ? path[i + 1] : (up.parentNode ?? up.host);
+  }
+  return false;
+}
+
 /**
  * Is the event an editing chord a text field keeps, wherever it went: exactly Mod+Z, Mod+Shift+Z, Mod+Y (not on macOS,
  * where redo is ⇧⌘Z), Mod+A, Mod+C, Mod+X, Mod+V, Mod+Shift+V (paste as plain text), with no other modifier (⇧⌘A runs

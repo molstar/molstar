@@ -17,7 +17,7 @@ import { type EscapeLadder, escapeLadder, type EscapeListen, type EscapeRung, pl
 export interface RootKeyCommands<Command = any> {
   get(id: string): Command | undefined;
   shortcuts(command: Command): readonly KeyChord[];
-  handleKey(e: KeyboardEvent): boolean;
+  handleKey(e: KeyboardEvent, mac?: boolean, how?: { readonly tell?: boolean }): boolean;
 }
 
 /** The app's command menu, for the keys that are its own (commands §6.7). */
@@ -49,6 +49,9 @@ export interface RootKeysOptions {
 
 /** The mark of the command menu's dialog (commands §5.1). */
 const Menu = '[data-msui-command-menu]';
+
+/** A key pressed in the root was meant for the app: refused, it is said (commands §6.1). */
+const InRoot = { tell: true };
 
 /** Whether the event came through something inside `root` that matches. */
 function within(e: Event, root: HTMLElement, selector: string | undefined): boolean {
@@ -111,7 +114,7 @@ export function rootKeys(root: HTMLElement, options: RootKeysOptions): EscapeLad
         if (!isMenuKey(e)) return;
         e.preventDefault();
         menu!.close();
-      } else if (!fieldKeepsChord(e) && commands.handleKey(e)) e.preventDefault();
+      } else if (!fieldKeepsChord(e) && commands.handleKey(e, undefined, InRoot)) e.preventDefault();
     }),
   );
 
@@ -119,11 +122,20 @@ export function rootKeys(root: HTMLElement, options: RootKeysOptions): EscapeLad
   // or when its menu closed and left the focus there (what opened it gone; then the menu's key alone).
   let pressed = false;
   let orphaned = false;
+  // the last press or focus was elsewhere on the page (another app, the host): the open menu takes no key either
+  let elsewhere = false;
   offs.push(
-    base(doc, 'pointerdown', (e) => void (pressed = e.composedPath().includes(root) && !within(e, root, content)), {
-      capture: true,
-    }),
-    base(doc, 'focusin', () => {
+    base(
+      doc,
+      'pointerdown',
+      (e) => {
+        elsewhere = !e.composedPath().includes(root);
+        pressed = !elsewhere && !within(e, root, content);
+      },
+      { capture: true },
+    ),
+    base(doc, 'focusin', (e) => {
+      elsewhere = !e.composedPath().includes(root);
       pressed = false;
       orphaned = false;
     }),
@@ -135,6 +147,7 @@ export function rootKeys(root: HTMLElement, options: RootKeysOptions): EscapeLad
       if (pressed && !overContent()) return ladder.handle(e) || commands.handleKey(e);
       return orphaned && isMenuKey(e) && commands.handleKey(e);
     }
+    if (elsewhere) return false;
     if (e.key === 'Escape') {
       // one press, one rung; one the ladder leaves (a composition's) closes the menu
       if (!ladder.handle(e)) menu!.close();

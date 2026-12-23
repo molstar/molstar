@@ -233,8 +233,8 @@ function Menu(props: { anchor: () => HTMLElement | undefined; close: () => void 
 }
 
 /**
- * An app with every key of its root routed (`rootKeys`, commands §6.7): N counts, T turns its tool on, mod+K opens its
- * menu; the drawing reads its own keys.
+ * An app with every key of its root routed (`rootKeys`, commands §6.7): N counts, T turns its tool on, L cannot run (it
+ * is said), mod+K opens its menu; the drawing reads its own keys.
  */
 export function RootKeysView(props: { name: string }) {
   const count = new State(0);
@@ -244,6 +244,9 @@ export function RootKeysView(props: { name: string }) {
     context: new State({}).asReadonly,
     formats: { get: () => undefined },
   });
+  const refused = new State(0);
+  const outcomes = manager.outcomes.subscribe((o) => void (o.kind === 'blocked' && refused.set(refused.value + 1)));
+  onCleanup(() => outcomes.unsubscribe());
   const act = (id: string, title: string, shortcut: KeyChord, does: () => void): CommandDefinition<object> => ({
     id,
     title,
@@ -255,6 +258,7 @@ export function RootKeysView(props: { name: string }) {
   manager.register([
     act('count', 'Count', { key: 'n' }, () => count.set(count.value + 1)),
     act('tool', 'Turn the tool on', { key: 't' }, () => tool.set(true)),
+    { ...act('last', 'Go to the last', { key: 'l' }, () => {}), when: () => 'There is no last one yet' },
     act('menu', 'Search commands', { key: 'k', mod: true }, () => menu.set(true)),
   ]);
   const root = (
@@ -277,7 +281,8 @@ export function RootKeysView(props: { name: string }) {
     (
       <>
         <p style="margin: 0;">
-          {props.name}: counted {derive(count, String)}, tool {derive(tool, (t) => (t ? 'on' : 'off'))}
+          {props.name}: counted {derive(count, String)}, tool {derive(tool, (t) => (t ? 'on' : 'off'))}, refused{' '}
+          {derive(refused, String)}
         </p>
         <TextInput size="sm" aria-label={`${props.name}, a name`} placeholder="N types here" />
         <div data-drawing="" style="height: 80px; background: var(--msui-surface-sunken);">

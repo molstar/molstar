@@ -530,7 +530,8 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
 - **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a
   status line leaves it. **A gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first,
   until `endGesture` or another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a
-  view's preview), an id that names no command (there is none to tell of), a held key's repeats after its refused press.
+  view's preview), an id that names no command (there is none to tell of), a held key's repeats after its refused press,
+  a plain key refused with the focus outside the app's root (§6.1).
 - `recents` keep the menu's, keys' and buttons' picks (`open`), never a `run`.
 
 ## 5. The command menu
@@ -699,17 +700,22 @@ The keys for what is active (the list's, or the sentence's), as caps.
 
 ## 6. Keys
 
-### 6.1 `handleKey(event, mac?)`
+### 6.1 `handleKey(event, mac?, { tell? }?)`
 
 Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event.
 
 - Ignored: IME composition, handled events, and a held key's repeats unless its command `repeats`. In a text field only
   ⌘/Ctrl chords without Alt run, and the field keeps its editing chords (exactly Mod+Z, Mod+Shift+Z, Mod+Y off macOS,
   Mod+A, C, X, V, Mod+Shift+V: paste as plain text, no other modifier; a `<select>` keeps none:
-  `fieldKeepsChord(event)`, exported from `keys/keys` for a host that forwards keys itself); a control that steps with
-  arrows keeps plain keys. The key is matched first, then its `code` when the key is not a plain letter or digit (⌥T is
-  "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why public:
-  two apps had copies of the field rule.
+  `fieldKeepsChord(event)`, exported from `keys/keys` for a host that forwards keys itself); a part that steps (a
+  slider, a radio, a tab, a tree row, an option, a menu item) keeps the arrows, Home, End, Page, Space and Enter, and an
+  open menu or a list that floats every plain key (`partKeepsKey`, from `keys/keys`); any other letter is the keymap's,
+  unless the part took it (a type-ahead prevents it). Why: a click on a row leaves the focus there, and the app's
+  letters would stop working with nothing to see. The key is matched first, then its `code` when the key is not a plain
+  letter or digit (⌥T is "†" on macOS). A refused command is a `blocked` outcome (§4.10). A plain key of one is not
+  taken, and said only with `tell` (`handleKey(event, mac, { tell: true })`: the focus is in the app's root, as
+  `rootKeys` asks), once a press; from the page's body it stays silent. Why: in the app the key was meant for it, as a
+  press of the button; on the page it may be the page's. Why public: two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
   before is in flight, its part's load included, is taken and dropped, and a refusal is said at the press, never at a
   repeat. A command with `params` never repeats: its key opens its form. **A repeat is its press's**: only the command
@@ -821,22 +827,23 @@ goes on. An app writes no key routing of its own. Why: the order below is delica
 wrong.
 
 - **The focus in the root**: an Escape runs the ladder (the app's `rungs`, then the open menu's), one a composition ends
-  too; any other key, or an Escape no rung took, is the commands' (`handleKey`, §6.1), but a chord the text field acts
-  on itself (`fieldKeepsChord`).
+  too; any other key, or an Escape no rung took, is the commands' (`handleKey`, §6.1; a plain key refused is said), but
+  a chord the text field acts on itself (`fieldKeepsChord`).
 - **The menu open** (`menu`: `open`, `close`, `command`): the keys are the menu's own, only a key of its command closes
   it. A press outside it closes it and does nothing else: the press and its click are held.
 - **The focus on nothing** (the page's body): the keys are this root's after a press on it where nothing takes the
   focus, until the focus goes elsewhere or a press lands outside it, so of two apps on a page only the one in use
-  answers. With the menu open, Escape is the ladder's, and Tab or the menu's key goes back into it (it is not modal).
-  When the menu closed and what opened it is gone, its key opens it again. A key taken here stops at the document: a
-  listener on the window (a canvas's) never runs it twice.
+  answers. With the menu open, unless the last press or focus was elsewhere on the page, Escape is the ladder's, and Tab
+  or the menu's key goes back into it (it is not modal). When the menu closed and what opened it is gone, its key opens
+  it again. A key taken here stops at the document: a listener on the window (a canvas's) never runs it twice.
 - **`content`**: a selector of what reads its own keys (a stage's canvas). With the focus on nothing they are its own
   after a press on it, or while the pointer is over it; a press on it leaves the menu open (a drag turns the camera;
   what a click does there is the app's).
 - **`keep(e)`**: the keys a host keeps, Escape too: neither run nor prevented, wherever the focus is.
-- **What comes before**: whatever prevented the key: what has the focus (a handler of the app's own JSX, the open menu's
-  Escape: it closes the menu alone, a tool stays), a field's edit (field §3), the dismissal rule's overlays, a field
-  that claims its Escape, a ladder on a root inside this one (the shell's).
+- **What comes before**: whatever prevented the key: what has the focus (every JSX handler inside the root, before the
+  ladder and the keymap: they are delegated to the root, whose listener `rootKeys` puts first; so the open menu's own
+  Escape closes the menu alone, a tool stays), a field's edit (field §3), the dismissal rule's overlays, a field that
+  claims its Escape, a ladder on a root inside this one (the shell's).
 
 ## 7. Menus and buttons by command id
 

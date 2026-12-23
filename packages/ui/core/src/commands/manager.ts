@@ -152,6 +152,16 @@ function failure(e: unknown): Failure {
   };
 }
 
+/** How a keydown is handled (commands §6.1). */
+export interface HandleKeyOptions {
+  /**
+   * A plain key whose command cannot run is said (`outcomes`), once a press, and still not taken: the focus is in the
+   * app, so the key was meant for it. Default false: a key from the page's body may be the page's.
+   */
+  readonly tell?: boolean;
+}
+const NotTold: HandleKeyOptions = {};
+
 export class CommandManager<Ctx> extends ReactiveModel {
   readonly #options: CommandManagerOptions<Ctx>;
   readonly #registry: CommandRegistry<Ctx>;
@@ -937,11 +947,11 @@ export class CommandManager<Ctx> extends ReactiveModel {
 
   /**
    * Runs a command's key from a keydown the host forwards while the menu is closed; true when it took the event. A
-   * refused command is a `blocked` outcome, except on a plain key, which is then not taken. Among the commands on its
+   * refused command is a `blocked` outcome; a plain key of one is not taken, and said only with `tell`. Among the commands on its
    * key: element scopes, then the active contexts, then global (commands §6.2). A repeat is only a command's that
    * `repeats`, and that took the press.
    */
-  handleKey(e: KeyEventLike, mac = isMac()): boolean {
+  handleKey(e: KeyEventLike, mac = isMac(), how: HandleKeyOptions = NotTold): boolean {
     const key = e.code || e.key;
     // a new press of the key, whoever takes it: its repeats are no more the last one's
     if (!e.repeat && key === this.#pressedKey) this.#pressedKey = undefined;
@@ -961,7 +971,13 @@ export class CommandManager<Ctx> extends ReactiveModel {
     // before `when`, which may refuse because of that run: the key is the run's still, not the page's.
     if (e.repeat && this.#held.has(command.id)) return true;
     // A plain key (an arrow: the next page) is ambient: where its command cannot run, the key is not taken.
-    if (isPlainChord(hit.chord) && this.blocked(command)) return false;
+    if (isPlainChord(hit.chord)) {
+      const reason = this.blocked(command);
+      if (reason) {
+        if (how.tell && !e.repeat) this.#refused(command, { code: 'blocked', message: reason });
+        return false;
+      }
+    }
     if (!e.repeat && repeats) {
       this.#pressedKey = key;
       this.#pressedId = command.id;

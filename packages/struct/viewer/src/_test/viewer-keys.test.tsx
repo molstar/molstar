@@ -53,7 +53,7 @@ const press = (t: Element) =>
   t.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true }));
 const chrome = () => m.el.querySelector<HTMLElement>('[data-msui-region]')!;
 const canvas = () => m.el.querySelector<HTMLElement>('[data-msui-stage-canvas]')!;
-/** A plain button (a tab of the rail keeps plain keys). */
+/** A plain button. */
 const buttonOf = (el: Element) =>
   [...el.querySelectorAll<HTMLElement>('button')].find(
     (b) => (b.getAttribute('aria-label') ?? b.dataset.tip) === 'Reset the camera',
@@ -106,6 +106,45 @@ describe('the focus inside the viewer', () => {
     await settle();
     expect(menuOpen()).toBe(false);
     field.remove();
+  });
+});
+
+describe('M', () => {
+  const measuring = () => plugin.models.tool.value?.id;
+
+  it('turns the measure tool on from a scene row and a tab too; the arrows stay theirs', async () => {
+    await m.viewer.run('view.open', { view: 'scene' });
+    await settle();
+    for (const at of ['[role="treeitem"]', '[role="tab"]']) {
+      const part = m.el.querySelector<HTMLElement>(at)!;
+      part.focus();
+      expect(key(part, 'm').defaultPrevented, at).toBe(true);
+      await settle();
+      expect(measuring(), at).toBe('measure');
+      await plugin.api.tool.clear();
+    }
+  });
+
+  it('with nothing loaded says why, as its button does, and is not taken', async () => {
+    const empty = await defaultPlugin();
+    const other = await mountViewer(empty);
+    const said: (string | undefined)[] = [];
+    const sub = empty.commands.outcomes.subscribe((o) => void (o.kind === 'blocked' && said.push(o.message)));
+    try {
+      const at = other.el.querySelector<HTMLElement>('nav button')!;
+      at.focus();
+      expect(key(at, 'm').defaultPrevented).toBe(false);
+      key(at, 'm', { repeat: true });
+      await settle();
+      const byKey = said.splice(0);
+      expect(byKey).toHaveLength(1);
+      await empty.commands.run('measurement.tool', {}, { origin: 'person' });
+      expect(said).toEqual(byKey);
+    } finally {
+      sub.unsubscribe();
+      await other.close();
+      await empty.dispose();
+    }
   });
 });
 
