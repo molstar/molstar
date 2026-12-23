@@ -203,9 +203,11 @@ describe.each(Object.keys(menus) as (keyof typeof menus)[])('the %s’s layers m
     const { v, el } = await mounted();
     const menu = await open(el, v);
     expect(labelsOf(menu)).toEqual(['a', 'b', 'c', 'Show all', 'Hide all']);
-    // one real separator, before "Show all"
+    // one real separator, before "Show all" (past the legend's title row and its rule)
     expect(
-      [...menu.querySelector('[role^="menuitem"]')!.parentElement!.children].map((c) => c.getAttribute('role')),
+      [...menu.querySelector('[role^="menuitem"]')!.parentElement!.children]
+        .map((c) => c.getAttribute('role'))
+        .slice(-6),
     ).toEqual(['menuitemradio', 'menuitemradio', 'menuitemradio', 'separator', 'menuitem', 'menuitem']);
     const show = row(menu, 'Show all');
     expect(show.getAttribute('aria-disabled')).toBe('true');

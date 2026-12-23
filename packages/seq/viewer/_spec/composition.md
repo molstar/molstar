@@ -364,8 +364,10 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   runs `behavior.run(name, target)`, the slot click's path. `headerPartsDom()` (`mount-header-menu.ts`;
   `header-parts-dom.ts` a lazy chunk loaded at the first update: `@molstar/ui` buttons and icons): a part at each slot
   box of a header whose actions show and a chip at each state's box (its words, or a mark's squircle); one tab stop a
-  header (← → between its parts, Enter or Space runs, Esc back to the canvas); Tab never captured (EC-155); its events
-  stopped at its root (the canvas sees no press there).
+  header (the library's `rovingFocus`: ← →, Home and End between its parts; Enter or Space runs; Esc back to the canvas,
+  after a layer open over it has had it); drawn anew, the part with the focus keeps it, and one that is gone gives it to
+  the canvas, never to the page; Tab never captured (EC-155); its events stopped at its root (the canvas sees no press
+  there).
 - **Ownership** as the hover card's (`disposeWithViewer`).
 
 ### History
