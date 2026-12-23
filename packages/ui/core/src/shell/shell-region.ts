@@ -46,13 +46,13 @@ export class ShellRegion extends ShellPresentation {
     return this.#p.panes().maximizedState.asReadonly;
   }
 
-  /** Shows a pane alone, or every pane (`PaneState.maximize`). */
-  maximize(pane: string | undefined): void {
-    this.#p.panes().maximize(pane);
+  /** Shows a pane alone, or every pane (`PaneState.maximize`); no undo step (a view under a tab is shown for it). */
+  maximize(pane: string | undefined, options?: ActOptions): void {
+    this.#p.act({ ...options, under: 'app' }, () => this.#p.panes().maximize(pane));
   }
 
-  toggleMaximize(pane: string): void {
-    this.#p.panes().toggleMaximize(pane);
+  toggleMaximize(pane: string, options?: ActOptions): void {
+    this.#p.act({ ...options, under: 'app' }, () => this.#p.panes().toggleMaximize(pane));
   }
 
   /** The pane of the region a person or an agent last worked in: `content` or a view's ref (shell §2.1). */

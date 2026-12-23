@@ -148,7 +148,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
     stopTitle = listen(title, () => setAttr(el, 'aria-label', title.value));
   });
   onCleanup(() => stopTitle?.());
-  on(el, 'pointerdown', () => shell.raise(id), { capture: true });
+  on(el, 'pointerdown', () => shell.raise(id, { by: 'person' }), { capture: true });
   // A window's view is a pane too (a detached stage): pressed or focused, it is the active one.
   const activate = () => {
     const active = view.value.active;
@@ -156,7 +156,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   };
   on(el, 'pointerdown', activate, { capture: true });
   on(el, 'focusin', activate);
-  on(el, 'focusin', () => shell.raise(id));
+  on(el, 'focusin', () => shell.raise(id, { by: 'person' }));
   // Its pane's status (shell §2.1): hovered and focused, fed as the region's are.
   paneInputs(shell, el, () => view.value.active);
   // ✕ or Escape: its views hidden in it (docking L2, one close rule), the person's act

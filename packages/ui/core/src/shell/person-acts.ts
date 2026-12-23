@@ -5,6 +5,8 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { deepEqual } from '@molstar/core/util/object';
+import type { HeldClaims } from './holds.js';
 import type { MoveRules, Refusal, ShellLayout, ViewMoves, ViewRef } from './layout.js';
 
 /** What the person's acts read of the model and do to it. */
@@ -16,10 +18,26 @@ export interface PersonActsHost {
   removable(ref: ViewRef): boolean;
   /** The layout as an undo step keeps it (the person's sizes, `save`'s). */
   persisted(): ShellLayout;
-  /** An undo step's layout written back (not a step itself). */
-  apply(layout: ShellLayout): void;
+  /** What holds have of the layout now (`Holds.claimed`): a step keeps it, so an undo gives back what the person took. */
+  held(): HeldClaims | undefined;
+  /** How often something was taken from a hold (`Holds.taken`). */
+  taken(): number;
+  /** An undo step's layout written back under the holds it was under (not a step itself). */
+  apply(layout: ShellLayout, held: HeldClaims | undefined): void;
   /** The person's act or gesture changed the layout (once each; an undo too): what is current of it is no more. */
   edited(): void;
+}
+
+/** An undo step: the layout as it is kept, and what holds had of it. */
+interface Kept {
+  readonly kept: ShellLayout;
+  readonly held: HeldClaims | undefined;
+}
+
+/** The start of an open step. */
+interface Before extends Kept {
+  readonly layout: ShellLayout;
+  readonly taken: number;
 }
 
 /** Who does an operation (docking L1, Whose moves the locks govern): the person, or the app (the default). */
@@ -42,12 +60,12 @@ export class PersonActs {
   readonly locked: State<boolean>;
   /** The polite status's last words (a new object each time). */
   readonly said = new State<{ readonly text: string } | undefined>(undefined);
-  readonly #steps: ShellLayout[] = [];
+  readonly #steps: Kept[] = [];
   readonly #canUndo = new State(false);
   /** The steps open now (the outermost records). */
   #open = 0;
   /** The outermost open step's start: the layout then, and as it is kept. */
-  #before: { layout: ShellLayout; kept: ShellLayout } | undefined;
+  #before: Before | undefined;
 
   constructor(host: PersonActsHost, options: { moves?: 'chosen' | 'all'; locked?: boolean; layoutUndoDepth?: number }) {
     this.#host = host;
@@ -95,7 +113,7 @@ export class PersonActs {
    * who does them.
    */
   step(): () => void {
-    if (this.#open++ === 0) this.#before = { layout: this.#host.layout.value, kept: this.#host.persisted() };
+    if (this.#open++ === 0) this.#before = this.#now();
     let done = false;
     return () => {
       if (done) return;
@@ -104,11 +122,13 @@ export class PersonActs {
       const before = this.#before;
       this.#before = undefined;
       if (!before || this.#host.layout.value === before.layout) return;
-      // a write of the same value (a drag's last frame after its release) is no step
-      if (JSON.stringify(this.#host.persisted()) === JSON.stringify(before.kept)) return;
-      this.#host.edited();
+      // a write of the same value (a drag's last frame after its release) is no step; taking what a hold had is one,
+      // the same as it is kept (a panel a hold hid, opened: shell §2, Holds)
+      const same = deepEqual(this.#host.persisted(), before.kept);
+      if (same && this.#host.taken() === before.taken) return;
+      if (!same) this.#host.edited();
       if (!this.#depth) return;
-      this.#steps.push(before.kept);
+      this.#steps.push({ kept: before.kept, held: before.held });
       if (this.#steps.length > this.#depth) this.#steps.shift();
       this.#canUndo.set(true);
     };
@@ -129,10 +149,19 @@ export class PersonActs {
     const step = this.#steps.pop()!;
     this.#canUndo.set(this.#steps.length > 0);
     // an open step (a drag) starts again from the value undone: the undo is no part of it
-    this.#host.apply(step);
+    this.#host.apply(step.kept, step.held);
     this.#host.edited();
-    if (this.#open) this.#before = { layout: this.#host.layout.value, kept: this.#host.persisted() };
+    if (this.#open) this.#before = this.#now();
     return true;
+  }
+
+  #now(): Before {
+    return {
+      layout: this.#host.layout.value,
+      kept: this.#host.persisted(),
+      held: this.#host.held(),
+      taken: this.#host.taken(),
+    };
   }
 
   /** Every step forgotten (a `restore` from outside: the layout is another one). */

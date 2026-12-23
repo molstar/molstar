@@ -17,6 +17,7 @@ import {
   type ViewRef,
 } from './layout.js';
 import { CrowdedRule } from './crowded.js';
+import type { Holds } from './holds.js';
 import { clampRegion, clampSizes } from './region-sizes.js';
 
 /** What the sizing reads of the model and does to it. */
@@ -24,8 +25,11 @@ export interface RegionSizingHost {
   readonly layout: ReadonlyState<ShellLayout>;
   readonly area: State<{ width: number; height: number }>;
   readonly width: State<number>;
+  /** What holds changed of the layout: the crowded rule's among them (shell §2, Holds). */
+  readonly holds: Holds;
   readonly groupShows: (g: GroupNode) => boolean;
-  setLayout(layout: ShellLayout): void;
+  /** The model's one layout write; `asked`: the layout as the act asked for it, before what gave way to it. */
+  setLayout(layout: ShellLayout, asked?: ShellLayout): void;
   /** Whether the write in flight is the person's act (the crowded rule's fold is then theirs: shell §3.3). */
   readonly personAct: () => boolean;
   /** Whether the shell is in its desktop mode (the crowded rule is the desktop layout's: shell §3.3, §3.7). */
@@ -52,11 +56,12 @@ export class RegionSizing {
   /** A grid asked for before the main area had a size (`arrangeGrid`). */
   #gridPending: { columns?: number; order?: readonly ViewRef[] } | undefined;
   /** The side columns in the order they opened, and the column that folds when they crowd the main area (§3.3). */
-  readonly #crowded = new CrowdedRule();
+  readonly #crowded: CrowdedRule;
   readonly #host: RegionSizingHost;
 
   constructor(host: RegionSizingHost) {
     this.#host = host;
+    this.#crowded = new CrowdedRule(host.holds);
   }
 
   /** The docked sizes kept within the shell's width (`clampSizes`). */
@@ -77,10 +82,23 @@ export class RegionSizing {
     return clampRegion(sized, this.#host.area.value);
   }
 
-  /** The person's sizes, not what a narrower shell made of them for now. */
+  /** The layout as it is kept: the person's sizes, not what a narrower shell made of them for now, nothing held. */
   persisted(l: ShellLayout): ShellLayout {
-    const open = this.#crowded.persisted(l);
-    return this.#wanted.size ? setSizes(open, this.#wanted) : open;
+    return this.#host.holds.given(this.widened(l));
+  }
+
+  /** `l` with the sizes a narrower shell took given back. */
+  widened(l: ShellLayout): ShellLayout {
+    return this.#wanted.size ? setSizes(l, this.#wanted) : l;
+  }
+
+  /** `next`, made of `l` (`widened`), fitted to the shell's width: a size it changed is what is wanted now. */
+  refit(l: ShellLayout, next: ShellLayout): ShellLayout {
+    for (const id of [...this.#wanted.keys()]) {
+      if ((nodeOf(l, id) as GroupNode | undefined)?.size !== (nodeOf(next, id) as GroupNode | undefined)?.size)
+        this.#wanted.delete(id);
+    }
+    return this.clampSizes(next);
   }
 
   /** A layout replaced: a grid asked for before the main area was measured was the layout's being replaced. */
@@ -132,7 +150,8 @@ export class RegionSizing {
     const l = resizeNode(this.#host.layout.value, nodeId, size);
     // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
     this.#wanted.delete(nodeId);
-    this.#host.setLayout(this.clampSizes(regionHas(l, nodeId) ? clampRegion(l, this.#host.area.value, nodeId) : l));
+    const fitted = this.clampSizes(regionHas(l, nodeId) ? clampRegion(l, this.#host.area.value, nodeId) : l);
+    this.#host.setLayout(fitted, l);
     this.#wanted.delete(nodeId);
   }
 
@@ -140,8 +159,8 @@ export class RegionSizing {
     if (width === this.#host.width.value) return;
     batch(() => {
       this.#host.width.set(width);
-      // A narrower shell: a side column folds when the columns' least sizes crowd the main area (the shell's fold: no
-      // undo step, never saved, unfolded as it widens), the docked sizes give way so the main area keeps its least width.
+      // A narrower shell: a side column folds when the columns' least sizes crowd the main area (held: no undo step,
+      // never saved, unfolded as it widens), the docked sizes give way so the main area keeps its least width.
       const l = this.#host.layout.value;
       const crowded = this.#host.desktop() ? this.#crowded.apply(l, l, width, this.#host.groupShows).layout : l;
       this.#host.setLayout(this.clampSizes(crowded));

@@ -146,7 +146,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                       // The one the sheet shows again: it closes; another (also one picked before its group folded):
                       // it shows.
                       if (shown.value?.ref === ref && shown.value.kind !== 'card') return picked.set(undefined);
-                      shell.show(viewIdOf(ref), { key: keyOf(ref) });
+                      shell.show(viewIdOf(ref), { key: keyOf(ref), by: 'person', under: 'app' });
                       picked.set(ref);
                     }}
                   >
@@ -175,7 +175,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                         label: changedName(shell, ref, def.title),
                         icon: def.icon,
                         run: () => {
-                          shell.show(viewIdOf(ref), { key: keyOf(ref) });
+                          shell.show(viewIdOf(ref), { key: keyOf(ref), by: 'person', under: 'app' });
                           picked.set(ref);
                         },
                       };

@@ -114,8 +114,8 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'chevrons-right',
       on: () => shell.railShown,
-      run: () => {
-        shell.toggleRail();
+      run: (_args, _ctx, _signal, options) => {
+        shell.toggleRail(undefined, { by: by(options), under: 'app' });
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
       },
     },
@@ -128,8 +128,8 @@ export function shellCommands<Ctx = unknown>(
       // Only with several panes (shell §2.1), or the active pane in a window.
       when: panes,
       on: () => maximized,
-      run: () => {
-        shell.toggleMaximize(shell.activePane.value);
+      run: (_args, _ctx, _signal, options) => {
+        shell.toggleMaximize(shell.activePane.value, { by: by(options) });
         return { message: shell.maximized.value ? t.maximizedMessage : t.allPanesMessage };
       },
     },

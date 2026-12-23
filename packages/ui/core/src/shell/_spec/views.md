@@ -201,10 +201,10 @@ keeps its state (a canvas is not rebuilt).
   third column opened at a crowded width), the person's (`by: 'person'`), part of that act's one undo step, unfolded by
   hand only; caused by anything else (a narrower shell, `setWidth`; an app's write), the shell's (`by: 'shell'`: a fold
   of the column's head that folds it whole, never unfolded by an app's `wake`) that adds no undo step, is never saved
-  (`save` and the undo steps keep the column open: `RegionSizing.persisted`) and unfolds by itself once the width gives
-  it room again, (§2, Folds). Why fold rather than squeeze: under its least a column cuts what it shows, and under
-  `MinMainSize` the content is no longer the centrepiece. Why the shell's own fold: a moment's narrow width (a page
-  still laying out) must not fold a panel for good.
+  (it is a hold a side, named `crowded`: §2, Holds) and unfolds by itself once the width gives it room again. Why fold
+  rather than squeeze: under its least a column cuts what it shows, and under `MinMainSize` the content is no longer the
+  centrepiece. Why the shell's own fold: a moment's narrow width (a page still laying out) must not fold a panel for
+  good.
 - **A splitter's double-click fits its node to its content** (`ShellModel.fit`): a view of it that fits itself
   (`setFitter`: an app's band, back to what its content wants) does it; else the node takes the size the view measures
   (`fitSize`, `components/view/fit.ts`: the node put at its least for one read, plus the most anything in it is cut by

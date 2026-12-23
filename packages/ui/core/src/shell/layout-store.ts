@@ -5,6 +5,7 @@
  */
 
 import { batch, type State } from '@molstar/core/reactive';
+import { deepEqual } from '@molstar/core/util/object';
 import {
   allGroups,
   defaultLayout,
@@ -25,6 +26,7 @@ import {
   validateLayout,
 } from './layout.js';
 import { unfoldColumn } from './folds.js';
+import type { HeldClaims, Holds } from './holds.js';
 import type { RegionSizing } from './region-sizing.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
 import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from './shell-types.js';
@@ -33,12 +35,16 @@ import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from '.
 export interface LayoutStoreHost {
   readonly layout: State<ShellLayout>;
   readonly sizing: RegionSizing;
+  /** What holds have of the layout (shell §2, Holds): let go of by a layout chosen whole, kept over a restore. */
+  readonly holds: Holds;
   readonly placement: PlacementHost;
   /** Every registered view. */
   views(): readonly ShellViewDef[];
   view(ref: string): ShellViewDef | undefined;
   /** The model's one layout write (`reveal`: the view moved, shown where it lands). */
   setLayout(layout: ShellLayout, reveal?: ViewRef): void;
+  /** The same of a whole layout from elsewhere, what holds have of it put over it (`Holds.over`). */
+  setWhole(layout: ShellLayout): void;
   /** `ShellMoves.move`, and `dock` (into the view's home). */
   move(ref: ViewRef, target: DockTarget, rules: MoveRules): Refusal | undefined;
   dock(ref: ViewRef, rules: MoveRules): void;
@@ -60,8 +66,15 @@ export function defaultLayoutOf(layouts: readonly NamedLayout[] | undefined): Sh
 /** A default layout as a reset starts from it: its windows closed, nothing hidden (their views go home). */
 const resetBase = (l: ShellLayout): ShellLayout => ({ ...l, windows: [], hidden: [] });
 
-/** Whether a write changed what a layout keeps (`save`'s value; the ids of nodes aside). */
-const kept = (host: LayoutStoreHost) => JSON.stringify(host.sizing.persisted(host.layout.value));
+/** What there was before a layout chosen whole: shown, kept, held. */
+interface Chosen {
+  readonly layout: ShellLayout;
+  readonly was: ShellLayout;
+  readonly held: HeldClaims | undefined;
+}
+
+/** What a layout keeps (`save`'s value before the views that are not remembered go). */
+const kept = (host: LayoutStoreHost) => host.sizing.persisted(host.layout.value);
 
 /**
  * The layout as a value (shell §2, Persistence), a collaborator of `ShellModel`: `save` hands it out, `restore` takes a
@@ -116,7 +129,7 @@ export class LayoutStore {
   readonly apply = (l: ShellLayout): void => {
     const h = this.#host;
     h.sizing.reset();
-    h.setLayout(h.sizing.clampSizes(placeMissing(h.placement, l, h.views())));
+    h.setWhole(h.sizing.clampSizes(placeMissing(h.placement, l, h.views())));
   };
 
   /** The named layout the layout is now (shell §2, Layouts): the one applied last (or the default's at the start, after a reset), until the person edits it. */
@@ -138,15 +151,34 @@ export class LayoutStore {
     if (rules.locked) return { refused: 'layoutLocked' };
     const l = validateLayout(this.layouts.find((x) => x.id === id)?.layout);
     if (!l) return { refused: 'nowhere' };
-    const before = this.#host.layout.value;
-    const was = kept(this.#host);
+    const back = this.#chosen();
     this.apply(l);
     this.#current = id;
-    if (kept(this.#host) !== was) {
-      this.#own = !!rules.person;
-      return undefined;
-    }
-    this.#host.setLayout(before);
+    return this.#unchanged(back, rules);
+  }
+
+  /**
+   * A layout is chosen whole: the holds let go of what they changed (shell §2, Holds: it is the chooser's now). What
+   * comes back when nothing of it changes (`#unchanged`).
+   */
+  #chosen(): Chosen {
+    const { holds, layout } = this.#host;
+    const back = { layout: layout.value, was: kept(this.#host), held: holds.claimed() };
+    holds.forget();
+    return back;
+  }
+
+  /** Whether the chosen layout is the one there was, shown and kept: refused, as if never written. */
+  #unchanged(back: Chosen, rules: MoveRules): Refusal | undefined {
+    const h = this.#host;
+    // what holds had shown otherwise is a change to who looks at it
+    const shown = !!back.held && !deepEqual(h.layout.value, back.layout);
+    const changed = !deepEqual(kept(h), back.was);
+    // the step that records it is no edit of it (none is recorded when what is kept is the same)
+    if (changed) this.#own = !!rules.person;
+    if (changed || shown) return undefined;
+    h.holds.recall(back.held);
+    h.setLayout(back.layout);
     return { refused: 'unchanged' };
   }
 
@@ -206,8 +238,7 @@ export class LayoutStore {
   reset(rules: MoveRules): Refusal | undefined {
     if (rules.locked) return { refused: 'layoutLocked' };
     const h = this.#host;
-    const before = h.layout.value;
-    const was = kept(h);
+    const back = this.#chosen();
     batch(() => {
       h.forgetSession();
       h.sizing.reset();
@@ -217,11 +248,6 @@ export class LayoutStore {
       h.setLayout(h.embedded() ? setRail(l, false) : l);
     });
     this.#current = this.layouts[0]?.id;
-    if (kept(h) !== was) {
-      this.#own = !!rules.person;
-      return undefined;
-    }
-    h.setLayout(before);
-    return { refused: 'unchanged' };
+    return this.#unchanged(back, rules);
   }
 }

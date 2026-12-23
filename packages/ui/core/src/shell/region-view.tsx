@@ -232,7 +232,7 @@ export function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) 
             ref={ref}
             placement="stage"
             head={shell.view(ref)?.canvas ? 'none' : 'header'}
-            onClose={() => shell.maximize(undefined)}
+            onClose={() => shell.maximize(undefined, { by: 'person' })}
           />
         </div>
       )}

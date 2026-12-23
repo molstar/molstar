@@ -223,7 +223,11 @@ export function ShellView(props: ShellViewProps) {
         },
       },
       { id: 'expanded', active: () => shell.expanded.value, run: () => shell.toggleExpanded(false) },
-      { id: 'maximized', active: () => !!shell.maximized.value, run: () => shell.maximize(undefined) },
+      {
+        id: 'maximized',
+        active: () => !!shell.maximized.value,
+        run: () => shell.maximize(undefined, { by: 'person' }),
+      },
     ],
     // a press on the stage's canvas gives the body's keys to the app's canvas (its tool's Escape first)
     { unfocused: { leaves: '[data-msui-stage-canvas]' }, listen: on },

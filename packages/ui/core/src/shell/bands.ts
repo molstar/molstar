@@ -34,6 +34,7 @@ import {
   type ContentCorner,
   type Insets,
   regionSizeOf,
+  ruledByPerson,
   type ShellViewDef,
   UnmeasuredArea,
   viewIdOf,
@@ -258,7 +259,7 @@ export class ShellBands {
 
   /** Whether the person may change where `ref` lies (not locked, a view they may move); the app always may. */
   #mayMove(ref: ViewRef, options: ActOptions | undefined): boolean {
-    return options?.by !== 'person' || this.#shell.mayMove(ref);
+    return !ruledByPerson(options) || this.#shell.mayMove(ref);
   }
 
   /** Over the content or pushing it (its menu's choice); kept with the layout. */
@@ -283,7 +284,7 @@ export class ShellBands {
    * with the layout, so its content growing no longer grows it. The person's not while locked.
    */
   setSize(ref: ViewRef, px: number, options?: ActOptions): void {
-    if (!this.of(ref) || (options?.by === 'person' && this.#shell.locked.value)) return;
+    if (!this.of(ref) || (ruledByPerson(options) && this.#shell.locked.value)) return;
     const size = Math.round(Math.max(this.minOf(ref), Math.min(this.capOf(ref), px)));
     this.#write(options, (l) => setBand(l, ref, { size }));
   }
@@ -294,7 +295,7 @@ export class ShellBands {
    */
   fit(ref: ViewRef, options?: ActOptions): void {
     const b = this.of(ref);
-    if (!b || (options?.by === 'person' && this.#shell.locked.value)) return;
+    if (!b || (ruledByPerson(options) && this.#shell.locked.value)) return;
     if (this.#shell.fit(b.id, undefined, options)) return;
     this.#write(options, (l) => setBand(l, ref, { size: undefined }));
   }

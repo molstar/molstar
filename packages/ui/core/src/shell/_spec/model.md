@@ -191,6 +191,33 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   clamped), the steps kept. It is value undo: the whole layout goes back to the step's, so an app's own write made after
   the step (a move, a view placed) goes back with it. Why: a drop in the wrong place is one key back, without the app's
   document undo (a layout is not the document); values, not inverse operations, so a step never fails to apply.
+- **Who did it** (`onChange(fn)`, `layout-changes.ts`): every change of the layout is told with its `by`: `person`,
+  `app` (an operation that says no one), `hold:<name>` (as the hold begins and as it lets go), `restore`, `fit` (the
+  shell fitting what shows: its width or the main area's size, a view that shows on a condition). One change an act, at
+  its end, `previous` the layout before it: an act's steps on the way are never told, and one inside another is the
+  outer one's. A listener that writes is told after every listener heard the change before. Every way in says it: a
+  control, a key, a command (its `origin`), a drag (each of its writes; the undo step at its end), a press that raises a
+  window. `ActOptions.under: 'app'`: the person's act through the app's own control is said as theirs under the app's
+  rules (no lock, no chosen views, no undo step). Why: a panel closed by the person is remembered and one a tour hid is
+  not; a reader of the bare layout cannot tell them, nor a move's steps from a close.
+- **Holds** (`hold(name, change, { owner, signal })`, `holds.ts`, `shell-holds.ts`): the layout changed for a while.
+  `change` is a function of the layout value; `release()` gives back what it changed but what someone else, the person
+  or the app, changed since. A layout is read as **parts** (the rail; a view's place, and whether it is hidden; a
+  group's open view, fold and length; a docked size; a band's mode and fold; a window's rectangle): a hold claims the
+  parts it changed, each with the value it wants; under them lies what each is without any hold. So several last at once
+  and let go in any order, a part two want staying while either lasts; a part someone else writes is no hold's from then
+  on (opened and closed again by the person, it stays closed). A shell's own fit takes nothing. Views moved: the
+  structure untouched since, it comes back whole; else each view goes back beside what was next to it. A fold a hold
+  makes is the shell's (`by: 'shell'`); a part that rests or wakes under it is so once the hold lets go.
+  - **Its end**: `release`, its `owner` (a view) closed, hidden or gone, its `signal` aborted, or another hold of its
+    name (in one change). An owner that is not there, and a `change` that throws, hold nothing.
+  - **Never kept**: `save`, the keeper and the undo steps have the layout without holds (`unheld`), and a hold is no
+    undo step. A `restore` or an undo is put under what is held; the person's act that took a part from a hold is a
+    step, and its undo holds the part again. A whole layout chosen (`applyLayout`, `resetLayout`) is written as it is:
+    every hold lets go of what it had.
+  - Why: a mode, a tour or a focus that hides panels has one way back, which never undoes what the person did meanwhile.
+    Why parts, not the layout before: a layout put back whole loses the person's changes, and two holds could end in one
+    order only.
 - **Close** (`close`, the one way out; the menus' Hide is it; docking L2's one close rule): a layer's view leaves its
   layer; a placed view is hidden where it is, its place kept: in any group (the rail's too: ✕ never folds), an edge
   container, the region, a window; a group holding only hidden views stays (a hidden place: its node draws nothing, a
@@ -263,10 +290,10 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   choice. **The keeper** (`keepLayout(shell, store, { debounceMs, onError, timers })`, `keep.ts`): the app's `store` is
   a port (`read()` synchronous, `write(value)` may return a promise); the keeper restores from it once (a value that is
   no layout, or a read that throws, leaves the shell's own), then writes `shell.save()` `debounceMs` (150) after the
-  last layout write; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A failed write
-  goes to `onError` and the next layout write tries again. Why: every app wrote the same debounce around `save`; where
-  the value lives stays the app's. The debounce waits on `timers` when given (a host's clock or a test's), else the
-  global ones: a host that runs its other waits on its own clock keeps the layout's write on it too.
+  last change that is no hold's; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A
+  failed write goes to `onError` and the next layout write tries again. Why: every app wrote the same debounce around
+  `save`; where the value lives stays the app's. The debounce waits on `timers` when given (a host's clock or a test's),
+  else the global ones: a host that runs its other waits on its own clock keeps the layout's write on it too.
 - **Named layouts** (`ShellOptions.layouts: { id, label, layout }[]`, `ShellModel.layouts`,
   `applyLayout(id, options?)`): the app's own arrangements; the shell knows ids, labels and values only. The first is
   the default (what the shell starts from without `layout`, and what the resets return to; none: the shell's own).

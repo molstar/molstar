@@ -8,13 +8,16 @@
 // (a folded header, the left edge strip, the folded bottom's button, the rail while its group is folded) unfolds it so
 // its groups take drops, and when the pointer leaves it without dropping folds it again as it found it: the same fold
 // on the same group, the person's or the part's (`folds.ts`). The one place a part opens without a press (docking
-// Tensions): the app's call, no undo step of its own. The frame's check is allocation-free.
+// Tensions): the person's drag, no undo step of its own. The frame's check is allocation-free.
 
 import { DomHost } from '../dom/index.js';
 import type { DockBoxes } from './dock-targets.js';
 import { foldPlace, foldsContainer, isFolded } from './folds.js';
 import { findGroup, type GroupFold, type Rect, railGroup } from './layout.js';
 import type { ShellModel } from './shell-model.js';
+
+/** The drag is the person's: what it unfolds and folds back is part of its one step (`DockFolds.commit`). */
+const P = { by: 'person' } as const;
 
 /** How long a drag rests on a folded part before it unfolds (ms; docking Defaults). */
 export const DockHoverMs = 500;
@@ -118,15 +121,15 @@ export class DockFolds {
       found.push({ id: head.id, by: head.fold.by });
     this.#opened.push({ id, found, at });
     this.#step ??= this.#shell.layoutStep();
-    this.#shell.unfold(id);
+    this.#shell.unfold(id, undefined, P);
     this.#changed();
   }
 
   /** The folds a part had, back: the person's as the person's, the part's as the part's; the shell's is its rule's. */
   #refold(o: Opened): void {
     for (const f of o.found) {
-      if (f.by === 'part') this.#shell.rest(f.id);
-      else if (f.by === 'person') this.#shell.fold(f.id);
+      if (f.by === 'part') this.#shell.rest(f.id, P);
+      else if (f.by === 'person') this.#shell.fold(f.id, P);
     }
   }
 

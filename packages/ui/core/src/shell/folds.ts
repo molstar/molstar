@@ -92,22 +92,6 @@ export function restGroup(layout: ShellLayout, groupId: string): ShellLayout {
   return setFold(layout, groupId, { by: 'part' });
 }
 
-/**
- * The shell's own fold of a side column's head (shell §3.3, the crowded rule): the column folds whole for the main
- * area's room; an open group only.
- */
-export function squeezeGroup(layout: ShellLayout, groupId: string): ShellLayout {
-  const g = findGroup(layout, groupId)?.group;
-  if (!g || g.fold || !foldPlace(layout, groupId)) return layout;
-  return setFold(layout, groupId, { by: 'shell' });
-}
-
-/** The room came back: what the shell folded unfolds (`squeezeGroup`); any other fold stays. */
-export function unsqueezeGroup(layout: ShellLayout, groupId: string): ShellLayout {
-  const g = findGroup(layout, groupId)?.group;
-  return g?.fold?.by === 'shell' ? setFold(layout, groupId, undefined) : layout;
-}
-
 /** Its content came back: what the part folded unfolds; the person's fold and the shell's stay (shell §2, Folds). */
 export function wakeGroup(layout: ShellLayout, groupId: string): ShellLayout {
   const g = findGroup(layout, groupId)?.group;

@@ -197,8 +197,8 @@ export function paneMenu(
   const region = offered({ kind: 'region', side: 'top' });
   items.push(
     shell.maximized.value === ref
-      ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined) }
-      : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref) },
+      ? { id: 'restore', label: t.showEveryPane, icon: 'minimize-2', run: () => shell.maximize(undefined, P) }
+      : { id: 'maximize', label: t.maximize, icon: 'maximize-2', run: () => shell.maximize(ref, P) },
   );
   if (place.group.views.length > 1 && region) {
     items.push(
