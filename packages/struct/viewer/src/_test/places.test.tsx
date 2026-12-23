@@ -14,7 +14,7 @@
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SceneNode, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
@@ -112,7 +112,7 @@ describe('the stand-in in every place', () => {
     const groups = toolbarGroups(m.viewer, m.viewer.places.toolbar as ToolbarPart[]);
     expect(groups.find((g) => g.id === 'stand')?.items.map((i) => i.id)).toEqual(['stand.toolbar.pill']);
     // the More menu follows its parts' states (a state of its rows)
-    const more = (groups.find((g) => g.id === 'more')!.items[0].menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
+    const more = (groups.find((g) => g.id === 'more')!.items[0].menu as ReadonlyState<readonly MenuItem[]>).value;
     expect(more.map((r) => r.label)).toContain('Stand-in more');
     await plugin.commands.run('hover.set', { target: 'A:10' });
     expect(plugin.models.hover.current.value?.lines.map((l) => l.text)).toContain('Stand-in line');

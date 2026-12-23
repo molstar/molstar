@@ -9,7 +9,8 @@
 // mounts them on its plugin as an extension (`viewer`) when it is created and removes them with it; a headless plugin
 // has none. Effect `view`: never an undo step.
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { memoize1 } from '@molstar/core/util/memoize';
 import {
   codedError,
   type StructCommand,
@@ -121,6 +122,9 @@ function unknownView(name: string): never {
 function viewCommands(host: ViewCommandHost): StructCommand[] {
   const { shell } = host;
   const t = shell.labels;
+  // the panel's state and how the controls show, as a choice of them shows it: a state each, made once
+  const panelIs = memoize1((panel: string) => derive(shell.layout, (l) => panelState(l) === panel));
+  const controlsAre = memoize1((mode: string) => derive(shell.modeOption, (m) => m === mode));
   const view = (name: string) => {
     const ids = host.resolve(name);
     if (ids.length === 1) return ids[0];
@@ -283,6 +287,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       effect: 'view',
       icon: 'fullscreen',
       when: () => shell.fullscreenAvailable.value,
+      whenChanged: shell.fullscreenAvailable,
       on: () => shell.fullscreen,
       async run(args) {
         if (args.on === undefined || args.on !== shell.fullscreen.value) shell.requestFullscreen(args.on);
@@ -315,6 +320,12 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Set the layout',
       category: Category,
       effect: 'view',
+      on: (_c, given) =>
+        given?.panel
+          ? panelIs(given.panel as string)
+          : given?.controls
+            ? controlsAre(given.controls as string)
+            : undefined,
       alias: ['layout', 'controls', 'panel'],
       async run(args) {
         // embedded is the host's choice (`layout.mode`, by option only: ui shell §2, Modes): a person's controls never
@@ -345,6 +356,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       icon: 'glasses',
       alias: ['vr', 'ar', 'virtual reality', 'augmented reality', 'headset'],
       when: () => (host.xr?.supported.value ? true : 'This browser offers no XR session here'),
+      ...(host.xr ? { whenChanged: host.xr.supported } : {}),
       on: () => host.xr?.presenting ?? false,
       async run(args) {
         const xr = host.xr;

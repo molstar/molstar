@@ -9,7 +9,7 @@
 // action a command run as the person's. The inspectors are another chunk's (`particle-inspector.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Ref } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
 import { hexOf } from '../volume/volume-words.js';
@@ -93,7 +93,7 @@ export class ParticleRows {
     );
   }
 
-  menu(ref: Ref, kind: string): ContextMenuItem[] {
+  menu(ref: Ref, kind: string): MenuItem[] {
     const has = (id: string) => this.host.plugin.commands.get(id) !== undefined;
     const run = (id: string, args: object) => () => void this.host.run(id, args);
     if (kind === 'particles-representation') {
@@ -112,11 +112,11 @@ export class ParticleRows {
               icon: 'plus' as const,
               run: () => {},
               items: particleTypes(list).map(
-                (t): ContextMenuItem => ({
+                (t): MenuItem => ({
                   id: `type:${t.value}`,
                   label: t.label,
-                  icon: t.icon as ContextMenuItem['icon'],
-                  ...(t.disabled ? { disabled: t.disabled } : {}),
+                  icon: t.icon as MenuItem['icon'],
+                  ...(t.disabled ? { reason: t.disabled } : {}),
                   run: run('particles.add-representation', { list: ref, type: t.value }),
                 }),
               ),

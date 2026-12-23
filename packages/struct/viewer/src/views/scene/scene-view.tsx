@@ -102,13 +102,9 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
               <Button
                 variant="ghost"
                 size="xs"
-                title={a.label}
-                aria-label={a.label}
-                icon={<Icon name={a.icon!} />}
-                onClick={(e: MouseEvent) => {
-                  e.stopPropagation();
-                  a.run();
-                }}
+                action={a}
+                // the row under it is not picked too
+                onClick={(e: MouseEvent) => e.stopPropagation()}
               />
             ))
         : null}

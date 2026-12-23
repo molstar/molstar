@@ -9,7 +9,7 @@
 // answered by the chunk (undefined: not a particle row, or not loaded yet; the rows are drawn again when it arrives).
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
 import type { SceneRow } from '../scene/scene-tree.js';
@@ -102,7 +102,7 @@ export class SceneParticles {
   }
 
   /** A list's "…" (Add representation ›, Focus) or a representation's; Move and Remove are the tree's. */
-  menu(row: SceneRow): ContextMenuItem[] {
+  menu(row: SceneRow): MenuItem[] {
     return this.#mine(row)?.menu(row.id!, row.kind!) ?? [];
   }
 

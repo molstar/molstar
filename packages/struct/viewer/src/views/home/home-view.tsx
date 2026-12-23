@@ -13,7 +13,7 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { ariaKeyShortcut, formatChord } from '@molstar/ui/keys/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
@@ -51,7 +51,7 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
       open={well.open}
       footer={
         well.label
-          ? () => <ActionFooter label={well.label} busy={well.busy} onApply={() => void well.run()} />
+          ? () => <ActionFooter action={{ label: well.label ?? '', run: () => void well.run() }} busy={well.busy} />
           : undefined
       }
     >
@@ -135,9 +135,8 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
                 variant="ghost"
                 icon={<Icon name="command" />}
                 title="Open the command menu"
-                // its key, beside it as text: the button's shortcut (ui's styles §10)
-                aria-keyshortcuts={derive(menuKey, (k) => k && ariaKeyShortcut(k))}
-                onClick={(e: MouseEvent) => item.run?.(e.currentTarget as Element)}
+                action={item}
+                source={ctx.plugin.commands}
               >
                 Search every command
               </Button>

@@ -11,10 +11,9 @@
 // the canvas's settings, Help); the toolbar's buttons are the shell's and the stage's own, each a command.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { formatChord } from '@molstar/ui/keys/keys';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { GlassWordmark } from './parts/logo/glass-wordmark.js';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
 import type { PlaceContribution } from './spec.js';
 import { StatusBadge } from './views/status-badge.js';
@@ -32,7 +31,8 @@ import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
 import { StateTreeView } from './views/state-tree/state-tree-view.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
 import type { StructViewer } from './viewer.js';
-import { type ControlsDisplay, type PanelState, panelState } from './commands.js';
+import { type ControlsDisplay, type PanelState } from './commands.js';
+import { commandKey } from './keys.js';
 import { UnitCellRow } from './views/scene/scene-unit-cell.js';
 
 /** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
@@ -88,10 +88,9 @@ const KindLevelRows: readonly (readonly [NodeKind, string, readonly (readonly [N
  * The picking levels (viewer › Stage): the structure's, then a group per other kind in the scene (a volume's, a
  * shape's, a list's), one level kept per kind (`selection.set-granularity { kind, level }`).
  */
-function levelMenu(v: StructViewer): ReadonlyState<readonly ToolbarMenuRow[]> {
-  const { selection, scene } = v.plugin.models;
-  const levels = selection.levels;
-  const structure: ToolbarMenuRow[] = Levels.map(([level, label, icon]) => ({
+function levelMenu(v: StructViewer): ReadonlyState<readonly MenuItem[]> {
+  const { scene } = v.plugin.models;
+  const structure: MenuItem[] = Levels.map(([level, label, icon]) => ({
     id: level,
     label,
     icon,
@@ -99,22 +98,22 @@ function levelMenu(v: StructViewer): ReadonlyState<readonly ToolbarMenuRow[]> {
       ? { group: 'instances', ...(level === 'element-instances' ? { heading: 'All instances' } : {}) }
       : {}),
     choice: true,
-    pressed: derive(levels, (l) => l.structure === level),
-    run: () => void v.run('selection.set-granularity', { level }),
+    command: 'selection.set-granularity',
+    values: { level },
   }));
   const kindRows = new Map(
     KindLevelRows.map(([kind, heading, rows]) => [
       kind,
       rows.map(
-        ([level, label, icon], i): ToolbarMenuRow => ({
+        ([level, label, icon], i): MenuItem => ({
           id: `${kind}:${level}`,
           label,
           icon,
           group: kind,
           ...(i === 0 ? { heading } : {}),
           choice: true,
-          pressed: derive(levels, (l) => l[kind] === level),
-          run: () => void v.run('selection.set-granularity', { kind, level }),
+          command: 'selection.set-granularity',
+          values: { kind, level },
         }),
       ),
     ]),
@@ -147,16 +146,15 @@ const Displays: readonly (readonly [ControlsDisplay, string])[] = [
 ];
 
 /** The Controls submenu (viewer › Layout, Layout modes): the panel's state, then how the controls show (not embedded). */
-function controlsMenu(v: StructViewer): ToolbarMenuRow[] {
-  const panel = derive(v.shell.layout, panelState);
-  const rows: ToolbarMenuRow[] = PanelStates.map(([state, label], i) => ({
+function controlsMenu(v: StructViewer): MenuItem[] {
+  const rows: MenuItem[] = PanelStates.map(([state, label], i) => ({
     id: `panel:${state}`,
     label,
     group: 'panel',
     ...(i === 0 ? { heading: 'Panel' } : {}),
     choice: true,
-    pressed: derive(panel, (p) => p === state),
-    run: () => void v.run('view.set-layout', { panel: state }),
+    command: 'view.set-layout',
+    values: { panel: state },
   }));
   if (v.shell.modeOption.value === 'embedded') return rows;
   return rows.concat(
@@ -166,8 +164,8 @@ function controlsMenu(v: StructViewer): ToolbarMenuRow[] {
       group: 'display',
       ...(i === 0 ? { heading: 'Display' } : {}),
       choice: true,
-      pressed: derive(v.shell.modeOption, (m) => m === mode),
-      run: () => void v.run('view.set-layout', { controls: mode }),
+      command: 'view.set-layout',
+      values: { controls: mode },
     })),
   );
 }
@@ -293,12 +291,12 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.clear-focus',
-      label: 'Clear focus (Esc)',
+      label: 'Clear focus',
       icon: 'locate-off',
       group: 'focus',
-      command: 'focus.clear',
+      // Escape's command, the focus its first rung (plugin › Focus › Escape): its key is the button's
+      command: 'focus.escape',
       visible: (v) => derive(v.plugin.models.focus.current, (f) => f !== undefined),
-      run: (v) => void v.run('focus.clear'),
     },
     {
       place: 'canvas-toolbar',
@@ -307,8 +305,7 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'rotate-3d',
       group: 'mode',
       command: 'selection.set-mode',
-      pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'interact'),
-      run: (v) => void v.run('selection.set-mode', { mode: 'interact' }),
+      values: { mode: 'interact' },
     },
     {
       place: 'canvas-toolbar',
@@ -319,9 +316,6 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'view',
       where: 'more',
       command: 'camera.spin',
-      pressed: (v) =>
-        derive(v.plugin.models.settings.device, (d) => (d.animate as { name?: string } | undefined)?.name === 'spin'),
-      run: (v) => void v.run('camera.spin'),
     },
     {
       place: 'canvas-toolbar',
@@ -330,8 +324,7 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'mouse-pointer-click',
       group: 'mode',
       command: 'selection.set-mode',
-      pressed: (v) => derive(v.plugin.models.selection.mode, (m) => m === 'select'),
-      run: (v) => void v.run('selection.set-mode', { mode: 'select' }),
+      values: { mode: 'select' },
       menu: levelMenu,
       badge: (v) =>
         derive(v.plugin.models.selection.granularity, (g) => Levels.find(([l]) => l === g)?.[2] ?? undefined),
@@ -342,11 +335,11 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Measure',
       icon: 'ruler',
       group: 'view',
-      shortcut: { command: 'measurement.tool' },
       where: 'more',
-      command: 'measurement.start',
+      needs: 'measurement.start',
+      keys: (v) => commandKey(v.plugin, 'measurement.tool'),
       // the measure tool (plugin › Tools › Tool mode): pressed while on, a press ends it
-      pressed: (v) => derive(v.plugin.models.tool, (t) => t?.id === 'measure'),
+      on: (v) => derive(v.plugin.models.tool, (t) => t?.id === 'measure'),
       run: (v) =>
         void (v.plugin.models.tool.value?.id === 'measure'
           ? v.run('tool.clear')
@@ -363,7 +356,8 @@ export function DefaultParts(): PlaceContribution[] {
         ).map(([kind, label]) => ({
           id: `measure:${kind}`,
           label,
-          run: () => void v.run('tool.set', { tool: 'measure', args: { kind } }),
+          command: 'tool.set',
+          values: { tool: 'measure', args: { kind } },
         })),
     },
     // v5's viewport toggles (viewer › Stage › The toolbar): illumination, a look item (one step); XR where offered
@@ -374,8 +368,8 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'lightbulb',
       group: 'view',
       where: 'more',
-      command: 'canvas.set',
-      pressed: (v) => derive(v.plugin.models.canvas.look(), (l) => l.illumination.on),
+      needs: 'canvas.set',
+      on: (v) => derive(v.plugin.models.canvas.look(), (l) => l.illumination.on),
       run: (v) =>
         void v.run('canvas.set', {
           look: { illumination: { on: !v.plugin.models.canvas.look().value.illumination.on } },
@@ -394,9 +388,6 @@ export function DefaultParts(): PlaceContribution[] {
         derive([v.xr.supported, v.plugin.models.settings.device], (on, d) =>
           d.xr === 'always' ? true : d.xr !== 'never' && on,
         ),
-      disabled: (v) => derive(v.xr.supported, (on) => (on ? false : 'This browser offers no XR session here')),
-      pressed: (v) => v.xr.presenting,
-      run: (v) => void v.run('view.xr'),
     },
     {
       place: 'canvas-toolbar',
@@ -405,22 +396,12 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'refresh-cw',
       group: 'camera',
       command: 'camera.reset',
-      run: (v) => void v.run('camera.reset'),
       menu: (v) => [
-        { id: 'reset', label: 'Reset', icon: 'refresh-cw', run: () => void v.run('camera.reset') },
-        ...(has(v, 'camera.orient')
-          ? [{ id: 'orient', label: 'Orient', icon: 'rotate-3d' as const, run: () => void v.run('camera.orient') }]
-          : []),
+        { id: 'reset', label: 'Reset', icon: 'refresh-cw', command: 'camera.reset' },
+        ...(has(v, 'camera.orient') ? [{ id: 'orient', icon: 'rotate-3d' as const, command: 'camera.orient' }] : []),
         // v5's Reset Axes beside Orient Axes (its viewport's camera controls)
         ...(has(v, 'camera.reset-axes')
-          ? [
-              {
-                id: 'reset-axes',
-                label: 'Reset axes',
-                icon: 'axis-3d' as const,
-                run: () => void v.run('camera.reset-axes'),
-              },
-            ]
+          ? [{ id: 'reset-axes', icon: 'axis-3d' as const, command: 'camera.reset-axes' }]
           : []),
       ],
     },
@@ -431,9 +412,7 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'maximize-2',
       group: 'camera',
       command: 'view.expand',
-      pressed: (v) => v.shell.expanded,
       // one click (the author, 2026-11-30): Fullscreen and the layout's modes are the view menu's Layout group
-      run: (v) => void v.run('view.expand'),
     },
     {
       place: 'canvas-toolbar',
@@ -444,7 +423,7 @@ export function DefaultParts(): PlaceContribution[] {
       where: 'more',
       command: 'view.open',
       // Settings at the canvas's part (viewer › Settings: one tab, the canvas first)
-      run: (v) => void v.run('view.open', { view: 'core.tab.settings', section: 'canvas' }),
+      values: { view: 'core.tab.settings', section: 'canvas' },
     },
     {
       place: 'canvas-toolbar',
@@ -453,9 +432,8 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'download',
       group: 'look',
       where: 'more',
-      shortcut: { command: 'view.export' },
       command: 'view.export',
-      run: (v) => void v.run('view.export', { section: 'image' }),
+      values: { section: 'image' },
     },
     // the sequence band (viewer › Sequence): a pane of the split stage above the canvas while the followed structure
     // has polymers and a chain shown; what it shows is the Sequence node's in Scene
@@ -480,8 +458,9 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'sequence',
       group: 'look',
       where: 'more',
-      command: 'sequence.set-style',
-      run: (v) => void v.run('view.open', { view: 'core.tab.scene', section: 'sequence' }),
+      needs: 'sequence.set-style',
+      command: 'view.open',
+      values: { view: 'core.tab.scene', section: 'sequence' },
     },
     // the view menu's Layout group: v5's layout modes (viewer › Layout, Layout modes); Expand is the pill's button
     {
@@ -492,10 +471,6 @@ export function DefaultParts(): PlaceContribution[] {
       group: 'layout',
       where: 'more',
       command: 'view.fullscreen',
-      pressed: (v) => v.shell.fullscreen,
-      // greyed only where the page does not allow it, with why (followed: the shell knows once it is mounted)
-      disabled: (v) => derive(v.shell.fullscreenAvailable, (a) => (a === true ? false : a)),
-      run: (v) => void v.run('view.fullscreen'),
     },
     {
       place: 'canvas-toolbar',
@@ -504,8 +479,9 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'panel-right',
       group: 'layout',
       where: 'more',
-      command: 'view.show-tabs',
-      // the row says what it does now (decided): Show controls while they are hidden, Hide controls while shown
+      needs: 'view.show-tabs',
+      // the row says what it does now (decided): Show controls while they are hidden, Hide controls while shown; so not
+      // the command, a toggle whose row has a check
       labelOf: (v) => derive(v.shell.railShown, (s) => (s ? 'Hide controls' : 'Show controls')),
       run: (v) => void v.run('view.show-tabs'),
     },
@@ -516,7 +492,7 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'layout-grid',
       group: 'layout',
       where: 'more',
-      command: 'view.set-layout',
+      needs: 'view.set-layout',
       menu: controlsMenu,
     },
     // the rail's corner: the command menu (viewer › Command menu), mod+K
@@ -526,9 +502,7 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Search commands',
       icon: 'command',
       corner: true,
-      caption: formatChord({ key: 'k', mod: true }),
-      // the command, as mod+K: a key, the rail and a host open it the same way
-      run: (v) => void v.run('view.open-commands'),
+      command: 'view.open-commands',
     },
     // Scene › Extras: a crystal's unit cell, off at first (viewer › Scene › Extras)
     UnitCellRow,

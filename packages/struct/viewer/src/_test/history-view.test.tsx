@@ -88,7 +88,7 @@ describe('History (viewer › History and Log)', () => {
     expect(panel()).toBeTruthy();
     expect(el.textContent).not.toContain('Nothing done yet.');
     expect(panel().textContent).toContain('Nothing has happened yet.');
-    expect(button(panel(), 'Undo')?.disabled).toBe(true);
+    expect(button(panel(), 'Undo')?.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('three steps oldest first under Start, the latest current, each with who ran it and its target', async () => {

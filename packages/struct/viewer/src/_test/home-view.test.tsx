@@ -21,7 +21,7 @@ import { manualClock } from '@molstar/struct-plugin/testing';
 import { DefaultStructViewerSpec } from '../index.js';
 import { domView } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
-import { ligandsCif, microtasks, mountViewer } from './fixture.js';
+import { ligandsCif, microtasks, mountViewer, labelsOf, nowOf } from './fixture.js';
 
 const cif = readFileSync(resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif'));
 
@@ -137,8 +137,8 @@ describe('the session line (F-HOME-1)', () => {
     expect(home().querySelector('[data-home-session]')).toBeNull();
     // no confirm dialog: the status line says it, with Undo
     expect(m.el.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull();
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo']);
-    status()!.actions![0].run();
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo']);
+    nowOf(plugin, status()!.actions![0]).run!();
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(1);
@@ -295,7 +295,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await download('1cbs');
     expect(structures()).toBe(1);
     expect(status()).toMatchObject({ kind: 'success' });
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo']);
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo']);
     expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')?.group.active).toBe('core.tab.scene');
   });
 
@@ -321,8 +321,8 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await microtasks();
     expect(steps()).toBe(before);
     expect(status()?.text).toMatch(/loaded already/);
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Load a copy']);
-    status()!.actions![0].run();
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Load a copy']);
+    nowOf(plugin, status()!.actions![0]).run!();
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(2);
@@ -335,8 +335,8 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await microtasks();
     await download('1cbs 1grm');
     expect(structures()).toBe(2);
-    expect(status()?.actions?.map((a) => a.label)).toEqual(['Undo', 'Load a copy']);
-    status()!.actions![1].run();
+    expect(labelsOf(plugin, status()?.actions)).toEqual(['Undo', 'Load a copy']);
+    nowOf(plugin, status()!.actions![1]).run!();
     await plugin.settle();
     await microtasks();
     expect(structures()).toBe(3);
@@ -364,7 +364,7 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     await download('9xyz');
     expect(structures()).toBe(0);
     expect(status()).toMatchObject({ kind: 'error' });
-    expect(status()?.actions?.map((a) => a.label)).toContain('Retry');
+    expect(labelsOf(plugin, status()?.actions)).toContain('Retry');
     expect(idsField().value).toBe('9xyz');
     // the well is the same element, its class unchanged (its height is the pane's look, not jsdom's)
     expect(well('data.load-entry')).toBe(w);

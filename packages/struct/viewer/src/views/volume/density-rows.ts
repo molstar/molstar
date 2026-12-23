@@ -10,7 +10,7 @@
 // a channel's level, color and eye, each action a `volume.set-streaming` run as the person's.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Transactions } from '@molstar/ui/commands/transactions';
 import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
@@ -160,7 +160,7 @@ export class DensityRows {
     return r;
   }
 
-  menu(structure: Ref): ContextMenuItem[] {
+  menu(structure: Ref): MenuItem[] {
     const run = (args: object) => () => void this.setStreaming({ structure, ...args });
     if (this.failed(structure)) return [{ id: 'retry', label: 'Retry', icon: 'refresh-cw', run: run({ retry: true }) }];
     return [
@@ -171,7 +171,7 @@ export class DensityRows {
   }
 
   /** The structure menu's Stream density, while it is offered and off. */
-  structureMenu(structure: Ref): ContextMenuItem[] {
+  structureMenu(structure: Ref): MenuItem[] {
     const s = this.#streams.value.get(structure);
     if (!s?.offered || s.on) return [];
     return [

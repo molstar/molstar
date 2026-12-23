@@ -12,7 +12,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Pending } from '@molstar/ui/components/button/pending';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
@@ -439,7 +439,7 @@ export class StateTreePageModel {
    * The "…" of a cell (or `root`, the toolbar's Add): v5's actions that apply to it, Add (a transformer, by name),
    * Retry when it failed, Remove. Read when it opens.
    */
-  async menu(ref: string): Promise<ContextMenuItem[]> {
+  async menu(ref: string): Promise<MenuItem[]> {
     const model = this.host.plugin.models.stateTree;
     const node = ref === RootRef ? undefined : model.get(ref);
     if (ref !== RootRef && !node) return [];
@@ -452,10 +452,10 @@ export class StateTreePageModel {
     const choice = (kind: 'action' | 'transformer') => (a: StateApplicable) => ({
       id: `${kind}:${a.id}`,
       label: `${a.name}…`,
-      ...(failed ? { disabled: failed } : {}),
+      ...(failed ? { reason: failed } : {}),
       run: () => this.startAdding(ref, kind, a),
     });
-    const items: ContextMenuItem[] = (under?.actions ?? []).map(choice('action'));
+    const items: MenuItem[] = (under?.actions ?? []).map(choice('action'));
     if (under?.transformers.length) {
       items.push({
         id: 'add',

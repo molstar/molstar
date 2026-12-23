@@ -12,13 +12,24 @@
 
 import { flush } from '@molstar/ui/dom';
 import { Icon } from '@molstar/ui/components/icon/icon';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { StructPlugin, Target } from '@molstar/struct-plugin';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { selectionChrome } from '../views/selection/selection-bar-view.js';
 import { loadSelectionPanel } from '../views/selection/selection-tab.js';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { defaultPlugin, fakeFont, holdStyles, key, load1cbs, microtasks, mountViewer } from './fixture.js';
+import {
+  defaultPlugin,
+  fakeFont,
+  holdStyles,
+  key,
+  load1cbs,
+  microtasks,
+  mountViewer,
+  labelsOf,
+  nowOf,
+} from './fixture.js';
 
 holdStyles();
 
@@ -156,7 +167,7 @@ describe('the Selection panel (F-SEL-11)', () => {
     // plugin › Selection › Marks)
     const status = m!.viewer.status.current.value;
     expect(status?.text).toBe('Colored A 10–17 · 8 residues');
-    expect(status?.actions?.map((a) => a.label)).toContain('Undo');
+    expect(labelsOf(plugin, status?.actions)).toContain('Undo');
     expect(plugin.models.canvas.shownMark.value).toBeUndefined();
     await plugin.api.representation.clearLayers({});
   });
@@ -675,7 +686,7 @@ describe('the selection bar (F-SEL-10)', () => {
     const toast = m!.viewer.status.current.value;
     expect(toast?.text).toBe(`Hidden: ${what}, transparency 100 %`);
     expect(what).toBe('REA 200 A');
-    expect(toast?.actions?.map((a) => a.label)).toEqual(['Undo']);
+    expect(labelsOf(plugin, toast?.actions)).toEqual(['Undo']);
     expect(plugin.models.history.steps.value[0].label).toBe(`Hide ${what}`);
     button(bar()!, 'Color').click();
     await settle();
@@ -800,11 +811,11 @@ describe('the measure tool on the stage (F-MEAS-4)', () => {
     await settle();
     // the toolbar's Measure menu: its kinds, each the tool on at it
     const place = m!.viewer.spec.places.find((p) => p.id === 'core.toolbar.measure') as unknown as {
-      menu(v: unknown): { id: string; run(): void }[];
+      menu(v: unknown): MenuItem[];
     };
     const items = place.menu(m!.viewer);
     expect(items.map((i) => i.id)).toEqual(['measure:distance', 'measure:angle', 'measure:dihedral', 'measure:label']);
-    items[2].run();
+    nowOf(plugin, items[2]).run!();
     await settle();
     expect(plugin.models.tool.value?.args).toMatchObject({ kind: 'dihedral' });
     await m!.viewer.run('tool.clear');
@@ -838,10 +849,10 @@ describe('the atom and canvas menus (A5)', () => {
       'Copy address',
     ]);
     expect(items[4].items?.[0].picture).toEqual({ color: '#e15759' });
-    items[0].run();
+    nowOf(plugin, items[0]).run!();
     await settle();
     expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
-    items[6].run();
+    items[6].run!();
     await settle();
     expect(plugin.models.tool.value?.id).toBe('measure');
     expect(plugin.models.measureTool.value?.picks).toHaveLength(1);
@@ -860,7 +871,7 @@ describe('the atom and canvas menus (A5)', () => {
     const b = model();
     const steps = plugin.models.history.steps.value.length;
     const color = rowsOf(b, picked('A:12')).find((i) => i.id === 'color')!;
-    color.items!.find((i) => i.label === 'Orange')!.run();
+    color.items!.find((i) => i.label === 'Orange')!.run!();
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     const structure = plugin.models.scene.roots.value[0].id;
@@ -889,16 +900,14 @@ describe('the atom and canvas menus (A5)', () => {
     await plugin.commands.run('history.undo');
     steps--;
     const rows = rowsOf(b, picked('A:12'));
-    rows
-      .find((i) => i.id === 'show-as')!
-      .items!.find((i) => i.id === 'spacefill')!
-      .run();
+    rows.find((i) => i.id === 'show-as')!.items!.find((i) => i.id === 'spacefill')!.run!();
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(++steps);
     // a residue no earlier test made a component of
-    rowsOf(b, picked('A:77'))
-      .find((i) => i.id === 'component')!
-      .run();
+    nowOf(
+      plugin,
+      rowsOf(b, picked('A:77')).find((i) => i.id === 'component'),
+    ).run!();
     await settle();
     expect(plugin.models.history.steps.value.length).toBe(++steps);
     await plugin.commands.run('history.undo');
@@ -913,7 +922,7 @@ describe('the atom and canvas menus (A5)', () => {
     const b = model();
     const items = b.canvasMenu();
     expect(items.map((i) => i.label)).toEqual(['Reset camera', 'Back', 'Select all', 'Clear selection', 'Screenshot']);
-    expect(items[3].disabled).toBe('Nothing is selected');
+    expect(items[3].reason).toBe('Nothing is selected');
     expect(items[3].icon).toBe('square-dashed-x');
     b.dispose();
   });
@@ -923,7 +932,7 @@ describe('the atom and canvas menus (A5)', () => {
     const canvas = m!.el.querySelector('[data-struct-canvas]') as HTMLElement;
     canvas.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     await settle();
-    expect(menuRows().map((r) => r.textContent?.trim())).toContain('Reset camera');
+    expect(menuRows().map((r) => r.textContent?.trim())).toContain('Reset cameraR');
     closeMenus();
   });
 });

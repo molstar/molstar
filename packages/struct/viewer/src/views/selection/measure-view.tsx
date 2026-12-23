@@ -12,7 +12,7 @@
 // options for every measurement in a fold. All state is `MeasureSectionModel`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
+import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
 import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
@@ -23,7 +23,6 @@ import { type Child, For, Show, uniqueId } from '@molstar/ui/dom';
 import { RowOptions, ViewRow } from '@molstar/ui/components/view/row';
 import { ViewHeading } from '@molstar/ui/components/view/blocks';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
-import { ariaKeyShortcut } from '@molstar/ui/keys/keys';
 import { Eye } from '../scene/scene-eye.js';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
 
@@ -39,11 +38,13 @@ function Points(props: { model: MeasureSectionModel }) {
     <Button
       variant="ghost"
       size="xs"
-      icon={<Icon name="mouse-pointer-click" />}
-      title="Pick points on the canvas · Esc stops"
-      pressed={model.toolOn}
-      aria-keyshortcuts={derive(model.toolKey, (k) => k && ariaKeyShortcut(k))}
-      onClick={() => void model.toggleTool()}
+      action={{
+        label: 'Pick points on the canvas · Esc stops',
+        icon: 'mouse-pointer-click',
+        keys: model.toolKey,
+        on: model.toolOn,
+        run: () => void model.toggleTool(),
+      }}
     />
   ) as HTMLElement;
   return (
@@ -112,7 +113,7 @@ function Points(props: { model: MeasureSectionModel }) {
  */
 function Kinds(props: { model: MeasureSectionModel }) {
   const { model } = props;
-  const actions = model.kinds.value.map((first, index): ToolbarAction => {
+  const actions = model.kinds.value.map((first, index): ActionToolbarItem => {
     const row = derive(model.kinds, (k) => k[index] as MeasureKindRow);
     return {
       id: first.kind,

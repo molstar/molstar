@@ -18,7 +18,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { DefaultStructViewerSpec, type StructViewerSpec } from '../index.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { stageMenus } from '../views/selection/selection-bar-view.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, load1cbs, microtasks, mountViewer, labelsOf } from './fixture.js';
 
 let plugin: StructPlugin;
 type Mounted = Awaited<ReturnType<typeof mountViewer>>;

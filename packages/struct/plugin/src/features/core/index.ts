@@ -60,17 +60,21 @@ export function historyCommands(history: HistoryModel<Checkpoint>): StructComman
     category: 'History',
     effect: 'history',
     shortcut: { key: 'z', mod: true },
+    icon: 'undo-2',
     when: () => historyRefusal(history, history.undoBlocked.value) ?? true,
+    whenChanged: history.undoBlocked,
     run: async () => moved(history, await history.undo(), 'Undid'),
   };
   const redo: StructCommand = {
     id: 'history.redo',
     title: 'Redo',
+    icon: 'redo-2',
     category: 'History',
     effect: 'history',
     shortcut: { key: 'z', mod: true, shift: true },
     when: () =>
       history.canRedo.value ? true : { message: history.labels.nothingToRedo, code: 'struct.history.nothing-to-redo' },
+    whenChanged: history.canRedo,
     run: async () => moved(history, await history.redo(), 'Redid'),
   };
   const go: StructCommand<{ step: number }, { step: number }> = {

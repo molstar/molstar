@@ -11,11 +11,12 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { KeyChord } from '@molstar/ui/keys/keys';
 import type { IconRef } from '@molstar/ui/components/icon/icon';
 import type { ParamEditor, ParamEditorKey } from '@molstar/ui/forms/params/params-editors';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { Live } from '@molstar/ui/components/action/action';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
@@ -129,34 +130,36 @@ export interface StageTopPart extends PartBase {
   readonly endInset?: { readonly x?: number; readonly y?: number };
 }
 
-/** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */
+/**
+ * A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` a row under More. It is
+ * an action (ui's action §1), under the part's `label` and `icon`: the `command` it names, whose key, state and reason it
+ * shows, or, with `run` or `pane`, one of its own.
+ */
 export interface ToolbarPart extends PartBase {
   readonly place: 'canvas-toolbar';
   readonly group: string;
   readonly where?: 'pill' | 'more';
+  /** The command a press runs as the person, with `values`; absent from the plugin, the part is not shown. */
+  readonly command?: string;
+  readonly values?: Readonly<Record<string, unknown>>;
+  menu?(viewer: StructViewer): Live<readonly MenuItem[]>;
+  /** What a press does in place of a command (a toggle by what is on now), its state `on`, its key `keys`. */
   run?(viewer: StructViewer, anchor: HTMLElement): void;
-  menu?(viewer: StructViewer): readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
-  pressed?(viewer: StructViewer): ReadonlyState<boolean>;
+  on?(viewer: StructViewer): ReadonlyState<boolean>;
+  keys?(viewer: StructViewer): Live<string | KeyChord | undefined>;
+  /** A command it needs and does not name: absent from the plugin, the part is not shown. */
+  readonly needs?: string;
   /**
    * The stage pane it toggles (the pane's id): pressed while the pane is open and on screen (a docked pane covered by
    * another panel of its group is open on the rail, not shown: the button is not pressed), a press shows the pane
-   * (`command` when given, else `view.open`) or, shown, closes it. `run` and `pressed` override.
+   * (`command` when given, else `view.open`) or, shown, closes it.
    */
   readonly pane?: string;
   /** Its words by state, for a row under More that says what it does now (Show controls, Hide controls), not a check. */
   labelOf?(viewer: StructViewer): ReadonlyState<string>;
-  /** Shown while this holds (default: while its command is composed, `command`). */
+  /** Shown while this holds (default: always). */
   visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
-  /** Greyed while this holds, a string its reason (Fullscreen where the page does not allow it); followed as it changes. */
-  disabled?(viewer: StructViewer): ReadonlyState<boolean | string>;
   badge?(viewer: StructViewer): ReadonlyState<IconRef | undefined>;
-  /** The command it runs: absent from the plugin, the button is not shown. */
-  readonly command?: string;
-  /**
-   * Its key, the view menu's key hint at the row's end, never in the label: a command's (`{ command }`), as the keymap
-   * has it now, or as text (`mod+E`, ui's `keyHint`) for a part whose key is no command's.
-   */
-  readonly shortcut?: string | { readonly command: string };
 }
 
 /**
@@ -166,10 +169,13 @@ export interface ToolbarPart extends PartBase {
 export interface RailItemPart extends PartBase {
   readonly place: 'rail-item';
   readonly corner?: boolean;
-  /** A short text under the icon (a key: `⌘K`). */
+  /** The command a press runs as the person, its key under the icon; or `run`. */
+  readonly command?: string;
+  readonly values?: Readonly<Record<string, unknown>>;
+  /** A short text under the icon, in place of the key. */
   readonly caption?: string;
-  run?(viewer: StructViewer, anchor: Element): void;
-  menu?(viewer: StructViewer): readonly ContextMenuItem[];
+  run?(viewer: StructViewer, anchor: HTMLElement): void;
+  menu?(viewer: StructViewer): readonly MenuItem[];
 }
 
 /** A corner of the stage a canvas overlay sits in. */

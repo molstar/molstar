@@ -285,8 +285,8 @@ describe('the Snapshots tab model (viewer › Snapshots)', () => {
     for (const title of ['A', 'B', 'C']) await plugin.commands.run('snapshot.add', { title });
     const first = m.rowMenu('a');
     expect(first.map((i) => i.id)).toEqual(['retake', 'up', 'down', 'remove']);
-    expect(first[1].disabled).toBe('It is the first');
-    expect(m.rowMenu('c')[2].disabled).toBe('It is the last');
+    expect(first[1].reason).toBe('It is the first');
+    expect(m.rowMenu('c')[2].reason).toBe('It is the last');
     await m.moveBy('c', -1);
     expect(plugin.models.snapshots.steps.value.map((s) => s.key)).toEqual(['a', 'c', 'b']);
     expect(await m.moveBy('a', -1)).toBeUndefined();

@@ -189,7 +189,7 @@ describe('the summary (F-SEL-11)', () => {
   });
 
   it('its row: Select all, Invert, Expand to, Around, each its command; the last two need a selection', async () => {
-    expect(model.actions().map((i) => [i.label, i.disabled])).toEqual([
+    expect(model.actions().map((i) => [i.label, i.reason])).toEqual([
       ['Select all', undefined],
       ['Invert', undefined],
       ['Expand to', 'Select something first'],
@@ -199,7 +199,7 @@ describe('the summary (F-SEL-11)', () => {
     await plugin.api.selection.set({ target: 'ligand' });
     expect(model.needsSelection.value).toBeUndefined();
     const row = model.actions();
-    expect(row.every((i) => i.disabled === undefined)).toBe(true);
+    expect(row.every((i) => i.reason === undefined)).toBe(true);
     expect(row[2].items?.map((i) => i.label)).toEqual([
       'Whole residues',
       'Whole chains',
@@ -215,7 +215,7 @@ describe('the summary (F-SEL-11)', () => {
   });
 
   it('Save as…: the name typed, a commit; empty, it is greyed with the reason', async () => {
-    expect(model.menu().find((i) => i.id === 'save')?.disabled).toBe('Select something first');
+    expect(model.menu().find((i) => i.id === 'save')?.reason).toBe('Select something first');
     await plugin.api.selection.set({ target: 'ligand' });
     model
       .menu()

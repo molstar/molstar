@@ -185,7 +185,7 @@ export async function createStructViewer(
       foldTo: 'app' as const,
       maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
     };
-    const shell = new ShellModel({ mode, compactWidth, band });
+    const shell = new ShellModel({ mode, compactWidth, band, source: plugin.commands });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -407,23 +407,28 @@ export async function createStructViewer(
     undo.push(
       shell.registerRailItems([
         ...places.items.map((i) => ({
+          ...(i.command !== undefined && !i.run
+            ? { command: i.command, ...(i.values ? { values: i.values } : {}) }
+            : i.run
+              ? { run: (anchor?: HTMLElement) => i.run!(viewer, anchor ?? viewer.root) }
+              : {}),
           id: i.id,
           icon: i.icon,
-          title: i.label,
+          label: i.label,
           ...(i.corner ? { corner: true } : {}),
           ...(i.caption ? { caption: i.caption } : {}),
-          ...(i.run ? { run: (anchor: Element) => i.run!(viewer, anchor) } : {}),
           ...(i.menu ? { menu: () => i.menu!(viewer) } : {}),
         })),
         {
           id: 'core.rail.theme',
           icon: 'sun-moon',
-          title: 'Theme',
+          label: 'Theme',
           menu: () =>
             ThemeNames.map((t) => ({
               id: t,
               label: ThemeLabels[t],
-              checked: theme.value === t,
+              choice: true,
+              on: theme.value === t,
               run: () => void setTheme(plugin, t),
             })),
         },

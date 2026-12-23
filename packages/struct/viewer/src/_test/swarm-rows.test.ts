@@ -103,7 +103,7 @@ describe('particle rows', () => {
     const items = m.menu(list);
     expect(items.map((i) => i.id)).toEqual(['add-representation', 'focus', 'move', 'remove']);
     const adds = items[0].items!;
-    expect(adds.map((i) => [i.label, i.disabled])).toEqual([
+    expect(adds.map((i) => [i.label, i.reason])).toEqual([
       ['Spacefill', undefined],
       ['Orientation', undefined],
       ['Fibers', 'No fibers in this list'],

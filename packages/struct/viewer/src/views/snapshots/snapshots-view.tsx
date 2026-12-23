@@ -19,7 +19,7 @@ import { EasingParamDefinition } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
@@ -143,7 +143,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
     openContextMenu(
       rootOf(el),
       at,
-      model.rowMenu(key).map((i) => (i.id === 'remove' ? { ...i, run: () => void removeRow(model, key, el) } : i)),
+      model.rowMenu(key, () => void removeRow(model, key, el)),
     );
   return (
     <ViewRow
@@ -272,7 +272,7 @@ function IncludePopover(props: { model: SnapshotsPanelModel; anchor: HTMLElement
 }
 
 /** More: Save the session (archive or state), Open a session; no state server in this viewer (viewer › Snapshots). */
-function moreMenu(model: SnapshotsPanelModel, pick: () => void): ContextMenuItem[] {
+function moreMenu(model: SnapshotsPanelModel, pick: () => void): MenuItem[] {
   return [
     { id: 'save', label: 'Save session', icon: 'save', run: () => void model.save('archive') },
     { id: 'save-state', label: 'Save state', icon: 'download', run: () => void model.save('tree') },
@@ -580,7 +580,7 @@ function TransitionForm(props: { model: SnapshotsPanelModel; count: number }) {
 }
 
 /** The transition toolbar's menu: the last frame removed, or the whole transition. */
-function transitionMenu(model: SnapshotsPanelModel): ContextMenuItem[] {
+function transitionMenu(model: SnapshotsPanelModel): MenuItem[] {
   return [
     {
       id: 'remove-frame',

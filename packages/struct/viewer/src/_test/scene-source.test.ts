@@ -10,7 +10,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { statusBridge } from '../status.js';
 import { SceneInspectorModel } from '../views/scene/scene-inspector.js';
-import { defaultPlugin, load1cbs } from './fixture.js';
+import { defaultPlugin, load1cbs, labelsOf } from './fixture.js';
 
 // A structure's source controls in Scene's inspector (viewer › Scene › Inspector › Source), headless, a test per
 // control: v5's Source panel's type (the model, an assembly, symmetry), the model of several, the custom properties.
@@ -357,7 +357,7 @@ describe("a structure's source (v5's Source panel)", () => {
       await read();
       expect(said).toHaveLength(1);
       expect(said[0]).toMatch(/model 2 of 2/i);
-      expect(bridge.status.current.value?.actions?.map((a) => a.label)).toEqual(['Undo']);
+      expect(labelsOf(plugin, bridge.status.current.value?.actions)).toEqual(['Undo']);
       expect(logged()).toBe(before + 1);
       said.length = 0;
       slider.begin('model');
