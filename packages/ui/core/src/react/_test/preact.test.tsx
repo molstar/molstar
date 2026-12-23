@@ -116,7 +116,7 @@ describe('the React bindings on Preact (react aliased to preact/compat)', () => 
         root.render(
           <main>
             <UiPart part={Framed} props={{ title }}>
-              <b>{n}</b>
+              {(<b>{n}</b>) as any}
             </UiPart>
           </main>,
         ),
