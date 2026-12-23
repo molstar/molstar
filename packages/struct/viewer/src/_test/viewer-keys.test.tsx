@@ -240,3 +240,22 @@ describe('Escape in the open menu', () => {
     expect(plugin.models.tool.value).toBeUndefined();
   });
 });
+
+describe('two viewers on a page', () => {
+  it('only the one in use takes a key', async () => {
+    const other = await defaultPlugin();
+    const two = await mountViewer(other);
+    const open = () => [menuOpen(), !!two.viewer.menu.opened.value];
+    try {
+      const at = two.el.querySelector<HTMLElement>('nav button')!;
+      at.focus();
+      key(at, 'k', Mod);
+      await two.viewer.settle();
+      await settle();
+      expect(open()).toEqual([false, true]);
+    } finally {
+      await two.close();
+      await other.dispose();
+    }
+  });
+});
