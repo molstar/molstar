@@ -17,11 +17,10 @@ const Letter = '\u2061';
 const Space = '\u00a0';
 
 /** Scripts written without spaces: their words are found by a dictionary. */
-const Unspaced =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const Unspaced = /[\p{sc=Hani}\p{sc=Hira}\p{sc=Kana}\p{sc=Thai}\p{sc=Laoo}\p{sc=Khmr}\p{sc=Mymr}]/u;
 /** Letters a line may end beside by itself (no space, no hyphen): a word with one is joined at every place. */
 const Breaking =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u30ff\uff00-\uffef]/u;
+  /[\p{sc=Hani}\p{sc=Hang}\p{sc=Yiii}\p{sc=Thai}\p{sc=Laoo}\p{sc=Khmr}\p{sc=Mymr}\u3000-\u31ff\uff00-\uffef]/u;
 /** What a cut leaves out with the words after it: a comma, a dash, a separating dot. */
 const Trailing = /[,;:.·•|/\\–—_\-([{]+$/u;
 /** No code unit of these joins another into one character. */

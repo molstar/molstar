@@ -40,7 +40,7 @@ const AllCases = [
   { name: 'button with an action', entry: 'action.ts', target: 71_000 },
   // 127.0 kB: the set of icons with it, the rows' cut text (3.5: its sheet and where a line may end)
   { name: 'tree', entry: 'tree.ts', target: 128_000 },
-  // 113.9 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none) and the cut text (3.5);
+  // 114.0 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none) and the cut text (3.5);
   // half of it the set of icons and the DOM runtime: no shell, no commands (popover §1)
   { name: 'tip, popover, menu', entry: 'floating.ts', target: 114_000 },
   // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB
