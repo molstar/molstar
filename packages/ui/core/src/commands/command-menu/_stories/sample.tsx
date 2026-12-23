@@ -20,6 +20,8 @@ export interface SampleContext {
   loaded: boolean;
   strands: readonly string[];
   selection: string;
+  /** The grid's toggle, on or off. */
+  grid: boolean;
 }
 
 const Colors: readonly (readonly [name: string, hex: string])[] = [
@@ -74,7 +76,7 @@ export const formats = {
   get: (name: string) => ({ selection, color })[name] as CommandFormat<SampleContext> | undefined,
 };
 
-function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] {
+function commands(log: (s: string) => void, context: State<SampleContext>): CommandDefinition<SampleContext>[] {
   const done = (message: string) => {
     log(message);
     return { message };
@@ -117,6 +119,33 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       icon: 'rotate-ccw',
       shortcut: { key: 'r' },
       run: () => done('Camera reset.'),
+    },
+    {
+      id: 'view.grid',
+      title: 'Grid',
+      category: 'View',
+      icon: 'layout-grid',
+      params: () => ({ on: PD.Boolean(true) }),
+      ask: false,
+      on: (ctx) => ctx.grid,
+      run: () => {
+        const grid = !context.value.grid;
+        context.set({ ...context.value, grid });
+        return done(grid ? 'Grid shown.' : 'Grid hidden.');
+      },
+    },
+    {
+      id: 'view.from',
+      title: 'Set the camera…',
+      category: 'View',
+      icon: 'camera',
+      params: () => ({ from: PD.Select('front', PD.arrayToOptions(['front', 'side', 'top'])) }),
+      ask: false,
+      presets: () => [
+        { id: 'side', title: 'Side view', alone: true, values: { from: 'side' } },
+        { id: 'top', title: 'Top view', alone: true, values: { from: 'top' } },
+      ],
+      run: (args) => done(`Seen from the ${args.from}.`),
     },
     {
       id: 'view.focus',
@@ -204,6 +233,28 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
       when: (ctx) => (ctx.loaded ? true : 'Nothing is loaded.'),
       run: () => done('Removed.'),
     },
+    {
+      id: 'strand.label',
+      title: 'Label the strand',
+      category: 'Strand',
+      icon: 'tag',
+      group: 'strand',
+      params: () => ({ strand: PD.Text('A') }),
+      ask: false,
+      run: (args) => done(`Labelled strand ${args.strand}.`),
+    },
+    {
+      id: 'strand.cut',
+      title: 'Cut the strand…',
+      category: 'Strand',
+      icon: 'scissors',
+      group: 'strand',
+      params: () => ({ strand: PD.Text(''), at: PD.Numeric(10, { min: 1, max: 40, step: 1 }) }),
+      fields: { at: { before: 'at' } },
+      when: (_ctx, given) => (given?.strand === 'B' ? 'Strand B is locked.' : true),
+      action: 'Cut',
+      run: (args) => done(`Cut strand ${args.strand} at ${args.at}.`),
+    },
     ...['Clusters', 'Haze', 'Body', 'Strand A', 'Strand B'].map(
       (title, i): CommandDefinition<SampleContext> => ({
         id: `select.${title.toLowerCase().replace(' ', '-')}`,
@@ -222,7 +273,12 @@ function commands(log: (s: string) => void): CommandDefinition<SampleContext>[] 
 /** A manager over the sample context, the log of what ran. */
 export function sampleManager(options: { loaded?: boolean } = {}) {
   const log = new State<readonly string[]>([]);
-  const context = new State<SampleContext>({ loaded: options.loaded ?? true, strands: ['A', 'B'], selection: '' });
+  const context = new State<SampleContext>({
+    loaded: options.loaded ?? true,
+    strands: ['A', 'B'],
+    selection: '',
+    grid: true,
+  });
   const manager = new CommandManager<SampleContext>({
     context: context.asReadonly,
     formats,
@@ -244,8 +300,9 @@ export function sampleManager(options: { loaded?: boolean } = {}) {
         default: 'set',
       },
     },
+    { id: 'strand', title: 'Strand', icon: 'link' },
   ]);
-  manager.register(commands((s) => log.set([s, ...log.value].slice(0, 4))));
+  manager.register(commands((s) => log.set([s, ...log.value].slice(0, 4)), context));
   return { manager, context, log };
 }
 
@@ -278,6 +335,24 @@ export function fakeAssistant(ready = true): CommandMenuAssistant {
     ask: () => {},
     setup: () => {},
   };
+}
+
+/** A command whose part is not loaded (commands §4.2.1): it says what it takes once it is, a second after it is wanted. */
+export function stub(): CommandDefinition<SampleContext> {
+  const command: CommandDefinition<SampleContext> = {
+    id: 'look.envelope',
+    title: 'Show the envelope…',
+    category: 'Look',
+    icon: 'layout-grid',
+    run: () => ({}),
+    load: async () => {
+      await new Promise((r) => setTimeout(r, 1000));
+      delete command.load;
+      command.params = () => ({ thickness: PD.Numeric(2, { min: 1, max: 9, step: 1 }) });
+      command.run = (args) => ({ message: `Showed the envelope, ${args.thickness} thick.` });
+    },
+  };
+  return command;
 }
 
 /** A swatch grid for every field of the `color` format: the arrows move, a click takes. */

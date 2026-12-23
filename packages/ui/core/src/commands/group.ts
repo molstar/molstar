@@ -49,6 +49,8 @@ export class GroupFrame {
   readonly #controller: AbortController | undefined;
   readonly #parent: GroupFrame | undefined;
   #failure: Failure | undefined;
+  /** The failures of its inner runs that ran. */
+  readonly #broken = new WeakSet<Failure>();
   #changed = false;
   #unknown = false;
   #count = 0;
@@ -75,6 +77,16 @@ export class GroupFrame {
 
   #root(): GroupFrame {
     return this.#parent ? this.#parent.#root() : this;
+  }
+
+  /** An inner run ran and failed: its host told of that one as it failed (commands §4.10), of a refused one nobody. */
+  broke(outcome: Failure): void {
+    this.#root().#broken.add(outcome);
+  }
+
+  /** Whether this failure is of an inner run that ran. */
+  isBroken(outcome: Failure): boolean {
+    return this.#root().#broken.has(outcome);
   }
 
   /** The first inner run that failed, anywhere in the frames it joined. */
@@ -251,13 +263,23 @@ export class RunGroups<Ctx> {
       host.queue.remove(entry);
       options.signal?.removeEventListener('abort', onAbort);
     }
-    host.report(
-      outcome.ok
-        ? { kind: 'done', command, result: outcome.result }
-        : outcome.code === 'aborted'
-          ? { kind: 'cancelled', command }
-          : { kind: 'failed', command, message: outcome.message },
-    );
+    // a person's group is told as a person's run is (commands §4.10)
+    if (options.origin === 'person')
+      host.report(
+        outcome.ok
+          ? { kind: 'done', command, result: outcome.result }
+          : outcome.code === 'aborted'
+            ? { kind: 'cancelled', command }
+            : outcome.code === 'blocked'
+              ? { kind: 'blocked', command, message: outcome.message }
+              : {
+                  kind: 'failed',
+                  command,
+                  message: outcome.message,
+                  // the first refusal's code; none for a run that ran, which its host told of as it failed
+                  ...(frame?.isBroken(outcome) ? {} : { code: outcome.code }),
+                },
+      );
     return outcome;
   }
 

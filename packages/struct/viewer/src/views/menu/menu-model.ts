@@ -10,7 +10,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandManager } from '@molstar/ui/commands/manager';
-import type { CommandDefinition, CommandValues } from '@molstar/ui/commands/types';
+import type { CommandArgs, CommandDefinition } from '@molstar/ui/commands/types';
 import type { CommandFormView } from '@molstar/ui/commands/command-menu/types';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { createStructMenu, type StructMenu } from '@molstar/struct-plugin/commands/menu';
@@ -46,18 +46,20 @@ export interface MenuOpened {
   readonly direct: boolean;
   /** The text it starts with. */
   readonly initial?: string;
+  /** What it was opened for (a family's target): offered to every command picked in it. */
+  readonly values?: CommandArgs;
   /** The button it was opened from (an anchored menu opens under it). */
   readonly anchor?: Element;
 }
 
 /**
- * What to open the menu at: a group (a family's button; `values` then start every sentence opened from it where its
- * params take them: the family's target), a command with values (a row's menu), or the text.
+ * What to open the menu at: a group (a family's button; `values`, the family's target, are then offered to every
+ * command picked in it), a command with values (a row's menu), or the text.
  */
 export interface MenuRequest {
   readonly group?: string;
   readonly command?: string;
-  readonly values?: Readonly<Record<string, unknown>>;
+  readonly values?: CommandArgs;
   readonly initial?: string;
   readonly anchor?: Element;
 }
@@ -69,9 +71,6 @@ export class CommandMenuModel {
   readonly #menu: StructMenu<CommandFormView>;
   readonly placement: 'centred' | 'anchored';
   readonly #places: Readonly<Record<string, MenuPlace>>;
-  /** Values every sentence opened from this menu starts with, where its params take them (a family's target). */
-  #values: Readonly<Record<string, unknown>> | undefined;
-  readonly #activeSub: { unsubscribe(): void };
 
   /**
    * A preset's preview drawn on the canvas now (`models.lookMenu.preview`, not skipped): the menu steps aside meanwhile
@@ -101,13 +100,6 @@ export class CommandMenuModel {
     });
     this.placement = spec.placement ?? 'centred';
     this.#places = spec.places ?? DefaultMenuPlaces;
-    // a sentence opened from a menu opened with values (a family's target) starts with them, where it has those params
-    this.#activeSub = plugin.commands.active.subscribe((inv) => {
-      const values = this.#values;
-      if (!inv || !values || !this.#opened.value) return;
-      for (const [k, v] of Object.entries(values))
-        if (k in inv.params && inv.state.value.values[k] === undefined) inv.set(k, v, { stay: true });
-    });
   }
 
   /** Open: where; closed: none. */
@@ -144,7 +136,7 @@ export class CommandMenuModel {
 
   /**
    * Opens the menu (F-CMD-1): at a group when it is shown (else at the top, a group of fewer than `groupMin` commands
-   * listing under its area), or on one command alone, its values set (EC-7). A command without params runs at once;
+   * listing under its area), or on one command alone, its values set (EC-7). A command that does not ask runs at once;
    * one that cannot run says why and nothing opens.
    */
   open(request: MenuRequest = {}): MenuOpenResult {
@@ -152,22 +144,22 @@ export class CommandMenuModel {
     // open already: the menu goes first (its view closes what it showed), then opens where asked
     if (this.#opened.value) this.close();
     if (request.command) {
-      // a command without params runs at once, with the values; a form takes them below
-      const plain = !this.commands.get(request.command)?.params;
-      const r = this.commands.open(request.command, undefined, plain ? (request.values as CommandValues) : undefined);
+      const r = this.commands.open(request.command, request.values ? { values: request.values } : {});
       if (r.kind === 'blocked') return { ok: false, reason: r.reason };
       if (r.kind === 'ran') return { ok: true };
-      for (const [k, v] of Object.entries(request.values ?? {})) r.invocation.set(k, v, { stay: true });
+      if (r.kind === 'loading') {
+        // its part loads first (ui's commands §4.2.1): its form shows once it asks; opened elsewhere meanwhile, it does not
+        void r.result.then((then) => then.kind === 'form' && this.#opened.set({ direct: true, ...anchor }));
+        return { ok: true };
+      }
       this.#opened.set({ direct: true, ...anchor });
       return { ok: true };
     }
     const group = request.group !== undefined && this.#shown(request.group) ? request.group : undefined;
     this.commands.close();
-    this.#values = request.values;
-    // a family's rows run without a sentence: the menu's values give them its target (plugin › Commands › Menu)
-    this.#menu.setValues(request.values);
     this.#opened.set({
       direct: false,
+      ...(request.values ? { values: request.values } : {}),
       ...(group !== undefined ? { group } : {}),
       ...(request.initial ? { initial: request.initial } : {}),
       ...anchor,
@@ -178,8 +170,6 @@ export class CommandMenuModel {
   /** Closes it (an open sentence too). */
   close(): void {
     if (!this.#opened.value) return;
-    this.#values = undefined;
-    this.#menu.setValues(undefined);
     this.commands.close();
     this.#opened.set(undefined);
   }
@@ -191,7 +181,6 @@ export class CommandMenuModel {
   }
 
   dispose(): void {
-    this.#activeSub.unsubscribe();
     this.close();
     this.#menu.dispose();
   }

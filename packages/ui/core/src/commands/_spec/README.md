@@ -9,6 +9,8 @@ that draws it is §5.
 | `types.ts`            | `CommandDefinition`, groups, presets, results and outcomes, the ports (formats, preview, …) |
 | `registry.ts`         | `CommandRegistry`: commands, groups, owners, lazy commands (§4.1–4.2)                       |
 | `lazy-runs.ts`        | `lazyRuns`: a stub's run loaded at its first run (§4.2.1)                                   |
+| `arguments.ts`        | `startArgs`, `completeArgs`, `readFormats`: a run's arguments, for every way in (§2.5)      |
+| `catalogue.ts`        | the catalogue's entries, params as data (§4.9)                                              |
 | `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
 | `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
 | `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
@@ -41,9 +43,10 @@ that draws it is §5.
 
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `repeats?` (§6.1), `scope?`,
-`when?(ctx): true | string | CommandRefusal` (a reason greys it and says why), `params?(ctx, values)`, `fields?`,
-`primary?` (§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded),
-`defaults?`, `preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
+`when?(ctx, given?): true | string | CommandRefusal` (a reason greys it and says why; `given`: the values it would run
+with, as far as they are set), `on?(ctx, given?)` (§2.6), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?`
+(§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded), `defaults?`,
+`preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
 `dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
@@ -62,12 +65,16 @@ that draws it is §5.
   a host's object, which no field holds). Every other param that is not hidden is an option (§3.4). `CommandValues` are
   the sentence's flat values; `CommandArgs` what a run gets (§3.5).
 - **Results** (`CommandResult`: `message`, `detail`, `ops`, `undoable`, `changed`, `data`) reach the host through
-  `outcomes` (`done`, `failed`, `cancelled`, `blocked` for a refused key): events, never replayed.
+  `outcomes` (`done`, `failed`, `cancelled`, `blocked`; whose, §4.10): events, never replayed.
 
 ### 2.1 How a command runs
 
-- **Right away**: no `params`; it runs with its `defaults` and its groups' shared values.
+- **Right away**: no `params`, or `ask: false`; picked, it runs with what §2.5 builds.
 - **As a sentence**: with `params`, `open` gives a `CommandInvocation` (§3).
+- **What it takes is apart from whether it asks**: `params` says it for every way in; `ask: false` says the menu runs it
+  as it is. Why: a row that acts on what the menu was opened for takes a target, and a person who picked it has nothing
+  to say; without `params` neither a script nor a catalogue could know. A key held (`repeats`), a preview at rest and a
+  count (§4.5) are for a command that runs right away; words typed after an alias are for one that asks.
 - **In its place in the UI**: `view` (a card, a tab) for what needs a panel (picking in 3D, several steps).
 
 ### 2.2 Fields and formats
@@ -106,8 +113,8 @@ that draws it is §5.
   commands by their own `order` (lower first, registration order otherwise). Why: a group's everyday rows (quick styles,
   presets) lead whenever they were registered (a lazy source registers late).
 - **A shared argument** (`shared`: `name`, `title`, `options`, `default`) is set once for a group (`setShared`,
-  `sharedValue`) and goes to whichever command in it runs, at any depth: in the args of one without params, as the start
-  of an invocation whose params have that name. Why: a few mode buttons, not a copy of the list per mode.
+  `sharedValue`) and is offered to whichever command in it runs, at any depth (§2.5). Why: a few mode buttons, not a
+  copy of the list per mode.
 
 ### 2.4 Effect
 
@@ -115,6 +122,38 @@ that draws it is §5.
 default), `view` (what is looked at), `transient` (previews, highlight), `read` (nothing; returns data), `output`
 (nothing; returns a file), `history` (undo, redo). Why the default is `commit`: a command written before effects keeps
 one lane run at a time, as it had. The effect decides concurrency, never `when`: `when` says only whether it can run.
+
+### 2.5 The arguments: one way in
+
+`arguments.ts` builds them, whatever started the run: a menu's row, a key, a button, a preset, a form, a host's `run`, a
+script, a preview.
+
+- **`startArgs`**, later over earlier: the command's `defaults(ctx)`; what is **offered** (its groups' shared values,
+  then `offered`: what the menu was opened for), meant for whichever command takes them; what is **given** (a preset's,
+  a button's, a host's), meant for this one. A value `undefined` is not given. `params(ctx, values)` is built from all
+  of them, so params that follow a value follow it from anywhere.
+- **What does not fit** (no such param, or not of its kind) of the defaults and the offered is left out. Of the given: a
+  run fails, `invalid` on the field; a form leaves the field for the person to say. Why apart: an offer is not a claim
+  about the command, a given value is.
+- **`readFormats`**: a text a format reads becomes what the format makes of it (an item's name its ref).
+- **`completeArgs`**: the params' defaults under the values, part by part (a group given one value keeps the rest, a
+  mapped option its own), optional ones left out unless given.
+- A command without `params` gets what is given to it as it is, and its groups' shared values (its group says that its
+  commands take them); what is offered besides fits nothing of it, so it is left out.
+- Why one place: a button and a script that name the same values get the same run, and an app keeps no store of its own
+  to carry them.
+
+### 2.6 A toggle's state
+
+`on?(ctx, given?)`: whether what the command turns is on now, for the values it would run with: the state it lives in
+(the same at each reading, never made there), or a plain value, which only a change of the context reads again.
+`manager.on(command, given?)` reads it (a throw reads as none), and every listing carries it (`CommandMatch.on`). **What
+shows it follows it** (`followOn`), while it is shown: the menu's row has a check after its title and `aria-checked`
+(§5.1), `CommandButton` is pressed (`aria-pressed`). A row not drawn and a closed menu follow nothing. Why a state: what
+a command turns changes without the context (a shell's, a player's), and a check in an open menu must not go stale.
+Undefined: the command has no state (it does something each time). Why on the command: its button, its row and a program
+say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a title that turns is not found by
+the word a person knows.
 
 ## 3. The invocation
 
@@ -126,8 +165,8 @@ assistant reads, `running`, `cancelling`, `done`, `closed`; a failed run goes ba
 active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message, hint? }`), `canAssist`, `note`,
 `escalated`, `blocked`, `result`.
 
-- **Values start** from `defaults`, then a preset's (or a shared argument's) values, then the typed tail (§3.6); those
-  that do not fit their field are dropped, not thrown.
+- **Values start** as every run's do (§2.5), then the typed tail (§3.6); those that do not fit are left out, not thrown.
+  What the sentence does not hold starts as an option set (§3.4).
 - **The views are derived** from narrow slices of the state (`sentence`, `choices`, `options`): typing tells the
   choices, not the sentence or the options. Why: the menu redraws only what changed (reactive §4).
 - **Edits are refused unless `editing`**: while the assistant resolves or a run is in flight, `set`, `type`, `focus` do
@@ -173,8 +212,8 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
 - **`invocation.options`** (`InvocationOptions`): `params` (the form-only params, for a params form), `values` (set over
   the defaults), `changed` (`{ name, label, value }` in order: what differs from the default, the fold's summary).
 - **Reshaping**: a param in `reshapes`, set or cleared (a field or an option), builds the params again from the
-  sentence's values and the primitive options, keeping what still fits; a build that throws keeps the params and says
-  why on the field.
+  sentence's values and the options, keeping what still fits; a build that throws keeps the params and says why on the
+  field.
 
 ### 3.5 Running
 
@@ -189,8 +228,8 @@ active one), `text`, `pick`, `proposed`, `missing`, `error` (`{ field?, message,
   one, so the caret is where the problem is (`runError`). The last check reads each field's text as typed (with its
   control), not the value a format rewrote it into; a host's run checks the value it gives, so a format's value must
   read back as itself (its output is text it accepts).
-- `args()` = the params' defaults, the sentence's values, the options set (`argsFor`). Optional fields left empty are
-  absent.
+- `args()` = the sentence's values and the options set, completed (§2.5). Optional fields left empty are absent.
+- `blocked` is asked with `args()`, again as they change: a target picked may be what it cannot run on.
 - **The assistant** (`CommandAssistant`, with `assist` on the command): words a field cannot read set `canAssist`; Tab
   asks `propose` (values marked proposed, an answer that is `done`, or `escalate` with the words kept).
 
@@ -237,6 +276,25 @@ tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
 params, `when`, `check`, a host's own fields: the one definition, listed, keyed and checked before anything loads), and
 a chunk that gives the runs by id. Generic over the definition (`CommandDefinition` or a host's own with a `run`).
 
+- **The rule for every part not loaded**: it registers stubs, each the whole definition but the run. So a command is
+  found, keyed, asked for, greyed with its reason and told by the catalogue before its part loads as after, and only a
+  run loads it. Why: what is not listed is not there, to a person and to a program.
+- **`load`** on a definition: its part is not loaded; it loads it, and is gone from the command once that is whole.
+  **Every way in waits for it, then goes on with the whole command** through the one way of §2.5 (the defaults, what is
+  offered, the checks), so the first pick does what the second does: a `run`; a form's run (its `when` and `check` asked
+  again, the whole command's); one outcome, whichever. What the stub refuses already (`when`, its declared params) loads
+  nothing.
+- **A pick that loads first** (a stub without `params`, which does not say what it takes, or one that does not ask):
+  `open` gives `loading` with the `result` to come (`form`, `ran`, `blocked`, `dropped`), as its part loads before it is
+  opened. The menu stays and says that it loads.
+- **It is one thing with one end**: loaded, or left. `close`, `cancel`, its removal and the next pick, refused or not,
+  leave it, and so does whatever the person does next in the menu's list (types, enters a group, picks another row):
+  `dropped`, told `cancelled`, and nothing opens or runs later; who asked says nothing of it. Why: what opens a second
+  after the person went on is over what they do now.
+- **A stub without `params`** is told by the catalogue as `unloaded`, and `manager.load(id)` loads the part, so a
+  program asks again (§4.9). Why not run at once: the first pick would do something else than the next.
+- **A part that does not load** is the run's failure (`failed`, `detail.code` the loader's), told to a person as any
+  refusal (§4.10).
 - **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
   loads again. `make(chunk)` gives the runs once.
 - **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed` (each waiting run's error
@@ -248,12 +306,19 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 
 ### 4.3 Query
 
-`query(text)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and the aliases, by
-how well the text's words fit, text §1; equal whole scores: a title before an alias, then by priority, then categories
-together, then by title), `direct` (an alias followed by more text: that command with the rest as its `tail`; the
-longest alias, one that can run first; none while the text is still the start of a title or alias). A preset is listed
-only when the text says more than the command alone. A blocked direct match lists what the whole text matches after it.
+`query(text, offered?, group?)`: `suggested` and `recent` (empty text), `matches` (fuzzy subsequence over the title and
+the aliases, by how well the text's words fit, text §1: the title itself first, then its tier, then its score within it;
+of those that fit alike, a title before another name, then by priority, then categories together, then in the order
+registered; letters scattered over a title only when nothing fits better), `direct` (an alias followed by more text:
+that command with the rest as its `tail`; the longest alias, one that can run first; none while the text is still the
+start of a title or alias). A preset is listed only when the text says more than the command alone. A blocked direct
+match lists what the whole text matches after it.
 
+- **In a `group`** the search is over its commands alone, at any depth, as if there were no other: what is left out as a
+  worse fit is compared inside it. Why: a better fit elsewhere is no reason to say that nothing matches here.
+- **A preset's title** (`rowTitle`) follows its command's ("Download sample from Model DB"), or stands by itself
+  (`alone`: "Side view" of "Set the camera"); either way both are searched, so the command's words still find it. Why: a
+  way in may have a name of its own, and its command's before it reads as noise.
 - **Priority** (`priority?(ctx)`, `manager.priority(command)`): how much a command matters now, read from the context;
   none, a non-number or a throw is 0. Empty text: `suggested` lists those above 0, highest first (registration order on
   a tie), and neither `recent` nor `matches` lists them again. Why from the context: what comes first depends on the
@@ -271,13 +336,13 @@ only when the text says more than the command alone. A blocked direct match list
 ### 4.4 Open, close, cancel
 
 `open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params: with the preset's or the
-given values over its defaults and its groups' shared ones, as a host's run, §4.6), or `blocked` with a reason (the open
-invocation running; a lane command while the lane is busy, "X is still running.", §4.7; `when`, an unknown preset,
-params that throw). A person sees the lane busy; a host's `run` waits in it. A form opened while the lane was free and
-confirmed after a lane run started waits for its turn (`onRun` returns the turn; its status stays `running`). `close()`
-(false while its run is in flight, queued or not), `cancel(id?)` (the run with that id, else the open invocation's, else
-the one holding the lane), `running` (the run holding the lane), `runs` (every run in flight, §4.7), `outcomes`,
-`recents`.
+given values over its defaults and its groups' shared ones, as a host's run, §4.6), `loading` (a stub that does not say
+what it takes, §4.2.1), or `blocked` with a reason (the open invocation running; a lane command while the lane is busy,
+"X is still running.", §4.7; `when`, an unknown preset, params that throw). A person sees the lane busy; a host's `run`
+waits in it. A form opened while the lane was free and confirmed after a lane run started waits for its turn (`onRun`
+returns the turn; its status stays `running`). `close()` (false while its run is in flight, queued or not),
+`cancel(id?)` (the run with that id, else the open invocation's, else the one holding the lane), `running` (the run
+holding the lane), `runs` (every run in flight, §4.7), `outcomes`, `recents`.
 
 ### 4.5 Browsing
 
@@ -320,8 +385,8 @@ by id narrows it.
   `invalid`. `args` is typed `object` in the definition so a host's definition may name its own args type.
 - **`signal`**: aborted before the call, or while the run waits in the lane, is `aborted` and nothing ran; aborted while
   it runs, the run's own signal aborts, and the result is `aborted` if the run gave up, `done` if its effect landed.
-- **Outcomes**: a host's run reports `done`, `failed` and `cancelled` on `outcomes` as any run does (only while its
-  registration lasts), but it is not the person's pick: `recents` keep only the menu's and keys' runs.
+- **Outcomes**: which runs `outcomes` tells is by who asked (§4.10); a run whose registration went while it ran is told
+  to no one.
 - **The options a command reads**: `origin` (who asked; the host's names, a string here: the manager does not read it;
   on the menu's, the palette's and the keys' paths it passes `person`; absent, the caller said nothing: an app's own
   call), `gesture` (a host makes runs of one gesture one history step), `onProgress({ current, max, label? })` (the
@@ -367,14 +432,14 @@ by id narrows it.
 
 ### 4.7 The lane: concurrency by effect
 
-Every run (the menu's invocation, a command without params, a key, a host's `run`) goes through one `RunQueue`:
+Every run (the menu's invocation, a command that does not ask, a key, a host's `run`) goes through one `RunQueue`:
 
 - **Beside the lane**: `view`, `transient` and `read` runs start at once, beside anything (a click, a camera move during
   a load).
 - **The lane**: `commit` and `output` runs take it one at a time, in the order they came (an image never shows half a
   commit); a run behind another is `queued` in `runs` until the one ahead settles. At its turn a queued run asks `when`
-  again (the runs ahead changed the context), on every path: a host's run is `blocked` (and says so on `outcomes`), a
-  form's run fails and the form shows why. A queued run aborted leaves the queue and reports `cancelled`.
+  again (the runs ahead changed the context), on every path: a run is `blocked`, a form's run fails and the form shows
+  why. A queued run aborted leaves the queue and reports `cancelled`.
 - **`history`** runs are refused while a commit or an output runs or waits (the lane busy: `blocked`, "X is still
   running."; EC-130: never queued), on every path (a form confirmed then fails with it), and take the lane when free.
 - **A lane run never awaits another lane run**: one asked for from inside a running lane run that is not a group, or
@@ -384,9 +449,8 @@ Every run (the menu's invocation, a command without params, a key, a host's `run
   seen, and waits: pass it.
 - **Groups in the lane**: a group holds the lane as one `commit` run; its runs (`commit` and `output` too) pass it
   inline, never queued, and are listed in `runs` beside it without holding the lane (`running` stays the group); they
-  list flat, with no link to their group, until `CommandRun` has a parent (slice 2). A `history` run inside a group is
-  refused as anywhere while the lane is busy. A host's run, a form and a key that come while a group runs queue behind
-  it, or are refused, as behind any lane run.
+  list flat, with no link to their group. A `history` run inside a group is refused as anywhere while the lane is busy.
+  A host's run, a form and a key that come while a group runs queue behind it, or are refused, as behind any lane run.
 - `runs` lists every run in flight as `CommandRun` (`id`, `command`, `effect`, `status`: `queued` or `running`,
   `cancelling`, `progress?`: the last `onProgress`, §4.6); `running` is the lane's running one. Why both: `running`
   keeps the one-at-a-time meaning every existing reader has (all their commands are `commit` by default), `runs` is for
@@ -432,13 +496,50 @@ the host and an agent reach it.
 - **Amendment** (a public API, approved by the author, 2026-11-30): `CommandDefinition.awaitsEdits`.
 - `latestWins(read)`: one read at a time, a call meanwhile reads once more after (the views' refreshes).
 
+### 4.9 The catalogue
+
+`catalogue(ctx?)`: every command as plain JSON (`CatalogueEntry`), listed or not, in the order registered: `id`,
+`title`, `description` (its sentence), `category`, `effect`, `asks` (§2.1), `arguments`, `on` (§2.6), `reason` (why it
+cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `load(id)`, then ask again, §4.2.1).
+
+- **An argument** (`CatalogueArgument`): `name`, `label`, `description`, `kind` (the param's type), `value` (what a run
+  left without it uses: the start of §2.5, else its default), `optional`, `hidden`, `format`, and what its type adds:
+  `options`, a range, a group's or a list item's own `arguments`, a mapped or conditioned one's `variants` by name.
+  `required`: a run without it is refused now (its format or `check` names it), and then no `value`; one that starts
+  empty and is not refused has a `note`: what empty means, only its words say. **`note`**: what the kind does not say,
+  how to give it (a list of colors, a reference, an expression) or why it cannot be given as data (a file). So every
+  argument can be filled, or says why not.
+- **Making it changes no state**: nothing opens, runs, previews, loads or enters the recents. Lists of commands made
+  from data are made first, as a search makes them (§4.2); a part not loaded is told by its stubs (§4.2.1).
+- **It builds every command's params**: for a program that asks, once a question; no view calls it.
+- A command whose `params` or `when` throws is told with the error as its reason; one whose `on` throws has no `on`.
+- Why one list: an assistant, a script and a page elsewhere each need what can be run, with what, and whether now; a
+  list of one's own disagrees with the menu the day after. Why data: it crosses to a model or another window as it is.
+
+### 4.10 Who is told
+
+- **A person's run is always told on `outcomes`**, once, whatever started it: the menu, a key, a button, or a view's own
+  `run` or `group` with `origin: 'person'`; however it ended: `done`, `failed`, `cancelled`, `blocked`, one refused
+  before it started included (`failed` with its `code`: `invalid` or `not-found` for values that do not fit, `failed`
+  for a part that did not load). A group's outcome (§4.6) carries its first refusal's code and words; no code when the
+  run ran and failed, which its host told. A view that runs one says what it did, never why it was refused: that is told
+  already. Why: a press that does nothing and says nothing is a fault, and which control was pressed is no reason for
+  silence.
+- **A host's or a script's run is not**: its outcome is what the call returns, and only that. Why: who asked is there to
+  read it; a page that runs a hundred commands is not a hundred messages to the person.
+- **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a
+  status line leaves it. **A gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first,
+  until `endGesture` or another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a
+  view's preview), an id that names no command (there is none to tell of), a held key's repeats after its refused press.
+- `recents` keep the menu's, keys' and buttons' picks (`open`), never a `run`.
+
 ## 5. The command menu
 
 `commands/command-menu` (`CommandMenu`; files: `command-menu.tsx` the shell, `list.tsx` + `rows.tsx` the list,
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
 `find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
-`anchor?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`, `findMode?`.
-`CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
+`anchor?`, `values?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`,
+`findMode?`. `CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
 
 ### 5.1 The shell and the list
 
@@ -455,6 +556,8 @@ the host and an agent reach it.
   (its button), kept inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a
   menu anchored to its button ends up too small. Which groups exist is the host's (a host shows a group only past a
   minimum of commands).
+- **What it was opened for** (`values`: `{ target: id }`) is offered to every command picked in it (§2.5), and its rows
+  are judged with it (`when`'s `given`), so an app that opens the menu for an item writes nothing else.
 - **Closing gives the focus back** to what opened it, else (it went: a run removed it) to the host's `returnFocus()`, so
   the host's keys still reach it. **An IME's keys** (`isComposing`) are never the menu's: Enter takes the composition,
   not a row or the run.
@@ -478,6 +581,8 @@ the host and an agent reach it.
   row's tooltip covered it. Picking a blocked row says why above the list. Rows are made again when the context changes,
   so a row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects
   (and their nodes), and the same rows are the same list.
+- **A toggle that is on** has a check after its title, in the accent, and `aria-checked` (§2.6). Why not in the slot:
+  the icon there is how the row is known.
 - **The highlighted row** goes to `manager.browse` (§4.5) once the person moved through the list (an arrow key, the
   pointer) since it was made (opened, a group entered, text typed): its count replaces its meta. Why: a list that opens
   is not a choice; a group's first row (a preset) previewed at once covered what the person was looking at. A group's
@@ -517,7 +622,8 @@ the footer says which.
   registry grows, styles §5, when a strip fits; a press keeps the focus in the input; a pick or Escape closes its list
   and gives the focus back to the input, the sentence kept: `Select`'s `refocus`, an Escape from the input the list's
   first). Under the list, the highlighted choice's `explanation`, wrapped. A slider's range is a row above the list
-  (dragging sets the value and keeps the field). A press in the list keeps the focus in the input.
+  (`Slider`, field §3: a drag is one edit, live once a frame, the value before it back on Escape, the menu kept). A
+  press in the list keeps the focus in the input.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`): the concise `Expandable` (styles
   §8.5), closed by default; after its label how many differ from the defaults ("2 changed", `options.changed`), what
   differs on that text's tooltip. Its open state outlives a reshape (the form made again), and the control that had the
@@ -603,12 +709,13 @@ Runs a command's key from a keydown the host forwards while the menu is closed; 
   "†" on macOS). A refused command is a `blocked` outcome, except on a plain key, which is then not taken. Why public:
   two apps had copies of the field rule.
 - **`repeats: true`** on a command: each repeated keydown runs it again (a step, a nudge). A repeat while its key's run
-  before is in flight is taken and dropped, and a refusal is said at the press, never at a repeat. A command with
-  `params` never repeats: its key opens its form. **A repeat is its press's**: only the command that took the press (run
-  or refused) is run by that key's repeats, so a held ⌘Z whose ⌘ is let go repeats as a plain Z that runs nothing. While
-  the run is in flight the key is the command's whatever its `when` says (the run itself may be why it refuses), also
-  one that `yields`: never left to the page nor handed on. Why off by default: most commands are one act per press, and
-  a toggle held would flicker. Why dropped, not queued: a slow run would go on after the key is up.
+  before is in flight, its part's load included, is taken and dropped, and a refusal is said at the press, never at a
+  repeat. A command with `params` never repeats: its key opens its form. **A repeat is its press's**: only the command
+  that took the press (run or refused) is run by that key's repeats, so a held ⌘Z whose ⌘ is let go repeats as a plain Z
+  that runs nothing. While the run is in flight the key is the command's whatever its `when` says (the run itself may be
+  why it refuses), also one that `yields`: never left to the page nor handed on. Why off by default: most commands are
+  one act per press, and a toggle held would flicker. Why dropped, not queued: a slow run would go on after the key is
+  up.
 - **The per-key index** (`KeyIndex`): commands by their key in lower case, made once per list of commands and keymap,
   each entry with its scope and context. A keydown looks up its key and code (an event's key lowered once per key, not
   per keydown), checks only the modifiers of the entries found, reads the target and its path only when a command is on

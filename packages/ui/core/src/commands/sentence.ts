@@ -23,7 +23,14 @@ import {
 } from './flat-fields.js';
 import { rankBy } from '../text/match.js';
 import { checkFormat } from './format.js';
-import type { CommandDefinition, CommandFieldHint, CommandFormat, CommandValues, FormatCompletion } from './types.js';
+import type {
+  CommandArgs,
+  CommandDefinition,
+  CommandFieldHint,
+  CommandFormat,
+  CommandValues,
+  FormatCompletion,
+} from './types.js';
 
 /** The params as they are now: built again when a field that reshapes them changes. */
 export interface Built {
@@ -36,8 +43,12 @@ export interface Built {
   key: string;
 }
 
-export function build<Ctx>(command: CommandDefinition<Ctx>, ctx: Ctx, values: CommandValues): Built {
-  const params = command.params?.(ctx, values);
+export function build<Ctx>(command: CommandDefinition<Ctx>, ctx: Ctx, values: CommandArgs): Built {
+  return split(command, command.params?.(ctx, values as CommandValues));
+}
+
+/** The params split into the sentence and the options. */
+export function split(command: CommandDefinition<any>, params: PD.Params | undefined): Built {
   if (!params) throw new Error(`Command "${command.id}" has no params.`);
   const inline = formFields(params, command.fields);
   // The declared few, and every required one (it must be set); the rest are options (commands §2.2).

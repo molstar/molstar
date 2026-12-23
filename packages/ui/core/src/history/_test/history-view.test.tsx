@@ -270,6 +270,22 @@ describe('HistoryView', () => {
     expect(el.querySelector('[role=note]')).toBeNull();
   });
 
+  it('reads the keys of commands with the app’s own ids', async () => {
+    const history = new HistoryModel(store().port);
+    const commands = new CommandManager<unknown>({
+      context: new State<unknown>(undefined),
+      formats: { get: () => undefined },
+    });
+    const ids = { undo: 'history.undo', redo: 'history.redo' };
+    commands.register(historyCommands(history, { ids }));
+    commands.keymap.remap('history.undo', { key: 'u', alt: true });
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <HistoryView history={history} commands={commands} ids={ids} />, el);
+    flush();
+    expect(button(el, 'Undo').getAttribute('aria-keyshortcuts')).toBe('Alt+U');
+  });
+
   it('says the keys of the app’s commands, a remap too; by platform without them', async () => {
     const plain = await mount(1);
     expect(button(plain.el, 'Undo').getAttribute('aria-keyshortcuts')).toBe('Control+Z');

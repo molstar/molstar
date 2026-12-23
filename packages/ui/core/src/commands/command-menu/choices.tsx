@@ -17,6 +17,7 @@ import type { FieldChoice, FieldChoices } from '../sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
 import { Icon } from '../../components/icon/icon.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
+import { Slider } from '../../components/field/slider.js';
 import { Select } from '../../components/select/select.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
@@ -115,7 +116,10 @@ export function Explanation(props: {
   return el;
 }
 
-/** A slider's range (a number with min and max): drag sets the value and keeps the field active. */
+/**
+ * A slider's range (a number with min and max): a drag is one edit (field §3), its value live once a frame, the one
+ * before it back on Escape; the field stays active.
+ */
 export function RangeRow(props: { invocation: CommandInvocation<any> }) {
   const { invocation } = props;
   // Keyed by the layer's range (the same object while the field and its bounds are): a value set while dragging keeps
@@ -133,32 +137,26 @@ export function RangeRow(props: { invocation: CommandInvocation<any> }) {
           step: r.step,
           scale: r.scale,
         })!;
-        const input = (
-          <input
-            class={classes.range}
-            type="range"
-            min={String(track.min)}
-            max={String(track.max)}
-            step={track.step === undefined ? 'any' : String(track.step)}
-            aria-label={field?.label ?? r.field}
-            onInput={(e) => invocation.set(r.field, track.value(Number(e.currentTarget.value)), { stay: true })}
-          />
-        ) as HTMLInputElement;
         const shown = document.createTextNode('');
         const value = derive(invocation.sentence, (all) => {
           const f = all.find((x) => x.id === r.field);
-          return f ? (f.value ?? f.defaultValue) : undefined;
+          const v = f ? (f.value ?? f.defaultValue) : undefined;
+          return typeof v === 'number' ? v : r.min;
         });
-        watch([value], () => {
-          const v = typeof value.value === 'number' ? value.value : r.min;
-          const position = track.position(v);
-          if (input.valueAsNumber !== position) input.value = String(position);
-          setText(shown, String(v));
-        });
+        watch([value], () => setText(shown, String(value.value)));
         return (
           <div class={classes.rangeRow}>
             <span class={`${classes.rangeEnd} msui-num`}>{String(r.min)}</span>
-            {input}
+            <Slider
+              value={value}
+              onChange={(v) => invocation.set(r.field, v, { stay: true })}
+              min={r.min}
+              max={r.max}
+              {...(r.step !== undefined ? { step: r.step } : {})}
+              track={track}
+              number={false}
+              aria-label={field?.label ?? r.field}
+            />
             <span class={`${classes.rangeEnd} msui-num`}>{String(r.max)}</span>
             <span class={`${classes.rangeValue} msui-num`}>{shown}</span>
           </div>

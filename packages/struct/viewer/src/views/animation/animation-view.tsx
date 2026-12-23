@@ -17,17 +17,14 @@ import { FormGroup } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, Show } from '@molstar/ui/dom';
 import { ViewStack } from '@molstar/ui/components/view/blocks';
-import type { StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { type AnimationId, AnimationModel } from './animation-model.js';
 
 export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
-  const { plugin, viewer } = ctx;
+  const { plugin } = ctx;
+  // a refusal (nothing to play, no structure) is the status line's: its runs are a person's
   const model = new AnimationModel(plugin);
-  // a refusal (nothing to play, no structure) said once on the status line
-  const said = (p: Promise<StructResult | undefined>) =>
-    void p.then((r) => r && !r.ok && viewer.status.post(r.message));
   const playing = derive(model.playing, (p) => (p ? model.choice(p).title : undefined));
   return (
     <ViewStack>
@@ -41,8 +38,8 @@ export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
                 label="Play"
                 busy={model.busy}
                 info={derive(playing, (p) => (p ? `Playing: ${p}` : ''))}
-                secondary={{ label: 'Stop', onClick: () => said(model.stop()) }}
-                onApply={() => said(model.play())}
+                secondary={{ label: 'Stop', onClick: () => void model.stop() }}
+                onApply={() => void model.play()}
               />
             )}
           >
@@ -69,8 +66,8 @@ export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
                 label="Apply"
                 busy={model.busy}
                 onReset={() => model.wiggle.reset()}
-                secondary={{ label: 'Clear', onClick: () => said(model.clearWiggle()) }}
-                onApply={() => said(model.applyWiggle())}
+                secondary={{ label: 'Clear', onClick: () => void model.clearWiggle() }}
+                onApply={() => void model.applyWiggle()}
               />
             )}
           >

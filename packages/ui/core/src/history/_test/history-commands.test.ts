@@ -38,6 +38,11 @@ describe('historyCommands', () => {
     expect(h.get()).toBe(1);
   });
 
+  it('takes the app’s own ids', () => {
+    const own = historyCommands(setup().history, { ids: { undo: 'history.undo', redo: 'history.redo' } });
+    expect(own.map((c) => c.id)).toEqual(['history.undo', 'history.redo']);
+  });
+
   it('a refused undo fails with its reason', async () => {
     const h = setup();
     await expect(h.undo.run({}, undefined, h.signal)).rejects.toThrow('Nothing to undo');

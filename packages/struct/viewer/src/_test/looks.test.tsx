@@ -35,7 +35,6 @@ import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../vi
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
-import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -660,15 +659,39 @@ describe('legends over the canvas (viewer › Looks)', () => {
 });
 
 describe('Preset and Styles act on the menu’s target', () => {
-  it("opened at a group with a target, the menu's values give it to the rows; closed, none; no plugin model holds it", () => {
+  it('opened at a group with a target, a row picked in it runs on that target; no plugin model holds it', async () => {
+    await loadCommandMenu();
     const structure = plugin.models.scene.current.value[0];
+    const run = vi.spyOn(plugin.commands, 'run');
     viewer.menu.open({ group: 'preset', values: { target: `@${structure}` } });
-    expect(menuValues(plugin.commands)).toEqual({ target: `@${structure}` });
-    const row = plugin.commands.get('structure.apply-preset.polymer-cartoon')!;
-    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({ target: `@${structure}` });
+    expect(viewer.menu.opened.value?.values).toEqual({ target: `@${structure}` });
+    await microtasks();
+    flush();
+    const row = () =>
+      [...el.querySelectorAll<HTMLElement>('[data-struct-menu-layer] [role="option"]')].find((o) =>
+        o.textContent?.includes('Polymer cartoon'),
+      )!;
+    row().click();
+    await plugin.settle();
+    expect(run).toHaveBeenCalledWith(
+      'structure.apply-preset',
+      { preset: 'polymer-cartoon', target: `@${structure}`, mode: 'keep-mine' },
+      expect.anything(),
+    );
+    expect(viewer.menu.opened.value).toBeUndefined();
+    // a target the preset cannot take greys its row, in this menu only
+    viewer.menu.open({ group: 'preset', values: { target: '@gone' } });
+    await microtasks();
+    flush();
+    expect(row().getAttribute('aria-disabled')).toBe('true');
     viewer.menu.close();
-    expect(menuValues(plugin.commands)).toBeUndefined();
-    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({});
+    viewer.menu.open({ group: 'preset' });
+    await microtasks();
+    flush();
+    expect(row().getAttribute('aria-disabled')).toBeNull();
+    viewer.menu.close();
+    await plugin.commands.run('history.undo');
+    run.mockRestore();
     expect('scope' in plugin.models.lookMenu).toBe(false);
   });
 

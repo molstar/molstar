@@ -11,7 +11,7 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager } from '../manager.js';
 import type { FieldChoices } from '../sentence.js';
-import type { CommandDefinition, CommandMenuPrefix } from '../types.js';
+import type { CommandArgs, CommandDefinition, CommandMenuPrefix } from '../types.js';
 import type { Child } from '../../dom/index.js';
 import type { CommandMenuFind } from './find.js';
 
@@ -21,6 +21,11 @@ export interface CommandMenuProps {
   onClose(): void;
   /** Text to start with ("select "). */
   initial?: string;
+  /**
+   * What it was opened for (an item: `{ target: id }`), offered to every command picked in it (commands §5.1): taken
+   * where the command takes it, in its form or its run, and judged by its `when`.
+   */
+  values?: CommandArgs;
   /** Prefixes that turn the menu into another list (`@`, `#`, `pymol `); `?` help is built in. */
   prefixes?: readonly CommandMenuPrefix[];
   /** Opens inside this group. */

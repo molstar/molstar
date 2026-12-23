@@ -27,6 +27,28 @@ const reprsOf = (component: string) =>
   p.models.scene.children(component).value.filter((n) => n.kind === 'representation');
 
 describe('representation.set: show a target as a type (F-REPR-1)', () => {
+  it('a search for a type finds it: "Show as Spacefill", its sentence with the type set; greyed with nothing loaded', async () => {
+    const { commands } = p.plugin;
+    const first = (text: string) => {
+      const m = commands.query(text).matches[0]!;
+      return `${m.command.title} ${m.preset?.title}`;
+    };
+    expect(first('spacefill')).toBe('Show as Spacefill');
+    expect(first('cpk')).toBe('Show as Spacefill');
+    // one loaded on first use is there before
+    expect(first('gaussian volume')).toBe('Show as Gaussian Volume');
+    const hit = commands.query('spacefill').matches[0]!;
+    // the same object at each reading: its row is kept as one types
+    expect(commands.query('spacefill').matches[0]!.preset).toBe(hit.preset);
+    const r = commands.open('representation.set', { preset: hit.preset!.id });
+    if (r.kind !== 'form') throw new Error('expected a form');
+    expect(r.invocation.values()).toMatchObject({ type: 'spacefill' });
+    commands.close();
+    clearScene(p.engine);
+    await p.plugin.settle();
+    expect(commands.query('spacefill').matches[0]!.blocked).toBe('Nothing is loaded.');
+  });
+
   it("shows a keyword's component as a type, making the component; again changes nothing (EC-9)", async () => {
     const r = await p.run('representation.set', { target: 'ligand', type: 'ball-and-stick' });
     expect(r.changed).toBe(true);

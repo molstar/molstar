@@ -357,7 +357,9 @@ export class ConsoleModel {
     const lone = preview.commands.length === 1 ? preview.commands[0] : undefined;
     const commands = this.options.commands;
     if (lone?.kind === 'history') {
-      const r = await commands.run(`history.${lone.action}`, {}, { origin: 'person' });
+      // quiet, as every run of the console: its entry says what came of it
+      const r = await commands.run(`history.${lone.action}`, {}, { origin: 'person', quiet: true });
+      if (!r.ok && r.code === 'blocked') this.#logRefusal(r.message, r.detail?.code);
       return this.#finish(entry, r.ok ? 'done' : 'failed', [
         { kind: r.ok ? 'did' : 'error', text: r.ok ? r.message || `Did ${lone.action}.` : r.message },
       ]);

@@ -53,7 +53,8 @@ command run as the person's.
 
 `views/animation/`: the Animation rail tab (`core.tab.animation`, clapperboard, after Snapshots, while the plugin has
 `representation.wiggle` or `trajectory.play`), a chunk (`animation-tab.ts`); its model is DOM-free
-(`animation-model.ts`). Every action a command run as the person's; a refusal said on the status line.
+(`animation-model.ts`). Every action a command run as the person's; a refused run said on the status line by the bridge,
+never by the view too.
 
 - **Play**: the animation (a choice of what this plugin plays: Camera spin and Camera rock, v5's trackball animations
   with their own params, played as the device's `animate` setting, `settings.set`, no step; Model frames with v5's

@@ -240,12 +240,6 @@
   padding-inline: calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap)) var(--msui-inset);
 }
 
-.range {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--msui-accent);
-}
-
 .rangeEnd {
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);

@@ -131,7 +131,7 @@ function Behavior(props: { model: SettingsViewModel; group: BehaviorGroup; row: 
                   icon="rotate-ccw"
                   title="Reset"
                   rowState={true}
-                  onClick={() => void model.reset(row.id).then((r) => props.say(r.ok ? 'Reset' : r.message))}
+                  onClick={() => void model.reset(row.id).then((r) => r.ok && props.say('Reset'))}
                 />
               )}
             </Show>
@@ -346,7 +346,7 @@ export const SettingsPanel = domView<StructViewContext>(({ ctx }) => {
     model.dispose();
     canvas.dispose();
   });
-  const say = (t: string) => viewer.status.post(t);
+  const say = (t: string) => t && viewer.status.post(t);
   // opened at `canvas` or a canvas section (`view.open { section }`, `lookFocus`'s words set the search): that part shows
   const opened = new State<string | undefined>(undefined);
   let canvasHead: HTMLElement | undefined;

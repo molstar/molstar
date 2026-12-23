@@ -127,10 +127,11 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
 - **A `structure` param that is text** (a structure's ref) reads as the `structure` format likewise: a loaded structure
   by its name as the scene's rows show it ("1CBS", "1CBS (2)") or its ref, its value the ref, its choices the loaded
   ones, its value read as the name in the sentence (ui's format `label`); empty is the command's own default; a name not
-  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). The menu
-  starts it at the one loaded structure when one is (the adapter's `defaults`); a host's or an agent's run gets the name
-  resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a ref
-  is never what a person types.
+  loaded is `not-found`, naming the loaded ones (a ref removed since its choice: by the name it was shown by). A command
+  that needs one starts at the one loaded, when one is, in the menu and in a host's run alike (the adapter's `defaults`,
+  ui's commands §2.5); where it may be left out, the command's own rule says which. A host's or an agent's run gets the
+  name resolved to its ref, before any menu exists too (`commands/structure-format.ts`, the formats port's base). Why: a
+  ref is never what a person types.
 - **A command that acts on a loaded structure says so**: `needs: ['loaded-structure']` (`LoadedStructure`), a need read
   at run time, never a composition one: while no structure is loaded it is `blocked`, "Nothing is loaded." (or "No
   structure is loaded." beside a volume; `struct.command.nothing-loaded`, EC-6), before its own `when`; the menu greys
@@ -144,8 +145,18 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   structure, Open files, Download file, Download density, in that order; then 0. Their aliases: "fetch", "load", "open",
   "download" (Download structure; Export no longer takes "download"), "upload" (Open files), "url" (Download file),
   "map", "emdb" (Download density). An extension's stub declares them as its loaded commands do (the listing's fields).
-  Why declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again
-  as the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
+  Show as has a way in per representation type, registered or loaded on first use ("Show as Spacefill", its `presets`),
+  found by the type's name and what else it is called ("cpk"): it opens the sentence with the type set; with no
+  structure loaded it is greyed with the reason. Why: a person types what they want to see, not the command's name. Why
+  declared: what a person looks for first is the command's, not the menu's guess. The commands' context is set again as
+  the scene's roots change, so what reads it (a priority, a `when`'s reason, the open menu's rows) follows a load.
+
+### Toggles
+
+- **A command that turns something says its state** (`on`, ui's commands §2.6): Expand, Fullscreen, Show or hide the
+  views, XR, Show or hide legends, Spin, Play or pause the story and the audio; each the state it lives in, made once,
+  so an open menu's check follows it. A command that sets a node's visibility has none: which node is its argument. Why:
+  the menu's row and a program read what the button shows.
 
 ### Icons
 
@@ -227,7 +238,8 @@ its probes.
 load; a failed load is `struct.data.chunk-failed`, tried again next run). An id the chunk lacks is
 `struct.data.chunk-failed`; a plugin disposed during the load makes nothing (`alive`: `struct.plugin.disposed`).
 `representation.hide`/`show`, `scene.pick` and `camera.save-view` are lazy in their minimal features. Why: the minimal
-bundle carries their definitions only, and a stub never disagrees with its code.
+bundle carries their definitions only, and a stub never disagrees with its code. An extension not loaded stubs its
+commands by the same rule (Extensions › Lazy); a test over the app's composition finds each before anything loads.
 
 ### Conformance
 

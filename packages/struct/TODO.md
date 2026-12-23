@@ -10,6 +10,10 @@
   the plugin's keymap (`models.keys`), or ui takes several keys per command (slice-2).
 - **`@molstar/ui`'s `LogEntry` gains `code`, `context`, `action`, `count`**: then the plugin's extras map goes
   (slice-2).
+- **The app's extension stubs say what they take**: 41 of their 43 commands declare no `params` (nor the `when` of the
+  loaded one), so the first pick waits for the part before it asks, one that cannot run says so only then, and the
+  catalogue tells them `unloaded`. Each part's params move beside its stub; `apps/struct-viewer/src/_test/stubs.test.ts`
+  names the parts left.
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
 - **`@molstar/ui`'s commands pull 72 kB of `@molstar/core`** (linear algebra, color, zip) through `param-definition`: a
@@ -58,10 +62,9 @@
   registry of its own); `settings`, `labels`, `presets` and `loadActions` of a lazy or mounted extension (read once at
   creation: `struct.extension.not-applied`): the rule, slice 2: a lazy extension declares its settings area and label
   sources in its stub, or the composition refuses those parts on it; a menu model's field formats rebuilt when a part is
-  removed (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a stub command without a declared
-  `effect` reports two outcomes from the menu or a key (the stub's and the replay's); a mounted stub's generated
-  prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the
-  stub commands' `params` and `effect`.
+  removed (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a mounted stub's generated prefixes
+  (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the stub
+  commands' `params` and `effect`.
 - **Places, the rest (EXTHOST)**: lazy viewer parts past Scene's other rows (stub places for the other kinds); the shell
   wired to the places model's `open`, `close`, `active`, `grouped`.
 - **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename

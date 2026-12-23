@@ -41,7 +41,7 @@ function make(
 }
 
 function form(manager: CommandManager<Ctx>, id: string, tail?: string) {
-  const r = manager.open(id, tail);
+  const r = manager.open(id, tail ? { tail } : {});
   if (r.kind !== 'form')
     throw new Error(`expected a form, got ${r.kind}${r.kind === 'blocked' ? `: ${r.reason}` : ''}`);
   return r.invocation;
@@ -364,7 +364,7 @@ describe('runs and outcomes', () => {
     expect(manager.open('data.reload').kind).toBe('blocked');
     manager.cancel();
     expect(await r.result).toBeUndefined();
-    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled']);
+    expect(outcomes.map((o) => o.kind)).toEqual(['blocked', 'cancelled']);
     expect(manager.running.value).toBeUndefined();
   });
 

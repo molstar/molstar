@@ -10,10 +10,11 @@
 
 import { derive, KeyedSelector, type ReadonlyState } from '@molstar/core/reactive';
 import { formatChord } from '../../keys/keys.js';
-import type { CommandManager } from '../manager.js';
-import { fuzzyScore } from '../../text/match.js';
+import type { CommandInvocation } from '../invocation.js';
+import type { CommandManager, OpenResult } from '../manager.js';
+import { fitOf } from '../../text/match.js';
 import type { CommandMatch } from '../query.js';
-import type { CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
+import type { CommandArgs, CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
 import {
   announce,
   effect,
@@ -54,6 +55,8 @@ export function ListMode(
   },
 ) {
   const { manager } = props;
+  // what every command picked here is offered (commands §5.1)
+  const offer = { shows: true, ...(props.values ? { offered: props.values } : {}) };
   const text = state(props.initial ?? '');
   // What the list is filtered by: the typed text, once a frame (dom §3); the input shows each key.
   const query = frameState(text.value);
@@ -72,7 +75,14 @@ export function ListMode(
   const message = state<string | undefined>(undefined);
   const listId = uniqueId('msui-command-list');
   const optionId = (i: number) => `${listId}-${i}`;
-  const prefixes = [...(props.prefixes ?? []), helpPrefix(props, (t) => setText(t))];
+  const prefixes = [
+    ...(props.prefixes ?? []),
+    helpPrefix(
+      props,
+      (t) => setText(t),
+      (r) => opened(r),
+    ),
+  ];
   const prefixOf = (t: string) => prefixes.find((p) => t.startsWith(p.char));
 
   // A row the same as before (the same command at the same place) keeps its object: the list keeps its node. Keyed by
@@ -88,7 +98,7 @@ export function ListMode(
   ];
   const rows = derive(
     [query, group, manager.commands, manager.groups, manager.context, ...changed],
-    (t, g) => keepSame(listRows(manager, prefixOf, t, g)),
+    (t, g) => keepSame(listRows(manager, prefixOf, t, g, props.values)),
     (a, b) => a.length === b.length && a.every((x, i) => x === b[i]),
   );
   let current: readonly Row[] = [];
@@ -131,7 +141,7 @@ export function ListMode(
         ? row.match.command.id
         : undefined;
     }),
-    (id) => manager.browse(id),
+    (id) => manager.browse(id, props.values),
   );
   onCleanup(() => manager.browse(undefined));
   // The highlighted row's description whole, in the menu's own line under the list (commands §5.1), while its row does
@@ -180,7 +190,16 @@ export function ListMode(
   const foundTimer = restartable(say);
   effect(rows, () => foundTimer.start(400));
 
+  // The pick that still loads (commands §4.2.1): whatever the person does next in the list leaves it, so nothing opens or
+  // runs later over what they do now.
+  let loading: OpenResult<any> | undefined;
+  const leave = () => {
+    if (!loading) return;
+    loading = undefined;
+    manager.close();
+  };
   const setText = (t: string) => {
+    leave();
     text.set(t);
     query.offer(t);
     settle();
@@ -193,9 +212,26 @@ export function ListMode(
     group.set(id);
     setText('');
   };
+  /**
+   * What came of a pick: refused, the reason; running, the menu closes; asking, its sentence shows (the shell's). While
+   * the command's part loads the menu stays and says so (commands §4.2.1): closed meanwhile, nothing opens.
+   */
+  const opened = (r: OpenResult<any>, asks?: (form: CommandInvocation<any>) => void) => {
+    loading = r.kind === 'loading' ? r : undefined;
+    if (r.kind === 'blocked') message.set(r.reason);
+    else if (r.kind === 'ran') props.onClose();
+    else if (r.kind === 'form') asks?.(r.invocation);
+    else if (r.kind === 'dropped') message.set(undefined);
+    else {
+      message.set('Loading…');
+      // picked something else meanwhile: that says what came of it
+      void r.result.then((then) => loading === r && opened(then, asks));
+    }
+  };
   const ask = () => {
     const assistant = props.assistant;
     if (!assistant) return;
+    leave();
     if (!assistant.ready()) {
       assistant.setup();
       props.onClose();
@@ -207,9 +243,8 @@ export function ListMode(
     if (proposal) {
       props.onPropose(words);
       // Proposed: the sentence opens filled in, and nothing runs until Enter.
-      const r = manager.open(proposal.command, proposal.tail);
-      if (r.kind === 'blocked') message.set(r.reason);
-      else if (r.kind === 'ran') props.onClose();
+      const r = manager.open(proposal.command, { ...offer, ...(proposal.tail ? { tail: proposal.tail } : {}) });
+      opened(r);
       return;
     }
     assistant.ask(words);
@@ -217,6 +252,7 @@ export function ListMode(
   };
   const pick = (row: Pickable) => {
     settle();
+    leave();
     if (row.kind === 'group') return enter(row.group.id);
     if (row.kind === 'item') {
       const keep = row.item.run();
@@ -226,11 +262,13 @@ export function ListMode(
       return;
     }
     if (row.match.blocked) return message.set(row.match.blocked);
-    const r = manager.open(row.match.command.id, row.tail, row.match.preset?.id);
-    if (r.kind === 'blocked') message.set(r.reason);
-    else if (r.kind === 'ran') props.onClose();
+    const r = manager.open(row.match.command.id, {
+      ...offer,
+      ...(row.tail ? { tail: row.tail } : {}),
+      ...(row.match.preset ? { preset: row.match.preset.id } : {}),
+    });
     // a value's row (`listValues`) runs the command when nothing required is left, else its form is open with it
-    else if (row.match.preset?.joined) void r.invocation.enter();
+    opened(r, (form) => row.match.preset?.joined && void form.enter());
   };
   // Anchored to a group's button, the menu stays in that group (commands §5.1).
   const floor = props.placement === 'anchored' ? props.group : undefined;
@@ -259,6 +297,7 @@ export function ListMode(
       autocomplete="off"
       spellcheck={false}
       onInput={(e) => {
+        leave();
         const typed = e.currentTarget.value;
         const source = props.find ? findSourceOf(props.find.sources, typed) : undefined;
         if (source && props.onFind) return props.onFind(source, typed);
@@ -382,6 +421,7 @@ export function ListMode(
                 path={relativePath(manager, row.match.command.group, group.value)}
                 inGroup={group.value !== undefined || !query.value.trim()}
                 query={query}
+                {...(props.values ? { offered: props.values } : {})}
               />
             );
           }}
@@ -432,6 +472,7 @@ function listRows(
   prefixOf: (t: string) => CommandMenuPrefix | undefined,
   t: string,
   g: string | undefined,
+  offered: CommandArgs | undefined,
 ): Row[] {
   const out: Row[] = [];
   let n = 0;
@@ -448,8 +489,8 @@ function listRows(
     // Browsing: a group's subgroups and commands; at the top, the suggested ones first (a priority above 0 now:
     // loading while nothing is loaded, commands §4.3), the recent ones, then the groups, then the ungrouped commands
     // by category.
-    const { groups, commands } = manager.children(g);
-    const top = g === undefined ? manager.query('') : undefined;
+    const { groups, commands } = manager.children(g, offered);
+    const top = g === undefined ? manager.query('', offered) : undefined;
     const suggested = top?.suggested ?? [];
     const recent = top?.recent ?? [];
     if (suggested.length) {
@@ -490,16 +531,16 @@ function listRows(
     return out;
   }
   // Searching: everything at any depth (inside a group, its subtree), a direct alias first, then matching groups.
-  const q = manager.query(t);
-  const within = (m: CommandMatch<any>) => g === undefined || manager.inGroup(m.command, g);
-  if (q.direct && within(q.direct)) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
+  const q = manager.query(t, offered, g);
+  if (q.direct) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
   for (const gr of manager.groups.value) {
-    if (gr.id === g || (fuzzyScore(gr.title, t) ?? -1) < 0) continue;
+    // by scattered letters only when nothing else is found (text §1)
+    const fit = gr.id === g ? undefined : fitOf(gr.title, t);
+    if (!fit || (fit.tier === 0 && q.matches.length)) continue;
     if (g !== undefined && !manager.groupPath(gr.id).some((x) => x.id === g)) continue;
     add({ kind: 'group', group: gr, index: 0 });
   }
-  for (const m of q.matches)
-    if (m.command !== q.direct?.command && within(m)) add({ kind: 'match', match: m, index: 0 });
+  for (const m of q.matches) if (m.command !== q.direct?.command) add({ kind: 'match', match: m, index: 0 });
   return out;
 }
 
@@ -583,7 +624,11 @@ function SharedChoice(props: { manager: CommandManager<any>; group: CommandGroup
 }
 
 /** `?`: the app's help (`help`), the prefixes (picking one types it), then every command with a key. */
-function helpPrefix(props: CommandMenuProps, type: (text: string) => void): CommandMenuPrefix {
+function helpPrefix(
+  props: CommandMenuProps,
+  type: (text: string) => void,
+  opened: (r: OpenResult<any>) => void,
+): CommandMenuPrefix {
   return {
     char: '?',
     title: 'Help',
@@ -622,8 +667,9 @@ function helpPrefix(props: CommandMenuProps, type: (text: string) => void): Comm
           detail: chords.map((k) => formatChord(k)).join(' or '),
           icon: c.icon ?? 'keyboard',
           run: () => {
-            const r = props.manager.open(c.id);
-            return r.kind === 'form';
+            opened(props.manager.open(c.id, { shows: true, ...(props.values ? { offered: props.values } : {}) }));
+            // the menu stays, or went, as that said
+            return true;
           },
         });
       }

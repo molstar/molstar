@@ -15,7 +15,7 @@ import { state } from '../../../state.js';
 import { CommandButton } from '../../command-button.js';
 import { installTooltips } from '../../../components/tooltip/tooltip.js';
 import { CommandMenu, type CommandMenuProps } from '../command-menu.js';
-import { colorSwatches, fakeAssistant, prefixes, sampleManager, showAsForm } from './sample.js';
+import { colorSwatches, fakeAssistant, prefixes, sampleManager, showAsForm, stub } from './sample.js';
 
 /**
  * The command menu over a sample command set (a fake context, no viewer). Its columns are the foundations' (styles §5):
@@ -35,14 +35,21 @@ interface Setup {
   /** Opens this command's sentence first, with these values. */
   open?: [id: string, values?: CommandValues, tail?: string];
   menu?: Partial<Omit<CommandMenuProps, 'manager' | 'onClose'>>;
+  /** With a command whose part is not loaded (`stub`). */
+  stub?: boolean;
 }
 
 /** The menu over a stage; it reopens from a button once closed, and the stage logs what ran. */
 function Stage(props: Setup) {
   const { manager, log } = sampleManager({ loaded: props.loaded ?? true });
+  if (props.stub) manager.register([stub()]);
   const open = state(true);
   const start = () => {
-    if (props.open) manager.open(props.open[0], props.open[2], props.open[1]);
+    if (props.open)
+      manager.open(props.open[0], {
+        ...(props.open[1] ? { values: props.open[1] } : {}),
+        ...(props.open[2] ? { tail: props.open[2] } : {}),
+      });
   };
   start();
   return (
@@ -82,6 +89,12 @@ export const Browsing = make({ menu: { prefixes } });
 
 /** Typed: every command at any depth, the matched letters marked; a direct alias ("show surface") first. */
 export const Search = make({ menu: { initial: 'col', prefixes } });
+
+/** A toggle that is on has a check after its title ("Grid"); run, it turns off and the menu opens without it. */
+export const Toggle = make({ menu: { initial: 'grid' } });
+
+/** Ways into a command with names of their own: "Side view", "Top view" of "Set the camera"; picked, they run. */
+export const PresetsByName = make({ menu: { initial: 'view' } });
 
 /** Inside a group with a shared argument: the mode as toggles; the highlighted row counted ("3 beads"). */
 export const GroupWithSharedMode = make({ menu: { group: 'select' } });
@@ -131,10 +144,22 @@ export const AssistantNotSetUp = make({ menu: { assistant: fakeAssistant(false) 
  */
 export const ValuesAsRows = make({ menu: { initial: 'download sample archive' } });
 
+/**
+ * Opened for an item (strand B): its rows act on it. "Label the strand" runs at once on B, "Cut the strand" says why B
+ * cannot be cut; for strand A its sentence starts with A.
+ */
+export const OpenedForAnItem = make({ menu: { group: 'strand', values: { strand: 'B' } } });
+
+/**
+ * A command whose part is not loaded and that does not say what it takes ("Show the envelope"): picked, the menu says that
+ * it loads (a second here), then asks, as the next pick does at once.
+ */
+export const NotLoaded = make({ stub: true, menu: { initial: 'envelope' } });
+
 /** Opened for one command from elsewhere: Esc closes the menu. */
 export const Direct = make({ open: ['file.download'], menu: { direct: true } });
 
-/** Buttons by command id: the tooltip with the key; disabled with the reason; a label or the icon alone. */
+/** Buttons by command id: the tooltip with the key; disabled with the reason; a label or the icon alone; a toggle's pressed while on. */
 export const CommandButtons: StoryObj = {
   render: () =>
     story(() => {
@@ -148,6 +173,7 @@ export const CommandButtons: StoryObj = {
           <CommandButton manager={manager} command="edit.remove" label />
           <CommandButton manager={manager} command="file.open" />
           <CommandButton manager={manager} command="view.reset" size="sm" variant="ghost" />
+          <CommandButton manager={manager} command="view.grid" label />
           <button
             type="button"
             class="msui-control"

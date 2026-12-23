@@ -310,12 +310,12 @@ export interface LazyStructExtension {
   readonly title: string;
   readonly stub: {
     /**
-     * Its commands as listed before it loads: `params` (their shape: the menu opens their form, args are checked) and
-     * `effect` (then the first run is the loaded command's own, in its lane: one outcome) besides the listing's fields
-     * (its icon, description, aliases and priority as its loaded command's: plugin › Commands, Priority and aliases).
+     * Its commands, whole but their runs (ui's commands §4.2.1): found, keyed, asked for and judged before it loads as
+     * after. Without `params` it does not say what it takes: picked, its part loads before it asks. An `effect` declared
+     * must be the loaded command's.
      */
-    readonly commands?: readonly (Pick<StructCommand, 'id' | 'title' | 'category' | 'group' | 'shortcut' | 'scope'> &
-      Partial<Pick<StructCommand, 'params' | 'effect' | 'icon' | 'description' | 'alias' | 'priority'>>)[];
+    readonly commands?: readonly (Omit<StructCommand, 'run' | 'dryRun' | 'effect'> &
+      Partial<Pick<StructCommand, 'effect'>>)[];
     /** Registered when it loads; overrides are checked against these. */
     readonly behaviors?: readonly Pick<StructBehavior, 'id' | 'label'>[];
     /** The formats its reader owns: listed `lazy` until it loads (EC-54, EC-57). */

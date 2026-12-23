@@ -432,9 +432,10 @@ describe('Scene', () => {
     expect(S.ran.find((x) => x.id === 'view.open-commands')).toMatchObject({
       args: { group: 'preset', values: { target } },
     });
-    expect(S.m!.viewer.menu.opened.value).toMatchObject({ group: 'preset' });
-    S.plugin.commands.open('structure.apply-preset');
-    expect(S.plugin.commands.active.value?.state.value.values.target).toBe(target);
+    // what the menu offers to every command picked in it
+    expect(S.m!.viewer.menu.opened.value).toMatchObject({ group: 'preset', values: { target } });
+    S.plugin.commands.open('structure.apply-preset', { offered: S.m!.viewer.menu.opened.value!.values! });
+    expect(S.plugin.commands.active.value?.args().target).toBe(target);
     S.m!.viewer.menu.close();
   });
 

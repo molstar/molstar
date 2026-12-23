@@ -25,7 +25,6 @@ export const classes = {
   'lineHint': 'msui-command-menu-sentence-lineHint',
   'name': 'msui-command-menu-sentence-name',
   'proposed': 'msui-command-menu-sentence-proposed',
-  'range': 'msui-command-menu-sentence-range',
   'rangeEnd': 'msui-command-menu-sentence-rangeEnd',
   'rangeRow': 'msui-command-menu-sentence-rangeRow',
   'rangeValue': 'msui-command-menu-sentence-rangeValue',
@@ -249,12 +248,6 @@ defineStyles('commands/command-menu/sentence.module.css', `@layer msui.component
   align-items: center;
   margin-block-start: var(--msui-space-1);
   display: grid;
-}
-
-.msui-command-menu-sentence-range {
-  width: 100%;
-  accent-color: var(--msui-accent);
-  margin: 0;
 }
 
 .msui-command-menu-sentence-rangeEnd {

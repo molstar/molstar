@@ -7,14 +7,17 @@
 // What typed text matches (commands §4.3): suggested and recent commands, fuzzy matches with presets (equal ones by
 // priority), a direct alias with its tail.
 
-import { fuzzyScore } from '../text/match.js';
+import { compareFits, fitOf, isExact, type TextFit, withoutScattered } from '../text/match.js';
+import { runsAtOnce } from './arguments.js';
 import type { CommandDefinition, CommandPreset } from './types.js';
 
 export interface CommandMatch<Ctx> {
   command: CommandDefinition<Ctx>;
   /** Why it cannot run now, if it cannot. */
   blocked?: string;
-  /** The way in it was found by, if one: opened with `open(id, tail, preset.id)`. */
+  /** A toggle's state now (commands §2.6); absent for a command that has none. */
+  on?: boolean;
+  /** The way in it was found by, if one: opened with `open(id, { preset: preset.id })`. */
   preset?: CommandPreset;
 }
 
@@ -37,10 +40,18 @@ export interface QuerySource<Ctx> {
   presets(command: CommandDefinition<Ctx>): readonly CommandPreset[];
   /** The command's priority now (commands §4.3; 0 when it declares none). */
   priority(command: CommandDefinition<Ctx>): number;
+  /** Which it is asked of (a group's), before anything is ranked or left out; every listed one without. */
+  within?(command: CommandDefinition<Ctx>): boolean;
 }
 
 export function aliases(c: { alias?: string | readonly string[] }): readonly string[] {
   return c.alias === undefined ? [] : typeof c.alias === 'string' ? [c.alias] : c.alias;
+}
+
+/** What a row says of a command, or of one of its ways in: the preset's words after the command's, or alone. */
+export function rowTitle(c: { title: string }, preset?: Pick<CommandPreset, 'title' | 'alone'>): string {
+  if (!preset) return c.title;
+  return preset.alone ? preset.title : `${c.title.replace(/…$/, '')} ${preset.title}`;
 }
 
 /** Whether the menu may list it (commands §4.3). */
@@ -53,7 +64,8 @@ export function queryCommands<Ctx>(
   text: string,
   source: QuerySource<Ctx>,
 ): CommandQuery<Ctx> {
-  const all = commands.filter(isListed);
+  const { within } = source;
+  const all = commands.filter((c) => isListed(c) && (!within || within(c)));
   const q = text.trim();
   const lower = text.toLowerCase().trimStart().replace(/\s+/g, ' ');
   const direct = directAlias(all, lower, source);
@@ -79,7 +91,7 @@ export function queryCommands<Ctx>(
     const recent: CommandMatch<Ctx>[] = [];
     for (const id of source.recents) {
       const c = source.byId.get(id);
-      if (c && isListed(c) && !seen.has(id)) {
+      if (c && isListed(c) && (!within || within(c)) && !seen.has(id)) {
         seen.add(id);
         recent.push(source.match(c));
       }
@@ -113,7 +125,8 @@ function directAlias<Ctx>(
   let best: { command: CommandDefinition<Ctx>; alias: string } | undefined;
   let bestRuns = false;
   for (const c of all) {
-    if (!c.params) continue;
+    // one that runs at once reads no words
+    if (runsAtOnce(c)) continue;
     for (const alias of aliases(c)) {
       const a = alias.toLowerCase();
       if (!lower.startsWith(`${a} `) || typed.length <= a.length) continue;
@@ -149,7 +162,7 @@ function namesAnother<Ctx>(
       .some((w) => w.startsWith(first));
   for (const c of all) {
     if (c === direct) continue;
-    for (const t of [c.title, ...aliases(c)]) if (fuzzyScore(t, typed) !== undefined && starts(t)) return true;
+    for (const t of [c.title, ...aliases(c)]) if (fitOf(t, typed) && starts(t)) return true;
   }
   return false;
 }
@@ -159,30 +172,31 @@ function namesAnother<Ctx>(
  * than the command alone (by the preset's title, its words, or both titles).
  */
 function ranked<Ctx>(all: readonly CommandDefinition<Ctx>[], q: string, source: QuerySource<Ctx>): CommandMatch<Ctx>[] {
-  const score = (text: string, less = 0) => (fuzzyScore(text, q) ?? -1) - less;
-  const hits: { c: CommandDefinition<Ctx>; p?: CommandPreset; s: number; alias?: boolean }[] = [];
+  const fit = (text: string) => fitOf(text, q);
+  /** The better of the two; the first where they fit alike. */
+  const better = (a: TextFit | undefined, b: TextFit | undefined) => (a && (!b || compareFits(a, b) <= 0) ? a : b);
+  const hits: { c: CommandDefinition<Ctx>; p?: CommandPreset; fit: TextFit; alias?: boolean }[] = [];
   for (const c of all) {
-    const t = score(c.title);
-    let s = t;
-    for (const a of aliases(c)) s = Math.max(s, score(a, 0.5));
-    if (s >= 0) hits.push({ c, s, ...(s > t ? { alias: true } : {}) });
+    const named = fit(c.title);
+    let own = named;
+    for (const a of aliases(c)) own = better(own, fit(a));
+    if (own) hits.push({ c, fit: own, ...(own !== named ? { alias: true } : {}) });
     for (const p of source.presets(c)) {
-      let own = p.joined ? -1 : score(p.title);
-      for (const k of p.keywords ?? []) own = Math.max(own, score(k, 0.5));
-      const both = score(`${c.title} ${p.title}`);
+      const said = p.joined ? undefined : fit(p.title);
+      let way = said;
+      for (const k of p.keywords ?? []) way = better(way, fit(k));
+      const both = fit(`${c.title} ${p.title}`);
       // a value's row (`joined`) is found by the command's words first ("place bel"), never by the value alone
       const first = q.trim().split(/\s+/)[0];
-      if (
-        p.joined
-          ? both >= 0 && [c.title, ...aliases(c)].some((t) => fuzzyScore(t, first) !== undefined)
-          : own >= 0 || (s < 0 && both >= 0)
-      )
-        hits.push({ c, p, s: Math.max(own, both) });
+      if (p.joined ? both && [c.title, ...aliases(c)].some((t) => fitOf(t, first)) : way || (!own && both)) {
+        const best = better(better(said, both), way)!;
+        hits.push({ c, p, fit: best, ...(best !== said && best !== both ? { alias: true } : {}) });
+      }
     }
   }
-  // Better matches first by whole points (whole words, words' starts, letters together, scattered ones: `fuzzyScore`); equal
-  // ones by their title before an alias, then by priority (what matters now first), then keep their category together,
-  // in the order categories were registered, then go by title.
+  // The title itself first, then better fits, by tier, then by score within it (text §1); of those that fit alike, a title before another name,
+  // then by priority (what matters now first), then categories together, in the order they were registered, then in the
+  // order registered within one.
   const categories = new Map<string, number>();
   for (const c of all) if (!categories.has(c.category)) categories.set(c.category, categories.size);
   const priorities = new Map<CommandDefinition<Ctx>, number>();
@@ -191,14 +205,14 @@ function ranked<Ctx>(all: readonly CommandDefinition<Ctx>[], q: string, source: 
     if (p === undefined) priorities.set(c, (p = source.priority(c)));
     return p;
   };
-  const title = (x: (typeof hits)[number]) => (x.p ? `${x.c.title} ${x.p.title}` : x.c.title);
-  hits.sort(
+  const found = [...withoutScattered(hits)].map((x) => ({ ...x, exact: isExact(rowTitle(x.c, x.p), q) }));
+  found.sort(
     (a, b) =>
-      Math.floor(b.s) - Math.floor(a.s) ||
+      Number(!!b.exact) - Number(!!a.exact) ||
+      compareFits(a.fit, b.fit) ||
       Number(!!a.alias) - Number(!!b.alias) ||
       priority(b.c) - priority(a.c) ||
-      (categories.get(a.c.category) ?? 0) - (categories.get(b.c.category) ?? 0) ||
-      title(a).localeCompare(title(b)),
+      (categories.get(a.c.category) ?? 0) - (categories.get(b.c.category) ?? 0),
   );
-  return hits.map((x) => source.match(x.c, x.p));
+  return found.map((x) => source.match(x.c, x.p));
 }

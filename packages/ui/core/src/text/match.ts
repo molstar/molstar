@@ -12,8 +12,6 @@ const Whole = 3;
 const Start = 2;
 const Together = 1;
 const Scattered = 0;
-/** A tier's worth: more than the letters of any query score. */
-const Tier = 1000;
 
 const Letter = /[\p{L}\p{N}]/u;
 /** Whether a word may start or end between `t[i - 1]` and `t[i]`. */
@@ -66,16 +64,27 @@ function matchOf(text: string, query: string): { at: number[]; tier: number } | 
   return { at, tier: Scattered };
 }
 
-/**
- * Subsequence match, case-insensitive: letters in order, more the better the query's words fit the text (`matchOf`'s
- * tiers: a whole word before a word's start, before letters together, before scattered ones, whatever their letters
- * score); within a tier start, word-start and contiguous hits score more, a shorter text a little.
- */
-export function fuzzyScore(text: string, query: string): number | undefined {
+/** How well a text fits a query: compared by `compareFits`, never added up. */
+export interface TextFit {
+  /** How well its words fit: 3 whole, 2 at a word's start, 1 their letters together, 0 scattered (the worst word's). */
+  readonly tier: number;
+  /** Where the letters are: more at the start, at a word's start, side by side. Within a tier only. */
+  readonly score: number;
+}
+
+/** As it is compared whole: no case, no "…" of a command that asks, one space between words. */
+const fold = (s: string) => s.trim().replace(/…$/, '').replace(/\s+/g, ' ').toLowerCase();
+
+/** Whether the query is the text itself, whatever its case and ending ("Load…"): first in any list. */
+export function isExact(text: string, query: string): boolean {
+  return fold(text) === fold(query);
+}
+
+/** How well the text fits the query, case-insensitive; none where the query's letters are not in it, in order. */
+export function fitOf(text: string, query: string): TextFit | undefined {
   const m = matchOf(text, query);
   if (!m) return undefined;
-  if (!m.at.length) return 0;
-  let score = m.tier * Tier;
+  let score = 0;
   let last = -2;
   for (const i of m.at) {
     score += i === last + 1 ? 3 : 1;
@@ -83,20 +92,36 @@ export function fuzzyScore(text: string, query: string): number | undefined {
     else if (/[\s._:-]/.test(text[i - 1])) score += 2;
     last = i;
   }
-  return score - text.length * 0.01;
+  return { tier: m.tier, score };
+}
+
+/** The better fit first, by its tier, then its score within it; 0 for two that fit alike. */
+export function compareFits(a: TextFit, b: TextFit): number {
+  return b.tier - a.tier || b.score - a.score;
+}
+
+/**
+ * What a search shows of what it found: letters scattered over a text ("cartoon" in "Clear the connection") only when
+ * nothing fits better, as a last guess at what was meant.
+ */
+export function withoutScattered<T extends { readonly fit: TextFit }>(found: readonly T[]): readonly T[] {
+  return found.some((x) => x.fit.tier > 0) ? found.filter((x) => x.fit.tier > 0) : found;
 }
 
 /** Items that match a query, best first; all of them, in order, for an empty query. */
 export function rankBy<T>(items: readonly T[], query: string, text: (item: T) => string): T[] {
   if (!query.trim()) return [...items];
-  return items
-    .map((item) => ({ item, s: fuzzyScore(text(item), query) }))
-    .filter((x): x is { item: T; s: number } => x.s !== undefined)
-    .sort((a, b) => b.s - a.s)
+  const found = items.flatMap((item) => {
+    const t = text(item);
+    const fit = fitOf(t, query);
+    return fit ? [{ item, fit, exact: isExact(t, query) }] : [];
+  });
+  return [...withoutScattered(found)]
+    .sort((a, b) => Number(b.exact) - Number(a.exact) || compareFits(a.fit, b.fit))
     .map((x) => x.item);
 }
 
-/** Where `fuzzyScore` found the query's letters in the text, for highlighting; empty if none. */
+/** Where `fitOf` found the query's letters in the text, for highlighting; empty if none. */
 export function matchPositions(text: string, query: string): number[] {
   return matchOf(text, query)?.at ?? [];
 }

@@ -162,3 +162,13 @@ Written by the lanes that build it.
 | Help's scope names, the app's | commands › 6.6 Help and changing keys |
 | History's origins, the app's | history › 4. The view |
 | The tests' helpers open to the workspace, unpublished | dom › Tests |
+| A run's arguments, one way for every way in | commands › 2.5 The arguments: one way in |
+| What a command takes, apart from whether the menu asks | commands › 2.1 How a command runs |
+| A preset's title, alone | commands › 4.3 Query |
+| Ranking in tiers | text › 1. Matching |
+| The query's order by those tiers | commands › 4.3 Query |
+| A toggle's state, on its command | commands › 2.6 A toggle's state |
+| Everything a program can run, as data | commands › 4.9 The catalogue |
+| A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
+| A person's run is always told | commands › 4.10 Who is told |
+| The app's own ids for undo and redo | history › 2. Undo and redo |

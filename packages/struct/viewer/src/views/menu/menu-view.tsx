@@ -101,6 +101,7 @@ export function CommandMenuLayer(props: {
                 // the opener gone (a run removed it): the viewer's root, so its keys (the menu's own) still reach it
                 {...(props.returnFocus ? { returnFocus: props.returnFocus } : {})}
                 {...(at.group !== undefined ? { group: at.group } : {})}
+                {...(at.values ? { values: at.values } : {})}
                 {...(typed || at.initial ? { initial: typed || at.initial } : {})}
                 {...(at.direct ? { direct: true } : {})}
                 {...(model.placement === 'anchored' && at.anchor ? { placement: 'anchored', anchor: at.anchor } : {})}

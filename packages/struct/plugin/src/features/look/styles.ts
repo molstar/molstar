@@ -10,6 +10,7 @@
 // Uncertainty, Clear: `representation.wiggle`), the look's animation and wiggle layers over B-factor bands, one step;
 // every theme the engine has listed in the catalog (`look.load-themes`, v5's list). The default spec's.
 
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -262,16 +263,24 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
+  // made when first asked: a plugin without the settings feature has the command, never its state
+  let spins: ReadonlyState<boolean> | undefined;
+  const spun = () =>
+    (spins ??= derive(
+      ctx.models.settings.device,
+      (d) => ((d.animate as { name: string } | undefined)?.name ?? 'off') !== 'off',
+    ));
+  const spinning = () => spun().value;
   const spin: StructCommand<{ on?: boolean }> = {
     id: 'camera.spin',
     title: 'Spin',
     category: 'Camera',
     effect: 'view',
     params: () => ({ on: optional(PD.Boolean(true)) }),
+    on: spun,
     async run(args) {
-      const now = (ctx.models.settings.device.value.animate as { name: string } | undefined)?.name ?? 'off';
-      const on = args.on ?? now === 'off';
-      if ((now !== 'off') === on) return Unchanged(on ? 'Spinning already' : 'Not spinning');
+      const on = args.on ?? !spinning();
+      if (spinning() === on) return Unchanged(on ? 'Spinning already' : 'Not spinning');
       const animate = on ? { name: 'spin', params: { speed: 0.1, axis: [0, -1, 0] } } : { name: 'off', params: {} };
       failed(await ctx.commands.run('settings.set', { area: 'device', values: { animate } }));
       return { changed: true, message: on ? 'Spinning' : 'Spin stopped' };

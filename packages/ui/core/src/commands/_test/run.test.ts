@@ -94,12 +94,12 @@ const load: CommandDefinition<Ctx> = {
 describe('run(id, args, options)', () => {
   it('runs a command with given args, without an invocation, completing them with the defaults', async () => {
     const { manager, outcomes } = make([load]);
-    const r = await manager.run('data.load', { entry: 's-103' });
+    const r = await manager.run('data.load', { entry: 's-103' }, { origin: 'person' });
     expect(r).toEqual({ ok: true, message: 'Loaded s-103', result: { message: 'Loaded s-103', undoable: true } });
     expect(manager.context.value.log).toEqual(['loaded s-103 from archive']);
     expect(manager.active.value).toBeUndefined();
     expect(outcomes).toMatchObject([{ kind: 'done', result: { message: 'Loaded s-103' } }]);
-    // A host's run is not the person's pick: the recents stay.
+    // A `run` is not a pick: the recents stay.
     expect(manager.recents.value).toEqual([]);
   });
 
@@ -128,8 +128,8 @@ describe('run(id, args, options)', () => {
       if (r.kind === 'ran') await r.result;
     };
     // a preset's row, a button's or a menu entry's values, plain, a host's
-    await ran(manager.open('t.size', undefined, 'large'));
-    await ran(manager.open('t.size', undefined, { size: 5 }));
+    await ran(manager.open('t.size', { preset: 'large' }));
+    await ran(manager.open('t.size', { values: { size: 5 } }));
     commandItem(manager, 't.size', { values: { size: 7 } })!.run();
     await tick();
     await ran(manager.open('t.size'));
@@ -227,7 +227,7 @@ describe('run(id, args, options)', () => {
     await r;
     expect(manager.runs.value).toEqual([]);
     // The menu's run reports to `runs` too.
-    const opened = manager.open('t.export', undefined, { tiles: 4 });
+    const opened = manager.open('t.export', { values: { tiles: 4 } });
     if (opened.kind !== 'form') throw new Error('expected a form');
     const confirmed = opened.invocation.confirm();
     await tick();
@@ -334,7 +334,7 @@ describe('run(id, args, options)', () => {
     expect(manager.query('image').matches[0]).toMatchObject({ blocked: 'Needs a canvas.' });
     expect(manager.open('t.image')).toEqual({ kind: 'blocked', reason: 'Needs a canvas.' });
     // The invocation shows check's message.
-    const opened = manager.open('t.clear', undefined, { confirm: false });
+    const opened = manager.open('t.clear', { values: { confirm: false } });
     if (opened.kind !== 'form') throw new Error('expected a form');
     await opened.invocation.confirm();
     expect(opened.invocation.state.value.error?.message).toBe('Clearing loses 3 steps.');
@@ -389,14 +389,16 @@ describe('run(id, args, options)', () => {
     manager.register([slow.command]);
     const before = new AbortController();
     before.abort();
-    expect(await manager.run('t.slow', {}, { signal: before.signal })).toMatchObject({ code: 'aborted' });
+    expect(await manager.run('t.slow', {}, { signal: before.signal, origin: 'person' })).toMatchObject({
+      code: 'aborted',
+    });
     expect(log()).toEqual([]);
     const during = new AbortController();
-    const r = manager.run('t.slow', {}, { signal: during.signal });
+    const r = manager.run('t.slow', {}, { signal: during.signal, origin: 'person' });
     await tick();
     during.abort();
     expect(await r).toMatchObject({ ok: false, code: 'aborted' });
-    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled']);
+    expect(outcomes.map((o) => o.kind)).toEqual(['cancelled', 'cancelled']);
     expect(manager.runs.value).toEqual([]);
   });
 
@@ -531,9 +533,9 @@ describe('concurrency by effect', () => {
     const c = gated('t.c', 'commit', write);
     manager.register([a.command, b.command, c.command]);
     const abort = new AbortController();
-    const ra = manager.run('t.a');
-    const rb = manager.run('t.b', {}, { signal: abort.signal });
-    const rc = manager.run('t.c');
+    const ra = manager.run('t.a', {}, { origin: 'person' });
+    const rb = manager.run('t.b', {}, { signal: abort.signal, origin: 'person' });
+    const rc = manager.run('t.c', {}, { origin: 'person' });
     await tick();
     abort.abort();
     // It leaves the queue without running; the one behind it keeps its place.
@@ -571,11 +573,11 @@ describe('concurrency by effect', () => {
     // A form opened while the lane is free; then a host's commit takes the lane.
     const opened = manager.open('t.menu');
     if (opened.kind !== 'form') throw new Error('expected a form');
-    const h = manager.run('t.host');
+    const h = manager.run('t.host', {}, { origin: 'person' });
     await tick();
     // The menu's open of a lane command says it is running; a view runs beside.
     expect(manager.open('t.menu')).toMatchObject({ kind: 'blocked', reason: 't.host is still running.' });
-    const v = manager.run('t.view');
+    const v = manager.run('t.view', {}, { origin: 'person' });
     // The person confirms the open form: its run waits in the lane behind the host's.
     const confirmed = opened.invocation.confirm();
     await tick();
@@ -592,6 +594,7 @@ describe('concurrency by effect', () => {
     view.finish();
     await v;
     expect(outcomes.map((o) => [o.kind, o.command.id])).toEqual([
+      ['blocked', 't.menu'],
       ['done', 't.host'],
       ['done', 't.menu'],
       ['done', 't.view'],
@@ -726,12 +729,12 @@ describe('concurrency by effect', () => {
     expect(log()).toEqual(['start t.host', 'end t.host']);
   });
 
-  it('a queued host run blocked at its turn says so on outcomes', async () => {
+  it('a queued person’s run blocked at its turn says so on outcomes', async () => {
     const { manager, write, context, outcomes } = make([load]);
     const host = gated('t.host', 'commit', write);
     manager.register([host.command]);
-    const h = manager.run('t.host');
-    const queued = manager.run('data.load', { entry: 's-103' });
+    const h = manager.run('t.host', {}, { origin: 'person' });
+    const queued = manager.run('data.load', { entry: 's-103' }, { origin: 'person' });
     await tick();
     context.set({ ...context.value, ready: false });
     host.finish();

@@ -298,7 +298,10 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   engine part by its line (`partLabel`: "Downloading", "Parsing"; one with no line is not listed, "Update Tree" never
   shows). The bottom row keeps `viewerSpec.bottomRow.reservePx` (160) clear at its middle (ui stage `reserve`), where
   the canvas draws the camera helper's scale line, so a long pill is cut (its label first, its words whole) before it
-  runs under it.
+  runs under it. A person's run refused before it started (it cannot run now, its values do not fit) is said too, from
+  the commands' `outcomes` (ui's commands §4.10), unless where it was asked says it (the menu's row); it is no log
+  entry. A view does not post what its own run returned: the line would say it twice. In a drag a refusal or a failure
+  is said at once, and once.
 - **The scale bar**: the camera helper's scale line is the engine's drawing inside the canvas, at the middle of its
   bottom edge by default; the bottom row keeps `reserve` clear for it (above) and otherwise stays down (ui stage §2, The
   bottom row stays down): at a narrow stage a notice, a row's bar or the toolbar may cover it. Why: the authors:
@@ -357,10 +360,9 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   opens it under its button, locked to its group): the rail's corner item (`core.rail.commands`, named "Search
   commands", its key its shortcut and a hint as caption: ui's styles §10), mod+K (`view.open-commands`, effect `view`: a
   key, the rail and a host open it the same way; no args toggles it), a family's button at its group
-  (`view.open-commands { group, values }`: Preset, Styles; `values` start every sentence opened from that menu where its
-  params take them, the family's target), a row's menu on one command (`open({ command, values })`: its sentence is the
-  menu, Esc closes it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends
-  up too small.
+  (`view.open-commands { group, values }`: Preset, Styles; `values`, the family's target, are offered to every command
+  picked in that menu), a row's menu on one command (`open({ command, values })`: its sentence is the menu, Esc closes
+  it, EC-7). Why the stage: the canvas stays live for previews, and a menu anchored to its button ends up too small.
 - **Its icon is `command`** wherever the menu is drawn or named: the rail's corner item, `view.open-commands`' own row
   (the `?` keys' list, the menu's rows) and Home's footer; the console keeps `terminal`, a search field (the menu's own,
   Scene's) keeps `search`. Why: one menu, one icon (the authors: the corner drew `search`, Home's footer `command`);
@@ -385,9 +387,8 @@ a press on a button that takes no focus (Safari) left it in the field that had i
   (`representation.color-by`) and the palette (`representation.set-palette`) as painted tiles (Looks); each draws its
   field's choices and writes through the invocation. What they replace of v5's controls stays whole: the type's and the
   theme's every param are the commands' `params` groups, in the Options fold (EC-2).
-- **The family's target is the viewer's**: opened at a group with `values`, the menu model keeps them and gives them to
-  the plugin's menu model (`StructMenu.setValues`): the Preset and Styles rows run without a sentence and read the
-  target from them; closed, none. No view writes a plugin model (navigation is the app's).
+- **The family's target is the viewer's**: opened at a group with `values`, the menu offers them to every command picked
+  in it (ui's commands §5.1). No view writes a plugin model (navigation is the app's).
 - **Opened while open**: the menu goes first, then opens where asked (the view closes the invocation it showed).
 - **Keys**: the viewer's root forwards a keydown to `plugin.commands.handleKey` (the plugin's key input); a key it took
   is prevented (mod+S, mod+O, mod+K never reach the browser); a chord a text field acts on itself (undo, redo, select

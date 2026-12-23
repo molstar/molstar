@@ -11,7 +11,8 @@
 import type { IconName } from '../components/icon/icon.js';
 import { formatChord, isMac } from '../keys/keys.js';
 import type { CommandManager } from './manager.js';
-import type { CommandValues } from './types.js';
+import { onRefused } from './refused.js';
+import type { CommandArgs } from './types.js';
 
 /**
  * A menu entry made from a command. Its shape fits `ContextMenuItem` as it is, and a toolbar menu's row with
@@ -34,8 +35,8 @@ export interface CommandItemOptions {
   /** In place of the command's title (a menu's shorter word). */
   label?: string;
   hint?: string;
-  /** Values it opens with (the row it is for: `{ component: ref }`); a command with params opens its invocation at them. */
-  values?: CommandValues;
+  /** Values it opens with (the row it is for: `{ component: ref }`): its form starts with them, or its run gets them. */
+  values?: CommandArgs;
   /** The entry's id; the command's by default. */
   id?: string;
   /** Told when the command refused to open (a run in flight, `when`). */
@@ -56,7 +57,7 @@ export function commandItem<Ctx>(
   const command = manager.get(id);
   if (!command) return undefined;
   const chord = manager.shortcut(command);
-  const blocked = manager.blocked(command);
+  const blocked = manager.blocked(command, options.values);
   return {
     id: options.id ?? id,
     label: options.label ?? command.title,
@@ -65,8 +66,11 @@ export function commandItem<Ctx>(
     ...(options.hint ? { hint: options.hint } : {}),
     ...(blocked ? { disabled: blocked } : {}),
     run: () => {
-      const r = manager.open(id, undefined, options.values);
-      if (r.kind === 'blocked') options.onBlocked?.(r.reason);
+      const r = manager.open(id, {
+        ...(options.values ? { values: options.values } : {}),
+        ...(options.onBlocked ? { shows: true } : {}),
+      });
+      onRefused(r, (reason) => options.onBlocked?.(reason));
     },
   };
 }
