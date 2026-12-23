@@ -11,6 +11,7 @@
 // written a moment after a resize) so it comes back at it (a band hidden and shown, a reload). Why the store, not the
 // kept layout: a band leaves the layout while hidden (`remember: false`: its view unmounted, its brush with it).
 
+import { bandOf } from '@molstar/ui/shell/layout';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StageTopPart } from './spec.js';
@@ -73,7 +74,8 @@ export function bindBand(
   subs.push(
     shell.layout.subscribe(() => {
       // out of the layout (hidden): nothing changed of its size
-      const band = shell.bands.of(id);
+      // what a hold makes of it for a while is not the person's size (ui shell §2, Holds)
+      const band = bandOf(shell.unheld, id);
       if (!band || (timer === undefined && band.size === keptOf(plugin)[id])) return;
       size = band.size;
       if (timer !== undefined) timers.clearTimeout(timer);

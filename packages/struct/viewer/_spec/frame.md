@@ -115,7 +115,8 @@ are `config.<area>.<item>` (plugin › Configuration).
   the page's: the viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless
   plugin has none. A view is named by its part id or its last segment (`scene`); an unknown one fails
   `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail,
-  a key and ours do the same.
+  a key and ours do the same. A run by the person (`origin`) is said to the shell as theirs, under the viewer's rules
+  (no undo step).
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
@@ -123,18 +124,19 @@ are `config.<area>.<item>` (plugin › Configuration).
   pane's `when(viewer)` (optional) closes it when it turns false; `view.open` of one whose `when` is false fails
   `struct.viewer.view-unavailable`. A pane's toolbar button names it (`ToolbarPart.pane`): pressed while the pane is
   open and on screen (a docked pane covered by another panel of its group is open on the rail, not pressed), a press
-  shows it (its `command`, else `view.open`) or, shown, closes it. A pane's marks are `highlight.mark`s owned by its id:
-  cleared (`highlight.unmark { owner }`) when it leaves the open list (closed, its `when` false, none showing), kept
-  while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's toolbar button is pressed while its
-  id is in it). `view.open` opens one where the person left it (the kept place: floating stays floating), else at
-  `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's first free top corner below the bands
-  over the canvas (`stage-top`, their heights now: `PanePlaces`' `top`), `stagePane.floating` (420 × 480, 12 px in),
-  drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
-  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
-  panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
-  as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab strip),
-  switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
-  `view.reset-layout` forgets every kept place.
+  shows it (its `command`, else `view.open`) or, shown, closes it. The open list follows the shell's changes, one an act
+  (ui shell §2, Who did it), so a move's steps are no close; a pane a hold hides is still open. A pane's marks are
+  `highlight.mark`s owned by its id: cleared (`highlight.unmark { owner }`) when it leaves the open list (closed, its
+  `when` false, none showing), kept while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's
+  toolbar button is pressed while its id is in it). `view.open` opens one where the person left it (the kept place:
+  floating stays floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's
+  first free top corner below the bands over the canvas (`stage-top`, their heights now: `PanePlaces`' `top`),
+  `stagePane.floating` (420 × 480, 12 px in), drawn over every stage chrome (the shell's windows are over its region's
+  dividers: a band's never crosses a pane, ui shell §3.4); `view.dock` puts it back; `view.close` closes it. The title
+  bar: Pop out (docked; its ✕ goes back to the panel it was opened over), Dock (floating). One open pane shows its title
+  only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
+  `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
+  pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
   (EC-202).

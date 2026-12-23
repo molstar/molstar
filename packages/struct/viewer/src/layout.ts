@@ -19,7 +19,7 @@ import {
 } from '@molstar/ui/shell/layout';
 import { type LayoutKeeper, type LayoutPort, keepLayout, type KeepTimers } from '@molstar/ui/shell/keep';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
-import { UnmeasuredArea } from '@molstar/ui/shell/shell-types';
+import { type ActOptions, UnmeasuredArea } from '@molstar/ui/shell/shell-types';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStagePaneBox } from './spec.js';
 
@@ -84,11 +84,12 @@ export class PanePlaces {
           layoutStore(plugin, () => this.#places()),
           options.timers ? { timers: options.timers } : {},
         );
-    const sub = shell.layout.subscribe((l) => {
-      this.#afterReset(l);
-      this.#follow(l);
+    // what a hold changes for a while is no place of a pane (ui shell §2, Holds)
+    this.#stop = shell.onChange(({ by }) => {
+      if (by.startsWith('hold:')) return;
+      this.#afterReset(shell.unheld);
+      this.#follow(shell.unheld);
     });
-    this.#stop = () => sub.unsubscribe();
   }
 
   /** A floating pane's box follows the person's moves of its window (kept when it docks). */
@@ -101,7 +102,7 @@ export class PanePlaces {
 
   /** The panes' places as written. */
   #places(): Readonly<Record<string, PanePlace>> {
-    this.#follow(this.#shell.layout.value);
+    this.#follow(this.#shell.unheld);
     return Object.fromEntries(this.#panes);
   }
 
@@ -115,10 +116,10 @@ export class PanePlaces {
    * `freeCorner`, ui shell §2 Window geometry: the top right unless something shows there) below the bands over the
    * canvas, `stagePane.floating`'s size.
    */
-  popOut(id: string): void {
+  popOut(id: string, act?: ActOptions): void {
     const rect = this.#panes.get(id)?.rect ?? this.#cornerBox();
     // one move (the shell's `move`): out of the panel or its last window into a window at its box
-    if (this.#shell.move(id, { kind: 'float', rect })) this.#shell.show(id);
+    if (this.#shell.move(id, { kind: 'float', rect }, act)) this.#shell.show(id, act);
     this.#panes.set(id, { floating: true, rect });
   }
 
@@ -154,18 +155,18 @@ export class PanePlaces {
   }
 
   /** The pane back in the panel (docked, on the rail), its floating box kept for the next Pop out. */
-  dock(id: string): void {
+  dock(id: string, act?: ActOptions): void {
     // one move (the shell's `dock`): into the panel, shown there
-    this.#shell.dock(id);
-    this.#shell.show(id);
+    this.#shell.dock(id, undefined, act);
+    this.#shell.show(id, act);
     this.#panes.set(id, { floating: false, ...(this.#panes.get(id)?.rect ? { rect: this.#panes.get(id)!.rect } : {}) });
   }
 
   /** Opens a pane where the person left it. */
-  open(id: string, fallback: 'panel' | 'floating' = 'panel'): void {
+  open(id: string, fallback: 'panel' | 'floating' = 'panel', act?: ActOptions): void {
     const floating = this.#panes.get(id)?.floating ?? fallback === 'floating';
-    if (floating) this.popOut(id);
-    else this.#shell.show(id);
+    if (floating) this.popOut(id, act);
+    else this.#shell.show(id, act);
   }
 
   /**
@@ -174,7 +175,7 @@ export class PanePlaces {
    * any other change drops them. The reset's layout write has the keeper's write waiting: the places go with it.
    */
   forget(before: ShellLayout): void {
-    this.#forgotten = { panes: new Map(this.#panes), before, reset: this.#shell.layout.value };
+    this.#forgotten = { panes: new Map(this.#panes), before, reset: this.#shell.unheld };
     this.#panes.clear();
   }
 
@@ -190,9 +191,12 @@ export class PanePlaces {
       for (const [id, p] of f.panes) this.#panes.set(id, p);
   }
 
-  /** Whether a pane is open now: docked and not hidden (on the rail, shown or under another panel), or in a window. */
+  /**
+   * Whether a pane is open now: docked and not hidden (on the rail, shown or under another panel), or in a window. One
+   * a hold hides for a while is open: it comes back.
+   */
   shows(id: string): boolean {
-    const l = this.#shell.layout.value;
+    const l = this.#shell.unheld;
     return !!findView(l, id) && !l.hidden.includes(id);
   }
 

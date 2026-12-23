@@ -20,7 +20,7 @@ import {
 } from '@molstar/struct-plugin';
 import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
 import { shellCommands } from '@molstar/ui/shell/shell-commands';
-import type { ShellModel } from '@molstar/ui/shell/shell-model';
+import type { ActOptions, ShellModel } from '@molstar/ui/shell/shell-model';
 import type { ThemeName } from '@molstar/ui/styles/theme';
 import type { ViewerXr } from './xr.js';
 
@@ -82,18 +82,18 @@ export interface ViewCommandHost {
   readonly xr?: ViewerXr;
   /** The views a name may mean (a part id, or its last segment). */
   resolve(name: string): readonly string[];
-  /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject). */
-  open(id: string, section?: string, context?: object): void;
+  /** Opens a view: a pane where the person left it, any other by the shell (`context` its subject); `act`: whose act. */
+  open(id: string, section?: string, context?: object, act?: ActOptions): void;
   /** The cell of the row picked in Scene (the state tree opens there). */
   scenePicked?(): string | undefined;
   /** A node named by a ref or a selector of one, as the state commands name it (throws not found, ambiguous). */
   resolveNode?(what: string): Promise<string>;
   /** Closes a view (a pane leaves the open list). */
-  close(id: string): void;
+  close(id: string, act?: ActOptions): void;
   /** Whether a view is a stage pane (pop out, dock). */
   isPane(id: string): boolean;
-  popOut(id: string): void;
-  dock(id: string): void;
+  popOut(id: string, act?: ActOptions): void;
+  dock(id: string, act?: ActOptions): void;
   /**
    * The panes' kept places forgotten (a reset of the layout: each opens at the spec's place again), back while the
    * layout returns to `before` (the reset undone) before any other change.
@@ -111,6 +111,13 @@ export interface ViewCommandHost {
 }
 
 const Category = 'View';
+
+/**
+ * Whose act a run is to the shell (ui shell §2, Who did it): the person's when they ran it, under the viewer's own rules
+ * (no undo step, no lock); a script's or the host's the app's.
+ */
+const actOf = (options: { readonly origin?: string } | undefined): ActOptions | undefined =>
+  options?.origin === 'person' ? { by: 'person', under: 'app' } : undefined;
 
 /** The state tree panel's part id (viewer › State tree). */
 export const StateTreePageId = 'core.tab.state-tree';
@@ -172,8 +179,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       category: Category,
       effect: 'view',
       safe: true,
-      async run(args) {
-        host.open(view(args.view), args.section, args.context);
+      async run(args, _ctx, _signal, options) {
+        host.open(view(args.view), args.section, args.context, actOf(options));
         return {};
       },
     }),
@@ -187,10 +194,10 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       alias: ['cells', 'state actions'],
       // the panel is the viewer's when the plugin has the state tree (viewer › State tree)
       when: () => (host.resolve(StateTreePageId).length ? true : 'This viewer has no state tree panel'),
-      async run(args) {
+      async run(args, _ctx, _signal, options) {
         const node =
           args.node !== undefined ? ((await host.resolveNode?.(args.node)) ?? args.node) : host.scenePicked?.();
-        host.open(view(StateTreePageId), undefined, { node });
+        host.open(view(StateTreePageId), undefined, { node }, actOf(options));
         return {};
       },
     }),
@@ -202,8 +209,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       safe: true,
       icon: 'circle-help',
       // its key is the plugin's default (`?`, plugin › Keys); a composition without Help refuses it (`view`)
-      async run() {
-        host.open(view('core.tab.help'));
+      async run(_args, _ctx, _signal, options) {
+        host.open(view('core.tab.help'), undefined, undefined, actOf(options));
         return {};
       },
     }),
@@ -219,9 +226,10 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       alias: ['export', 'screenshot', 'save image'],
       shortcut: { key: 'e', mod: true },
       // `output`: an `export-output` part picked in the Image section (an animation: "Export a video…")
-      async run(args) {
-        if (args.output) host.open('core.tab.export', args.section ?? 'image', { output: args.output });
-        else host.open('core.tab.export', args.section);
+      async run(args, _ctx, _signal, options) {
+        const act = actOf(options);
+        if (args.output) host.open('core.tab.export', args.section ?? 'image', { output: args.output }, act);
+        else host.open('core.tab.export', args.section, undefined, act);
         return {};
       },
     }),
@@ -231,8 +239,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       category: Category,
       effect: 'view',
       safe: true,
-      async run(args) {
-        shell.show(view(args.view), { section: args.section });
+      async run(args, _ctx, _signal, options) {
+        shell.show(view(args.view), { section: args.section, ...actOf(options) });
         return {};
       },
     }),
@@ -242,8 +250,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Close a view',
       category: Category,
       effect: 'view',
-      async run(args) {
-        host.close(view(args.pane));
+      async run(args, _ctx, _signal, options) {
+        host.close(view(args.pane), actOf(options));
         return {};
       },
     }),
@@ -252,8 +260,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: 'Pop out over the canvas',
       category: Category,
       effect: 'view',
-      async run(args) {
-        host.popOut(pane(args.pane));
+      async run(args, _ctx, _signal, options) {
+        host.popOut(pane(args.pane), actOf(options));
         return {};
       },
     }),
@@ -262,8 +270,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       title: "Dock in the panel's place",
       category: Category,
       effect: 'view',
-      async run(args) {
-        host.dock(pane(args.pane));
+      async run(args, _ctx, _signal, options) {
+        host.dock(pane(args.pane), actOf(options));
         return {};
       },
     }),
@@ -299,7 +307,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
     // the person's last layout step back (a reset, a move): the shell's, its key mod+alt+Z
     fromShell('view.undo-layout'),
     fromShell('view.reset-layout', async (reset) => {
-      const before = shell.layout.value;
+      const before = shell.unheld;
       const r = await reset();
       if (r.changed) host.forgetPlaces(before);
       return r;
@@ -310,8 +318,8 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
       category: Category,
       effect: 'view',
       on: () => shell.railShown,
-      async run(args) {
-        shell.toggleRail(args.on);
+      async run(args, _ctx, _signal, options) {
+        shell.toggleRail(args.on, actOf(options));
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
       },
     }),
@@ -327,7 +335,7 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
             ? controlsAre(given.controls as string)
             : undefined,
       alias: ['layout', 'controls', 'panel'],
-      async run(args) {
+      async run(args, _ctx, _signal, options) {
         // embedded is the host's choice (`layout.mode`, by option only: ui shell §2, Modes): a person's controls never
         // leave it, or the viewer would stay out of it for good
         if (args.controls !== undefined && shell.modeOption.value === 'embedded')
@@ -340,10 +348,11 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
           );
         if (args.controls !== undefined) shell.setModeOption(args.controls);
         if (args.panel !== undefined) {
-          shell.toggleRail(args.panel !== 'hidden');
+          const act = actOf(options);
+          shell.toggleRail(args.panel !== 'hidden', act);
           const g = railGroup(shell.layout.value);
-          if (args.panel === 'collapsed' && g) shell.fold(g.id);
-          else if (args.panel !== 'hidden' && g) shell.unfold(g.id);
+          if (args.panel === 'collapsed' && g) shell.fold(g.id, act);
+          else if (args.panel !== 'hidden' && g) shell.unfold(g.id, undefined, act);
         }
         return {};
       },

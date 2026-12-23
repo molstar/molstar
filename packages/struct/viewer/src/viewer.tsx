@@ -309,8 +309,7 @@ export async function createStructViewer(
     const paneList = panes.open.subscribe((l) => openPanes.set(l));
     undo.push(() => paneList.unsubscribe());
     // what the shell shows, followed (a derived constant would never tell: each state on its own)
-    const paneSync = shell.layout.subscribe(() => panes.sync());
-    undo.push(() => paneSync.unsubscribe());
+    undo.push(shell.onChange(() => panes.sync()));
     // a tab's `when`, made once and guarded: one that throws leaves the tab out (viewer › Places)
     const tabWhen = new Map(
       places.tabs.map((t) => [t.id, placeState(plugin, t.id, t.when && (() => t.when!(viewer)))]),
@@ -447,10 +446,10 @@ export async function createStructViewer(
         shell,
         xr,
         resolve: (name) => partIdsOf(name, ids()),
-        open: (id, section, context) =>
+        open: (id, section, context, act) =>
           panes.isPane(id)
-            ? panes.show(id)
-            : shell.show(id, { ...(section ? { section } : {}), ...(context ? { subject: context } : {}) }),
+            ? panes.show(id, act)
+            : shell.show(id, { ...act, ...(section ? { section } : {}), ...(context ? { subject: context } : {}) }),
         scenePicked: () => scenePickedCell(viewer),
         async resolveNode(what) {
           // the state commands' one rule (plugin › Tools › State tree): a ref, or a selector that matches one node
@@ -465,10 +464,10 @@ export async function createStructViewer(
             );
           return (r.value as { ref: string }).ref;
         },
-        close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
+        close: (id, act) => (panes.isPane(id) ? panes.close(id, act) : void shell.close(id, act)),
         isPane: (id) => panes.isPane(id),
-        popOut: (id) => panes.popOut(id),
-        dock: (id) => panes.dock(id),
+        popOut: (id, act) => panes.popOut(id, act),
+        dock: (id, act) => panes.dock(id, act),
         forgetPlaces: (before) => keeper.forget(before),
         legendsOn,
         async legends(show) {

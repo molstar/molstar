@@ -13,7 +13,7 @@
 import { State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ViewRenderer } from '@molstar/ui/dom';
-import type { ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
+import type { ActOptions, ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { codedError } from '@molstar/struct-plugin';
 import type { PanePlaces } from './layout.js';
 import { lazyView } from '@molstar/ui/shell/view-frame';
@@ -77,51 +77,39 @@ export class StagePanes {
   }
 
   /** Opens a pane where the person left it (floating stays floating); one whose `when` does not hold fails. */
-  show(id: string): void {
+  show(id: string, act?: ActOptions): void {
     if (this.#when.get(id)?.value === false)
       throw codedError('struct.viewer.view-unavailable', `'${id}' is not available now.`, undefined, undefined, {
         view: id,
       });
     if (!this.open.value.includes(id)) this.open.set([...this.open.value, id]);
-    this.#moving(() => this.#o.keeper.open(id, this.#o.fallback));
-  }
-
-  /** Floats a pane over the canvas (its close and show are one move, not a close). */
-  popOut(id: string): void {
-    this.#moving(() => this.#o.keeper.popOut(id));
-  }
-
-  /** Docks a pane in the panel's place. */
-  dock(id: string): void {
-    this.#moving(() => this.#o.keeper.dock(id));
-  }
-
-  #busy = false;
-  /** A move of the viewer's own: the shell's steps in between are not the person's closes; synced once after. */
-  #moving(move: () => void): void {
-    this.#busy = true;
-    try {
-      move();
-    } finally {
-      this.#busy = false;
-    }
+    this.#o.keeper.open(id, this.#o.fallback, act);
     this.sync();
   }
 
+  /** Floats a pane over the canvas. */
+  popOut(id: string, act?: ActOptions): void {
+    this.#o.keeper.popOut(id, act);
+  }
+
+  /** Docks a pane in the panel's place. */
+  dock(id: string, act?: ActOptions): void {
+    this.#o.keeper.dock(id, act);
+  }
+
   /** Closes a pane; the list empties when none shows. */
-  close(id: string): void {
+  close(id: string, act?: ActOptions): void {
     this.open.set(this.open.value.filter((x) => x !== id));
-    this.#o.shell.close(id);
+    this.#o.shell.close(id, act);
     this.#o.unmark(id);
   }
 
   /**
    * Follows what the shell shows (✕, Escape, a window closed): a pane that stopped showing (hidden, its window closed)
    * leaves the open list with its marks; none showing empties the list (EC-226). Another panel shown over a docked pane
-   * leaves it open (on the rail).
+   * leaves it open (on the rail). Asked once an act of the shell's (`ShellModel.onChange`): a move's own steps are no close.
    */
   sync(): void {
-    if (this.#busy) return;
     const open = this.open.value;
     const now = new Set(open.filter((id) => this.#o.keeper.shows(id)));
     const gone = now.size === 0 ? open : open.filter((id) => this.#shown.has(id) && !now.has(id));
