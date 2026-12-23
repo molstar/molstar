@@ -172,8 +172,8 @@ export const MessageOffer: StoryObj = {
 };
 
 /**
- * A message with two actions in a narrow line (status §2, One line): short of room, the actions with an icon drop their
- * words first (their label their tip), then the message's words cut; widen the box and the words come back.
+ * A message with two actions in a narrow line (status §2, It wraps): onto two lines beside their words; narrower, the
+ * actions with an icon drop theirs (their label their tip); widen the box and the words come back.
  */
 export const PillActionsNarrow: StoryObj = {
   render: () =>
@@ -191,7 +191,7 @@ export const PillActionsNarrow: StoryObj = {
             onDismiss={() => {}}
           />
         </div>
-        <Note>Drag the box's corner: the actions' words go before the message's.</Note>
+        <Note>Drag the box's corner: the message takes a second line, then the actions' words go.</Note>
       </div>
     )),
 };

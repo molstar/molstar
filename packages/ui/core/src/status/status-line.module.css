@@ -211,9 +211,8 @@
   }
 }
 
-/* A message's action (`StatusPill`'s, a `Button`): whole while the line has room; short of it, one with an icon drops
-   its words first (icon only, `data-compact`: its label still its name and its tip), then the message's words cut
-   (status §2, One line). */
+/* A message's action (`StatusPill`'s, a `Button`): whole while the message takes two lines at most; past that, one with
+   an icon drops its words (icon only, `data-compact`: its label still its name and its tip; status §2, It wraps). */
 .pillAction {
   flex: none;
 }

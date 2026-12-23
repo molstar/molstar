@@ -57,7 +57,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - The log's line about a slow undo names the step undone
 - Escape gives a dragged crop back, a crop can be begun by keys, and an image too large for WebP or JPEG is refused
   before it renders
-- Long messages wrap and open their log entry; a running task's pill opens History at its row
+- Long messages wrap, their buttons keep their words, and they open their log entry; a running task's pill opens History
+  at its row
 - A key changed in Help shows in every tip and menu; camera buttons say why they are grey
 - M (measure) is a key like the others: it can be changed, works over the canvas and says why it cannot start; hints on
   buttons show the changed keys; Escape in the command menu closes only the menu

@@ -289,8 +289,9 @@ export function StatusPill(props: StatusPillProps) {
       {props.after ?? null}
     </>
   );
-  // One line (status §2): short of room, its actions with an icon drop their words first (icon only, `data-compact`:
-  // the label still their name and tip), then its words wrap. Measured as the selection's summary (`fitCompact`).
+  // It wraps (status §2): its words onto two lines beside its actions' words; past that the actions with an icon drop
+  // theirs (icon only, `data-compact`: the label still their name and tip). Measured as the selection's summary
+  // (`fitCompact`).
   const compact = state(false);
   const action = (a: Action, first: boolean) => {
     const read = readAction(a, props.source);
@@ -388,7 +389,7 @@ export function StatusPill(props: StatusPillProps) {
     </span>
   ) as HTMLElement;
   if (props.actions?.some((a) => a.icon || isCommandAction(a))) {
-    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !wraps(words), compact);
+    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !(lines(words) > 2.5), compact);
     refit();
     // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
     if (isState(props.text)) onCleanup(listen(props.text, refit));
@@ -396,8 +397,8 @@ export function StatusPill(props: StatusPillProps) {
   return el;
 }
 
-/** On more than one line. */
-const wraps = (el: HTMLElement) => el.offsetHeight > 1.5 * Number.parseFloat(getComputedStyle(el).lineHeight);
+/** How many lines it is on. */
+const lines = (el: HTMLElement) => el.offsetHeight / Number.parseFloat(getComputedStyle(el).lineHeight);
 
 /**
  * The status line's tasks, a pill each following its task by id: a task's record is replaced on every progress event,
