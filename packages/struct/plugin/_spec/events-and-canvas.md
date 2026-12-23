@@ -147,8 +147,8 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (`describeDisplayRange`). Made in the lazy view code (`drawnOf`, `view-props.ts`) at attach, again as the canvas's
   list, its passes, its context (the screen's range), every screen change (`(dynamic-range: high)`: the context tells
   one only while its range is automatic, a forced one says what this screen shows), the backend (a restore) or the
-  device's settings change. Why: a view's settings show what the canvas draws, never reaching the engine; the canvas's
-  composition is its host's (the page's and the headless hosts compose the built-in effects and passes).
+  device's settings change. Why: a view's settings show what the canvas draws, never reaching the engine; the
+  composition says it (Parts), and a host may give its canvas its own.
 - **`canvas.set { view, look }`** is a commit (one undo step; a slider's gesture one step, `coalesce`), a patch by
   section and item, colors as numbers or `#rrggbb`; an unknown section or item is refused (`struct.canvas.unknown-item`,
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
@@ -219,6 +219,44 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   change. What writes Canvas3D (`features/canvas/view-props.ts`) loads with the first view; `settle` waits for it
   (`lazy`). Why: a plugin with no view never loads it (the bundle budget).
 
+### Parts
+
+What the canvas can draw with beside the scene, each a **part** (`features/canvas/part.ts`): a post-processing effect
+(occlusion, outline, shadow, bloom, glow light, depth of field, tone mapping, antialiasing, sharpening) or an optional
+pass of the canvas's context (the transparencies `wboit` and `dpoit`, volumes, the clip ghost, illumination,
+multi-sampling).
+
+- **A composition names each part one of two ways, or not at all** (`Canvas.with({ parts })`): the part
+  (`features/canvas/parts/<id>`: `ShadowPart`), its code in the start, or its lazy loader (`features/canvas/parts/lazy`:
+  `LazyShadow`), a declaration whose code comes at the first use. Named neither way, the canvas has none: its settings
+  are not shown, a look that asks for it is kept and not drawn. Nothing is lazy unless the composition says so. Why: the
+  parts are 111 kB gzipped, and only the composition knows whether its first picture draws with one.
+- **A module a part**: a part's shaders register as its module is read, so no bundler drops one that is imported.
+  `parts/all` (`AllCanvasParts`) is every part; `parts/lazy` reaches the parts by `import()` alone. No other module of
+  the plugin imports a part's code (tested), nor a viewer module the default composition's.
+- **A loader says**: its id, kind and title; `needed(use)`, whether a look and the device's settings draw with it; its
+  place in the output chain (`chain`), so the effects' order shows it before it loads. Its settings are the look's and
+  the device's, which name no part's code (`canvas3d/effects/params`).
+- **Loaded when needed** (`PartLoading`): what the committed look and the device's settings use, while a view is
+  attached; then registered with the engine, whose canvas makes it and draws the values it kept. A loader needed by the
+  default look loads as the view attaches: it helps the first response, not the total. `drawn` lists a lazy part with
+  the parts from the start, `loading` and `failed` say which are on their way or missing; the setting says so under its
+  row.
+- **Waited for**: `settle()` (a source a part on its way), a session or a snapshot step before it shows, an image and
+  its plan (multi-sampling with it; a draft without). Why: no picture without it is taken for the finished one.
+- **A part that joins writes nothing**: the engine tells of it as of any change of its settings, and the look is not
+  read back from the canvas then. Why: the canvas does not hold all a look does (what an effect that is off keeps), and
+  says some of it by the camera (the clipping radius).
+- **Not all save something**: the engine's output step has the tone mapping and its renderer the weighted transparency,
+  so those two cost nothing in the start.
+- **A failure** (`struct.canvas.part-failed`) is in the log and at the setting, which keeps what was asked for: a
+  session saved meanwhile says what the person set. Turned off and on, or asked for by an image, it is fetched again; an
+  image that needs it fails with the code.
+- **The compositions**: the minimal has none, the default every part from the start (`AllCanvasParts`),
+  `FullStructPluginSpec(canvas)` (`spec-full`) every feature with the canvas given.
+- **A host that lists its canvas's own** effects or passes (viewer › Ports › Canvas host) draws with those: the
+  composition's parts are not joined to them.
+
 ### Camera
 
 - **`plugin.models.camera`**: `view(id)` (`StructView.camera`, `CameraState`: position, target, up, field of view in
@@ -280,7 +318,7 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   Auto-crop not asked, its size known only once rendered). `models.export.frameSize` is the frame asked for even when
   refused (a crop of it is in its pixels, and often the cure). The names' sizes, the print's pixels and what a format
   holds are ui's (picture §1, §2). All `invalid`, before any render. A run resolves again when it starts (the look or
-  the view may have changed while it waited).
+  the view may have changed while it waited), once the lazy parts it draws with are there (Parts).
 - **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,

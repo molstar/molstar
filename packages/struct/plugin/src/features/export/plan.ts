@@ -11,7 +11,7 @@
 
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { chainReach, illuminationReach } from '@molstar/graphics/canvas3d/effects/reach';
 import { IlluminationParams } from '@molstar/graphics/canvas3d/passes/params';
 import { ImageTiles, type TileView } from '@molstar/graphics/canvas3d/passes/image-tiles';
@@ -125,6 +125,10 @@ export interface PlanEnv {
   readonly camera?: Omit<TileView, 'frameHeight'>;
   /** The device's pixels per CSS pixel: effects sized in CSS pixels (an outline) reach by it; 1 where absent. */
   readonly pixelRatio?: number;
+  /** The effects the canvas lists: what reaches past a tile, none else. */
+  readonly effects: readonly CanvasEffect[];
+  /** Whether the canvas's context has the illumination pass. */
+  readonly traces: boolean;
 }
 
 /** The frame in pixels; for a print size, the most dots an inch it can have. */
@@ -181,11 +185,11 @@ const LookEffects = [
   ['glowLight', 'glowLight'],
 ] as const;
 
-function postprocessingOf(look: CanvasLook) {
+function postprocessingOf(look: CanvasLook, effects: readonly CanvasEffect[]) {
   const values: { enabled: boolean; [id: string]: unknown } = { enabled: true };
   for (const [id, key] of LookEffects) {
     const e = look[key];
-    const effect = DefaultCanvasEffects.find((d) => d.id === id);
+    const effect = effects.find((d) => d.id === id);
     // bloom's emissive mode draws only with something emissive: judged at render, with the scene
     if (!e?.on || !effect || (id === 'bloom' && (e.params?.mode ?? 'emissive') === 'emissive')) continue;
     const on = (effect.param as PD.Mapped<any>).map('on') as PD.Group<any>;
@@ -223,17 +227,17 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
     fov: c?.mode === 'perspective' ? c.fov : 0,
   };
   const most = ImageTiles.maxOverlap(maxSide);
-  const values = postprocessingOf(env.look);
-  const ill = illuminationOf(env.look, view.ppu);
+  const values = postprocessingOf(env.look, env.effects);
+  const ill = env.traces ? illuminationOf(env.look, view.ppu) : undefined;
   const banded = guardBand === 'auto';
-  const full = chainReach(DefaultCanvasEffects, values, view, 0);
+  const full = chainReach(env.effects, values, view, 0);
   const illFull = ill ? Math.max(full.overlap - full.chain, ill.paths + ill.denoise) + full.chain : 0;
   const band = banded ? Math.min(Math.max(full.overlap, illFull), ImageTiles.maxGuard(w, h)) : 0;
   const whole = w + 2 * band <= maxSide && h + 2 * band <= maxSide;
   if (whole && !banded) return { tiles: 1, maxSide, overlap: 0, ...none };
   const off: string[] = [];
   if (!whole) {
-    const first = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
+    const first = chainReach(env.effects, values, view, 0, undefined, most);
     for (const [id, px] of Object.entries(first.reaches)) if (px > most) off.push(id);
     for (const id of off) values[id] = { name: 'off', params: {} };
   }
@@ -241,7 +245,7 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
   // effect reads the context's one render; bloom's levels, gathered from the tiles, past what a tile can overlap
   const floor = env.config.export.tile.overlapPx;
   const reachAt = (budget: number) => {
-    const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, budget, most);
+    const reach = chainReach(env.effects, values, view, 0, undefined, budget, most);
     // illumination's paths past what the chain leaves of the budget read the context, its denoise in the tile
     const illTiled = ill && ill.paths + ill.denoise > budget - reach.chain;
     const illOwn = ill ? (illTiled ? ill.denoise + 1 : ill.paths + ill.denoise) : 0;

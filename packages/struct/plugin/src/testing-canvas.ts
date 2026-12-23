@@ -119,7 +119,9 @@ export function standInCanvasHost(
           illumination: Object.assign(class extends Illumination {}, { getUnsupportedReason: () => g.illumination }),
         }
       : given;
-  const registry = passSet ? new PassRegistry(passSet) : undefined;
+  // a registry given with no device to answer for is the context's own: a pass added to it later is drawn
+  const registry =
+    options.passes instanceof PassRegistry && !g ? options.passes : passSet ? new PassRegistry(passSet) : undefined;
   const limit = (next: Canvas3DProps) => {
     if (!effects) return next;
     const pp = { ...next.postprocessing } as Record<string, any>;

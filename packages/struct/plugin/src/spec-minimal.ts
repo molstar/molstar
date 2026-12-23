@@ -24,7 +24,7 @@ import { Structure } from './features/structure/index.js';
 import { Session } from './session/index.js';
 import type { StructPluginSpec } from './spec.js';
 
-/** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
+/** What loads and draws a structure with nothing optional, no canvas part among it (plugin › Canvas › Parts). The areas' minimal features join it at their merges. */
 export function MinimalStructPluginSpec(): StructPluginSpec {
   // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
   return {

@@ -51,6 +51,10 @@ export interface CanvasDrawn {
   readonly order?: PD.Any;
   /** The display range in effect, said as the engine says it (`describeDisplayRange`: `HDR: on (this screen)`…). */
   readonly displayRange: string;
+  /** The effects and passes on their way (a lazy part first needed), by id: listed, not drawn yet. */
+  readonly loading?: readonly string[];
+  /** Why an effect or pass that is asked for could not be loaded, by id: listed, not drawn. */
+  readonly failed?: Readonly<Record<string, string>>;
 }
 
 /** What a look's edit runs its command through. */
@@ -105,6 +109,21 @@ export class CanvasModel {
     private readonly initial: () => CanvasLook,
     private readonly defaultView = 'main',
   ) {}
+
+  #ready: (look: CanvasLook, image: boolean) => Promise<void> = async () => {};
+
+  /** @internal The canvas feature's: how its lazy parts are waited for (`ready`). */
+  setReady(ready: (look: CanvasLook, image: boolean) => Promise<void>) {
+    this.#ready = ready;
+  }
+
+  /**
+   * @internal Resolves once every lazy canvas part `look` (default the main view's) draws with is loaded, for an image
+   * with what every image needs; rejects with `struct.canvas.part-failed` (plugin › Canvas › Parts).
+   */
+  ready(options: { readonly look?: CanvasLook; readonly image?: boolean } = {}): Promise<void> {
+    return this.#ready(options.look ?? this.of().look.value, !!options.image);
+  }
 
   setHelperRaise(raise: HelperRaise): void {
     const now = this.#raise.value;
