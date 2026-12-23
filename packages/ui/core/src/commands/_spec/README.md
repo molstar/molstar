@@ -813,6 +813,30 @@ recorded, its placeholder again after a key is taken or the recording is cancell
 (`DefaultHelpLabels`). It has no scroll of its own (a view's body is the one, styles §8.4); the search field is the
 app's (a `ViewToolbar` over the scroll, bound to `keys.query`).
 
+### 6.7 The keys of an app's root
+
+`rootKeys(root, { commands, rungs?, menu?, content?, keep?, listen? })` (`commands/root-keys.ts`) routes every key of an
+app's root and returns its Escape ladder (shell §4), disposed with it. A key it takes is prevented; one nothing took
+goes on. An app writes no key routing of its own. Why: the order below is delicate, and each app's copy got another part
+wrong.
+
+- **The focus in the root**: an Escape runs the ladder (the app's `rungs`, then the open menu's), one a composition ends
+  too; any other key, or an Escape no rung took, is the commands' (`handleKey`, §6.1), but a chord the text field acts
+  on itself (`fieldKeepsChord`).
+- **The menu open** (`menu`: `open`, `close`, `command`): the keys are the menu's own, only a key of its command closes
+  it. A press outside it closes it and does nothing else: the press and its click are held.
+- **The focus on nothing** (the page's body): the keys are this root's after a press on it where nothing takes the
+  focus, until the focus goes elsewhere or a press lands outside it, so of two apps on a page only the one in use
+  answers. With the menu open, Escape is the ladder's, and Tab or the menu's key goes back into it (it is not modal).
+  When the menu closed and what opened it is gone, its key opens it again. A key taken here stops at the document: a
+  listener on the window (a canvas's) never runs it twice.
+- **`content`**: a selector of what reads its own keys (a stage's canvas). With the focus on nothing they are its own
+  after a press on it, or while the pointer is over it; a press on it leaves the menu open (a drag turns the camera;
+  what a click does there is the app's).
+- **`keep(e)`**: the keys a host keeps, Escape too: neither run nor prevented, wherever the focus is.
+- **What comes before**: whatever prevented the key: a field's edit (field §3), the dismissal rule's overlays, a field
+  that claims its Escape, a ladder on a root inside this one (the shell's).
+
 ## 7. Menus and buttons by command id
 
 `commandItem(manager, id, { label?, hint?, values?, id?, onBlocked?, mac? })`: an entry as the command is when the menu

@@ -169,6 +169,7 @@ Written by the lanes that build it.
 | The query's order by those tiers | commands › 4.3 Query |
 | A toggle's state, on its command | commands › 2.6 A toggle's state |
 | Nothing opens under a pointer that did not move | input › 1. The last input |
+| An app's keys, one function | commands › 6.7 The keys of an app's root |
 | Everything a program can run, as data | commands › 4.9 The catalogue |
 | A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
 | A person's run is always told | commands › 4.10 Who is told |

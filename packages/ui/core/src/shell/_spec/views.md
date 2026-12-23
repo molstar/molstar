@@ -253,9 +253,9 @@ keeps its state (a canvas is not rebuilt).
   (`data-tip-group="none"` opts a container out), else an implicit one: `role` toolbar, menu, menubar, listbox, tree,
   tablist, grid or list, and `ul`/`ol`. The keyboard's focus always shows at once. Why: scanning a toolbar or a list
   reads tip after tip; an instant tip on an unrelated part the pointer only crosses is noise.
-- **What comes under a pointer at rest has no tip** until the pointer moves (input §1), and the tip shown before it ends;
-  a text field's focus shows its tip only when Tab brought it. Why: a menu or a panel that opens put a tip over itself,
-  and a field the program focused (a rename, a search) is about to be typed in.
+- **What comes under a pointer at rest has no tip** until the pointer moves (input §1), and the tip shown before it
+  ends; a text field's focus shows its tip only when Tab brought it. Why: a menu or a panel that opens put a tip over
+  itself, and a field the program focused (a rename, a search) is about to be typed in.
 
 ### 3.6 Layers
 
