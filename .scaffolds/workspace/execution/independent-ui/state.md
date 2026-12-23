@@ -12,11 +12,10 @@ orchestrator.
 ## In progress
 
 - EXPORT, `upstream/export`, `.claude/worktrees/iui-export`: started.
-- INPUT, `upstream/input`, `.claude/worktrees/iui-input`: done, in its fix round.
 
 ## Next
 
-1. INPUT merged: stage 3 ends; then ACTION.
+1. Both apps used by hand: stage 3 ends. ACTION.
 
 ## Blocked
 
