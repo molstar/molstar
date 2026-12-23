@@ -173,7 +173,7 @@ function FieldOptions(props: {
 
 /**
  * Multi-select (params §3): the field says what is chosen (`checklistSummary`: one or two names, "3 of 7", every one
- * as `everyChosen`, or the param's `emptyValue`; values outside the options counted apart; the text fading when long:
+ * as `everyChosen`, or the param's `emptyValue`; values outside the options counted apart; a long text cut:
  * data). Opened, a small dialog under it: a search past `ChecklistSearchPast` options, All and None (two buttons:
  * each sets every choice that can be picked), then the options as a listbox, each toggling, the list staying open.
  * The focus moves in (the search, else the first option); the arrows go from the search to the options and between

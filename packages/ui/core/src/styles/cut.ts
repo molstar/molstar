@@ -19,11 +19,13 @@ const Space = '\u00a0';
 /** Scripts written without spaces: their words are found by a dictionary. */
 const Unspaced =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
-/** Letters a line may end between by itself (no space, no hyphen): joined in a word that is never cut. */
+/** Letters a line may end beside by itself (no space, no hyphen): a word with one is joined at every place. */
 const Breaking =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}\p{Script=Yi}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\u3000-\u30ff\uff00-\uffef]/u;
 /** What a cut leaves out with the words after it: a comma, a dash, a separating dot. */
 const Trailing = /[,;:.·•|/\\–—_\-([{]+$/u;
+/** No code unit of these joins another into one character. */
+const Single = /^[\x21-\u02ff\u2010-\u2027\u202f]*$/;
 const Ascii = /^[\x21-\x7e]*$/;
 const AsciiMark = /[^A-Za-z0-9]/g;
 const Word = /^[\p{L}\p{M}\p{N}]/u;
@@ -34,7 +36,7 @@ let words: Intl.Segmenter | undefined;
 
 /** A text's characters as a person sees them: a letter with its marks one, an emoji of several parts one. */
 export function charactersOf(text: string): string[] {
-  if (Ascii.test(text) || !characters) return [...text];
+  if (Single.test(text) || !characters) return [...text];
   const out: string[] = [];
   for (const s of characters.segment(text)) out.push(s.segment);
   return out;
@@ -52,8 +54,9 @@ function inside(word: string): string {
 function whole(word: string): string {
   if (Ascii.test(word)) return word.replace(AsciiMark, `$&${Join}`);
   let out = '';
-  // (none before a letter: a joiner after a word's cut would take that cut away)
-  for (const c of charactersOf(word)) out += !Word.test(c) ? `${Join}${c}${Join}` : Breaking.test(c) ? c + Join : c;
+  // (none before its first letter: a joiner after a word's cut would take that cut away)
+  if (Breaking.test(word)) for (const c of charactersOf(word)) out += c + Join;
+  else for (const c of charactersOf(word)) out += Word.test(c) ? c : `${Join}${c}${Join}`;
   return out;
 }
 
@@ -92,7 +95,7 @@ export function cutWords(text: string, trails = false): string {
       const name = word.slice(0, end);
       out += !begun && !trails ? inside(name) : whole(name) + Cut;
       begun = true;
-      if (end < word.length) out += Letter + whole(word.slice(end));
+      if (end < word.length) out += Letter + Join + whole(word.slice(end));
     }
   }
   return out.endsWith(Cut) ? out.slice(0, -1) : out;

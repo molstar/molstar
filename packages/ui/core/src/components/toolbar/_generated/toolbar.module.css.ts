@@ -180,6 +180,7 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  text-align: start;
   white-space: nowrap;
   overflow: hidden;
 

@@ -52,7 +52,7 @@ async function same(s: Shown) {
   expect(cut.equals(expected), JSON.stringify(s)).toBe(true);
 }
 
-/** A text in a host's alignment: where it fits as the host draws it, cut from the start. */
+/** A text at the edge its host gives it, whole and cut. */
 async function aligned(page: FixturePage['page'], align: string) {
   for (const [drawn, w] of [
     [Name, 400],
@@ -64,7 +64,7 @@ async function aligned(page: FixturePage['page'], align: string) {
         document.getElementById('cut')!.style.textAlign = align;
         const el = document.getElementById('expected')!;
         el.style.display = 'block';
-        el.style.textAlign = s.drawn[0] === s.name ? align : 'start';
+        el.style.textAlign = align;
         (el.firstElementChild as HTMLElement).style.cssText = '';
       },
       [{ name: Name, drawn: [drawn], width: w } as Shown, align] as const,
@@ -87,6 +87,7 @@ describe('a text in its box', () => {
     ['a script without spaces', '表示構造解析結果', '表示構造…'],
     ['a script without spaces, its first word', '表示構造解析結果', '表…'],
     ['Thai, at a word', 'การวิเคราะห์โครงสร้างโปรตีน', 'การวิเคราะห์…'],
+    ['Korean with Latin in a word', '구조 1CBS의 해석', '구조…'],
     ['Korean, at a space', '헤모글로빈 단백질 구조 분석', '헤모글로빈 단백질…'],
     ['marks stay on their letter', 'e\u0301e\u0301e\u0301e\u0301e\u0301e\u0301', 'e\u0301e\u0301e\u0301…'],
     ['an emoji of several parts stays whole', '👩‍👩‍👧‍👦👩‍👩‍👧‍👦👩‍👩‍👧‍👦👩‍👩‍👧‍👦', '👩‍👩‍👧‍👦👩‍👩‍👧‍👦…'],
@@ -186,8 +187,8 @@ it('an underline of its host is the drawn words’, in its own ink, none past th
   expect({ ...drawn, right: 0 }).toEqual({ ...expected, right: 0 });
 });
 
-describe.each(['center', 'end'] as const)('a host that aligns %s', (align) => {
-  it('what fits stands as the host says, the cut line at the start', async () => {
+describe.each(['end'] as const)('a host that aligns %s', (align) => {
+  it('it stands at the edge the host gives it, whole or cut', async () => {
     await aligned(fixture.page, align);
   });
 });
@@ -280,6 +281,17 @@ it('what trails and fits stands at the end where its header puts it, after the t
     expect(p.toChevron).toBeLessThan(16);
   }
   expect(concise.afterTitle).toBeLessThan(40);
+});
+
+it('a button’s caption, cut, starts at its icon', async () => {
+  const { page } = fixture;
+  await page.evaluate(() => (window as unknown as { caption(): void }).caption());
+  await settled();
+  const drawn = await page.evaluate(() => {
+    const s = getComputedStyle(document.querySelector('#caption [data-words]')!, '::after');
+    return { display: s.display, align: s.textAlign };
+  });
+  expect(drawn).toEqual({ display: 'block', align: 'start' });
 });
 
 it('a selection of cut text shows, the name and what trails it', async () => {
@@ -451,7 +463,6 @@ describe('whatever is not there, the text shows', () => {
         const cut = await other.page.locator('#cut').screenshot();
         expect(cut.equals(await other.page.locator('#expected').screenshot()), drawn).toBe(true);
       }
-      await aligned(other.page, 'center');
       await aligned(other.page, 'end');
     } finally {
       await other.close();

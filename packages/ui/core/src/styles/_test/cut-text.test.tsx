@@ -278,6 +278,26 @@ describe('measured where it is drawn, cut once a settled width', () => {
 });
 
 describe('the words drawn', () => {
+  it('a word that is never cut is joined at every place, whatever its scripts', () => {
+    const scripts = ['해석', 'かな', '構造', 'โปรตีน'];
+    const rest = ['1CBS', 'Chain', '12'];
+    for (const own of scripts)
+      for (const other of rest)
+        for (const word of [other + own, own + other, other + own + other]) {
+          const line = cutWords(`Name ${word}`);
+          const drawn = line.slice(line.indexOf('\u00a0') + 1);
+          // every place in it: a joiner, or a cut that says so ("…")
+          const at = [...new Intl.Segmenter().segment(word)].map((c) => c.segment);
+          let i = 0;
+          for (const c of at.slice(0, -1)) {
+            i = drawn.indexOf(c, i) + c.length;
+            // inside a run of Latin a line does not end by itself
+            if (/[\u2060\u00ad]/.test(drawn[i]) || /^[A-Za-z0-9]{2}$/.test(c + drawn[i])) continue;
+            expect.fail(`${word}: after ${c}`);
+          }
+        }
+  });
+
   it('a separator before the first word leaves it the first: cut inside', () => {
     const inside = cutWords('Supercalifragilistic');
     expect(cutWords('– Supercalifragilistic').endsWith(inside)).toBe(true);

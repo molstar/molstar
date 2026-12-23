@@ -188,6 +188,8 @@
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  /* the button centres: a cut line would stand off its icon (styles §10) */
+  text-align: start;
   white-space: nowrap;
 
   &[hidden] {

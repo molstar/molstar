@@ -18,13 +18,13 @@ const MostDrawn = 2000;
  * whole where not even a word of it fits. The element's text stays the whole one: a reader's, a copy's, the tip's.
  */
 export function writeCutText(el: HTMLElement, text: string, trails = false): void {
+  let whole = el.firstElementChild?.firstChild as Text | null | undefined;
   // the same again (a row pointed at another of the same words): nothing to write
-  if (text && el.textContent === text && el.hasAttribute('data-words') && el.hasAttribute('data-trails') === trails)
+  if (text && whole?.data === text && el.hasAttribute('data-words') && el.hasAttribute('data-trails') === trails)
     return;
   el.classList.add(classes.cut);
   if (!text) el.replaceChildren();
   else {
-    let whole = el.firstElementChild?.firstChild as Text | null | undefined;
     if (!whole) {
       const span = document.createElement('span');
       span.className = classes.whole;

@@ -13,6 +13,7 @@ import '../../../styles/base.js';
 import { flush, onCleanup, render } from '../../../dom/index.js';
 import { adoptStyles } from '../../../styles/registry.js';
 import { Expandable } from '../../expandable/expandable.js';
+import { Toolbar } from '../../toolbar/toolbar.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { CutMiddle } from '../cut-middle.js';
 import { CutLine, CutText } from '../cut-text.js';
@@ -102,6 +103,22 @@ const muted = 'color: rgb(120, 120, 120)';
             {() => null}
           </Expandable>
         ))}
+      </div>
+    ),
+    container,
+  );
+  flush();
+  dispose = end;
+};
+
+/** A toolbar's button with a long caption. */
+(window as unknown as { caption(): void }).caption = () => {
+  dispose();
+  const caption = 'Allow once: first.example.org, second.example.org, third.example.org';
+  const end = render(
+    () => (
+      <div id="caption">
+        <Toolbar groups={[{ id: 'g', items: [{ id: 'a', icon: 'check', label: 'Allow', caption, run() {} }] }]} />
       </div>
     ),
     container,

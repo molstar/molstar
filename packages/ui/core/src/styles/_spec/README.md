@@ -692,14 +692,15 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     joiners where a line would else end, in `data-words`; the box draws it while its text overflows (its own inline
     scroll timeline, `animation-timeline: scroll(self inline)`), wrapped in one line's height,
     `hyphenate-character: "…"`. So no size is read, no resize or font listened to, and a list of any length and a
-    heading cut alike; what fits is the plain text, aligned as its host aligns it; the cut line starts where the whole
-    text does. Without scroll timelines the wrapped text is drawn always, the same. Letters a line may end between
-    without a space (Han, kana, Hangul, Thai) are joined one by one, not by `word-break: keep-all`: under it WebKit ends
-    a line at no soft hyphen, and cuts nothing. **Its ground is the browser's cut** (`text-overflow: ellipsis`), and
-    only what draws the words takes the text's ink: where a browser lacks a part of this (asked by `@supports`), or a
-    page stops every animation (`* { animation: none !important }`), the text shows, cut inside a word. Why: a text that
-    is not there is worse than one cut badly. Why not measured: a measure per row is a layout read or a canvas call per
-    row and per resize, and wrong until the font is there.
+    heading cut alike; what fits is the plain text. Whole or cut it stands at the edge its host gives it (a description
+    at its row's end stays there); a host that centres says `text-align: start` for it (a button's caption): a cut line
+    in the middle has a gap before it. Without scroll timelines the wrapped text is drawn always, the same. Letters a
+    line may end between without a space (Han, kana, Hangul, Thai) are joined one by one, not by `word-break: keep-all`:
+    under it WebKit ends a line at no soft hyphen, and cuts nothing. **Its ground is the browser's cut**
+    (`text-overflow: ellipsis`), and only what draws the words takes the text's ink: where a browser lacks a part of
+    this (asked by `@supports`), or a page stops every animation (`* { animation: none !important }`), the text shows,
+    cut inside a word. Why: a text that is not there is worse than one cut badly. Why not measured: a measure per row is
+    a layout read or a canvas call per row and per resize, and wrong until the font is there.
   - **The text stays whole** in the element: a reader's, a copy's, the tip's. The drawn cut is generated content no
     reader reads. The text under it has no ink (transparent, not `opacity: 0`), so a selection and a word found in the
     page show; one past the cut does not, and none in forced colors, where the system gives transparent text its ink
@@ -729,9 +730,9 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     (its own, its parts', a cut text's inside it), a focused container of rows nothing. A finger held 600 ms on a cut
     text, or on a control or row with one, shows it, over the text; that press then clicks nothing, and the tip stays
     until the next press, key or scroll; a drag that lifts under the finger takes it (dom §6, `onDragBegan`). One of a
-    list has it beside the list by the keyboard, as rows have their card (under it, it would cover the next). A press
-    held on whole text is a press; one that opens a menu (500 ms) shows the menu alone, whose title has the name. Why:
-    neither has a hover, and a name is data a person needs whole.
+    list has it beside the list by the keyboard, as rows have their card (under it, it would cover the next), and keeps
+    it as the focus scrolls it into view. A press held on whole text is a press; one that opens a menu (500 ms) shows
+    the menu alone, whose title has the name. Why: neither has a hover, and a name is data a person needs whole.
   - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): no 240px bound, no
     cut and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.

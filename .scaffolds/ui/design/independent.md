@@ -134,7 +134,8 @@ Rows, headings and tabs end in "…"; a tab's count stands beside its name; a pr
 ## Tensions
 
 - One part for all against each part small: a shared helper is imported by its file, never a barrel.
-- Whole-word cutting measures text, a long list must not: CSS alone there.
+- A cut after a whole word against a long list that may measure nothing: the end cut is the styles' alone, only a middle
+  cut is measured.
 
 ## In the specs
 

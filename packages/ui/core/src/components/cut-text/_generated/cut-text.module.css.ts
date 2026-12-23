@@ -53,7 +53,6 @@ defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components 
     display: var(--msui-cut, none);
     padding: inherit;
     text-decoration: inherit;
-    text-align: start;
     white-space: normal;
     word-break: normal;
     hyphens: manual;
@@ -108,7 +107,6 @@ defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components 
   flex: 1 1 min-content;
 
   &:after {
-    text-align: inherit;
     height: 1lh;
     visibility: var(--msui-cut-shown, hidden);
     padding: 0;

@@ -54,8 +54,6 @@
     padding: inherit;
     overflow: clip;
     text-decoration: inherit;
-    /* it starts where the text under it does, which overflows from the start whatever its host's alignment */
-    text-align: start;
     white-space: normal;
     word-break: normal;
     hyphens: manual;
@@ -80,7 +78,7 @@
   }
 
   /* No scroll timelines: drawn wrapped always, the same where it fits. As wide as its text, up to the box: so a text that
-     fits is aligned by its host, and one cut starts at the start. */
+     fits is aligned by its host. */
   @supports (not (animation-timeline: scroll())) and (hyphenate-character: "…") and (content: "…" / "") {
     --msui-cut: block;
     --msui-cut-shown: visible;
@@ -118,7 +116,6 @@
     position: relative;
     inset: auto;
     padding: 0;
-    text-align: inherit;
     display: block;
     height: 1lh;
     visibility: var(--msui-cut-shown, hidden);
