@@ -141,7 +141,7 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   at run time, never a composition one: while no structure is loaded it is `blocked`, "Nothing is loaded." (or "No
   structure is loaded." beside a volume; `struct.command.nothing-loaded`, EC-6), before its own `when`; the menu greys
   it, a key is refused, a host is told. Declared by the representation, component, contents, measurement, superposition,
-  structure, trajectory and clipping commands that change a structure, `camera.frame`/`orient`, `selection.all`, `set`,
+  structure, trajectory and clipping commands that change a structure, `camera.orient`, `selection.all`, `set`,
   `around`, `expand`, `invert`, the named selections, `focus.set`/`keep`, `preset.save-current`; not by reads, the
   view's own (`camera.reset`), hover or highlight. Why declared, not inferred from a param's name: a command's need is
   its definition's, and a reviewer reads it there.

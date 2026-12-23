@@ -244,9 +244,10 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.
 - **Headless**: the model exists with no view (a pending camera): `camera.set` writes it, `camera.snapshot` reads it,
   the view attached next applies it. `camera.frame` frames it as the engine's focus would (the target's spheres, else
-  every top-level structure's; `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so
-  `frame-on-load` frames a headless load and what reads the camera (streaming around it) sees the structure, not the
-  origin. The other moves (`reset`, `orient`, `reset-axes`, `back`) need a view (`struct.view.none`).
+  every top-level structure's, or, with none, every volume's; `config.camera.headlessSize`, `framePadding`;
+  `features/camera/headless.ts`), so `frame-on-load` frames a headless load and what reads the camera (streaming around
+  it) sees the structure, not the origin. The other moves (`reset`, `orient`, `reset-axes`, `back`) need a view
+  (`struct.view.none`).
 - **Framing (v5's)**: `camera.frame` frames a target at v5's focus (its sphere's `r` + 4 Å, at least 1: the engine's
   `extraRadius` and `minRadius`) and the whole scene as v5's reset (`r`), with a view and headless alike
   (`framedRadius`, `features/camera/headless.ts`). `config.camera.framePadding` (0) adds `r × padding` on top of either:

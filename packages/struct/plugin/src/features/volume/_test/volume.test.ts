@@ -5,6 +5,9 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Grid } from '@molstar/model/model/volume/grid';
+import type { CameraState } from '../../camera/index.js';
 import type { LoadEvent, LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
@@ -67,6 +70,20 @@ describe('data.load-volume', () => {
     expect(heard).toHaveLength(1);
     expect(heard[0].made.map((m) => m.kind)).toContain('volume');
     expect(await value(p.api.volume.list())).toEqual([{ ref: row.ref, label: row.label }]);
+  });
+
+  it('a map alone is framed: `camera.frame` needs anything loaded, not a structure; nothing is refused', async () => {
+    const r = await load();
+    await p.settle();
+    const last = p.behaviors.list().find((b) => b.id === 'camera.behavior.frame-on-load')?.last;
+    expect(last).toMatchObject({ command: 'camera.frame', outcome: { ok: true } });
+    // the pending camera looks at the map's middle, from outside it
+    const sphere = Grid.getBoundingSphere(p.host.engine.state.data.cells.get(volumeOf(r))!.obj!.data.grid);
+    const camera = await value<CameraState>(p.commands.run('camera.snapshot'));
+    expect(Vec3.distance(Vec3.create(...camera.target), sphere.center)).toBeLessThan(1e-3);
+    expect(Vec3.distance(Vec3.create(...camera.position), sphere.center)).toBeGreaterThan(sphere.radius);
+    // orienting is by a structure's axes
+    expect(p.commands.describe('camera.orient')).toMatchObject({ available: false });
   });
 
   it('a map opened by any load goes through it: its level, absolute when asked', async () => {

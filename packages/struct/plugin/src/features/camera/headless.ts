@@ -7,16 +7,20 @@
 // Framing with no view (plugin › Canvas › Camera, Headless): `camera.frame` writes the pending camera as the engine's
 // focus would, from the bounding spheres of what it frames, on a frame of `config.camera.headlessSize`.
 
-import type { Sphere3D } from '@molstar/core/math/geometry';
+import { Sphere3D } from '@molstar/core/math/geometry';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { Loci } from '@molstar/model/model/loci';
+import { Grid } from '@molstar/model/model/volume/grid';
 import type { PluginContext } from '@molstar/engine/context';
 import { DefaultCameraFocusOptions } from '@molstar/engine/state/manager/camera';
 import { PluginStateObject } from '@molstar/engine/state/objects';
 
-/** The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it). */
+/**
+ * The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it), else,
+ * with no structure, every volume's.
+ */
 export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | undefined): Sphere3D[] {
   const spheres: Sphere3D[] = [];
   if (loci) {
@@ -31,6 +35,13 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
     if (!PluginStateObject.Molecule.Structure.is(cell.obj) || cell.obj.data.elementCount === 0) continue;
     if (PluginStateObject.Molecule.Structure.is(cells.get(cell.transform.parent)?.obj)) continue;
     spheres.push(cell.obj.data.boundary.sphere);
+  }
+  if (spheres.length) return spheres;
+  for (const cell of cells.values()) {
+    if (!PluginStateObject.Volume.Data.is(cell.obj)) continue;
+    const { grid, instances } = cell.obj.data;
+    const sphere = Grid.getBoundingSphere(grid);
+    for (const { transform } of instances) spheres.push(Sphere3D.transform(Sphere3D(), sphere, transform));
   }
   return spheres;
 }
