@@ -1,6 +1,6 @@
 # Lane SLIM: no bloat
 
-**Size**: normal. **Base**: the head after FIX, SEQCMD and NOVICE's fixes, on `upstream/slim`, in a worktree the orchestrator gives.
+**Size**: normal. **Base**: the head after FIX and SEQCMD, beside NOVICE, on `upstream/slim`, in a worktree the orchestrator gives.
 
 **Goal**: Struct\* loads no more at its start than on the base, and nothing is in the branch that nobody needs.
 

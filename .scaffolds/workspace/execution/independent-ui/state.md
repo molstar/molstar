@@ -12,10 +12,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 ## In progress
 
 - NOVICE, `upstream/novice`, `.claude/worktrees/iui-tools`: nothing of it is merged.
+- SLIM, `upstream/slim`, `.claude/worktrees/iui-shell`: beside NOVICE.
 
 ## Next
 
-1. NOVICE's failures fixed; then SLIM, the close.
+1. NOVICE's failures fixed, SLIM reviewed and merged; then the close.
 
 ## Blocked
 
