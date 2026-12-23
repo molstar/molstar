@@ -435,6 +435,11 @@
       "types": "./lib/shell/section-list.d.ts",
       "import": "./lib/shell/section-list.js"
     },
+    "./shell/kept-frame": {
+      "molstar-src": "./src/shell/kept-frame.tsx",
+      "types": "./lib/shell/kept-frame.d.ts",
+      "import": "./lib/shell/kept-frame.js"
+    },
     "./shell/shell-view": {
       "molstar-src": "./src/shell/shell-view.tsx",
       "types": "./lib/shell/shell-view.d.ts",

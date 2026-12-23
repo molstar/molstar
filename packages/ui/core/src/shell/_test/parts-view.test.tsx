@@ -7,7 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { flush } from '../../dom/index.js';
 import { RightGroup } from '../layout.js';
 import { bands } from '../parts/bands.js';
@@ -17,7 +17,7 @@ import { layers } from '../parts/layers.js';
 import { placements } from '../parts/placements.js';
 import { rail } from '../parts/rail.js';
 import { windows } from '../parts/windows.js';
-import { adoptStyles } from '../../styles/registry.js';
+import { adoptStyles, releaseStyles } from '../../styles/registry.js';
 import type { ShellPart } from '../shell-part.js';
 import type { ShellOptions } from '../shell-types.js';
 import { key, type Mounted, mountShell, probeView } from './fixture.js';
@@ -138,6 +138,7 @@ describe('each part alone is drawn', () => {
     flush();
     // the card is placed in the docked tree's box, the rail beside it
     adoptStyles(document);
+    onTestFinished(() => releaseStyles(document));
     const card = m.q('[data-card="about"]')!;
     expect(getComputedStyle(card.parentElement!.parentElement!).position).toBe('relative');
     m.shell.show('help');
