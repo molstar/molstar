@@ -111,6 +111,13 @@
   flex: 0 1 auto;
 }
 
+/* A word of text cut after a few lines (`wholeWords`): left out whole or not at all. Its line under it is its text's. */
+.word {
+  display: inline-block;
+  max-width: 100%;
+  text-decoration: inherit;
+}
+
 /* The middle cut: measured (`cutMiddle`), drawn over the whole text, which stays its box's width. */
 .cut[data-cut] {
   text-overflow: clip;

@@ -11,6 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story, ThemePair } from '../../../_stories/support.js';
 import { onCleanup } from '../../../dom/index.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
+import { CutMiddle } from '../cut-middle.js';
 import { CutLine, CutText } from '../cut-text.js';
 
 const meta: Meta = { title: 'Components/Cut text' };
@@ -57,7 +58,7 @@ function Bench() {
             style={{ width: derive(width, (w) => `${w}px`), boxShadow: 'inset 0 0 0 1px var(--msui-line)' }}
             data-cut-sample="middle"
           >
-            <CutText text={name} cut="middle" keep={5} />
+            <CutMiddle text={name} keep={5} />
           </div>
           <div
             style={{ width: derive(width, (w) => `${w}px`), boxShadow: 'inset 0 0 0 1px var(--msui-line)' }}
@@ -83,7 +84,7 @@ function Bench() {
 }
 
 /**
- * A middle cut (`CutText`, `cut: 'middle'`, styles §10): the longest head and tail that fit around "…", measured on a
+ * A middle cut (`CutMiddle`, styles §10): the longest head and tail that fit around "…", measured on a
  * canvas, its first five characters kept whole; under each, the end cut (after a whole word). Last, names
  * with what trails them.
  *

@@ -15,8 +15,10 @@ import { matchPositions } from '../../text/match.js';
 import { type CommandMatch, rowTitle } from '../query.js';
 import { followOn } from '../toggle.js';
 import type { CommandArgs, CommandGroup, CommandMenuItem } from '../types.js';
-import { onCleanup, setAttr, setText, Show, type WatchSource, watch } from '../../dom/index.js';
+import { onCleanup, setAttr, Show, type WatchSource, watch } from '../../dom/index.js';
 import { type ActionNow, actionKeys, actionNow, readAction } from '../../components/action/action.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 import { Icon, type IconRef } from '../../components/icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { formatChord } from '../../keys/keys.js';
@@ -116,9 +118,7 @@ export function GroupRow(props: OptionProps & { manager: CommandManager<any>; gr
         <Icon name={props.group.icon ?? 'list-tree'} />
       </span>
       <span class={classes.rowTitle}>{props.group.title}</span>
-      <span class={classes.rowMeta} title={path.join(' › ') || undefined}>
-        {path.join(' › ')}
-      </span>
+      <CutText text={path.join(' › ')} class={classes.rowMeta} />
       <span class={classes.rowEnd}>
         <Icon name="chevron-right" />
       </span>
@@ -160,9 +160,7 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
           )}
         </Show>
       </span>
-      <span class={classes.rowMeta} title={derive(meta, (m) => m || undefined)}>
-        {meta}
-      </span>
+      <CutText text={meta} class={classes.rowMeta} />
       {keys ? <span class={classes.rowEnd}>{keys.shown}</span> : <span />}
     </div>
   ) as HTMLElement;
@@ -212,7 +210,7 @@ export function CommandRow(
     onCleanup(followOn(c, manager.context, given, (v) => on.set(v)));
   }
   const titleText = document.createElement('span');
-  const metaText = document.createTextNode(meta);
+  const metaText = (<CutText text={meta} class={classes.rowMeta} />) as HTMLElement;
   const el = (
     <div
       id={props.id}
@@ -241,9 +239,7 @@ export function CommandRow(
           </Show>
         ) : null}
       </span>
-      <span class={classes.rowMeta} title={meta || undefined}>
-        {metaText}
-      </span>
+      {metaText}
       {chord ? (
         <Keys
           keys={chord}
@@ -264,9 +260,7 @@ export function CommandRow(
     was = writeSelected(el, props.selected.value, was);
     if (counted) {
       const b = manager.browsing.value;
-      const text = (b?.id === c.id ? b.count : undefined) ?? meta;
-      setText(metaText, text);
-      (metaText.parentElement as HTMLElement | null)?.setAttribute('title', text);
+      writeCutText(metaText, (b?.id === c.id ? b.count : undefined) ?? meta);
     }
   });
   // The query's marks in their own watch: the query is a frame state, the highlight a key's.

@@ -10,7 +10,8 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { writeCutText } from '../../components/cut-text/cut.js';
-import { CutLine, CutSlack, CutText, cutMiddle } from '../../components/cut-text/cut-text.js';
+import { CutMiddle, CutSlack, cutMiddle } from '../../components/cut-text/cut-middle.js';
+import { CutLine, CutText } from '../../components/cut-text/cut-text.js';
 import { DomHost, flush, render } from '../../dom/index.js';
 import { cutWords } from '../cut.js';
 import { forgetFonts, measureText, useMeasureContext } from '../measure.js';
@@ -59,7 +60,7 @@ describe('CutText', () => {
     const text = new State(Name);
     const host = document.createElement('div');
     document.body.append(host);
-    const dispose = render(() => <CutText text={text} cut="middle" keep={5} width={width} />, host);
+    const dispose = render(() => <CutMiddle text={text} keep={5} width={width} />, host);
     flush();
     const el = host.firstElementChild as HTMLElement;
     expect(el.textContent).toBe(Name);
@@ -85,7 +86,7 @@ describe('CutText', () => {
     Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
     const host = document.createElement('div');
     document.body.append(host);
-    const dispose = render(() => <CutText text="abcdefghij" cut="middle" width={new State(100)} />, host);
+    const dispose = render(() => <CutMiddle text="abcdefghij" width={new State(100)} />, host);
     flush();
     const el = host.firstElementChild as HTMLElement;
     expect(el.dataset.cut).toBeUndefined();
@@ -251,7 +252,7 @@ describe('measured where it is drawn, cut once a settled width', () => {
       observed!([{ contentRect: { width } } as ResizeObserverEntry], {} as ResizeObserver);
     const host = document.createElement('div');
     document.body.append(host);
-    const dispose = render(() => <CutText text={Name} cut="middle" />, host);
+    const dispose = render(() => <CutMiddle text={Name} />, host);
     flush();
     const el = host.firstElementChild as HTMLElement;
     // a drag's frame: three resizes, one cut at the last width

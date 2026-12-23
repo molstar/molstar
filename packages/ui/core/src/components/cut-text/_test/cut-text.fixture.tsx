@@ -12,6 +12,7 @@
 import '../../../styles/base.js';
 import { flush, render } from '../../../dom/index.js';
 import { adoptStyles } from '../../../styles/registry.js';
+import { CutMiddle } from '../cut-middle.js';
 import { CutLine, CutText } from '../cut-text.js';
 
 adoptStyles(document);
@@ -78,7 +79,7 @@ const muted = 'color: rgb(120, 120, 120)';
           <CutText text={name} />
         </div>
         <div id="middle" style={box}>
-          <CutText text={name} cut="middle" />
+          <CutMiddle text={name} />
         </div>
       </>
     ),

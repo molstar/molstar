@@ -53,7 +53,7 @@ function whole(word: string): string {
 }
 
 /** The words of a run without spaces, each with the marks after it. */
-function wordsIn(run: string): string[] {
+export function wordsIn(run: string): string[] {
   if (!hasSegmenter || !Unspaced.test(run)) return [run];
   words ??= new Intl.Segmenter(undefined, { granularity: 'word' });
   const out: string[] = [];

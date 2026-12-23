@@ -607,17 +607,17 @@ loads, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`,
   searching (the captions say it while browsing). **Searching**: a direct alias first, then matching groups, then
   commands at any depth, the matched letters marked.
 - **Rows** are 24px list rows (styles §4–5): the 12px icon in the slot at the inset (the head's 16px icon above it), the
-  title (a UI label, never cut), the meta (a path, a reason, a count, a description: variable, in its own cell, cut with
-  an ellipsis, whole in its title; never over the title), the key as caps (`kbd` per key in a `kbd`). A command's or a
-  preset's `thumbnail` (a painted preset) takes the icon's slot at the slot's size, so rows stay one height; its
-  `description` is the meta when the row has no reason or path, and its accessible description (a preset's over its
-  command's). **The detail line**: while the highlighted row does not show its description whole (a count, a reason or a
-  path in its place, or cut: measured at once, again after the frame and when the list's width changes), the line under
-  the list shows it whole, wrapped; the input's `aria-describedby` names it (not a live region: the option's own
-  description is read already). Never a tooltip: the menu sits over the canvas, where a preset's preview draws, and a
-  row's tooltip covered it. Picking a blocked row says why above the list. Rows are made again when the context changes,
-  so a row's reason it cannot run follows the app while the menu is open; rows that stay the same keep their objects
-  (and their nodes), and the same rows are the same list.
+  title (a UI label, never cut), the meta (a path, a reason, a count, a description: variable, in its own cell, cut
+  after a whole word, whole in its tip while cut, styles §10; never over the title), the key as caps (`kbd` per key in a
+  `kbd`). A command's or a preset's `thumbnail` (a painted preset) takes the icon's slot at the slot's size, so rows
+  stay one height; its `description` is the meta when the row has no reason or path, and its accessible description (a
+  preset's over its command's). **The detail line**: while the highlighted row does not show its description whole (a
+  count, a reason or a path in its place, or cut: measured at once, again after the frame and when the list's width
+  changes), the line under the list shows it whole, wrapped; the input's `aria-describedby` names it (not a live region:
+  the option's own description is read already). Not left to a tooltip: the menu sits over the canvas, where a preset's
+  preview draws, and a row's tooltip covered it. Picking a blocked row says why above the list. Rows are made again when
+  the context changes, so a row's reason it cannot run follows the app while the menu is open; rows that stay the same
+  keep their objects (and their nodes), and the same rows are the same list.
 - **A toggle that is on** has a check after its title, in the accent, and `aria-checked` (§2.6). Why not in the slot:
   the icon there is how the row is known.
 - **The highlighted row** goes to `manager.browse` (§4.5) once the person moved through the list (an arrow key, the

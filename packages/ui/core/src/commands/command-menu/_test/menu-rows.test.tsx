@@ -13,6 +13,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommandFormat } from '../../types.js';
 import { flush } from '../../../dom/index.js';
+import { cutWords } from '../../../styles/cut.js';
 import { classes } from '../_generated/command-menu.module.css.js';
 import { manager, mount, tick } from './fixture.js';
 
@@ -169,7 +170,7 @@ describe('the list’s rows', () => {
     expect(preset.textContent).toContain('A smooth surface');
   });
 
-  it("a row's label keeps its width; its description stays in its own cell, cut with an ellipsis, whole in its title", () => {
+  it("a row's label keeps its width; its description stays in its own cell, cut, whole in its tip", () => {
     const long = 'Outline by strand, clusters as lines, waters hidden, the rest as a soft surface';
     const m = manager([
       { id: 'preset.auto', title: 'Automatic', category: 'Preset', description: long, run: () => ({}) },
@@ -179,8 +180,12 @@ describe('the list’s rows', () => {
     const [slot, title, meta] = [...row.children] as HTMLElement[];
     expect(slot.className).toBe(classes.rowSlot);
     expect(title.className).toBe(classes.rowTitle);
-    expect(meta.className).toBe(classes.rowMeta);
-    expect(meta.getAttribute('title')).toBe(long);
+    // cut after a whole word, the whole text its own and its tip's (styles §10)
+    expect(meta.classList.contains(classes.rowMeta)).toBe(true);
+    expect(meta.textContent).toBe(long);
+    expect(meta.dataset.words).toBe(cutWords(long));
+    expect(meta.hasAttribute('data-tip-overflow')).toBe(true);
+    expect(meta.hasAttribute('title')).toBe(false);
     const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/command-menu.module.css.ts'), 'utf8');
     const rule = (name: string) => new RegExp(`^\\.${name} \\{([^}]*)\\}`, 'm').exec(css)?.[1] ?? '';
     // the label's column is never narrower than the label; the meta's may shrink to nothing
@@ -189,8 +194,6 @@ describe('the list’s rows', () => {
     );
     const metaRule = rule(classes.rowMeta);
     expect(metaRule).toMatch(/min-width: 0/);
-    expect(metaRule).toMatch(/text-overflow: ellipsis/);
-    expect(metaRule).toMatch(/overflow: hidden/);
     // a box placed at its cell's end spills past the cell's start, over the label
     expect(metaRule).not.toMatch(/justify-self: end/);
   });
@@ -334,7 +337,7 @@ describe('the detail line (commands §5.1)', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
       configurable: true,
       get(this: HTMLElement) {
-        return this.className === classes.rowMeta ? 200 : 0;
+        return this.classList.contains(classes.rowMeta) ? 200 : 0;
       },
     });
     try {
@@ -360,7 +363,7 @@ describe('the detail line (commands §5.1)', () => {
     Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
       configurable: true,
       get(this: HTMLElement) {
-        return this.className === classes.rowMeta ? width : 0;
+        return this.classList.contains(classes.rowMeta) ? width : 0;
       },
     });
     try {

@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
+import { cutWords } from '../../../styles/cut.js';
 import { CutLine, CutText } from '../../cut-text/cut-text.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
@@ -265,12 +266,12 @@ describe("the toolbar's words (Toolbar's captions)", () => {
 describe("a selection bar's words", () => {
   const css = generated('status', 'selection-bar.module.css.ts');
 
-  it('clip on one line (an ellipsis)', () => {
+  it('on one line, cut after a whole word (styles §10)', () => {
     // the bar is a summary (`.summary`'s rule holds its line)
     expect(rule(css, '.msui-status-selection-bar-summary')).toContain('white-space: nowrap');
-    const text = rule(css, '.msui-status-selection-bar-text');
-    expect(text).toContain('overflow: hidden');
-    expect(text).toContain('text-overflow: ellipsis');
+    const label = '4 files in a long folder';
+    const host = mount(() => <SelectionBar count={state(4)} label={state(label)} clear={() => {}} />);
+    expect(host.querySelector<HTMLElement>('[data-part="focus"] [data-tip-part]')!.dataset.words).toBe(cutWords(label));
   });
 
   it('without a focus: their whole text only while cut', () => {

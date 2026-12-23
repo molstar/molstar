@@ -12,6 +12,7 @@ export const classes = {
   'cut': 'msui-cut-text-cut',
   'line': 'msui-cut-text-line',
   'whole': 'msui-cut-text-whole',
+  'word': 'msui-cut-text-word',
 } as const;
 
 defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components {
@@ -108,6 +109,12 @@ defineStyles('components/cut-text/cut-text.module.css', `@layer msui.components 
 
 :where(.msui-cut-text-line) > .msui-cut-text-cut:where(:not([data-trails])) {
   flex: 0 auto;
+}
+
+.msui-cut-text-word {
+  max-width: 100%;
+  text-decoration: inherit;
+  display: inline-block;
 }
 
 .msui-cut-text-cut[data-cut] {
