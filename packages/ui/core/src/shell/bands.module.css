@@ -29,6 +29,12 @@
     display: none;
   }
 
+  /* upright: what follows its body is at its bottom end */
+  &[data-edge="left"],
+  &[data-edge="right"] {
+    flex-direction: column;
+  }
+
   &[data-mode="push"] {
     --msui-band-ground: var(--msui-stage-color, var(--msui-surface));
   }
@@ -111,8 +117,8 @@
   flex: 0 1 auto;
 }
 
-/* Its little chrome (no header): at its end its menu and its fold, shown while the pointer is over the band, a
-   moment longer, or the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
+/* Its little chrome (no header): at its end its menu and its fold, shown while the pointer is over the band or on
+   its way to them, or the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
 .end {
   position: absolute;
   z-index: 2;
@@ -160,6 +166,25 @@
     right: 100%;
     bottom: var(--msui-band-end, 0px);
     flex-direction: column-reverse;
+  }
+
+  /* another band past the inner edge: in room of its own at the band's end, over neither's content */
+  &[data-inside] {
+    position: static;
+    flex: none;
+    align-self: flex-start;
+    margin-right: var(--msui-band-end, 0px);
+  }
+
+  /* (the right end in a right-to-left page too, as past the edge) */
+  [data-edge="top"] > &[data-inside]:dir(rtl),
+  [data-edge="bottom"] > &[data-inside]:dir(rtl) {
+    order: -1;
+  }
+
+  [data-edge="left"] > &[data-inside],
+  [data-edge="right"] > &[data-inside] {
+    margin: 0 0 var(--msui-band-end, 0px);
   }
 }
 

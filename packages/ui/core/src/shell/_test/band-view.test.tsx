@@ -339,6 +339,75 @@ describe('little chrome', () => {
     }
   });
 
+  it('keeps room for them at its own end where another band lies past its inner edge, over neither’s content', () => {
+    const m = mountBands();
+    m.shell.place('bar', 'band', 'right');
+    flush();
+    // the track's right end lies over the bar's top; the bar's bottom end over the content
+    expect(end(m, 'track').hasAttribute('data-inside')).toBe(true);
+    expect(end(m, 'bar').hasAttribute('data-inside')).toBe(false);
+    // two at one edge: the outer one's
+    m.shell.move('bar', { kind: 'band', edge: 'top' });
+    flush();
+    expect(end(m, 'track').hasAttribute('data-inside')).toBe(true);
+    expect(end(m, 'bar').hasAttribute('data-inside')).toBe(false);
+    m.shell.bands.fold('bar', true);
+    flush();
+    expect(end(m, 'track').hasAttribute('data-inside')).toBe(false);
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'));
+    try {
+      expect(getComputedStyle(end(m, 'track')).position).toBe('absolute');
+      m.shell.bands.fold('bar', false);
+      flush();
+      expect(getComputedStyle(end(m, 'track')).position).toBe('static');
+    } finally {
+      remove();
+    }
+  });
+
+  it('waits only for a pointer that left by its inner edge near them and comes nearer; not for one that goes elsewhere', () => {
+    vi.useFakeTimers();
+    const m = mountBands();
+    m.shell.close('bar');
+    flush();
+    const track = band(m, 'track');
+    track.getBoundingClientRect = () => new DOMRect(0, 0, 800, 60);
+    end(m, 'track').getBoundingClientRect = () => new DOMRect(748, 60, 52, 24);
+    const at = (type: string, clientX: number, clientY: number, pointerType = 'mouse') => {
+      const to = type === 'pointermove' ? document : track;
+      to.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerType }));
+      flush();
+      return end(m, 'track').hasAttribute('data-shown');
+    };
+    const wait = () => (
+      vi.advanceTimersByTime(BandChromeLingerMs), flush(), end(m, 'track').hasAttribute('data-shown')
+    );
+    // far from them, or by another side: gone at once
+    expect(at('pointerenter', 300, 30)).toBe(true);
+    expect(at('pointerleave', 300, 61)).toBe(false);
+    at('pointerenter', 780, 30);
+    expect(at('pointerleave', 801, 30)).toBe(false);
+    // near: while it comes nearer
+    at('pointerenter', 680, 30);
+    expect(at('pointerleave', 690, 62)).toBe(true);
+    expect(at('pointermove', 710, 66)).toBe(true);
+    expect(at('pointermove', 700, 80)).toBe(false);
+    // it stands still: gone after a while; a press past the band ends it
+    at('pointerenter', 680, 30);
+    expect(at('pointerleave', 690, 62)).toBe(true);
+    expect(wait()).toBe(false);
+    at('pointerenter', 680, 30);
+    at('pointerleave', 690, 62);
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
+    // a finger lifted: they stay a while to be pressed
+    at('pointerenter', 300, 30, 'touch');
+    expect(at('pointerleave', 300, 30, 'touch')).toBe(true);
+    expect(wait()).toBe(false);
+    vi.useRealTimers();
+  });
+
   it('has no Nearer the edge when nothing of its mode is before it', () => {
     const m = mountBands();
     m.shell.bands.setMode('track', 'push');
@@ -416,6 +485,19 @@ describe('folded, no room', () => {
     flush();
     expect(px(band(m, 'track'), 'height')).toBe(60);
     expect(buttons(m).map((b) => b.getAttribute('aria-label'))).toEqual(['Unfold Bar']);
+  });
+
+  it('lies further in than an open band’s fold and menu at its corner: neither over the other', () => {
+    const m = mountBands();
+    m.shell.move('bar', { kind: 'band', edge: 'top' });
+    m.shell.bands.fold('bar', true);
+    flush();
+    // the track open at the top, its buttons 24 px under it at the right
+    expect(stack(m).style.top).toBe(`${60 + 24 + 8}px`);
+    expect(stack(m).style.right).toBe('8px');
+    m.shell.bands.fold('track', true);
+    flush();
+    expect(stack(m).style.top).toBe('8px');
   });
 
   it('opens its menu on a right-click on its button (Unfold first); the corner and the app’s parts are the app’s', () => {

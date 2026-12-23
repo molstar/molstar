@@ -583,15 +583,20 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 - **Little chrome**: no frame header (its body the view's, `ViewPlacement` `band`); at its end (the right end across,
   the bottom end upright, `band.end` px in so it lines up with the view's content), past its inner edge, its fold
   (`foldBand`) and, while its menu has rows, its menu (⋯, `layoutMenu`): no title (the tips name the band), no box (each
-  button its own see-through ground, the canvas's colour at 60 %), shown while the pointer is over the band, 800 ms
-  longer (`BandChromeLingerMs`: the way to it may lead over the content) or the focus is in it (`data-shown`), in the
-  tab order. Why past the edge: on the band it covered what the content ends with (a ruler's last label), and room kept
-  for it would take the band's width for good. Why no title and no Fold row: the band reads as content; a label and a
-  menu repeating the button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or
-  the menu key with the focus in it): Unfold (a folded band's button only); Over the content or Pushing it (a choice,
-  `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge
-  (not for the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout
-  rows only where the person may move it.
+  button its own see-through ground, the canvas's colour at 60 %), shown while the pointer is over the band or the focus
+  is in it (`data-shown`), in the tab order. They wait, 800 ms at most (`BandChromeLingerMs`), for a pointer that left
+  the band across its inner edge within 96 px of them, only while it comes nearer (and for a finger): the way to them
+  may lead over the content, and a press there must never land on a button the pointer did not go to. **Where another
+  band lies past the inner edge at its end** (a stack at one edge, a corner), they have room of their own at the band's
+  end instead (`chromeInside`), the content that much shorter: over no band's content, theirs or the other's. The folded
+  bands' stack at that corner lies 24 px further in, past them (`stackShift`): neither covers the other. Why past the
+  edge: on the band it covered what the content ends with (a ruler's last label), and room kept for it would take the
+  band's width for good. Why no title and no Fold row: the band reads as content; a label and a menu repeating the
+  button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or the menu key with
+  the focus in it): Unfold (a folded band's button only); Over the content or Pushing it (a choice, `bandOver`,
+  `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge (not for
+  the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout rows only
+  where the person may move it.
 - **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
   step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
   (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
@@ -752,12 +757,13 @@ the shell is said once, for the shell's own and an app's alike.
 - **What a part is given** (`PartHost`): the shell, its options, `edit` (an operation as an act of who does it), the
   rectangle no docked part covers. It is made with the shell: it reads and follows states then, and writes later.
 - **What it draws** (`view`, `PartView`): the shell has named places and each part fills those it needs, in the parts'
-  order: `content` (over the panes, under the app's chrome) and `main` (over it) in the main area; `dock` (over the
-  docked tree's columns) and `beside` (at the tree's end edge) in the desktop layout; `compact`, in place of the desktop
-  layout in that mode; `over`, over the whole shell. A place is a function of what a part draws with (`PartViewHost`:
-  the shell, its elements, the views' bodies, `ShellView`'s props), called once each time the place is made, in its
-  scope. `escape` is what Escape ends of it (§4). `ShellView` names no part. Why: a part not given is then not loaded,
-  its sheet with it, and an app's own is drawn as the shell's are.
+  order: `content` (over the panes, under the app's chrome), `main` (over it), `cover` (over that and the folded bottom
+  group's button: a maximized pane, a page) and `corner` (its top corner, after Put back) in the main area, in this
+  order in the DOM (Tab's and F6's); `dock` (over the docked tree's columns) and `beside` (at the tree's end edge) in
+  the desktop layout; `compact`, in place of the desktop layout in that mode; `over`, over the whole shell. A place is a
+  function of what a part draws with (`PartViewHost`: the shell, its elements, the views' bodies, `ShellView`'s props),
+  called once each time the place is made, in its scope. `escape` is what Escape ends of it (§4). `ShellView` names no
+  part. Why: a part not given is then not loaded, its sheet with it, and an app's own is drawn as the shell's are.
 - **A part shows a view** by `KeptFrame` with the host's `bodies` (§3.1): its body is kept while the part draws it
   (`draws`), as it moves to a window or the dock and back.
 - **One an id**: a later part of an id takes the place of the one before, so an app replaces one of the shell's.
@@ -771,7 +777,8 @@ the shell is said once, for the shell's own and an app's alike.
 - **A home that is a missing part's** (`float`, `card`, `band` …): the view still waits to be shown, then opens in the
   right group.
 - **Without `rail`** the right column always shows, and folds to an edge as the left does (`FoldedEdge`, §3.3), its head
-  rested alone to its header; no width is kept for a rail. Without `compact` the mode is `desktop` at every width.
+  rested alone to its header; no width is kept for a rail. Without a part that draws `compact` (whatever its id) the
+  mode is `desktop` at every width.
 - **A stored layout that has a missing part's** (windows, bands, the rail hidden) loses nothing (`LayoutAside`): that is
   kept aside as it was and is in what is saved. A view that was there counts as closed: hidden at its docked home, so it
   is where hidden views are listed, or not placed when its home waits for `show`. Opened, it goes to its home among what

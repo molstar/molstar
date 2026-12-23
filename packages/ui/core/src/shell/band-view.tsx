@@ -32,7 +32,7 @@ import { Button } from '../components/button/button.js';
 import { CutLine, CutText } from '../components/cut-text/cut-text.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
+import { across, type BandBox, type BandGeometry, chromeInside, NoBands, stackShift } from './bands.js';
 import { putBackMenu } from './view-menu.js';
 import { type CornerPart, CornerStack, type StageCorner } from '../components/corner-stack/corner-stack.js';
 import { relayHover } from '../components/hover-label/hover-label.js';
@@ -140,7 +140,8 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
   const away = derive(shell.maximized, (m) => !!m && m !== 'content');
   const shown = derive([parts, away], (p, a) => p.length > 0 && !a);
   // its corner of the content's share (the content's own edge, past the bands), `--msui-stage-edge` (8) in: computed
-  // from the model (never measured), followed only while it shows (a layout write with nothing folded reads nothing)
+  // from the model (never measured), followed only while it shows (a layout write with nothing folded reads nothing);
+  // further in past an open band's own buttons
   watch([shown, shell.layout, shell.bands.geometry, shell.area], () => {
     if (!shown.value) return;
     const f = shell.contentRect.value;
@@ -149,10 +150,14 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
     const height = a.height > 0 ? a.height : UnmeasuredArea.height;
     const top = corner.startsWith('top');
     const left = corner.endsWith('left');
-    setStyle(el, 'top', top ? `${f.y + Edge}px` : '');
-    setStyle(el, 'bottom', top ? '' : `${height - f.y - f.height + Edge}px`);
-    setStyle(el, 'left', left ? `${f.x + Edge}px` : '');
-    setStyle(el, 'right', left ? '' : `${width - f.x - f.width + Edge}px`);
+    // past an open band's fold and menu, neither over the other
+    const s = stackShift(shell, shell.bands.geometry.value.boxes, corner);
+    const inX = Edge + s.x;
+    const inY = Edge + s.y;
+    setStyle(el, 'top', top ? `${f.y + inY}px` : '');
+    setStyle(el, 'bottom', top ? '' : `${height - f.y - f.height + inY}px`);
+    setStyle(el, 'left', left ? `${f.x + inX}px` : '');
+    setStyle(el, 'right', left ? '' : `${width - f.x - f.width + inX}px`);
   });
   setAttr(el, 'hidden', true);
   watch([shown], () => setAttr(el, 'hidden', !shown.value));
@@ -256,8 +261,8 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
     relay = stage ? { stage, stop: relayHover(el, stage) } : undefined;
   });
   onCleanup(() => relay?.stop());
-  // its end's chrome while the pointer is over it or the focus in it
-  const hovered = hoverOrFocus(el);
+  // its end's chrome while the pointer is over it (or on its way to it) or the focus in it
+  const hovered = hoverOrFocus(el, () => box.value?.edge);
   bind(hovered, (h) => shown.set(h));
   // its menu on a right-click anywhere on it, and Shift+F10 (or the menu key) with the focus in it
   on<MouseEvent>(el, 'contextmenu', (e) => {
@@ -402,9 +407,9 @@ function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: MenuAt
 
 /**
  * A band's little chrome (shell §2.1, Bands): no header and no title; at its end, past its inner edge (over none of its
- * content), its fold and, when its menu has rows, its menu (⋯), their tips naming the band; shown while the pointer
- * is over the band, a moment longer (`BandChromeLingerMs`), or the focus in it (`data-shown`; the keys reach them in the
- * tab order).
+ * content; in room of its own at the band's end where another band lies there: `chromeInside`), its fold and, when its
+ * menu has rows, its menu (⋯), their tips naming the band; shown while the pointer is over the band or on its way to
+ * them (`hoverOrFocus`), or the focus in it (`data-shown`; the keys reach them in the tab order).
  */
 function BandEnd(props: {
   shell: ShellModel;
@@ -418,8 +423,11 @@ function BandEnd(props: {
   const edge = derive(box, (b) => b?.edge ?? 'top');
   // ⋯ only while its menu has rows (Fold is the button beside it, never in the menu)
   const hasMenu = derive([shell.layout, shell.views, shell.absent], () => bandMenu(shell, ref).length > 0);
+  // past its inner edge, or in room of its own at the band's end where another band lies there
+  const end = shell.view(ref)?.band?.end ?? 0;
+  const inside = derive([box, shell.bands.geometry], (b, g) => !!b && chromeInside(g.boxes, b, end));
   const el = (
-    <div class={classes.end} data-band-end="">
+    <div class={classes.end} data-band-end="" data-inside={inside}>
       <span
         data-band-menu=""
         hidden={derive(hasMenu, (m) => !m)}
@@ -594,33 +602,65 @@ export function edgeMenu(shell: ShellModel, edge: Side): MenuItem[] {
   });
 }
 
-/** How long a band's end chrome stays once the pointer left the band: the way to it may lead over the content. */
+/** How long a band's end chrome waits for a pointer on its way to it, at most. */
 export const BandChromeLingerMs = 800;
 
-/** Whether the pointer is over `band` (or was a moment ago) or the focus in it: its end's chrome shows. */
-function hoverOrFocus(band: HTMLElement): ReadonlyState<boolean> {
+/** How near its end chrome the pointer leaves a band when it is on its way there (px). */
+const ChromeReach = 96;
+
+/**
+ * Whether the pointer is over `band` or the focus in it: its end's chrome shows. It waits (`BandChromeLingerMs`) for a
+ * pointer that left across the band's inner edge near it, only while that comes nearer, and for a finger, which has no
+ * way there; so a press past the band never lands on a button the pointer did not go to.
+ */
+function hoverOrFocus(band: HTMLElement, edge: () => Side | undefined): ReadonlyState<boolean> {
   const shown = new State(false);
   let over = false;
   let focused = false;
-  let timer: unknown;
-  const stay = () => {
-    if (timer !== undefined) DomHost.clearTimeout(timer);
-    timer = undefined;
-  };
-  onCleanup(stay);
+  let stay = () => {};
+  onCleanup(() => stay());
   const show = () => shown.set(over || focused);
+  const leave = () => {
+    stay();
+    over = false;
+    show();
+  };
   on(band, 'pointerenter', () => {
     stay();
     over = true;
     show();
   });
-  on(band, 'pointerleave', () => {
+  on<PointerEvent>(band, 'pointerleave', (e) => {
     stay();
-    timer = DomHost.setTimeout(() => {
-      timer = undefined;
-      over = false;
-      show();
-    }, BandChromeLingerMs);
+    const doc = band.ownerDocument;
+    const mouse = e.pointerType !== 'touch';
+    const end = band.querySelector('[data-band-end]')?.getBoundingClientRect();
+    const far = (p: PointerEvent) =>
+      end
+        ? Math.hypot(
+            Math.max(end.left - p.clientX, 0, p.clientX - end.right),
+            Math.max(end.top - p.clientY, 0, p.clientY - end.bottom),
+          )
+        : Infinity;
+    let least = far(e);
+    if (mouse && (least > ChromeReach || !pastInner(band.getBoundingClientRect(), edge(), e))) return leave();
+    const move = (p: PointerEvent) => {
+      const d = far(p);
+      // (a pixel or two is a hand's shake)
+      if (d > least + 2) leave();
+      else least = Math.min(least, d);
+    };
+    if (mouse) {
+      doc.addEventListener('pointermove', move);
+      doc.addEventListener('pointerdown', leave, true);
+    }
+    const timer = DomHost.setTimeout(leave, BandChromeLingerMs);
+    stay = () => {
+      stay = () => {};
+      DomHost.clearTimeout(timer);
+      doc.removeEventListener('pointermove', move);
+      doc.removeEventListener('pointerdown', leave, true);
+    };
   });
   on(band, 'focusin', () => {
     focused = true;
@@ -631,6 +671,14 @@ function hoverOrFocus(band: HTMLElement): ReadonlyState<boolean> {
     show();
   });
   return shown;
+}
+
+/** Whether a point is past a band's inner edge (its box on the screen, a pixel's rounding allowed). */
+function pastInner(r: DOMRect, edge: Side | undefined, p: { clientX: number; clientY: number }): boolean {
+  if (edge === 'top') return p.clientY >= r.bottom - 1;
+  if (edge === 'bottom') return p.clientY <= r.top + 1;
+  if (edge === 'left') return p.clientX >= r.right - 1;
+  return edge === 'right' && p.clientX <= r.left + 1;
 }
 
 /** How a band grows along its axis as the pointer moves: away from its edge (+1 at the top and left, -1 else). */

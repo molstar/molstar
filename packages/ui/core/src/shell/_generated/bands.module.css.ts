@@ -43,6 +43,10 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
     display: none;
   }
 
+  &[data-edge="left"], &[data-edge="right"] {
+    flex-direction: column;
+  }
+
   &[data-mode="push"] {
     --msui-band-ground: var(--msui-stage-color, var(--msui-surface));
   }
@@ -156,6 +160,21 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
     right: 100%;
     bottom: var(--msui-band-end, 0px);
     flex-direction: column-reverse;
+  }
+
+  &[data-inside] {
+    margin-right: var(--msui-band-end, 0px);
+    flex: none;
+    align-self: flex-start;
+    position: static;
+  }
+
+  [data-edge="top"] > &[data-inside]:dir(rtl), [data-edge="bottom"] > &[data-inside]:dir(rtl) {
+    order: -1;
+  }
+
+  [data-edge="left"] > &[data-inside], [data-edge="right"] > &[data-inside] {
+    margin: 0 0 var(--msui-band-end, 0px);
   }
 }
 

@@ -63,6 +63,51 @@ export interface BandBox {
 /** A band's header line (px; shell §2.1, A band's header): its folded form too. */
 export const BandHeaderSize = 28;
 
+/** What a band's fold and menu take at most (px): two 24 px buttons and their gap along the band, one across. */
+const Chrome = { along: 52, across: 24 };
+
+/** The corner of the content a band's fold and menu lie at, past its inner edge at its end (right across, bottom upright). */
+const ChromeCorner: Record<Side, ContentCorner> = {
+  top: 'top-right',
+  bottom: 'bottom-right',
+  left: 'bottom-left',
+  right: 'bottom-right',
+};
+
+/**
+ * Whether a band's fold and menu keep room at its own end (shell §2.1, Little chrome): past its inner edge there (`end` px
+ * from its end) lies another band, whose content they would cover.
+ */
+export function chromeInside(boxes: readonly BandBox[], b: BandBox, end: number): boolean {
+  const { x, y, width, height } = b.rect;
+  const upright = b.edge === 'left' || b.edge === 'right';
+  const w = upright ? Chrome.across : Chrome.along;
+  const h = upright ? Chrome.along : Chrome.across;
+  const left = b.edge === 'left' ? x + width : b.edge === 'right' ? x - w : x + width - end - w;
+  const top = b.edge === 'top' ? y + height : b.edge === 'bottom' ? y - h : y + height - end - h;
+  return boxes.some(
+    ({ ref, rect: r }) =>
+      ref !== b.ref && r.x < left + w && left < r.x + r.width && r.y < top + h && top < r.y + r.height,
+  );
+}
+
+/** How far the folded bands' stack lies further in from its corner (px): past the fold and menu of an open band there. */
+export function stackShift(
+  shell: ShellModel,
+  boxes: readonly BandBox[],
+  corner: ContentCorner,
+): { x: number; y: number } {
+  let x = 0;
+  let y = 0;
+  for (const b of boxes) {
+    const band = shell.view(b.ref)?.band;
+    if (band?.header || ChromeCorner[b.edge] !== corner || chromeInside(boxes, b, band?.end ?? 0)) continue;
+    if (b.edge === 'left' || b.edge === 'right') x = Chrome.across;
+    else y = Chrome.across;
+  }
+  return { x, y };
+}
+
 /**
  * Where the bands lie (shell §2.1, Bands): what the pushing bands take of each edge of the region's box (the main area
  * less the docked parts), what the bands over the content take of what is left, and each band's box.
