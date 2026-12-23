@@ -58,7 +58,9 @@ off again. There is no stylesheet to link. In a custom element of your own exten
 
 `mountUi(el, content, { theme })`: `auto` (the system's, the default), `light`, `dark`, `blue` or `contrast`, kept on
 the element as `data-msui-theme`. For your page's own colors set tokens **on that element**, not on one around it: every
-surface, line and shade is mixed from them there.
+surface, line and shade is mixed from them there. This palette is a light one, so its page is
+`mountUi(app, content, { theme: 'light' })`; for `auto` give one for the dark too, in
+`@media (prefers-color-scheme: dark)`.
 
 ```css
 #app {

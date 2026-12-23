@@ -17,6 +17,7 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   given, §9.1), in a rule outside the layers: its `--msui-bg`, `--msui-fg` and `--msui-accent` then restyle all of it.
   On an element around it the theme's own base colors win over them; on one inside it the ground and the accent change
   and the surfaces stay. Why: a shade is computed where the theme is set, and inherited as a color.
+- **`auto` is the system's light or dark**, inside an element of another theme too.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
 - **A well on content's own color** (`--msui-surface-well`: a band of tracks over a canvas, its element's `--msui-bg`
@@ -689,7 +690,12 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
 - **The theme is on the element itself**, though one around it has one: a host's tokens then have one place (§1). A page
   that has a theme gives it (`theme`), or writes the attribute.
 - An element not in the page throws: its styles would go nowhere. An element that moves between roots is a `UiElement`.
-- `UiElement`, `UiPart` (react §4) and `mountUi` are roots by one module (`styles/root.ts`).
+- **Several on one element**: the latest one's theme shows; the last one gone, the element is as it was before the
+  first.
+- `UiElement`, `UiPart` (react §4) and `mountUi` are roots by one module (`styles/root.ts`): **a root is what is not
+  inside another, or has a theme of its own**, so what floats from it is in its tokens (popover §1). Why not every one:
+  a root stops the text styles around it (the reset) and has an Escape of its own (shell §4), and a part of a UI has
+  neither.
 
 ## 10. Shared patterns
 

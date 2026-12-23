@@ -9,12 +9,15 @@ import { render } from '../dom/render.js';
 import { onCleanup } from '../dom/scope.js';
 import './base.js';
 import { adoptStyles, releaseStyles, type StyleRoot } from './registry.js';
+import { ThemeAttribute } from './theme.js';
 
 // A root of the UI (styles §9): an element with the styles where it is and the reset on it.
 
-/** Marks `el` a root (`.msui-root`, which scopes the reset) unless it is in one, by where it is now. */
+/**
+ * Marks `el` a root (`.msui-root`) by where it is now: not inside another, or with a theme of its own (styles §9.1).
+ */
 export function markRoot(el: HTMLElement): void {
-  el.classList.toggle('msui-root', !el.parentElement?.closest('.msui-root'));
+  el.classList.toggle('msui-root', el.hasAttribute(ThemeAttribute) || !el.parentElement?.closest('.msui-root'));
 }
 
 /**

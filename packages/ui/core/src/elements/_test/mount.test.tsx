@@ -8,6 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { openMenu } from '../../components/context-menu/open-menu.js';
 import { onCleanup } from '../../dom/index.js';
 import { mountUi } from '../mount.js';
 
@@ -48,6 +49,35 @@ describe('mountUi', () => {
     expect(el.dataset.msuiTheme).toBe('blue');
     mountUi(el, () => 'a')();
     expect(el.dataset.msuiTheme).toBe('blue');
+  });
+
+  it.each(['first', 'last'])(
+    'two on one element, the %s taken off first: the other keeps all, then as it was',
+    (which) => {
+      const el = host();
+      const before = el.outerHTML;
+      const a = mountUi(el, () => <i>a</i>, { theme: 'blue' });
+      const b = mountUi(el, () => <b>b</b>, { theme: 'dark' });
+      expect(el.dataset.msuiTheme).toBe('dark');
+      const classes = el.className;
+      const [one, other] = which === 'first' ? [a, b] : [b, a];
+      one();
+      one();
+      expect([el.className, el.dataset.msuiTheme, sheets()]).toEqual([classes, which === 'first' ? 'dark' : 'blue', 1]);
+      other();
+      expect([el.outerHTML, sheets()]).toEqual([before, 0]);
+    },
+  );
+
+  it('is a root inside another one too: what floats from it is in its theme and tokens', async () => {
+    document.body.innerHTML = '<div class="msui-root"><div></div></div>';
+    const el = document.body.querySelector('div div') as HTMLElement;
+    const off = mountUi(el, () => <button type="button">Menu</button>);
+    openMenu({ below: el.querySelector('button')! }, [{ id: 'a', label: 'A', run: () => {} }]);
+    expect(el.contains(document.querySelector('[role="menu"]'))).toBe(true);
+    off();
+    // the menu ends with its anchor, told by the document
+    await vi.waitFor(() => expect(document.body.innerHTML).toBe('<div class="msui-root"><div></div></div>'));
   });
 
   it('shows the tips of what is in it', () => {
