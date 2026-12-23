@@ -80,7 +80,9 @@ keeps its state (a canvas is not rebuilt).
   equal to `shell.module.css` by its test.
 - **More**: when even the small step does not fit, `fitRail` takes out the entries with the highest `priority` (default
   their position, so the foot goes first; later first on a tie) until the rest and a More button fit; More opens them as
-  a menu. Measured by one `ResizeObserver` on the rail, recomputed when the rounded height or the entries change.
+  a menu. Measured by one `ResizeObserver` on the rail, recomputed when the rounded height or the entries change. An
+  item whose command nobody registered (action §2) is no entry: it takes no room, a group of them alone draws no
+  section, and it is not under More.
 - A press on a view's button selects it, or folds the column when it is the open one (`select`). **The right column
   folds into the rail**: folded (its rail group's fold), none of its groups shows and the rail stays, its buttons the
   column's views: its lower groups' views join as a section of their own (`column`, after the strip; a press unfolds the

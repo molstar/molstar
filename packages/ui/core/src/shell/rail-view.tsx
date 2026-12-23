@@ -6,9 +6,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
-import { actionKeys, actionName, actionNow, isCommandAction, readAction } from '../components/action/action.js';
+import {
+  actionKeys,
+  actionName,
+  actionNow,
+  type ActionSource,
+  isCommandAction,
+  readAction,
+} from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
 import {
   type MenuItem,
@@ -18,7 +25,7 @@ import {
 } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { captionName } from '../components/toolbar/caption-name.js';
-import { DomHost, For, observeResize, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
+import { createRoot, DomHost, For, observeResize, onCleanup, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
 import { isRtl } from '../dom/focus.js';
 import { classes } from './_generated/shell.module.css.js';
 import { allGroups, homeOf, inRegion, railGroup, type GroupNode, type ShellLayout } from './layout.js';
@@ -53,8 +60,9 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
         : [],
     (a, b) => a.length === b.length && a.every((g, i) => sameGroup(g, b[i])),
   );
+  const drawn = drawnItems(shell.railItems, shell.source);
   const entries = derive(
-    [railNode, lower, shell.absent, shell.views, shell.railItems, shell.hiddenViews],
+    [railNode, lower, shell.absent, shell.views, drawn, shell.hiddenViews],
     (g, low, absent, _, items) => {
       const views = shownViews(shell, g).map((ref) => ({ ref, def: shell.view(ref)! }));
       const column = low.flatMap((c) =>
@@ -353,6 +361,36 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     ) as Node,
   );
   return rail;
+}
+
+/**
+ * The rail items that draw something, in the current scope: not one whose command nobody registered (action §2). It takes
+ * no place in the rail, so a group of them draws no section and More holds none (shell §3.2).
+ */
+function drawnItems(
+  items: ReadonlyState<readonly RailItem[]>,
+  source: ActionSource | undefined,
+): ReadonlyState<readonly RailItem[]> {
+  const out = new State<readonly RailItem[]>([], (a, b) => a.length === b.length && a.every((x, i) => x === b[i]));
+  let stop = () => {};
+  const read = () => {
+    stop();
+    createRoot((dispose) => {
+      stop = dispose;
+      const list = items.value;
+      const readers = list.map((i) => (isCommandAction(i) ? readAction(i, source) : undefined));
+      const tell = () => out.set(list.filter((_, i) => !readers[i] || !!readers[i]!.now()));
+      for (const r of readers) for (const s of r?.sources ?? []) onCleanup(listen(s, tell));
+      tell();
+    });
+  };
+  read();
+  const off = listen(items, read);
+  onCleanup(() => {
+    off();
+    stop();
+  });
+  return out.asReadonly;
 }
 
 /**
