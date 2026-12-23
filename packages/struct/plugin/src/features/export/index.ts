@@ -175,6 +175,7 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
   return {
     config: ctx.config,
     look: ctx.models.canvas.committedLook(DefaultView).value,
+    helperRaise: ctx.models.canvas.helperRaise.value,
     ...(cam
       ? {
           camera: {

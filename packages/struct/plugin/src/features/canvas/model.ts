@@ -12,6 +12,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Transaction, Transactions, TxSent } from '@molstar/ui/commands/transactions';
 import { atDotted, overlay, withDotted } from '../../models/overlay.js';
+import { type HelperRaise, NoRaise } from './helper-place.js';
 import { type CanvasLook, type MarkTones, markTonesOf } from './look.js';
 
 /**
@@ -93,11 +94,22 @@ export class CanvasModel {
   readonly shownMark = new State<ShownMark | undefined>(undefined);
   readonly #styles = new State<readonly BackgroundStyle[]>([]);
   readonly #drawn = new State<CanvasDrawn | undefined>(undefined);
+  readonly #raise = new State<HelperRaise>(NoRaise);
+  /**
+   * How far up the main view draws the camera's helper from the canvas's bottom edge (plugin › Canvas › Look and device):
+   * what lies over the canvas there says it. No setting, never saved, not in an image.
+   */
+  readonly helperRaise: ReadonlyState<HelperRaise> = this.#raise.asReadonly;
 
   constructor(
     private readonly initial: () => CanvasLook,
     private readonly defaultView = 'main',
   ) {}
+
+  setHelperRaise(raise: HelperRaise): void {
+    const now = this.#raise.value;
+    if (now.left !== raise.left || now.middle !== raise.middle || now.right !== raise.right) this.#raise.set(raise);
+  }
 
   private of(id = this.defaultView): ViewLook {
     let v = this.views.get(id);

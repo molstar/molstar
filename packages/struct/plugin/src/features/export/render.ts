@@ -16,6 +16,7 @@ import { ImagePass, type ImageProps } from '@molstar/graphics/canvas3d/passes/im
 import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { codedError } from '../../reporting/errors.js';
 import type { CanvasConfig } from '../canvas/config.js';
+import { NoRaise, raisedHelper } from '../canvas/helper-place.js';
 import type { CanvasLook } from '../canvas/look.js';
 import {
   cropExpand,
@@ -50,6 +51,8 @@ export interface RenderEnv extends PlanEnv {
 /** The image pass's props: the canvas's (the image as the canvas draws it), the look's background, the request's. */
 function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
+  // on the image's own edge, whatever lies over the canvas's
+  const helper = raisedHelper(p.camera.helper, env.helperRaise ?? NoRaise, -1);
   const postprocessing = { ...p.postprocessing };
   // what reaches past a tile's overlap and reads no context (`gridOf`'s `off`), by its post-processing id
   for (const id of off)
@@ -66,9 +69,9 @@ function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly
   return {
     transparentBackground: req.transparent ?? env.look.background.transparent,
     cameraHelper: {
-      ...p.camera.helper,
-      axes: req.overlays?.axes ? p.camera.helper.axes : { name: 'off', params: {} },
-      scale: req.overlays?.scale ? p.camera.helper.scale : { name: 'off', params: {} },
+      ...helper,
+      axes: req.overlays?.axes ? helper.axes : { name: 'off', params: {} },
+      scale: req.overlays?.scale ? helper.scale : { name: 'off', params: {} },
     } as ImageProps['cameraHelper'],
     // a draft (a sample read for what it draws, not its light): no multi-sampling, no path tracing
     multiSample: { ...p.multiSample, mode: req.draft ? 'off' : 'on', reuseOcclusion: false },

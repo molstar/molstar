@@ -23,6 +23,7 @@
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-drawn-left: 0px;
   --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
 
@@ -257,8 +258,18 @@
     var(--msui-space-2)
   );
 
+  /* past what the canvas draws in its corner (`drawn`), measured from the canvas's own edge */
+  --msui-stage-status-past: max(
+    0px,
+    var(--msui-stage-drawn-left) -
+    var(--msui-stage-edge) -
+    var(--msui-stage-inset-left) -
+    var(--msui-stage-cover-left)
+  );
+
   grid-area: status;
-  max-width: var(--msui-stage-status-most);
+  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-status-past));
+  margin-left: var(--msui-stage-status-past);
   align-items: end;
   gap: var(--msui-space-1);
   min-width: 0;
@@ -266,7 +277,10 @@
 
 /* The row's middle kept clear (`reserve`): the status stops at its side of it, never pushing it off the middle. */
 .stage[data-reserve] .status {
-  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+  max-width: calc(
+    min(var(--msui-stage-status-most), 50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)) -
+    var(--msui-stage-status-past)
+  );
 }
 
 .chips {

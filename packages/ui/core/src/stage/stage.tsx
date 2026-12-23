@@ -34,6 +34,7 @@ import { inkIn, type InkTheme, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from '../components/hover-label/hover-label.js';
 import { idleChrome } from './stage-idle.js';
+import { type DrawnRaise, NoRaise, raiseDrawn, type RowBox, type StageDrawn } from './stage-drawn.js';
 import type { StageModel } from './stage-model.js';
 import type { StageTools } from './stage-tools.js';
 
@@ -130,6 +131,13 @@ export interface StageProps {
    * has a row of its own (compact, or no room for it beside this and the corner).
    */
   reserve?: MaybeReactive<number>;
+  /**
+   * What the canvas itself draws at its bottom edge (stage §2; default nothing), by its place there: the status starts
+   * past what is at the left, and `onDrawnRaise` says how far up each goes to be clear of the row (at once, then as it
+   * changes; measured once a resize). The row never moves for it.
+   */
+  drawn?: MaybeReactive<StageDrawn>;
+  onDrawnRaise?: (raise: DrawnRaise) => void;
   /**
    * The top right (stage §2), below the band: one column, the hover label first while it is at the top right
    * (`top-right`), then this, stacked (never overlapping: what shows there moves down while the label shows).
@@ -416,6 +424,8 @@ export function Stage(props: StageProps) {
   let boxHeight = 0;
   let covered = 0;
   let coveredBelow = 0;
+  let coveredLeft = 0;
+  let drawnLeft = 0;
   let reserved = 0;
   let toolsWidth = 0;
   let cornerWidth = 0;
@@ -435,10 +445,11 @@ export function Stage(props: StageProps) {
     const widths = chips.map((c) => Math.ceil(Number.parseFloat(getComputedStyle(c).minWidth) || 0));
     const least = widths.reduce((sum, w) => sum + w, Math.max(0, chips.length - 1) * between);
     setStyle(root, '--msui-stage-chips-least', `${least}px`);
-    // the status's own side of the row, as its rule caps it
+    // the status's own side of the row, as its rule caps it, past what the canvas draws at the left
+    const past = Math.max(0, drawnLeft - coveredLeft - px('--msui-stage-edge', 8));
     const beside = free - toolsWidth - Math.max(reserved, least) - 2 * gap;
     const side = reserved > 0 ? Math.min(beside, (free - reserved) / 2 - gap) : beside;
-    const stacked = statusSlot.hasChildNodes() && side < StatusLeast * px('--msui-unit', 4);
+    const stacked = statusSlot.hasChildNodes() && side - past < StatusLeast * px('--msui-unit', 4);
     setAttr(root, 'data-stacked', stacked);
     const barred = !!bars?.firstElementChild;
     let room =
@@ -462,6 +473,7 @@ export function Stage(props: StageProps) {
     for (const [key, name] of InsetProps) setStyle(root, name, `${Math.max(0, i[key] ?? 0)}px`);
     const c = Math.max(0, i.left ?? 0) + Math.max(0, i.right ?? 0);
     const below = Math.max(0, i.bottomLeft ?? 0) + Math.max(0, i.bottomRight ?? 0);
+    coveredLeft = Math.max(0, i.left ?? 0) + Math.max(0, i.bottomLeft ?? 0);
     if (c === covered && below === coveredBelow) return;
     const told = c === covered;
     covered = c;
@@ -475,6 +487,50 @@ export function Stage(props: StageProps) {
     reserved = Math.max(0, px);
     fitRow();
   });
+  // What the canvas draws at its bottom edge (stage §2): the row's parts measured as one of them resizes, what is drawn
+  // told how far up it goes when that changed. The hover label comes and goes with the pointer: it raises nothing.
+  let raised: DrawnRaise | undefined;
+  let drawn: StageDrawn = {};
+  const tellRaise = () => {
+    const told = props.onDrawnRaise;
+    if (!told) return;
+    const at = root.getBoundingClientRect();
+    if (at.width <= 0) return;
+    let next = NoRaise;
+    if (drawn.left || drawn.middle || drawn.right) {
+      const row: RowBox[] = [];
+      const add = (el: Element | null | undefined, status = false) => {
+        const b = el?.getBoundingClientRect();
+        if (b && b.width > 0 && b.height > 0)
+          row.push({
+            left: b.left - at.left,
+            right: b.right - at.left,
+            bottom: at.bottom - b.bottom,
+            top: at.bottom - b.top,
+            status,
+          });
+      };
+      for (const el of statusSlot.children) add(el, true);
+      for (const el of chipsSlot.children) add(el);
+      for (const el of bars?.children ?? []) add(el);
+      add(tools);
+      next = raiseDrawn(drawn, at.width, row);
+    }
+    if (raised && raised.left === next.left && raised.middle === next.middle && raised.right === next.right) return;
+    raised = next;
+    told(next);
+  };
+  if (props.drawn !== undefined) {
+    bind(props.drawn, (d) => {
+      drawn = d;
+      drawnLeft = d.left?.width ?? 0;
+      setStyle(root, '--msui-stage-drawn-left', `${drawnLeft}px`);
+      fitRow();
+      tellRaise();
+    });
+    // the canvas outlives its stage: back on the edge
+    onCleanup(() => props.onDrawnRaise?.(NoRaise));
+  }
   // The toolbar shown or not is the app's (stage §2): it gives a value or a state, the stage follows it.
   bind(props.toolbarShown ?? true, (shown) => setAttr(root, 'data-toolbar', shown ? false : 'hidden'));
   bind(model.topInset, (px) => setStyle(root, '--msui-stage-top-inset', `${px}px`));
@@ -494,6 +550,11 @@ export function Stage(props: StageProps) {
     around();
     if (unresolved) resolve();
   });
+  if (props.drawn !== undefined) {
+    // after the stage's own size is read
+    for (const el of [root, bottom, statusSlot, chipsSlot, cornerSlot]) observeResize(el, tellRaise);
+    if (tools) observeResize(tools, tellRaise);
+  }
   // The bottom row's height (stage §2): the lead's line ends above it, so a tall top-right column scrolls before it
   // reaches the row. Written when it changed, once a resize.
   let bottomHeight = -1;
@@ -573,6 +634,8 @@ export function Stage(props: StageProps) {
   on(root, 'gestureend', holdGesture);
   return root;
 }
+
+export type { DrawnRaise, DrawnSize, StageDrawn } from './stage-drawn.js';
 
 /** The tool on, as its chip says it (the plugin's active tool). */
 export interface StageTool {

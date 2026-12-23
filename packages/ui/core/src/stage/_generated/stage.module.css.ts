@@ -52,6 +52,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-drawn-left: 0px;
   --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
   background: var(--msui-stage-color, #fff);
@@ -245,7 +246,13 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
     var(--msui-stage-middle) -
     2 *
     var(--msui-space-2));
-  max-width: var(--msui-stage-status-most);
+  --msui-stage-status-past: max(0px,
+    var(--msui-stage-drawn-left) -
+    var(--msui-stage-edge) -
+    var(--msui-stage-inset-left) -
+    var(--msui-stage-cover-left));
+  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-status-past));
+  margin-left: var(--msui-stage-status-past);
   align-items: end;
   gap: var(--msui-space-1);
   grid-area: status;
@@ -253,7 +260,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-stage[data-reserve] .msui-stage-status {
-  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+  max-width: calc(min(var(--msui-stage-status-most), 50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)) -
+    var(--msui-stage-status-past));
 }
 
 .msui-stage-chips {
