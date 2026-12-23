@@ -142,7 +142,7 @@ export const HomeView = domView<StructViewContext>(({ ctx }) => {
                 Search every command
               </Button>
               {/* the key as text: the menu's caps (its footer module) stay out of the app's start */}
-              <span>{derive(menuKey, (k) => (k ? formatChord(k) : ''))}</span>
+              <span dir="ltr">{derive(menuKey, (k) => (k ? formatChord(k) : ''))}</span>
             </ViewToolbar>
           </ViewFooter>
         )}

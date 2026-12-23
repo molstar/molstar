@@ -160,7 +160,7 @@ export function installTooltips(root: HTMLElement): () => void {
     const text = title === undefined || row ? title : titleWithCut(title, cutWords(el, whole));
     if (row && cutOff(el)) fillRow(tip, el);
     // a control's own text, cut or a text cut in it
-    else tip.textContent = text ?? (whole && !cutOff(el) ? cutWords(el, true) : shownWords(el));
+    else fillText(tip, text ?? (whole && !cutOff(el) ? cutWords(el, true) : shownWords(el)));
     // A tip with no text (an empty `data-tip`, a row whose parts are empty) is no tooltip: it would be a role=tooltip
     // without a name (axe `aria-tooltip-name`), shown empty.
     if (!tip.textContent?.trim()) return hide();
@@ -465,6 +465,22 @@ export function titleWithCut(title: string, words: string): string {
   if ([...inWords].every((w) => inTitle.has(w))) return title;
   if ([...inTitle].every((w) => inWords.has(w))) return words;
   return `${words} · ${title}`;
+}
+
+/** A combination of keys in a text, as `formatChord` writes it (`⌥←`, `Ctrl+Shift+Z`). */
+const Combination = /((?:[⌃⌥⇧⌘]|(?:Ctrl|Alt|Shift|Meta)\+)+[^\s)]+)/;
+
+/** A tip's text, each combination of keys in it a piece of its own that reads left to right in every page (keys §1). */
+function fillText(tip: HTMLElement, text: string) {
+  tip.textContent = '';
+  // split by a group: every second part is a combination
+  text.split(Combination).forEach((part, i) => {
+    if (i % 2 === 0) return tip.append(part);
+    const key = document.createElement('span');
+    key.dir = 'ltr';
+    key.textContent = part;
+    tip.append(key);
+  });
 }
 
 /**

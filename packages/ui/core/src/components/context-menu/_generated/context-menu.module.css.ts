@@ -151,6 +151,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 
   &:is(kbd) {
     white-space: nowrap;
+    justify-self: end;
   }
 }
 

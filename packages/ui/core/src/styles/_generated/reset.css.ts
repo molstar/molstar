@@ -132,6 +132,11 @@ defineStyles('styles/reset.css', `@property --msui-fade-top {
     cursor: default;
   }
 
+  :where(.msui-root) :where(kbd), :where(.msui-root) :where([data-key-hint]):before {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
   :where(.msui-root) :where(svg) {
     flex-shrink: 0;
     display: block;

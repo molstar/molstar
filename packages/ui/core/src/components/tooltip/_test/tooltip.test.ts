@@ -48,6 +48,21 @@ describe('tooltips', () => {
     expect(tip().hidden).toBe(true);
   });
 
+  it('a key in it is a piece of its own, left to right (keys §1): the words as given', () => {
+    const keysOf = (text: string) => {
+      a().setAttribute('data-tip', text);
+      over(a());
+      vi.advanceTimersByTime(400);
+      expect(tip().textContent).toBe(text);
+      const keys = [...tip().children].map((k) => `${k.getAttribute('dir')} ${k.textContent}`);
+      a().dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+      return keys;
+    };
+    expect(keysOf('Back (⌥←)')).toEqual(['ltr ⌥←']);
+    expect(keysOf('Back (Alt+←) · Ctrl+Shift+Z')).toEqual(['ltr Alt+←', 'ltr Ctrl+Shift+Z']);
+    expect(keysOf('Reset (Esc) <b>+1</b>')).toEqual([]);
+  });
+
   it('is none over the open menu of its own button, and is back once that closed', () => {
     a().setAttribute('aria-haspopup', 'menu');
     a().setAttribute('aria-expanded', 'true');

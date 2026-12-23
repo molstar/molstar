@@ -7,10 +7,14 @@
  */
 
 // The page `bindings-view.browser.ts` builds and loads in Chromium (by hand, `test:browser`): the list of keys and
-// gestures at several widths, in both directions of text.
+// gestures at several widths, in both directions of text, and right to left a key everywhere else one is shown: a tip,
+// a toolbar's caption, a menu's row.
 
 import '../../styles/base.js';
-import { render } from '../../dom/index.js';
+import { createRoot, render } from '../../dom/index.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
+import { Toolbar } from '../../components/toolbar/toolbar.js';
+import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { adoptStyles } from '../../styles/registry.js';
 import { BindingGroups } from '../bindings-view.js';
 import type { InputBindingGroup } from '../keys-model.js';
@@ -46,4 +50,35 @@ render(
       )),
     ) as never,
   container,
+);
+
+const keys = document.createElement('div');
+keys.id = 'keys-rtl';
+keys.dir = 'rtl';
+container.append(keys);
+createRoot(() => installTooltips(keys));
+render(
+  () => (
+    <>
+      <button
+        type="button"
+        id="tipped"
+        data-tip="הקודם (⌥←)"
+        onClick={(e: MouseEvent) =>
+          openMenu(
+            { below: e.currentTarget as HTMLElement },
+            [
+              { id: 'back', label: 'הקודם', keys: 'alt+←', run: () => {} },
+              { id: 'all', label: 'הכול', keys: 'mod+shift+alt+A', run: () => {} },
+            ],
+            { root: keys },
+          )
+        }
+      >
+        x
+      </button>
+      <Toolbar label="Keys" groups={[{ id: 'k', items: [{ id: 'b', label: 'Menu', caption: '⌥←' }] }]} />
+    </>
+  ),
+  keys,
 );
