@@ -46,7 +46,7 @@ sections (`action §1`).
   event before the press (a row's `stopPropagation`).
 - **Beside an action** a `Button` takes no `reason`, `pressed` or `aria-keyshortcuts` (its type): they are the action's.
 - **An icon** is a name or a glyph (`IconRef`), and may come and go while the button stays (its slot hidden without
-  one). A part draws it with `Icon`, which holds the whole set, as a name can be any of it; so a button loads the set
-  even where every icon given is a glyph.
+  one). A button draws it with `IconOnDemand` (styles §4.1), so it brings no set of icons: a name draws at once where
+  the page has the set or registered it, else as the set loads.
 - Read in a part: `readAction` in its scope gives the states to follow (none for a plain own action: nothing is made for
   it), `now()` and `press(at)`; `actionNow` for an event.

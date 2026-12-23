@@ -12,7 +12,8 @@ import { deepActiveElement } from '../../dom/index.js';
 import { ViewRow } from '../view/row.js';
 import { held } from '../../state.js';
 import type { MenuItem } from '../context-menu/context-menu.js';
-import { Icon } from '../icon/icon.js';
+import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { classes } from './_generated/tree.module.css.js';
 import { inSameRow } from './same-row.js';
 import type { TreeProps } from './tree.js';
@@ -130,12 +131,12 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
               toggle(item, !open.value);
             }}
           >
-            <Icon name="chevron-down" class={classes.chevron} />
+            <Icon name={lucideChevronDown} class={classes.chevron} />
           </span>
         ) : empty ? (
           // An empty row with no open state to follow: the chevron's slot kept, dimmed and inert (tree §2).
           <span class={classes.toggle} data-tree-empty="" aria-hidden="true">
-            <Icon name="chevron-down" class={classes.chevron} />
+            <Icon name={lucideChevronDown} class={classes.chevron} />
           </span>
         ) : (
           v.icon

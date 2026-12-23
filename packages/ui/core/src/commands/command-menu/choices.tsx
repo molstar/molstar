@@ -15,7 +15,8 @@ import { numericSlider } from '@molstar/core/util/numeric-slider';
 import type { CommandInvocation } from '../invocation.js';
 import type { FieldChoice, FieldChoices } from '../sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
-import { Icon } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
+import { lucideCheck } from '../../components/icon/_generated/lucide/check.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { Slider } from '../../components/field/slider.js';
@@ -199,7 +200,7 @@ export function ChoiceList(props: {
               }}
               onPointerMove={() => invocation.point(i.value)}
             >
-              <span class={menu.rowSlot}>{c.current ? <Icon name="check" /> : null}</span>
+              <span class={menu.rowSlot}>{c.current ? <Icon name={lucideCheck} /> : null}</span>
               <span class={menu.rowTitle} data-current={c.current ? '' : undefined}>
                 {c.label}
               </span>

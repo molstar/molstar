@@ -14,7 +14,8 @@ import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager } from '../manager.js';
 import type { FieldChoice } from '../sentence.js';
 import { deepActiveElement, focusables, onCleanup, Show, setAttr, uniqueId, watch } from '../../dom/index.js';
-import { Icon } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
+import { lucideSparkles } from '../../components/icon/_generated/lucide/sparkles.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
@@ -197,7 +198,7 @@ export function SentenceMode(props: {
         {(words) => (
           <p class={classes.proposed}>
             <span class={menu.headSlot}>
-              <Icon name="sparkles" />
+              <Icon name={lucideSparkles} />
             </span>
             {labels.proposed(words)}
           </p>

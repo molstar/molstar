@@ -1,12 +1,13 @@
 # Context menu: the specification
 
-`openMenu(at, items, options)` (`context-menu.tsx`): a menu of `MenuItem`s with flyouts, at a point (`{ x, y }`), under
-an element (`{ below }`: a "…", its start edge on the element's), over one (`{ above }`: a bar at its stage's bottom) or
-beside one (`{ beside, side? }`: a rail's button). Its place, its root and its end are the one rule for what floats
-(popover §1, §2), told what it opens from (`from`, or the element of `at`); its gap from an element is a unit. A key
-hint is written once (`mod+S`) and shown per platform (`keyHint`: "mod" never shown). A thing's menu by its kind:
-`ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes` and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules
-below are here; the rest is in the code's comments and the styles spec (styles §7.1, floating layers).
+`openMenu(at, items, options)` (`context-menu.ts`; `open-menu.tsx` the same without the set of icons, styles §4.1): a
+menu of `MenuItem`s with flyouts, at a point (`{ x, y }`), under an element (`{ below }`: a "…", its start edge on the
+element's), over one (`{ above }`: a bar at its stage's bottom) or beside one (`{ beside, side? }`: a rail's button).
+Its place, its root and its end are the one rule for what floats (popover §1, §2), told what it opens from (`from`, or
+the element of `at`); its gap from an element is a unit. A key hint is written once (`mod+S`) and shown per platform
+(`keyHint`: "mod" never shown). A thing's menu by its kind: `ContextMenus` (`routes.ts`, DOM-free), `installMenuRoutes`
+and `openRouteMenu` (`menu-routes.ts`), §3. Only the rules below are here; the rest is in the code's comments and the
+styles spec (styles §7.1, floating layers).
 
 **One menu level** (`menuLevels`, `menu-level.tsx`): the rows, their keys, the flyouts, menu aim and a row's preview,
 for every menu with rows: `openMenu` floats it; a toolbar's menu (`components/toolbar`) has it in its floating layer

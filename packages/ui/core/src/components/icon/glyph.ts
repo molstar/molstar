@@ -5,7 +5,7 @@
  */
 
 // One icon by itself (styles §4.1): a glyph's markup as an `<svg>`, with no set of icons behind it. `Icon` draws by name
-// and loads the set; a page that shows an icon or two imports each (`components/icon/lucide/<name>`) and draws it here.
+// and brings the set; a page that shows an icon or two imports each (`components/icon/lucide/<name>`) and draws it here.
 
 import type { IconGlyph } from '../../icons.js';
 import { classes } from './_generated/icon.module.css.js';

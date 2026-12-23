@@ -31,7 +31,11 @@ import {
   watch,
 } from '../../dom/index.js';
 import { state } from '../../state.js';
-import { Icon } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
+import { lucideCircleHelp } from '../../components/icon/_generated/lucide/circle-help.js';
+import { lucideCommand } from '../../components/icon/_generated/lucide/command.js';
+import { lucideKeyboard } from '../../components/icon/_generated/lucide/keyboard.js';
+import { lucideSparkles } from '../../components/icon/_generated/lucide/sparkles.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
 import { writeCutText } from '../../components/cut-text/cut.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
@@ -626,7 +630,7 @@ function AskRow(props: {
     return (
       <button type="button" class={classes.ask} data-setup="" onClick={() => props.onAsk()}>
         <span class={classes.askSlot}>
-          <Icon name="sparkles" />
+          <Icon name={lucideSparkles} />
         </span>
         <CutText text={props.labels.askSetup} class={classes.askText} />
       </button>
@@ -636,7 +640,7 @@ function AskRow(props: {
   const el = (
     <button type="button" class={classes.ask} onClick={() => props.onAsk()}>
       <span class={classes.askSlot}>
-        <Icon name="sparkles" />
+        <Icon name={lucideSparkles} />
       </span>
       <span class={classes.askLabel}>{props.labels.ask}</span>
       {words}
@@ -701,7 +705,7 @@ function helpPrefix(
         id: `prefix:${p.char}`,
         label: `${p.char.trim()}  ${p.title}`,
         ...(p.placeholder ? { detail: p.placeholder } : {}),
-        icon: 'command',
+        icon: lucideCommand,
         run: () => {
           type(p.char);
           return true;
@@ -714,7 +718,7 @@ function helpPrefix(
               id: 'help:view',
               label: labels.helpView,
               detail: labels.help,
-              icon: 'circle-help',
+              icon: lucideCircleHelp,
               run: () => props.help?.(),
             },
           ]
@@ -727,7 +731,7 @@ function helpPrefix(
           id: `keys:${c.id}`,
           label: c.title,
           detail: chords.map((k) => formatChord(k)).join(` ${labels.or} `),
-          icon: c.icon ?? 'keyboard',
+          icon: c.icon ?? lucideKeyboard,
           run: () => {
             opened(props.manager.open(c.id, { shows: true, ...(props.values ? { offered: props.values } : {}) }));
             // the menu stays, or went, as that said

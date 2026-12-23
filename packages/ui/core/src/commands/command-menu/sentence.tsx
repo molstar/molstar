@@ -16,7 +16,7 @@ import type { SentenceField } from '../sentence.js';
 import { deepActiveElement, For, setAttr, setShown, setText, watch } from '../../dom/index.js';
 import type { FormFieldView } from '../flat-fields.js';
 import { Button } from '../../components/button/button.js';
-import { Icon } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
 import { classes as menu } from './_generated/command-menu.module.css.js';
 import { classes } from './_generated/sentence.module.css.js';
 import { Keys } from './footer.js';

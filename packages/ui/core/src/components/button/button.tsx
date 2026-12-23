@@ -20,7 +20,11 @@ import {
   isCommandAction,
   readAction,
 } from '../action/action.js';
-import { Icon, type IconRef } from '../icon/icon.js';
+import type { IconRef } from '../icon/icon.js';
+import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
+import { lucideLoaderCircle } from '../icon/_generated/lucide/loader-circle.js';
+import { lucideX } from '../icon/_generated/lucide/x.js';
 import { classes } from './_generated/button.module.css.js';
 
 /**
@@ -251,7 +255,7 @@ function draw(props: ButtonLook & ButtonPress, press?: (at: HTMLElement) => void
               <span class={classes.iconPart} hidden={busy}>
                 {iconOf(props.icon)}
               </span>
-              <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
+              <Show when={busy}>{() => <Icon name={lucideLoaderCircle} class={classes.spin} />}</Show>
             </>
           )}
         </span>
@@ -293,7 +297,7 @@ export function OverlayButton(props: OverlayButtonProps) {
       aria-label={props.label}
       onClick={props.onClick}
     >
-      <Icon name={props.icon ?? 'x'} />
+      <Icon name={props.icon ?? lucideX} />
     </button>
   ) as HTMLButtonElement;
 }
@@ -384,7 +388,7 @@ export function ActionToolbar(props: {
             </span>
             {a.menu ? (
               <span class={classes.toolChevron}>
-                <Icon name="chevron-down" />
+                <Icon name={lucideChevronDown} />
               </span>
             ) : null}
           </Button>

@@ -14,7 +14,8 @@ import { batch, derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../../keys/keys.js';
 import { effect, For, onCleanup, Show, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
-import { Icon } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
+import { lucideEllipsis } from '../../components/icon/_generated/lucide/ellipsis.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { classes } from './_generated/command-menu.module.css.js';
@@ -348,7 +349,7 @@ export function FoundRowView(props: {
               found.menu(row, e.currentTarget as HTMLElement);
             }}
           >
-            <Icon name="ellipsis" />
+            <Icon name={lucideEllipsis} />
           </span>
         ) : (
           <span />

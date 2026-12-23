@@ -24,7 +24,9 @@ import {
   watch,
 } from '../../dom/index.js';
 import { float } from '../../components/popover/float.js';
-import { Icon } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
+import { lucideChevronRight } from '../../components/icon/_generated/lucide/chevron-right.js';
+import { lucideSearch } from '../../components/icon/_generated/lucide/search.js';
 import { listRoom, placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../invocation.js';
 import { state } from '../../state.js';
@@ -304,7 +306,7 @@ function Searching(
     <>
       <div class={classes.head} data-find={derive(finding, (f) => (f ? '' : undefined))}>
         <span class={classes.headSlot}>
-          <Icon name="search" />
+          <Icon name={lucideSearch} />
         </span>
         <span class={classes.headLine}>
           <For each={derive([finding, browsed, manager.groups], (f, g) => (f ? [] : manager.groupPath(g)))}>
@@ -319,7 +321,7 @@ function Searching(
                 }}
               >
                 {g.title}
-                <Icon name="chevron-right" />
+                <Icon name={lucideChevronRight} />
               </button>
             )}
           </For>

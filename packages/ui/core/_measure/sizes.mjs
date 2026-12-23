@@ -34,15 +34,16 @@ const AllCases = [
   { name: 'picture, no DOM', entry: 'picture.ts', target: 3_850 },
   // 45.2 kB: the DOM runtime and the reactive core are most of it, the field's edit and the crop 6.4
   { name: 'crop', entry: 'crop.ts', target: 49_000 },
-  // 68.0 kB (a press that waits, a menu button lit while its menu is open): the set of icons (a name can be any) and the DOM runtime are most of it
-  { name: 'button', entry: 'button.ts', target: 71_000 },
+  // 46.5 kB, most of it the DOM runtime: its icon may be any name, the set of them (23) loaded when one needs it
+  { name: 'button', entry: 'button.ts', target: 48_500 },
   // the same, its press an action (action §1) and no source: what reads one that names a command is an interface
-  { name: 'button with an action', entry: 'action.ts', target: 71_000 },
-  // 127.0 kB: the set of icons with it, the rows' cut text (3.5: its sheet and where a line may end)
-  { name: 'tree', entry: 'tree.ts', target: 128_000 },
-  // 114.0 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none) and the cut text (3.5);
-  // half of it the set of icons and the DOM runtime: no shell, no commands (popover §1)
-  { name: 'tip, popover, menu', entry: 'floating.ts', target: 114_000 },
+  { name: 'button with an action', entry: 'action.ts', target: 48_500 },
+  // 105.8 kB, no set of icons; the rows' cut text with it (3.5: its sheet and where a line may end)
+  { name: 'tree', entry: 'tree.ts', target: 109_000 },
+  // 114.5 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none), the cut text (3.5) and
+  // the set of icons, which a menu opened on its own brings (22; `open-menu.tsx` has none), its load on demand 0.5: no
+  // shell, no commands (popover §1)
+  { name: 'tip, popover, menu', entry: 'floating.ts', target: 117_000 },
   // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB
   { name: 'commands alone', entry: 'commands.ts', target: 98_000 },
   // 318.4 kB: core's params with what they import (vectors, colors, assets: about 90 kB) and every control
@@ -62,8 +63,8 @@ const AllCases = [
   { name: 'shell, core, windows', entry: 'shell-view-windows.ts', target: 302_000 },
   // 289.4 kB, every part drawn (each its own sheet: 2.4 of names; a folded edge at either side: 0.8; a band's buttons kept off other bands, Put back and the compact bar's room: 2.2), the scroll area and the cut text with it, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
   { name: 'shell view', entry: 'shell-view.ts', target: 292_000, lazy: true },
-  // 223.3 kB, the scroll area and the cut text with it: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
-  { name: 'stage view', entry: 'stage-view.ts', target: 226_000 },
+  // 205.3 kB, no set of icons, the scroll area and the cut text with it: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
+  { name: 'stage view', entry: 'stage-view.ts', target: 211_000 },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;

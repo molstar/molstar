@@ -130,8 +130,13 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   fields take either.
 - **One icon needs no set.** `Glyph` (`components/icon/glyph.ts`) draws an icon from its markup, in JSX or as a call
   that gives the element; each of Lucide's is a module of its own (`@molstar/ui/components/icon/lucide/<name>`,
-  exporting `lucide<Name>`). `Icon` draws by name, and so loads every name's markup, as does a part whose `icon` may be
-  a name (a button). Why: a page with one eye loaded the whole set.
+  exporting `lucide<Name>`). Why: a page with one eye loaded the whole set.
+- **A small part brings no set.** `Icon` (`icon.ts`) draws any name on the first frame, and so brings the set (`set.ts`)
+  to what draws with it: the shell, a toolbar, a menu opened on its own. A part a small page takes alone (a button, a
+  tree with its rows' menus, a select, the command menu) draws its own marks from their modules and the caller's icon by
+  `IconOnDemand`: at once where the set is there or the name registered, else its box, the shapes as the set loads. A
+  page with a few names registers those (`registerIcons({ 'undo-2': lucideUndo2 })`) and never loads the set. Why: a
+  part whose `icon` may be any name (a button) brought 23 kB of names to a page with two.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
   interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken

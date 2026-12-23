@@ -15,6 +15,8 @@
   "sideEffects": [
     "./lib/**/_generated/*.css.js",
     "./src/**/_generated/*.css.ts",
+    "./lib/components/icon/set.js",
+    "./src/components/icon/set.ts",
     "./lib/styles/base.js",
     "./src/styles/base.ts"
   ],
@@ -124,10 +126,10 @@
       "types": "./lib/components/color/color-picker.d.ts",
       "import": "./lib/components/color/color-picker.js"
     },
-    "./components/context-menu/context-menu": {
-      "molstar-src": "./src/components/context-menu/context-menu.tsx",
-      "types": "./lib/components/context-menu/context-menu.d.ts",
-      "import": "./lib/components/context-menu/context-menu.js"
+    "./components/context-menu/open-menu": {
+      "molstar-src": "./src/components/context-menu/open-menu.tsx",
+      "types": "./lib/components/context-menu/open-menu.d.ts",
+      "import": "./lib/components/context-menu/open-menu.js"
     },
     "./components/corner-stack/corner-stack": {
       "molstar-src": "./src/components/corner-stack/corner-stack.tsx",
