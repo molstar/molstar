@@ -16,6 +16,16 @@ type Def = CommandDefinition<object>;
 const stub = (id: string): CommandStub<Def> => ({ id, title: id, category: 'Test', effect: 'read' });
 const call = (c: Def) => c.run({}, {}, new AbortController().signal, {});
 const formats: CommandFormats<object> = { get: () => undefined };
+/** A load settled by hand. */
+const deferred = () => {
+  let resolve!: (m: object) => void;
+  let reject!: (e: Error) => void;
+  const promise = new Promise<object>((ok, no) => {
+    resolve = ok;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+};
 
 describe('lazyRuns', () => {
   it('keeps the stub whole and runs its id; the chunk is loaded and made once', async () => {
@@ -127,7 +137,7 @@ describe('lazyRuns', () => {
 
   describe('a run ended while its chunk loads', () => {
     const setup = () => {
-      const chunk = Promise.withResolvers<object>();
+      const chunk = deferred();
       const load = vi.fn(() => chunk.promise);
       const effect = vi.fn(() => ({ data: 1 }));
       const manager = new CommandManager<object>({ context: new State({}).asReadonly, formats });
@@ -194,7 +204,7 @@ describe('lazyRuns', () => {
       await expect(cancelled).rejects.toBe(reason);
       expect((await other).data).toBe(1);
 
-      const failing = Promise.withResolvers<object>();
+      const failing = deferred();
       const load = vi.fn().mockReturnValueOnce(failing.promise).mockResolvedValue({});
       const [b] = lazyRuns<Def, object>([stub('x.b')], load, () => ({ 'x.b': () => ({ data: 2 }) }));
       const left = new AbortController();

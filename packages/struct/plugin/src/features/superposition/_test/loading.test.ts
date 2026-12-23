@@ -15,7 +15,11 @@ import { QueryLanguages } from '../../../selection/languages.js';
 import { Selection } from '../../selection/index.js';
 import { Superposition } from '../index.js';
 
-const chunk = vi.hoisted(() => ({ asked: 0, ...Promise.withResolvers<void>() }));
+const chunk = vi.hoisted(() => {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { asked: 0, promise, resolve };
+});
 vi.mock('../run.js', async (original) => {
   chunk.asked++;
   await chunk.promise;
