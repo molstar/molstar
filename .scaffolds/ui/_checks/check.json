@@ -20,9 +20,9 @@
       ]
     },
     {
-      "name": "workspace tests",
+      "name": "workspace, extension and example tests",
       "steps": [
-        ["npx", "vitest", "run", "scripts/workspace", "packages/ui/core/_measure"]
+        ["npx", "vitest", "run", "scripts/workspace", "packages/ui/core/_measure", "packages/extensions", "examples"]
       ],
       "minutes": 3
     }

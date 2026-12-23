@@ -84,7 +84,7 @@ Added, each a fault put right: Seq\*, and the strip in Struct\*: a ligand's name
 numbers; a header's menu has a title that says what it is about; ring labels stand clear. Struct\*: Settings shows the
 canvas's true background color; a command search puts a whole word above scattered letters; commands
 that are on are checked, one that cannot run says why; Escape in mid-drag gives
-the value back; muted text is slightly stronger; high contrast covers the controls over the canvas; nothing opens under a pointer at rest; a plain key that cannot run says why; letters work from a focused row; a crop's handles take a press over 24 px. Seq\*: the canvas follows blue
+the value back; muted text is slightly stronger; high contrast covers the controls over the canvas; nothing opens under a pointer at rest; a plain key that cannot run says why; letters work from a focused row, and Escape there clears the focus, else the selection, as it does from a button; a crop's handles take a press over 24 px. Seq\*: the canvas follows blue
 and high contrast, with small shifts of color in light and dark.
 
 ## Cut first, if it grows too large
