@@ -5,7 +5,8 @@
  */
 
 // What the last input was (input §1): whether the pointer event in hand came of a move, or of the page changing under a
-// pointer at rest, and the key pressed last, if nothing was pressed since. One set of listeners a document.
+// pointer at rest, and the key pressed last, if nothing was pressed since. One set of listeners a document,
+// and one on each shadow root the pointer goes into.
 
 import { requireScope } from '../dom/index.js';
 
@@ -52,8 +53,31 @@ function attach(doc: Document): Tracked {
   let y = 0;
   // `new`: where the pointer is was learned from an event that may be the page's; a move that follows it is a move
   let place: 'unknown' | 'new' | 'known' = 'unknown';
+  // The shadow roots the pointer went into: a `pointerover` from one element of a root to another stays in that root.
+  const roots = new Set<ShadowRoot>();
+  /** Every event a followed root hears after the document (or an outer root) did: judged once. */
+  const judged = new WeakSet<Event>();
+  const follow = (e: Event) => {
+    // at the document the target is the outermost host: a page without one reads no path
+    if (!(e.target as Element | null)?.shadowRoot) return;
+    for (const n of e.composedPath()) {
+      if (!(n instanceof ShadowRoot) || roots.has(n)) continue;
+      for (const r of roots) if (!r.isConnected) unfollow(r);
+      roots.add(n);
+      n.addEventListener('pointerover', onPointer, options);
+    }
+  };
+  const unfollow = (root: ShadowRoot) => {
+    root.removeEventListener('pointerover', onPointer, options);
+    roots.delete(root);
+  };
   const onPointer = (event: Event) => {
     const e = event as PointerEvent;
+    follow(e);
+    if (roots.size && e.type === 'pointerover') {
+      if (judged.has(e)) return;
+      judged.add(e);
+    }
     if (e.pointerType === 'touch') {
       at.moved = true;
       return;
@@ -97,6 +121,7 @@ function attach(doc: Document): Tracked {
     waits: new Map(),
     detach: () => {
       for (const [type, fn] of heard) doc.removeEventListener(type, fn, options);
+      for (const r of [...roots]) unfollow(r);
     },
   };
   return at;

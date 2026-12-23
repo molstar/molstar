@@ -57,6 +57,51 @@ describe('the pointer at rest (input §1)', () => {
   });
 });
 
+describe('in a shadow root (input §1)', () => {
+  /** Two rows in a shadow root in another; the pointer goes from one to the other as a browser tells it. */
+  const rows = () => {
+    const outer = a.attachShadow({ mode: 'open' });
+    const host = outer.appendChild(document.createElement('div'));
+    const inner = host.attachShadow({ mode: 'open' });
+    return [1, 2].map(() => inner.appendChild(document.createElement('div')));
+  };
+  const over = (from: Element, to: Element, x: number, y: number) =>
+    to.dispatchEvent(
+      new PointerEvent('pointerover', { bubbles: true, composed: true, clientX: x, clientY: y, relatedTarget: from }),
+    );
+
+  it('a pointerover the document never hears is judged too: at rest nothing opens, moved it does', () => {
+    const [one, two] = rows();
+    const heard = vi.fn();
+    document.addEventListener('pointerover', heard);
+    const fn = vi.fn();
+    two.addEventListener('pointerover', () => rest.over(two, fn));
+    at('pointermove', one, 10, 10);
+    over(one, two, 10, 10);
+    expect(heard).not.toHaveBeenCalled();
+    expect(rest.moved).toBe(false);
+    expect(fn).not.toHaveBeenCalled();
+    at('pointermove', two, 11, 10);
+    expect(fn).toHaveBeenCalledTimes(1);
+    over(two, one, 12, 10);
+    expect(rest.moved).toBe(true);
+    over(one, two, 13, 10);
+    expect(fn).toHaveBeenCalledTimes(2);
+    document.removeEventListener('pointerover', heard);
+  });
+
+  it('an event the document and the roots all hear is judged once; its scope gone, no root is listened to', () => {
+    const [one] = rows();
+    at('pointermove', one, 10, 10);
+    at('pointerover', one, 11, 10);
+    expect(rest.moved).toBe(true);
+    const root = one.getRootNode();
+    const off = vi.spyOn(root, 'removeEventListener');
+    scope.dispose();
+    expect(off).toHaveBeenCalledWith('pointerover', expect.anything(), expect.anything());
+  });
+});
+
 describe('over', () => {
   it('runs now when the pointer moved there, else at its first move over the element', () => {
     const fn = vi.fn();

@@ -21,6 +21,10 @@ comments cite its sections (`input §1`). What a key runs is the commands' (comm
 (context-menu §2), a tip (shell §3.5) and a message's hold (status §2) ask it. Why: a menu a run closed opened again,
 and a message that came under the pointer never went.
 
+**In a shadow root** a `pointerover` between two of its elements stays there, unheard by the document; every
+`pointermove` is heard. So each open root the pointer goes into is listened to for `pointerover`, and an event heard
+twice is judged once. A closed root shows no path: what is in it is judged by the moves alone.
+
 One set of listeners a document, at its capture (what a part's own listener asks is known by then), passive, taken off
 with the last user gone or paused. Why shared: a page holds a toolbar, a tip layer and a status line a viewer, and every
 pointer move comes here.
