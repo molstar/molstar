@@ -28,6 +28,9 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+/** What holds a level's rows: its scroll area's content. */
+const rowsOf = (menu: Element) => menu.querySelector('[role^="menuitem"]')!.parentElement!;
+
 describe('openMenu', () => {
   it('has a greatest width, past which a value wraps, never a key (measured in `menu-aim.browser.ts`)', () => {
     const css = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
@@ -105,8 +108,8 @@ describe('openMenu', () => {
     );
     const m = root.querySelector('[role="menu"]')!;
     expect(m.getAttribute('aria-label')).toBe('Item 12 | A');
-    expect(m.firstElementChild?.textContent).toBe('Item 12 | A');
-    expect(m.firstElementChild?.getAttribute('role')).toBe('presentation');
+    expect(rowsOf(m).firstElementChild?.textContent).toBe('Item 12 | A');
+    expect(rowsOf(m).firstElementChild?.getAttribute('role')).toBe('presentation');
     const rows = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
     expect(rows).toHaveLength(3);
     // the first item has the focus, not the title
@@ -690,8 +693,10 @@ describe('a submenu (a flyout)', () => {
     // as tall as the window at most (its sheet's `max-height`), less the room at its edges
     expect(flyout.style.getPropertyValue('--msui-float-height')).toBe(`${window.innerHeight - 8}px`);
     expect(styleText()).toMatch(
-      /\.msui-context-menu-menu \{[^}]*max-height: var\(--msui-float-height, 100vh\);[^}]*overflow-y: auto/,
+      /\.msui-context-menu-menu \{[^}]*max-height: var\(--msui-float-height, 100vh\);[^}]*overflow: hidden/,
     );
+    // by the one bar (`ScrollArea`), in the inset at its rows' end
+    expect(rowsOf(flyout).closest('[data-axis="y"]')!.parentElement).toBe(flyout);
   });
 
   it('leaving the menu stops a pending rest: nothing opens after the pointer is gone', () => {
@@ -733,7 +738,7 @@ describe('a submenu (a flyout)', () => {
       { root },
     );
     const menu = root.querySelector('[role="menu"]')!;
-    expect([...menu.children].map((c) => c.getAttribute('role'))).toEqual([
+    expect([...rowsOf(menu).children].map((c) => c.getAttribute('role'))).toEqual([
       'menuitem',
       'menuitem',
       'separator',
@@ -941,7 +946,7 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
         document.body.append(root, anchor);
         const close = open(root, items(vi.fn()));
         const menus = () => root.querySelectorAll('[role="menu"]').length;
-        const row = (id: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[id] as HTMLElement;
+        const row = (id: number) => rowsOf(root.querySelector('[role="menu"]')!).children[id] as HTMLElement;
         const move = (el: Element, x: number, y: number) => {
           el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
           el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));
@@ -1002,7 +1007,7 @@ describe('menu aim: the pointer’s last move', () => {
         { root },
       );
       const menus = () => root.querySelectorAll('[role="menu"]').length;
-      const row = (i: number) => root.querySelectorAll<HTMLElement>('[role="menu"]')[0].children[i] as HTMLElement;
+      const row = (i: number) => rowsOf(root.querySelector('[role="menu"]')!).children[i] as HTMLElement;
       const move = (el: Element, x: number, y: number, over = true) => {
         if (over) el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, clientX: x, clientY: y }));
         el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: x, clientY: y }));

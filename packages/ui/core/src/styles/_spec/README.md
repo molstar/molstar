@@ -516,6 +516,13 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the
   last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list
   of a few rows filling its part left an empty band over its editor (a list of notes).
+- **The bar** of everything that scrolls is `ScrollArea`'s (a view, a menu, a popover, a select's options, a card, a
+  legend, the stage's column, a band, code and tables in text; not a strip of tabs, which shows none): an overlay at the
+  inline end, shown while it is pointed at, scrolled or holds the focus. **It never lies over text**: a surface whose
+  text is inset by 12px holds it in the inset; content with less at its end gives it 8px of its own while it overflows
+  (`gutter`; across, at its foot). The 8px narrow the content and never widen it, so what overflowed still does. At its
+  end the wheel stops where it floats, and goes on to the page where it lies in one or in a band (`chain`). Why one: the
+  browser's bar takes its own width on one system and covers the last letters on another.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on

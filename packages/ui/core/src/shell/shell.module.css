@@ -394,34 +394,18 @@
   }
 }
 
-/* Its body: the view's, scrolling along the band's axis once its content is larger than the band (its size at most
+/* Its body: the view's, scrolling (`ScrollArea`) along the band's axis once its content is larger than the band (its size at most
    `band.maxShare` of the main area). The view takes its content's extent across the edge (measured: the fit), the
    whole band along it. */
 .bandBody {
   flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+}
 
-  [data-edge="top"] > &,
-  [data-edge="bottom"] > & {
-    overflow-x: hidden;
-
-    & > * {
-      height: max-content;
-    }
-  }
-
-  [data-edge="left"] > &,
-  [data-edge="right"] > & {
-    overflow-y: hidden;
-
-    & > * {
-      width: max-content;
-      height: 100%;
-    }
-  }
+/* On a side it is the band's height, scrolling across (its view's own size: view.module.css). */
+[data-band][data-edge="left"] .bandContent,
+[data-band][data-edge="right"] .bandContent {
+  box-sizing: border-box;
+  height: 100%;
 }
 
 /* A band with a header (shell §2.1, A band's header): the line over its body, and the surface's tone and ink over any
@@ -445,7 +429,7 @@
   white-space: nowrap;
   box-shadow: inset 0 -1px 0 var(--msui-line);
 
-  & > [data-band-subtitle] {
+  & [data-band-subtitle] {
     color: var(--msui-text-muted);
   }
 
@@ -466,11 +450,9 @@
   }
 }
 
-/* Its name and words cut with an ellipsis (a rule of its own: the controls and the end never shrink). */
-.bandHeader > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Its name and words, cut text (styles §10; the controls and the end never shrink). */
+.bandWords {
+  flex: 0 1 auto;
 }
 
 /* Its little chrome (no header): at its end its title, its menu and its fold, shown while the pointer is over the band

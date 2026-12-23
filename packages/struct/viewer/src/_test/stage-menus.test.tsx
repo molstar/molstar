@@ -56,7 +56,7 @@ const wordsOf = (row: Element) =>
     .join('')
     .trim();
 const rowsOf = (menu: HTMLElement) =>
-  [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].map((r) => ({
+  [...menu.querySelectorAll<HTMLElement>('[data-menu-row]')].map((r) => ({
     label: wordsOf(r),
     ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.getAttribute('aria-description') } : {}),
   }));
@@ -65,7 +65,7 @@ const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
 const placeOf = (menu: HTMLElement) => menu.style.transform;
 /** The rows a separator comes before, by label. */
 const separatedOf = (menu: HTMLElement) =>
-  [...menu.querySelectorAll<HTMLElement>(':scope > [role="separator"] + [role^="menuitem"]')].map(wordsOf);
+  [...menu.querySelectorAll<HTMLElement>('[role="separator"] + [data-menu-row]')].map(wordsOf);
 function closeMenus() {
   for (const menu of menus()) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 }
@@ -154,7 +154,7 @@ describe('the canvas menu, on nothing', () => {
     await settle();
     const [menu] = menus();
     expect(rowsOf(menu)[3]).toEqual({ label: 'Clear selection' });
-    menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')[3].click();
+    menu.querySelectorAll<HTMLElement>('[data-menu-row]')[3].click();
     await settle();
     expect(plugin.models.selection.summary.value.empty).toBe(true);
     expect(menus()).toHaveLength(0);
@@ -258,7 +258,7 @@ describe('the atom menu, on something', () => {
 describe('the selection’s menu, on a thing in the selection', () => {
   /** The submenu a row opens (a click on it), then its row at `index` clicked. */
   const pickIn = async (menu: HTMLElement, label: string, index = 0) => {
-    const row = [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].find(
+    const row = [...menu.querySelectorAll<HTMLElement>('[data-menu-row]')].find(
       (r) => r.textContent?.trim() === label,
     )!;
     row.click();
@@ -319,7 +319,7 @@ describe('the selection’s menu, on a thing in the selection', () => {
   const runRow = async (label: string) => {
     rightClick(1, 1);
     await settle();
-    const row = [...menus()[0].querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].find(
+    const row = [...menus()[0].querySelectorAll<HTMLElement>('[data-menu-row]')].find(
       (r) => r.textContent?.trim() === label,
     )!;
     row.click();

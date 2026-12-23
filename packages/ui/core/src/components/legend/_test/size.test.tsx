@@ -83,7 +83,8 @@ describe('Legend, its marks and size', () => {
       expect(style.getPropertyValue('min-inline-size')).toBe('var(--msui-legend-min, 180px)');
       expect(style.getPropertyValue('max-inline-size')).toBe('var(--msui-legend-max, 240px)');
       expect(style.getPropertyValue('max-block-size')).toBe('var(--msui-legend-max-height, 100%)');
-      expect(style.getPropertyValue('overflow')).toBe('hidden auto');
+      // past it, it scrolls by the one bar, in a gutter of its own
+      expect(legend.firstElementChild!.hasAttribute('data-gutter')).toBe(true);
       // the box is the host's; its entries, header and title take the pointer
       expect(style.pointerEvents).toBe('none');
       expect(getComputedStyle(legend.querySelector('[data-legend-entry]')!).pointerEvents).toBe('auto');

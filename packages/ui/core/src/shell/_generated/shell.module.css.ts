@@ -15,11 +15,13 @@ export const classes = {
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
   'bandButton': 'msui-shell-bandButton',
+  'bandContent': 'msui-shell-bandContent',
   'bandEnd': 'msui-shell-bandEnd',
   'bandFade': 'msui-shell-bandFade',
   'bandHeader': 'msui-shell-bandHeader',
   'bandResize': 'msui-shell-bandResize',
   'bandStack': 'msui-shell-bandStack',
+  'bandWords': 'msui-shell-bandWords',
   'bands': 'msui-shell-bands',
   'bottomHandle': 'msui-shell-bottomHandle',
   'card': 'msui-shell-card',
@@ -409,28 +411,12 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-bandBody {
-  overscroll-behavior: contain;
   flex: auto;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
+}
 
-  [data-edge="top"] > &, [data-edge="bottom"] > & {
-    overflow-x: hidden;
-
-    & > * {
-      height: max-content;
-    }
-  }
-
-  [data-edge="left"] > &, [data-edge="right"] > & {
-    overflow-y: hidden;
-
-    & > * {
-      width: max-content;
-      height: 100%;
-    }
-  }
+[data-band][data-edge="left"] .msui-shell-bandContent, [data-band][data-edge="right"] .msui-shell-bandContent {
+  box-sizing: border-box;
+  height: 100%;
 }
 
 .msui-shell-band[data-header], .msui-shell-band[data-header][data-mode="push"] {
@@ -449,7 +435,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   flex: 0 0 28px;
   display: flex;
 
-  & > [data-band-subtitle] {
+  & [data-band-subtitle] {
     color: var(--msui-text-muted);
   }
 
@@ -468,10 +454,8 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-bandHeader > span {
-  text-overflow: ellipsis;
-  min-width: 0;
-  overflow: hidden;
+.msui-shell-bandWords {
+  flex: 0 auto;
 }
 
 .msui-shell-bandEnd {

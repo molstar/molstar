@@ -288,15 +288,20 @@
   /* A menu's icons mark commands: the small size (styles §4.1). */
   --msui-icon-size: var(--msui-icon-sm);
 
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 180px;
   /* Taller than the window (sub-entries opened in place): it scrolls rather than run off it. */
   max-height: var(--msui-float-height, 100vh);
-  overflow-y: auto;
-  /* A surface (styles §5): its entries (rows padding --msui-inner) put their text on the inset. */
-  padding: var(--msui-space-1) var(--msui-surface-pad);
+  overflow: hidden;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-overlay);
   font-size: var(--msui-text-sm);
+}
+
+/* A surface (styles §5): its entries (rows padding --msui-inner) put their text on the inset, clear of the bar. */
+.menuEntries {
+  display: grid;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
 }

@@ -30,6 +30,8 @@ export const classes = {
   'outline': 'msui-legend-outline',
   'pick': 'msui-legend-pick',
   'ramp': 'msui-legend-ramp',
+  'scroll': 'msui-legend-scroll',
+  'scrolled': 'msui-legend-scrolled',
   'slot': 'msui-legend-slot',
   'swatch': 'msui-legend-swatch',
   'title': 'msui-legend-title',
@@ -49,11 +51,20 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
   min-inline-size: var(--msui-legend-min, 180px);
   max-inline-size: var(--msui-legend-max, 240px);
   max-block-size: var(--msui-legend-max-height, 100%);
-  overscroll-behavior: contain;
   box-sizing: content-box;
   padding: var(--msui-space-1);
   margin: calc(-1 * var(--msui-space-1));
-  overflow: hidden auto;
+}
+
+.msui-legend-scroll {
+  margin: calc(-1 * var(--msui-space-1));
+}
+
+.msui-legend-scrolled {
+  gap: var(--msui-space-1);
+  padding: var(--msui-space-1);
+  flex-direction: column;
+  display: flex;
 }
 
 .msui-legend-title {

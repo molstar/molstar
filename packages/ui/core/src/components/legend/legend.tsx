@@ -21,6 +21,7 @@ import {
 } from '../../dom/index.js';
 import { Button } from '../button/button.js';
 import { menuPressActive } from '../context-menu/context-menu.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { Icon } from '../icon/icon.js';
 import { paintToggles } from '../paint/paint.js';
 import { classes } from './_generated/legend.module.css.js';
@@ -319,38 +320,8 @@ export function Legend(props: LegendProps) {
     );
   };
 
-  return (
-    <div
-      class={[classes.legend, bounded ? classes.acts : '', props.class ?? ''].filter(Boolean).join(' ')}
-      role="group"
-      aria-label="Legend"
-      data-folded={derive(folded, (f) => (f ? '' : undefined))}
-      ref={(el: HTMLElement) => {
-        root = el;
-        if (!acts) return;
-        // the eyes painted by a drag down their column (legend §1, paint §1): each entry crossed set to the pressed one's
-        // new value at the release, in one call (`setShown`), else one toggle an entry that changes
-        if (eye)
-          paintToggles(el, {
-            cell: '[data-eye]',
-            keyOf: (cell) => cell.closest<HTMLElement>('[data-legend-entry]')?.dataset.legendId,
-            valueOf: (id) => props.shown!.value.has(id),
-            set: (ids, on) => {
-              if (props.setShown) props.setShown(ids, on);
-              else for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
-            },
-            labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
-          });
-        // the entries one Tab stop (dom §7); their controls out of the Tab order, reached by the entry's keys
-        rovingFocus(el, {
-          items: '[data-legend-entry]',
-          axis: 'vertical',
-          wrap: false,
-          itemControls: 'out',
-          keepFocus: true,
-        });
-      }}
-    >
+  const content = (
+    <>
       <Show when={props.title}>
         {(title) => (
           <button
@@ -395,6 +366,47 @@ export function Legend(props: LegendProps) {
           </>
         )}
       </Show>
+    </>
+  );
+  return (
+    <div
+      class={[classes.legend, bounded ? classes.acts : '', props.class ?? ''].filter(Boolean).join(' ')}
+      role="group"
+      aria-label="Legend"
+      data-folded={derive(folded, (f) => (f ? '' : undefined))}
+      ref={(el: HTMLElement) => {
+        root = el;
+        if (!acts) return;
+        // the eyes painted by a drag down their column (legend §1, paint §1): each entry crossed set to the pressed one's
+        // new value at the release, in one call (`setShown`), else one toggle an entry that changes
+        if (eye)
+          paintToggles(el, {
+            cell: '[data-eye]',
+            keyOf: (cell) => cell.closest<HTMLElement>('[data-legend-entry]')?.dataset.legendId,
+            valueOf: (id) => props.shown!.value.has(id),
+            set: (ids, on) => {
+              if (props.setShown) props.setShown(ids, on);
+              else for (const id of ids) if (props.shown!.value.has(id) !== on) props.toggle!(id);
+            },
+            labels: { painted: (n, on) => `${on ? 'Shown' : 'Hidden'}: ${n}` },
+          });
+        // the entries one Tab stop (dom §7); their controls out of the Tab order, reached by the entry's keys
+        rovingFocus(el, {
+          items: '[data-legend-entry]',
+          axis: 'vertical',
+          wrap: false,
+          itemControls: 'out',
+          keepFocus: true,
+        });
+      }}
+    >
+      {bounded ? (
+        <ScrollArea class={classes.scroll} contentClass={classes.scrolled} gutter>
+          {content}
+        </ScrollArea>
+      ) : (
+        content
+      )}
     </div>
   );
 }

@@ -61,7 +61,6 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 .msui-shell-view-title[data-view] {
   align-items: center;
   display: flex;
-  overflow: visible;
 }
 
 .msui-shell-view-kind {
@@ -127,7 +126,16 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
-[data-band][data-edge="left"] > * > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent, [data-band][data-edge="right"] > * > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent {
+[data-band][data-edge="top"] [data-band-body] > .msui-shell-view-frame, [data-band][data-edge="bottom"] [data-band-body] > .msui-shell-view-frame {
+  height: max-content;
+}
+
+[data-band][data-edge="left"] [data-band-body] > .msui-shell-view-frame, [data-band][data-edge="right"] [data-band-body] > .msui-shell-view-frame {
+  width: max-content;
+  height: 100%;
+}
+
+[data-band][data-edge="left"] [data-band-body] > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent, [data-band][data-edge="right"] [data-band-body] > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent {
   height: 100%;
   min-height: max-content;
 }

@@ -204,14 +204,9 @@ describe.each(Object.keys(menus) as (keyof typeof menus)[])('the %s’s layers m
     const menu = await open(el, v);
     expect(labelsOf(menu)).toEqual(['a', 'b', 'c', 'Show all', 'Hide all']);
     // one real separator, before "Show all"
-    expect([...menu.children].map((c) => c.getAttribute('role'))).toEqual([
-      'menuitemradio',
-      'menuitemradio',
-      'menuitemradio',
-      'separator',
-      'menuitem',
-      'menuitem',
-    ]);
+    expect(
+      [...menu.querySelector('[role^="menuitem"]')!.parentElement!.children].map((c) => c.getAttribute('role')),
+    ).toEqual(['menuitemradio', 'menuitemradio', 'menuitemradio', 'separator', 'menuitem', 'menuitem']);
     const show = row(menu, 'Show all');
     expect(show.getAttribute('aria-disabled')).toBe('true');
     expect(show.getAttribute('aria-description')).toBe('Every layer is shown');

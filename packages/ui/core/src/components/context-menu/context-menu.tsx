@@ -18,6 +18,7 @@ import {
   rememberFocus,
 } from '../../dom/index.js';
 import type { ActionSource } from '../action/action.js';
+import { CutText } from '../cut-text/cut-text.js';
 import { dismissable } from '../popover/dismiss.js';
 import { float, floatMount, outOfSight, themeOf } from '../popover/float.js';
 import { onScrolled } from '../popover/follow.js';
@@ -420,13 +421,11 @@ export function installMenuPress(root: HTMLElement): () => void {
 
 /** The title row (what the menu is about) and its separator; with tools (a path's widen and narrow) at its end. */
 function titleRow(title: string, tools: (() => Child) | undefined): () => Child {
-  // the words a cut span of their own (whole in its tip), the tools after them
+  // the words a cut text of their own (whole in its tip), the tools after them
   return () => (
     <>
       <div class={classes.title} role="presentation">
-        <span class={classes.titleText} title={title}>
-          {title}
-        </span>
+        <CutText text={title} class={classes.titleText} />
         {tools?.()}
       </div>
       <div class={level.separator} role="separator" />

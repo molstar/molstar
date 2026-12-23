@@ -70,7 +70,7 @@ touch had none), and stood over the canvas beside the menu.
   row had been.
 - **The side with room**: to the right of its menu unless it would leave the window, then to the left; settled as it
   opens, never over the menu it came from. Where neither side holds it whole, on the roomier side, as wide as the room
-  there, clipped, its labels cut with an ellipsis (`data-narrow`). Why: clamped into the window, it covered the rows it
+  there, clipped, its labels cut text (`data-narrow`, styles §10). Why: clamped into the window, it covered the rows it
   came from. Right to left is not mirrored (the rule says right, then left).
 - **The arrows**: in every level, → opens a row's flyout and ← closes the flyout it is in (the focus back on its row),
   whatever side the flyout opened on, as native menus. Only a toolbar's first level beside a vertical bar goes back to

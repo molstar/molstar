@@ -600,7 +600,7 @@ export function MenuPopover(props: {
           frame(() => el.querySelector<HTMLElement>('button:not(:disabled)')?.focus());
         }}
       >
-        {props.children}
+        <ScrollArea contentClass={classes.menuEntries}>{props.children}</ScrollArea>
       </div>
     </Floating>
   );

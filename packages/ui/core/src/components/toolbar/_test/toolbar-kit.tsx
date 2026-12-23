@@ -60,7 +60,7 @@ export function mount(props: ToolbarProps, parent?: ViewScope) {
     })!;
   const menu = () => container.querySelector<HTMLElement>('[role="menu"]');
   const menus = () => [...container.querySelectorAll<HTMLElement>('[role="menu"]')];
-  const rows = (m: Element | null = menu()) => [...(m?.children ?? [])].filter((r) => r.hasAttribute('data-menu-row'));
+  const rows = (m: Element | null = menu()) => [...(m?.querySelectorAll('[data-menu-row]') ?? [])];
   return { container, dispose, buttons, button, menu, menus, rows };
 }
 

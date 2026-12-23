@@ -25,13 +25,23 @@
   min-inline-size: var(--msui-legend-min, 180px);
   max-inline-size: var(--msui-legend-max, 240px);
   max-block-size: var(--msui-legend-max-height, 100%);
-  overflow: hidden auto;
-  overscroll-behavior: contain;
   /* A unit of room inside the scroller for the focus rings of its title and entries, given back by the margin: its
      footprint and its text's place stay where they were (the bounds are its content's: content-box). */
   box-sizing: content-box;
   padding: var(--msui-space-1);
   margin: calc(-1 * var(--msui-space-1));
+}
+
+/* What an acting legend scrolls (`ScrollArea`): the scroller over that room, which its content pads. */
+.scroll {
+  margin: calc(-1 * var(--msui-space-1));
+}
+
+.scrolled {
+  display: flex;
+  flex-direction: column;
+  gap: var(--msui-space-1);
+  padding: var(--msui-space-1);
 }
 
 /* The title folds the legend to it and unfolds it (a button: it takes the pointer where the legend sits on a layer

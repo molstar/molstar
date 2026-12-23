@@ -383,18 +383,22 @@
 /* The top right (stage §2), in the lead's line: one column below the band, the hover label (`top-right`) first, then the app's (legends),
    stacked: they never overlap. Each its own width, at the right edge. */
 .topRight {
-  display: flex;
   flex: none;
+  /* the pointer goes through to the canvas between its parts */
+  pointer-events: none;
+  max-width: min(calc(70 * var(--msui-unit)), 60%);
+  max-height: 100%;
+  /* never cut: it scrolls in its column (`ScrollArea`); the scroll reaches past the column by its parts' shadow room,
+     padded back, so a part's ring and shadow are not cut at the column's edge and the bar lies beside the parts */
+  margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
+}
+
+.topRightParts {
+  display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: var(--msui-space-2);
-  max-width: min(calc(70 * var(--msui-unit)), 60%);
-  max-height: 100%;
-  /* never cut: it scrolls in its column; the scroll reaches past the column by its parts' shadow room, padded back,
-     so a part's ring and shadow are not cut at the column's edge */
-  margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
   padding: var(--msui-space-2);
-  overflow-y: auto;
 }
 
 /* A tool's hint over the canvas (stage §3.3): a raised pill at the top centre, below the band, its text whole (it

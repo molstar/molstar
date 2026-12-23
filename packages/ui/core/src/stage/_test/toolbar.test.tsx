@@ -116,7 +116,7 @@ function mount(props: Partial<StageToolbarProps>, stageTop = 100, buttonTop = 50
     vi.spyOn(b, 'getBoundingClientRect').mockReturnValue({ top: buttonTop } as DOMRect);
   const root = stage.querySelector<HTMLElement>('[data-msui-stage-toolbar]')!;
   const button = (label: string) => root.querySelector<HTMLElement>(`[data-toolbar-button][aria-label="${label}"]`)!;
-  const rows = (m: Element | null) => [...(m?.children ?? [])].filter((r) => r.hasAttribute('data-menu-row'));
+  const rows = (m: Element | null) => [...(m?.querySelectorAll('[data-menu-row]') ?? [])];
   return { stage, root, dispose, button, rows, menu: () => root.querySelector<HTMLElement>('[role="menu"]') };
 }
 

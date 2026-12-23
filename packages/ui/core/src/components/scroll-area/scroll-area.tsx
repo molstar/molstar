@@ -6,9 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ReadonlyState } from '@molstar/core/reactive';
 import type { ElementProps } from '../../dom/index.js';
-import { onCleanup } from '../../dom/index.js';
-import { drag, observeResize } from '../../dom/index.js';
+import { drag, observeResize, on, onCleanup, watch } from '../../dom/index.js';
 import { classes } from './_generated/scroll-area.module.css.js';
 
 /** The thumb never gets smaller than this (px). */
@@ -16,13 +16,16 @@ const MinThumb = 16;
 /** Scrollbars stay shown this long after the last scroll (ms). */
 const ScrollingMs = 500;
 
+/** Which way an area scrolls. */
+export type ScrollAxis = 'y' | 'x' | 'both';
+
 export type ScrollAreaProps = Omit<ElementProps<HTMLDivElement>, 'class'> & {
   /** The area: its size in the layout (flex, max-height), its surface and edges (background, radius, hairlines). */
   class?: string;
   /** The content inside: its layout (display, padding, gap). Role, aria, ref and events also go to the content. */
   contentClass?: string;
-  /** Which way it scrolls: down (default), across, or both. */
-  axis?: 'y' | 'x' | 'both';
+  /** Which way it scrolls: down (default), across, or both; followed when it turns (a band moved to a side). */
+  axis?: ScrollAxis | ReadonlyState<ScrollAxis>;
   /** The scrolling element (to read or set its scroll position). */
   viewportRef?: (viewport: HTMLDivElement) => void;
   /**
@@ -30,6 +33,12 @@ export type ScrollAreaProps = Omit<ElementProps<HTMLDivElement>, 'class'> & {
    * at the panel's edge while the content keeps its inset: for lists that fill a panel (trees, inspectors).
    */
   edge?: boolean;
+  /**
+   * For content with no inset of its own at its end (a legend, a table, a band): while it overflows, the content gives
+   * the bar 8px of its own (`padding-inline-end`; across: at the foot), so the bar never lies over text. An inset of
+   * 12px (a menu's, a popover's) holds the bar without it.
+   */
+  gutter?: boolean;
   /**
    * At its ends, the wheel goes on to what scrolls around it (a list inline in a panel); by default it stops here (a
    * panel, a popover).
@@ -47,15 +56,16 @@ export type ScrollAreaProps = Omit<ElementProps<HTMLDivElement>, 'class'> & {
  * A scrolling area that looks the same everywhere: thin overlay scrollbars (no room taken, shown on hover and while
  * scrolling, hidden when nothing overflows; an `edge` area, a list that fills a panel, keeps its bar while it
  * overflows) and edges that fade where there is more to scroll (reset.css). Every area
- * of the UI that scrolls uses it.
+ * of the UI that scrolls uses it; its bar never lies over text (`gutter`, styles §8.4).
  */
 export function ScrollArea(props: ScrollAreaProps) {
   const {
     class: rootClass,
     contentClass,
-    axis = 'y',
+    axis: way = 'y',
     viewportRef,
     edge,
+    gutter,
     chain,
     fade = true,
     children,
@@ -65,12 +75,16 @@ export function ScrollArea(props: ScrollAreaProps) {
   let viewport!: HTMLDivElement;
   let content!: HTMLDivElement;
   const bars: { y?: Bar; x?: Bar } = {};
+  const turns = typeof way === 'object' ? way : undefined;
+  const axisNow = () => turns?.value ?? (way as ScrollAxis);
 
   // Geometry, recomputed on scroll and resize; sizes written only when they change.
   const update = () => {
     if (!viewport) return;
-    if (bars.y) layoutBar(bars.y, viewport.clientHeight, viewport.scrollHeight, viewport.scrollTop);
-    if (bars.x) layoutBar(bars.x, viewport.clientWidth, viewport.scrollWidth, viewport.scrollLeft);
+    // a bar across the way it scrolls now (`axis` turned) overflows by nothing
+    const axis = axisNow();
+    if (bars.y) layoutBar(bars.y, viewport.clientHeight, axis === 'x' ? 0 : viewport.scrollHeight, viewport.scrollTop);
+    if (bars.x) layoutBar(bars.x, viewport.clientWidth, axis === 'y' ? 0 : viewport.scrollWidth, viewport.scrollLeft);
   };
   const layoutBar = (bar: Bar, visible: number, total: number, position: number) => {
     const overflows = total - visible > 1;
@@ -158,8 +172,9 @@ export function ScrollArea(props: ScrollAreaProps) {
   root = (
     <div
       class={`${classes.root} ${rootClass ?? ''}`}
-      data-axis={axis}
+      data-axis={way}
       data-edge={edge ? '' : undefined}
+      data-gutter={gutter ? '' : undefined}
       data-chain={chain ? '' : undefined}
       data-no-fade={fade ? undefined : ''}
     >
@@ -169,7 +184,6 @@ export function ScrollArea(props: ScrollAreaProps) {
           viewport = el;
           viewportRef?.(el);
         }}
-        onScroll={onScroll}
       >
         <div
           {...contentProps}
@@ -182,16 +196,19 @@ export function ScrollArea(props: ScrollAreaProps) {
           {children}
         </div>
       </div>
-      {axis !== 'x' ? scrollbar('y') : null}
-      {axis !== 'y' ? scrollbar('x') : null}
+      {way !== 'x' ? scrollbar('y') : null}
+      {way !== 'y' ? scrollbar('x') : null}
     </div>
   ) as HTMLDivElement;
 
+  // in its scope, as the drag's: none left on what is gone or paused
+  on(viewport, 'scroll', onScroll);
   // The viewport (the area resized) and the content (items added, opened, removed) change what overflows.
   observeResize(viewport, update)?.observe(content);
   onCleanup(() => {
     if (scrollingTimer !== undefined) clearTimeout(scrollingTimer);
   });
+  if (turns) watch([turns], update);
   queueMicrotask(update);
   return root;
 }

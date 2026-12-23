@@ -17,14 +17,14 @@
   margin: 0;
   border: 0;
   z-index: var(--msui-z-overlay);
-  display: grid;
+  display: flex;
+  flex-direction: column;
   min-width: 180px;
   /* A long value or label wraps rather than widen it across the window (context-menu, Its width). */
   max-width: min(320px, var(--msui-float-width, 320px));
   /* a long one scrolls inside the window, which a host bounds further (a stage's room above its toolbar) */
   max-height: var(--msui-float-height, 100vh);
-  overflow-y: auto;
-  padding: var(--msui-space-1) var(--msui-surface-pad);
+  overflow: hidden;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-overlay);
@@ -49,6 +49,12 @@
   animation: none;
 }
 
+/* Its rows, scrolled by its `ScrollArea`: the bar lies in the inset, clear of the text. */
+.rows {
+  display: grid;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+}
+
 /* A list row (styles §4, §5): the label at the inset, or after an icon slot when the menu has icons; the key at its end. */
 .row {
   display: grid;
@@ -64,7 +70,7 @@
   color: var(--msui-text);
   text-align: left;
 
-  [data-icons] > & {
+  [data-icons] & {
     grid-template-columns: var(--msui-icon-slot) auto 1fr;
   }
 
@@ -136,23 +142,17 @@
   overflow-wrap: break-word;
 }
 
-[data-icons] > .row[aria-disabled="true"][aria-description]::after {
+[data-icons] .row[aria-disabled="true"][aria-description]::after {
   grid-column: 2 / -1;
 }
 
-/* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut with an ellipsis. */
-.menu[data-narrow] > .row {
+/* A flyout narrowed to the room beside its menu (`data-narrow`, context-menu §2): its labels cut text (styles §10). */
+.menu[data-narrow] .row {
   grid-template-columns: minmax(0, 1fr) fit-content(50%);
 }
 
-.menu[data-narrow][data-icons] > .row {
+.menu[data-narrow][data-icons] .row {
   grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) fit-content(50%);
-}
-
-.menu[data-narrow] .label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* A command's key (a `kbd`) or a value, quiet at the row's end, clear of the label: with the columns' gap, the space
@@ -195,7 +195,7 @@
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
 
-  [data-icons] > & {
+  [data-icons] & {
     padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
   }
 

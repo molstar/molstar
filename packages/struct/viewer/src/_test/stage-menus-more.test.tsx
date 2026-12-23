@@ -68,7 +68,7 @@ const settle = async () => {
 };
 const canvas = () => m.el.querySelector('[data-struct-canvas]') as HTMLElement;
 const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
-const rowEls = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')];
+const rowEls = (menu: HTMLElement) => [...menu.querySelectorAll<HTMLElement>('[data-menu-row]')];
 const labelsOf = (menu: HTMLElement) => rowEls(menu).map((r) => r.textContent?.trim());
 const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
 function closeMenus() {

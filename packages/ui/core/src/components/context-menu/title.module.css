@@ -22,8 +22,6 @@
 
 .titleText {
   flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* A title row's tool: an icon a slot wide, quiet until hovered or focused. */

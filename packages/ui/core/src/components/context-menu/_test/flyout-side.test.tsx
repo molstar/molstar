@@ -7,7 +7,6 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { styleText } from '../../../styles/registry.js';
 import { classes } from '../_generated/context-menu.module.css.js';
 import { placeFloat } from '../../popover/place.js';
 import { openMenu } from '../context-menu.js';
@@ -78,7 +77,7 @@ describe('a submenu’s side', () => {
 });
 
 describe('a narrowed flyout', () => {
-  it('clips: nothing drawn past its edge, its rows’ labels cut with an ellipsis', () => {
+  it('clips: nothing drawn past its edge, its rows’ labels cut after a word', () => {
     const window400 = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(400);
     const width = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth');
     Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => 160 });
@@ -98,16 +97,13 @@ describe('a narrowed flyout', () => {
         .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
       const flyout = root.querySelectorAll<HTMLElement>('[role="menu"]')[1];
       expect(flyout.style.maxWidth).toBe('144px');
-      expect(flyout.style.overflowX).toBe('hidden');
       const label = flyout.querySelector<HTMLElement>(`.${classes.label}`)!;
-      // jsdom computes no layered styles: the registered rules that cut text, and whether one matches the label
-      const cutting = [...styleText().matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-        .filter(([, , body]) => /text-overflow:\s*ellipsis/.test(body) && /overflow:\s*hidden/.test(body))
-        .map(([, selector]) => selector.trim());
-      expect(cutting.some((sel) => label.matches(sel))).toBe(true);
-      // not cut in a flyout with room
-      delete flyout.dataset.narrow;
-      expect(cutting.some((sel) => label.matches(sel))).toBe(false);
+      // cut as any text (styles §10): after a whole word, whole for a reader and in its tip
+      expect(label.dataset.words).toBeDefined();
+      expect(label.textContent).toBe('A long label to cut');
+      expect(label.dataset.tipOverflow).toBe('');
+      // not cut in a menu with room
+      expect(parent.querySelector<HTMLElement>(`.${classes.label}`)!.dataset.words).toBeUndefined();
     } finally {
       window400.mockRestore();
       if (width) Object.defineProperty(HTMLElement.prototype, 'offsetWidth', width);

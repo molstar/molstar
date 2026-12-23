@@ -15,6 +15,7 @@ export const classes = {
   'label': 'msui-context-menu-label',
   'menu': 'msui-context-menu-menu',
   'row': 'msui-context-menu-row',
+  'rows': 'msui-context-menu-rows',
   'separator': 'msui-context-menu-separator',
   'slot': 'msui-context-menu-slot',
 } as const;
@@ -26,7 +27,6 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   min-width: 180px;
   max-width: min(320px, var(--msui-float-width, 320px));
   max-height: var(--msui-float-height, 100vh);
-  padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-overlay);
@@ -37,11 +37,12 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   --msui-rise-y: calc(-1 * var(--msui-rise));
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
   border: 0;
+  flex-direction: column;
   margin: 0;
-  display: grid;
+  display: flex;
   position: fixed;
   inset: 0 auto auto 0;
-  overflow-y: auto;
+  overflow: hidden;
 
   &:focus {
     outline: none;
@@ -51,6 +52,11 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 .msui-context-menu-menu:where([data-hosted]) {
   animation: none;
   position: static;
+}
+
+.msui-context-menu-rows {
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+  display: grid;
 }
 
 .msui-context-menu-row {
@@ -64,7 +70,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   grid-template-columns: auto 1fr;
   display: grid;
 
-  [data-icons] > & {
+  [data-icons] & {
     grid-template-columns: var(--msui-icon-slot) auto 1fr;
   }
 
@@ -122,22 +128,16 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   grid-area: 2 / 1 / auto / -1;
 }
 
-[data-icons] > .msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+[data-icons] .msui-context-menu-row[aria-disabled="true"][aria-description]:after {
   grid-column: 2 / -1;
 }
 
-.msui-context-menu-menu[data-narrow] > .msui-context-menu-row {
+.msui-context-menu-menu[data-narrow] .msui-context-menu-row {
   grid-template-columns: minmax(0, 1fr) fit-content(50%);
 }
 
-.msui-context-menu-menu[data-narrow][data-icons] > .msui-context-menu-row {
+.msui-context-menu-menu[data-narrow][data-icons] .msui-context-menu-row {
   grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr) fit-content(50%);
-}
-
-.msui-context-menu-menu[data-narrow] .msui-context-menu-label {
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
 }
 
 .msui-context-menu-hint {
@@ -173,7 +173,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
 
-  [data-icons] > & {
+  [data-icons] & {
     padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
   }
 

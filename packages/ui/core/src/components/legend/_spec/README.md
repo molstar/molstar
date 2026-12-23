@@ -70,12 +70,12 @@ acts on what it lists when the app asks it to. Code comments cite its sections (
 - **An acting legend** (any of them) is bounded: its **width** between `--msui-legend-min` (180 px) and
   `--msui-legend-max` (240 px), read with those defaults (a host sets either: a narrow slot, a form's full width); its
   **height** by `--msui-legend-max-height`, default `100%` of its slot, which bounds it only where the slot has a height
-  (a corner of auto height over a canvas grows with it: the host sets the token), scrolling past it. A legend in a
-  host's subgrid takes the grid's width (a subgrid ignores its own bounds). Its controls take the pointer (the entries,
-  for their right-click too; the header; the title), its box the host's way. A unit of padding inside the scroller,
-  given back by a negative margin, keeps its title's and entries' focus rings whole; its footprint and its text's place
-  are unchanged. Why: a label and its mark read at every width, a long label cut rather than widening the legend over
-  the canvas, and many entries scroll rather than run off the slot.
+  (a corner of auto height over a canvas grows with it: the host sets the token), scrolling past it (`ScrollArea`, its
+  bar in a gutter). A legend in a host's subgrid takes the grid's width (a subgrid ignores its own bounds). Its controls
+  take the pointer (the entries, for their right-click too; the header; the title), its box the host's way. A unit of
+  padding inside the scroller, given back by a negative margin, keeps its title's and entries' focus rings whole; its
+  footprint and its text's place are unchanged. Why: a label and its mark read at every width, a long label cut rather
+  than widening the legend over the canvas, and many entries scroll rather than run off the slot.
 - **A long label** is cut (styles §10) and shows its whole text on hover (`data-tip-overflow`: the tooltip layer, only
   while cut); the title too.
 
