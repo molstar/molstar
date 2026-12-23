@@ -14,6 +14,7 @@ import { held } from '../../state.js';
 import type { MenuItem } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/tree.module.css.js';
+import { inSameRow } from './same-row.js';
 import type { TreeProps } from './tree.js';
 
 // A tree's row (tree §2): its `ViewRow`, its toggle, its press and keys; and a row's focus kept when its element is made
@@ -80,9 +81,8 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
   const menu = (e: Event, el: HTMLElement, at?: { x: number; y: number }) => {
     if (!props.onMenu) return;
     e.preventDefault();
-    const r = el.getBoundingClientRect();
     const move = ctx.moveItem?.(item);
-    props.onMenu(item, at ?? { x: r.left, y: r.bottom }, el, move ? { move } : undefined);
+    props.onMenu(item, at ?? { below: inSameRow(el, '[role="treeitem"]') }, el, move ? { move } : undefined);
   };
   ctx.keys(key, (e, row) => {
     if (e.key === 'Enter') {

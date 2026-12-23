@@ -179,7 +179,7 @@ const isPoint = (a: FloatAnchor): a is FloatPoint => typeof a === 'object' && !(
  * Floats `el`, in the document already, from the current scope: shown in the top layer (a manual popover: no panel's
  * clipping, transform or stacking holds it), placed by its anchor, again as the anchor moves, as either is resized and
  * as the window is; not drawn while its anchor is out of sight; `gone` told once when the anchor or its UI leaves the
- * document, or at once where a function finds none.
+ * document, or at once where there is none in it.
  */
 export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
   const { side = 'below', gap = 2, shift = 0, beside, column, root } = options;
@@ -187,7 +187,7 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
   const find = typeof options.anchor === 'function' ? options.anchor : undefined;
   let anchor = point ? undefined : (find?.() ?? (find ? undefined : (options.anchor as Element)));
   if (el.getAttribute('popover') !== 'manual') el.setAttribute('popover', 'manual');
-  if (!point && !anchor) {
+  if (!point && !anchor?.isConnected) {
     options.gone();
     return { place() {}, at: undefined };
   }

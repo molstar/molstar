@@ -94,15 +94,17 @@ touch had none), and stood over the canvas beside the menu.
   torn down first does not keep it: the press is module state, and a later key's click elsewhere read as the pointer's).
   Why: the author's pick of Linear's menus.
 - **What a menu opened from has one, and a press on it closes it** (`openMenu`'s own rule, installed or not, by a mouse,
-  a pen or a touch): the press's click is eaten, so it never opens it again; so does a click with no press (a screen
-  reader's). A menu opened from it by the app takes the open one's place. Why: the button is the menu's own, no press
-  outside; a second tap put a second menu over the first.
+  a pen or a touch): the press's click is eaten, a touch's or a pen's late one too, so it never opens it again; so does
+  a click with no press (a screen reader's). A menu opened from it by the app takes the open one's place. A right press
+  on it is a press elsewhere: the menu closes and the `contextmenu` opens its own (the row's). No tip shows over its own
+  open menu. Why: the button is the menu's own, no press outside; a second tap put a second menu over the first.
 - **Its button may be drawn anew** while it is open: `at` takes a function that finds it (popover §1), and the new one
   is marked, followed, pressed and given the focus in its place. `RowMore` gives its caller such an `at` (a tree makes a
   row again as its node changes). Why: a legend drawn on each hover closed its menu.
-- **`openMenu` returns its close, which says whether it is `closed`**: at once where there is nothing to be by. A button
-  out of sight (focused, then wheeled away) is brought into view first, by the least scroll. Why: Enter there opened a
-  menu that went at once, and a close kept as if it were open made the next press do nothing.
+- **`openMenu` returns its close, which says whether it is `closed`**: at once where nothing in the document is to be
+  by, or `from` left it while the rows were read. A button out of sight (focused, then wheeled away) is brought into
+  view first, by the least scroll. Why: Enter there opened a menu that went at once, and a close kept as if it were open
+  made the next press do nothing.
 - **One menu by the kind of the thing** (`ContextMenus<T>`): the app gives `kindOf(target)` and a route per kind
   (`route(kind, { rows, more?, title?, steps? })`, one a kind); other parts add rows to a kind by name
   (`contribute(kind, { rows, after? })`: after the row `after`, else at the end; merged in registration order). A row is

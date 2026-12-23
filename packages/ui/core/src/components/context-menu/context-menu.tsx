@@ -114,7 +114,8 @@ export function openMenu(at: MenuAt, items: readonly MenuItem[], options: MenuOp
   const given = 'below' in at ? at.below : 'above' in at ? at.above : 'beside' in at ? at.beside : undefined;
   const by = typeof given === 'function' ? given() : given;
   let closed = false;
-  if (given && !by) {
+  // nothing to be by, or it left the document before its rows came: no menu, never one in the window's corner
+  if (given ? !by?.isConnected : options.from && !options.from.isConnected) {
     options.onClose?.();
     return Object.defineProperty(() => {}, 'closed', { value: true }) as unknown as MenuClose;
   }
@@ -281,8 +282,8 @@ let releasing = false;
 const openBy = new WeakMap<Element, MenuClose>();
 
 /**
- * How long after a touch's release its click may come (ms). A mouse's comes with the release; a touch's is told apart,
- * once the browser knows that it was a tap.
+ * How long after its release a touch's or a pen's click may come (ms). A mouse's comes with the release; theirs in a later
+ * task, once the browser knows that it was a tap.
  */
 const TapClickMs = 500;
 
@@ -314,7 +315,7 @@ function eatClick(el: Element): void {
   // no click comes: released elsewhere, cancelled (a scroll), or lost to another window; the next press is another's
   hear<PointerEvent>('pointerup', (e) => {
     DomHost.clearTimeout(release);
-    release = DomHost.setTimeout(mine.end, e.pointerType === 'touch' ? TapClickMs : 0);
+    release = DomHost.setTimeout(mine.end, e.pointerType === 'mouse' ? 0 : TapClickMs);
   });
   for (const type of ['pointerdown', 'pointercancel']) hear(type, mine.end);
   // the window's own, not a blur in it
@@ -323,7 +324,8 @@ function eatClick(el: Element): void {
 
 /**
  * In an open menu's scope: a press on what it opened from closes it, its click run by nobody, so the same press never
- * opens it again; a click with no press there (a screen reader's) does the same.
+ * opens it again; a click with no press there (a screen reader's) does the same. A right press closes it as one elsewhere
+ * does: its `contextmenu` opens what it opens.
  */
 function ownPresses(button: () => Element | undefined, close: () => void): void {
   on<PointerEvent>(
@@ -331,9 +333,9 @@ function ownPresses(button: () => Element | undefined, close: () => void): void 
     'pointerdown',
     (e) => {
       const el = button();
-      if (e.button !== 0 || !el || !isInside(e, el)) return;
+      if (!el || !isInside(e, el)) return;
       close();
-      eatClick(el);
+      if (e.button === 0) eatClick(el);
     },
     { capture: true },
   );
@@ -371,9 +373,7 @@ export function installMenuPress(root: HTMLElement): () => void {
   let release: unknown;
   const forget = () => {
     DomHost.clearTimeout(release);
-    if (activePress?.owner !== owner) return;
-    if (spent?.on === activePress.anchor) spent.end();
-    activePress = undefined;
+    if (activePress?.owner === owner) activePress = undefined;
   };
   const offs = [
     on<PointerEvent>(
@@ -396,7 +396,7 @@ export function installMenuPress(root: HTMLElement): () => void {
       },
       { capture: true },
     ),
-    // the press ends: forgotten after its click (released outside the root: no click comes)
+    // the press ends: what opens after is not its own (its click, when it comes, is `eatClick`'s)
     on(window, 'pointerup', () => {
       DomHost.clearTimeout(release);
       release = DomHost.setTimeout(forget, 0);
@@ -407,10 +407,14 @@ export function installMenuPress(root: HTMLElement): () => void {
   ];
   // a press it started ends with it, its scope's end or its uninstall (no release will come to forget it): the press is
   // module state, and a later key's click elsewhere read as the pointer's (its menu opened with no row ringed)
-  onCleanup(forget);
+  const end = () => {
+    if (activePress?.owner === owner && spent?.on === activePress.anchor) spent.end();
+    forget();
+  };
+  onCleanup(end);
   return () => {
     for (const off of offs) off();
-    forget();
+    end();
   };
 }
 

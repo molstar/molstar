@@ -122,11 +122,10 @@ function Mark(props: { icon: IconName; tip: string | ReadonlyState<string>; fail
   );
 }
 
-/** Opens a cell's "…" (or the root's Add) at a point, read as it opens. */
+/** Opens a cell's "…" (or the root's Add), its rows read first; none where its page closed meanwhile (`openMenu`). */
 function openCellMenu(model: StateTreePageModel, ref: string, anchor: HTMLElement, at: MenuAt) {
   void model.menu(ref).then((items) => {
-    if (!items.length || ('x' in at && !anchor.isConnected)) return;
-    openMenu(at, items, { from: anchor });
+    if (items.length) openMenu(at, items, { from: anchor });
   });
 }
 

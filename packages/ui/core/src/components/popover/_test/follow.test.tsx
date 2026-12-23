@@ -208,10 +208,13 @@ describe('a floating part and its anchor', () => {
     expect(hidden(f.el)).toBe(false);
   });
 
-  it('a function that finds nothing at the start ends it at once', () => {
-    const f = floats(() => undefined);
-    expect(f.gone).toHaveBeenCalledTimes(1);
-    expect(f.el.getAttribute('popover')).toBe('manual');
+  it('with nothing in the document to be by it ends at once: not found, or taken out before', () => {
+    for (const anchor of [() => undefined, document.createElement('button'), () => document.createElement('button')]) {
+      const f = floats(anchor);
+      expect(f.gone).toHaveBeenCalledTimes(1);
+      expect(f.at()).toBe('');
+      dispose();
+    }
   });
 
   it('hears a scroll inside its anchor’s shadow root', () => {

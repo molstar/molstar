@@ -175,8 +175,8 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
           void model.pick(key);
         } else if (isMenuKey(e)) {
           e.preventDefault();
-          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          menu(e.currentTarget as HTMLElement, { x: r.left, y: r.bottom });
+          const el = e.currentTarget as HTMLElement;
+          menu(el, { below: el });
         }
       }}
       trailing={

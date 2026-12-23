@@ -13,6 +13,7 @@ import { type MenuAt, menuPressActive } from '../context-menu/context-menu.js';
 import { openRouteMenu } from '../context-menu/menu-routes.js';
 import type { ContextMenus } from '../context-menu/routes.js';
 import { Icon } from '../icon/icon.js';
+import { inSameRow } from '../tree/same-row.js';
 import { classes } from './_generated/row.module.css.js';
 
 /**
@@ -31,10 +32,10 @@ export function RowMore<T>(props: {
 }) {
   const open = (anchor: HTMLElement, e: MouseEvent) => {
     const menu = props.menu;
-    if (!menu) return props.open?.(anchor, { below: sameMore(anchor) });
+    if (!menu) return props.open?.(anchor, { below: inSameRow(anchor, '[data-row-more] button') });
     // a key's click rings the first row; a press's (its click run at once, `installMenuPress`) is the pointer's
     const keyboard = e.detail === 0 && !menuPressActive();
-    openRouteMenu(menu.menus, menu.target, { below: sameMore(anchor) }, { keyboard });
+    openRouteMenu(menu.menus, menu.target, { below: inSameRow(anchor, '[data-row-more] button') }, { keyboard });
   };
   const button = () => {
     const el = (
@@ -57,17 +58,4 @@ export function RowMore<T>(props: {
       {props.when ? <Show when={props.when}>{button}</Show> : button()}
     </span>
   );
-}
-
-/** Finds a row's "…": itself, or once its tree made the row again, the one of the row of that key. */
-function sameMore(button: HTMLElement): () => HTMLElement | undefined {
-  const row = button.closest<HTMLElement>('[data-tree-key]');
-  const tree = row?.closest('[role="tree"]');
-  return () => {
-    if (button.isConnected || !tree) return button;
-    const now = [...tree.querySelectorAll<HTMLElement>('[data-tree-key]')].find(
-      (r) => r.dataset.treeKey === row!.dataset.treeKey,
-    );
-    return now?.querySelector<HTMLElement>('[data-row-more] button') ?? undefined;
-  };
 }

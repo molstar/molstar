@@ -56,15 +56,10 @@ function Mark(props: { icon: IconName; tip: string }) {
 /** A row with no menu: its "…" slot kept empty. */
 const NoMenu = new State(false).asReadonly;
 
-/** Where each tree's last menu opened: its row (a rename from it opens over that row). */
-const MenuRows = new WeakMap<SceneTreeModel, HTMLElement>();
-
 /** The menu at a point, over the viewer's root (the row's "…" and its right-click). */
 function menuAt(model: SceneTreeModel, row: SceneRow, anchor: HTMLElement, at: MenuAt) {
   const items = model.menu(row);
-  if (!items.length) return;
-  MenuRows.set(model, anchor.closest<HTMLElement>('[role="treeitem"]') ?? anchor);
-  openMenu(at, items, { from: anchor });
+  if (items.length) openMenu(at, items, { from: anchor });
 }
 
 /** What a row shows: its icon, label, facts, the marks, the eye and "…" (its key marked for the one pointer listener). */
@@ -157,7 +152,7 @@ function rowLine(
 }
 
 /** Rename a component in place: a field over its row, Enter keeps, Escape leaves it. */
-function Rename(props: { model: SceneTreeModel; id: string; anchor: HTMLElement }) {
+function Rename(props: { model: SceneTreeModel; id: string; anchor: HTMLElement | (() => HTMLElement | undefined) }) {
   const { model, id } = props;
   const text = new State(model.node(id).value?.label ?? '');
   const field = (
@@ -178,7 +173,9 @@ function Rename(props: { model: SceneTreeModel; id: string; anchor: HTMLElement 
 function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
   const { model, ctx } = props;
   let host!: HTMLElement;
-  const anchor = derive(model.renaming, (id) => (id ? (MenuRows.get(model) ?? host) : undefined));
+  // over the renamed node's row as it is now (made again as the node changes); with none shown, over the tree
+  const rowOf = (id: string) =>
+    [...host.querySelectorAll<HTMLElement>('[data-tree-key]')].find((r) => r.dataset.treeKey === id);
   let unpicking: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(unpicking));
   const tree = () => (
@@ -245,8 +242,6 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
       const id = model.picked.value;
       if (!id || model.node(id).value?.kind !== 'component') return;
       e.preventDefault();
-      const row = host.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]');
-      if (row) MenuRows.set(model, row);
       model.renaming.set(id);
     }
   };
@@ -279,8 +274,8 @@ function SceneTree(props: { model: SceneTreeModel; ctx: StructViewContext }) {
           )
         }
       </Show>
-      <Show when={derive([model.renaming, anchor], (id, a) => (id && a ? { id, a } : undefined))}>
-        {({ id, a }) => <Rename model={model} id={id} anchor={a} />}
+      <Show when={model.renaming}>
+        {(id) => <Rename model={model} id={id} anchor={rowOf(id) ? () => rowOf(id) : host} />}
       </Show>
     </div>
   );

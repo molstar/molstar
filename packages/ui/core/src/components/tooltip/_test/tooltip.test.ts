@@ -48,6 +48,19 @@ describe('tooltips', () => {
     expect(tip().hidden).toBe(true);
   });
 
+  it('is none over the open menu of its own button, and is back once that closed', () => {
+    a().setAttribute('aria-haspopup', 'menu');
+    a().setAttribute('aria-expanded', 'true');
+    over(a());
+    vi.advanceTimersByTime(400);
+    expect(tip().hidden).toBe(true);
+    a().removeAttribute('aria-expanded');
+    a().dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
+    over(a());
+    vi.advanceTimersByTime(400);
+    expect(tip().hidden).toBe(false);
+  });
+
   it('is never shown empty (an empty data-tip: a tooltip without a name)', () => {
     a().dataset.tip = '';
     over(a());

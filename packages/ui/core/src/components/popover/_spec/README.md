@@ -18,8 +18,8 @@ and says when it ends. Code comments cite its sections (`popover §1`).
   its anchor until the scope ends. Why the top layer: a panel's clipping, an ancestor's `transform` or `contain` and the
   order of layers cannot hold it, so no wrapper outside the UI root is needed.
 - **The anchor** is an element, a point (a pointer's: it stays), or a function that finds the element, asked again when
-  the one it gave left the document (a row drawn anew has another button). One that finds none ends it (`gone`), at the
-  start too.
+  the one it gave left the document (a row drawn anew has another button). With none in the document it ends (`gone`),
+  at the start too, never in the window's corner.
 - **It ends with its anchor and with its UI**: either out of the document is told once (`gone`), and whoever opened it
   closes it. Closed so with the focus in it, the focus goes to the nearest thing left around the anchor that takes one.
   Why: a menu over nothing, its keys still taken.

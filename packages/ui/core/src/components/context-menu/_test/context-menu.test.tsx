@@ -1291,24 +1291,26 @@ describe('a menu and what it opens from (popover §1, §3)', () => {
     expect(list.getAttribute('aria-expanded')).toBe('true');
   });
 
-  const tap = (el: Element, pointerType = 'touch') => {
+  /** A press as a browser sends it: a mouse's click with its release, a touch's or a pen's in a later task. */
+  const tap = async (el: Element, pointerType = 'touch') => {
     const o = { bubbles: true, cancelable: true, button: 0, pointerType };
     el.dispatchEvent(new PointerEvent('pointerdown', o));
     el.dispatchEvent(new PointerEvent('pointerup', o));
+    if (pointerType !== 'mouse') await new Promise((r) => setTimeout(r, 20));
     el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
   };
 
-  it('a press on what it opened from closes it, and does not open it again, with no install and any pointer', () => {
+  it('a press on what it opened from closes it, and does not open it again, with no install and any pointer', async () => {
     const { more } = inRoot();
     more.addEventListener('click', () => openMenu({ below: more }, one));
     for (const pointer of ['touch', 'mouse', 'pen']) {
-      tap(more, pointer);
+      await tap(more, pointer);
       expect(menus(), pointer).toHaveLength(1);
-      tap(more, pointer);
+      await tap(more, pointer);
       expect(menus(), pointer).toHaveLength(0);
     }
-    tap(more);
-    tap(document.body);
+    await tap(more);
+    await tap(document.body);
     expect(menus()).toHaveLength(0);
     // a click with no press (a screen reader's) closes it too
     more.click();
@@ -1316,10 +1318,50 @@ describe('a menu and what it opens from (popover §1, §3)', () => {
     more.click();
     expect(menus()).toHaveLength(0);
     // and the key after a press that closed it opens it
-    tap(more);
-    tap(more);
+    await tap(more);
+    await tap(more);
     more.click();
     expect(menus()).toHaveLength(1);
+  });
+
+  it('a pen’s press with the install: its late click neither closes the menu nor opens another', async () => {
+    const { ui, more } = inRoot();
+    more.setAttribute('aria-haspopup', 'menu');
+    more.addEventListener('click', () => openMenu({ below: more }, one));
+    const uninstall = createRoot((d) => {
+      installMenuPress(ui);
+      return d;
+    });
+    await tap(more, 'pen');
+    expect(menus()).toHaveLength(1);
+    await tap(more, 'pen');
+    expect(menus()).toHaveLength(0);
+    uninstall();
+  });
+
+  it('a right press on what it opened from is a press elsewhere: its own menu takes the place', () => {
+    const { ui, more } = inRoot();
+    ui.addEventListener('contextmenu', (e) => openMenu({ x: e.clientX, y: e.clientY }, one, { from: ui }));
+    openMenu({ below: more }, one);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
+    expect(menus()).toHaveLength(0);
+    more.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    expect(menus()).toHaveLength(1);
+  });
+
+  it('nothing opens by, or from, what is not in the document', () => {
+    const { ui, more } = inRoot();
+    more.remove();
+    const onClose = vi.fn();
+    for (const at of [{ below: more }, { below: () => more }, { x: 5, y: 5 }]) {
+      expect(openMenu(at, one, { from: more, onClose }).closed).toBe(true);
+      expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    }
+    expect(onClose).toHaveBeenCalledTimes(3);
+    // what it is by is asked for, though what it was opened from was made again
+    const next = document.createElement('button');
+    ui.append(next);
+    expect(openMenu({ below: () => next }, one, { from: more }).closed).toBe(false);
   });
 
   it('what it opened from never has two: another takes its place', () => {
@@ -1359,7 +1401,7 @@ describe('a menu and what it opens from (popover §1, §3)', () => {
     expect(now.hasAttribute('aria-expanded')).toBe(false);
     now.addEventListener('click', () => openMenu({ below: find }, one));
     openMenu({ below: find }, one);
-    tap(now);
+    await tap(now);
     expect(menus()).toHaveLength(0);
   });
 

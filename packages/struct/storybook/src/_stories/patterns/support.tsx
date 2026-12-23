@@ -11,7 +11,7 @@
 // theme columns, the rules list) is the story's; what is inside a `Docked` place is the pattern, built from
 // `@molstar/ui` and the viewer's parts only, setting no padding, gap or type of its own.
 
-import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { type Child, defineElements, domView } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
@@ -91,7 +91,7 @@ export function View(props: {
 }
 
 /** A row's "…" menu at its button (what every row's menu holds in the patterns: stand-ins). */
-export function openRowMenu(anchor: HTMLElement, items: readonly MenuItem[], at?: { x: number; y: number }) {
+export function openRowMenu(anchor: HTMLElement, items: readonly MenuItem[], at?: MenuAt) {
   openMenu(at ?? { below: anchor }, items, { from: anchor });
 }
 
