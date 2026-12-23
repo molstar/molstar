@@ -6,6 +6,7 @@
 
 import { announce, DomHost, frames, on, requireScope } from '../../dom/index.js';
 import type { MenuItem } from '../context-menu/context-menu.js';
+import { placeFloat } from '../popover/place.js';
 import { classes as tip } from '../tooltip/_generated/tooltip.module.css.js';
 import { RowControls } from './row.js';
 import type { TreeProps } from './tree.js';
@@ -312,9 +313,20 @@ export function treeMove<R>(
       announce(reason, { from: content });
     }
     tipEl.hidden = false;
-    tipEl.style.transform = `translate(${x + 12}px, ${y + 16}px)`;
     if (typeof tipEl.showPopover === 'function' && tipEl.isConnected && !tipEl.matches(':popover-open'))
       tipEl.showPopover();
+    // under the pointer and past it, clear of its arrow; above it or to its left at the window's edges (popover §2)
+    const at = placeFloat({
+      anchor: { left: x, right: x, top: y, bottom: y },
+      bounds: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight },
+      width: tipEl.offsetWidth,
+      height: tipEl.offsetHeight,
+      side: 'below',
+      align: 'start',
+      gap: 16,
+      shift: -12,
+    });
+    tipEl.style.transform = `translate(${at.x}px, ${at.y}px)`;
   };
 
   const unmark = (d: Drag<R>) => {
