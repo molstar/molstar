@@ -534,7 +534,7 @@ narrow width, a corner stack with "N more"). **Precedent**: Figma's canvas under
 | D8 sections with a count | shell/model › 2. The model |
 | D9 keeping the layout, lazy views, ordered contributions | shell/model › 2. The model |
 | D10 bands along an edge of the content | shell/model › 2.1 The main area's region: the split stage |
-| D3 items by priority, the activity, tool groups, the subject, compact keeps four | stage › 3.2 The toolbar › Items yield by priority |
+| D3 items by priority, the activity, tool groups, the subject, compact keeps four | item-line › 2. The fit › By priority |
 | D3 the subject's shared summary | status › 2. The views › SelectionSummary |
 | D3 a middle cut | styles › 10. Shared patterns › A middle cut |
 | D1 the content share's insets | shell/model › 2.1 The main area's region › The content share's insets |
