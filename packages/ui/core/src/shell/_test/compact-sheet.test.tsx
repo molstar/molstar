@@ -11,7 +11,9 @@
 // (the app's rest) leaves the sheet, and is back when the group wakes.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { classes as cut } from '../../components/cut-text/_generated/cut-text.module.css.js';
 import { flush } from '../../dom/index.js';
+import { adoptStyles } from '../../styles/registry.js';
 import { classes } from '../_generated/compact.module.css.js';
 import { findView } from '../layout.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
@@ -92,5 +94,19 @@ describe('the compact sheet (shell §3.7)', () => {
     m.shell.show('chart');
     flush();
     expect(inSheet()).toBe('layers');
+  });
+
+  it('a bar button is as wide as its label asks, and a label out of room is cut, never over the next one', () => {
+    adoptStyles(document);
+    m = mountShell([...views(), probeView('about', { order: 2 })], { mode: 'compact' });
+    const bar = [...m.root.querySelectorAll<HTMLElement>(`.${classes.button}`)];
+    expect(bar.map((b) => b.textContent)).toEqual(['Home', 'Layers', 'More']);
+    for (const b of bar) {
+      const label = b.lastElementChild as HTMLElement;
+      expect(label.classList.contains(cut.cut)).toBe(true);
+      expect(getComputedStyle(b).flex).toBe('1 1 auto');
+      expect(getComputedStyle(label).maxWidth).toBe('100%');
+      expect(getComputedStyle(label).overflow).toBe('hidden');
+    }
   });
 });

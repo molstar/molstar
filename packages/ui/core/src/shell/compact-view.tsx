@@ -8,6 +8,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { openMenu } from '../components/context-menu/context-menu.js';
+import { CutText } from '../components/cut-text/cut-text.js';
 import { Icon } from '../components/icon/icon.js';
 import { effect, For, Show } from '../dom/index.js';
 import { classes } from './_generated/compact.module.css.js';
@@ -152,7 +153,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                     }}
                   >
                     <Icon name={def.icon} />
-                    <span>{def.title}</span>
+                    <CutText class={classes.label} text={def.title} part="none" />
                   </button>
                 );
               }}
@@ -185,7 +186,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                 }}
               >
                 <Icon name="ellipsis" />
-                <span>{shell.labels.more}</span>
+                <CutText class={classes.label} text={shell.labels.more} part="none" />
               </button>
             )}
           </Show>

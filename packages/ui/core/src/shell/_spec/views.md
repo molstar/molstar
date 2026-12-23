@@ -304,18 +304,19 @@ keeps its state (a canvas is not rebuilt).
 ### 3.7 Compact and embedded
 
 - **Compact**: the tree is not rendered; the main area sits over a bottom sheet (`min(45cqh, 420px)`) and a bar of 44 px
-  buttons (a touch target; icon and label). The sheet shows the card, else the view picked last (from the bar or More,
-  by a `show`, a window opened or raised: a window is a card here); a bar button picked again closes the sheet; its ✕
-  closes the card or the window, or the sheet. Every `show` of a docked or window view picks it, also one that changes
-  no layout (a view already active in an open group: `ShellModel.lastShow`, a new value per call); a pane's picks
-  nothing. A view whose group is folded (the app's `rest`, a fold, its column's head folded) leaves the sheet, and is
-  back when the group wakes. Why: the sheet followed the layout's open views only, so a show of an open one picked
-  nothing, and the app could not put the sheet away. The bar holds the `compactBar` views docked beside the main area;
-  the rest are under More. The main area's region and bands stay as they are: their views are never in the sheet (a body
-  is in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden
-  (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of
-  sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's
-  corner brings them back: hidden controls are hidden at any width.
+  buttons (a touch target; icon and label, each as wide as its label asks and an equal share of the rest; out of room
+  the labels are cut, styles §10: equal buttons ran the long ones together at 390 px). The sheet shows the card, else
+  the view picked last (from the bar or More, by a `show`, a window opened or raised: a window is a card here); a bar
+  button picked again closes the sheet; its ✕ closes the card or the window, or the sheet. Every `show` of a docked or
+  window view picks it, also one that changes no layout (a view already active in an open group: `ShellModel.lastShow`,
+  a new value per call); a pane's picks nothing. A view whose group is folded (the app's `rest`, a fold, its column's
+  head folded) leaves the sheet, and is back when the group wakes. Why: the sheet followed the layout's open views only,
+  so a show of an open one picked nothing, and the app could not put the sheet away. The bar holds the `compactBar`
+  views docked beside the main area; the rest are under More. The main area's region and bands stay as they are: their
+  views are never in the sheet (a body is in one frame; taken into the sheet, its pane would be blank). No windows
+  layer. The rail hidden (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the
+  sheet's view paused, out of sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's
+  toggle in the main area's corner brings them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,

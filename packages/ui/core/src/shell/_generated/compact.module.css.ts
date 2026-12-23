@@ -13,6 +13,7 @@ export const classes = {
   'button': 'msui-shell-compact-button',
   'compact': 'msui-shell-compact-compact',
   'content': 'msui-shell-compact-content',
+  'label': 'msui-shell-compact-label',
   'sheet': 'msui-shell-compact-sheet',
   'tabs': 'msui-shell-compact-tabs',
 } as const;
@@ -65,11 +66,12 @@ defineStyles('shell/compact.module.css', `@layer msui.components {
 
 .msui-shell-compact-button {
   min-width: 0;
+  padding-inline: calc(var(--msui-unit) / 2);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   flex-direction: column;
-  flex: 1 1 0;
+  flex: auto;
   justify-content: center;
   align-items: center;
   gap: 0;
@@ -82,6 +84,10 @@ defineStyles('shell/compact.module.css', `@layer msui.components {
   &[aria-selected="true"] {
     color: var(--msui-accent);
   }
+}
+
+.msui-shell-compact-label {
+  max-width: 100%;
 }
 }
 `);
