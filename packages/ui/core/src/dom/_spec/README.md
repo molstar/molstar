@@ -100,8 +100,10 @@ its sections (`dom §2.2`). The code is the truth for how.
 
 ## 4. JSX and rendering
 
-- The automatic runtime at `@molstar/ui/dom/jsx-runtime` (`"jsxImportSource": "@molstar/ui/dom"`). A component runs once
-  and returns DOM. Custom elements add their JSX props to `CustomElements` by declaration merging.
+- The automatic runtime at `@molstar/ui/dom/jsx-runtime` (`"jsxImportSource": "@molstar/ui/dom"`). Every source of the
+  library with JSX names it in its first line too. Why: an app with React's JSX may bundle the sources, its own setting
+  for all. A component runs once and returns DOM. Custom elements add their JSX props to `CustomElements` by declaration
+  merging.
 - **Namespace**: SVG tags in the SVG namespace. The tags HTML shares (`a`, `title`, `style`, `script`) are SVG when made
   under an SVG element (a function child of one, a region's or a `For` entry's render whose place is in one: not a
   `foreignObject`; a render into a fragment keeps the namespace of what renders it), when they hold SVG content (an
@@ -164,7 +166,8 @@ its sections (`dom §2.2`). The code is the truth for how.
   `release()`) the key cancels it, its default prevented, and reaches nothing else, its repeats neither; the next Escape
   is whatever is open's. One listener a document, on the window's capture, there while a gesture that asked for it
   lives. Why: the hand is on the drag, not on the card around it; heard any later, a layer's dismissal (the document's
-  capture) takes the key first.
+  capture) takes the key first. A text's edit holds it too (field §3), so a key that ends an IME composition is let
+  through.
 - **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
   scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
   the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says

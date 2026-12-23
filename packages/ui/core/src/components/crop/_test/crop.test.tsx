@@ -211,6 +211,13 @@ describe('a crop over a picture (crop §1)', () => {
     expect(m.steps).toHaveLength(was);
   });
 
+  it('a box drawn where there was none and cleared again is two steps', () => {
+    const m = mount();
+    m.drag(m.el, [20, 20], [60, 60]);
+    m.key('Delete');
+    expect(m.steps.map((b) => !!b)).toEqual([true, false]);
+  });
+
   it('a key held is one step, and Escape gives the box back', () => {
     const m = mount(box);
     m.el.focus();

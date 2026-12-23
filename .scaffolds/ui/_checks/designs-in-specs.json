@@ -29,7 +29,8 @@
     "table": "packages/ui/core/src/components/table/_spec/README.md",
     "zoom": "packages/ui/core/src/components/zoom/_spec/README.md",
     "history": "packages/ui/core/src/history/_spec/README.md",
-    "input": "packages/ui/core/src/input/_spec/README.md"
+    "input": "packages/ui/core/src/input/_spec/README.md",
+    "react": "packages/ui/core/src/react/_spec/README.md"
   },
   "pending": []
 }

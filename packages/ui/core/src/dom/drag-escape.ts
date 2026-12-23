@@ -24,7 +24,8 @@ function attach(doc: Document): Drags {
   const target: EventTarget = doc.defaultView ?? doc;
   const onKey = (event: Event) => {
     const e = event as KeyboardEvent;
-    if (e.key !== 'Escape') return;
+    // (one that ends an IME composition is the composition's: a text's edit is held while it is typed)
+    if (e.key !== 'Escape' || e.isComposing) return;
     if (!e.repeat) drags.held = false;
     const cancel = drags.cancels[drags.cancels.length - 1];
     if (!cancel && !drags.held) return;
