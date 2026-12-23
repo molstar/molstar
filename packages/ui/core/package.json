@@ -44,6 +44,11 @@
       "types": "./lib/commands/command-menu/footer.d.ts",
       "import": "./lib/commands/command-menu/footer.js"
     },
+    "./commands/command-menu/lazy-menu": {
+      "molstar-src": "./src/commands/command-menu/lazy-menu.tsx",
+      "types": "./lib/commands/command-menu/lazy-menu.d.ts",
+      "import": "./lib/commands/command-menu/lazy-menu.js"
+    },
     "./commands/command-menu/list": {
       "molstar-src": "./src/commands/command-menu/list.tsx",
       "types": "./lib/commands/command-menu/list.d.ts",

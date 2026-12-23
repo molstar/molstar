@@ -335,7 +335,7 @@ function FindUnderBox(props: {
     setText(text, asks.value.note);
     setAttr(note, 'data-error', asks.value.error !== undefined ? '' : undefined);
   });
-  const loaded = state(findLoader.module);
+  const loaded = state(findLoader.value);
   const failed = state(false);
   const live = getScope()!;
   const load = () => {

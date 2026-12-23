@@ -10,12 +10,14 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deepActiveElement, flush } from '../../../dom/index.js';
+import { deepActiveElement, flush, render } from '../../../dom/index.js';
 import { flushAnnouncements } from '../../../dom/announce.js';
 import { announcerRegion } from '../../../testing/announcer.js';
 import type { CommandDefinition } from '../../types.js';
 import {
+  CommandMenu,
   type CommandMenuLabels,
+  type CommandMenuProps,
   DefaultCommandMenuLabels,
   DefaultFindLabels,
   type FindAnswer,
@@ -24,6 +26,8 @@ import {
   type FindSource,
 } from '../command-menu.js';
 import { type FindModule, findLoader } from '../find-load.js';
+import { LazyMenu } from '../lazy-menu.js';
+import { LoadOnce } from '../../../load-once.js';
 import { manager, mount } from './fixture.js';
 
 // One search box for the command list and find (commands §5.1, §5.6): the same input whoever lists, true counts, rows
@@ -319,6 +323,87 @@ describe('words', () => {
     flush();
     expect(t.container.textContent).toContain('«options»');
     expect(words(t.container)).toEqual([]);
+  });
+});
+
+describe('a menu whose code loads at the first open (§5.8)', () => {
+  const View = (p: CommandMenuProps) => <CommandMenu {...p} />;
+  function open() {
+    const opened = new State<object | undefined>(undefined);
+    let come: () => void = () => {};
+    let fail: (e: Error) => void = () => {};
+    let loads = 0;
+    const view = new LoadOnce(() => {
+      loads++;
+      return new Promise<typeof View>((resolve, reject) => {
+        come = () => resolve(View);
+        fail = reject;
+      });
+    });
+    const host = document.createElement('div');
+    const before = document.createElement('textarea');
+    document.body.append(before, host);
+    const close = () => opened.set(undefined);
+    render(
+      () => (
+        <LazyMenu opened={opened} view={view} label="Search" onClose={close}>
+          {(_, V, typed) => <V manager={manager([command('a', 'Alpha')])} onClose={close} initial={typed} />}
+        </LazyMenu>
+      ),
+      host,
+    );
+    before.focus();
+    const start = async () => {
+      opened.set({});
+      await wait(0);
+    };
+    return {
+      opened,
+      host,
+      before,
+      start,
+      come: () => (come(), wait(0)),
+      fail: (e: Error) => (fail(e), wait(0)),
+      loads: () => loads,
+    };
+  }
+  const combobox = (el: HTMLElement) => el.querySelector<HTMLInputElement>('input[role=combobox]');
+
+  it('what is typed meanwhile is the menu’s, not the field’s that had the focus, which has it back', async () => {
+    const t = open();
+    await t.start();
+    const field = deepActiveElement() as HTMLInputElement;
+    expect(t.host.contains(field)).toBe(true);
+    expect(field.getAttribute('aria-label')).toBe('Search');
+    field.value = 'al';
+    await t.come();
+    expect(combobox(t.host)?.value).toBe('al');
+    expect(deepActiveElement()).toBe(combobox(t.host));
+    expect(field.isConnected).toBe(false);
+    combobox(t.host)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    flush();
+    expect(deepActiveElement()).toBe(t.before);
+    // there now: no field the next time
+    await t.start();
+    expect(combobox(t.host)?.value).toBe('');
+    expect(t.loads()).toBe(1);
+  });
+
+  it('Escape before it is there closes it; a load that fails closes it, and the next open loads again', async () => {
+    const t = open();
+    await t.start();
+    deepActiveElement()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await wait(0);
+    expect(t.opened.value).toBeUndefined();
+    expect(deepActiveElement()).toBe(t.before);
+    await t.start();
+    await t.fail(new Error('offline'));
+    expect(t.opened.value).toBeUndefined();
+    expect(deepActiveElement()).toBe(t.before);
+    await t.start();
+    await t.come();
+    expect(combobox(t.host)).not.toBeNull();
+    expect(t.loads()).toBe(2);
   });
 });
 

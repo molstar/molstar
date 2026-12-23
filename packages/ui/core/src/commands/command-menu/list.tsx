@@ -121,7 +121,7 @@ export function ListMode(
   };
   if (listed.length) {
     const scope = getScope()!;
-    if (findLoader.module) answers(findLoader.module);
+    if (findLoader.value) answers(findLoader.value);
     // not loaded: the commands alone
     else
       void findLoader.load().then(

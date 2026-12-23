@@ -15,6 +15,7 @@ import { flush, flushFrame, render } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewer } from '../index.js';
 import { CommandMenuModel } from '../views/menu/menu-model.js';
+import { LoadOnce } from '@molstar/ui/load-once';
 import { CommandMenuLayer, loadCommandMenu } from '../views/menu/menu-view.js';
 import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -433,7 +434,10 @@ describe('with a structure (F-CMD-3, F-CMD-8)', () => {
     document.body.append(field, host);
     let done!: () => void;
     const gate = new Promise<void>((r) => (done = r));
-    const dispose = render(() => <CommandMenuLayer model={model} load={() => gate.then(loadCommandMenu)} />, host);
+    const dispose = render(
+      () => <CommandMenuLayer model={model} view={new LoadOnce(() => gate.then(loadCommandMenu))} />,
+      host,
+    );
     try {
       field.focus();
       // a press on a button that takes no focus (Safari's): the field keeps it as the menu opens
