@@ -63,6 +63,8 @@
   --msui-shell-head-row: var(--msui-shell-button);
   --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
 
+  /* what a part puts in it (`PartView.dock`: a card) is placed in it, the rail beside it */
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;

@@ -91,6 +91,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   min-width: 0;
   min-height: 0;
   display: flex;
+  position: relative;
 }
 
 .msui-shell-split {

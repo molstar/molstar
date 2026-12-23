@@ -17,6 +17,7 @@ import { layers } from '../parts/layers.js';
 import { placements } from '../parts/placements.js';
 import { rail } from '../parts/rail.js';
 import { windows } from '../parts/windows.js';
+import { adoptStyles } from '../../styles/registry.js';
 import type { ShellPart } from '../shell-part.js';
 import type { ShellOptions } from '../shell-types.js';
 import { key, type Mounted, mountShell, probeView } from './fixture.js';
@@ -135,7 +136,10 @@ describe('each part alone is drawn', () => {
     mount([layers()]);
     m.shell.show('about');
     flush();
-    expect(m.q('[data-card="about"]')).not.toBeNull();
+    // the card is placed in the docked tree's box, the rail beside it
+    adoptStyles(document);
+    const card = m.q('[data-card="about"]')!;
+    expect(getComputedStyle(card.parentElement!.parentElement!).position).toBe('relative');
     m.shell.show('help');
     flush();
     expect(m.frame('help')!.closest('[role="region"]')!.getAttribute('aria-label')).toBe('Help');
