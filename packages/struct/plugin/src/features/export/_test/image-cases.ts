@@ -146,7 +146,15 @@ export function imageCases(
         fov: (cam.fov * Math.PI) / 180,
         mode: cam.projection,
       };
-      const env = { config: p.plugin.config, look: p.models.canvas.look().value, canvas3d: p.engine.canvas3d!, camera };
+      const canvas3d = p.engine.canvas3d!;
+      const env = {
+        config: p.plugin.config,
+        look: p.models.canvas.look().value,
+        canvas3d,
+        camera,
+        effects: canvas3d.effects.all,
+        traces: p.engine.canvas3dContext!.passes.set.has('illumination'),
+      };
       const signal = new AbortController().signal;
       // what the tiles cannot draw at this zoom (an effect reaching past the overlap) is off in the untiled one too
       let off: readonly string[] = [];
