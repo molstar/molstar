@@ -48,9 +48,21 @@ function attach(doc: Document): Drags {
 
 const Began = 'msui-drag-began';
 
-/** Says that a drag began in `doc` (dom §6), to whatever a press under way would else show (a tip). */
-export function dragBegan(doc: Document): void {
+/** The drag that began last in a document: whether it is on still. */
+const last = new WeakMap<Document, () => boolean>();
+
+/**
+ * Says that a pointer's drag began in `doc` (dom §6), to whatever a press under way would else show (a tip). `isOn`:
+ * whether it is on still, asked when it matters, so however it ends it has ended.
+ */
+export function dragBegan(doc: Document, isOn: () => boolean): void {
+  last.set(doc, isOn);
   doc.dispatchEvent(new Event(Began));
+}
+
+/** Whether a pointer drags something in `doc` now. */
+export function isDragging(doc: Document): boolean {
+  return last.get(doc)?.() ?? false;
 }
 
 /** Hears every drag that begins in `doc`, for the current scope's life; returns its removal. */
@@ -60,8 +72,11 @@ export function onDragBegan(doc: Document, fn: () => void): () => void {
 
 /** What a gesture tells of its drag (`dragEscape`). */
 export interface DragEscape {
-  /** A drag begins: Escape calls `cancel`, until `release`. */
-  hold(cancel: () => void): void;
+  /**
+   * A drag begins: Escape calls `cancel`, until `release`. `pointer` (default true): a pointer's, said to the document
+   * (`dragBegan`); an edit held by a key or by typing is no drag.
+   */
+  hold(cancel: () => void, pointer?: boolean): void;
   /** The drag ended, however. */
   release(): void;
 }
@@ -90,11 +105,12 @@ export function dragEscape(doc: Document): DragEscape {
     byDocument.delete(doc);
   });
   return {
-    hold(cancel) {
+    hold(cancel, pointer = true) {
       release();
-      mine = () => cancel();
-      of.cancels.push(mine);
-      dragBegan(doc);
+      const held = () => cancel();
+      mine = held;
+      of.cancels.push(held);
+      if (pointer) dragBegan(doc, () => mine === held);
     },
     release,
   };

@@ -59,7 +59,7 @@ export {
   requestFrame,
   requestFrameCallback,
 } from './frame.js';
-export { type DragEscape, dragBegan, dragEscape, onDragBegan } from './drag-escape.js';
+export { type DragEscape, dragBegan, dragEscape, isDragging, onDragBegan } from './drag-escape.js';
 export { DomHost } from './host.js';
 export type {
   Child,

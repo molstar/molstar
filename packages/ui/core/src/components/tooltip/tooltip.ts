@@ -11,6 +11,7 @@ import {
   observeResize,
   on,
   onCleanup,
+  isDragging,
   onDragBegan,
   restartable,
 } from '../../dom/index.js';
@@ -92,7 +93,8 @@ function groupOf(el: HTMLElement): Element | undefined {
  * (`data-tip-overflow` in it) says that text, and so does a press held on it (`HoldMs`), which then clicks nothing;
  * a held press on text that is whole, or that opened a menu, shows none. A tip a finger brought stays until the next press,
  * key or scroll. It stands over its anchor, clear of the finger. A focused one of a list (its own text, no title) has it
- * beside the list, as a row has its card. A drag that begins takes the tip, and none comes until its release.
+ * beside the list, as a row has its card, and keeps it through the scroll that brings it into view (the wheel, a press
+ * and a key end it). A drag that begins takes the tip, and none comes until its release.
  * What comes under a resting pointer has no tip until the pointer moves, and a text field none unless Tab came to it (the
  * program's focus is not a question: input §1).
  * A layer inside another (on an element in the other's root) answers the pointer and the focus in it; the outer one
@@ -125,7 +127,8 @@ export function installTooltips(root: HTMLElement): () => void {
   let byPointer = false;
   // What a finger held brought (it stays as the finger leaves), and whether the text cut inside the anchor is its own.
   let byHold = false;
-  let dragging = false;
+  // Whether the wheel turned since the tip came.
+  let wheeled = false;
   let whole = false;
   // The group of the last tip shown, and when it hid (0 while shown): the next anchor of that group shows at once while
   // one is shown or within `GroupGraceMs` of it hiding.
@@ -226,12 +229,13 @@ export function installTooltips(root: HTMLElement): () => void {
   };
 
   const show = (el: HTMLElement, immediate: boolean, by: 'pointer' | 'focus' | 'hold') => {
-    if (dragging) return;
+    if (isDragging(root.ownerDocument)) return;
     const pointer = by === 'pointer';
     timer.cancel();
     pending = undefined;
     byPointer = pointer;
     byHold = by === 'hold';
+    wheeled = false;
     whole = !pointer;
     // Its own text, only when cut off (by more than rounding: scrollWidth rounds a fractional width up, clientWidth
     // down, so text that fits can read 1 px over), and never over a title it has (the browser's own tip).
@@ -329,14 +333,10 @@ export function installTooltips(root: HTMLElement): () => void {
     on(root, 'focusout', () => byHold || hide()),
     on(root, 'pointerdown', hide),
     on(window, 'keydown', hide),
-    on(window, 'scroll', hide, { capture: true }),
-    onDragBegan(root.ownerDocument, () => {
-      dragging = true;
-      hide();
-    }),
-    on(window, 'pointerup', () => (dragging = false), { capture: true }),
-    on(window, 'pointercancel', () => (dragging = false), { capture: true }),
-    on(window, 'pointerdown', () => (dragging = false), { capture: true }),
+    on(window, 'wheel', () => (wheeled = true), { capture: true, passive: true }),
+    // the focus brings its element into view: that scroll is not the person's, and the tip goes with its anchor
+    on(window, 'scroll', () => (byPointer || byHold || wheeled) && hide(), { capture: true }),
+    onDragBegan(root.ownerDocument, hide),
     longPress(root, { ms: HoldMs, onPress: onHold }),
   ];
   // one end: the uninstall, or the scope it was made in (its listeners went with that, and the element stayed)

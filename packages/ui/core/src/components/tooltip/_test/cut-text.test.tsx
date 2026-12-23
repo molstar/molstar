@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, dragBegan, flush, render } from '../../../dom/index.js';
 import { cutWords } from '../../../styles/cut.js';
 import { CutLine, CutText } from '../../cut-text/cut-text.js';
+import { fieldEdit } from '../../field/field-edit.js';
 import { reorderRows } from '../../reorder/drag-to-reorder.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
@@ -560,14 +561,49 @@ describe('the whole text by the keyboard and by touch', () => {
     const words = button().querySelector('[data-words]')!;
     press(words, 'pointerdown');
     vi.advanceTimersByTime(350);
-    dragBegan(document);
+    let on = true;
+    dragBegan(document, () => on);
     vi.advanceTimersByTime(700);
     expect(shown()).toBeUndefined();
     press(words, 'pointerup');
+    // it ends with no word of a pointer
+    on = false;
     press(words, 'pointerdown');
     vi.advanceTimersByTime(700);
     expect(shown()).toBe('Chain A of the long one');
-    dragBegan(document);
+    dragBegan(document, () => false);
+    expect(shown()).toBeUndefined();
+  });
+
+  it('an edit held by a key or by typing is no drag: a tip comes during it and after', () => {
+    disposers.push(
+      createRoot((dispose) => {
+        const edit = fieldEdit<number>({ value: () => 1, set: () => {} });
+        tabTo(button());
+        for (const by of ['key', 'text'] as const) {
+          edit.begin(by);
+          (document.activeElement as HTMLElement).blur();
+          tabTo(button());
+          expect(shown()).toBe('Chain A of the long one');
+          edit.end('commit');
+        }
+        edit.begin('pointer', 1);
+        expect(shown()).toBeUndefined();
+        edit.end('cancel');
+        (document.activeElement as HTMLElement).blur();
+        tabTo(button());
+        expect(shown()).toBe('Chain A of the long one');
+        return dispose;
+      }),
+    );
+  });
+
+  it('the focus’s own scroll keeps its tip; the wheel’s ends it', () => {
+    tabTo(button());
+    window.dispatchEvent(new Event('scroll'));
+    expect(shown()).toBe('Chain A of the long one');
+    window.dispatchEvent(new Event('wheel'));
+    window.dispatchEvent(new Event('scroll'));
     expect(shown()).toBeUndefined();
   });
 

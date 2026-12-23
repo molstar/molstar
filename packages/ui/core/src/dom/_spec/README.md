@@ -167,7 +167,8 @@ its sections (`dom §2.2`). The code is the truth for how.
   is whatever is open's. One listener a document, on the window's capture, there while a gesture that asked for it
   lives. Why: the hand is on the drag, not on the card around it; heard any later, a layer's dismissal (the document's
   capture) takes the key first. A text's edit holds it too (field §3), so a key that ends an IME composition is let
-  through. **A drag that began says so** (`dragBegan`, by `hold` and by a drag without it; `onDragBegan` hears it): a
+  through. **A pointer's drag that began says so** (`dragBegan`, by `hold` but for an edit by a key or by typing, and by
+  a drag without it; `onDragBegan` hears it, `isDragging` asks whether it is on still, so it ends however it ends): a
   tip goes and a held press shows none until the release (styles §10). Why: a drag lifts under the same held finger, and
   neither knows the other.
 - **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
