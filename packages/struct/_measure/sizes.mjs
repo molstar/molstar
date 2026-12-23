@@ -8,7 +8,10 @@
 // the browser, minified, ESM, split, production, from the sources (the `molstar-src` condition); what loads before any
 // dynamic import is measured, minified and gzipped (level 9), with the largest contributors by folder.
 //
-//   node packages/struct/_measure/sizes.mjs [--top 12] [--only plugin-default.ts]
+//   node packages/struct/_measure/sizes.mjs [--top 12] [--only plugin-default.ts] [--without <regular expression>]
+//
+// `--without` reads the source files whose path matches as empty: what a part costs, with what only it brings. Such a
+// bundle does not run, and no bound is judged.
 //
 // Rows:
 // - the bare engine (`@molstar/engine`) with its minimal spec (`engine-minimal.ts`) and its default spec
@@ -36,6 +39,7 @@ const pluginDir = join(root, 'packages/struct/plugin');
 const args = process.argv.slice(2);
 const top = Number(args[args.indexOf('--top') + 1]) || 12;
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
+const without = args.includes('--without') ? new RegExp(args[args.indexOf('--without') + 1]) : undefined;
 
 const kB = (n) => `${(n / 1000).toFixed(1)} kB`;
 const pad = (s, n) => String(s).padEnd(n);
@@ -71,6 +75,14 @@ const resolveWorkspace = {
   },
 };
 
+/** The files `--without` names, read as empty: what they and what only they import cost. */
+const leaveOut = {
+  name: 'leave-out',
+  setup(b) {
+    b.onLoad({ filter: without ?? /^$/ }, () => ({ contents: 'module.exports = {}', loader: 'js' }));
+  },
+};
+
 const bundle = (entry) =>
   build({
     entryPoints: [join(here, entry)],
@@ -82,11 +94,11 @@ const bundle = (entry) =>
     define: { 'process.env.NODE_ENV': '"production"' },
     write: false,
     metafile: true,
-    logLevel: 'error',
+    logLevel: without ? 'silent' : 'error',
     absWorkingDir: root,
     splitting: true,
     outdir: join(here, 'out'),
-    plugins: [resolveWorkspace],
+    plugins: without ? [leaveOut, resolveWorkspace] : [resolveWorkspace],
   });
 
 /** The chunks a split build loads before any dynamic import: the entry and what it imports statically, transitively. */
@@ -159,9 +171,9 @@ for (const c of all) {
     bound = `${growth < 0 ? '-' : '+'}${kB(Math.abs(growth))} <= +${kB(c.growth)}`;
     ok = growth <= c.growth;
   }
-  if (!ok) failed = true;
+  if (!ok && !without) failed = true;
   console.log(
-    `${pad(c.name, 20)}${pad(kB(m.min), 12)}${pad(kB(m.gzip), 12)}${pad(kB(m.lazy), 12)}${pad(bound, 22)}${ok ? 'pass' : 'FAIL'}`,
+    `${pad(c.name, 20)}${pad(kB(m.min), 12)}${pad(kB(m.gzip), 12)}${pad(kB(m.lazy), 12)}${pad(bound, 22)}${without ? 'not judged' : ok ? 'pass' : 'FAIL'}`,
   );
 }
 

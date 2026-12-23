@@ -163,14 +163,16 @@
   two Opacity rows, read as duplicates; the command palette has no command to add a state snapshot; a second copy of a
   loaded structure is stacked over the first without a word; the inspector at 1024 × 768 shows about 250 px of a
   Molecular Surface's form.
-- **The default engine is 72 kB gzipped over the 1,393 kB it had** before graphics' modular passes: for graphics'
-  authors.
 - **Auto-crop past what a format holds fails only as it is encoded**: the cropped size is known once the frame is
   rendered, so an image over WebP's 16,383 px a side is refused after its render, not by the plan
   (`features/export/plan.ts`, `pastFormat`).
-- **The minimal plugin loads every canvas pass and effect** (`features/export/plan.ts` names `DefaultCanvasEffects`;
-  about 390 kB minified with their shaders, half of its growth over the minimal engine): passes loaded when first drawn
-  would halve it (`packages/struct/_measure/sizes.mjs`).
+- **The minimal plugin loads every canvas pass and effect**, and is too big: 1,375 kB gzipped, 1,092 of it the engine
+  (2026-12-23; `packages/struct/_measure/sizes.mjs --without`). Each part declares itself at the start (id, title,
+  settings), shows in the UI, and loads its code at the first use, as the color themes, particles and volumes do. First
+  the passes and effects (`features/canvas` registers them in every composition, `features/export/plan.ts` names
+  `DefaultCanvasEffects`): 1,264. Then one graphics backend (`dom-canvas-host.ts` brings both): 1,109 with it. Then,
+  with the engine and graphics, what is drawn, or all of the graphics after the start (about 600). Done when the start
+  loads only what the first picture needs.
 - **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
   (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
   color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
