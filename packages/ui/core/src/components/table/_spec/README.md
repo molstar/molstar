@@ -58,8 +58,10 @@ rows that says when it shows the first of them. Code comments cite its sections 
   calls it with the cell; the caller opens its menu there. Why the caller's: what a row offers is the app's.
 - **The row under the pointer or the focus** (`onOver(row, el)`): the one either came to last, told once a row, with its
   element (the anchor of a card beside it, popover §1); `undefined` on none: the pointer left (the focused row again, if
-  one is), the focus went to the header or out, the row is gone. A row that comes under a resting pointer is told once
-  the pointer moves (input §1). Why told, not drawn: what is shown of a row, and where, is the app's.
+  one is), the focus went to the header or out, the row is gone. A row whose record is another is told again, with its
+  new element, never as gone. A touch tells nothing (it would come and go with the finger); the focus its tap gives
+  does. A row that comes under a resting pointer is told once the pointer moves (input §1). Why told, not drawn: what is
+  shown of a row, and where, is the app's.
 - **"First N of M"**: when `total` is more than the rows, the header's trailing cell says so in the muted ink, by core's
   `formatCount` in the table's `locale` (short: "First 1K of 24.5K"), the exact in its tip ("First 1,000 of 24,512"),
   and the grid is described by it (`aria-describedby`, only while it says something). The words are `labels.first`'s,

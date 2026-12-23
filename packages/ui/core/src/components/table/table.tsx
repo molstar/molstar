@@ -418,20 +418,30 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
 
   // --- The row the pointer or the focus is on, for the caller (table §1) ---
   const rest = props.onOver ? inputRest() : undefined;
-  let pointed: HTMLElement | undefined;
-  let focusedRow: HTMLElement | undefined;
-  let told: HTMLElement | undefined;
-  const over = (row: HTMLElement | undefined) => {
-    if (row === told) return;
-    told = row;
-    props.onOver?.(row && rowValues.get(row), row);
+  let pointed: K | undefined;
+  let focusedRow: K | undefined;
+  let told: { readonly key: K; readonly el: HTMLElement } | undefined;
+  const over = (key: K | undefined) => {
+    const el = key === undefined ? undefined : rowEls.get(key);
+    if (el === told?.el) return;
+    told = el && { key: key as K, el };
+    props.onOver?.(el && rowValues.get(el), el);
   };
+  /** The rows were drawn: one made again for a new record is told again, one gone is told gone. */
+  const settleOver = () => {
+    if (pointed !== undefined && !rowEls.has(pointed)) pointed = undefined;
+    if (focusedRow !== undefined && !rowEls.has(focusedRow)) focusedRow = undefined;
+    if (told) over(rowEls.has(told.key) ? told.key : (pointed ?? focusedRow));
+  };
+  onCleanup(() => over(undefined));
+  /** The grid holds the focus for a row being made again. */
+  let holding = false;
 
   /** A focus coming onto the grid itself from outside (a Tab while the stop's row is not made) goes on to the stop. */
   const focusIn = (e: FocusEvent) => {
     const from = e.relatedTarget;
     const entering = e.target === grid && !(from instanceof Node && grid.contains(from)) && !pressing;
-    over((focusedRow = rowOf(e)?.row));
+    if (!holding) over((focusedRow = keyOf(e)));
     const at = posOf(e.target);
     if (at) {
       cursor = at;
@@ -457,9 +467,6 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     rowEls.set(key, row);
     onCleanup(() => {
       if (rowEls.get(key) === row) rowEls.delete(key);
-      if (pointed === row) pointed = undefined;
-      if (focusedRow === row) focusedRow = undefined;
-      if (told === row) over(pointed ?? focusedRow);
       if (stopEl && row.contains(stopEl)) stopEl = undefined;
       // a focused row leaving (scrolled away, filtered out) gives the focus to the grid: its next key moves from the
       // cursor; made again (a new value under its key), the focus goes back to its cell
@@ -467,7 +474,9 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       const focused = doc.activeElement;
       if (grid && focused && row.contains(focused)) {
         grid.tabIndex = 0;
+        holding = true;
         grid.focus({ preventScroll: true });
+        holding = false;
         DomHost.queueMicrotask(() => {
           if (doc.activeElement !== grid || !cursor || cursor.row !== key) return;
           const again = cellAt(cursor);
@@ -504,6 +513,10 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       el = el.parentElement;
     }
     return el instanceof HTMLElement && rowKeys.has(el) ? { row: el, cell } : undefined;
+  };
+  const keyOf = (e: Event): K | undefined => {
+    const row = rowOf(e)?.row;
+    return row && rowKeys.get(row);
   };
   const onPress = (e: MouseEvent) => {
     const hit = rowOf(e);
@@ -649,6 +662,7 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
             refocus = undefined;
             if (back && el.ownerDocument.activeElement !== back) back.focus({ preventScroll: true });
             syncStop();
+            settleOver();
           });
         }}
       >
@@ -676,12 +690,15 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
               windowEl = el;
               on<MouseEvent>(el, 'click', onPress);
               if (rest) {
-                on(el, 'pointerover', (e) => {
+                on<PointerEvent>(el, 'pointerover', (e) => {
                   const row = rowOf(e)?.row;
+                  const key = keyOf(e);
+                  if (!row || key === pointed || e.pointerType === 'touch') return;
                   // one that came under a resting pointer is told once the pointer moves (input §1)
-                  if (row && row !== pointed) rest.over(row, () => over((pointed = row)));
+                  rest.over(row, () => over((pointed = key)));
                 });
-                on(el, 'pointerleave', () => {
+                on<PointerEvent>(el, 'pointerleave', (e) => {
+                  if (e.pointerType === 'touch') return;
                   pointed = undefined;
                   over(focusedRow);
                 });
