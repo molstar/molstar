@@ -1,0 +1,32 @@
+{
+  "name": "@molstar/ui-react-example",
+  "version": "6.0.0-dev.0",
+  "private": true,
+  "type": "module",
+  "description": "A React page that takes parts of @molstar/ui: a photo album's tree, crop, fields, undo and command menu",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node ../../scripts/esbuild/app.mjs examples/ui-react --prd",
+    "typecheck": "tsc -b",
+    "dev": "node ../../scripts/esbuild/app.mjs examples/ui-react --dev"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "tslib": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "typescript": "catalog:"
+  },
+  "molstar": {
+    "entry": "src/index.tsx",
+    "format": "esm"
+  }
+}

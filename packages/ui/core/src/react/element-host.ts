@@ -3,7 +3,8 @@
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
-import { type CSSProperties, createElement, useLayoutEffect, useRef } from 'react';
+import { type CSSProperties, createElement, useRef, useState } from 'react';
+import { useClasses, useCommit } from './host.js';
 
 export interface UiElementHostProps {
   /** The element's tag. */
@@ -25,7 +26,9 @@ export function UiElementHost(props: UiElementHostProps) {
   // stale closure is not kept).
   const set = useRef<readonly string[]>([]);
   const properties = props.properties;
-  useLayoutEffect(() => {
+  const [first] = useState(props.className);
+  useClasses(ref, props.className);
+  useCommit(() => {
     const el = ref.current as (HTMLElement & Record<string, unknown>) | null;
     if (!el) return;
     const keys = properties ? Object.keys(properties) : [];
@@ -34,5 +37,5 @@ export function UiElementHost(props: UiElementHostProps) {
     for (const key of keys) if (el[key] !== properties![key]) el[key] = properties![key];
     set.current = keys;
   }, [properties]);
-  return createElement(props.tag, { ref, className: props.className, style: props.style });
+  return createElement(props.tag, { ref, class: first, style: props.style });
 }
