@@ -11,7 +11,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommandInvocation } from '../../invocation.js';
 import type { CommandArgs, CommandFormat } from '../../types.js';
-import { DomProbe, flush } from '../../../dom/index.js';
+import { DomProbe, flush, flushFrame } from '../../../dom/index.js';
 import { manager, mount, tick } from './fixture.js';
 
 // The sentence is the editor (commands §5.3): the caret in the active field's token, empty fields as they read, the
@@ -130,6 +130,7 @@ describe('the sentence', () => {
     expect(range).not.toBeNull();
     range.value = '3';
     range.dispatchEvent(new Event('input', { bubbles: true }));
+    flushFrame();
     flush();
     expect(invocation.state.value.values.size).toBe(3);
     expect(invocation.state.value.field).toBe('size');
@@ -153,12 +154,32 @@ describe('the sentence', () => {
     for (const v of ['1.5', '2', '2.5', '3']) {
       range.value = v;
       range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
       flush();
       await tick();
       expect(t.container.querySelector('input[type=range]')).toBe(range);
       expect(document.activeElement).toBe(range);
     }
     expect(invocation.state.value.values.size).toBe(3);
+  });
+
+  it('Escape in a slider’s drag gives the value before back; the sentence stays', async () => {
+    const { t, invocation } = open();
+    invocation.focus('size');
+    invocation.set('size', 1, { stay: true });
+    flush();
+    const range = t.container.querySelector<HTMLInputElement>('input[type=range]')!;
+    range.dispatchEvent(Object.assign(new Event('pointerdown', { bubbles: true }), { button: 0, pointerId: 1 }));
+    range.value = '3';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    flushFrame();
+    flush();
+    expect(invocation.state.value.values.size).toBe(3);
+    t.key('Escape', {}, range);
+    await tick();
+    expect(invocation.state.value.values.size).toBe(1);
+    expect(range.value).toBe('1');
+    expect(t.container.contains(range)).toBe(true);
   });
 
   it('clicking a token, Tab, and ← / → at the text’s edge move between fields; ⌫ clears then steps back', () => {

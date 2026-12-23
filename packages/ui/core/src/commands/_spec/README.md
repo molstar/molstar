@@ -614,7 +614,8 @@ the footer says which.
   registry grows, styles §5, when a strip fits; a press keeps the focus in the input; a pick or Escape closes its list
   and gives the focus back to the input, the sentence kept: `Select`'s `refocus`, an Escape from the input the list's
   first). Under the list, the highlighted choice's `explanation`, wrapped. A slider's range is a row above the list
-  (dragging sets the value and keeps the field). A press in the list keeps the focus in the input.
+  (`Slider`, field §3: a drag is one edit, live once a frame, the value before it back on Escape, the menu kept). A
+  press in the list keeps the focus in the input.
 - **The Options fold** holds the params the sentence does not (`state.formOnly`): the concise `Expandable` (styles
   §8.5), closed by default; after its label how many differ from the defaults ("2 changed", `options.changed`), what
   differs on that text's tooltip. Its open state outlives a reshape (the form made again), and the control that had the
