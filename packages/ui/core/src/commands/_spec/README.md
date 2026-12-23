@@ -866,8 +866,9 @@ a test changes keys as the view does.
 - **Bindings alone** (`bindings-view.tsx`, `BindingGroups({ groups })`): the list Help draws of an app's own bindings
   (`InputBindingGroup`), with no command manager, for a view whose keys and gestures are a table of its own. A binding
   is an action and its ways: the first (`input`, caps pressed together; `on`, where it works: "on data"), then `or`, one
-  more as caps alone or several, each with its own `on`. A gesture is a way as a key is ("Shift Drag"). Why apart from
-  `HelpView`: a view with no commands loads none of their code.
+  more as caps alone or several, each with its own `on`. A gesture is a way as a key is ("Shift Drag"). What it does
+  keeps its words whole: the ways wrap beside it, and go below it where the list is narrow. Why apart from `HelpView`: a
+  view with no commands loads none of their code.
 - **The search** reads a command's title, aliases, category and keys as shown on either platform (`⌘Z`, `⌘ Z`,
   `Ctrl+Z`), an app's bindings by their action and input, a table by its rows and modes, and the app's prose through
   `matches`: one rule, `searchTakes` (a form's search: every word somewhere, any order, any case). Why not a third

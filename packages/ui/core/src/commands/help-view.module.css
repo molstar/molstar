@@ -18,6 +18,7 @@
 
 .list {
   display: grid;
+  container-type: inline-size;
   margin: 0;
 }
 
@@ -26,19 +27,26 @@
   height: auto;
   min-height: var(--msui-row);
   column-gap: var(--msui-space-3);
+  /* What it does keeps its words whole; several ways wrap beside it. */
+  grid-template-columns: minmax(min-content, 1fr) fit-content(72%);
 
   &:hover {
     background: var(--msui-control-hover);
   }
+}
 
-  /* Several ways, each with where it works, wrap before what the row does is squeezed to a letter a line. */
-  &:has(.on) {
-    grid-template-columns: minmax(0, 1fr) fit-content(72%);
+/* No room for both: the ways go below what they do. */
+@container (width < 260px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--msui-space-1);
   }
 }
 
+/* A word breaks only where it is wider than the row. */
 .action {
   min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .input {

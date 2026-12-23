@@ -44,23 +44,29 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
 .msui-commands-help-view-list {
   margin: 0;
   display: grid;
+  container-type: inline-size;
 }
 
 .msui-commands-help-view-row {
   height: auto;
   min-height: var(--msui-row);
   column-gap: var(--msui-space-3);
+  grid-template-columns: minmax(min-content, 1fr) fit-content(72%);
 
   &:hover {
     background: var(--msui-control-hover);
   }
+}
 
-  &:has(.msui-commands-help-view-on) {
-    grid-template-columns: minmax(0, 1fr) fit-content(72%);
+@container (width < 260px) {
+  .msui-commands-help-view-row {
+    padding-block: var(--msui-space-1);
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 .msui-commands-help-view-action {
+  overflow-wrap: break-word;
   min-width: 0;
 }
 
