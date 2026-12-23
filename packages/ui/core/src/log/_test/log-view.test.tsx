@@ -423,6 +423,54 @@ describe('LogView', () => {
       }
     });
 
+    describe('the focus in it never falls to the page, whatever ends it', () => {
+      const ends: Record<string, (t: ReturnType<typeof three>) => void> = {
+        cleared: (t) => t.log.clear(),
+        'closed by the app': (t) => t.log.read(undefined),
+        'closed by its ✕': (t) => button(t.whole()!, 'Close').click(),
+        'dropped by the bound': (t) => {
+          for (let i = 0; i < 400; i++) t.log.write({ text: `more ${i}` });
+          t.log.flush();
+        },
+        'closed while the filter hides it': (t) => {
+          t.log.setQuery('two');
+          tick();
+          button(t.whole()!, 'Close').click();
+        },
+      };
+      for (const [how, end] of Object.entries(ends)) {
+        for (const back of ['there', 'gone', 'none'] as const) {
+          it(`${how}, what opened it ${back}`, () => {
+            const t = three();
+            const from = document.createElement('button');
+            document.body.append(from);
+            const to = () => (back === 'there' ? (from.focus(), true) : false);
+            t.log.read(t.a.id, ...(back === 'none' ? [] : [to]));
+            tick();
+            button(t.whole()!, 'Close').focus();
+            end(t);
+            tick();
+            expect(t.whole()).toBeNull();
+            const row = t.log.filtered.value.some((e) => e.id === t.a.id) ? t.open(t.a.id) : undefined;
+            expect(document.activeElement).toBe(
+              back === 'there' ? from : (row ?? t.el.querySelector<HTMLElement>('[role=log]')),
+            );
+          });
+        }
+      }
+
+      it('a focus elsewhere stays there', () => {
+        const t = three();
+        t.log.read(t.a.id);
+        tick();
+        const search = t.el.querySelector('input')!;
+        search.focus();
+        t.log.clear();
+        tick();
+        expect(document.activeElement).toBe(search);
+      });
+    });
+
     it('a view made after the read (its code still loading) gives the entry the focus as it comes', () => {
       const log = new LogModel();
       const e = log.write({ text: 'late' });

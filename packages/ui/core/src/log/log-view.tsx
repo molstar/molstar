@@ -279,11 +279,14 @@ export function LogView(props: LogViewProps) {
     reveal(id);
     if (--settling > 0) settle.request();
   });
+  let was: number | undefined;
   effect(
     derive(log.reading, (e) => e?.id),
     (id) => {
       settling = 2;
       if (id !== undefined) settle.request();
+      else if (was !== undefined) giveBack(was);
+      was = id;
     },
   );
   // read from elsewhere (a message's press; `read`'s `back`): the entry takes the focus once it is drawn (a view that
@@ -309,16 +312,24 @@ export function LogView(props: LogViewProps) {
     const viewport = list?.parentElement;
     if (viewport) atEnd = isAtEnd(viewport);
   });
+  /**
+   * The entry read whole goes with the focus in it, whatever ends it (its close, Escape, the log cleared, the bound, the
+   * app): the focus goes back to what opened it, else to its row, else (hidden by the filter, gone) to the list.
+   */
+  function giveBack(id: number | undefined) {
+    const to = back?.id === id ? back?.to : undefined;
+    back = undefined;
+    // still drawn: it goes in the flush after this
+    const whole = root?.querySelector('[data-log-whole]');
+    const active = whole && deepActiveElement(whole.ownerDocument);
+    if (!active || !whole.contains(active) || to?.()) return;
+    if (id !== undefined) reveal(id, true);
+    if (whole.contains(deepActiveElement(whole.ownerDocument) ?? null)) list?.focus({ preventScroll: true });
+  }
   const close = () => {
-    const id = log.reading.value?.id;
-    const active = root && deepActiveElement(root.ownerDocument);
-    // the focus in what goes: back to its row
-    const inside = !!active && !!root?.querySelector('[data-log-whole]')?.contains(active);
     log.read(undefined);
     // it stands where it was read, and goes on with the end only if it is there
     ended.request();
-    if (inside && id !== undefined && !(back?.id === id && back.to())) reveal(id, true);
-    back = undefined;
   };
   const onListKey = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -414,6 +425,8 @@ export function LogView(props: LogViewProps) {
         }}
         contentRef={(el) => {
           list = el;
+          // takes the focus an entry leaves (`giveBack`), no Tab stop
+          el.tabIndex = -1;
           on(el, 'keydown', onListKey);
           on(el, 'focusin', () => {
             const row = focusedRow();

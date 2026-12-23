@@ -78,15 +78,15 @@ actions), and its view. Code comments cite its sections (`log §2`).
   and scrolling re-points them.
 - **An entry whole**: a press on a row (its action apart), by mouse or touch, or Enter on it, opens its entry under the
   list: its text and detail wrapped and selectable, its code, source, full time and count, its action, a close; at most
-  half the view, then it scrolls. Again, its close or Escape closes it, the focus in it back on the row. A row carries
-  its entry's id (`data-log-entry`). **Read from elsewhere** (`read`'s `back`), the entry takes the focus once it is
-  drawn, also in a view that still loads; closed with the focus in it, the focus goes back to what was pressed, or to
-  the row when that is gone. Why: who presses Show wants to read it, and Escape works only where the focus is. **By
-  keyboard** the list is one Tab stop (the row last focused, else the one read, else the newest made; then its action):
-  ↑ ↓ Home End go between rows, also those not made, and what is read goes along. Why under the list and not in it: rows
-  of one height are what keeps a long log cheap, and an entry stays in its place while others come. **Said once**: the
-  row's button has all the words of the entry, the drawn text is hidden from a reader, and what is read whole is no live
-  region.
+  half the view, then it scrolls. Again, its close or Escape closes it. A row carries its entry's id (`data-log-entry`).
+  **Read from elsewhere** (`read`'s `back`), the entry takes the focus once it is drawn, also in a view that still
+  loads. **Ended with the focus in it**, by whatever ends it (its close, Escape, the log cleared, the bound, the app),
+  the focus goes back to what was pressed, else to its row, else (hidden by the filter, gone) to the list (`tabindex`
+  -1). Why: who presses Show wants to read it, and Escape works only where the focus is. **By keyboard** the list is one
+  Tab stop (the row last focused, else the one read, else the newest made; then its action): ↑ ↓ Home End go between
+  rows, also those not made, and what is read goes along. Why under the list and not in it: rows of one height are what
+  keeps a long log cheap, and an entry stays in its place while others come. **Said once**: the row's button has all the
+  words of the entry, the drawn text is hidden from a reader, and what is read whole is no live region.
 - **Kept at the bottom**: while the list ends in view, no row has the focus and no entry is read, a change scrolls to
   its new end once a frame (`frames`, the scope's); scrolled up, it stays. The scroll is heard in the capture phase on
   the view's root (read only).

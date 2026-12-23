@@ -345,7 +345,7 @@ export class LogModel {
     this.#known.clear();
     batch(() => {
       this.#entries.set([]);
-      this.#reading.set(undefined);
+      this.read(undefined);
       this.#sources.set([]);
       if (typeof this.#filter.value.source === 'string') this.setSource(undefined);
     });
