@@ -11,6 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { story } from '../../_stories/support.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { onCleanup } from '../../dom/index.js';
+import { BindingGroups } from '../bindings-view.js';
 import { HelpView, type InputBindingGroup } from '../help-view.js';
 import { KeysModel } from '../keys-model.js';
 import { CommandManager } from '../manager.js';
@@ -85,6 +86,36 @@ export const Help: StoryObj = {
             { action: 'Command menu', input: ['⌘', 'K'] },
             { action: 'Help', input: ['?'] },
             { action: 'Close a menu or a card', input: ['Esc'] },
+          ]}
+        />
+      </div>
+    )),
+};
+
+/** The list alone, for an app with bindings and no commands: several ways to do one thing, each with where it works. */
+export const BindingsAlone: StoryObj = {
+  name: 'Keys and gestures alone',
+  render: () =>
+    story(() => (
+      <div
+        class="msui-surface"
+        style="width: 340px; margin: var(--msui-space-4); padding: var(--msui-space-1) 6px 6px;"
+      >
+        <BindingGroups
+          groups={[
+            {
+              title: 'Move',
+              bindings: [
+                {
+                  action: 'Pan',
+                  input: ['Drag'],
+                  on: 'on an axis, empty space',
+                  or: [{ input: ['Space', 'Drag'] }, { input: ['Wheel'] }],
+                },
+                { action: 'Next', input: ['→'], or: ['.'] },
+              ],
+            },
+            ...bindings,
           ]}
         />
       </div>

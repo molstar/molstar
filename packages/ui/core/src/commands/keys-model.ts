@@ -15,13 +15,19 @@ import type { Keymap, KeyConflict, KeyShadow } from './keymap.js';
 import type { CommandManager } from './manager.js';
 import type { CommandDefinition } from './types.js';
 
-/** A mouse or touch binding as Help lists it: what it does, and the input (keys and a gesture, in order). */
-export interface InputBinding {
-  readonly action: string;
+/** One way to do something: the keys and a gesture, in order, and where it works. */
+export interface InputWay {
   /** ['Shift', 'Click'], ['Right drag']. */
   readonly input: readonly string[];
-  /** Another way to do the same (a trackpad gesture, a touch). */
-  readonly or?: readonly string[];
+  /** Where, said after it ("on an axis"); absent: anywhere. */
+  readonly on?: string;
+}
+
+/** A binding as Help lists it: what it does, and the ways to do it. */
+export interface InputBinding extends InputWay {
+  readonly action: string;
+  /** Another way to do the same (a trackpad gesture, a touch), or several. */
+  readonly or?: readonly string[] | readonly InputWay[];
 }
 
 /** Bindings that belong together ("Camera", "Selection"): an app (or a mode of it) gives its own. */

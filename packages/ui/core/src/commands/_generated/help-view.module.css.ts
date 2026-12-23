@@ -23,6 +23,7 @@ export const classes = {
   'key': 'msui-commands-help-view-key',
   'keys': 'msui-commands-help-view-keys',
   'list': 'msui-commands-help-view-list',
+  'on': 'msui-commands-help-view-on',
   'or': 'msui-commands-help-view-or',
   'recorder': 'msui-commands-help-view-recorder',
   'row': 'msui-commands-help-view-row',
@@ -90,6 +91,14 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
 .msui-commands-help-view-or {
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
+}
+
+.msui-commands-help-view-on {
+  min-width: 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  text-align: end;
 }
 
 .msui-commands-help-view-conflicts {

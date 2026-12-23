@@ -70,6 +70,15 @@
   font-size: var(--msui-text-xs);
 }
 
+/* Where an input works, after its caps: it wraps in the row's end, never pushing what the row does. */
+.on {
+  min-width: 0;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  text-align: end;
+}
+
 /* Two commands on one key: said first, in the warning color, at the inset. */
 .conflicts {
   --msui-icon-size: var(--msui-icon-sm);

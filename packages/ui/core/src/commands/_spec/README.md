@@ -29,6 +29,7 @@ that draws it is §5.
 | `escape.ts`           | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
 | `actions.ts`          | `actionOf`, `followAction`: the actions that name a command (§7)                            |
 | `keys-model.ts`       | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
+| `bindings-view.tsx`   | `BindingGroups`: keys and gestures listed with no manager (§6.6)                            |
 | `help-view.tsx`       | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
 
 ## 1. The layer
@@ -862,6 +863,11 @@ a test changes keys as the view does.
   window, reload, the address bar, quit) never reach a page; recording one is refused, said (`KeysLabels.reserved`), and
   the recorder waits on. **Reachable** (`reachable`: id → sentence): a command that keeps a way in without its key (Help
   from the command menu) says so when its key is cleared or given to another command.
+- **Bindings alone** (`bindings-view.tsx`, `BindingGroups({ groups })`): the list Help draws of an app's own bindings
+  (`InputBindingGroup`), with no command manager, for a view whose keys and gestures are a table of its own. A binding
+  is an action and its ways: the first (`input`, caps pressed together; `on`, where it works: "on data"), then `or`, one
+  more as caps alone or several, each with its own `on`. A gesture is a way as a key is ("Shift Drag"). Why apart from
+  `HelpView`: a view with no commands loads none of their code.
 - **The search** reads a command's title, aliases, category and keys as shown on either platform (`⌘Z`, `⌘ Z`,
   `Ctrl+Z`), an app's bindings by their action and input, a table by its rows and modes, and the app's prose through
   `matches`: one rule, `searchTakes` (a form's search: every word somewhere, any order, any case). Why not a third
