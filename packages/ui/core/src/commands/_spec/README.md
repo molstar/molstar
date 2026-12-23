@@ -548,12 +548,12 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
   silence.
 - **A host's or a script's run is not**: its outcome is what the call returns, and only that. Why: who asked is there to
   read it; a page that runs a hundred commands is not a hundred messages to the person.
-- **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a
-  status line leaves it. **A gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first,
-  until `endGesture` or another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a
-  view's preview), an id that names no command (there is none to tell of), a held key's repeats after its refused press,
-  a plain key refused with the focus outside the app's root (§6.1).
-- `recents` keep the menu's, keys' and buttons' picks (`open`), never a `run`.
+- **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row), so a status line leaves it. **A
+  gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first, until `endGesture` or
+  another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a view's preview), an id
+  that names no command (there is none to tell of), a held key's repeats after its refused press, a plain key refused
+  with the focus outside the app's root (§6.1).
+- `recents` keep the picks: the menu's, a key's (`open`), a part's (`press`, §7); never a `run`.
 
 ## 5. The command menu
 
@@ -881,7 +881,13 @@ item gives `{ command, values?, label?, icon? }` and its part the manager as `so
   reason that has passed is worse than none.
 - **A choice** is one command with a value each (`{ command: 'mode.set', values: { mode } }`), its `on` a state per
   value, made once.
-- **A press** (`press(id, values?)`) is the person's run: told when it is refused (§4.10), whatever the part showed. It
-  runs at once where nothing it needs is left; else its form opens with the values given.
+- **A press** (`press(id, values?)`) is a pick, as a key's (§4.4): refused while the lane is busy ("X is still
+  running."), never queued, kept in the recents, and told when it is refused (§4.10), whatever the part showed. Why: a
+  second press on a slow command would run it twice. Two things are its own:
+  - It asks in a form only where a value the command needs is left: none given and none it starts at, or one it starts
+    at that it refuses. A given value it refuses fails the run and is said (§2.5). Why: a part names what it means; a
+    form for it would ask what was answered.
+  - One that asks nothing and runs beside the lane (`view`, `transient`, `read`, §4.7) runs while an open form's run
+    goes on. Why: it opens nothing in that form's place, and the camera's buttons work while a file loads.
 - **None registered**: nothing drawn, so an override that removes a command takes its buttons and rows. Why: a part
   repeats no command's logic, and keys, overrides and enablement apply everywhere at once.

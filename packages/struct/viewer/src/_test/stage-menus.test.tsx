@@ -97,7 +97,7 @@ function residueTargets(address: string, atomName = 'CA'): { residue: Target; at
 
 /**
  * `scene.pick` answers as over a residue (default A 12, its CA at `element`, or the atom named), as a view would: the stand-in for the
- * engine. Every other command run is recorded in `runs`.
+ * engine. Every other command run, or pressed as a row's, is recorded in `runs`.
  */
 let runs: { id: string; args?: object }[] = [];
 function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
@@ -106,6 +106,11 @@ function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
   runs = [];
   vi.spyOn(plugin.views, 'value', 'get').mockReturnValue([{}] as never);
   const run = plugin.commands.run.bind(plugin.commands) as (id: string, args?: object, o?: object) => Promise<unknown>;
+  const press = plugin.commands.press.bind(plugin.commands);
+  vi.spyOn(plugin.commands, 'press').mockImplementation((id, values) => {
+    runs.push({ id, ...(values ? { args: values } : {}) });
+    press(id, values);
+  });
   vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, args?: object, o?: object) => {
     if (id !== 'scene.pick') {
       runs.push({ id, ...(args ? { args } : {}) });

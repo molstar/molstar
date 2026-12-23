@@ -76,11 +76,11 @@ describe('Reset camera', () => {
   it("its menu: Reset, Orient, Reset axes (v5's viewport camera controls), each its command", async () => {
     const rows = menuOf('core.toolbar.camera');
     expect(rows.map((r) => r.id)).toEqual(['reset', 'orient', 'reset-axes']);
-    const run = vi.spyOn(plugin.commands, 'run');
+    const press = vi.spyOn(plugin.commands, 'press');
     nowOf(plugin, rows[2]).run!();
     await plugin.settle();
-    expect(run).toHaveBeenCalledWith('camera.reset-axes', {}, { origin: 'person' });
-    run.mockRestore();
+    expect(press).toHaveBeenCalledWith('camera.reset-axes', undefined);
+    press.mockRestore();
   });
 });
 

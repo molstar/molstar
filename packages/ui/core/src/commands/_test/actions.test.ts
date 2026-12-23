@@ -85,6 +85,7 @@ describe('a press on an action that names a command', () => {
   it('runs with its values as the person, never asking what has a value', async () => {
     const { manager, run, told } = setup({ params: () => ({ amount }) });
     manager.resolve({ command: 'view.reset', values: { amount: 7 } })!.run!();
+    await settle();
     manager.resolve({ command: 'view.reset' })!.run!();
     await settle();
     expect(run.mock.calls.map(([a]) => a)).toEqual([{ amount: 7 }, { amount: 2 }]);
@@ -97,6 +98,61 @@ describe('a press on an action that names a command', () => {
     manager.resolve({ command: 'view.reset', values: { amount: 7 } })!.run!();
     expect(manager.active.value?.values()).toMatchObject({ amount: 7 });
     expect(run).not.toHaveBeenCalled();
+  });
+
+  it('is a pick: kept in the recents; again while a slow one runs, refused, not run twice', async () => {
+    let end!: () => void;
+    const slow = vi.fn(() => new Promise<object>((r) => (end = () => r({}))));
+    const { manager, told } = setup({ run: slow, params: () => ({ amount }) });
+    const { run: press } = manager.resolve({ command: 'view.reset' })!;
+    press!();
+    await settle();
+    press!();
+    await settle();
+    expect(told).toEqual(['blocked']);
+    end();
+    await settle();
+    expect([slow.mock.calls.length, told]).toEqual([1, ['blocked', 'done']]);
+    expect(manager.recents.value).toEqual(['view.reset']);
+  });
+
+  it('beside the lane, runs while a form’s run goes on, as a view command does (§4.7)', async () => {
+    const { manager, run } = setup({ effect: 'view' });
+    let end!: () => void;
+    manager.register([
+      {
+        id: 'load',
+        title: 'Load',
+        category: 'File',
+        params: () => ({ amount }),
+        run: () => new Promise<object>((r) => (end = () => r({}))),
+      },
+    ]);
+    const form = manager.open('load', { values: { amount: 1 } });
+    if (form.kind !== 'form') throw new Error(form.kind);
+    void form.invocation.confirm();
+    await settle();
+    manager.press('view.reset');
+    await settle();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(manager.active.value).toBe(form.invocation);
+    end();
+    await settle();
+  });
+
+  it('with a value the command refuses is told, never asked in a form; a default it refuses is asked for', async () => {
+    const { manager, run } = setup({
+      params: () => ({ amount }),
+      check: (a) => (Number(a.amount) < 5 ? { message: 'Too few.', code: 'few', field: 'amount' } : undefined),
+    });
+    const said: unknown[] = [];
+    manager.outcomes.subscribe((o) => said.push('message' in o ? o.message : o.kind));
+    manager.press('view.reset', { amount: 1 });
+    manager.press('view.reset', { amount: 'x' });
+    await settle();
+    expect([run.mock.calls.length, manager.active.value, said[0], said.length]).toEqual([0, undefined, 'Too few.', 2]);
+    manager.press('view.reset');
+    expect(manager.active.value).toBeDefined();
   });
 
   it('that cannot run is said, whatever was shown', async () => {

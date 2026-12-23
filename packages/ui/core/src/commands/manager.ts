@@ -594,16 +594,21 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     return r;
   }
 
-  #open(command: CommandDefinition<Ctx>, how: OpenOptions): OpenResult<Ctx> {
+  /** `press`: a part's (§7), asking in a form only where a needed value is left. */
+  #open(command: CommandDefinition<Ctx>, how: OpenOptions & { readonly press?: boolean }): OpenResult<Ctx> {
     // one pick at a time: what still loads gives way to it, refused or not
     this.#pending?.end('dropped');
     const { tail, preset } = how;
     const way = preset === undefined ? undefined : this.#presets(command).find((p) => p.id === preset);
     if (preset !== undefined && !way) return { kind: 'blocked', reason: `${command.title} has no "${preset}".` };
     const given = { ...way?.values, ...how.values };
+    const atOnce = runsAtOnce(command) || (!!how.press && !this.#lacks(command, given));
     // the lane is asked of a whole command: a stub loads beside it
-    const loads = !!command.load && runsAtOnce(command);
-    const busy = this.#inFlight() ?? (!loads && inLane(effectOf(command)) ? this.#queue.laneHead : undefined);
+    const loads = !!command.load && atOnce;
+    const lane = inLane(effectOf(command));
+    // a press beside the lane opens nothing, so it runs beside an open form's run too (§7)
+    const active = how.press && atOnce && !lane ? undefined : this.#inFlight();
+    const busy = active ?? (!loads && lane ? this.#queue.laneHead : undefined);
     if (busy) return { kind: 'blocked', reason: `${titleOf(busy.command)} is still running.` };
     const blocked = this.blocked(command, { ...how.offered, ...given });
     if (blocked) return { kind: 'blocked', reason: blocked };
@@ -615,7 +620,7 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
       return { kind: 'loading', result: this.#openLoaded(command, how) };
     this.#browser.end();
     this.#closeActive();
-    if (runsAtOnce(command)) return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
+    if (atOnce) return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
     const options = this.#options;
     let invocation: CommandInvocation<Ctx>;
     try {
@@ -679,7 +684,10 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   #pending: PendingPick | undefined;
 
   /** Loads the part, then opens the command, whole now, as any (§4.2.1): it asks, fills in and checks as it will next. */
-  async #openLoaded(command: CommandDefinition<Ctx>, how: OpenOptions): Promise<OpenedResult<Ctx>> {
+  async #openLoaded(
+    command: CommandDefinition<Ctx>,
+    how: OpenOptions & { readonly press?: boolean },
+  ): Promise<OpenedResult<Ctx>> {
     const pending = new PendingPick(command, () => {
       this.#pending = undefined;
     });
@@ -762,30 +770,31 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   }
 
   /**
-   * A press on a part that names the command (commands §7): the person's run with these values, told when it cannot;
-   * a command that asks opens its form only where a value it needs is left.
+   * A press on a part that names the command (commands §7): a pick with these values, told when it cannot; a command
+   * that asks opens its form only where a value it needs is left.
    */
   press(id: string, values?: CommandArgs): void {
     const command = this.get(id);
     if (!command) return;
-    if (this.#lacks(command, values)) this.open(id, values ? { values } : {});
-    else void this.run(id, values ?? {}, { origin: 'person' });
+    const r = this.#open(command, { press: true, ...(values ? { values } : {}) });
+    if (r.kind === 'blocked') this.#refused(command, { code: 'blocked', message: r.reason });
   }
 
-  /** Whether a run with these values would lack one the command needs, or be given one it refuses. */
-  #lacks(command: CommandDefinition<Ctx>, given: CommandArgs | undefined): boolean {
-    // a stub that does not say what it takes: known once loaded (`open` loads it, then runs or asks)
-    if (!saysAll(command)) return true;
-    if (runsAtOnce(command)) return false;
+  /**
+   * Whether a command that asks lacks a value it needs, or starts at one it refuses. A given one it refuses is none it
+   * lacks: the run fails and says why (§2.5).
+   */
+  #lacks(command: CommandDefinition<Ctx>, given: CommandArgs): boolean {
     const ctx = this.#options.context.value;
     try {
       const start = this.#startArgs(command, { ctx, offered: this.#offeredTo(command, undefined), given });
       const { takes, values } = start;
-      if (!takes) return false;
-      if (start.problem || this.#refusedField(command, takes, values, ctx) !== undefined) return true;
+      if (!takes || start.problem) return false;
+      const refused = this.#refusedField(command, takes, values, ctx);
+      if (refused !== undefined) return given[refused] === undefined;
       const args = completeArgs(takes, values);
       return Object.entries(takes).some(
-        ([name, f]) => !f.optional && !f.hidden && !(given && name in given) && isBlank(args[name]),
+        ([name, f]) => !f.optional && !f.hidden && given[name] === undefined && isBlank(args[name]),
       );
     } catch {
       return true;

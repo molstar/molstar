@@ -80,15 +80,20 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     expect(ran).toEqual([]);
   });
 
-  it('a key and a menu’s entry load it, then ask', async () => {
+  it('a key loads it, then asks; a part’s press loads it, then runs, as nothing it needs is left (§7)', async () => {
     for (const way of ['key', 'item'] as const) {
       const { manager, release, ran } = setup();
       if (way === 'key') expect(manager.handleKey(press, false)).toBe(true);
       else manager.resolve({ command: 'show.membrane' })!.run!();
       expect(manager.active.value).toBeUndefined();
       release();
-      await vi.waitFor(() => expect(manager.active.value).toBeDefined());
-      expect(ran).toEqual([]);
+      if (way === 'key') {
+        await vi.waitFor(() => expect(manager.active.value).toBeDefined());
+        expect(ran).toEqual([]);
+      } else {
+        await vi.waitFor(() => expect(ran).toEqual([{ item: 'ref:a', size: 3 }]));
+        expect(manager.active.value).toBeUndefined();
+      }
     }
   });
 
@@ -185,15 +190,15 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
   );
 
   it('picked again while it loads, only the last goes on; a button says nothing of the first', async () => {
-    const { manager, release, load } = setup();
+    const { manager, release, load, ran } = setup();
     const said: string[] = [];
     manager.outcomes.subscribe((o) => o.kind !== 'cancelled' && said.push(o.kind));
     const item = manager.resolve({ command: 'show.membrane' })!;
     item.run!();
     item.run!();
     release();
-    await vi.waitFor(() => expect(manager.active.value).toBeDefined());
-    expect(said).toEqual([]);
+    await vi.waitFor(() => expect(said).toEqual(['done']));
+    expect(ran).toHaveLength(1);
     expect(load.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
