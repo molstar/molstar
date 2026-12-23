@@ -14,8 +14,8 @@ export interface LongPressOptions {
   readonly ms?: number;
   /** A move past it (px) is a pan or a rotate, never a long press. Default 10 (the touch click slop). */
   readonly slopPx?: number;
-  /** The press, at its client point. */
-  onPress(at: { readonly x: number; readonly y: number }): void;
+  /** The press, at its client point and on what it began. `false`: it is not taken, its `click` and `contextmenu` go on. */
+  onPress(at: { readonly x: number; readonly y: number }, target: Element): void | false;
 }
 
 /**
@@ -38,11 +38,12 @@ export function longPress(el: HTMLElement, options: LongPressOptions): () => voi
     fired = false;
     if (e.pointerType === 'mouse' || e.isPrimary === false) return;
     const at = { x: e.clientX, y: e.clientY };
+    // read now: a shadow root's event says its host once it is over
+    const target = e.target as Element;
     start = [at.x, at.y];
     timer = DomHost.setTimeout(() => {
       timer = start = undefined;
-      fired = true;
-      options.onPress(at);
+      fired = options.onPress(at, target) !== false;
     }, ms);
   };
   const move = (e: PointerEvent) => {

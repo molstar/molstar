@@ -697,19 +697,25 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
     reader reads.
   - **A host's own content** (an element, words with marks in them) is taken as it is and cut by the browser, inside a
     word: text in it that should be cut as the rest is a `CutText` of its own.
-- **A cut text's tip** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only
-  while they are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's
-  row: `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a
-  caption's value, a header's title, a selection bar's words without a press); a titled control's own words
-  (`data-tip-part` inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu
-  button, which has no title tip; a selection bar's words, whose title says what a press does) with its title, never a
-  word twice: the title alone when it has every cut word, the cut words alone when they have every word of the title,
-  else the cut words, " · ", the title (`titleWithCut`). The words are the element's shown text: two child elements that
-  touch (a label and its words) are joined by a space, a text's own spaces kept, text beside an element run on as
-  written. Why: parts laid out apart by a gap read run together ("labelwords") in one line of text. Never over a native
-  `title` the element has, or that an element under the pointer inside it has (a summary's in a cut header). Why: a name
-  is data a person needs whole, and a tip over text that is whole only repeats it; a native `title` shows always,
-  ignores the group and is not the package's look.
+- **A cut text's tip** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover, the
+  keyboard's focus and a finger's held press, only while they are cut (a part that trails and is gone whole is cut too),
+  after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
+  `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
+  value, a header's title, a selection bar's words without a press); a titled control's own words (`data-tip-part`
+  inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu button, which has
+  no title tip; a selection bar's words, whose title says what a press does) with its title, never a word twice: the
+  title alone when it has every cut word, the cut words alone when they have every word of the title, else the cut
+  words, " · ", the title (`titleWithCut`). The words are the element's shown text: two child elements that touch (a
+  label and its words) are joined by a space, a text's own spaces kept, text beside an element run on as written. Why:
+  parts laid out apart by a gap read run together ("labelwords") in one line of text. Never over a native `title` the
+  element has, or that an element under the pointer inside it has (a summary's in a cut header). Why: a name is data a
+  person needs whole, and a tip over text that is whole only repeats it; a native `title` shows always, ignores the
+  group and is not the package's look.
+  - **By the keyboard and by touch** the thing is asked, not its text: a focused row or control says the text cut in it
+    (its own, its parts', a cut text's inside it), a focused container of rows nothing. A finger held 600 ms on a cut
+    text, or on a control or row with one, shows it; that press then clicks nothing, and the tip stays until the next
+    press, key or scroll. A press held on whole text is a press; one that opens a menu (500 ms) shows the menu alone,
+    whose title has the name. Why: neither has a hover, and a name is data a person needs whole.
   - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): no 240px bound, no
     cut and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
