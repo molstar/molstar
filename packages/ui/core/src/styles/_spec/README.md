@@ -94,6 +94,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   attributes), so a script, image, use, handler or href throws instead of rendering. A glyph may fill its shapes in
   colors of its own (an app's symbols: `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon`
   fields take either.
+- **One icon needs no set.** `Glyph` (`components/icon/glyph.ts`) draws an icon from its markup, in JSX or as a call that
+  gives the element; each of Lucide's is a module of its own (`@molstar/ui/components/icon/lucide/<name>`, exporting
+  `lucide<Name>`). `Icon` draws by name, and so loads every name's markup, as does a part whose `icon` may be a name (a
+  button). Why: a page with one eye loaded the whole set.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
   interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken

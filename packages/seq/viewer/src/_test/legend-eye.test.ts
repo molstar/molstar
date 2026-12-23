@@ -237,7 +237,9 @@ describe('a layer’s eye (the agreed gestures)', () => {
 
   it('the eye and the eye-off are sized as `@molstar/ui` icons (its icon class: an unclassed svg lays out at 0 by 0)', async () => {
     const { v, el } = await mounted();
-    const iconClass = (await import('@molstar/ui/components/icon/_generated/icon.module.css')).classes.icon;
+    const { Glyph } = await import('@molstar/ui/components/icon/glyph');
+    const iconClass = Glyph({ glyph: '<path d="M0 0"/>' }).getAttribute('class');
+    expect(iconClass).toBeTruthy();
     expect(eye(el, 'Domains').querySelector('svg')!.getAttribute('class')).toBe(iconClass);
     eye(el, 'Domains').click();
     await landed(v);

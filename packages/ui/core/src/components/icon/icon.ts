@@ -5,156 +5,53 @@
  */
 
 import { type IconGlyph, type IconName, registeredIcon, reserveIconNames } from '../../icons.js';
-import { classes } from './_generated/icon.module.css.js';
 import { LucideIcons } from './_generated/lucide.js';
+import { Glyph, type IconLook, strokeSvg, withLook } from './glyph.js';
 
 export { type AppIconNames, type IconGlyph, type IconName, registerIcons } from '../../icons.js';
 
 /** What draws an icon: a name of the set, or a glyph of the caller's. */
 export type IconRef = IconName | IconGlyph;
 
-export interface IconProps {
+export interface IconProps extends IconLook {
   name: IconRef;
-  /**
-   * Width and height in pixels, overriding the context's size. Without it the icon takes `--msui-icon-size` from where
-   * it sits (a button, a slot, a header), else `--msui-icon` (16px).
-   */
-  size?: number;
-  /** An accessible name; without it the icon is decorative (`aria-hidden`). */
-  label?: string;
-  class?: string;
 }
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const markups: Readonly<Record<string, string>> = LucideIcons;
 reserveIconNames(Object.keys(markups));
-/** The parsed `<svg>` by a name of the set or by a glyph's markup (a caller's, or an app's registered one). */
+/** The parsed `<svg>` by a name of the set. */
 const templates = new Map<string, SVGSVGElement>();
 /** The unknown names already warned about (`Icon` draws `circle-help` for them). */
 const warnedUnknown = new Set<string>();
 /** What an unknown name draws. */
 const UnknownIcon = 'circle-help';
 
-/** The shapes a glyph may draw: no script, image, foreignObject, use, style or text. */
-const GlyphElements: ReadonlySet<string> = new Set([
-  'path',
-  'rect',
-  'circle',
-  'ellipse',
-  'line',
-  'polyline',
-  'polygon',
-  'g',
-]);
-/** What a shape of a glyph may say: geometry and the stroke (no href, no style, no `on*` handler). */
-const GlyphAttributes: ReadonlySet<string> = new Set([
-  'd',
-  'x',
-  'y',
-  'width',
-  'height',
-  'rx',
-  'ry',
-  'cx',
-  'cy',
-  'r',
-  'x1',
-  'y1',
-  'x2',
-  'y2',
-  'points',
-  'transform',
-  'fill',
-  'stroke-width',
-  'stroke-linecap',
-  'stroke-linejoin',
-  'stroke-miterlimit',
-  'opacity',
-]);
-
-/** A glyph's shapes, parsed as an SVG document and copied only as far as the allowlists reach; anything else throws. */
-function appendGlyph(svg: SVGSVGElement, glyph: string): void {
-  let doc: Document;
-  try {
-    doc = new DOMParser().parseFromString(`<svg xmlns="${SVG_NS}">${glyph}</svg>`, 'image/svg+xml');
-  } catch (e) {
-    throw new Error(`Invalid icon glyph "${glyph}": ${e instanceof Error ? e.message : e}`);
+/** An icon of the set, parsed once a name. */
+function ofSet(name: string): SVGSVGElement {
+  let svg = templates.get(name);
+  if (!svg) {
+    svg = strokeSvg();
+    svg.innerHTML = markups[name];
+    templates.set(name, svg);
   }
-  if (doc.getElementsByTagName('parsererror').length > 0)
-    throw new Error(`Invalid icon glyph "${glyph}": not well-formed`);
-  const copy = (from: Element, into: Element) => {
-    for (const child of Array.from(from.children)) {
-      if (child.namespaceURI !== SVG_NS || !GlyphElements.has(child.localName)) {
-        throw new Error(`Invalid icon glyph: <${child.localName}> is not allowed (${[...GlyphElements].join(', ')})`);
-      }
-      const node = document.createElementNS(SVG_NS, child.localName);
-      for (const attr of Array.from(child.attributes)) {
-        if (attr.namespaceURI !== null || !GlyphAttributes.has(attr.name)) {
-          throw new Error(`Invalid icon glyph: "${attr.name}" is not allowed on <${child.localName}>`);
-        }
-        node.setAttribute(attr.name, attr.value);
-      }
-      copy(child, node);
-      into.append(node);
-    }
-  };
-  copy(doc.documentElement, svg);
-}
-
-/**
- * The icon's parsed `<svg>`, created once per name or glyph; `Icon` clones it. A name not in the set nor registered
- * draws `circle-help`, warned once a name: an app that forgot to register still draws.
- */
-function template(ref: IconRef): SVGSVGElement {
-  const isString = typeof ref === 'string';
-  const inSet = isString && Object.hasOwn(markups, ref);
-  // an app's glyph is cached by its markup, so a name removed and registered again draws what it names now
-  const key: unknown = isString && !inSet && !ref.startsWith('<') ? (registeredIcon(ref) ?? ref) : ref;
-  let svg = templates.get(key as string);
-  if (svg) return svg;
-  const glyph = typeof key === 'string' && key.startsWith('<') ? key : undefined;
-  const markup = inSet ? markups[ref] : undefined;
-  if (glyph === undefined && markup === undefined) {
-    const name = String(ref);
-    if (!warnedUnknown.has(name)) {
-      warnedUnknown.add(name);
-      console.warn(`Unknown icon "${name}": drawn as "${UnknownIcon}" (register an app's glyphs with registerIcons)`);
-    }
-    return template(UnknownIcon);
-  }
-  svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('focusable', 'false');
-  if (glyph !== undefined) appendGlyph(svg, glyph);
-  else svg.innerHTML = markup!;
-  templates.set(key as string, svg);
   return svg;
 }
 
 /**
- * A stroke icon (Lucide, the library's mark, an app's registered glyph or a glyph of the caller's) in `currentColor`,
- * sized by its context (styles §4.1) or `size`. A glyph keeps only shapes and their geometry and stroke attributes;
- * others throw.
+ * A stroke icon by name (Lucide's, the library's mark, an app's registered glyph) or a glyph of the caller's, in
+ * `currentColor`, sized by its context (styles §4.1) or `size`. A name not in the set nor registered draws `circle-help`,
+ * warned once a name: an app that forgot to register still draws. A name can be any of the set, so this loads the whole
+ * set; `Glyph` (`glyph.ts`) draws one icon without it.
  */
 export function Icon(props: IconProps): SVGSVGElement {
-  const svg = template(props.name).cloneNode(true) as SVGSVGElement;
-  // Sized by where it sits (styles §4.1: `--msui-icon-size`, set by a button, a slot, a header); `size` overrides it.
-  if (props.size !== undefined) {
-    svg.style.width = `${props.size}px`;
-    svg.style.height = `${props.size}px`;
+  const { name } = props;
+  if (Object.hasOwn(markups, name)) return withLook(ofSet(name), props);
+  // an app's glyph is found by its markup, so a name removed and registered again draws what it names now
+  const glyph = String(name).startsWith('<') ? (name as IconGlyph) : registeredIcon(name);
+  if (glyph !== undefined) return Glyph({ ...props, glyph });
+  if (!warnedUnknown.has(name)) {
+    warnedUnknown.add(name);
+    console.warn(`Unknown icon "${name}": drawn as "${UnknownIcon}" (register an app's glyphs with registerIcons)`);
   }
-  svg.setAttribute('class', props.class ? `${classes.icon} ${props.class}` : classes.icon);
-  if (props.label !== undefined) {
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', props.label);
-  } else {
-    svg.setAttribute('aria-hidden', 'true');
-  }
-  return svg;
+  return withLook(ofSet(UnknownIcon), props);
 }
