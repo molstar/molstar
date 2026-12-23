@@ -23,6 +23,7 @@ import { type Child, For, Show, uniqueId } from '@molstar/ui/dom';
 import { RowOptions, ViewRow } from '@molstar/ui/components/view/row';
 import { ViewHeading } from '@molstar/ui/components/view/blocks';
 import type { MeasurementInfo } from '@molstar/struct-plugin/default';
+import { ariaKeyShortcut } from '@molstar/ui/keys/keys';
 import { Eye } from '../scene/scene-eye.js';
 import { MeasureKinds, type MeasureKindRow, type MeasureSectionModel } from './measure-model.js';
 
@@ -41,10 +42,10 @@ function Points(props: { model: MeasureSectionModel }) {
       icon={<Icon name="mouse-pointer-click" />}
       title="Pick points on the canvas · Esc stops"
       pressed={model.toolOn}
+      aria-keyshortcuts={derive(model.toolKey, (k) => k && ariaKeyShortcut(k))}
       onClick={() => void model.toggleTool()}
     />
   ) as HTMLElement;
-  toggle.setAttribute('aria-keyshortcuts', 'M');
   return (
     <div data-picked="">
       <ViewRow
