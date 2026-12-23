@@ -44,13 +44,18 @@
   animation-timeline: scroll(self inline);
 }
 
+/* Its size and its room's place are declared on them, not only given as a fallback: a card in a view over the content is
+   inside what has its own (shell §2.1), and would inherit that. */
+
 /* The card: its body shrinks and scrolls in the room it has, its header and footer stay; folded, its header alone. Its
    width a share of the nearest size container. */
 .card {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  width: var(--msui-card-w, clamp(calc(55 * var(--msui-unit)), 40cqi, calc(80 * var(--msui-unit))));
-  height: var(--msui-card-h, auto);
+  --msui-card-w: clamp(calc(55 * var(--msui-unit)), 40cqi, calc(80 * var(--msui-unit)));
+  --msui-card-h: auto;
+  width: var(--msui-card-w);
+  height: var(--msui-card-h);
   min-height: var(--msui-header);
   color: var(--msui-text);
   white-space: normal;
@@ -96,10 +101,14 @@
    middle, `--msui-stage-edge` in, never past it. The room lets the pointer through; at the middle it dims what is under it. */
 .room {
   position: absolute;
-  left: var(--msui-over-x, 0px);
-  top: var(--msui-over-y, 0px);
-  width: var(--msui-over-w, 100%);
-  height: var(--msui-over-h, 100%);
+  --msui-over-x: 0px;
+  --msui-over-y: 0px;
+  --msui-over-w: 100%;
+  --msui-over-h: 100%;
+  left: var(--msui-over-x);
+  top: var(--msui-over-y);
+  width: var(--msui-over-w);
+  height: var(--msui-over-h);
   z-index: 2;
   box-sizing: border-box;
   display: flex;

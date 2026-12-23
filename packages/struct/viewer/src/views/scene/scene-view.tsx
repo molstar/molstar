@@ -112,7 +112,7 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       <RowMore
         label={derive(label, (l) => `More for ${l}`)}
         when={model.hasMenu(row) ? undefined : NoMenu}
-        open={(el) => menuAt(model, row, el, { below: el })}
+        open={(el, at) => menuAt(model, row, el, at)}
       />
     </span>
   );

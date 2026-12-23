@@ -88,11 +88,21 @@ touch had none), and stood over the canvas beside the menu.
   "…", a view's menu) runs the button's click at once, so the menu opens under the pointer still down, that button its
   anchor. The press lasts until its release: a menu that opens a moment later (its items read first: the State tree's
   "…") is the press's too. Moved past `DragSlopPx` (4) onto a row and released there, the row runs: one gesture, not two
-  clicks. Released on the button, the menu stays. A press on the button of its open menu closes it. The click that ends
-  the press is eaten; a key's click (detail 0) never is, and a press cancelled or lost (`pointercancel`, the window's
-  blur) is forgotten at once, and so is one its install started when that install ends (its scope disposed, its
-  uninstall; the press carries its install, so an anchor or root torn down first does not keep it: the press is module
-  state, and a later key's click elsewhere read as the pointer's). Why: the author's pick of Linear's menus.
+  clicks. Released on the button, the menu stays. The click that ends the press is eaten; a key's click (detail 0) never
+  is, and a press cancelled or lost (`pointercancel`, the window's blur) is forgotten at once, and so is one its install
+  started when that install ends (its scope disposed, its uninstall; the press carries its install, so an anchor or root
+  torn down first does not keep it: the press is module state, and a later key's click elsewhere read as the pointer's).
+  Why: the author's pick of Linear's menus.
+- **What a menu opened from has one, and a press on it closes it** (`openMenu`'s own rule, installed or not, by a mouse,
+  a pen or a touch): the press's click is eaten, so it never opens it again; so does a click with no press (a screen
+  reader's). A menu opened from it by the app takes the open one's place. Why: the button is the menu's own, no press
+  outside; a second tap put a second menu over the first.
+- **Its button may be drawn anew** while it is open: `at` takes a function that finds it (popover §1), and the new one
+  is marked, followed, pressed and given the focus in its place. `RowMore` gives its caller such an `at` (a tree makes a
+  row again as its node changes). Why: a legend drawn on each hover closed its menu.
+- **`openMenu` returns its close, which says whether it is `closed`**: at once where there is nothing to be by. A button
+  out of sight (focused, then wheeled away) is brought into view first, by the least scroll. Why: Enter there opened a
+  menu that went at once, and a close kept as if it were open made the next press do nothing.
 - **One menu by the kind of the thing** (`ContextMenus<T>`): the app gives `kindOf(target)` and a route per kind
   (`route(kind, { rows, more?, title?, steps? })`, one a kind); other parts add rows to a kind by name
   (`contribute(kind, { rows, after? })`: after the row `after`, else at the end; merged in registration order). A row is
@@ -117,9 +127,10 @@ touch had none), and stood over the canvas beside the menu.
   its listeners on the page (Alt+↑ ↓, the presses, the scrolls) with it. A scroll that moves what it opened from, and
   the window's resize, close it; another panel's scroll does not (a log that grows on its own). Why: a viewer closed
   with its menu open left a key of the page's taken, and a menu over nothing.
-- **Its button is marked** while it is open (`aria-expanded`, lit as by the pointer): a button `at` names, or the one
-  whose press opened it. A row it was opened from by a key is not (a tree row's `aria-expanded` is its own). Why: with
-  several "…" in a list, nothing said whose menu was open.
+- **Its button is marked** while it is open (`aria-expanded`, lit as by the pointer), then has what it said before (a
+  fold's own state, or no attribute): a button `at` names, or the one whose press opened it. A row it was opened from by
+  a key is not (a tree row's `aria-expanded` is its own). Why: with several "…" in a list, nothing said whose menu was
+  open.
 - **The title row**: the route's `title` (the app's words). With `steps` (the target's place on a path, selection §2's
   `steps` and `at`, and the thing at another step), widen and narrow buttons at its end, each named with the level it
   goes to and its key (an empty slot at the path's end); they and Alt+↑ ↓ re-open the menu for the thing one step up or

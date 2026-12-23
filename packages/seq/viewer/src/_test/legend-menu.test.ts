@@ -146,6 +146,27 @@ describe('the legend’s layers menu looks as the header’s', () => {
   });
 });
 
+describe('the legend drawn again under its open layers menu (a hover, a pan, a tile)', () => {
+  it('keeps the menu, by the new eye, which is marked; its rows still run', async () => {
+    const { v, el } = await mounted();
+    const eye = () => el.querySelector<HTMLButtonElement>('[data-legend-eye] button')!;
+    const menu = await legendMenu(el);
+    const first = eye();
+    for (let i = 0; i < 3; i++) {
+      await v.execute(i % 2 ? 'layer.show' : 'layer.hide', { address: `${Pair}/c` });
+      await v.settle();
+      frames!.flush();
+      await Promise.resolve();
+    }
+    expect(eye()).not.toBe(first);
+    expect(menu.isConnected).toBe(true);
+    expect(eye().getAttribute('aria-expanded')).toBe('true');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(menu.isConnected).toBe(false);
+    expect(eye().hasAttribute('aria-expanded')).toBe(false);
+  });
+});
+
 const stack = (v: SeqViewer) => (v.spec.history as UiHistory).stack;
 const hiddenOf = (v: SeqViewer) =>
   ['a', 'b', 'c'].map((id) => {

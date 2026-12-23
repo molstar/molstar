@@ -112,21 +112,31 @@ describe('with its button', () => {
     }
   });
 
-  it('scrolled out of its scroller: a popover hides and is back with it; a menu closes, the focus back', async () => {
+  it('scrolled out of its scroller: a popover is not drawn, keeps the focus and is back with it; a menu closes, the focus back', async () => {
     await put('plain', 400, 250);
     await page.evaluate(() => window.floats.scrolls());
     await open('popover');
     await page.evaluate(() => window.floats.scroll(100));
     expect((await boxes('popover')).floating).toHaveLength(0);
+    expect(await page.evaluate(() => window.floats.focus())).toBe('Name');
+    // nothing of it is there to press
+    expect(await page.evaluate(() => !!document.elementFromPoint(405, 285)?.closest('[popover]'))).toBe(false);
     await page.evaluate(() => window.floats.scroll(0));
     expect((await boxes('popover')).floating).toHaveLength(1);
+    expect(await page.evaluate(() => window.floats.focus())).toBe('Name');
+    // its button not drawn: the same, and back in its place
+    const before = (await boxes('popover')).floating;
+    await page.evaluate(() => window.floats.drawn(false));
+    expect((await boxes('popover')).floating).toHaveLength(0);
+    await page.evaluate(() => window.floats.drawn(true));
+    expect((await boxes('popover')).floating).toEqual(before);
     await put('plain', 400, 250);
     await page.evaluate(() => window.floats.scrolls());
     await open('menu');
     expect(await page.evaluate(() => window.floats.expanded())).toBe('true');
     await page.evaluate(() => window.floats.scroll(100));
     expect((await boxes('menu')).floating).toHaveLength(0);
-    expect(await page.evaluate(() => [window.floats.focus(), window.floats.expanded()])).toEqual(['button', 'false']);
+    expect(await page.evaluate(() => [window.floats.focus(), window.floats.expanded()])).toEqual(['button', null]);
     await page.evaluate(() => window.floats.scroll(0));
   });
 

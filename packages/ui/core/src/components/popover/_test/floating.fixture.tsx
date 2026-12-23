@@ -110,7 +110,10 @@ const box = (el: Element) => {
 };
 const floating = (kind: Kind) =>
   [...part.root.querySelectorAll<HTMLElement>('[popover]')].filter(
-    (e) => e.matches(':popover-open') && !e.hidden && (kind === 'tip') === (e.getAttribute('role') === 'tooltip'),
+    (e) =>
+      e.matches(':popover-open') &&
+      !e.hasAttribute('data-float-away') &&
+      (kind === 'tip') === (e.getAttribute('role') === 'tooltip'),
   );
 
 const floats = {
@@ -154,6 +157,11 @@ const floats = {
     part.scroller.style.overflow = 'auto';
     (part.scroller.firstElementChild as HTMLElement).style.height = '400px';
     part.scroller.scrollTop = top;
+    for (let i = 0; i < 4; i++) await frame();
+  },
+  /** The button drawn or not (`display: none`). */
+  async drawn(on: boolean): Promise<void> {
+    part.button.style.display = on ? '' : 'none';
     for (let i = 0; i < 4; i++) await frame();
   },
   scrolls(): void {

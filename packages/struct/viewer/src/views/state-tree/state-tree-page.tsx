@@ -125,7 +125,7 @@ function Mark(props: { icon: IconName; tip: string | ReadonlyState<string>; fail
 /** Opens a cell's "…" (or the root's Add) at a point, read as it opens. */
 function openCellMenu(model: StateTreePageModel, ref: string, anchor: HTMLElement, at: MenuAt) {
   void model.menu(ref).then((items) => {
-    if (!items.length || !anchor.isConnected) return;
+    if (!items.length || ('x' in at && !anchor.isConnected)) return;
     openMenu(at, items, { from: anchor });
   });
 }
@@ -134,7 +134,7 @@ function MoreButton(props: { model: StateTreePageModel; ref: string; label: Read
   return (
     <RowMore
       label={derive(props.label, (l) => `More for ${l}`)}
-      open={(el) => openCellMenu(props.model, props.ref, el, { below: el })}
+      open={(el, at) => openCellMenu(props.model, props.ref, el, at)}
     />
   );
 }

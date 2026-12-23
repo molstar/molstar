@@ -56,8 +56,10 @@ defineStyles('components/card/card.module.css', `@layer msui.components {
 }
 
 .msui-card-card {
-  width: var(--msui-card-w, clamp(calc(55 * var(--msui-unit)), 40cqi, calc(80 * var(--msui-unit))));
-  height: var(--msui-card-h, auto);
+  --msui-card-w: clamp(calc(55 * var(--msui-unit)), 40cqi, calc(80 * var(--msui-unit)));
+  --msui-card-h: auto;
+  width: var(--msui-card-w);
+  height: var(--msui-card-h);
   min-height: var(--msui-header);
   color: var(--msui-text);
   white-space: normal;
@@ -101,10 +103,14 @@ defineStyles('components/card/card.module.css', `@layer msui.components {
 }
 
 .msui-card-room {
-  left: var(--msui-over-x, 0px);
-  top: var(--msui-over-y, 0px);
-  width: var(--msui-over-w, 100%);
-  height: var(--msui-over-h, 100%);
+  --msui-over-x: 0px;
+  --msui-over-y: 0px;
+  --msui-over-w: 100%;
+  --msui-over-h: 100%;
+  left: var(--msui-over-x);
+  top: var(--msui-over-y);
+  width: var(--msui-over-w);
+  height: var(--msui-over-h);
   z-index: 2;
   box-sizing: border-box;
   padding: var(--msui-stage-edge, var(--msui-space-2));

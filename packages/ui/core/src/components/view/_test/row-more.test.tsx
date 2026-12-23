@@ -8,11 +8,14 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRoot, render } from '../../../dom/index.js';
+import { createRoot, flush, render } from '../../../dom/index.js';
+import { state } from '../../../state.js';
 import { RowMore } from '../row-more.js';
 import { installMenuPress } from '../../context-menu/context-menu.js';
 import { HoldMs, installMenuRoutes } from '../../context-menu/menu-routes.js';
 import { ContextMenus } from '../../context-menu/routes.js';
+import { openMenu } from '../../context-menu/context-menu.js';
+import { Tree } from '../../tree/tree.js';
 
 interface Thing {
   readonly kind: string;
@@ -82,11 +85,50 @@ describe('RowMore', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement?.textContent).toBe('Open a.txt');
     menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
     // a press opens it at once (menus open on the press): no row ringed
     button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
     expect(labels()).toEqual(byRightClick);
     expect(document.activeElement).toBe(menus()[0]);
+  });
+});
+
+describe('RowMore in a row made again', () => {
+  it('keeps its menu, by the new row’s button: a tree makes a row again as its node changes', async () => {
+    const root = document.createElement('div');
+    root.className = 'msui-root';
+    document.body.append(root);
+    const items = state<readonly { key: string; n: number }[]>([{ key: 'a', n: 0 }]);
+    createRoot((d) => {
+      dispose = d;
+      render(
+        () => (
+          <Tree
+            rows={items}
+            rowKey={(r) => r.key}
+            level={() => 0}
+            render={() => ({
+              label: 'A',
+              trailing: (
+                <RowMore label="More" open={(_, at) => openMenu(at, [{ id: 'x', label: 'Remove', run() {} }])} />
+              ),
+            })}
+            aria-label="Rows"
+          />
+        ),
+        root,
+      );
+    });
+    const button = () => root.querySelector<HTMLElement>('[data-row-more] button')!;
+    const first = button();
+    first.click();
+    expect(menus()).toHaveLength(1);
+    items.set([{ key: 'a', n: 1 }]);
+    flush();
+    await Promise.resolve();
+    expect(button()).not.toBe(first);
+    expect(menus()).toHaveLength(1);
+    expect(button().getAttribute('aria-expanded')).toBe('true');
   });
 });
 

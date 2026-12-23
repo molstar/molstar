@@ -180,7 +180,7 @@ describe('ShellView: the rail', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     rows[1].click();
     expect(theme.value).toBe('dark');
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
     // Opened again: it reads the choice anew.
     button.click();
     expect(document.querySelector('[aria-checked="true"]')?.textContent).toContain('dark');

@@ -25,6 +25,8 @@
 - **`at`**: over the box it is in (its nearest positioned ancestor), in a room that lets the pointer through: a corner
   leaves the rest live; `center` dims what lies under it (`--msui-stage-over-dim`). `--msui-stage-edge` in, never past
   the box; `width` and `height` are px or CSS (a share of the room).
+- **Its size and its room are its own**: both are declared on it (`--msui-card-*`, `--msui-over-*`), never inherited.
+  Why: a view over the content is laid out by the same properties, and a card in it was offset twice and took its size.
 - It does not float (popover §1): it is tied to no anchor, and clips with the box it is in.
 
 ## 3. How it closes

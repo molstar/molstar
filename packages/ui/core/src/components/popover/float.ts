@@ -62,7 +62,10 @@ export interface FloatOptions {
   }) => FloatSide | FloatPoint | undefined;
   /** It was placed. */
   readonly placed?: (at: FloatPlace) => void;
-  /** Its anchor is out of sight, scrolled out of the window or of its scroller, or back: default hidden meanwhile. */
+  /**
+   * Its anchor is out of sight (scrolled out of the window or of its scroller, not drawn, or by a floating part that is
+   * itself), or back. Default: not drawn meanwhile (`data-float-away`), the focus and what was typed kept in it.
+   */
   readonly away?: (away: boolean) => void;
   /** Its anchor, or its UI, left the document: whoever opened it closes it. */
   gone(): void;
@@ -131,8 +134,11 @@ export function scaleOf(el: HTMLElement): number {
 
 const boxOf = (el: Element): FloatBox => el.getBoundingClientRect();
 
-/** What clips `el`: the scrollers and clipped boxes around it that it lies in now, up to one placed by the window. */
-function clippersOf(el: Element): Element[] {
+/**
+ * What clips `el`: the scrollers and clipped boxes around it that it lies in now (`all`: or is scrolled out of), up to
+ * one placed by the window.
+ */
+function clippersOf(el: Element, all = false): Element[] {
   const clips: Element[] = [];
   const view = el.ownerDocument.defaultView;
   const at = el.getBoundingClientRect();
@@ -143,13 +149,26 @@ function clippersOf(el: Element): Element[] {
     n = n.parentElement ?? (n.getRootNode() as Partial<ShadowRoot>).host;
     if (!n || n === n.ownerDocument.body || n === n.ownerDocument.documentElement) break;
     const s = view.getComputedStyle(n);
-    if (/auto|scroll|hidden|clip/.test(`${s.overflowX} ${s.overflowY}`) && !outside(at, boxOf(n))) clips.push(n);
+    if (/auto|scroll|hidden|clip/.test(`${s.overflowX} ${s.overflowY}`) && (all || !outside(at, boxOf(n))))
+      clips.push(n);
   }
   return clips;
 }
 
 const outside = (a: FloatBox, b: FloatBox) =>
   a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right;
+
+/** Whether `el` is drawn nowhere a person sees: scrolled out of a scroller around it, or out of the window. */
+export function outOfSight(el: Element): boolean {
+  const a = boxOf(el);
+  const view = el.ownerDocument.defaultView;
+  if (!view || (a.right <= a.left && a.bottom <= a.top)) return false;
+  const window = { left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight };
+  return outside(a, window) || clippersOf(el, true).some((c) => outside(a, boxOf(c)));
+}
+
+/** Marks a floating part whose anchor is out of sight: not drawn, takes no press. */
+const Away = 'data-float-away';
 
 /** The floating parts whose anchor is in another, by that one: placed again as it is (a flyout by a row of its menu). */
 const hanging = new WeakMap<Element, Set<() => void>>();
@@ -159,14 +178,19 @@ const isPoint = (a: FloatAnchor): a is FloatPoint => typeof a === 'object' && !(
 /**
  * Floats `el`, in the document already, from the current scope: shown in the top layer (a manual popover: no panel's
  * clipping, transform or stacking holds it), placed by its anchor, again as the anchor moves, as either is resized and
- * as the window is; hidden while its anchor is out of sight; `gone` told once when the anchor or its UI leaves the
- * document.
+ * as the window is; not drawn while its anchor is out of sight; `gone` told once when the anchor or its UI leaves the
+ * document, or at once where a function finds none.
  */
 export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
   const { side = 'below', gap = 2, shift = 0, beside, column, root } = options;
   const point = isPoint(options.anchor) ? options.anchor : undefined;
   const find = typeof options.anchor === 'function' ? options.anchor : undefined;
   let anchor = point ? undefined : (find?.() ?? (find ? undefined : (options.anchor as Element)));
+  if (el.getAttribute('popover') !== 'manual') el.setAttribute('popover', 'manual');
+  if (!point && !anchor) {
+    options.gone();
+    return { place() {}, at: undefined };
+  }
   const view = el.ownerDocument.defaultView ?? window;
   const upright = side === 'below' || side === 'above';
   const from = root ?? anchor ?? el;
@@ -184,13 +208,26 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
   const away = (now: boolean) => {
     if (now === isAway) return;
     isAway = now;
-    if (options.away) options.away(now);
-    else el.hidden = now;
+    if (options.away) return options.away(now);
+    // clipped, not `hidden`: what has the focus keeps it, as a field scrolled out of its panel does (popover §3)
+    el.toggleAttribute(Away, now);
+    el.style.clipPath = now ? 'inset(50%)' : '';
+    hung();
   };
+  const hung = () => {
+    for (const again of [...(hanging.get(el) ?? [])]) again();
+  };
+  // it had a box: with none now its anchor is not drawn (`display: none`), and where it is, unknown
+  let drawn = false;
 
   const place = () => {
     if (ended || !el.isConnected || (anchor && !anchor.isConnected)) return;
     const a: FloatBox = point ? { left: point.x, right: point.x, top: point.y, bottom: point.y } : boxOf(anchor!);
+    if (!point) {
+      const box = a.right > a.left || a.bottom > a.top;
+      if (!box && (drawn || anchor!.checkVisibility?.() === false)) return away(true);
+      drawn ||= box;
+    }
     // drawn at its UI's scale, from its corner: a size given is as laid out, `scale` times that on screen
     const ui = root ?? uiRootOf(anchor ?? el);
     const scale = ui ? scaleOf(ui as HTMLElement) : 1;
@@ -210,8 +247,8 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
     }
     const edge = beside?.isConnected ? boxOf(beside) : (col ?? undefined);
     const box: FloatBox = edge ? { left: edge.left, right: edge.right, top: a.top, bottom: a.bottom } : a;
-    const drawn = scale / zoom;
-    const own = Math.abs(drawn - 1) < 0.001 ? '' : ` scale(${drawn})`;
+    const by = scale / zoom;
+    const own = Math.abs(by - 1) < 0.001 ? '' : ` scale(${by})`;
     // before anything in it is measured
     if (own !== written.scale) {
       written.place = '';
@@ -244,10 +281,10 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
     away(
       !point &&
         (a.right > a.left || a.bottom > a.top) &&
-        (outside(a, bounds) || clips.some((c) => outside(a, boxOf(c)))),
+        (outside(a, bounds) || clips.some((c) => outside(a, boxOf(c))) || !!anchor!.closest(`[${Away}]`)),
     );
     options.placed?.(at);
-    if (moved) for (const again of [...(hanging.get(el) ?? [])]) again();
+    if (moved) hung();
   };
 
   // what the anchor was in, to give the focus to what is left of it
@@ -280,7 +317,6 @@ export function float(el: HTMLElement, options: FloatOptions): FloatHandle {
     });
 
   el.style.transformOrigin = '0 0';
-  if (el.getAttribute('popover') !== 'manual') el.setAttribute('popover', 'manual');
   if (el.isConnected) el.showPopover?.();
   place();
   if (anchor) follow(anchor);

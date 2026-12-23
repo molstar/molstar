@@ -46,6 +46,17 @@ const read = (id: string) =>
   });
 
 describe('the card over the box it is in', () => {
+  it('in a view over the content: in its corner, of its own size, not the view’s', async () => {
+    const [left, top, width, height] = await fixture.page.$eval('#in-over', (box) => {
+      const b = box.getBoundingClientRect();
+      const c = box.querySelector('[data-msui-card]')!.getBoundingClientRect();
+      return [c.left - b.left, c.top - b.top, c.width, c.height];
+    });
+    expect([left, top]).toEqual([8, 8]);
+    expect(width).toBeCloseTo(233.6, 1);
+    expect(height).toBeLessThan(100);
+  });
+
   it.each(['top-left', 'top-right', 'bottom-left', 'bottom-right', 'center'])('%s', async (at) => {
     for (const body of ['short', 'long']) {
       const c = await read(`${at}-${body}`);

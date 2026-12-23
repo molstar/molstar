@@ -67,7 +67,7 @@ function rowView(model: KinemagePanelModel, row: KinemageRow): TreeRowView {
       <RowMore
         label={`More for ${row.label}`}
         when={model.menu(row).length ? undefined : NoMenu}
-        open={(el) => menuAt(model, row, el, { below: el })}
+        open={(el, at) => menuAt(model, row, el, at)}
       />
     </span>
   );

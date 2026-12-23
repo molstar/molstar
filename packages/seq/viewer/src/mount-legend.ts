@@ -124,39 +124,35 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     const title = one ? `Visibility of ${one.name}` : `Layers of ${row.title}`;
     const toggle = (l: { address: string; hidden: boolean }) =>
       void viewer.execute(l.hidden ? 'layer.show' : 'layer.hide', { address: l.address });
-    const open = (button: HTMLElement) => {
-      closeMenu?.();
+    // the eye is made again on every draw (a hover, a pan, a tile): found by its row, so its menu stays
+    const eye = () =>
+      [...host.querySelectorAll<HTMLElement>('[data-legend-eye]')]
+        .find((h) => h.dataset.legendEye === row.id)
+        ?.querySelector('button') ?? undefined;
+    const open = () => {
       // the menu's own chunk (`@molstar/ui`'s context menu), loaded the first time a legend over several layers opens it
       void import('@molstar/ui/components/context-menu/context-menu').then((m) => {
-        if (!button.isConnected) return;
-        closeMenu = m.openMenu(
-          { below: button },
-          [
-            ...row.layers.map((l) => ({
-              id: l.address,
-              label: l.name,
-              icon: l.hidden ? ('eye-off' as const) : ('eye' as const),
-              choice: true,
-              on: !l.hidden,
-              run: () => toggle(l),
-            })),
-            // as the track header's Layers menu ends: one patch each, over the layers listed. These are the row's layers,
-            // the track's own: the header's "Show every layer (n hidden)" chip also covers `:` sub-addresses (partner
-            // layers), so the two may differ
-            ...layerMenuAll(row.layers).map(({ label, command, args, disabled }, i) => ({
-              id: `all:${command}`,
-              label,
-              ...(disabled ? { reason: disabled } : {}),
-              ...(i === 0 ? { separated: true } : {}),
-              run: () => void viewer.execute(command, args),
-            })),
-          ],
-          {
-            onClose: () => {
-              closeMenu = undefined;
-            },
-          },
-        );
+        if (retired) return;
+        closeMenu = m.openMenu({ below: eye }, [
+          ...row.layers.map((l) => ({
+            id: l.address,
+            label: l.name,
+            icon: l.hidden ? ('eye-off' as const) : ('eye' as const),
+            choice: true,
+            on: !l.hidden,
+            run: () => toggle(l),
+          })),
+          // as the track header's Layers menu ends: one patch each, over the layers listed. These are the row's layers,
+          // the track's own: the header's "Show every layer (n hidden)" chip also covers `:` sub-addresses (partner
+          // layers), so the two may differ
+          ...layerMenuAll(row.layers).map(({ label, command, args, disabled }, i) => ({
+            id: `all:${command}`,
+            label,
+            ...(disabled ? { reason: disabled } : {}),
+            ...(i === 0 ? { separated: true } : {}),
+            run: () => void viewer.execute(command, args),
+          })),
+        ]);
       });
     };
     // drawn again once the chunk lands (the first draw holds the room only)
@@ -167,7 +163,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
           off: row.hidden || one?.hidden === true,
           menu: !one,
           ...(one ? { pressed: !one.hidden } : {}),
-          onClick: (button) => (one ? toggle(one) : open(button)),
+          onClick: () => (one ? toggle(one) : open()),
         }),
       );
     return holder;

@@ -18,7 +18,8 @@ and says when it ends. Code comments cite its sections (`popover §1`).
   its anchor until the scope ends. Why the top layer: a panel's clipping, an ancestor's `transform` or `contain` and the
   order of layers cannot hold it, so no wrapper outside the UI root is needed.
 - **The anchor** is an element, a point (a pointer's: it stays), or a function that finds the element, asked again when
-  the one it gave left the document (a row drawn anew has another button).
+  the one it gave left the document (a row drawn anew has another button). One that finds none ends it (`gone`), at the
+  start too.
 - **It ends with its anchor and with its UI**: either out of the document is told once (`gone`), and whoever opened it
   closes it. Closed so with the focus in it, the focus goes to the nearest thing left around the anchor that takes one.
   Why: a menu over nothing, its keys still taken.
@@ -52,5 +53,9 @@ and says when it ends. Code comments cite its sections (`popover §1`).
   menu ran, a panel sliding) is seen by an `IntersectionObserver` whose box is the anchor's own: the browser says that
   it left it. Then its box is read each frame until it stands still, and it is watched again. Where there is none, each
   frame. Why: an open menu read the layout sixty times a second for as long as it was open.
-- **Out of sight it is hidden**, and back with its anchor: out of the window, or of a scroller the anchor lay in as it
-  opened. Why: kept on screen, it was over what it has nothing to do with.
+- **Out of sight it is not drawn**, and is back with its anchor: out of the window or of a scroller the anchor lay in as
+  it opened, not drawn itself (`display: none`: its last place is kept), or by a floating part that is out of sight.
+  Why: kept on screen, it was over what it has nothing to do with, or in the window's corner.
+- **Meanwhile it keeps the focus**, what was typed in it and its keys (Escape closes it): it is clipped
+  (`data-float-away`), not `hidden`, as a field scrolled out of its panel. Why: `hidden` drops the focus to the page,
+  and a wheel over a panel lost a half-typed value. A menu closes instead, the focus back on its button (`away`).
