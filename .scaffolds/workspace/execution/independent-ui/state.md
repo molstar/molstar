@@ -12,10 +12,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 ## In progress
 
 - SHELL, `upstream/shell`, `.claude/worktrees/iui-shell`: items 1 and 2 and the parts' models done and reviewed; the views now, then a second review.
+- TOOLS, `upstream/tools`, `.claude/worktrees/iui-tools`: beside SHELL, its files apart (stage, tools, corners).
 
 ## Next
 
-1. SHELL's views, then TOOLS.
+1. SHELL's views and TOOLS merged; the end of stage 4: both apps by hand, pictures, the report.
 
 ## Blocked
 
