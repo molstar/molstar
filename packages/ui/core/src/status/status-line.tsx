@@ -53,8 +53,8 @@ export interface StatusLineProps {
    */
   onOpenLog?(kind: StatusKind): void;
   /**
-   * A task's pill was pressed: the app shows what runs (`TaskList`, its own list), `at` the pill to place it by. Without
-   * it a pill is not a button.
+   * A task's pill was pressed: the app shows its `TaskList` (a view to open, or by `at`, the pill), which gives the task's
+   * row the focus, and the pill again on Escape (`StatusModel.showTask`, asked here). Without it a pill is not a button.
    */
   onTask?(id: string, at: HTMLElement): void;
   /** The most lines a message's words take where a press opens them whole (`StatusPill`'s `lines`). */
@@ -406,6 +406,12 @@ export function TaskPills(props: {
   next?(): HTMLElement | null | undefined;
 }) {
   const { status } = props;
+  const onTask = props.onTask
+    ? (id: string, at: HTMLElement) => {
+        status.showTask(id, focusBack(at));
+        props.onTask?.(id, at);
+      }
+    : undefined;
   return (
     <For each={status.taskIds}>
       {(id) => (
@@ -414,7 +420,7 @@ export function TaskPills(props: {
           parts={status.parts(id)}
           part={(p) => status.task(p)}
           labels={props.labels}
-          onTask={props.onTask}
+          onTask={onTask}
           next={props.next}
         />
       )}

@@ -114,11 +114,12 @@ standalone.
   (`8ch`, a fade), its parts with it (by the same weight); then its words shrink, ending in an ellipsis inside the line.
   Why: left whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10). **Pressed**
   (`onTask(id, pill)` on the line, `TaskPills`, `TaskPill`; none: no button; `data-task` is its id): anywhere on its
-  body, or its button's Enter, the app opens what runs (`TaskList`), at that task: `StatusModel.showTask(id, back)` asks
-  a `TaskList` for its row, in view and with the focus, also one that still loads; Escape there gives the focus back
-  (`focusBack(pill)`). A pill or a row that ends with the focus gives it to `returnFocus`. The button lies under the
-  text and is named by the task alone. Why: a name with the progress in it is said at every step while it has the focus,
-  and a progress bar inside a button is not read as one.
+  body, or its button's Enter, the app only shows its `TaskList`: the line asks for that task
+  (`StatusModel.showTask(id, back)`), so its row comes in view with the focus, also in a list that still loads, and
+  Escape there gives the focus back to the pill (`TaskPill` alone, with no model, asks nothing). A pill or a row that
+  ends with the focus gives it to `returnFocus`. The button lies under the text and is named by the task alone. Why: a
+  name with the progress in it is said at every step while it has the focus, and a progress bar inside a button is not
+  read as one.
 - **`StatusTask.listOnly`**: a part for the tasks list only, not a part in its root's pill (an engine step); the pill's
   words are an element of their own, so the label is cut first.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list

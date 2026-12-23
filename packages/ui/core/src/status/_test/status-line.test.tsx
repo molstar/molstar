@@ -13,7 +13,6 @@ import { stageCanvas } from '../../stage/stage-canvas.js';
 import { type Child, flush, onCleanup, render } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
-import { focusBack } from '../focus.js';
 import { DefaultStatusLabels, StatusLine, StatusPill } from '../status-line.js';
 import { TaskList } from '../task-list.js';
 import { Stage } from '../../stage/stage.js';
@@ -881,13 +880,15 @@ describe('default count words', () => {
   });
 
   describe('a task asked for in the list (`showTask`)', () => {
+    // the line asks for the row and the way back; the app is only told
+    const told: string[] = [];
     const both = () => {
       const status = new StatusModel();
       const host = mount(() => (
         <>
           <StatusLine
             status={status}
-            onTask={(id, at) => status.showTask(id, focusBack(at))}
+            onTask={(id) => told.push(id)}
             returnFocus={() => host.querySelector<HTMLElement>('[data-canvas]')}
           />
           <button type="button" data-canvas="" />

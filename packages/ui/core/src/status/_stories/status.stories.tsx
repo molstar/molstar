@@ -338,7 +338,7 @@ export const TaskWait: StoryObj = {
       };
       return (
         <div style={page}>
-          <Stage>{(box) => <Line status={status} onTask={() => listed.set(!listed.value)} returnFocus={box} />}</Stage>
+          <Stage>{(box) => <Line status={status} onTask={() => listed.set(true)} returnFocus={box} />}</Stage>
           <div style={row}>
             <Button onClick={() => run(300)}>A short run (0.3 s)</Button>
             <Button onClick={() => run(8000)}>A long run (8 s)</Button>

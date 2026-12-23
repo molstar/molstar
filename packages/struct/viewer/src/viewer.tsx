@@ -530,10 +530,7 @@ export async function createStructViewer(
         splash={spec.splash !== false}
         reserve={spec.bottomRow?.reservePx ?? 160}
         openLog={() => void run('view.open', { view: 'core.tab.history' })}
-        openTask={(id, at) => {
-          bridge.status.showTask(id, focusBack(at));
-          void run('view.open', { view: 'core.tab.history' });
-        }}
+        openTasks={() => void run('view.open', { view: 'core.tab.history' })}
         canvasRef={(el) => {
           canvasEl = el;
           chrome.attach(el);
