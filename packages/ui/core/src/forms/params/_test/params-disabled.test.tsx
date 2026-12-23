@@ -61,6 +61,19 @@ describe('a disabled form or field, with its reason', () => {
     expect(input.hasAttribute('aria-describedby')).toBe(false);
   });
 
+  it('notes where a row’s value is without disabling it', async () => {
+    const form = new ParamsFormModel(params);
+    const container = mount(form);
+    form.note('name', 'Loading…');
+    await flush();
+    const line = container.querySelector<HTMLElement>('[role="status"]')!;
+    expect(line.textContent).toBe('Loading…');
+    expect(controls(container, 'Name')[0].disabled).toBe(false);
+    form.note('name', undefined);
+    await flush();
+    expect(line.hidden).toBe(true);
+  });
+
   it('disables every field of the form, reading one reason at its top, and a group’s rows with the group', async () => {
     const form = new ParamsFormModel(params);
     const container = mount(form);

@@ -81,6 +81,28 @@ export function withDisabled(el: HTMLElement, place: Place, controls = true): HT
   return el;
 }
 
+/** A row's note (`ParamsFormModel.note`): one line under it, a polite status, its controls as they are. */
+export function withNote(el: HTMLElement, place: Place): HTMLElement {
+  const note = place.form.noteAt(place.path.slice(1));
+  let line: HTMLElement | undefined;
+  let text: Text | undefined;
+  watch([note], () => {
+    if (note.value && !line) {
+      text = document.createTextNode('');
+      line = (
+        <div class={field.fieldNote} role="status">
+          {text}
+        </div>
+      ) as HTMLElement;
+      el.firstElementChild?.after(line);
+    }
+    if (!line || !text) return;
+    setText(text, note.value ?? '');
+    setAttr(line, 'hidden', !note.value);
+  });
+  return el;
+}
+
 /**
  * A field's error (visual-language B9; `ParamsFormModel.setError`, by the row's path): one line under its row, and its
  * control (what the label names) `aria-invalid` and described by that line. The line is made at the first error.

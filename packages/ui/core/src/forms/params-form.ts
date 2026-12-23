@@ -111,6 +111,8 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
   readonly #disabled = new State<Readonly<Record<string, string>>>({});
   readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
+  readonly #notes = new State<Readonly<Record<string, string>>>({});
+  readonly #noteAt = new Map<string, ReadonlyState<string | undefined>>();
   readonly #choicesDisabled = new State<ReadonlyMap<string, ReadonlyMap<unknown, string>>>(new Map());
   readonly #choicesDisabledAt = new Map<string, ReadonlyState<ReadonlyMap<unknown, string> | undefined>>();
   readonly #pages = new State<readonly string[]>([]);
@@ -459,6 +461,26 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
       this.#disabledBy.set(path, by);
     }
     return by;
+  }
+
+  /**
+   * A line under the row at `path` saying where its value is now (its code loading, or it could not be), its controls
+   * working as ever; none with `undefined` or empty.
+   */
+  note(path: string, text: string | undefined): void {
+    const current = this.#notes.value;
+    if ((current[path] ?? '') === (text ?? '')) return;
+    const next = { ...current };
+    if (text) next[path] = text;
+    else delete next[path];
+    this.#notes.set(next);
+  }
+
+  /** The note of the row at `path` (`note`), told when it changes. */
+  noteAt(path: string): ReadonlyState<string | undefined> {
+    let at = this.#noteAt.get(path);
+    if (!at) this.#noteAt.set(path, (at = derive(this.#notes, (n) => n[path])));
+    return at;
   }
 
   /**
