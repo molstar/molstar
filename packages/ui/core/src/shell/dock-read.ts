@@ -22,6 +22,7 @@ import { edgeHead } from './folds.js';
 import { allGroups, edgeNodes, findGroup, type Rect, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
 import { shownViews } from './view-helpers.js';
+import { offEdge } from './view-placement.js';
 
 /** The rail's view buttons on screen (its head's and its strip's, not under More) and the view each shows. */
 function railViews(shell: ShellModel, root: Element): { buttons: HTMLElement[]; refs: ViewRef[] } {
@@ -174,6 +175,7 @@ export function dockPlaces(
   }
   // the person's rules (chosen, locked), or the app's (the view's own `moves`)
   const hasPart = (id: string) => shell.hasPart(id);
+  const placed = shell.hasPart('placements') ? shell.placements : undefined;
   const zones = dockTargets(shell.layout.value, dragged, boxes, {
     rules:
       by === 'person'
@@ -183,12 +185,15 @@ export function dockPlaces(
     title: (r) => shell.paneTitle(r).value,
     windowSize: (r) => shell.view(r)?.size,
     // the view's own refusal of an edge (shell §2.1, Bands); the lock and the rules are the zone's own
-    bandRefusal: (r, edge) => shell.placements.refusal(r, 'band', edge, 'app'),
+    bandRefusal: (r, edge) => {
+      const def = shell.view(r);
+      return placed ? placed.refusal(r, 'band', edge, 'app') : def && offEdge(def, edge, shell.labels);
+    },
     // over the content and in its place (shell §3.10): under the same rules, the view's own reasons first
-    stageRefusal: (r, placement) => shell.placements.refusal(r, placement, undefined, by),
-    stageDrop: (r) => shell.view(r)?.placements?.drop === 'stage',
-    held: (r) => shell.placements.holds(r),
-    placementOf: (r) => shell.placements.placementOf(r),
+    stageRefusal: (r, placement) => placed?.refusal(r, placement, undefined, by),
+    stageDrop: (r) => !!placed && shell.view(r)?.placements?.drop === 'stage',
+    held: (r) => !!placed?.holds(r),
+    placementOf: (r) => placed?.placementOf(r) ?? 'off',
   });
   return { boxes, zones };
 }

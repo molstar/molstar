@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../dom/index.js';
 import { PartsDemo } from '../_stories/parts.stories.js';
 import type { ShellPart } from '../shell-part.js';
-import { windows } from '../windows.js';
+import { windows } from '../parts/windows.js';
 
 let cleanup = () => {};
 afterEach(() => cleanup());

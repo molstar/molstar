@@ -32,6 +32,7 @@ import {
 } from './shell-types.js';
 import type { PartHome } from './shell-part.js';
 import { orderOf } from './view-registry.js';
+import type { ShellLabels } from './shell-labels.js';
 
 /** What placing a view reads of the model: the view registry and the edge containers' sizes. */
 export interface PlacementHost {
@@ -141,4 +142,19 @@ function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, de
 /** The edge a band of `def` lies at first (`placements.edges`; shell §2.1, Bands). */
 export function bandEdge(def: ShellViewDef): Side {
   return (def.placements?.edges ?? DefaultBandEdges)[0] ?? 'top';
+}
+
+/** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
+export function reasonNow(r: unknown): string | undefined {
+  if (typeof r === 'string') return r || undefined;
+  if (!r || typeof r !== 'object') return undefined;
+  const state = 'asReadonly' in r ? (r as { asReadonly: unknown }).asReadonly : r;
+  const v = state && typeof state === 'object' && 'value' in state ? (state as { value: unknown }).value : undefined;
+  return typeof v === 'string' && v ? v : undefined;
+}
+
+/** Why `def`'s view may not lie at `edge` as a band (shell §2.1, Bands): its own words, else the shell's; none: it may. */
+export function offEdge(def: ShellViewDef, edge: Side, t: ShellLabels): string | undefined {
+  if ((def.placements?.edges ?? DefaultBandEdges).includes(edge)) return undefined;
+  return reasonNow(def.placements?.offEdge) ?? t.notAtEdge(def.title, edge);
 }

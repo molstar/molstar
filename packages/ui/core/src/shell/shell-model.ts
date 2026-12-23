@@ -43,7 +43,7 @@ import type { PlaceResult, StagePlacement, StagePlacements } from './placements.
 import type { BandsModel, ShellBands } from './bands.js';
 import type { LayersModel, ShellLayers } from './layers.js';
 import { LayoutAside } from './layout-aside.js';
-import { ShellParts } from './shell-part.js';
+import { type ShellPart, ShellParts } from './shell-part.js';
 import type { WindowsModel } from './windows.js';
 import { ChangedViews } from './changed-views.js';
 import { PersonActs } from './person-acts.js';
@@ -197,6 +197,10 @@ export class ShellModel {
   readonly free: ReadonlyState<Rect>;
   /** What the docked parts cover of each edge of the main area: `free`'s distance from them. */
   readonly freeInsets: ReadonlyState<Insets>;
+  /** What the docked parts alone cover of them: what lies along the content (a band) is not in it. */
+  readonly dockedInsets: ReadonlyState<Insets>;
+  /** What `partDraws` reads. */
+  readonly drawnByParts: readonly ReadonlyState<unknown>[];
   /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
   // The content share's insets (shell §2.1)
@@ -312,6 +316,7 @@ export class ShellModel {
     );
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#docked = f.docked;
+    this.dockedInsets = f.dockedInsets;
     this.#panes.setBandsOver(derive(f.parts, (g) => g.over));
     this.stageInsets = derive(
       [f.contentBoxInsets, this.#panes.insets('content')],
@@ -390,7 +395,7 @@ export class ShellModel {
     giveWay(this.#layout, this.#absent, (l) => this.#setLayout(l)); // a conditional view gives way (`give-way.ts`)
     // the starting layout as the parts leave it (a cap per edge: shell §2.1)
     this.#setLayout(this.#layout.value);
-    const drawn = parts.drawn();
+    const drawn = (this.drawnByParts = parts.drawn());
     this.#held = new ShellHolds({
       layout: this.#layout,
       holds: this.#holds,
@@ -414,6 +419,16 @@ export class ShellModel {
   /** Whether the shell has a part (shell §2.2): `windows`, `bands`, `layers`, `placements`, `rail`, `compact`, `dragging`, an app's own. */
   hasPart(id: string): boolean {
     return this.#parts.has(id);
+  }
+
+  /** The shell's parts, in the order given (shell §2.2). */
+  get parts(): readonly ShellPart[] {
+    return this.#parts.list();
+  }
+
+  /** Whether a part draws `ref` outside the layout (a card, over the content, an app's own part); `drawnByParts` is what it reads. */
+  partDraws(ref: ViewRef): boolean {
+    return this.#parts.draws(ref);
   }
 
   /** What a part offers (`PartModel.api`), or none: it offers nothing, or is not there. */

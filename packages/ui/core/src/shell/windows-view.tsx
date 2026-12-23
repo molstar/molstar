@@ -10,14 +10,15 @@ import { derive, listen, State } from '@molstar/core/reactive';
 import { cardSurface } from '../components/card/floating-card.js';
 import { dismissable } from '../components/popover/dismiss.js';
 import { activity, drag, For, frameState, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
-import { classes } from './_generated/shell.module.css.js';
+import { classes } from './_generated/windows.module.css.js';
 import { DefaultWindowSize, findGroup, findView, type Rect } from './layout.js';
 import { type ShellModel } from './shell-model.js';
 import { viewMenu, type WindowAdjust } from './view-menu.js';
 import { groupNode, shownState, Tabs } from './dock-tree.js';
-import { paneInputs } from './region-view.js';
-import { KeptFrame } from './layer-hosts.js';
+import { paneInputs } from './pane-inputs.js';
+import { KeptFrame } from './kept-frame.js';
 import { closeViews, isRemovable } from './view-helpers.js';
+import type { PartView } from './part-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -46,7 +47,7 @@ export function WindowsLayer(props: { shell: ShellModel; bodies: ViewBodies }) {
     (e, m, l) => e || (!!m && !!findView(l, m)?.window),
   );
   return (
-    <div class={classes.windows} ref={(el: HTMLElement) => watch([away], () => setAttr(el, 'inert', away.value))}>
+    <div class={classes.layer} ref={(el: HTMLElement) => watch([away], () => setAttr(el, 'inert', away.value))}>
       <For each={ids} by={(id) => id}>
         {(id) => <WindowView shell={shell} bodies={props.bodies} id={id} enter={ready} />}
       </For>
@@ -303,7 +304,7 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
           }}
         </Show>
         {/* a live region present before its text changes, so the hint is announced */}
-        <div class={classes.adjustHint} role="status" data-adjust-hint="">
+        <div class={classes.hint} role="status" data-adjust-hint="">
           {derive(adjusting, (how) => (how ? shell.labels.adjustHint(how) : ''))}
         </div>
         {grip('right')}
@@ -315,3 +316,53 @@ export function WindowView(props: { shell: ShellModel; bodies: ViewBodies; id: s
   el.tabIndex = -1;
   return el;
 }
+
+/**
+ * A window's pane maximized (shell §2.1): its body out of the window, over the main area (the shell's chrome stays),
+ * its frame without a header for a stage (a panel keeps its header, its ✕ shows every pane again); back in its window
+ * after.
+ */
+export function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) {
+  const { shell, bodies } = props;
+  const windowed = derive([shell.maximized, shell.layout], (m, l) => (m && findView(l, m)?.window ? m : undefined));
+  return (
+    <Show when={windowed}>
+      {(ref) => (
+        <div
+          class={classes.maximized}
+          data-maximized-pane={ref}
+          ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
+        >
+          <KeptFrame
+            shell={shell}
+            bodies={bodies}
+            ref={ref}
+            placement="stage"
+            head={shell.view(ref)?.canvas ? 'none' : 'header'}
+            onClose={() => shell.maximize(undefined, { by: 'person' })}
+          />
+        </div>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * The windows' part drawn (shell §2.2): over the main area in the desktop layout, inert and paused under a page (hidden
+ * UI does no work, shell §1); a window's pane maximized over them.
+ */
+export const windowsView: PartView = {
+  main: ({ shell, bodies }) => (
+    <>
+      <Show when={derive(shell.mode, (m) => m !== 'compact')}>
+        {() =>
+          activity(
+            derive(shell.page, (p) => !p),
+            () => <WindowsLayer shell={shell} bodies={bodies} />,
+          )
+        }
+      </Show>
+      <MaximizedHost shell={shell} bodies={bodies} />
+    </>
+  ),
+};

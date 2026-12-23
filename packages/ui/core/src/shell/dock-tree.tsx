@@ -53,7 +53,7 @@ import {
 } from './layout.js';
 import { type ShellModel } from './shell-model.js';
 import { paneMenu, viewMenu } from './view-menu.js';
-import { KeptFrame } from './layer-hosts.js';
+import { KeptFrame } from './kept-frame.js';
 import {
   activeOf,
   anchorIn,

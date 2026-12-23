@@ -11,7 +11,7 @@ import { dragging } from './move-to.js';
 import { placements } from './placements.js';
 import { rail } from './rail.js';
 import type { ShellPart } from './shell-part.js';
-import { windows } from './windows.js';
+import { windows } from './parts/windows.js';
 
 /** Every part of the shell's own (shell §2.2), for an app that wants the whole shell: `new ShellModel({ parts: standardParts() })`. */
 export function standardParts(): readonly ShellPart[] {

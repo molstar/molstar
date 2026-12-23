@@ -266,7 +266,7 @@ keeps its state (a canvas is not rebuilt).
 - **Card** (`home: 'card'`): for a short task an app wants over its panels (a panel opened from another docks instead:
   `onDemand`, §2); one at a time, in the right column's place (its width, the rail beside it; with no column, 340 px at
   the right edge), full height, over the docked groups. Closes on its ✕, Escape, a press outside (not a `persistent`
-  one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `layer-hosts.tsx`): at least the
+  one), opening a page, or showing a docked view. Its own width (`cardWidth`, px; `layers-view.tsx`): at least the
   column's, at most half the shell's measured width (`ShellModel.width`), computed in the model (no container query);
   none, the column's. The groups it covers are inert and paused while it is open. Opened from the keyboard, its first
   control gets the focus; else the card itself (§4).

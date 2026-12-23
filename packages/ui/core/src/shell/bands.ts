@@ -175,15 +175,13 @@ class BandStates {
   /** Where the bands lie. */
   readonly geometry: ReadonlyState<BandGeometry>;
   readonly docked: ReadonlyState<Rect>;
-  readonly dockedInsets: ReadonlyState<Insets>;
   /** What each band's content measures (the view's input), by ref. */
   readonly content = new State<ReadonlyMap<ViewRef, number>>(new Map(), sameContent);
 
   constructor(host: PartHost, maxShare: number) {
-    const { docked, dockedInsets, groupShows } = host;
+    const { docked, groupShows } = host;
     const { layout, maximized, views, absent, area } = host.shell;
     this.docked = docked;
-    this.dockedInsets = dockedInsets;
     const alone = derive(maximized, (m) => !!m && m !== 'content');
     // The content's own box (the docked rectangle less the panes beside it): the bands lie along its edges, in both
     // dockings. The bands' list and the hidden views kept while unchanged (a splitter's frame writes neither), the box
@@ -255,11 +253,6 @@ export class ShellBands {
   /** The part of the main area no docked part covers (`free` before the bands: they lie in it). */
   get docked(): ReadonlyState<Rect> {
     return this.#states.docked;
-  }
-
-  /** What the docked parts cover of each edge of the main area (the shell's layers keep to it). */
-  get dockedInsets(): ReadonlyState<Insets> {
-    return this.#states.dockedInsets;
   }
 
   /** What a band's content measures across its edge (px; the view's input, as it measures; undefined: forgotten). */

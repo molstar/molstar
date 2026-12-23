@@ -44,6 +44,7 @@ import {
   type StagePlacement,
   viewIdOf,
 } from './shell-types.js';
+import { offEdge, reasonNow } from './view-placement.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
@@ -119,15 +120,6 @@ export function overRung(shell: ShellModel): EscapeRung {
     active: () => !!shell.placements.over.value || !!shell.placements.inPlace.value,
     run: () => shell.placements.escape(),
   };
-}
-
-/** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
-function reasonNow(r: unknown): string | undefined {
-  if (typeof r === 'string') return r || undefined;
-  if (!r || typeof r !== 'object') return undefined;
-  const state = 'asReadonly' in r ? (r as { asReadonly: unknown }).asReadonly : r;
-  const v = state && typeof state === 'object' && 'value' in state ? (state as { value: unknown }).value : undefined;
-  return typeof v === 'string' && v ? v : undefined;
 }
 
 function holdsGroup(n: LayoutNode, id: string): boolean {
@@ -353,9 +345,8 @@ export class StagePlacements {
     }
     // a band at an edge it may not lie at: the view's own words, else the shell's (shell §2.1, Bands)
     const edge = side ?? this.firstEdge(ref);
-    if (placement === 'band' && !(def.placements?.edges ?? DefaultBandEdges).includes(edge)) {
-      return reasonNow(def.placements?.offEdge) ?? s.labels.notAtEdge(def.title, edge);
-    }
+    const off = placement === 'band' ? offEdge(def, edge, s.labels) : undefined;
+    if (off) return off;
     const title = s.paneTitle(ref).value;
     if (placement === 'off') {
       const away = this.placementOf(ref);

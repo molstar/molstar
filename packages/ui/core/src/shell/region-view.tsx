@@ -12,8 +12,9 @@ import { classes } from './_generated/shell.module.css.js';
 import { findGroup, findView, layoutIndex, mainNode } from './layout.js';
 import { type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { KeptFrame } from './layer-hosts.js';
+import { KeptFrame } from './kept-frame.js';
 import { holds, activeOf } from './view-helpers.js';
+import { paneInputs } from './pane-inputs.js';
 import { ViewBodies } from './view-bodies.js';
 import type { Side } from './layout.js';
 import type { PlacementMotion } from './placements.js';
@@ -116,12 +117,6 @@ export function Region(props: {
   on(host, 'pointerover', (e: Event) => shell.setPaneHovered(paneOf(e.target)));
   on(host, 'pointerleave', () => shell.setPaneHovered(undefined));
   watch([marked, several], () => mark(tree));
-  // A view over the whole content (shell §2.1, Placements): the content dimmed under it (`--msui-stage-over-dim`); a
-  // card in the middle dims its own room (the stage's line and status row stay as they are).
-  watch([shell.placements.over], () => {
-    const o = shell.placements.over.value;
-    setAttr(props.content, 'data-dimmed', !!o && !cardOf(shell, o));
-  });
   return host;
 }
 
@@ -211,56 +206,19 @@ function cardOf(shell: ShellModel, ref: string): OverCard | undefined {
 const cssSize = (size: RegionSize) => (typeof size === 'number' ? `${size}px` : size);
 
 /**
- * A window's pane maximized (shell §2.1): its body out of the window, over the main area (the shell's chrome stays),
- * its frame without a header for a stage (a panel keeps its header, its ✕ shows every pane again); back in its window
- * after.
- */
-export function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) {
-  const { shell, bodies } = props;
-  const windowed = derive([shell.maximized, shell.layout], (m, l) => (m && findView(l, m)?.window ? m : undefined));
-  return (
-    <Show when={windowed}>
-      {(ref) => (
-        <div
-          class={classes.maximizedPane}
-          data-maximized-pane={ref}
-          ref={(el: HTMLElement) => paneInputs(shell, el, () => ref)}
-        >
-          <KeptFrame
-            shell={shell}
-            bodies={bodies}
-            ref={ref}
-            placement="stage"
-            head={shell.view(ref)?.canvas ? 'none' : 'header'}
-            onClose={() => shell.maximize(undefined, { by: 'person' })}
-          />
-        </div>
-      )}
-    </Show>
-  );
-}
-
-/**
- * A pane's hover and focus outside the region (a window's view, a window's pane maximized), fed to the model as the
- * region's are (shell §2.1): the pointer over `el`, the focus in it.
- */
-export function paneInputs(shell: ShellModel, el: HTMLElement, pane: () => string | undefined): void {
-  on(el, 'pointerover', () => shell.setPaneHovered(pane()));
-  on(el, 'pointerleave', () => shell.setPaneHovered(undefined));
-  on(el, 'focusin', () => shell.setPaneFocused(pane()));
-  on(el, 'focusout', (e: FocusEvent) => {
-    if (!el.contains(e.relatedTarget as Node | null)) shell.setPaneFocused(undefined);
-  });
-}
-
-/**
  * The placed view's motion (shell §2.1, Placements; styles §7.1), followed on the main area: after each placement change
  * (a microtask on, once the panes are drawn), only the placed view moves: to or from `off` a cut, into or out of `over`
  * a fade, between `beside` and `replace` (or `beside` on another side) a slide; under reduced motion a slide is a fade
  * (and the tokens' durations are 0 there: nothing plays). The kind is marked on the view's box
  * (`data-placement-motion`).
  */
-export function followPlacements(shell: ShellModel, main: HTMLElement): void {
+export function followPlacements(shell: ShellModel, main: HTMLElement, content: HTMLElement): void {
+  // A view over the whole content: the content dimmed under it (`--msui-stage-over-dim`); a card in the middle dims its
+  // own room (the stage's line and status row stay as they are).
+  watch([shell.placements.over], () => {
+    const o = shell.placements.over.value;
+    setAttr(content, 'data-dimmed', !!o && !cardOf(shell, o));
+  });
   watch([shell.placements.moved], () => {
     const m = shell.placements.moved.value;
     if (!m) return;

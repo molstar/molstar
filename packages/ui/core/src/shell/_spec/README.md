@@ -28,10 +28,12 @@ sections (`shell §2`). The code is the truth for how.
 | `shell-holds.ts`                      | `ShellHolds`: an app's holds on the layout, one a name, released with their owner (§2, Holds)                                                          |
 | `layout-changes.ts`                   | `LayoutChanges`: who changes the layout, told once an act (§2, Who did it)                                                                             |
 | `shell-part.ts`                       | `ShellPart`, `PartHost`, `PartModel`: what a part is given and does; `ShellParts`, the parts of one shell (§2.2)                                       |
+| `part-view.ts`                        | `PartView`, `PartViewHost`: where in the shell a part is drawn, and with what (§2.2)                                                                   |
+| `parts/`                              | `windows()` and the rest: a file a part of the shell's own, its model and its view as one value (§2.2)                                                 |
 | `standard-parts.ts`                   | `standardParts()`: every part of the shell's own (§2.2)                                                                                                |
 | `part-insets.ts`                      | `PartInsets`, `insetRect`: what the parts take of the content's edges (§2.2)                                                                           |
 | `layout-aside.ts`                     | `LayoutAside`: what a stored layout has of a part the shell is without (§2.2)                                                                          |
-| `windows.ts`                          | `fitWindows`, `newWindowRect`: where a window opens and stays (§2, Window geometry); the part `windows()`                                              |
+| `windows.ts`                          | `fitWindows`, `newWindowRect`: where a window opens and stays (§2, Window geometry); `windowsModel`                                                    |
 | `layers.ts`                           | `ShellLayers`: the card, page and modal (§3.6); the part `layers()`                                                                                    |
 | `compact.ts`                          | the part `compact()` (§3.7)                                                                                                                            |
 | `person-acts.ts`                      | `PersonActs`: the chosen views, the lock, the rules by who does an operation, the layout's undo and its steps (§2)                                     |
@@ -59,17 +61,19 @@ sections (`shell §2`). The code is the truth for how.
 | `band-view.tsx`                       | `BandsLayer`, `bandMenu`, `followBands`: the bands drawn, their resize bar, end, menu and folded stack (§2.1, Bands)                                   |
 | `view-frame.tsx`                      | `ViewFrame`, `ViewHost`, `lazyView`, `viewBody` (what a view is composed of: `components/view/`, `styles §8.5`)                                        |
 | `section-list.tsx`                    | `SectionList`: a slot's sections as `Expandable`s (§2)                                                                                                 |
-| `shell-view.tsx`                      | `ShellView`: the root, `Desktop`, F6 (§3)                                                                                                              |
+| `shell-view.tsx`                      | `ShellView`: the root, its places filled by the parts, `Desktop`, F6 (§2.2, §3)                                                                        |
 | `docking-view.ts`                     | `overMain`, `followFree`, `focusOnPress`: the main area under the parts in `over`, its insets, the press's focus (§2.1, Docking)                       |
 | `view-bodies.ts`                      | `ViewBodies`: each view's body, kept while it moves (§3.1)                                                                                             |
+| `kept-frame.tsx`                      | `KeptFrame`, `focusOnceDrawn`: a frame with a view's kept body (§3.1, on `Kept`)                                                                       |
 | `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `anchorIn` (§3)                                                                            |
 | `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                                                   |
-| `region-view.tsx`                     | `Region`, `MaximizedHost`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                             |
+| `region-view.tsx`                     | `Region`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                                              |
+| `pane-inputs.ts`                      | `paneInputs`: a pane's hover and focus outside the region (§2.1)                                                                                       |
 | `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                              |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                              |
 | `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2); `changedProps`, `changedName` (§3.2)                                       |
 | `changed-views.ts`                    | `ChangedViews`: the views changed out of sight, `markChanged`'s (§3.2)                                                                                 |
-| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4)                                                                                                                    |
+| `windows-view.tsx`                    | `WindowsLayer`, `WindowView` (§3.4), `MaximizedHost` (§2.1): `windowsView`, with `windows.module.css`                                                  |
 | `dock-targets.ts`                     | `dockTargets`, `hitZone`: the zones a drag offers, pure (§3.10)                                                                                        |
 | `dock-clear.ts`                       | `clearGuides`, `clearShift`: the guides moved off the stage's chrome, pure (§3.10)                                                                     |
 | `dock-source.ts`                      | `dockSource`, `viewsOf`: what a press drags, read before the slop (the shell view's chunk, §3.10)                                                      |
@@ -79,7 +83,7 @@ sections (`shell §2`). The code is the truth for how.
 | `dock-folds.ts`                       | `DockFolds`: a folded part unfolded under a drag (§3.10)                                                                                               |
 | `dock-drag.tsx`                       | `DockDrag`: the press (slop, long press, locked and fixed), its one listener, the swallowed click (§3.10)                                              |
 | `dock-session.tsx`                    | `createDockSession`: the drag itself, the overlay it makes, the drop, Move to's read (the drag's chunk, §3.10)                                         |
-| `layer-hosts.tsx`                     | a card's width (§3.6); `CardHost`, `PageHost`, `ModalHost` (§3.6), `KeptFrame` (§3.1, on `Kept`)                                                       |
+| `layers-view.tsx`                     | a card's width; `CardHost`, `PageHost`, `ModalHost` (§3.6)                                                                                             |
 | `compact-view.tsx`                    | `Compact`: the compact layout (§3.7)                                                                                                                   |
 | `shell.module.css`, `view.module.css` | the shell's sizes and the view frame (`styles §8`)                                                                                                     |
 | `dock.module.css`                     | the drag's overlay (§3.10; loaded with the drag's chunk; the sources' `touch-action` and the status are `shell.module.css`)                            |

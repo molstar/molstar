@@ -1,0 +1,113 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The windows over the main area (shell §3.4), and a window's pane maximized over it (shell §2.1). */
+
+/* The windows: over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a
+   window), under a card, a maximized pane and a page (shell §3.4). The layer lets the pointer through, its windows do
+   not. */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* Expanded (shell §3.9): the windows away (paused by the view), not only inert. */
+[data-msui-shell][data-expanded] .layer {
+  display: none;
+}
+
+/* A window's pane maximized: over the main area no docked part covers (`--msui-shell-free-*`), under the page and the modal. */
+.maximized {
+  position: absolute;
+  inset: var(--msui-shell-free-top) var(--msui-shell-free-right) var(--msui-shell-free-bottom)
+    var(--msui-shell-free-left);
+  z-index: 3;
+  display: flex;
+  background: var(--msui-surface);
+}
+
+/* A window: a card (card §1) dragged by its header. */
+.window {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  & header {
+    cursor: grab;
+    /* A touch drags the window, not the page. */
+    touch-action: none;
+  }
+
+  /* Opened after the first render: it floats in, rising a unit (styles §7.1). */
+  &[data-enter] {
+    --msui-rise-y: var(--msui-rise);
+
+    animation: msui-float-in var(--msui-enter);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-adjusting] {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* The hint while a window moves or resizes by keys: a pill over the window's bottom edge, out of the pointer's way. */
+.hint {
+  position: absolute;
+  inset-inline: var(--msui-space-2);
+  bottom: var(--msui-space-2);
+  z-index: 1;
+  padding: var(--msui-space-1) var(--msui-space-2);
+  border-radius: var(--msui-radius-sm);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-edge);
+  font-size: var(--msui-text-sm);
+  color: var(--msui-text-muted);
+  text-align: center;
+  pointer-events: none;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* The resize grips: the window's right and bottom edges and its bottom right corner. */
+.grip {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+
+  &[data-edge="right"] {
+    top: 0;
+    right: 0;
+    bottom: var(--msui-space-3);
+    width: var(--msui-space-1);
+    cursor: ew-resize;
+  }
+
+  &[data-edge="bottom"] {
+    left: 0;
+    right: var(--msui-space-3);
+    bottom: 0;
+    height: var(--msui-space-1);
+    cursor: ns-resize;
+  }
+
+  &[data-edge="corner"] {
+    right: 0;
+    bottom: 0;
+    width: var(--msui-space-3);
+    height: var(--msui-space-3);
+    cursor: nwse-resize;
+  }
+}

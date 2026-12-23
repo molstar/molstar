@@ -114,6 +114,13 @@
 
 /* The main area: the app's view fills it; the shell's layers over it (windows, a page, the status slot). */
 .main {
+  /* What the docked parts cover of each edge (docking `over`: the view writes them here; `beside`: nothing): what lies
+     over the main area keeps inside them. */
+  --msui-shell-free-top: 0px;
+  --msui-shell-free-right: 0px;
+  --msui-shell-free-bottom: 0px;
+  --msui-shell-free-left: 0px;
+
   position: relative;
   flex: 1 1 auto;
   min-width: 0;
@@ -174,8 +181,7 @@
       inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
     }
 
-    & > .page,
-    & > .maximizedPane {
+    & > .page {
       inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
         var(--msui-shell-free-left, 0);
     }
@@ -956,81 +962,6 @@
   }
 }
 
-/* The windows' layer over the main area: it lets the pointer through, its windows do not. */
-/* The windows: over everything the region draws (its hairlines, splitters and pane marks: a band's divider never over a
-   window), under a card, a maximized pane and a page (shell §3.4). */
-.windows {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
-/* Expanded (shell §3.9): the windows away (paused by the view), not only inert. */
-.shell[data-expanded] .windows {
-  display: none;
-}
-
-/* A window's pane maximized: over the whole main area, under the page and the modal. */
-.maximizedPane {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  display: flex;
-  background: var(--msui-surface);
-}
-
-/* A window: a card (card §1) dragged by its header. */
-.window {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-
-  & header {
-    cursor: grab;
-    /* A touch drags the window, not the page. */
-    touch-action: none;
-  }
-
-  /* Opened after the first render: it floats in, rising a unit (styles §7.1). */
-  &[data-enter] {
-    --msui-rise-y: var(--msui-rise);
-
-    animation: msui-float-in var(--msui-enter);
-  }
-
-  &[hidden] {
-    display: none;
-  }
-
-  &[data-adjusting] {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-}
-
-/* The hint while a window moves or resizes by keys: a pill over the window's bottom edge, out of the pointer's way. */
-.adjustHint {
-  position: absolute;
-  inset-inline: var(--msui-space-2);
-  bottom: var(--msui-space-2);
-  z-index: 1;
-  padding: var(--msui-space-1) var(--msui-space-2);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-edge);
-  font-size: var(--msui-text-sm);
-  color: var(--msui-text-muted);
-  text-align: center;
-  pointer-events: none;
-
-  &:empty {
-    display: none;
-  }
-}
-
-.windowTabs,
 .tabs {
   display: flex;
   flex: 1;
@@ -1081,37 +1012,6 @@
     flex-shrink: 0.2;
     color: var(--msui-text);
     box-shadow: inset 0 -2px 0 var(--msui-accent);
-  }
-}
-
-/* The resize grips: the window's right and bottom edges and its bottom right corner. */
-.grip {
-  position: absolute;
-  z-index: 1;
-  touch-action: none;
-
-  &[data-edge="right"] {
-    top: 0;
-    right: 0;
-    bottom: var(--msui-space-3);
-    width: var(--msui-space-1);
-    cursor: ew-resize;
-  }
-
-  &[data-edge="bottom"] {
-    left: 0;
-    right: var(--msui-space-3);
-    bottom: 0;
-    height: var(--msui-space-1);
-    cursor: ns-resize;
-  }
-
-  &[data-edge="corner"] {
-    right: 0;
-    bottom: 0;
-    width: var(--msui-space-3);
-    height: var(--msui-space-3);
-    cursor: nwse-resize;
   }
 }
 

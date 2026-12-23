@@ -37,8 +37,9 @@ import { type CornerPart, CornerStack, type StageCorner } from '../components/co
 import { relayHover } from '../components/hover-label/hover-label.js';
 import { type BandHeader, DefaultBandEdges, UnmeasuredArea } from './shell-types.js';
 import { bandOf, bandsOf, type Side, type ViewRef } from './layout.js';
-import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
+import { focusOnceDrawn, KeptFrame } from './kept-frame.js';
 import type { ShellModel } from './shell-model.js';
+import { offEdge } from './view-placement.js';
 import type { ViewBodies } from './view-bodies.js';
 
 const sameRefs = (a: readonly ViewRef[], b: readonly ViewRef[]) =>
@@ -365,13 +366,13 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): MenuItem[] {
       icon: 'move-3d',
       separated: true,
       items: edges.map((edge) => {
-        const no = shell.placements.refusal(ref, 'band', edge);
+        const no = edgeRefusal(shell, ref, edge);
         return {
           id: `band-edge:${edge}`,
           label: t.bandEdge(edge),
           icon: EdgeIcons[edge],
           ...(no ? { reason: no } : {}),
-          run: () => shell.place(ref, 'band', edge, P),
+          run: () => toEdge(shell, ref, edge),
         };
       }),
     });
@@ -540,6 +541,19 @@ function BandHead(props: {
   );
 }
 
+/** Why the person may not lay `ref` along `edge` (its placements' words with that part, shell §2.2, else the edge's). */
+function edgeRefusal(shell: ShellModel, ref: ViewRef, edge: Side): string | undefined {
+  if (shell.hasPart('placements')) return shell.placements.refusal(ref, 'band', edge);
+  const def = shell.view(ref);
+  return def && offEdge(def, edge, shell.labels);
+}
+
+/** The person lays `ref` along `edge`: a placement where the shell has them (its last one then), else a move. */
+function toEdge(shell: ShellModel, ref: ViewRef, edge: Side): void {
+  if (shell.hasPart('placements')) shell.place(ref, 'band', edge, P);
+  else shell.move(ref, { kind: 'band', edge }, P);
+}
+
 /**
  * An edge's bands (shell §2.1, A band's header): every view that may lie there as a band (a band there now, shown,
  * folded or hidden, or a view whose home is a band and that may take that edge), ticked while open; a row opens it
@@ -567,7 +581,7 @@ export function edgeMenu(shell: ShellModel, edge: Side): MenuItem[] {
         on: open,
         run: () => {
           if (open) return shell.bands.fold(ref, true, P);
-          if (!band) return void shell.place(ref, 'band', edge, P);
+          if (!band) return toEdge(shell, ref, edge);
           // shown and unfolded in one undo step
           shell.act(P, () => {
             if (!shell.shows(ref)) shell.show(def.id, P);

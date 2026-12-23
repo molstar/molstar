@@ -18,7 +18,7 @@ import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model
 import type { ShellPart } from '../shell-part.js';
 import { standardParts } from '../standard-parts.js';
 import { railMenu, viewMenu } from '../view-menu.js';
-import { windows } from '../windows.js';
+import { windows } from '../parts/windows.js';
 
 const P = { by: 'person' } as const;
 const def = (id: string, home?: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({

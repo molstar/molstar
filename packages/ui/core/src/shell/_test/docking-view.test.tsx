@@ -19,7 +19,9 @@ import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
-const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated', 'shell.module.css.ts'), 'utf8');
+const css = ['shell', 'windows']
+  .map((s) => readFileSync(path.resolve(import.meta.dirname, '..', '_generated', `${s}.module.css.ts`), 'utf8'))
+  .join('\n');
 
 /** The declarations of the block that opens with `head {` (up to its closing brace, nested blocks included). */
 function block(head: string): string {
@@ -136,13 +138,12 @@ describe('docking over', () => {
     expect(main).toContain('container-type: normal');
     expect(main).toMatch(/& > \.msui-shell-region \{\s*z-index: 0;/);
     expect(main).toMatch(/& > \.msui-shell-over \{\s*inset: auto var\(--msui-shell-free-right, 0\)/);
-    expect(main).toMatch(
-      /& > \.msui-shell-page, & > \.msui-shell-maximizedPane \{\s*inset: var\(--msui-shell-free-top/,
-    );
+    expect(main).toMatch(/& > \.msui-shell-page \{\s*inset: var\(--msui-shell-free-top/);
+    expect(block('.msui-shell-windows-maximized')).toMatch(/inset: var\(--msui-shell-free-top\)/);
     const inMain = '.msui-shell-ground > .msui-shell-main';
     expect(m.q(`${inMain} > .msui-shell-region`)).not.toBeNull();
-    expect(m.q(`${inMain} > .msui-shell-windows`)).not.toBeNull();
-    expect(block('.msui-shell-windows')).toContain('z-index: 3');
+    expect(m.q(`${inMain} > .msui-shell-windows-layer`)).not.toBeNull();
+    expect(block('.msui-shell-windows-layer')).toContain('z-index: 3');
   });
 
   it('the region’s panes lie in the free rectangle: a split pane never under a column or the rail', () => {

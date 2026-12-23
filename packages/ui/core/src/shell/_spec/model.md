@@ -749,6 +749,15 @@ the shell is said once, for the shell's own and an app's alike.
   windows need is windows' code in the core under another name.
 - **What a part is given** (`PartHost`): the shell, its options, `edit` (an operation as an act of who does it), the
   rectangle no docked part covers. It is made with the shell: it reads and follows states then, and writes later.
+- **What it draws** (`view`, `PartView`): the shell has named places and each part fills those it needs, in the parts'
+  order: `content` (over the panes, under the app's chrome) and `main` (over it) in the main area; `dock` (over the
+  docked tree's columns) and `beside` (at the tree's end edge) in the desktop layout; `compact`, in place of the desktop
+  layout in that mode; `over`, over the whole shell. A place is a function of what a part draws with (`PartViewHost`:
+  the shell, its elements, the views' bodies, `ShellView`'s props), called once each time the place is made, in its
+  scope. `escape` is what Escape ends of it (§4). `ShellView` names no part. Why: a part not given is then not loaded,
+  its sheet with it, and an app's own is drawn as the shell's are.
+- **A part shows a view** by `KeptFrame` with the host's `bodies` (§3.1): its body is kept while the part draws it
+  (`draws`), as it moves to a window or the dock and back.
 - **One an id**: a later part of an id takes the place of the one before, so an app replaces one of the shell's.
 - **Asking**: `hasPart(id)`; `part(id)`, its `api`, or none. `shell.bands` and `shell.placements` are for code whose
   shell has them: without the part they throw, naming it. The layers' states (`card`, `page`, `modal`) are empty

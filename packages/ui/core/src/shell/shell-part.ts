@@ -12,6 +12,7 @@ import type { ReadonlyState } from '@molstar/core/reactive';
 import type { Rect, ShellLayout, ViewRef } from './layout.js';
 import type { GroupShows } from './free-rect.js';
 import type { PartInsets } from './part-insets.js';
+import type { PartView } from './part-view.js';
 import type { ShellModel } from './shell-model.js';
 import type { ActOptions, Insets, ShellOptions, ShellViewDef, ShowOptions } from './shell-types.js';
 
@@ -20,6 +21,8 @@ export interface ShellPart {
   readonly id: string;
   /** Its state and what it does to the layout, made with the shell; none: the shell only asks whether the part is there. */
   model?(host: PartHost): PartModel;
+  /** What it draws, and where in the shell (`ShellView`); none: nothing of its own. */
+  readonly view?: PartView;
 }
 
 /** What a part is given. The shell is still being made then: a part reads its states and follows them, and writes later. */
@@ -81,6 +84,11 @@ export class ShellParts {
 
   constructor(parts: readonly ShellPart[] = []) {
     for (const p of parts) this.#parts.set(p.id, p);
+  }
+
+  /** The parts, in the order given. */
+  list(): readonly ShellPart[] {
+    return [...this.#parts.values()];
   }
 
   has(id: string): boolean {

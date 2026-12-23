@@ -5,7 +5,7 @@
  */
 
 // Layers (shell §3.6): a view in a card, a page or a modal over the layout, as a part (shell §2.2). No layout has them.
-// DOM-free; the view draws them (`layer-hosts.tsx`).
+// DOM-free; the view draws them (`layers-view.tsx`).
 
 import { listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ViewRef } from './layout.js';

@@ -14,7 +14,7 @@ import { classes } from './_generated/shell.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
-import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
+import { focusOnceDrawn, KeptFrame } from './kept-frame.js';
 import { isFolded } from './folds.js';
 import { isRemovable, shownViews, activeOf } from './view-helpers.js';
 import { ViewBodies } from './view-bodies.js';

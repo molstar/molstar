@@ -18,7 +18,7 @@ import type { Refusal } from '../move-rules.js';
 import { refusalWords } from '../shell-labels.js';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '../shell-model.js';
 import type { ShellPart } from '../shell-part.js';
-import { windows } from '../windows.js';
+import { windows } from '../parts/windows.js';
 
 /**
  * A shell of the parts an app takes (shell §2.2), as its model: where each view is, and what an operation of a part that

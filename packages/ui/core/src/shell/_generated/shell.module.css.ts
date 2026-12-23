@@ -10,7 +10,6 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'acrossBar': 'msui-shell-acrossBar',
-  'adjustHint': 'msui-shell-adjustHint',
   'badge': 'msui-shell-badge',
   'band': 'msui-shell-band',
   'bandBody': 'msui-shell-bandBody',
@@ -31,7 +30,6 @@ export const classes = {
   'edge': 'msui-shell-edge',
   'edgeButton': 'msui-shell-edgeButton',
   'edgeGroup': 'msui-shell-edgeGroup',
-  'grip': 'msui-shell-grip',
   'ground': 'msui-shell-ground',
   'group': 'msui-shell-group',
   'inPlaceView': 'msui-shell-inPlaceView',
@@ -39,7 +37,6 @@ export const classes = {
   'main': 'msui-shell-main',
   'mainContent': 'msui-shell-mainContent',
   'mainSlot': 'msui-shell-mainSlot',
-  'maximizedPane': 'msui-shell-maximizedPane',
   'modal': 'msui-shell-modal',
   'node': 'msui-shell-node',
   'over': 'msui-shell-over',
@@ -69,9 +66,6 @@ export const classes = {
   'tab': 'msui-shell-tab',
   'tabs': 'msui-shell-tabs',
   'tree': 'msui-shell-tree',
-  'window': 'msui-shell-window',
-  'windowTabs': 'msui-shell-windowTabs',
-  'windows': 'msui-shell-windows',
 } as const;
 
 defineStyles('shell/shell.module.css', `@layer msui.components {
@@ -168,6 +162,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-main {
+  --msui-shell-free-top: 0px;
+  --msui-shell-free-right: 0px;
+  --msui-shell-free-bottom: 0px;
+  --msui-shell-free-left: 0px;
   background: var(--msui-stage-color, transparent);
   flex: auto;
   min-width: 0;
@@ -217,7 +215,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
       inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
     }
 
-    & > .msui-shell-page, & > .msui-shell-maximizedPane {
+    & > .msui-shell-page {
       inset: var(--msui-shell-free-top, 0) var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0)
         var(--msui-shell-free-left, 0);
     }
@@ -908,71 +906,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-windows {
-  z-index: 3;
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-}
-
-.msui-shell-shell[data-expanded] .msui-shell-windows {
-  display: none;
-}
-
-.msui-shell-maximizedPane {
-  z-index: 3;
-  background: var(--msui-surface);
-  display: flex;
-  position: absolute;
-  inset: 0;
-}
-
-.msui-shell-window {
-  flex-direction: column;
-  display: flex;
-  position: absolute;
-  overflow: hidden;
-
-  & header {
-    cursor: grab;
-    touch-action: none;
-  }
-
-  &[data-enter] {
-    --msui-rise-y: var(--msui-rise);
-    animation: msui-float-in var(--msui-enter);
-  }
-
-  &[hidden] {
-    display: none;
-  }
-
-  &[data-adjusting] {
-    outline: 2px solid var(--msui-focus);
-    outline-offset: -2px;
-  }
-}
-
-.msui-shell-adjustHint {
-  inset-inline: var(--msui-space-2);
-  bottom: var(--msui-space-2);
-  z-index: 1;
-  padding: var(--msui-space-1) var(--msui-space-2);
-  border-radius: var(--msui-radius-sm);
-  background: var(--msui-surface-raised);
-  box-shadow: var(--msui-edge);
-  font-size: var(--msui-text-sm);
-  color: var(--msui-text-muted);
-  text-align: center;
-  pointer-events: none;
-  position: absolute;
-
-  &:empty {
-    display: none;
-  }
-}
-
-.msui-shell-windowTabs, .msui-shell-tabs {
+.msui-shell-tabs {
   align-items: stretch;
   gap: var(--msui-space-1);
   min-width: 0;
@@ -1015,36 +949,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     color: var(--msui-text);
     box-shadow: inset 0 -2px 0 var(--msui-accent);
     flex-shrink: .2;
-  }
-}
-
-.msui-shell-grip {
-  z-index: 1;
-  touch-action: none;
-  position: absolute;
-
-  &[data-edge="right"] {
-    top: 0;
-    right: 0;
-    bottom: var(--msui-space-3);
-    width: var(--msui-space-1);
-    cursor: ew-resize;
-  }
-
-  &[data-edge="bottom"] {
-    left: 0;
-    right: var(--msui-space-3);
-    height: var(--msui-space-1);
-    cursor: ns-resize;
-    bottom: 0;
-  }
-
-  &[data-edge="corner"] {
-    width: var(--msui-space-3);
-    height: var(--msui-space-3);
-    cursor: nwse-resize;
-    bottom: 0;
-    right: 0;
   }
 }
 
