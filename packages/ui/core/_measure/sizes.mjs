@@ -30,6 +30,8 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefi
 const AllCases = [
   // 2.7 kB: the glyph's drawing, its style, one icon; the set is 23 kB more
   { name: 'one icon', entry: 'icon.ts', target: 3_000 },
+  // 3.5 kB: a picture's sizes, print and formats, a crop's box: no DOM, nothing of core but a clamp
+  { name: 'picture, no DOM', entry: 'picture.ts', target: 3_850 },
   // 63.8 kB: the set of icons (a name can be any) and the DOM runtime are most of it
   { name: 'button', entry: 'button.ts', target: 68_000 },
   // 117.4 kB: the set of icons with it
@@ -38,7 +40,8 @@ const AllCases = [
   { name: 'commands alone', entry: 'commands.ts', target: 98_000 },
   // 318.4 kB: core's params with what they import (vectors, colors, assets: about 90 kB) and every control
   { name: 'params form', entry: 'form.ts', target: 335_000 },
-  // 234.2 kB: the commands, the form's model with core's params, the history, the log and the status. Above 220 for the
+  // 236.0 kB: the commands, the form's model with core's params, the history, the log, the status and a picture's sizes
+  // and formats (1.8). Above 220 for the
   // reader of core's params (3.5), the catalogue (2.0), one way to build a run's arguments and what a pick reports
   // (manager and `arguments`, 3.8), fields (0.7), the search's tiers (0.8)
   { name: 'headless models', entry: 'models.ts', target: 240_000 },

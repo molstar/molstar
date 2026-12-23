@@ -577,6 +577,7 @@
     "./keys/_test/*": null,
     "./log/_stories/*": null,
     "./log/_test/*": null,
+    "./picture/_test/*": null,
     "./react/_test/*": null,
     "./shell/_stories/*": null,
     "./shell/_test/*": null,
