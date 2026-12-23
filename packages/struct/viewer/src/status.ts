@@ -176,6 +176,8 @@ export function statusBridge(
   let open: { readonly gesture: string; say(): void } | undefined;
   // a gesture whose runs are steps of their own: the same words again are not posted again
   let said: { gesture: string; text: string } | undefined;
+  // the last gesture's run that failed
+  let broke: { gesture: string; id: string; code: string } | undefined;
   const ended = plugin.events.history.subscribe((e) => {
     if (e.kind !== 'committed' || !open || e.gesture !== open.gesture) return;
     const { say } = open;
@@ -242,6 +244,11 @@ export function statusBridge(
       return;
     }
     if (e.gesture !== undefined && open?.gesture === e.gesture) open = undefined;
+    // a drag that fails says so at once, not again at each frame
+    if (e.gesture !== undefined) {
+      if (broke?.gesture === e.gesture && broke.id === e.id && broke.code === r.code) return;
+      broke = { gesture: e.gesture, id: e.id, code: r.code };
+    }
     if (e.gesture !== undefined && gestureWords(plugin, e.gesture) !== undefined) failed.add(e.gesture);
     if (r.code === 'aborted') {
       // said, not logged: nothing happened

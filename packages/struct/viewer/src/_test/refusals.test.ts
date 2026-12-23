@@ -87,3 +87,49 @@ it('each control whose run is refused says so once: the view leaves it to the st
     image.dispose();
   }
 });
+
+it('a drag whose runs are refused or fail is said once, at once', async () => {
+  const lines: string[] = [];
+  const post = bridge.status.post.bind(bridge.status);
+  bridge.status.post = (...args: Parameters<typeof post>) => {
+    lines.push(args[0]);
+    return post(...args);
+  };
+  const send = plugin.commands as unknown as { run(id: string, args: object, o: object): Promise<{ code?: string }> };
+  const drags: [string, (frame: number) => object, string][] = [
+    ['trajectory.play', () => ({}), 'blocked'],
+    ['representation.show', (n) => ({ [`nope${n}`]: 1 }), 'invalid'],
+    ['scene.set-visibility', () => ({ node: 'no-such-node', visible: false }), 'failed'],
+  ];
+  for (const [id, args, code] of drags) {
+    lines.length = 0;
+    for (let n = 0; n < 4; n++)
+      expect((await send.run(id, args(n), { origin: 'person', gesture: `drag:${id}` })).code, id).toBe(code);
+    expect(lines.length, `${id}: ${lines.join(' | ')}`).toBe(1);
+  }
+});
+
+it('a person’s step of several runs, one refused, says why once (Selection’s Subtract)', async () => {
+  const lines: string[] = [];
+  const post = bridge.status.post.bind(bridge.status);
+  bridge.status.post = (...args: Parameters<typeof post>) => {
+    lines.push(args[0]);
+    return post(...args);
+  };
+  type Grouped = {
+    group(
+      label: string,
+      fn: (s: { run(id: string, a: object): Promise<unknown> }) => Promise<void>,
+      h: undefined,
+      o: object,
+    ): Promise<{ ok: boolean }>;
+  };
+  const r = await (plugin.commands as unknown as Grouped).group(
+    'Subtract',
+    async (s) => void (await s.run('trajectory.play', {})),
+    undefined,
+    { origin: 'person' },
+  );
+  expect(r.ok).toBe(false);
+  expect(lines).toHaveLength(1);
+});
