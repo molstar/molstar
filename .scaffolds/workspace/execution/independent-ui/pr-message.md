@@ -40,8 +40,9 @@ All of it: `.changelogs/unreleased/independent-ui.md`.
 
 ## Sizes (gzipped)
 
-- Struct\*'s start: 1,887 kB before and after. The whole app: 6,705 → 6,815 kB (+1.6 %), for layout holds, edits taken back, floating
+- Struct\*'s start (the app: the default composition with its extensions): 1,887 kB before and after. The whole app: 6,705 → 6,815 kB (+1.6 %), for layout holds, edits taken back, floating
   parts, stage tools, changeable keys, theme changes and cut text. Measured before #2121 was merged in.
+- The plugin without UI, on today's `origin/master` and here: minimal 1,370 → 1,376 kB, default 1,560 → 1,540 kB.
 - One part alone: commands 68 → 28 kB, the command menu 129 → 64, the tree 51 → 37, the shell 86 → 69. Larger: the context menu 27 → 34,
   the legend 29 → 35, the stage 41 → 49.
 
