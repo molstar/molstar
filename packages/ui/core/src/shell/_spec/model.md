@@ -350,15 +350,23 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   layout, makes its two new values only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it
   is the app's (a camera's centre slides to its middle, a document pads by its insets); the shell does not know what the
   content is.
+- **The panes' rectangles** (`ShellModel.paneRects: ReadonlyState<ReadonlyMap<string, Rect>>`; `pane-rects.ts`): where
+  each pane of the region lies, by `content` or the ref of the view it shows, in the main area's px, header and all (the
+  content's pane under the bands over it: `contentRect` is what is clear). Computed from the region's tree and its box
+  (the docked rectangle inside the pushing bands), never measured; a pane as long as its content across its side has the
+  whole of its place; hidden panes and windows have none, a pane maximized in the region the whole box. A new map only
+  when a pane moves, comes or goes; nothing computed by a write that keeps the tree. What draws over the whole main
+  area, whatever its panes, is a part's `content` place (§2.2). Why: a line from one pane to another, or an overlay over
+  a grid, measured the panes and followed each splitter by hand.
 - **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`;
   `setStageChrome({ top, bottom })`, given by the stage's `onStageChrome`, and its state `stageChrome`): from the
-  content's own box (its pane in `beside`, the main area in `over`, each inside the pushing bands) to its rectangle
-  clear of every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two
-  bottom covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the
-  content port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it
-  lies in that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a
-  card, not a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by
-  hand to centre a camera.
+  content's own box (its pane in `beside`, the main area inside the pushing bands in `over`) to its rectangle clear of
+  every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two bottom
+  covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the content
+  port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it lies in
+  that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a card, not
+  a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to
+  centre a camera.
 - **A stage's slot insets** (`ShellModel.stageInsets: ReadonlyState<StageInsets>`): `contentInsets` less the stage's own
   line and bottom row (`stageChrome`), the value a stage on the content takes as its `insets`: its slots inside the
   content's clear rectangle, its own chrome not counted twice, under `beside` (the content port's insets) and `over`
@@ -500,7 +508,7 @@ work needs the rest live.
   person works with.
 
 - **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
-  under `over` the free rectangle the docked parts leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
+  what the docked parts and the pushing bands leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
   (columns × rows) places the content and `refs` as the cells in one call and one undo step, the content first, then
   `refs` in their order; every view of the panes beside the content not among them is closed (its background tabs too).
   Refused with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`:
@@ -558,17 +566,18 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 - **Over or pushing** (`band.mode`: the view's default, `over` unless it says; the person's in its menu,
   `bands.setMode`): `over` lies on the content, its backdrop the content's colour at 70 % (`--msui-stage-color`) fading
   past its inner edge over `--msui-stage-band-fade` (8), the faded part taking no pointer; `push` is a pane at that
-  edge, opaque in the content's colour, a hairline on its inner edge, the content's own box inset by it, never a pane
-  beside it (`--msui-shell-push-*` on the main area, the content's margins: in `beside` the pushing insets, in `over`
-  the bands' inner edges from the main area's). Where they lie is the model's (`bands.geometry`, `band-view.tsx` draws
-  it): along the content's own box (the docked rectangle less the panes beside the content), in both dockings, so a band
-  never covers a pane beside the content; the pushing bands first from its edges (nearer the edge than the bands over
-  the content), then the bands over the content from what they leave; at an edge in their order; top and bottom the
-  box's whole width, the sides the height between. `contentRect` is that box less the bands that show (folded or hidden:
-  none); the free rectangle (`free`, `freeInsets`) is the docked one less their insets. The shell's own layers keep to
-  the docked parts (`--msui-shell-free-*`, `bands.dockedInsets`). Under a `replace` the content is away (paused under
-  the view) and so are its bands and their stack, back when it ends. A layout write that moves no band computes no
-  geometry (`_test/free.quick.ts`).
+  edge, opaque in the content's colour, a hairline on its inner edge, the region (the content and the panes beside it)
+  inside it: a frame around them all (`--msui-shell-push-*` on the main area, the region's inset: in `beside` the
+  pushing insets, in `over` the bands' inner edges from the main area's). Where they lie is the model's
+  (`bands.geometry`, `band-view.tsx` draws it), in both dockings: the pushing bands from the docked rectangle's edges,
+  then the bands over the content from the edges of its pane inside them, so a band over the content never covers a pane
+  beside it; at an edge in their order; top and bottom the box's whole width, the sides the height between. Why a frame:
+  a strip that takes room (a track, a transport) belongs to every pane, and a header under it would not line up.
+  `contentRect` is the content's pane less the bands over it (folded or hidden: none); the free rectangle (`free`,
+  `freeInsets`) is the docked one less their insets. The shell's own layers keep to the docked parts
+  (`--msui-shell-free-*`, `bands.dockedInsets`). Under a `replace` the content is away (paused under the view) and so
+  are its bands and their stack, back when it ends. A layout write that moves no band computes no geometry
+  (`_test/free.quick.ts`).
 - **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
   own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
   `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole

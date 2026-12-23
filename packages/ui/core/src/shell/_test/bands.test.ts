@@ -316,16 +316,22 @@ describe('over or pushing', () => {
     expect(s.bands.boxOf('track')?.rect).toEqual({ x: 0, y: 0, width: 1000, height: 60 });
   });
 
-  it('push makes it a pane at that edge: the region (the content and the panes beside it) ends where it begins', () => {
+  it('push frames the main area: a strip around the content and the panes beside it, over bands on the content alone', () => {
     const s = sized();
     s.place('track', 'band', 'top');
     s.bands.setMode('track', 'push');
     expect(s.bands.geometry.value.push).toEqual({ top: 60, right: 0, bottom: 0, left: 0 });
     expect(s.free.value).toEqual({ x: 0, y: 60, width: 1000, height: 540 });
-    // a pane beside the content lies in the region, under the pushing band; over bands lie on it too
+    // a pane beside the content lies inside the frame: under the pushing band, which spans it
     s.place('plot', 'beside', 'right');
     const plot = 400;
     expect(s.contentRect.value).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 540 });
+    expect(s.bands.boxOf('track')?.rect).toEqual({ x: 0, y: 0, width: 1000, height: 60 });
+    expect(s.paneRects.value.get('plot')).toEqual({ x: 1000 - plot, y: 60, width: plot, height: 540 });
+    // one over the content lies on the content alone, inside the frame
+    s.place('scale', 'band', 'top');
+    expect(s.bands.boxOf('scale')?.rect).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 30 });
+    s.place('scale', 'off');
     s.bands.setMode('track', 'over');
     expect(s.contentRect.value).toEqual({ x: 0, y: 60, width: 1000 - plot, height: 540 });
   });

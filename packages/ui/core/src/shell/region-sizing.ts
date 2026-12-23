@@ -45,7 +45,7 @@ export interface RegionSizingHost {
   readonly desktop: () => boolean;
   /** Ends a maximize (a grid shows every pane). */
   unmaximize(): void;
-  /** The region's box (shell §2.1, A grid over the free rectangle): the main area in `beside`, the docked parts' free rectangle in `over`. */
+  /** The region's box (shell §2.1, A grid over the free rectangle): the main area no docked part covers, inside the pushing bands. */
   readonly gridArea?: () => { readonly width: number; readonly height: number };
 }
 

@@ -775,8 +775,8 @@ function sameBox(a: BandBox | undefined, b: BandBox | undefined): boolean {
  * (`--msui-shell-push-*`), so the region's tree (the content and the panes beside it) ends where they begin.
  */
 export function followBands(shell: ShellModel, main: HTMLElement): void {
-  // The content's own box ends at the pushing bands' inner edges (shell §2.1, Bands): in `beside` the content's pane is
-  // that box, so the pushing insets; in `over` the content fills the main area, so the inner edges from its edges.
+  // In `beside` the region is the main area, so the pushing insets; in `over` they lie past the docked parts, so their
+  // inner edges from the main area's.
   const over = shell.docking === 'over';
   const push = derive(
     [shell.bands.geometry, shell.area],
@@ -791,7 +791,7 @@ export function followBands(shell: ShellModel, main: HTMLElement): void {
   });
 }
 
-/** The pushing bands' inner edges from the main area's edges (`over`: the content fills the main area). */
+/** The pushing bands' inner edges from the main area's edges (`over`: the region fills the main area). */
 function pushFromMain(g: BandGeometry, area: { width: number; height: number }) {
   const width = area.width > 0 ? area.width : UnmeasuredArea.width;
   const height = area.height > 0 ? area.height : UnmeasuredArea.height;
@@ -810,7 +810,7 @@ function pushFromMain(g: BandGeometry, area: { width: number; height: number }) 
   return { top, right, bottom, left };
 }
 
-/** The bands' part drawn (shell §2.2): over the content, whose box ends where the pushing ones begin. */
+/** The bands' part drawn (shell §2.2): the region ends where the pushing ones begin. */
 export const bandsView: PartView = {
   content: ({ shell, bodies, main, props }) => {
     followBands(shell, main);

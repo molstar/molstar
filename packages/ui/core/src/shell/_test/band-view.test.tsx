@@ -97,8 +97,8 @@ describe('bands drawn', () => {
       remove();
     }
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
-    // the content's own box inset, not the panes beside it
-    expect(shellCss).toMatch(/\.msui-shell-mainContent \{[^}]*margin: var\(--msui-shell-push-top, 0\)/);
+    // the region inset: the content and the panes beside it
+    expect(shellCss).toMatch(/\.msui-shell-region \{[^}]*inset: var\(--msui-shell-push-top, 0\)/);
   });
 
   it('keeps the body as the band moves to another edge; hidden, it is gone and the region whole', () => {
@@ -149,12 +149,13 @@ describe('along the content’s own edge', () => {
     });
   }
 
-  it('pushing: only the content is inset (beside: its pane; over: from the main area’s edges)', () => {
+  it('pushing: the band spans the content and the pane beside it, the region inside it', () => {
     const m = withPane();
     m.shell.bands.setMode('track', 'push');
     flush();
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
     expect(m.shell.contentRect.value).toEqual({ x: 0, y: 60, width: 600, height: 340 });
+    expect(px(band(m, 'track'), 'width')).toBe(800);
   });
 
   it('under a replace the bands and their stack are away; back when it ends', () => {

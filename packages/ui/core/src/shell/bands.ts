@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Bands (shell §2.1, Bands): views laid along an edge of the content, over it or pushing it, as part of the stage. A band
+// Bands (shell §2.1, Bands): views laid along an edge, over the content or around the main area's panes (pushing). A band
 // is a group of one view in the main area's `bands` (`BandNode`: its edge, its mode, its kept size, whether folded), so
 // it is saved with the layout and moved by the one move (`DockTarget` `band`). DOM-free; the view draws them
 // (`band-view.tsx`).
@@ -29,7 +29,7 @@ import {
   mainNode,
   moveView,
 } from './layout.js';
-import { contentRectOf, NoFreeInsets, regionInsets, sameInsets, sameRect } from './free-rect.js';
+import { contentRectOf, NoFreeInsets, regionInsets, sameInsets } from './free-rect.js';
 import { insetRect, NoInsets, type PartInsets } from './part-insets.js';
 import type { ShellModel } from './shell-model.js';
 import type { PartHost, PartModel } from './shell-part.js';
@@ -109,8 +109,8 @@ export function stackShift(
 }
 
 /**
- * Where the bands lie (shell §2.1, Bands): what the pushing bands take of each edge of the region's box (the main area
- * less the docked parts), what the bands over the content take of what is left, and each band's box.
+ * Where the bands lie (shell §2.1, Bands): what the pushing bands take of each edge of the main area less the docked
+ * parts (the frame around the region's panes), what the bands over the content take of its pane, and each band's box.
  */
 export interface BandGeometry extends PartInsets {
   readonly boxes: readonly BandBox[];
@@ -139,13 +139,13 @@ export function bandCap(edge: Side, area: Area, maxShare = BandMaxShare): number
 }
 
 /**
- * The bands' boxes (shell §2.1, Bands), from the region's box `base` (the main area less the docked parts): the bands
- * that show (registered, not absent, not hidden, not folded), each its kept size or its content's (and its header's
+ * The bands' boxes (shell §2.1, Bands), from `base` (the main area less the docked parts) and what the panes `beside`
+ * the content take of it: the bands that show (registered, not absent, not hidden, not folded), each its kept size or its content's (and its header's
  * line), at most its cap; a folded band with a header its header line alone.
- * Pushing bands first, from `base`'s edges inward (nearer the edge than the bands over the content), then the bands over
- * it from what they leave; at an edge in their order; top and bottom the whole width, the sides the height between.
+ * Pushing bands first, from `base`'s edges inward (the frame around every pane), then the bands over the content from its
+ * pane's edges; at an edge in their order; top and bottom the whole width, the sides the height between.
  */
-export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSources): BandGeometry {
+export function bandGeometry(base: Rect, beside: Insets, area: Area, l: ShellLayout, src: BandSources): BandGeometry {
   const bands = bandsOf(l);
   if (!bands.length) return NoBands;
   const shown: { band: BandNode; def: ShellViewDef; mode: BandMode; head: number }[] = [];
@@ -192,7 +192,7 @@ export function bandGeometry(base: Rect, area: Area, l: ShellLayout, src: BandSo
     return inset.top || inset.right || inset.bottom || inset.left ? inset : NoInsets;
   };
   const push = stack('push', base);
-  const over = stack('over', insetRect(base, push));
+  const over = stack('over', contentRectOf(insetRect(base, push), beside));
   return { push, over, boxes };
 }
 
@@ -228,27 +228,22 @@ class BandStates {
     const { layout, maximized, views, absent, area } = host.shell;
     this.docked = docked;
     const alone = derive(maximized, (m) => !!m && m !== 'content');
-    // The content's own box (the docked rectangle less the panes beside it): the bands lie along its edges, in both
-    // dockings. The bands' list and the hidden views kept while unchanged (a splitter's frame writes neither), the box
-    // followed only while there are bands: a layout write that moves no band computes no geometry (0 B). Under a
-    // `replace` the content is away (paused under the view): no band shows.
+    // The bands' list and the hidden views kept while unchanged (a splitter's frame writes neither), the panes beside the
+    // content read only while there are bands: a layout write that moves no band computes no geometry (0 B), a window's
+    // move asks no view whether it shows. Under a `replace` the content is away (paused under the view): no band shows.
     const bands = derive(layout, (l) => mainNode(l).bands ?? NoBandList);
     const hidden = derive(layout, (l) => l.hidden);
-    // the panes beside the content read only while there are bands (a window's move asks no view whether it shows)
     const beside = derive(
       [layout, views, absent],
       (l) => (bands.value.length ? regionInsets(l, groupShows) : NoFreeInsets),
       sameInsets,
     );
-    const box = derive(
-      [docked, alone, bands, beside],
-      (d, a, list, b) => (a || !list.length ? undefined : contentRectOf(d, b)),
-      (x, y) => x === y || (!!x && !!y && sameRect(x, y)),
-    );
+    // where they lie followed only while there are bands and the content shows
+    const base = derive([docked, alone, bands], (d, a, list) => (a || !list.length ? undefined : d));
     this.geometry = derive(
-      [box, bands, hidden, area, views, absent, this.content],
-      (c, b, _h, a, v, gone, m) =>
-        c && b.length ? bandGeometry(c, a, layout.value, { views: v, absent: gone, content: m, maxShare }) : NoBands,
+      [base, beside, bands, hidden, area, views, absent, this.content],
+      (d, s, _b, _h, a, v, gone, m) =>
+        d ? bandGeometry(d, s, a, layout.value, { views: v, absent: gone, content: m, maxShare }) : NoBands,
       sameBands,
     );
   }

@@ -203,8 +203,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-region {
+  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
   position: absolute;
-  inset: 0;
 }
 
 .msui-shell-regionGround {
@@ -218,8 +219,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-regionTree {
-  inset: var(--msui-shell-free-top, 0px) var(--msui-shell-free-right, 0px) var(--msui-shell-free-bottom, 0px)
-    var(--msui-shell-free-left, 0px);
+  inset: max(0px, var(--msui-shell-free-top, 0px) - var(--msui-shell-push-top, 0px))
+    max(0px, var(--msui-shell-free-right, 0px) - var(--msui-shell-push-right, 0px))
+    max(0px, var(--msui-shell-free-bottom, 0px) - var(--msui-shell-push-bottom, 0px))
+    max(0px, var(--msui-shell-free-left, 0px) - var(--msui-shell-push-left, 0px));
   pointer-events: none;
   position: absolute;
 
@@ -236,11 +239,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-mainContent {
+  flex: auto;
   min-width: 0;
   min-height: 0;
-  margin: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
-    var(--msui-shell-push-left, 0);
-  flex: auto;
   display: flex;
   position: relative;
 
