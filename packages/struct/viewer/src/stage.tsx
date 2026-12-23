@@ -25,6 +25,7 @@ import type { PanePort } from '@molstar/ui/shell/shell-model';
 import { GlassEmptyMark } from './parts/splash/glass-empty-mark.js';
 import { Stage } from '@molstar/ui/stage/stage';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
+import type { StageTools } from '@molstar/ui/stage/stage-tools';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
@@ -176,6 +177,8 @@ export interface StructStageProps {
   readonly row: Readonly<Record<string, () => Child>>;
   /** The top-right column, under the hover label's `top-right` place (the legends, viewer › Looks). */
   readonly topRight?: Child;
+  /** The tools that take the canvas's press while they are on (ui stage §3.4: Clipping's Draw). */
+  readonly tools?: StageTools;
   /** Over the whole stage (the command menu, viewer › Command menu). */
   readonly overlays?: Child;
   /** A corner's canvas overlays (viewer › Places, Canvas overlay), after the corner's own chrome; null when none. */
@@ -285,6 +288,7 @@ export function StructStage(props: StructStageProps) {
       insets={props.pane.insets}
       {...(props.reserve !== undefined ? { reserve: props.reserve } : {})}
       {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
+      tools={props.tools}
       overlays={props.overlays ?? null}
     />
   );

@@ -138,3 +138,74 @@ describe('the story’s drawing', () => {
     expect(await readout()).toContain('Space pressed 1 times');
   });
 });
+
+describe('a tool of an app’s own, the story’s lasso', () => {
+  type Point = readonly [number, number];
+  const picked = () => page.textContent('#lasso [data-testid="lasso-picked"]');
+  const line = () => page.$eval('#lasso [data-msui-tool-drawing] path', (p) => p.getAttribute('d'));
+  const width = () => page.$eval('#lasso [data-msui-tool-drawing] path', (p) => Number(p.getAttribute('stroke-width')));
+  const pan = () => page.$eval('#lasso svg g', (g) => (g as SVGGElement).style.transform);
+  let loop: Point[];
+  beforeEach(async () => {
+    const r = await page.$eval('#lasso', (el) => {
+      (el as HTMLElement).style.visibility = 'visible';
+      const b = el.querySelector('[data-msui-stage-canvas]')!.getBoundingClientRect();
+      return { x: b.left, y: b.top };
+    });
+    loop = [
+      [30, 60],
+      [500, 60],
+      [500, 330],
+      [30, 330],
+      [30, 70],
+    ].map(([x, y]) => [r.x + x, r.y + y] as const); // prettier-ignore
+  });
+  const by: Record<string, (type: 'down' | 'move' | 'up', p: Point, force: number) => Promise<unknown>> = {
+    mouse: (type, [x, y]) =>
+      type === 'move' ? page.mouse.move(x, y) : page.mouse.move(x, y).then(() => page.mouse[type]()),
+    touch: (type, [x, y], force) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type: ({ down: 'touchStart', move: 'touchMove', up: 'touchEnd' } as const)[type],
+        touchPoints: type === 'up' ? [] : [{ x, y, id: 0, force }],
+      }),
+    pen: (type, [x, y], force) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type: ({ down: 'mousePressed', move: 'mouseMoved', up: 'mouseReleased' } as const)[type],
+        x,
+        y,
+        button: 'left',
+        buttons: type === 'up' ? 0 : 1,
+        pointerType: 'pen',
+        force: type === 'up' ? 0 : force,
+      }),
+  };
+
+  for (const kind of Object.keys(by))
+    it(`by ${kind}: a loop picks and pans nothing; Escape in mid drag leaves nothing`, async () => {
+      if (kind === 'touch') await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      const [send, still] = [by[kind], await pan()];
+      await send('down', loop[0], 0.2);
+      for (const p of loop.slice(1)) await send('move', p, 0.8);
+      if (kind === 'pen') expect(await width()).toBeCloseTo(1 + 6 * 0.8, 1);
+      expect(await line()).toMatch(/^M.*L/);
+      await send('up', loop[4], 0);
+      const n = Number.parseInt((await picked())!, 10);
+      expect(n).toBeGreaterThan(2);
+      await send('down', loop[0], 0.5);
+      await send('move', loop[2], 0.5);
+      await page.keyboard.press('Escape');
+      expect(await line()).toBe('');
+      await send('up', loop[2], 0);
+      expect([await picked(), await pan()]).toEqual([`${n} picked`, still]);
+    });
+
+  it('Space held, the canvas pans', async () => {
+    const still = await pan();
+    await page.focus('#lasso [data-msui-stage-canvas]');
+    await page.keyboard.down(' ');
+    await dragged(...loop[0]);
+    await page.keyboard.up(' ');
+    expect([await line(), await picked()]).toEqual(['', '0 picked']);
+    expect(await pan()).not.toBe(still);
+  });
+});

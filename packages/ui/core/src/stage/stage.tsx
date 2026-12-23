@@ -283,6 +283,18 @@ export function Stage(props: StageProps) {
         )) as HTMLElement);
   const ink = (
     <div class={classes.ink}>
+      {/* what the tool on draws (stage §3.4): the stage's points, under the marks and every slot */}
+      {props.tools ? (
+        <Show when={props.tools.tool}>
+          {(tool) =>
+            tool.draw ? (
+              <svg class={classes.toolDrawing} data-msui-tool-drawing="" aria-hidden="true">
+                {tool.draw()}
+              </svg>
+            ) : null
+          }
+        </Show>
+      ) : null}
       {props.marks === undefined ? null : (
         <div class={classes.marks} data-msui-stage-marks="">
           {props.marks}

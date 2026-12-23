@@ -110,40 +110,41 @@ everything, with no DOM (tested in Node); the views draw them. Every action is a
     Draw (pressed while armed; a second press disarms). An added cut keeps its shape: its editor has no shape switch
     (another shape is another cut; `clipping.update { shape }` stays an agent's). Why: the presets only pre-picked a
     shape that each cut then offered to switch (the author, 2026-11-30). **Draw** (the mock `clipping-cut--draw`): the
-    draw tool (`clip-draw`, its args the shape and what `clipping.add` takes) is on while armed; a layer over the stage
-    (`clip-draw-layer.tsx`, under the tool's chip) takes the pointer, so the camera's drag is off, a crosshair cursor;
-    press and drag draw the outline dashed (a box the rectangle, a sphere, cylinder and cone a circle from the press, a
-    plane the line and an arrow to the side cut away), what will be cut away dimmed; the release is one `clipping.add`
-    with `drawn` (the press and the release in the canvas's CSS px: the plugin's depth pick and frame, plugin › Tools ›
-    Clipping), one step, then the cut's handles (the clip tool on it, which disarms Draw: one cut a press). A press
-    within the click slop makes nothing and stays armed; Esc cancels a drag first, then the tool. **New cuts** (a fold
-    while something is selected; its meta what differs): Representations, what they go through (the types the selection
-    is drawn as, by the registry's names, `clipping.representations`' `typeLabel`; the representations field, ui's
-    params §3; every one at first; none: "needs a type to cut"; shown past one type; its form made again only when the
-    types change, so an open checklist stays open) and Keep whole (a switch on the section's value column; on by default
-    only for a small selection, up to `config.clipping.keepWholeMaxAtoms` (300: a ligand, a few residues), off for a
-    larger one (a chain kept whole leaves the cut nothing to cut, and costs a loci pass); set again when the selection
-    changes, the switch overriding it until then; never sent for Around the selection, which keeps its inside already;
-    Through the middle's hint says ", the selection kept whole" while on). Why actions, not + Add then edit: each core
-    task was four to six presses (add, shape, flip, sizes); now one or two. One active cut: the clip tool's
-    (`tool.set { tool: 'clip' }`: its handles shown, the active tool's chip), its editor open; an action and Scene's
-    Clip this… (a plane through what the row draws) and Slab through this… (`place: 'slab'`) make theirs active, a row's
-    name toggles it. **The handles live with the section**: the clip tool is on only while the section is shown (its
-    body's activity: open, its panel showing, its tab on; `ClippingSectionModel.setShown`). Folded, another section
-    opened, another tab, the panel closed or Expand: the tool ends (`tool.clear`), the cut stays; shown again, the cut
-    active before gets its handles back unless another tool is on or the cut is gone (the cuts read again first: one
-    removed or undone while hidden never comes back). The calls run one at a time, each to the latest shown state (a
-    show arriving during a hide's clear is not lost). Esc, Done or another tool while shown is the person's end: nothing
-    comes back. The clip tool turned on while the section is hidden (a command) opens it (`view.show-section`). Why:
-    handles left over a canvas whose editor is closed claim its clicks with nothing saying why. **Cuts**: a row each,
-    keyed by its ref (the list is the refs: a row's own edits never make it again, so its editor and its slider stay
-    under the pointer), reading `models.clipping.cuts` (committed ⊕ pending: a value being dragged shows in the row, the
-    handles and every reader at once), the shape's icon and name ("Plane 1"), what it cuts (a count past three; a
-    measurement named once with its value, "Distance 3.81 Å"), Options (its editor), remove (the active one's tool ends
-    first), shown always (a list's row: ui styles §8.5). The editor: cut away the other side (or the outside: an action
-    inside the editor's padding), its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion;
-    a box's depth; a cone's half-angle; a plane none: a slider), its Representations on the same label column (what it
-    cuts through: every representation by its name, the representations field: one transaction from open to close,
+    draw tool (`clip-draw`, its args the shape and what `clipping.add` takes) is on while armed, a tool of the stage
+    (`clip-draw.tsx`; ui stage §3.4): a press is its (a mouse's, a finger's, a pen's), the camera's while Space is held;
+    the wheel, a pinch, a right press and the hover stay the canvas's; a crosshair cursor; press and drag draw the
+    outline dashed (a box the rectangle, a sphere, cylinder and cone a circle from the press, a plane the line and an
+    arrow to the side cut away), what will be cut away dimmed; the release is one `clipping.add` with `drawn` (the press
+    and the release in the canvas's CSS px: the plugin's depth pick and frame, plugin › Tools › Clipping), one step,
+    then the cut's handles (the clip tool on it, which disarms Draw: one cut a press). A press within the click slop
+    makes nothing and stays armed; Esc cancels a drag first, then the tool. **New cuts** (a fold while something is
+    selected; its meta what differs): Representations, what they go through (the types the selection is drawn as, by the
+    registry's names, `clipping.representations`' `typeLabel`; the representations field, ui's params §3; every one at
+    first; none: "needs a type to cut"; shown past one type; its form made again only when the types change, so an open
+    checklist stays open) and Keep whole (a switch on the section's value column; on by default only for a small
+    selection, up to `config.clipping.keepWholeMaxAtoms` (300: a ligand, a few residues), off for a larger one (a chain
+    kept whole leaves the cut nothing to cut, and costs a loci pass); set again when the selection changes, the switch
+    overriding it until then; never sent for Around the selection, which keeps its inside already; Through the middle's
+    hint says ", the selection kept whole" while on). Why actions, not + Add then edit: each core task was four to six
+    presses (add, shape, flip, sizes); now one or two. One active cut: the clip tool's (`tool.set { tool: 'clip' }`: its
+    handles shown, the active tool's chip), its editor open; an action and Scene's Clip this… (a plane through what the
+    row draws) and Slab through this… (`place: 'slab'`) make theirs active, a row's name toggles it. **The handles live
+    with the section**: the clip tool is on only while the section is shown (its body's activity: open, its panel
+    showing, its tab on; `ClippingSectionModel.setShown`). Folded, another section opened, another tab, the panel closed
+    or Expand: the tool ends (`tool.clear`), the cut stays; shown again, the cut active before gets its handles back
+    unless another tool is on or the cut is gone (the cuts read again first: one removed or undone while hidden never
+    comes back). The calls run one at a time, each to the latest shown state (a show arriving during a hide's clear is
+    not lost). Esc, Done or another tool while shown is the person's end: nothing comes back. The clip tool turned on
+    while the section is hidden (a command) opens it (`view.show-section`). Why: handles left over a canvas whose editor
+    is closed claim its clicks with nothing saying why. **Cuts**: a row each, keyed by its ref (the list is the refs: a
+    row's own edits never make it again, so its editor and its slider stay under the pointer), reading
+    `models.clipping.cuts` (committed ⊕ pending: a value being dragged shows in the row, the handles and every reader at
+    once), the shape's icon and name ("Plane 1"), what it cuts (a count past three; a measurement named once with its
+    value, "Distance 3.81 Å"), Options (its editor), remove (the active one's tool ends first), shown always (a list's
+    row: ui styles §8.5). The editor: cut away the other side (or the outside: an action inside the editor's padding),
+    its one size unfolded (a sphere's and a cylinder's diameter, the others in proportion; a box's depth; a cone's
+    half-angle; a plane none: a slider), its Representations on the same label column (what it cuts through: every
+    representation by its name, the representations field: one transaction from open to close,
     `clipping.update { representations }` at close, one step; None mid-choice shown, refused at close with its reason
     beside the field, a cut keeps one, EC-97, nothing sent and the field put back), then folds closed at first: Kept
     whole (keep the selection, cut them again), Position and size (a box's and an ellipsoid's up, twist and three sizes,

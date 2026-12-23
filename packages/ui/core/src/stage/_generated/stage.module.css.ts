@@ -29,6 +29,7 @@ export const classes = {
   'slot': 'msui-stage-slot',
   'stage': 'msui-stage-stage',
   'status': 'msui-stage-status',
+  'toolDrawing': 'msui-stage-toolDrawing',
   'toolbar': 'msui-stage-toolbar',
   'tools': 'msui-stage-tools',
   'top': 'msui-stage-top',
@@ -101,6 +102,15 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   && [data-msui-hit], && [data-msui-hit] * {
     pointer-events: auto;
   }
+}
+
+.msui-stage-toolDrawing {
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .msui-stage-ink {

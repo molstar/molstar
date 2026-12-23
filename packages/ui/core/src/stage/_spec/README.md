@@ -384,13 +384,21 @@ press on the canvas. Its modes, hint and status are its chip's (§3.3).
   outside the window ends it at the first move with no button, or the page would never hear a mouse move again.
 - **`move` begins past the slop** (4 px; a finger 10) and `up` says whether it was a click; a modifier pressed or let go
   during the drag repeats the last `move` with it.
-- **A move's samples** (`StageMove`: the pointer with `time`, the event's `timeStamp`, and `samples`, `StageSample` x, y
-  and time): every position the pointer passed through since the last move told, oldest first, the last the move's own
-  point: the event's coalesced ones (`getCoalescedEvents`; none, the event itself), and with the first move the ones the
-  slop held back (a click has none). A position the one before was is no sample again (a release where the last move
-  was), and a modifier's repeat has none. Why: a browser lands a frame's moves as one event, so a tool that lays a
-  stroke (paint, a lasso, a freehand path) drawn from the moves alone cuts its curves into chords, and starts it 4 px
-  from the press; it lands each move's samples as one batch. A tool that reads the point sees what it saw.
+- **A move's samples** (`StageMove`: the pointer with `time`, the event's `timeStamp`, `pressure`, and `samples`, each a
+  `StageSample`: x, y, time and pressure; the press is one too, a stroke's first): every position the pointer passed
+  through since the last move told, oldest first, the last the move's own point: the event's coalesced ones
+  (`getCoalescedEvents`; none, the event itself), and with the first move the ones the slop held back (a click has
+  none). The one before again (its place and its pressure: a release where the last move was) is no sample, and a
+  modifier's repeat has none. Why: a browser lands a frame's moves as one event, so a tool that lays a stroke (paint, a
+  lasso, a freehand path) drawn from the moves alone cuts its curves into chords, and starts it 4 px from the press; it
+  lands each move's samples as one batch. A tool that reads the point sees what it saw.
+- **`pressure`** is the event's, 0 to 1: a pen's own, 0.5 from what measures none; harder in place is a sample; a
+  release's sample keeps the last one's. Why: a stroke as wide as its pen presses, whose end is not a point.
+- **What a tool draws** (`draw`): SVG content in the stage's points, in the canvas's ink, over the whole canvas and
+  under the marks and every slot, while the tool is on; no pointer, hidden from a reader. Why the tool's: a lasso is one
+  value an app gives, its press and its line together (the story `Lasso`).
+- **A finger and a pen draw as a mouse does**: while a tool takes presses the canvas has `touch-action: none`. Why: the
+  browser reads it as the press starts, and would pan the page and cancel the drag.
 - **The canvas keeps** the other buttons (`buttons`, default the main one) and the wheel, during a claim too. A second
   finger cancels the claim and the canvas has both. Why: a pinch is the camera's.
 - **Outside a drag**: `hover(at)` once a frame, ended (`undefined`) as the pointer leaves or a drag begins; `cursor`, a
@@ -432,7 +440,7 @@ pane's label goes in its lead (`PaneLabel`, shell §2.1), as the line's block.
 | Part                | Props and members                                                                                                                                                                                                                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Stage`             | `toolbar`, `top`, `lead`, `topRight`, `status`, `row`, `corner`, `overlays`; `insets` (`StageInsets`)                                                                                                                                                                                                         |
-| `stageTools`        | `tool`, `mode`, `hit`; `StageTools`: `claimed`, `passing`, `cancel()`; `StagePressTool`, `StagePress`, `StageClaim`, `StagePointer`                                                                                                                                                                           |
+| `stageTools`        | `tool`, `mode`, `hit`; `StageTools`: `claimed`, `passing`, `cancel()`; `StagePressTool`, `StagePress`, `StageClaim`, `StagePointer`, `StageSample`                                                                                                                                                            |
 | `ToolbarLine`       | `stage`, `tools` (tools or `LineToolGroup`s), `tool`, `onTool`, `toolsPriority`, `activity` (`LineActivity`), `subject` (`LineSubject`), `options`, `view`, `viewRows`, `chip`, `viewMenuBelow`, `idleHideMs`, `width`, `labels`; a list point takes `Items<T>` (a list, a reactive list, `Contributions<T>`) |
 | `ToolbarLineModel`  | `layout`, `fits`; `setFree`, `setChip`, `setItems`, `dispose`                                                                                                                                                                                                                                                 |
 | `LineSubject`       | `ToolbarLine.subject`'s content (above); `empty` (`LineSubjectEmpty`); `LineSubjectMinWidth` (120); `toolbar-line-subject.tsx`, re-exported by `toolbar-line.tsx`                                                                                                                                             |

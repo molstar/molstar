@@ -83,6 +83,16 @@
   }
 }
 
+/* What the tool on draws (stage §3.4): over the whole canvas, in the stage's points; no pointer. */
+.toolDrawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* The chrome, themed by the canvas's ink (`data-msui-theme`); its base text color restated, as the theme sets tokens. */
 .ink {
   position: absolute;
