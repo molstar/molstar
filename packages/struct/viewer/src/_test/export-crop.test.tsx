@@ -9,12 +9,13 @@
  */
 
 import { State } from '@molstar/core/reactive';
-import { flush, render } from '@molstar/ui/dom';
+import { flush, flushFrame, render } from '@molstar/ui/dom';
 import { styleText } from '@molstar/ui/styles/registry';
+import { dragCrop } from '@molstar/ui/picture/crop-box';
 import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type StructViewer } from '../index.js';
-import { dragCrop, ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
+import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { Preview } from '../views/export/export-panel.js';
 import { loadExportPanel } from '../views/export/export-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -110,7 +111,7 @@ describe('the crop’s Expand and the region encoded (viewer › Export › Imag
     flush();
     const outline = host.querySelector<HTMLElement>('[data-export-encoded]');
     expect(outline?.getAttribute('style')).toBe('left: 10%; top: 20%; width: 60%; height: 50%');
-    expect(host.querySelector('[data-export-crop]')).toBeTruthy();
+    expect(host.querySelector('[data-crop-box]')).toBeTruthy();
     expect(styleText()).toMatch(/\[data-export-encoded\] \{[^}]*dotted/);
     // another output picked (the image): the region goes, the picked one writes its own
     m.mode.set('image');
@@ -124,38 +125,21 @@ describe('the crop’s Expand and the region encoded (viewer › Export › Imag
 });
 
 describe('the crop resizes by its edges and corners, moves by a drag inside (viewer › Export › Image)', () => {
-  const min = { x: 0.1, y: 0.1 };
-  const c = { x: 0.2, y: 0.2, width: 0.5, height: 0.5 };
-
-  it('`dragCrop`: an edge or a corner moves, the opposite ones stay; kept inside the frame and ≥ the minimum', () => {
-    const close = (a: object, b: Record<string, number>) => {
-      for (const [k, v] of Object.entries(b)) expect((a as Record<string, number>)[k], k).toBeCloseTo(v, 10);
-    };
-    // the other axis exactly as it was
-    close(dragCrop(c, 'e', 0.1, 0.3, min), { x: 0.2, y: 0.2, width: 0.6, height: 0.5 });
-    expect(dragCrop(c, 'e', 0.1, 0.3, min).height).toBe(0.5);
-    const nw = dragCrop(c, 'nw', -0.1, 0.1, min);
-    expect(nw.x).toBeCloseTo(0.1, 10);
-    expect(nw.y).toBeCloseTo(0.3, 10);
-    expect(nw.x + nw.width).toBeCloseTo(0.7, 10);
-    expect(nw.y + nw.height).toBeCloseTo(0.7, 10);
-    // past the frame: stops at it; past the opposite edge: stops at the minimum
-    close(dragCrop(c, 'se', 5, 5, min), { x: 0.2, y: 0.2, width: 0.8, height: 0.8 });
-    const tiny = dragCrop(c, 'w', 5, 0, min);
-    expect(tiny.width).toBeCloseTo(0.1, 10);
-    expect(tiny.x + tiny.width).toBeCloseTo(0.7, 10);
-    close(dragCrop(c, 'move', 1, -1, min), { x: 0.5, y: 0, width: 0.5, height: 0.5 });
-  });
-
   /** The preview's surface with a fixed rect (jsdom has no layout), a drag's events, the crop's style. */
   async function preview() {
     await openTab();
     const surface = el.querySelector<HTMLElement>('[data-section="image"] [data-export-preview]')!;
     surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
     const fire = (target: Element, type: string, x: number, y: number) => {
-      const e = new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true });
+      const e = new MouseEvent(type, {
+        clientX: x,
+        clientY: y,
+        buttons: type === 'pointerup' ? 0 : 1,
+        bubbles: true,
+        cancelable: true,
+      });
       target.dispatchEvent(e);
-      flush();
+      flushFrame();
       return e;
     };
     const drag = (target: Element, from: [number, number], to: [number, number]) => {
@@ -164,8 +148,8 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
       fire(surface, 'pointerup', ...to);
       return down;
     };
-    const crop = () => surface.querySelector<HTMLElement>('[data-export-crop]');
-    const handle = (h: string) => crop()!.querySelector<HTMLElement>(`[data-export-handle="${h}"]`)!;
+    const crop = () => surface.querySelector<HTMLElement>('[data-crop-box]');
+    const handle = (h: string) => crop()!.querySelector<HTMLElement>(`[data-crop-handle="${h}"]`)!;
     return { surface, drag, crop, handle };
   }
 
@@ -173,9 +157,16 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     const { surface, drag, crop, handle } = await preview();
     drag(surface, [20, 20], [60, 60]);
     expect(crop()!.getAttribute('style')).toBe('left: 20%; top: 20%; width: 40%; height: 40%');
-    expect(
-      [...crop()!.querySelectorAll('[data-export-handle]')].map((h) => h.getAttribute('data-export-handle')),
-    ).toEqual(['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']);
+    expect([...crop()!.querySelectorAll('[data-crop-handle]')].map((h) => h.getAttribute('data-crop-handle'))).toEqual([
+      'nw',
+      'n',
+      'ne',
+      'e',
+      'se',
+      's',
+      'sw',
+      'w',
+    ]);
     // the bottom-right corner, then the left edge
     drag(handle('se'), [60, 60], [80, 70]);
     expect(crop()!.getAttribute('style')).toBe('left: 20%; top: 20%; width: 60%; height: 50%');
@@ -197,7 +188,15 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     drag(surface, [20, 20], [60, 60]);
     const was = crop()!.getAttribute('style');
     const fire = (type: string, x: number) =>
-      surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+      surface.dispatchEvent(
+        new MouseEvent(type, {
+          clientX: x,
+          clientY: x,
+          buttons: type === 'pointerup' ? 0 : 1,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
     fire('pointerdown', 40);
     fire('pointercancel', 40);
     fire('pointermove', 70);
@@ -210,7 +209,7 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
   it('dragging Auto-crop’s box makes it a drawn one (one state for the crop: Auto off)', async () => {
     const { surface, drag, crop, handle } = await preview();
     const m = new ExportImageModel(plugin, ports);
-    m.dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1);
+    m.setCrop(dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1));
     expect(m.autoCrop.value).toBe(false);
     expect(m.crop.value!.y).toBeCloseTo(0.2, 10);
     expect(m.crop.value!.height).toBeCloseTo(0.4, 10);
@@ -222,13 +221,53 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     flush();
   });
 
+  it('Escape in a drag gives back what was there: Auto-crop on again, or the drawn box', async () => {
+    const { surface, crop } = await preview();
+    const m = new ExportImageModel(plugin, ports);
+    m.cropGesture.begin();
+    m.setCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 });
+    expect(m.autoCrop.value).toBe(false);
+    m.cropGesture.cancel();
+    expect(m.autoCrop.value).toBe(true);
+    expect(m.request.value.crop).toBe('auto');
+    m.dispose();
+    const fire = (type: string, x: number) => {
+      surface.dispatchEvent(
+        new MouseEvent(type, {
+          clientX: x,
+          clientY: x,
+          buttons: type === 'pointerup' ? 0 : 1,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      flushFrame();
+    };
+    for (const [type, x] of [
+      ['pointerdown', 20],
+      ['pointermove', 60],
+      ['pointerup', 60],
+    ] as const)
+      fire(type, x);
+    const was = crop()!.getAttribute('style');
+    fire('pointerdown', 40);
+    fire('pointermove', 50);
+    expect(crop()!.getAttribute('style')).not.toBe(was);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    flush();
+    expect(crop()!.getAttribute('style')).toBe(was);
+    fire('pointerup', 50);
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+  });
+
   it('no “selected” tint: a press takes no selection (its default prevented, the preview unselectable)', async () => {
     const { surface, drag, handle } = await preview();
     const down = drag(surface, [20, 20], [50, 50]);
     expect(down.defaultPrevented).toBe(true);
     expect(drag(handle('se'), [50, 50], [60, 60]).defaultPrevented).toBe(true);
     expect(document.getSelection()?.toString() ?? '').toBe('');
-    const rule = styleText().match(/\[data-export-preview\] \{[^}]*\}/)?.[0] ?? '';
+    const rule = styleText().match(/\.msui-crop-crop\s*\{[^}]*\}/)?.[0] ?? '';
     expect(rule).toMatch(/user-select: none/);
     expect(rule).toMatch(/-webkit-tap-highlight-color: transparent/);
     surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
@@ -285,7 +324,7 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
     const box = { x: 0.2, y: 0.1, width: 0.5, height: 0.6 };
     expect(c.step(() => m.setCrop(box))).toEqual({ auto: false, crop: box, reset: true });
     // a drag: the box shown moved by its handle, a manual crop
-    const dragged = c.step(() => m.dragCrop(box, 'e', 0.1, 0));
+    const dragged = c.step(() => m.setCrop(dragCrop(box, 'e', 0.1, 0)));
     expect(dragged.auto).toBe(false);
     expect((dragged.crop as typeof box).width).toBeCloseTo(0.6, 10);
     expect(dragged.reset).toBe(true);
@@ -296,7 +335,7 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
     expect(c.step(() => m.setAutoCrop(true))).toEqual({ auto: true, crop: 'auto', reset: false });
     expect(m.crop.value).toBeUndefined();
     // a drag on Auto-crop's box: a manual crop (Auto-crop off), one step
-    const fromAuto = c.step(() => m.dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1));
+    const fromAuto = c.step(() => m.setCrop(dragCrop({ x: 0.1, y: 0.1, width: 0.5, height: 0.5 }, 'n', 0, 0.1)));
     expect(fromAuto.auto).toBe(false);
     expect((fromAuto.crop as typeof box).y).toBeCloseTo(0.2, 10);
     // a box that is the whole frame is none: no Reset crop to offer
@@ -388,7 +427,7 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
     press('Auto-crop On');
     expect(labels()).toEqual(['Auto-crop Off', 'Crop']);
     expect(named('Auto-crop Off')!.getAttribute('aria-pressed')).toBe('false');
-    expect(surface.querySelector('[data-export-crop]')).toBeNull();
+    expect(surface.querySelector('[data-crop-box]')).toBeNull();
     // a drag: a manual box, Reset crop offered
     surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
     for (const [type, x] of [
@@ -396,14 +435,22 @@ describe("the crop, v5's model (viewer › Export › Image, Crop)", () => {
       ['pointermove', 60],
       ['pointerup', 60],
     ] as const)
-      surface.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: x, bubbles: true, cancelable: true }));
+      surface.dispatchEvent(
+        new MouseEvent(type, {
+          clientX: x,
+          clientY: x,
+          buttons: type === 'pointerup' ? 0 : 1,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
     flush();
     expect(labels()).toEqual(['Auto-crop Off', 'Crop', 'Reset crop']);
-    expect(surface.querySelector('[data-export-crop]')).toBeTruthy();
+    expect(surface.querySelector('[data-crop-box]')).toBeTruthy();
     // Reset crop: the whole frame, the box gone, Auto-crop still off
     press('Reset crop');
     expect(labels()).toEqual(['Auto-crop Off', 'Crop']);
-    expect(surface.querySelector('[data-export-crop]')).toBeNull();
+    expect(surface.querySelector('[data-crop-box]')).toBeNull();
     // back on: Crop and Reset crop gone
     press('Auto-crop Off');
     expect(labels()).toEqual(['Auto-crop On']);

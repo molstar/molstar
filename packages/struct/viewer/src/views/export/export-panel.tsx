@@ -16,6 +16,7 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
+import { Crop } from '@molstar/ui/components/crop/crop';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
@@ -26,6 +27,8 @@ import { type Child, domView, effect, For, onActive, onCleanup, Show } from '@mo
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { ViewHost } from '@molstar/ui/shell/view-frame';
+import { cropStyle } from '@molstar/ui/picture/crop-box';
+import type { PictureFormatId } from '@molstar/ui/picture/format';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { ExportOutputContext, StructViewContext } from '../../spec.js';
@@ -33,21 +36,10 @@ import { ViewerRoot } from '../../root.js';
 import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
 import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
 import { browserPorts } from './browser-ports.js';
-import {
-  type CropBox,
-  type CropHandle,
-  CropHandles,
-  cameraFacts,
-  ExportFilesModel,
-  ExportImageModel,
-  type ImageFormat,
-  outputsTitle,
-  pngDataUrl,
-  saying,
-} from './export-model.js';
+import { cameraFacts, ExportFilesModel, ExportImageModel, outputsTitle, pngDataUrl, saying } from './export-model.js';
 
 // The preview and the camera's facts (layout only, viewer › Visual language): the preview at the panel's width in the
-// frame's aspect, the crop dashed with the outside dimmed, the chip at its corner; the facts on two columns, a value cut
+// frame's aspect, ui's crop over it; the facts on two columns, a value cut
 // with an ellipsis (its whole text a tooltip while cut: `data-tip-overflow`).
 const R = `[${ViewerRoot}]`;
 defineStyles(
@@ -65,16 +57,8 @@ defineStyles(
     background: var(--msui-surface-sunken);
   }
   ${R} [data-export-preview] {
-    position: relative;
     flex: none;
     max-width: 100%;
-    overflow: hidden;
-    touch-action: none;
-    cursor: crosshair;
-    /* a drag takes no selection: the page's selection over the picture tinted it as if selected */
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-tap-highlight-color: transparent;
   }
   ${R} [data-export-preview] img {
     display: block;
@@ -88,27 +72,6 @@ defineStyles(
     border: 1px dotted var(--msui-text-muted);
     pointer-events: none;
   }
-  ${R} [data-export-crop] {
-    position: absolute;
-    border: 1px dashed var(--msui-text);
-    box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--msui-bg), transparent 45%);
-    cursor: move;
-  }
-  /* the handles inside the box (never past the frame): the corners and the edges' middles */
-  ${R} [data-export-handle] {
-    position: absolute;
-    width: calc(2 * var(--msui-unit));
-    height: calc(2 * var(--msui-unit));
-    border: 1px solid var(--msui-text);
-    background: var(--msui-surface);
-    box-sizing: border-box;
-  }
-  ${R} [data-export-handle*='n'] { top: 0; }
-  ${R} [data-export-handle*='s'] { bottom: 0; }
-  ${R} [data-export-handle*='w'] { left: 0; }
-  ${R} [data-export-handle*='e'] { right: 0; }
-  ${R} [data-export-handle='n'], ${R} [data-export-handle='s'] { left: calc(50% - var(--msui-unit)); }
-  ${R} [data-export-handle='e'], ${R} [data-export-handle='w'] { top: calc(50% - var(--msui-unit)); }
   /* the crop's controls a row under the well (v5's), never over the picture or the box's handles: the switch at the
      start, Crop and Reset crop at the end */
   ${R} [data-export-crop-controls] {
@@ -155,7 +118,7 @@ defineStyles(
  * The formats this page encodes: PNG, JPEG and JPEG HDR (a JPEG with its gain map) everywhere, WebP where the browser
  * writes it (Safari before 14 did not).
  */
-export function imageFormats(doc: Document | undefined = globalThis.document): ImageFormat[] {
+export function imageFormats(doc: Document | undefined = globalThis.document): PictureFormatId[] {
   let webp = false;
   try {
     webp = !!doc && doc.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp');
@@ -171,118 +134,42 @@ function opened(ctx: StructViewContext, id: string, first: boolean) {
   return { open, onToggle: (o: boolean) => ctx.shell.setSectionOpen(ctx.ref, id, o) };
 }
 
-/** A handle's cursor: the compass's resize, the box's move. */
-const HandleCursor: Record<Exclude<CropHandle, 'move'>, string> = {
-  n: 'ns-resize',
-  s: 'ns-resize',
-  e: 'ew-resize',
-  w: 'ew-resize',
-  ne: 'nesw-resize',
-  sw: 'nesw-resize',
-  nw: 'nwse-resize',
-  se: 'nwse-resize',
-};
-
 /** The preview's most height: the well's 80 units (a tall frame's picture narrower, centred). */
 const PreviewMostHeight = 'calc(80 * var(--msui-unit))';
 
 /**
- * The preview: the frame's picture centred in its well, the dashed crop box over it with a handle on each edge and
- * corner, the region encoded where it differs (`encoded`) a quieter dotted outline; under the well, the crop's controls (v5's `CropControls`): the Auto-crop switch, and with it off Crop and,
- * while the box is not the whole frame, Reset crop. A drag on a handle resizes the box, inside it moves it, outside
- * draws a new one (a manual crop: Auto-crop off); the pointer's down takes no selection (the page's selection over the
- * picture was the "selected" tint).
+ * The preview: the frame's picture centred in its well, ui's crop over it (crop §1), the region encoded where it
+ * differs (`encoded`) a quieter dotted outline under the box; under the well, the crop's controls (v5's `CropControls`):
+ * the Auto-crop switch, and with it off Crop and, while the box is not the whole frame, Reset crop. Any change of the box
+ * makes it a manual one (Auto-crop off), one given up gives Auto-crop back (`cropGesture`).
  */
 export function Preview(props: { model: ExportImageModel; image: ReadonlyState<string | undefined> }) {
   const { model } = props;
-  let surface!: HTMLElement;
-  // Auto-crop's box once claimed (a settled preview's), else the manual one
-  const box = derive([model.crop, model.autoCrop, model.autoBox], () => model.shownCrop());
   // the picture's size in the well: the frame's aspect, the well's width or its most height, whichever is less
   const size = derive(model.previewImage, (img) => {
     if (!img) return '';
     const ratio = +(img.width / img.height).toFixed(4);
     return `aspect-ratio: ${img.width} / ${img.height}; width: min(100%, calc(${PreviewMostHeight} * ${ratio}))`;
   });
-  const at = (e: PointerEvent) => {
-    const r = surface.getBoundingClientRect();
-    return { x: r.width ? (e.clientX - r.left) / r.width : 0, y: r.height ? (e.clientY - r.top) / r.height : 0 };
-  };
-  const down = (e: PointerEvent) => {
-    if (e.button > 0) return;
-    // no text or image selection and no native drag from the press; the keys still reach the frame
-    e.preventDefault();
-    surface.focus({ preventScroll: true });
-    const start = at(e);
-    const from = box.value;
-    const handle = (e.target as Element | null)?.closest?.('[data-export-handle]')?.getAttribute('data-export-handle');
-    const inside =
-      from &&
-      start.x >= from.x &&
-      start.x <= from.x + from.width &&
-      start.y >= from.y &&
-      start.y <= from.y + from.height;
-    const grip = (handle as CropHandle | null) ?? (inside ? 'move' : undefined);
-    surface.setPointerCapture?.(e.pointerId);
-    const move = (m: PointerEvent) => {
-      const p = at(m);
-      if (grip && from) model.dragCrop(from, grip, p.x - start.x, p.y - start.y);
-      else
-        model.setCrop({
-          x: Math.min(start.x, p.x),
-          y: Math.min(start.y, p.y),
-          width: Math.abs(p.x - start.x),
-          height: Math.abs(p.y - start.y),
-        });
-    };
-    const up = () => {
-      surface.removeEventListener('pointermove', move);
-      surface.removeEventListener('pointerup', up);
-      surface.removeEventListener('pointercancel', up);
-    };
-    surface.addEventListener('pointermove', move);
-    surface.addEventListener('pointerup', up);
-    surface.addEventListener('pointercancel', up);
-  };
-  // the design's keys: arrows move the box a frame pixel (Shift: 10), Alt+arrows its right and bottom edges
-  const key = (e: KeyboardEvent) => {
-    const step = e.shiftKey ? 10 : 1;
-    const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-    if (d) {
-      e.preventDefault();
-      if (e.altKey) model.resizeCrop(d[0], d[1]);
-      else model.nudge(d[0], d[1]);
-    } else if (e.key === 'Delete' || e.key === 'Backspace') model.setCrop(undefined);
-  };
-  const pc = (v: number) => `${+(v * 100).toFixed(3)}%`;
-  const style = (c: CropBox) => `left: ${pc(c.x)}; top: ${pc(c.y)}; width: ${pc(c.width)}; height: ${pc(c.height)}`;
-  surface = (
-    <div
-      data-export-preview=""
-      style={size}
-      // focusable once it has a picture (a size): before, a 0 × 0 stop in the tab order
-      tabIndex={derive(model.previewImage, (img) => (img ? 0 : undefined))}
-      aria-label="The frame: drag to crop, drag the crop's edges and corners to resize it, arrows move it, Delete clears it"
-      onPointerDown={down}
-      onKeyDown={key}
-    >
-      <Show when={props.image}>{(src) => <img src={src} alt="" draggable={false} />}</Show>
-      <Show when={model.encoded}>{(c) => <div data-export-encoded="" style={style(c)} />}</Show>
-      <Show when={box}>
-        {(c) => (
-          <div data-export-crop="" style={style(c)}>
-            {CropHandles.map((h) => (
-              <span data-export-handle={h} style={`cursor: ${HandleCursor[h]}`} />
-            ))}
-          </div>
-        )}
-      </Show>
-    </div>
-  ) as HTMLElement;
   const off = derive(model.autoCrop, (on) => !on);
   return (
     <div class="msui-block" style="display: grid; gap: var(--msui-space-1);">
-      <div data-export-well="">{surface}</div>
+      <div data-export-well="">
+        <Crop
+          value={model.box}
+          onChange={(box) => model.setCrop(box)}
+          gesture={model.cropGesture}
+          size={model.frame}
+          minSide={model.minCropPx}
+          // no stop for Tab before its first picture: it is 0 × 0
+          ready={derive(model.previewImage, (img) => !!img)}
+          style={size}
+          data={{ 'export-preview': '' }}
+        >
+          <Show when={props.image}>{(src) => <img src={src} alt="" draggable={false} />}</Show>
+          <Show when={model.encoded}>{(c) => <div data-export-encoded="" style={cropStyle(c)} />}</Show>
+        </Crop>
+      </div>
       <div data-export-crop-controls="" role="toolbar" aria-label="Crop">
         {/* v5's switch, its state in its label ("Auto-crop On", "Auto-crop Off") and pressed */}
         <Button size="xs" icon="crop" pressed={model.autoCrop} onClick={() => model.setAutoCrop(!model.autoCrop.value)}>
