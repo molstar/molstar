@@ -15,14 +15,15 @@ import type { SelectionAction } from '../../status/selection-summary.js';
 import { effect, onCleanup } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
-import { type LineSubject, type LineToolGroup, ToolbarLine, type ToolbarLineViewItem } from '../toolbar-line.js';
+import type { LineSubject } from '../toolbar-line.js';
+import { DrawingLine, type ToolGroup, type ViewButton } from './drawing-line.js';
 import { DemoCanvas } from './demo.js';
 import { demoOptions } from './toolbar-line.js';
 
 // The toolbar line by priority (stage §3.2, Items yield by priority): two tool groups, an activity, a subject and a
 // view of five, over a stand-in canvas at a width the story sets.
 
-export const PriorityGroups: readonly LineToolGroup[] = [
+export const PriorityGroups: readonly ToolGroup[] = [
   {
     id: 'pick',
     label: 'Pick',
@@ -42,7 +43,7 @@ export const PriorityGroups: readonly LineToolGroup[] = [
   },
 ];
 
-function priorityView(): ToolbarLineViewItem[] {
+function priorityView(): ViewButton[] {
   const grid = new State(true);
   return [
     { id: 'grid', icon: 'layout-grid', label: 'Grid', on: grid, run: () => grid.set(!grid.value) },
@@ -142,14 +143,14 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
           canvasLabel="Drawing"
           canvasRole="canvas"
           toolbar={
-            <ToolbarLine
+            <DrawingLine
               stage={stage}
               tools={PriorityGroups}
               tool={tool}
               onTool={(id) => tool.set(id)}
               activity={{ when: measuring, items: activity, label: 'Measuring' }}
               subject={subject}
-              options={demoOptions().slice(0, 2)}
+              fields={demoOptions().slice(0, 2)}
               view={priorityView()}
               width={width}
               // priorities alone decide (no width sends the whole view to its menu)

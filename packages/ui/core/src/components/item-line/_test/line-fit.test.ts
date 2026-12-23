@@ -6,39 +6,28 @@
 
 import { State } from '@molstar/core/reactive';
 import { describe, expect, it } from 'vitest';
-import {
-  type LineWidths,
-  LineSizes,
-  lineFit,
-  plainItems,
-  ToolbarLineModel,
-  ToolbarLineViewMenuBelow,
-} from '../toolbar-line-model.js';
+import { DefaultLineSizes, LineModel } from '../line-fit.js';
+import { fitAt, plainItems, read } from './fit-lines.js';
 
-// The toolbar line's fit (stage §3.2), headless: widths in, a fit out; the model refits only when a width or an item
+// A line's fit (item-line §2), headless: widths in, each item's form out; the model refits only when a width or an item
 // changes.
 
 const fields = [92, 100, 116, 104, 92];
-const base = {
-  free: 1200,
-  compact: false,
-  chip: 0,
-  tools: 4,
-  options: fields,
-  view: 3,
-  viewMenuBelow: ToolbarLineViewMenuBelow,
-} satisfies LineWidths;
-const at = (free: number, more: Partial<LineWidths> = {}) => lineFit({ ...base, ...more, free });
+const base = { compact: false, chip: 0, tools: 4, view: 3, viewMenuBelow: 800 };
+const at = (free: number, more: Partial<typeof base> = {}) => {
+  const w = { ...base, ...more };
+  return fitAt(free, plainItems(w.tools, fields, w.view, w.viewMenuBelow, w.chip), w.compact);
+};
 
 /** What the line holds besides the fields (px), at a fit: the tool group, the view, the options' padding, the gaps. */
 function fixedAt(fit: 'full' | 'view-menu', w: typeof base = base) {
-  const s = LineSizes;
-  const view = fit === 'full' ? 2 * s.pad + w.view * s.button : 2 * s.pad + s.viewMenu;
+  const s = DefaultLineSizes;
+  const view = fit === 'full' ? 2 * s.pad + w.view * s.button : 2 * s.pad + 72;
   const chip = w.chip > 0 ? w.chip + s.gap : 0;
   return chip + 2 * s.pad + w.tools * s.button + view + 2 * s.pad + 2 * s.gap;
 }
 const fieldsWidth = (n: number) =>
-  fields.slice(0, n).reduce((a, b) => a + b, 0) + Math.max(0, n - 1) * LineSizes.fieldGap;
+  fields.slice(0, n).reduce((a, b) => a + b, 0) + Math.max(0, n - 1) * DefaultLineSizes.itemGap;
 
 describe('lineFit', () => {
   it('unknown width: full, every field (headless)', () => {
@@ -57,8 +46,8 @@ describe('lineFit', () => {
   });
 
   it('the options shrink first: their fields go under ⋯ by their declared widths, at the exact boundary', () => {
-    const edges = 2 * LineSizes.edge;
-    const more = LineSizes.fieldGap + LineSizes.more;
+    const edges = 2 * DefaultLineSizes.edge;
+    const more = DefaultLineSizes.itemGap + DefaultLineSizes.button;
     const full = { viewMenuBelow: 400 };
     // every field: exactly the room for all five, then one px less leaves the last one out (and the ⋯ in)
     const all = edges + fixedAt('full') + fieldsWidth(5);
@@ -74,8 +63,8 @@ describe('lineFit', () => {
   });
 
   it('a line with no room even for the ⋯ beside the tools and the view is one menu', () => {
-    const edges = 2 * LineSizes.edge;
-    const least = edges + fixedAt('view-menu') + LineSizes.more;
+    const edges = 2 * DefaultLineSizes.edge;
+    const least = edges + fixedAt('view-menu') + DefaultLineSizes.button;
     expect(at(least)).toMatchObject({ fit: 'view-menu', shown: 0 });
     expect(at(least - 1)).toMatchObject({ fit: 'one-menu', shown: 0 });
   });
@@ -88,34 +77,28 @@ describe('lineFit', () => {
   });
 
   it('empty segments take no room: no view, no tools, every field fits sooner', () => {
-    expect(at(600, { view: 0, tools: 0 })).toMatchObject({ fit: 'view-menu', shown: 5 });
+    expect(at(600, { view: 0, tools: 0 })).toMatchObject({ fit: 'full', shown: 5 });
   });
 });
 
-describe('ToolbarLineModel', () => {
+describe('LineModel', () => {
   it('refits only when a width or an item changes (once a write or a resize, never per frame)', () => {
     const compact = new State(false);
-    const model = new ToolbarLineModel({ compact });
-    model.setItems(plainItems(4, fields, 3));
+    const model = new LineModel({ compact });
+    const items = plainItems(4, fields, 3);
+    model.setItems(items);
     model.setFree(1200);
-    expect(model.layout.value).toMatchObject({ fit: 'full', shown: 5 });
+    expect(read(items, model.layout.value)).toMatchObject({ fit: 'full', shown: 5 });
     const fits = model.fits;
     // the same values written again: no refit
     model.setFree(1200);
     model.setItems(plainItems(4, [...fields], 3));
-    expect(model.layout.value).toMatchObject({ fit: 'full', shown: 5 });
+    expect(read(items, model.layout.value)).toMatchObject({ fit: 'full', shown: 5 });
     expect(model.fits).toBe(fits);
     model.setFree(700);
-    expect(model.layout.value.fit).toBe('view-menu');
+    expect(model.layout.value.fit).toBe('menus');
     compact.set(true);
     expect(model.layout.value.fit).toBe('one-menu');
     expect(model.fits).toBe(fits + 2);
-  });
-
-  it('takes the app’s `viewMenuBelow`', () => {
-    const model = new ToolbarLineModel({ compact: new State(false), viewMenuBelow: 1000 });
-    model.setItems(plainItems(4, fields, 3));
-    model.setFree(900);
-    expect(model.layout.value.fit).toBe('view-menu');
   });
 });

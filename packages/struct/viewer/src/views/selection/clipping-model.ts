@@ -731,7 +731,7 @@ export class ClippingSectionModel {
 
   /**
    * Draw armed (the draw tool on with what the cut is added with) or disarmed (a second press; Esc). The canvas's
-   * gesture runs `clipping.add` with its `drawn` on release (`ClipDrawLayer`), one step, then the cut's handles.
+   * gesture runs `clipping.add` with its `drawn` on release (`clipDrawTool`), one step, then the cut's handles.
    */
   async arm(on: boolean): Promise<StructResult | undefined> {
     if (!on) return this.drawing.value ? this.#run('tool.clear') : undefined;

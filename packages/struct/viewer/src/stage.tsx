@@ -12,6 +12,7 @@
 // something is loaded, the bottom row's slots, the playback bar in the top-left corner, the hover label, the glass
 // mark when empty (F-SHELL-13), shown for the sequence band's pointer too (the shell's band relays it, ui shell §2.1 Bands). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
 
+import { helperAtBottom } from '@molstar/struct-plugin/features/canvas/helper-place';
 import { derive, isState, type ReadonlyState } from '@molstar/core/reactive';
 import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
 import { commandKey } from './keys.js';
@@ -25,6 +26,7 @@ import type { PanePort } from '@molstar/ui/shell/shell-model';
 import { GlassEmptyMark } from './parts/splash/glass-empty-mark.js';
 import { Stage } from '@molstar/ui/stage/stage';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
+import type { StageTools } from '@molstar/ui/stage/stage-tools';
 import { StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
@@ -176,6 +178,8 @@ export interface StructStageProps {
   readonly row: Readonly<Record<string, () => Child>>;
   /** The top-right column, under the hover label's `top-right` place (the legends, viewer › Looks). */
   readonly topRight?: Child;
+  /** The tools that take the canvas's press while they are on (ui stage §3.4: Clipping's Draw). */
+  readonly tools?: StageTools;
   /** Over the whole stage (the command menu, viewer › Command menu). */
   readonly overlays?: Child;
   /** A corner's canvas overlays (viewer › Places, Canvas overlay), after the corner's own chrome; null when none. */
@@ -238,6 +242,10 @@ export function StructStage(props: StructStageProps) {
   const { viewer, stage } = props;
   const { plugin } = viewer;
   const loaded = derive(stage.empty, (e) => !e);
+  // the camera's axes and scale line, the engine's drawing in the canvas (viewer › Stage, The scale bar)
+  const helper = derive([plugin.models.settings.device, loaded], (device, on) =>
+    on ? helperAtBottom(device.cameraHelper) : {},
+  );
   let lead: Child = null;
   if ('snapshots' in plugin.models) {
     lead = (
@@ -285,6 +293,9 @@ export function StructStage(props: StructStageProps) {
       insets={props.pane.insets}
       {...(props.reserve !== undefined ? { reserve: props.reserve } : {})}
       {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
+      drawn={helper}
+      onDrawnRaise={(raise) => plugin.models.canvas.setHelperRaise(raise)}
+      tools={props.tools}
       overlays={props.overlays ?? null}
     />
   );

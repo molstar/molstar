@@ -14,6 +14,7 @@
     "hover-label": "packages/ui/core/src/components/hover-label/_spec/README.md",
     "action": "packages/ui/core/src/components/action/_spec/README.md",
     "corner-stack": "packages/ui/core/src/components/corner-stack/_spec/README.md",
+    "item-line": "packages/ui/core/src/components/item-line/_spec/README.md",
     "paint": "packages/ui/core/src/components/paint/_spec/README.md",
     "styles": "packages/ui/core/src/styles/_spec/README.md",
     "dom": "packages/ui/core/src/dom/_spec/README.md",

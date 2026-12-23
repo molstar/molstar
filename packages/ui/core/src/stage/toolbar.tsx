@@ -23,13 +23,7 @@ import {
   setAttr,
   setStyle,
 } from '../dom/index.js';
-import {
-  Toolbar,
-  type ToolbarGroup,
-  type ToolbarItem,
-  itemAction,
-  withOwnAction,
-} from '../components/toolbar/toolbar.js';
+import { Toolbar, type ToolbarGroup, type ToolbarItem, toolRow } from '../components/toolbar/toolbar.js';
 import { classes } from './_generated/toolbar.module.css.js';
 import { StageCompactWidth, type StageModel } from './stage-model.js';
 
@@ -86,18 +80,6 @@ const FoldedId = 'msui-stage-toolbar';
 
 function valueOf<T>(v: T | ReadonlyState<T>): T {
   return isState(v) ? (v as ReadonlyState<T>).value : (v as T);
-}
-
-/**
- * A toolbar item as a row of the folded toolbar's menu: its action, or, with a menu, a submenu of its rows led by that
- * action (`withOwnAction`: unless a row of the menu already is it, by id). Its menu and whether it shows as they are now
- * (the rows are built as the menu opens). Hidden items have none.
- */
-export function toolRow(item: ToolbarItem, group: string, anchor: () => HTMLElement): MenuItem | undefined {
-  if (item.visible !== undefined && !valueOf(item.visible)) return undefined;
-  const row = { ...itemAction(item, anchor), id: item.id, group };
-  const menu = item.menu === undefined ? undefined : valueOf(item.menu);
-  return menu?.length ? ({ ...row, items: withOwnAction(item, menu, anchor) } as MenuItem) : row;
 }
 
 /** The folded toolbar's rows: `lead`'s first (a group of their own), then each block's items, a hairline between. */

@@ -73,7 +73,7 @@ export {
 } from './theme.js';
 export { createStructViewer, type StructViewer, type StructViewerOptions } from './viewer.js';
 export type { KeptItem } from './views/settings/settings-model.js';
-export { CornerOverlays, cornerOverlays } from './overlays.js';
+export { CornerOverlays } from './overlays.js';
 export { DefaultParts } from './views.js';
 export { UnitCellRow, UnitCellRowId } from './views/scene/scene-unit-cell.js';
 export { loadSequenceBand, mountSequenceBand, sequenceBandShown } from './views/sequence/sequence-band.js';

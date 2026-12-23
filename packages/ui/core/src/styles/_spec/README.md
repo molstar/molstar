@@ -273,6 +273,10 @@ Things that belong together visually share a column; each column is a token, so 
   names fit: Export's Image | Animation; alone where they would wrap, its name in the heading and the tooltip: Color's
   Kind, a layer's Type). ui's uses: the tool chip's modes (Measure's four kinds: a strip); the command menu's second
   control (a query's language: a `Select`).
+- **A strip on a raised bar has no well** (`SegmentedStrip`'s `bare`: a tool's chip; a toolbar's block): the bar is the
+  surface, its segments are the bar's buttons (`--msui-segmented-bare-height`, `--msui-radius-md`), the chosen one drawn
+  as a tool that is on (`--msui-control-active`, `--msui-selected-edge`). A well is for a panel or a form. Why: a raised
+  segment in a well in a raised bar is a box in a box in a box, its pads adding up.
 - **Strips that wrap** (`Segmented`, `Choices`: `choices/even-columns.ts`): an even grid, every choice one width (the
   widest one's content, measured at the first layout, each resize and each font loaded: `document.fonts`'
   `loadingdone`), as many on a line as fit and sharing its width (`repeat(auto-fit, minmax(min(<widest>, 100%), 1fr))`);

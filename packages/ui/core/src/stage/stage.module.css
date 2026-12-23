@@ -23,6 +23,7 @@
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
   --msui-stage-bottom-height: 0px;
+  --msui-stage-drawn-left: 0px;
   --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
   --msui-stage-above: calc(var(--msui-stage-inset-top) + var(--msui-stage-toolbar-room) + var(--msui-stage-top-inset));
 
@@ -81,6 +82,16 @@
   && [data-msui-hit] * {
     pointer-events: auto;
   }
+}
+
+/* What the tool on draws (stage §3.4): over the whole canvas, in the stage's points; no pointer. */
+.toolDrawing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* The chrome, themed by the canvas's ink (`data-msui-theme`); its base text color restated, as the theme sets tokens. */
@@ -247,8 +258,18 @@
     var(--msui-space-2)
   );
 
+  /* past what the canvas draws in its corner (`drawn`), measured from the canvas's own edge */
+  --msui-stage-status-past: max(
+    0px,
+    var(--msui-stage-drawn-left) -
+    var(--msui-stage-edge) -
+    var(--msui-stage-inset-left) -
+    var(--msui-stage-cover-left)
+  );
+
   grid-area: status;
-  max-width: var(--msui-stage-status-most);
+  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-status-past));
+  margin-left: var(--msui-stage-status-past);
   align-items: end;
   gap: var(--msui-space-1);
   min-width: 0;
@@ -256,7 +277,10 @@
 
 /* The row's middle kept clear (`reserve`): the status stops at its side of it, never pushing it off the middle. */
 .stage[data-reserve] .status {
-  max-width: min(var(--msui-stage-status-most), calc(50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)));
+  max-width: calc(
+    min(var(--msui-stage-status-most), 50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)) -
+    var(--msui-stage-status-past)
+  );
 }
 
 .chips {
@@ -409,10 +433,18 @@
   left: 50%;
   z-index: var(--msui-z-raised, 1);
   display: flex;
+  /* Too narrow for the modes and a few words beside them: the words, the key and Done are a row of their own below. */
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--msui-space-2);
+  gap: var(--msui-space-1) var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-space-3));
-  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  box-sizing: border-box;
+  /* One surface, one row of buttons (the modes, Done) of one height and radius, concentric with it, the pad the same
+     all round: with a button as high as the toolbar line's, the chip is as high as that line. */
+  --msui-stage-chip-button: calc(7 * var(--msui-unit));
+  --msui-segmented-bare-height: var(--msui-stage-chip-button);
+
+  padding: var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-float);
@@ -421,6 +453,11 @@
   line-height: var(--msui-leading-sm);
   transform: translateX(-50%);
   width: max-content;
+
+  /* (`&&`: over a stage's block, which sizes its buttons too) */
+  && > button {
+    --msui-button-height: var(--msui-stage-chip-button);
+  }
 }
 
 .hintModes {
@@ -428,56 +465,31 @@
   flex: none;
 }
 
-/* On the toolbar line, after the options (`placement: 'line'`): in the line's flow, its height, one line and never cut (the line's
-   other segments yield to it). */
+/* On the toolbar line, after the options (`placement: 'line'`): its place alone differs: in the line's flow, its height,
+   one line and never cut (the line's other items yield to it). */
 .hint[data-placement="line"] {
   position: relative;
   top: auto;
   left: auto;
   z-index: auto;
-  box-sizing: border-box;
+  flex-wrap: nowrap;
   height: 100%;
   max-width: none;
   white-space: nowrap;
   transform: none;
 
   & .hintText {
+    flex: none;
     white-space: nowrap;
-  }
-
-  /* its end as the line's other buttons: the block's height less its pad */
-  & > button {
-    --msui-button-height: calc(7 * var(--msui-unit));
-
-    padding-inline: var(--msui-space-2);
-    border-radius: var(--msui-radius-md);
-  }
-
-  /* its modes bare in the block, the line's buttons: no well of their own, the one on drawn as a tool is */
-  & .hintModes {
-    --msui-segmented-height: calc(7 * var(--msui-unit));
-    --msui-segmented-pad: 0px;
-
-    margin-inline-start: calc(-1 * var(--msui-space-2));
-  }
-
-  & [role="radiogroup"] {
-    background: none;
-    box-shadow: none;
-  }
-
-  & [role="radio"] {
-    border-radius: var(--msui-radius-md);
-
-    &[aria-checked="true"] {
-      background: var(--msui-control-active);
-      box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
-    }
   }
 }
 
 /* Whole: it wraps inside the pill's width, never fades nor cuts. */
 .hintText {
+  /* At least a few words wide on a line, else on the next. */
+  flex: 1 1 calc(40 * var(--msui-unit));
+  /* The words start as far in as a panel's, and further from the modes than the buttons are from each other. */
+  margin-inline-start: calc(var(--msui-space-3) - var(--msui-surface-pad));
   white-space: normal;
   overflow-wrap: anywhere;
 }

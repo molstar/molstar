@@ -25,6 +25,7 @@ import { StageToolbar } from '../toolbar.js';
 import { BottomRowDemo } from './bottom-row.js';
 import { DemoChips } from './chips.js';
 import { EmptyMark } from './empty-mark.js';
+import { LassoDemo } from './lasso.js';
 import { PaintDemo } from './paint.js';
 import { StageCardDemo } from './stage-card.js';
 import { DemoBand, DemoCanvas, demoGroups, Pill, StageBox } from './demo.js';
@@ -342,3 +343,14 @@ export const Card: StoryObj = { render: () => story(() => <StageCardDemo />) };
  * cut into chords and start past the press. The count says how many samples the last stroke's moves carried.
  */
 export const PaintStroke: StoryObj = { render: () => story(() => <PaintDemo />) };
+
+/**
+ * A tool an app writes in a few lines (stage §3.4; `_stories/lasso.tsx`): a lasso picks the shapes inside its loop, by
+ * mouse, finger or pen (its line as wide as a pen presses).
+ *
+ * Try: draw a loop; press Escape in mid drag, then again; hold Space and drag; turn the wheel; pinch.
+ *
+ * What should happen: the loop is drawn over the canvas and under the chip, and the shapes inside are picked at the
+ * release; Escape in mid drag leaves nothing and keeps the tool, the next ends it; with Space held the canvas pans.
+ */
+export const Lasso: StoryObj = { render: () => story(() => <LassoDemo />) };

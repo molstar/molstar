@@ -89,6 +89,25 @@ describe('ToolChip', () => {
     expect(onMode).toHaveBeenCalledWith('distance');
   });
 
+  it('is one row of buttons on one surface: the modes bare, Done their size, the same over the canvas and on a line', async () => {
+    const { readFileSync } = await import('node:fs');
+    const path = await import('node:path');
+    const modes = { options: [{ value: 'a', label: 'A' }], value: 'a' };
+    const { chip } = mount(new State<StageTool | undefined>({ title: 'Measure', hint: 'Click', modes } as StageTool));
+    expect(chip()!.querySelector('[data-strip]')!.hasAttribute('data-bare')).toBe(true);
+    const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/stage.module.css.ts'), 'utf8');
+    const rule = (selector: string) => css.slice(css.indexOf(selector), css.indexOf('}', css.indexOf(selector)));
+    expect(rule('.msui-stage-hint {')).toMatch(/padding: var\(--msui-surface-pad\);/);
+    expect(rule('&& > button {')).toMatch(/--msui-button-height: var\(--msui-stage-chip-button\)/);
+    expect(rule('.msui-stage-hint {')).toMatch(/--msui-segmented-bare-height: var\(--msui-stage-chip-button\)/);
+    // what a line changes is its place alone
+    const line = css.slice(
+      css.indexOf('.msui-stage-hint[data-placement="line"]'),
+      css.indexOf('.msui-stage-hintModes'),
+    );
+    expect(line).not.toMatch(/radio|button|padding|background/);
+  });
+
   it('keeps its modes’ strip on one line: the strip does not shrink with the chip (never a select)', async () => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');

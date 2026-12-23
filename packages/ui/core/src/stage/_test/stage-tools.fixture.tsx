@@ -14,6 +14,7 @@ import { State } from '@molstar/core/reactive';
 import { InputObserver } from '@molstar/core/util/input/input-observer';
 import { render } from '../../dom/index.js';
 import { adoptStyles } from '../../styles/registry.js';
+import { LassoDemo } from '../_stories/lasso.js';
 import { LineToolsDemo } from '../_stories/line-tools.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
@@ -46,6 +47,9 @@ render(
       </div>
       <div id="drawing">
         <LineToolsDemo tool="draw" />
+      </div>
+      <div id="lasso" style="position: absolute; inset: 0; background: white; visibility: hidden;">
+        <LassoDemo />
       </div>
     </>
   ),

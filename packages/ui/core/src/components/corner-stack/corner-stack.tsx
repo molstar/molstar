@@ -36,7 +36,7 @@ export const DefaultCornerStackLabels: CornerStackLabels = {
   fewer: 'Fewer',
 };
 
-/** The corner a stack is in: its own chrome on the corner's edge, the parts away from it, "N more" at the end. */
+/** The corner a stack is in: its own chrome on the corner's edge, the parts beside it, read down. */
 export type StageCorner = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
 /** How many parts a corner shows before "N more" (`CornerStackProps.max`'s default). */
@@ -45,7 +45,7 @@ export const CornerStackMax = 2;
 export interface CornerStackProps {
   /** The parts, in order: the first `max` that count show. */
   parts: readonly CornerPart[] | ReadonlyState<readonly CornerPart[]>;
-  /** The corner's own chrome, first; never counted, never hidden. */
+  /** The corner's own chrome, on the corner's edge; never counted, never hidden. */
   own?: Child;
   /** At most this many parts shown (default `CornerStackMax`, 2; a state: the app gives 1 while compact). */
   max?: MaybeReactive<number>;
@@ -79,8 +79,9 @@ const valueState = (v: MaybeReactive<number> | undefined): ReadonlyState<number>
 
 /**
  * A corner stack (corner-stack §1), for a corner's slot (`topRight`, `corner`, `lead`): the corner's own chrome, then the parts
- * that count (`when`), at most `max` of them, the rest behind a ghost "N more" button (`CornerStackLabels.more`) at the
- * stack's end that shows them all, and back with "Fewer". A part is made when it shows and disposed when it goes.
+ * that count (`when`), at most `max` of them, the rest behind a ghost "N more" button (`CornerStackLabels.more`) after
+ * them that shows them all, and back with "Fewer"; in a bottom corner the own chrome is last, on the edge. A part is made
+ * when it shows and disposed when it goes.
  */
 export function CornerStack(props: CornerStackProps) {
   const labels = { ...DefaultCornerStackLabels, ...props.labels };
@@ -104,9 +105,12 @@ export function CornerStack(props: CornerStackProps) {
     if (h <= 0 && open.value) open.set(false);
   });
   const shown = derive([counted, max, open], (list, m, o) => (o ? list : list.slice(0, Math.max(0, m))), sameParts);
+  const corner = props.corner ?? 'top-right';
+  const own = props.own === undefined ? null : <div class={classes.own}>{props.own}</div>;
+  const below = corner.startsWith('bottom');
   return (
-    <div class={classes.stack} data-msui-corner-stack="" data-corner={props.corner ?? 'top-right'}>
-      {props.own === undefined ? null : <div class={classes.own}>{props.own}</div>}
+    <div class={classes.stack} data-msui-corner-stack="" data-corner={corner}>
+      {below ? null : own}
       <For each={shown} by={(p) => p.id}>
         {(p) => (
           <div class={classes.part} data-stack-part={p.id}>
@@ -124,6 +128,7 @@ export function CornerStack(props: CornerStackProps) {
           </div>
         )}
       </Show>
+      {below ? own : null}
     </div>
   );
 }

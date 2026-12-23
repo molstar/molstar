@@ -81,7 +81,7 @@ function mount(extra: Partial<StagePressTool<string>> = {}, options: Partial<Sta
   disposers.push(() => {
     for (const type of ['mousemove', 'mouseup']) window.removeEventListener(type, onWindow);
   });
-  /** `samples`: the event's coalesced ones ([x, y, time]), as a browser gives them (jsdom has none); `time` its stamp. */
+  /** `samples`: the event's coalesced ones ([x, y, time, pressure]), as a browser gives them (jsdom has none); `time` its stamp. */
   const send = (
     type: string,
     x: number,
@@ -105,11 +105,14 @@ function mount(extra: Partial<StagePressTool<string>> = {}, options: Partial<Sta
     for (const k of ['pointerType', 'isPrimary', 'pointerId'] as const)
       if (e[k] !== (init[k] ?? { pointerType: 'mouse', isPrimary: true, pointerId: 1 }[k]))
         Object.defineProperty(e, k, { value: init[k] ?? { pointerType: 'mouse', isPrimary: true, pointerId: 1 }[k] });
+    if (init.pressure !== undefined && e.pressure !== init.pressure)
+      Object.defineProperty(e, 'pressure', { value: init.pressure });
     if (init.time !== undefined) Object.defineProperty(e, 'timeStamp', { value: init.time });
     const samples = init.samples;
     if (samples)
       Object.defineProperty(e, 'getCoalescedEvents', {
-        value: () => samples.map(([clientX, clientY, timeStamp]) => ({ clientX, clientY, timeStamp })),
+        value: () =>
+          samples.map(([clientX, clientY, timeStamp, pressure]) => ({ clientX, clientY, timeStamp, pressure })),
       });
     (init.target ?? canvas).dispatchEvent(e);
     return e;
@@ -195,6 +198,60 @@ describe('a press on the canvas', () => {
     key(document.body, 'keydown', 'Shift', { shiftKey: true, repeat: true });
     key(document.body, 'keyup', 'Shift');
     expect(s.told.slice(1)).toEqual(['move 30,10', 'move 30,10 shift', 'move 30,10']);
+  });
+});
+
+describe('a pen', () => {
+  it('its pressure is told: at the press, with each sample, a harder press in place too; a release keeps the last', () => {
+    const moves: StageMove[] = [];
+    const presses: StagePress<string>[] = [];
+    const down = (press: StagePress<string>) => {
+      presses.push(press);
+      return { move: (m: StageMove) => void moves.push(m) };
+    };
+    const s = mount({ down });
+    const pen = { pointerType: 'pen' };
+    s.send('pointerdown', 10, 10, { ...pen, pressure: 0.2, time: 100 });
+    expect([presses[0].pressure, presses[0].time]).toEqual([0.2, 100]);
+    s.send('pointermove', 30, 10, {
+      ...pen,
+      pressure: 0.6,
+      samples: [
+        [20, 10, 104, 0.4],
+        [30, 10, 108, 0.6],
+      ],
+    }); // prettier-ignore
+    s.send('pointermove', 30, 10, { ...pen, pressure: 0.9 });
+    s.send('pointerup', 34, 10, { ...pen, pressure: 0 });
+    expect(moves.map((m) => [m.pressure, m.samples.map((p) => p.pressure)])).toEqual([
+      [0.6, [0.4, 0.6]],
+      [0.9, [0.9]],
+      [0.9, [0.9]],
+    ]);
+  });
+
+  it('while a tool takes presses the page pans under neither a pen nor a finger (`touch-action`)', () => {
+    const s = mount();
+    expect(s.canvasBox.style.touchAction).toBe('none');
+    s.tool.set(undefined);
+    expect(s.canvasBox.style.touchAction).toBe('');
+  });
+});
+
+describe('what a tool draws', () => {
+  it('over the canvas and under the chrome, only while it is on; hidden from a reader, no pointer', () => {
+    const at = new State(5);
+    const s = mount({ draw: () => <circle r={at} /> });
+    const drawing = () => document.querySelector('[data-msui-tool-drawing]');
+    expect(drawing()?.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect([drawing()?.getAttribute('aria-hidden'), drawing()?.querySelector('circle')?.getAttribute('r')]).toEqual([
+      'true',
+      '5',
+    ]);
+    expect(drawing()?.nextElementSibling?.matches('[data-stage-chrome], :has([data-stage-chrome])')).toBe(true);
+    s.tool.set(undefined);
+    flush();
+    expect(drawing()).toBeNull();
   });
 });
 
@@ -361,7 +418,7 @@ describe('Space held over the canvas', () => {
     expect(s.told).toEqual(['down 10,10']);
   });
 
-  it('never from a field or a button, nor without the pointer or the focus on the canvas; a blur ends it', () => {
+  it('never from a field or a control the keyboard focused, nor without the pointer or the focus on the canvas; a blur ends it', () => {
     const s = mount();
     const field = document.createElement('input');
     const button = document.createElement('button');
@@ -375,6 +432,9 @@ describe('Space held over the canvas', () => {
     expect(held(document.body)).toEqual([false, false]);
     s.canvasBox.dispatchEvent(new PointerEvent('pointerenter'));
     expect(held(document.body)).toEqual([true, true]);
+    // (jsdom shows no focus ring: focused as from the keyboard)
+    vi.spyOn(button, 'matches').mockReturnValue(true);
+    button.focus();
     expect([held(field), held(button)]).toEqual([
       [false, false],
       [false, false],

@@ -42,8 +42,8 @@ const waitIdle = async () => {
 /** Each block's opacity and top, as drawn. */
 const drawn = () =>
   page.$eval(Stage, (root) =>
-    [...root.querySelectorAll('[data-line-segment], [data-stage-block], [data-msui-card], [role="toolbar"]')]
-      .filter((el) => !el.parentElement?.closest('[data-line-segment], [role="toolbar"]'))
+    [...root.querySelectorAll('[data-line-block], [data-stage-block], [data-msui-card], [role="toolbar"]')]
+      .filter((el) => !el.parentElement?.closest('[data-line-block], [role="toolbar"]'))
       .map((el) => {
         const name = el.hasAttribute('data-msui-card') ? 'card' : el.hasAttribute('data-stage-block') ? 'deck' : 'bar';
         let o = 1;
