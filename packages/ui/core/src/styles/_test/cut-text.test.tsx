@@ -9,8 +9,10 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CutSlack, CutText, cutMiddle } from '../../components/cut-text/cut-text.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
+import { CutLine, CutSlack, CutText, cutMiddle } from '../../components/cut-text/cut-text.js';
 import { DomHost, flush, render } from '../../dom/index.js';
+import { cutWords } from '../cut.js';
 import { forgetFonts, measureText, useMeasureContext } from '../measure.js';
 
 // Cut text (styles §10, A middle cut), headless: measured by the per-size average advance (no canvas in jsdom).
@@ -75,7 +77,107 @@ describe('CutText', () => {
     dispose();
   });
 
-  it('an end cut is its text alone (CSS’s ellipsis); a part of its host’s tip when asked', () => {
+  it('a middle cut is measured again when a font has loaded', () => {
+    let advance = 10;
+    const ctx = { font: '', measureText: (t: string) => ({ width: advance * [...t].length }) as TextMetrics };
+    const restore = useMeasureContext(ctx);
+    const fonts = new EventTarget();
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutText text="abcdefghij" cut="middle" width={new State(100)} />, host);
+    flush();
+    const el = host.firstElementChild as HTMLElement;
+    expect(el.dataset.cut).toBeUndefined();
+    advance = 20;
+    fonts.dispatchEvent(new Event('loadingdone'));
+    flush();
+    expect(el.dataset.cut).toBe('ab…j');
+    dispose();
+    restore();
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
+  it('a middle cut takes whole characters', () => {
+    const family = '👩‍👩‍👧‍👦';
+    expect(cutMiddle(family.repeat(6), chars(6))).toBe(`${family}…${family}`);
+  });
+
+  it('an end cut measures nothing and listens to nothing: its whole text, where it may be cut beside it', () => {
+    const measure = vi.fn(() => ({ width: 0 }) as TextMetrics);
+    const restore = useMeasureContext({ font: '', measureText: measure });
+    const Observer = vi.fn();
+    vi.stubGlobal('ResizeObserver', Observer);
+    const text = new State('Whole words');
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutText text={text} />, host);
+    flush();
+    const el = host.firstElementChild as HTMLElement;
+    const whole = el.firstElementChild;
+    expect(el.textContent).toBe('Whole words');
+    expect(el.dataset.words).toBe(cutWords('Whole words'));
+    text.set('Other');
+    flush();
+    expect(el.textContent).toBe('Other');
+    expect(el.dataset.words).toBe(cutWords('Other'));
+    expect(el.firstElementChild).toBe(whole);
+    text.set('');
+    flush();
+    // nothing in it: `:empty` holds
+    expect(el.childNodes).toHaveLength(0);
+    expect(el.hasAttribute('data-words')).toBe(false);
+    expect(measure).not.toHaveBeenCalled();
+    expect(Observer).not.toHaveBeenCalled();
+    dispose();
+    restore();
+  });
+
+  it('a host’s own content is taken as it is', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <CutText text={<b>Bold</b>} />, host);
+    const el = host.firstElementChild as HTMLElement;
+    expect(el.innerHTML).toBe('<b>Bold</b>');
+    expect(el.hasAttribute('data-words')).toBe(false);
+    dispose();
+  });
+
+  it('a line of a name and what trails it: its tip its own, or its host’s', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(
+      () => (
+        <>
+          <CutLine>
+            <CutText text="A name" part />
+            <CutText text="after it" part trails />
+          </CutLine>
+          <CutLine tip={false}>
+            <CutText text="A name" part />
+          </CutLine>
+        </>
+      ),
+      host,
+    );
+    const [own, hosts] = host.children;
+    expect(own.hasAttribute('data-tip-overflow')).toBe(true);
+    expect(hosts.hasAttribute('data-tip-overflow')).toBe(false);
+    expect((own.children[1] as HTMLElement).dataset.words).toBe(cutWords('after it', true));
+    dispose();
+  });
+
+  it('written into an element made without JSX: only what changed', () => {
+    const el = document.createElement('span');
+    writeCutText(el, 'A name');
+    const whole = el.firstElementChild!.firstChild;
+    writeCutText(el, 'Another', true);
+    expect(el.firstElementChild!.firstChild).toBe(whole);
+    expect(el.textContent).toBe('Another');
+    expect(el.hasAttribute('data-trails')).toBe(true);
+  });
+
+  it('a part of its host’s tip when asked', () => {
     const host = document.createElement('div');
     document.body.append(host);
     const dispose = render(() => <CutText text="Whole words" part />, host);

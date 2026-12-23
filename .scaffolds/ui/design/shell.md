@@ -169,8 +169,8 @@ it. An app keeps its content, its tools, its views, its words and where it store
   (`--msui-button-height`: the line's 28 px, the bar's 24 px) and type (`size`: the line's `sm`, the bar's `md`). Inside, the bar's fit: actions drop their words, then the
   label cuts in the middle keeping its head and the count; its priority (default 25) decides when it falls to
   `minWidth`, then to its `icon` form (the count a badge on one button, its menu the actions).
-- **A middle cut** (`CutText`, `cut: 'end' | 'middle'`, `components/cut-text/`): the end cut is CSS's ellipsis; the
-  middle cut is measured by `measureText(text, token)` (`styles/measure.ts`: one canvas 2D context, widths cached per
+- **A middle cut** (`CutText`'s `cut: 'middle'`, `components/cut-text/`; the end cut is the styles' alone, styles › 10)
+  is measured by `measureText(text, token)` (`styles/measure.ts`: one canvas 2D context, widths cached per
   token and string, at most 2,000 entries; headless, a per-token average advance), the longest head and tail that fit
   around "…", the head kept whole up to `keep` characters, a 2 px slack; the whole text in the tip (styles › 10's cut
   text). Why measured: CSS has no middle cut; a long name keeps both its ends (window titles, breadcrumbs).

@@ -513,6 +513,7 @@
     "./components/crop/_stories/*": null,
     "./components/crop/_test/*": null,
     "./components/cut-text/_stories/*": null,
+    "./components/cut-text/_test/*": null,
     "./components/expandable/_stories/*": null,
     "./components/expandable/_test/*": null,
     "./components/field/_stories/*": null,
