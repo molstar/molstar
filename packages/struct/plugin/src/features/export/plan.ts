@@ -18,7 +18,6 @@ import { ImageTiles, type TileView } from '@molstar/graphics/canvas3d/passes/ima
 import { pictureFormat } from '@molstar/ui/picture/format';
 import { CanvasMaxSide, lengthPixels, mostDpi, type PictureSize, sizeProblem } from '@molstar/ui/picture/size';
 import type { CanvasConfig, ImageSizeName } from '../canvas/config.js';
-import type { HelperRaise } from '../canvas/helper-place.js';
 import type { CanvasLook } from '../canvas/look.js';
 
 export type ImageSizePreset = ImageSizeName;
@@ -118,8 +117,6 @@ export interface ExportPlan {
 export interface PlanEnv {
   readonly config: CanvasConfig;
   readonly look: CanvasLook;
-  /** How far up the view draws the camera's helper (`CanvasModel.helperRaise`): an image has it on its edge. */
-  readonly helperRaise?: HelperRaise;
   /** The view's size; none headless (`config.camera.headlessSize`). */
   readonly viewSize?: readonly [number, number];
   /** The device's render target side; none headless before a view (no tiles counted). */

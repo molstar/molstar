@@ -198,8 +198,11 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   read into the look and written back (`features/canvas/_test/device.test.ts`, a sweep: a new engine prop fails until
   routed). The backend, power preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply
   (it makes the canvas and runs the loop). The camera helper is drawn further up from the canvas's bottom edge while the
-  viewer says something lies there (`canvas.setHelperRaise`, `helperAtBottom`: the room it takes): no setting, nothing
-  saved, an image's on its own edge. One default is the device's own: the checkered transparent background is on (the
+  viewer says something lies there (`canvas.setHelperRaise`, `helperAtBottom`: the room it takes). Only its place is
+  written (a scene's own spin goes on), and the canvas's props never say it (`helper-raise.ts`): what reads them (a
+  snapshot, a session, an image) has the helper where it was asked for, and what writes them (a reset, a snapshot, an
+  animation's frame) is drawn with the raise. Why there: a snapshot is a copy of the props by whoever takes it, and one
+  that held a raise would put it back with nothing over the canvas. One default is the device's own: the checkered transparent background is on (the
   engine's is off), so a transparent look shows as checkers on the canvas (its element's style) while an image exported
   keeps the transparency, no checkers in it; the person may turn them off on this device. Why: the page paints the
   stage's color behind a transparent canvas, so without them transparency looked like the stage's color. Why not forced

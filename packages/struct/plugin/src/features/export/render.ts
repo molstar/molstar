@@ -16,7 +16,6 @@ import { ImagePass, type ImageProps } from '@molstar/graphics/canvas3d/passes/im
 import type { ImageRect } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { codedError } from '../../reporting/errors.js';
 import type { CanvasConfig } from '../canvas/config.js';
-import { NoRaise, raisedHelper } from '../canvas/helper-place.js';
 import type { CanvasLook } from '../canvas/look.js';
 import {
   cropExpand,
@@ -51,8 +50,8 @@ export interface RenderEnv extends PlanEnv {
 /** The image pass's props: the canvas's (the image as the canvas draws it), the look's background, the request's. */
 function passProps(c: Canvas3D, req: FrameRequest, env: RenderEnv, off: readonly string[]): Partial<ImageProps> {
   const p = c.props;
-  // on the image's own edge, whatever lies over the canvas's
-  const helper = raisedHelper(p.camera.helper, env.helperRaise ?? NoRaise, -1);
+  // on the image's own edge, whatever lies over the canvas's: its props never say how far up it is drawn
+  const { helper } = p.camera;
   const postprocessing = { ...p.postprocessing };
   // what reaches past a tile's overlap and reads no context (`gridOf`'s `off`), by its post-processing id
   for (const id of off)

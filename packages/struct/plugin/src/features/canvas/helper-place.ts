@@ -74,18 +74,42 @@ export function helperAtBottom(helper: unknown): HelperAtBottom {
   return out;
 }
 
-/** The helper with what is at each place of the bottom edge drawn `raise` further up (negative: a raised one's own). */
-export function raisedHelper<T extends object>(helper: T, raise: HelperRaise, sign: 1 | -1 = 1): T {
-  const out = { ...helper } as Record<string, unknown>;
-  for (const key of ['axes', 'scale']) {
+/** How far in from its edge (px) each part of the helper that is on was asked for. */
+export interface HelperOffsets {
+  readonly axes?: number;
+  readonly scale?: number;
+}
+
+const Parts = ['axes', 'scale'] as const;
+
+export function helperOffsets(helper: object): HelperOffsets {
+  const out: { axes?: number; scale?: number } = {};
+  for (const key of Parts) {
     const part = (helper as Record<string, Part>)[key];
-    const at = placeOf(part);
-    const up = at ? sign * raise[at] : 0;
-    if (up)
-      out[key] = {
-        ...part,
-        params: { ...part!.params, locationOffsetY: number(part!.params.locationOffsetY, 0) + up },
-      };
+    if (part?.name === 'on') out[key] = number(part.params.locationOffsetY, 0);
+  }
+  return out;
+}
+
+/** The helper with its parts that are on at `offsets`. */
+export function withOffsets<T extends object>(helper: T, offsets: HelperOffsets): T {
+  const out = { ...helper } as Record<string, unknown>;
+  for (const key of Parts) {
+    const part = (helper as Record<string, Part>)[key];
+    const y = offsets[key];
+    if (part?.name === 'on' && y !== undefined && y !== part.params.locationOffsetY)
+      out[key] = { ...part, params: { ...part.params, locationOffsetY: y } };
   }
   return out as unknown as T;
+}
+
+/** The helper with what is at each place of the bottom edge drawn `raise` further up. */
+export function raisedHelper<T extends object>(helper: T, raise: HelperRaise): T {
+  const up: { axes?: number; scale?: number } = {};
+  for (const key of Parts) {
+    const part = (helper as Record<string, Part>)[key];
+    const at = placeOf(part);
+    if (at && raise[at]) up[key] = number(part!.params.locationOffsetY, 0) + raise[at];
+  }
+  return withOffsets(helper, up);
 }

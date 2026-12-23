@@ -285,8 +285,13 @@ export const CanvasFeature: StructFeature = {
       const v = ctx.views.value[0];
       if (v)
         void viewProps(({ applyDevice }) =>
-          applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true, model.helperRaise.value),
+          applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
         );
+    };
+    /** The helper's place alone: what else is on the canvas (a scene's own spin) stays. */
+    const raise = () => {
+      const v = ctx.views.value[0];
+      if (v) void viewProps(({ raiseHelper }) => raiseHelper(v.canvas.canvas3d, model.helperRaise.value));
     };
     // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in
     // effect): made again as they change (plugin › Canvas › Look and device)
@@ -340,12 +345,13 @@ export const CanvasFeature: StructFeature = {
     sub(model.committedLook(DefaultView).subscribe(draw));
     sub(model.shownBackground(DefaultView).subscribe(draw));
     sub(model.shownMark.subscribe(draw));
-    sub(model.helperRaise.subscribe(applyDeviceNow));
+    sub(model.helperRaise.subscribe(raise));
     let attached = 0;
     sub(
       ctx.views.subscribe((views) => {
         if (views.length > attached) {
           applyDeviceNow();
+          raise();
           draw();
         }
         if (views[0] !== drawnView) followDrawn();

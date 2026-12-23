@@ -21,7 +21,6 @@ import { describeDisplayRange } from '@molstar/graphics/canvas3d/light-mode';
 import { PassKinds, type PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { DeviceSettings } from './device.js';
-import { NoRaise, raisedHelper } from './helper-place.js';
 import type { CanvasDrawn } from './model.js';
 import {
   type CanvasLook,
@@ -155,16 +154,9 @@ export function lookOfProps(props: Partial<Canvas3DProps>): CanvasLook {
 
 /**
  * What of the device's settings the engine takes, applied to a view's canvas and its context. `text` false (a headless
- * view in Node, `HostedCanvas.text`): the scale bar off, its label needing a 2D canvas there is none of. `raise`: how far
- * up the camera's helper is drawn from the bottom edge (`helper-place.ts`).
+ * view in Node, `HostedCanvas.text`): the scale bar off, its label needing a 2D canvas there is none of.
  */
-export function applyDevice(
-  canvas3d: Canvas3D,
-  context: Canvas3DContext | undefined,
-  d: DeviceSettings,
-  text = true,
-  raise = NoRaise,
-) {
+export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undefined, d: DeviceSettings, text = true) {
   context?.setProps({
     displayRange: d.displayRange,
     pixelScale: d.pixelScale,
@@ -183,14 +175,11 @@ export function applyDevice(
     camera: {
       ...p.camera,
       stereo,
-      helper: raisedHelper(
-        {
-          ...p.camera.helper,
-          ...(d.cameraHelper as object),
-          ...(text ? {} : { scale: { name: 'off' as const, params: {} } }),
-        },
-        raise,
-      ),
+      helper: {
+        ...p.camera.helper,
+        ...(d.cameraHelper as object),
+        ...(text ? {} : { scale: { name: 'off' as const, params: {} } }),
+      },
       manualReset: d.manualReset,
     },
     multiSample: { ...p.multiSample, ...(d.multiSample as object) },
@@ -220,6 +209,8 @@ export function applyDevice(
     xr: { ...p.xr, ...(d.xrView as object) },
   });
 }
+
+export { raiseHelper } from './helper-raise.js';
 
 /**
  * What a view's canvas draws (plugin › Canvas › Look and device): its own effects and its context's passes (the
