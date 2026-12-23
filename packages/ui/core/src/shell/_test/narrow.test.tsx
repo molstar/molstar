@@ -98,9 +98,9 @@ describe('narrow widths (800 px)', () => {
     expect(rule(view, '.msui-shell-view-headerButton')).toContain('flex: none');
     expect(rule(css, '.msui-shell-tabs')).toMatch(/flex: 1/);
     expect(rule(css, '.msui-shell-tabs')).toContain('min-width: 0');
-    // a badge sits inside its tab, and the tab's least width has room for it
+    // a badge stands beside the name (in the tab's row, whole), and the tab's least width has room for it
     expect(tab).toMatch(/&:has\( ?> \[data-badge\]\) \{\s*min-width: calc\([^;]*--msui-shell-badge/);
-    expect(tab).toMatch(/& > \[data-badge\] \{\s*top: var\(--msui-space-1\);\s*right: var\(--msui-space-1\)/);
+    expect(tab).toMatch(/& > \[data-badge\] \{\s*flex: none;\s*position: static/);
   });
 
   it.each(['beside', 'over'] as const)(

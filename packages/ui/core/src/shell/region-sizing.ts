@@ -4,11 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { batch, type ReadonlyState, type State } from '@molstar/core/reactive';
+import { batch, listen, type ReadonlyState, type State } from '@molstar/core/reactive';
 import {
   arrangeGrid,
   type GroupNode,
   layoutIndex,
+  mainNode,
   nodeOf,
   regionHas,
   resizeNode,
@@ -24,6 +25,10 @@ import { clampRegion, clampSizes } from './region-sizes.js';
 import type { LayoutWrite } from './shell-moves.js';
 
 const sizeOf = (l: ShellLayout, id: string) => (nodeOf(l, id) as GroupNode | undefined)?.size;
+
+type Area = { readonly width: number; readonly height: number };
+
+const hasPanes = (l: ShellLayout) => mainNode(l).root?.kind === 'split';
 
 /** What the sizing reads of the model and does to it. */
 export interface RegionSizingHost {
@@ -45,8 +50,8 @@ export interface RegionSizingHost {
   readonly desktop: () => boolean;
   /** Ends a maximize (a grid shows every pane). */
   unmaximize(): void;
-  /** The region's box (shell §2.1, A grid over the free rectangle): the main area in `beside`, the docked parts' free rectangle in `over`. */
-  readonly gridArea?: () => { readonly width: number; readonly height: number };
+  /** The region's box (shell §2.1, Sizes within the frame): the main area no docked part covers, inside the pushing bands. */
+  readonly frame: () => ReadonlyState<{ readonly width: number; readonly height: number }>;
 }
 
 /**
@@ -61,11 +66,14 @@ export class RegionSizing {
    */
   readonly #wanted = new Map<string, number>();
   /**
-   * The same of the region's panes, as the main area's size took them (`setArea`): what each had and what is left of it,
+   * The same of the region's panes, as the region's box took them (`setArea`, a pushing band): what each had and what is left of it,
    * given back as the area grows, but to one whose size someone set since. Why: a panel a hold opens, or a window dragged
    * narrow, must not keep a pane at its least size.
    */
   readonly #paneSizes = new Map<string, { readonly want: number; readonly got: number }>();
+  /** The region's box `#paneSizes` is of. */
+  #fitted: Area = { width: 0, height: 0 };
+  #unfollow: (() => void) | undefined;
   /** How views fit their nodes to their content (`setFitter`). */
   readonly #fitters = new Map<ViewRef, () => boolean>();
   /** A grid asked for before the main area had a size (`arrangeGrid`). */
@@ -87,14 +95,14 @@ export class RegionSizing {
   /**
    * Every layout write passes through it: the crowded rule (shell §3.3: a side column folds when the open columns' least
    * sizes leave the main area under `MinMainSize`; the docked sizes clamped again when the open columns changed), then
-   * the region's panes kept within the main area (`clampRegion`).
+   * the region's panes kept within its box (`clampRegion`).
    */
   clampRegion(l: ShellLayout): ShellLayout {
     const { layout, width, groupShows } = this.#host;
-    if (!this.#host.desktop()) return clampRegion(l, this.#host.area.value);
+    if (!this.#host.desktop()) return this.#clamp(l);
     const crowded = this.#crowded.apply(layout.value, l, width.value, groupShows, this.#host.personAct());
     const sized = crowded.changed ? this.clampSizes(crowded.layout) : crowded.layout;
-    return clampRegion(sized, this.#host.area.value);
+    return this.#clamp(sized);
   }
 
   /** The layout as it is kept: the person's sizes, not what a narrower shell made of them for now, nothing held. */
@@ -114,9 +122,10 @@ export class RegionSizing {
     return back.size ? setSizes(l, back) : l;
   }
 
-  /** The region's panes of `l` (`#widePanes`) kept within the main area, what they gave way kept. */
-  #fitPanes(l: ShellLayout): ShellLayout {
-    const next = clampRegion(l, this.#host.area.value);
+  /** The region's panes of `l` (`#widePanes`) kept within its box, what they gave way kept. */
+  #fitPanes(l: ShellLayout, box = this.#box()): ShellLayout {
+    const next = clampRegion(l, box);
+    this.#fitted = box;
     this.#paneSizes.clear();
     if (next === l) return l;
     for (const id of layoutIndex(l).nodes.keys()) {
@@ -127,7 +136,7 @@ export class RegionSizing {
     return next;
   }
 
-  /** A whole layout fitted: the docked sizes to the shell's width, the region's panes to the main area. */
+  /** A whole layout fitted: the docked sizes to the shell's width, the region's panes to its box. */
   fitted(l: ShellLayout): ShellLayout {
     return this.#fitPanes(this.clampSizes(l));
   }
@@ -148,9 +157,31 @@ export class RegionSizing {
     this.#crowded.reset();
   }
 
-  /** The region's box a grid is even over (`gridArea`, else the main area). */
-  #gridArea(): { readonly width: number; readonly height: number } {
-    return this.#host.gridArea?.() ?? this.#host.area.value;
+  /** The region's box; the area while it is not measured (nothing is clamped then). */
+  #box(): Area {
+    const area = this.#host.area.value;
+    return area.width && area.height ? this.#host.frame().value : area;
+  }
+
+  /**
+   * The region's panes kept within its box: a box other than the last (the area's, a pushing band's, what is docked over
+   * it) gives them back what the last one took first. A region of the content alone asks for none (a splitter's frame).
+   */
+  #clamp(l: ShellLayout, prefer?: string): ShellLayout {
+    if (!hasPanes(l)) return l;
+    const box = this.#box();
+    const same = box.width === this.#fitted.width && box.height === this.#fitted.height;
+    return same ? clampRegion(l, box, prefer) : this.#fitPanes(this.#widePanes(l), box);
+  }
+
+  /** After each write: the region's box followed while there are panes in it (its change fits them again). */
+  follow(l: ShellLayout): void {
+    if (hasPanes(l) === !!this.#unfollow) return;
+    this.#unfollow?.();
+    const fit = () => this.#host.setLayout(this.#host.layout.value);
+    this.#unfollow = this.#unfollow ? undefined : listen(this.#host.frame(), fit);
+    // the write itself may have changed it (a band and a pane restored together)
+    if (this.#unfollow) fit();
   }
 
   /** The region's panes as a grid, `order` its cells' views after the content (`grid`). */
@@ -159,7 +190,7 @@ export class RegionSizing {
     batch(() => {
       this.#host.unmaximize();
       this.#paneSizes.clear();
-      this.#host.write((l) => arrangeGrid(l, this.#gridArea(), columns, groupShows, order));
+      this.#host.write((l) => arrangeGrid(l, this.#host.frame().value, columns, groupShows, order));
       // Asked before the main area was measured (an app arranging as it starts): arranged again at its first size.
       this.#gridPending = area.value.width > 0 ? undefined : { columns, order };
     });
@@ -192,7 +223,7 @@ export class RegionSizing {
     const l = resizeNode(from, nodeId, size);
     // the person's size is what fits now: nothing an earlier clamp kept for this node comes back over it
     this.#wanted.delete(nodeId);
-    const fitted = this.clampSizes(regionHas(l, nodeId) ? clampRegion(l, this.#host.area.value, nodeId) : l);
+    const fitted = this.clampSizes(regionHas(l, nodeId) ? this.#clamp(l, nodeId) : l);
     const px = sizeOf(fitted, nodeId);
     // what shows is made already (a splitter's drag writes every frame)
     if (px !== undefined) this.#host.write((x) => (x === from ? l : resizeNode(x, nodeId, px)), fitted);
@@ -220,11 +251,11 @@ export class RegionSizing {
       let l = this.#host.layout.value;
       if (this.#gridPending && width > 0) {
         const { columns, order } = this.#gridPending;
-        l = arrangeGrid(l, this.#gridArea(), columns, this.#host.groupShows, order);
+        l = arrangeGrid(l, this.#host.frame().value, columns, this.#host.groupShows, order);
         this.#gridPending = undefined;
       }
       // The region's panes give way so the content keeps its least size (shell §2.1).
-      this.#host.setLayout(this.#fitPanes(this.#widePanes(l)));
+      this.#host.setLayout(l);
     });
   }
 }

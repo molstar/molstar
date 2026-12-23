@@ -203,8 +203,9 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-region {
+  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
   position: absolute;
-  inset: 0;
 }
 
 .msui-shell-regionGround {
@@ -218,8 +219,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-regionTree {
-  inset: var(--msui-shell-free-top, 0px) var(--msui-shell-free-right, 0px) var(--msui-shell-free-bottom, 0px)
-    var(--msui-shell-free-left, 0px);
+  inset: max(0px, var(--msui-shell-free-top, 0px) - var(--msui-shell-push-top, 0px))
+    max(0px, var(--msui-shell-free-right, 0px) - var(--msui-shell-push-right, 0px))
+    max(0px, var(--msui-shell-free-bottom, 0px) - var(--msui-shell-push-bottom, 0px))
+    max(0px, var(--msui-shell-free-left, 0px) - var(--msui-shell-push-left, 0px));
   pointer-events: none;
   position: absolute;
 
@@ -236,17 +239,19 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-mainContent {
+  flex: auto;
   min-width: 0;
   min-height: 0;
-  margin: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
-    var(--msui-shell-push-left, 0);
-  flex: auto;
   display: flex;
   position: relative;
 
   &[data-dimmed] {
     opacity: var(--msui-stage-over-dim, .6);
   }
+}
+
+.msui-shell-region [data-dir="row"]:dir(rtl) {
+  flex-direction: row-reverse;
 }
 
 .msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {
@@ -596,12 +601,21 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 
   &:has( > [data-badge]) {
-    min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch + var(--msui-shell-badge));
+    min-width: calc(var(--msui-icon-sm) +
+      2 *
+      var(--msui-space-2) +
+      3ch +
+      var(--msui-space-1) +
+      var(--msui-shell-badge));
+
+    &:before {
+      display: none;
+    }
   }
 
   & > [data-badge] {
-    top: var(--msui-space-1);
-    right: var(--msui-space-1);
+    flex: none;
+    position: static;
   }
 
   &[aria-selected="true"] {

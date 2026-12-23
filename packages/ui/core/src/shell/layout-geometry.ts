@@ -60,14 +60,15 @@ export const WindowMargin = 16;
 
 /**
  * Where a new window opens (shell §2): beside `anchor` (a button's rectangle, relative to the area: to its left, its top
- * level with the anchor's, else below it), else cascaded from the area's top-left past the windows already there;
- * clamped into the area.
+ * level with the anchor's, else below it), else cascaded from the top-left of `within` (its free rectangle; default all
+ * of it) past the windows already there, inside it while it has the room; clamped into the area.
  */
 export function placeWindow(
   size: { width: number; height: number },
   area: { width: number; height: number },
   existing: readonly Rect[],
   anchor?: Rect,
+  within: Rect = { x: 0, y: 0, ...area },
 ): Rect {
   if (anchor) {
     const left = anchor.x - size.width - WindowMargin / 2;
@@ -75,48 +76,53 @@ export function placeWindow(
     const y = left >= 0 ? anchor.y : anchor.y + anchor.height + WindowMargin / 2;
     return clampRect({ x, y, ...size }, area);
   }
-  let x = WindowMargin;
-  let y = WindowMargin;
+  const right = within.x + within.width - size.width;
+  const bottom = within.y + within.height - size.height;
+  let x = within.x + WindowMargin;
+  let y = within.y + WindowMargin;
   for (let i = 0; i < 64 && existing.some((r) => Math.abs(r.x - x) < 4 && Math.abs(r.y - y) < 4); i++) {
     x += CascadeStep;
     y += CascadeStep;
-    if (x + size.width > area.width || y + size.height > area.height) {
-      x = WindowMargin + ((i + 1) % 4) * 8;
-      y = WindowMargin;
+    if (x > right || y > bottom) {
+      x = within.x + WindowMargin + ((i + 1) % 4) * 8;
+      y = within.y + WindowMargin;
     }
   }
+  x = Math.max(within.x, Math.min(x, right));
+  y = Math.max(within.y, Math.min(y, bottom));
   return clampRect({ x, y, ...size }, area);
 }
 
 /** What the app says of the main area's corners (`ShellOptions.windowCorners`, `freeCorner`). */
 export interface FreeCornerOptions {
-  /** Px a window keeps from the area's edges (default `WindowMargin`). */
+  /** Px a window keeps from the edges (default `WindowMargin`). */
   readonly inset?: number;
-  /** Px of the area's top that a band takes: the top corners lie under it (default 0). */
-  readonly top?: number;
+  /** The part of the area the corners are of (its free rectangle); default all of it. */
+  readonly within?: Rect;
 }
 
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 
 /**
- * A window's rectangle at the first corner of the main area that nothing in `occupied` (rectangles relative to the
- * area) takes: top right, top left, bottom left, bottom right (shell §2, Window geometry). Undefined when all four are
- * taken. Clamped as every window is; before the area is measured, 1200 × 800.
+ * A window's rectangle at the first corner of the main area that nothing in `occupied` (a corner by name, or rectangles
+ * relative to the area) takes: top right, top left, bottom left, bottom right (shell §2, Window geometry). Undefined
+ * when all four are taken. Clamped as every window is; before the area is measured, 1200 × 800.
  */
 export function freeCorner(
   area: { width: number; height: number },
   size: { width: number; height: number },
-  occupied: readonly Rect[],
+  occupied: readonly (Rect | AreaCorner)[],
   options: FreeCornerOptions = {},
 ): Rect | undefined {
   const inset = options.inset ?? WindowMargin;
-  const top = options.top ?? 0;
   const a = area.width > 0 ? area : { width: 1200, height: 800 };
+  const box = options.within ?? { x: 0, y: 0, ...a };
   for (const corner of ['top-right', 'top-left', 'bottom-left', 'bottom-right'] as const) {
-    const r = cornerRect(a, size, corner, inset);
-    const placed = corner.startsWith('top') ? clampRect({ ...r, y: top + inset }, a) : r;
-    if (!occupied.some((o) => overlaps(placed, o))) return placed;
+    const x = corner.endsWith('right') ? box.x + box.width - size.width - inset : box.x + inset;
+    const y = corner.startsWith('bottom') ? box.y + box.height - size.height - inset : box.y + inset;
+    const placed = clampRect({ x, y, ...size }, a);
+    if (!occupied.some((o) => (typeof o === 'string' ? o === corner : overlaps(placed, o)))) return placed;
   }
   return undefined;
 }

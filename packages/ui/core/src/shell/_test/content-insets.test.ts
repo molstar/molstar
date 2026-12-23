@@ -58,6 +58,14 @@ describe('the content share’s insets', () => {
     expect(s.contentInsets.value).toBe(before);
   });
 
+  it('over, a pushing band: from the region’s box, inside the band, past a pane beside the content', () => {
+    const s = shell({ docking: 'over' });
+    s.place('plot', 'beside', 'top');
+    s.show('track');
+    s.bands.setMode('track', 'push');
+    expect(s.contentInsets.value).toEqual({ ...none, top: s.paneRects.value.get('plot')!.height, left: 200 });
+  });
+
   it('under a maximize, as without it (the content away under the pane)', () => {
     const s = shell({ docking: 'over' });
     s.place('plot', 'beside', 'right');

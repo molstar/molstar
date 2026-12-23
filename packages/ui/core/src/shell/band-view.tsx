@@ -142,7 +142,7 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
   // its corner of the content's share (the content's own edge, past the bands), `--msui-stage-edge` (8) in: computed
   // from the model (never measured), followed only while it shows (a layout write with nothing folded reads nothing);
   // further in past an open band's own buttons
-  watch([shown, shell.layout, shell.bands.geometry, shell.area], () => {
+  watch([shown, shell.layout, shell.bands.geometry, shell.paneRects, shell.area], () => {
     if (!shown.value) return;
     const f = shell.contentRect.value;
     const a = shell.area.value;
@@ -151,7 +151,7 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
     const top = corner.startsWith('top');
     const left = corner.endsWith('left');
     // past an open band's fold and menu, neither over the other
-    const s = stackShift(shell, shell.bands.geometry.value.boxes, corner);
+    const s = stackShift(shell, corner);
     const inX = Edge + s.x;
     const inY = Edge + s.y;
     setStyle(el, 'top', top ? `${f.y + inY}px` : '');
@@ -210,6 +210,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       class={classes.band}
       data-band={ref}
       data-header={header ? '' : undefined}
+      data-bare={shell.view(ref)?.band?.bare ? '' : undefined}
       style={`--msui-band-end: ${shell.view(ref)?.band?.end ?? 0}px`}
     >
       {header ? <BandHead shell={shell} ref={ref} header={header} box={box} /> : null}
@@ -407,7 +408,7 @@ function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: MenuAt
 
 /**
  * A band's little chrome (shell §2.1, Bands): no header and no title; at its end, past its inner edge (over none of its
- * content; in room of its own at the band's end where another band lies there: `chromeInside`), its fold and, when its
+ * content; in room of its own at the band's end where another band or a pane's header lies there: `chromeInside`), its fold and, when its
  * menu has rows, its menu (⋯), their tips naming the band; shown while the pointer is over the band or on its way to
  * them (`hoverOrFocus`), or the focus in it (`data-shown`; the keys reach them in the tab order).
  */
@@ -423,9 +424,8 @@ function BandEnd(props: {
   const edge = derive(box, (b) => b?.edge ?? 'top');
   // ⋯ only while its menu has rows (Fold is the button beside it, never in the menu)
   const hasMenu = derive([shell.layout, shell.views, shell.absent], () => bandMenu(shell, ref).length > 0);
-  // past its inner edge, or in room of its own at the band's end where another band lies there
-  const end = shell.view(ref)?.band?.end ?? 0;
-  const inside = derive([box, shell.bands.geometry], (b, g) => !!b && chromeInside(g.boxes, b, end));
+  // past its inner edge, or in room of its own at the band's end where another band or a pane's header lies there
+  const inside = derive([box, shell.bands.geometry, shell.paneRects], (b) => !!b && chromeInside(shell, b));
   const el = (
     <div class={classes.end} data-band-end="" data-inside={inside}>
       <span
@@ -435,7 +435,6 @@ function BandEnd(props: {
       >
         <Button
           variant="ghost"
-          size="sm"
           icon={<Icon name="ellipsis" />}
           title={derive(title, (x) => t.layoutMenu(x))}
           onClick={(e: MouseEvent) => {
@@ -449,7 +448,6 @@ function BandEnd(props: {
           {(e) => (
             <Button
               variant="ghost"
-              size="sm"
               icon={<Icon name={foldIconOf(e)} />}
               title={derive(title, (x) => t.foldBand(x))}
               onClick={() => shell.bands.fold(ref, true, P)}
@@ -514,7 +512,6 @@ function BandHead(props: {
             >
               <Button
                 variant="ghost"
-                size="sm"
                 icon={<Icon name={EdgeIcons[e]} />}
                 title={t.bandsAt(e)}
                 onClick={(ev: MouseEvent) => {
@@ -525,7 +522,6 @@ function BandHead(props: {
             <span data-band-fold="header">
               <Button
                 variant="ghost"
-                size="sm"
                 icon={<Icon name={foldIconOf(e)} />}
                 title={derive([title, folded], (x, f) => (f ? t.unfoldBand(x) : t.foldBand(x)))}
                 aria-expanded={derive(folded, (f) => !f)}
@@ -536,7 +532,6 @@ function BandHead(props: {
               <span data-band-close="">
                 <Button
                   variant="ghost"
-                  size="sm"
                   icon={<Icon name="x" />}
                   title={derive(title, (x) => t.close(x))}
                   onClick={(ev: MouseEvent) => close(ev.currentTarget as Element)}
@@ -775,8 +770,8 @@ function sameBox(a: BandBox | undefined, b: BandBox | undefined): boolean {
  * (`--msui-shell-push-*`), so the region's tree (the content and the panes beside it) ends where they begin.
  */
 export function followBands(shell: ShellModel, main: HTMLElement): void {
-  // The content's own box ends at the pushing bands' inner edges (shell §2.1, Bands): in `beside` the content's pane is
-  // that box, so the pushing insets; in `over` the content fills the main area, so the inner edges from its edges.
+  // In `beside` the region is the main area, so the pushing insets; in `over` they lie past the docked parts, so their
+  // inner edges from the main area's.
   const over = shell.docking === 'over';
   const push = derive(
     [shell.bands.geometry, shell.area],
@@ -791,7 +786,7 @@ export function followBands(shell: ShellModel, main: HTMLElement): void {
   });
 }
 
-/** The pushing bands' inner edges from the main area's edges (`over`: the content fills the main area). */
+/** The pushing bands' inner edges from the main area's edges (`over`: the region fills the main area). */
 function pushFromMain(g: BandGeometry, area: { width: number; height: number }) {
   const width = area.width > 0 ? area.width : UnmeasuredArea.width;
   const height = area.height > 0 ? area.height : UnmeasuredArea.height;
@@ -810,7 +805,7 @@ function pushFromMain(g: BandGeometry, area: { width: number; height: number }) 
   return { top, right, bottom, left };
 }
 
-/** The bands' part drawn (shell §2.2): over the content, whose box ends where the pushing ones begin. */
+/** The bands' part drawn (shell §2.2): the region ends where the pushing ones begin. */
 export const bandsView: PartView = {
   content: ({ shell, bodies, main, props }) => {
     followBands(shell, main);

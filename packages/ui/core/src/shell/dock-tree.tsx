@@ -51,6 +51,7 @@ import {
   type SplitNode,
   type ViewRef,
 } from './layout.js';
+import { flexIndex } from './pane-rects.js';
 import { type ShellModel } from './shell-model.js';
 import { paneMenu, viewMenu } from './view-menu.js';
 import { KeptFrame } from './kept-frame.js';
@@ -191,7 +192,11 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       if (n.kind === 'group') groups.get(n.id)?.scope.setActive(show && !covered);
       if (el && n.kind === 'group' && o.leaf === 'content') writeAcross(el, n, l);
       if (n.kind !== 'split') return;
-      const f = flexIndex(ix, n, o.leaf, shows, away);
+      const f = flexIndex(
+        n,
+        (c) => holds(ix, c, o.leaf) && !away(c),
+        (c) => shows(c) && !(c.kind === 'group' && c.fold) && !away(c),
+      );
       const main = n.children.findIndex(containsMain);
       for (let i = 0; i < n.children.length; i++) {
         const side: Side | undefined =
@@ -338,25 +343,6 @@ export function sameShape(a: LayoutNode, b: LayoutNode): boolean {
   if (a.dir !== s.dir || a.children.length !== s.children.length) return false;
   for (let i = 0; i < a.children.length; i++) if (!sameShape(a.children[i], s.children[i])) return false;
   return true;
-}
-
-/**
- * The child of a split that takes the rest: the one holding the main area, else the first that shows open with no
- * size, else the first that shows open (a folded group gives its height to the other).
- */
-export function flexIndex(
-  ix: LayoutIndex,
-  n: SplitNode,
-  leaf: 'main' | 'content',
-  shows: (n: LayoutNode) => boolean,
-  away: (n: LayoutNode) => boolean,
-): number {
-  const open = (c: LayoutNode) => shows(c) && !(c.kind === 'group' && c.fold) && !away(c);
-  // The leaf takes the rest, unless it is away (another pane maximized): then the pane that shows does.
-  let flex = n.children.findIndex((c) => holds(ix, c, leaf) && !away(c));
-  if (flex < 0) flex = n.children.findIndex((c) => (c as GroupNode).size === undefined && open(c));
-  if (flex < 0) flex = n.children.findIndex(open);
-  return Math.max(0, flex);
 }
 
 export interface BuildContext {

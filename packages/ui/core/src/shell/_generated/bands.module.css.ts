@@ -97,6 +97,10 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
     color: var(--msui-text-muted);
   }
 
+  & > :last-child button.msui-button-button {
+    --msui-button-icon: var(--msui-icon-sm);
+  }
+
   & > [data-band-controls], & > :last-child {
     flex: none;
     display: flex;
@@ -118,12 +122,11 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
 
 .msui-shell-bands-end {
   z-index: 2;
-  align-items: center;
-  gap: var(--msui-space-1);
   opacity: 0;
   pointer-events: none;
   max-width: 100%;
   transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  align-items: center;
   display: flex;
   position: absolute;
 
@@ -133,6 +136,7 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
   }
 
   & button {
+    --msui-button-icon: var(--msui-icon-sm);
     background: color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 60%, transparent);
   }
 

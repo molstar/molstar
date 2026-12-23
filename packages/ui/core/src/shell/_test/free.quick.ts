@@ -174,3 +174,29 @@ it('splitter frame in over, a band', ({ task }) => {
   // 0 B over the view's band (the shared tier's 4 B a step of noise)
   expect(Math.abs(bytes[1] - bytes[0])).toBeLessThanOrEqual(4);
 });
+
+it('a write that moves no pane, the panes’ rectangles read', ({ task }) => {
+  // A window dragged over a region of three panes (a layout write a frame): `paneRects` followed costs nothing over the
+  // same frame without a reader, its map the same object (shell §2.1, The panes' rectangles).
+  const measured = [false, true].map((read) => {
+    const shell = new ShellModel({ parts: standardParts(), moves: 'all' });
+    shell.setArea(1000, 600);
+    const render = { mount: () => () => {} } as unknown as ShellViewDef['render'];
+    shell.registerViews(['plot', 'table', 'notes'].map((id) => ({ id, title: id, icon: 'file', render })));
+    shell.split('plot', 'right', 'content', 300);
+    shell.split('table', 'bottom', 'plot', 200);
+    shell.float('notes');
+    let told = 0;
+    if (read) shell.paneRects.subscribe(() => told++);
+    const before = shell.paneRects.value;
+    const window = findView(shell.layout.value, 'notes')!.group.id;
+    const rects = Array.from({ length: 64 }, (_, i) => R(i, i, 300, 200));
+    const step = (i: number) => shell.setWindowRect(window, rects[i % 64]);
+    const name = read ? 'paneRects read' : 'layout only';
+    const { bytesPerStep } = quickCase(task, `panes: window frame over three panes (${name})`, step).r;
+    expect(shell.paneRects.value).toBe(before);
+    expect(told).toBe(read ? 1 : 0);
+    return bytesPerStep;
+  });
+  expect(Math.abs(measured[1] - measured[0])).toBeLessThanOrEqual(4);
+});

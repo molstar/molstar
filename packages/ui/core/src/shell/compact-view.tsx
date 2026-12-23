@@ -145,6 +145,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                     type="button"
                     role="tab"
                     class={classes.button}
+                    data-ref={ref}
                     // changed out of sight (shell §3.2): the mark on it, read in its name; its text alone otherwise
                     {...changedProps(shell, ref, def.title, true)}
                     aria-selected={derive(shown, (s) => String(s?.kind !== 'card' && s?.ref === ref))}

@@ -95,7 +95,7 @@ export function paneNodeIn(l: ShellLayout, pane: string): string | undefined {
 }
 
 /**
- * The region's sizes kept within the main area (shell §2.1): in each split, its sized children leave the child that
+ * The region's sizes kept within its box, `area` (shell §2.1): in each split, its sized children leave the child that
  * takes the rest its least size (its even share of the room, at most `MinMainSize`); over that, `prefer` (the node
  * being resized, with its grid peers) gives way first, then the rest shrink in proportion, each at least
  * `MinPaneSize`. Nothing while the main area's size is not known. Why: a main area made smaller (a window, a panel

@@ -194,10 +194,12 @@
   min-height: 0;
 }
 
-/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows. */
+/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows, inside the
+   pushing bands (`--msui-shell-push-*`, Bands: a frame around them all). */
 .region {
   position: absolute;
-  inset: 0;
+  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
 }
 
 /* Docking `over` (shell §2.1): the content on a ground filling the main area (never resized by a pane beside it), the
@@ -216,8 +218,11 @@
 
 .regionTree {
   position: absolute;
-  inset: var(--msui-shell-free-top, 0px) var(--msui-shell-free-right, 0px) var(--msui-shell-free-bottom, 0px)
-    var(--msui-shell-free-left, 0px);
+  /* the region's box ends at a pushing band already past the docked part at its edge */
+  inset: max(0px, var(--msui-shell-free-top, 0px) - var(--msui-shell-push-top, 0px))
+    max(0px, var(--msui-shell-free-right, 0px) - var(--msui-shell-push-right, 0px))
+    max(0px, var(--msui-shell-free-bottom, 0px) - var(--msui-shell-push-bottom, 0px))
+    max(0px, var(--msui-shell-free-left, 0px) - var(--msui-shell-push-left, 0px));
   pointer-events: none;
 
   & .group,
@@ -235,20 +240,22 @@
 
 /* The app's content: its pane of the region (the whole main area while nothing is docked beside it). Dimmed while a
    view is over it (shell §2.1, Placements: `--msui-stage-over-dim`, 0.6), readable under the view. */
-/* Inside the pushing bands (`--msui-shell-push-*`, shell §2.1, Bands): the content's own box ends where they begin, the
-   panes beside it untouched. */
 .mainContent {
   position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  margin: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
-    var(--msui-shell-push-left, 0);
 
   &[data-dimmed] {
     opacity: var(--msui-stage-over-dim, 0.6);
   }
+}
+
+/* The main area's sides are the page's, as every rectangle and band of it: a row of panes lies left to right in a
+   right-to-left page too (shell §2.1). */
+.region [data-dir="row"]:dir(rtl) {
+  flex-direction: row-reverse;
 }
 
 /* Panes side by side or stacked: a hairline between them, over what they show (a canvas runs to its pane's edge). */
@@ -642,14 +649,26 @@
     color: var(--msui-text);
   }
 
-  /* A badge sits inside the tab's end (not over the next tab) and has its room in the least width. */
+  /* A badge stands beside the name, never over it, and has its room in the least width. */
   &:has(> [data-badge]) {
-    min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch + var(--msui-shell-badge));
+    min-width: calc(
+      var(--msui-icon-sm) +
+      2 *
+      var(--msui-space-2) +
+      3ch +
+      var(--msui-space-1) +
+      var(--msui-shell-badge)
+    );
+
+    /* the changed mark gives way to it, as where the badge covers the dot */
+    &::before {
+      display: none;
+    }
   }
 
   & > [data-badge] {
-    top: var(--msui-space-1);
-    right: var(--msui-space-1);
+    position: static;
+    flex: none;
   }
 
   /* The open tab gives way last: its label stays the longest. */

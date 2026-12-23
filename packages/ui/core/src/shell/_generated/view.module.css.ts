@@ -80,8 +80,13 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-headerButton {
+  margin-inline: calc(-.5 * var(--msui-unit));
   flex: none;
   display: inline-flex;
+}
+
+.msui-shell-view-header button.msui-shell-view-headerButton, .msui-shell-view-header .msui-shell-view-headerButton > button {
+  --msui-button-icon: var(--msui-icon-sm);
 }
 
 .msui-shell-view-bodyWrap {
@@ -112,6 +117,10 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   padding: var(--msui-space-1) var(--msui-view-pad) var(--msui-view-pad);
   flex-direction: column;
   display: flex;
+}
+
+[data-band][data-bare] .msui-shell-view-bodyContent {
+  padding: 0;
 }
 
 .msui-shell-view-frame:has( > .msui-shell-view-header [role="tablist"]) .msui-shell-view-bodyContent {

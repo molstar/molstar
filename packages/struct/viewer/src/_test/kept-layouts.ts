@@ -6,7 +6,8 @@
 
 // Layouts persons keep: how each is arranged, and how a kept one is opened at three widths and saved again. Both are
 // used by the test and were used to record `kept-layouts.json` from the sources before holds, so a kept layout is
-// compared with what it opened as then, not with what the code of today makes of it.
+// compared with what it opened as then, not with what the code of today makes of it. Where each view was left was stored
+// beside the shell's layout (`panes`, `bands`) and is in it now (`places`): `asNow` says the recorded values so.
 
 import { State } from '@molstar/core/reactive';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -94,6 +95,33 @@ const kept = (plugin: StructPlugin) => {
   const { shell, panes, bands } = plugin.models.settings.group('layout').value as Record<string, unknown>;
   return plain({ shell, panes, bands });
 };
+
+type Places = Record<string, object>;
+
+/**
+ * A recorded store value as it is stored now: a window's rectangle, a pane's place, a band's size and where it lay (the
+ * sequence's, open in each) in `places`.
+ */
+export function asNow(value: unknown): unknown {
+  const { shell, panes, bands } = value as { shell: { places?: Places }; panes?: Places; bands?: Places };
+  const { places: rects = {}, ...rest } = shell;
+  const places = {
+    ...Object.fromEntries(Object.entries(rects).map(([id, rect]) => [id, { floating: true, rect }])),
+    ...panes,
+    'core.top.sequence': { edge: 'top', at: 0, ...(bands && { size: bands['core.top.sequence'] }) },
+  };
+  return { shell: { ...rest, places } };
+}
+
+/** An opened layout without where its views were left: what shows. */
+export function shown(opened: Readonly<Record<string, unknown>>): unknown {
+  return Object.fromEntries(
+    Object.entries(opened).map(([at, l]) => {
+      const { places: _, ...rest } = l as { places?: unknown };
+      return [at, rest];
+    }),
+  );
+}
 
 /** What an arrangement keeps in the store. */
 export async function keep(plugin: StructPlugin, name: string): Promise<unknown> {

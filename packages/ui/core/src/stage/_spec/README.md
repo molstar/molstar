@@ -15,7 +15,7 @@ spec's sections (`stage §2`). The code is the truth for how.
 | `toolbar-line.tsx`          | `ToolbarLine`: a line of items (item-line) on a stage (§3.2)                                                |
 | `line-items.tsx`            | `subjectItem`, `chipItem`: the selection and the tool's chip as its items (§3.2)                            |
 | `stage-drawn.ts`            | `raiseDrawn`, `StageDrawn`, `DrawnRaise`: what the canvas draws at its bottom edge, clear of the row (§2)   |
-| `stage-canvas.ts`           | `stageCanvas`: the canvas box of the stage an element is in, to give the focus to (§2)                      |
+| `stage-canvas.ts`           | `stageCanvas`: the canvas box of an element's stage, to focus (§2); `StageCanvas`: its selector             |
 | `stage-tools.ts`            | `stageTools`: a tool's claim on a press, kept from the canvas (§3.4)                                        |
 | `stage-labels.ts`           | `StageLabels`, `DefaultStageLabels`: the stage's words, without the stage (§2)                              |
 | `empty-stage.tsx`           | `EmptyStage` (§4)                                                                                           |

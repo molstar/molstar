@@ -39,6 +39,12 @@ const barButton = (title: string) =>
   [...m!.root.querySelectorAll<HTMLElement>(`.${classes.button}`)].find((b) => b.textContent === title)!;
 
 describe('the compact sheet (shell §3.7)', () => {
+  it('a bar’s button carries its view’s ref', () => {
+    m = mountShell(views(), { mode: 'compact' });
+    flush();
+    expect(barButton('Layers').dataset.ref).toBe('layers');
+  });
+
   it('a show picks a view already active in an open group', () => {
     m = mountShell(views(), { mode: 'compact' });
     m.shell.show('layers');

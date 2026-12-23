@@ -25,6 +25,7 @@ import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
 import { clipDrawTool } from './clip-draw.js';
 import { ToolChip } from '@molstar/ui/stage/stage';
+import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
 import { type StageTools, stageTools } from '@molstar/ui/stage/stage-tools';
 import type { ScenePick, StructResult, Target } from '@molstar/struct-plugin';
 import { menuRows } from '../../places.js';
@@ -283,7 +284,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
         <BarSlot
           model={model}
           source={plugin.commands}
-          canvas={() => canvasEl?.closest<HTMLElement>('[data-msui-stage-canvas]') ?? canvasEl}
+          canvas={() => (canvasEl && stageCanvas(canvasEl)) ?? canvasEl}
         />
       ),
     },

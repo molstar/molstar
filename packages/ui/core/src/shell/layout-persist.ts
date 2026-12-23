@@ -10,8 +10,8 @@ import {
   type BandNode,
   type LayoutNode,
   LayoutVersion,
-  type Rect,
   type ShellLayout,
+  type KeptPlace,
   type WindowNode,
 } from './layout-types.js';
 import { clean, normalize } from './layout-normalize.js';
@@ -50,15 +50,26 @@ export function validateLayout(value: unknown): ShellLayout | undefined {
   });
 }
 
-/** Stored places: the entries that are rectangles (a bad entry is dropped, not the layout), or none. */
-function validPlaces(v: unknown): Record<string, Rect> | undefined {
+/** Stored places, or none: a bad entry is dropped, not the layout; a rectangle alone is a window's. */
+function validPlaces(v: unknown): Record<string, KeptPlace> | undefined {
   if (!isObject(v)) return undefined;
-  const out: Record<string, Rect> = {};
-  for (const [ref, r] of Object.entries(v)) {
-    if (!isObject(r)) continue;
+  const out: Record<string, KeptPlace> = {};
+  for (const [ref, p] of Object.entries(v)) {
+    if (!isObject(p)) continue;
+    const r = isObject(p.rect) ? p.rect : p;
     const { x, y, width, height } = r;
-    if (!isNumber(x) || !isNumber(y) || !isNumber(width) || !isNumber(height)) continue;
-    out[ref] = { x, y, width, height };
+    const whole = isNumber(x) && isNumber(y) && isNumber(width) && isNumber(height);
+    const place: KeptPlace = clean({
+      floating: typeof p.floating === 'boolean' ? p.floating : undefined,
+      rect: whole ? { x, y, width, height } : undefined,
+      size: isNumber(p.size) ? p.size : undefined,
+      ...(Edges.includes(p.edge) && {
+        edge: p.edge as KeptPlace['edge'],
+        mode: p.mode === 'over' || p.mode === 'push' ? p.mode : undefined,
+        at: isNumber(p.at) ? p.at : undefined,
+      }),
+    });
+    if (Object.keys(place).length) out[ref] = place;
   }
   return Object.keys(out).length ? out : undefined;
 }

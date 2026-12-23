@@ -118,6 +118,7 @@ export function TabStrip(props: TabStripProps) {
         role="tab"
         id={tabId(i)}
         class={classes.tab}
+        data-tab={t.id}
         aria-selected={derive(value, (v) => v === t.id)}
         aria-disabled={t.disabled ? 'true' : undefined}
         aria-label={props.iconOnly ? t.label : undefined}

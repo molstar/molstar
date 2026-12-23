@@ -24,6 +24,7 @@ export {
   type LayoutNode,
   type Rect,
   type WindowNode,
+  type KeptPlace,
   type ShellLayout,
   RightGroup,
   MinGroupSize,

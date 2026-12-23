@@ -8,6 +8,7 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { deepEqual } from '@molstar/core/util/object';
 import type { HeldClaims } from './holds.js';
 import type { MoveRules, Refusal, ShellLayout, ViewMoves, ViewRef } from './layout.js';
+import { placesUndone, withPlaces } from './view-places.js';
 
 /** What the person's acts read of the model and do to it. */
 export interface PersonActsHost {
@@ -38,6 +39,11 @@ interface Kept {
   readonly held: HeldClaims | undefined;
 }
 
+/** A step done: the places its views had after it (what it changed of them is all an undo gives back). */
+interface Step extends Kept {
+  readonly places: ShellLayout['places'];
+}
+
 /** The start of an open step. */
 interface Before extends Kept {
   readonly layout: ShellLayout;
@@ -65,7 +71,7 @@ export class PersonActs {
   readonly locked: State<boolean>;
   /** The polite status's last words (a new object each time). */
   readonly said = new State<{ readonly text: string } | undefined>(undefined);
-  readonly #steps: Kept[] = [];
+  readonly #steps: Step[] = [];
   readonly #canUndo = new State(false);
   /** The steps open now (the outermost records). */
   #open = 0;
@@ -131,11 +137,12 @@ export class PersonActs {
       if (!before || (this.#host.layout.value === before.layout && this.#host.unheld() === before.unheld)) return;
       // a write of the same value (a drag's last frame after its release) is no step; taking what a hold had is one,
       // the same as it is kept (a panel a hold hid, opened: shell §2, Holds)
-      const same = deepEqual(this.#host.persisted(), before.kept);
+      const now = this.#host.persisted();
+      const same = deepEqual(now, before.kept);
       if (same && this.#host.taken() === before.taken) return;
       if (!same) this.#host.edited();
       if (!this.#depth) return;
-      this.#steps.push({ kept: before.kept, held: before.held });
+      this.#steps.push({ kept: before.kept, held: before.held, places: now.places });
       if (this.#steps.length > this.#depth) this.#steps.shift();
       this.#canUndo.set(true);
     };
@@ -156,7 +163,8 @@ export class PersonActs {
     const step = this.#steps.pop()!;
     this.#canUndo.set(this.#steps.length > 0);
     // an open step (a drag) starts again from the value undone: the undo is no part of it
-    this.#host.apply(step.kept, step.held);
+    const places = placesUndone(step.kept.places, step.places, this.#host.persisted().places);
+    this.#host.apply(withPlaces(step.kept, places), step.held);
     this.#host.edited();
     if (this.#open) this.#before = this.#now();
     return true;

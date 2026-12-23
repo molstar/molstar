@@ -117,7 +117,7 @@ export function lazyView<C extends ShellViewContext>(
               () => (
                 <div class={classes.loadFailed} role="status">
                   <span>{labels.loadFailed(options.what)}</span>
-                  <Button size="xs" variant="ghost" onClick={attempt}>
+                  <Button variant="ghost" onClick={attempt}>
                     {labels.retry}
                   </Button>
                 </div>
@@ -191,7 +191,6 @@ export function ViewFrame(props: ViewFrameProps) {
   const closeButton = props.onClose ? (
     <Button
       variant="ghost"
-      size="sm"
       icon={<Icon name="x" />}
       title={derive(title, (t) => shell.labels.close(t))}
       class={classes.headerButton}
@@ -205,7 +204,6 @@ export function ViewFrame(props: ViewFrameProps) {
   const foldButton = props.fold ? (
     <Button
       variant="ghost"
-      size="sm"
       icon={<Icon name={props.fold.icon} />}
       title={foldTitle}
       class={classes.headerButton}
@@ -253,7 +251,6 @@ export function ViewFrame(props: ViewFrameProps) {
               {(target) => (
                 <Button
                   variant="ghost"
-                  size="sm"
                   icon={<Icon name="chevron-left" />}
                   title={derive(shell.paneTitle(target), (t) => shell.labels.back(t))}
                   class={classes.headerButton}
@@ -288,7 +285,6 @@ export function ViewFrame(props: ViewFrameProps) {
             >
               <Button
                 variant="ghost"
-                size="sm"
                 icon={<Icon name="ellipsis" />}
                 title={derive(title, (t) => shell.labels.layoutMenu(t))}
                 onClick={(e: MouseEvent) => {

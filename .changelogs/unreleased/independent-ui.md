@@ -122,6 +122,12 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
   what someone moved since; several at once, never saved, no undo step
 - `ShellModel.onChange` tells each change of the layout once, and who made it; `ShellModel.act` joins several in one
 - A narrow shell's bar: names never run together, every button is wide enough for a finger, the rest are under More
+- A view reopens where it was left (docked or floating, its rectangle, a band's edge, mode, order and size) until the
+  layout is reset (`ShellLayout.places`)
+- Pushing bands lie around every pane of the main area, which fit inside them, and `ShellModel.paneRects` gives each
+  pane's rectangle; `band.bare` is a band without the shell's look; `ShellOptions.windowCorners` opens windows in free
+  corners
+- A count stands beside a tab's name; what the shell draws to press is at least 24 px
 - A band's Fold and menu lie over no content of a band
 - `ItemLine`: one line of items by priority, each with its forms (full, icon, in the menu), on a stage or anywhere
 - `stageTools`: a tool that draws on the canvas, with a pen's pressure; Space gives the camera back, also right after a

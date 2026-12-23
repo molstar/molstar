@@ -70,11 +70,7 @@ export function BusyOverlay(props: {
               <div class={classes.busyRow}>
                 <span style="flex: 1">{derive(props.busy, (x) => x?.label ?? '')}</span>
                 <Show when={cancellable}>
-                  {() => (
-                    <Button size="sm" onClick={() => props.busy.value?.cancel?.()}>
-                      {props.cancel}
-                    </Button>
-                  )}
+                  {() => <Button onClick={() => props.busy.value?.cancel?.()}>{props.cancel}</Button>}
                 </Show>
               </div>
               {progress}
