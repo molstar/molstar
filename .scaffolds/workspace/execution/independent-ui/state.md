@@ -11,11 +11,12 @@ orchestrator.
 
 ## In progress
 
-- ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
+- ACTION, `upstream/action`, `.claude/worktrees/iui-action`: first review's fixes done; a press waits its turn, then the second review.
+- FLOAT, `upstream/float`, `.claude/worktrees/iui-float`: started from ACTION's `257d8951c`.
 
 ## Next
 
-1. ACTION merged; then FLOAT.
+1. ACTION merged, then FLOAT; then FIND and TEXT.
 
 ## Blocked
 
