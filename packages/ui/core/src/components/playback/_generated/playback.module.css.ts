@@ -68,8 +68,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   --msui-icon-size: var(--msui-icon-sm);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
@@ -795,8 +794,7 @@ defineStyles('components/playback/playback.module.css', `@layer msui.components 
   padding: var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
   animation: msui-playback-enter var(--msui-enter) both;

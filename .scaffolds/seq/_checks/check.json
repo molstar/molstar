@@ -12,6 +12,16 @@
     "packages/struct/plugin",
     "packages/struct/viewer"
   ],
+  "merge": [
+    {
+      "name": "allocation",
+      "steps": [
+        ["pnpm", "--filter", "@molstar/seq-core", "exec", "vitest", "run", "-c", "vitest.perf.config.ts", "--maxWorkers=1", "frame.quick", "navigator.quick", "-t", "p53 (tracks|small layers|on its gene), (letters|whole protein): (pan|zoom|draw|hover$)|navigator redraws"]
+      ],
+      "after": ["tests"],
+      "minutes": 3
+    }
+  ],
   "scaffold": {
     "steps": [
       ["node", ".scaffolds/seq/_checks/ec-ids.ts"]

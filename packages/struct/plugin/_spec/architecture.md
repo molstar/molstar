@@ -76,7 +76,10 @@ together.
 | `sessionCodecs`, `translateV5`                                                                                                                                                                                                                       | a session's codecs; a v5 state translated headless                                                                                                            | `session/codecs.ts`, `session/v5.ts`                                   | V    |
 
 - **Extending a table** (`StructCommandTable`, `StructModels`, `StructBehaviorTable`, `StructEventTable`) is a
-  `declare module '@molstar/struct-plugin'`: the root re-exports the interfaces, and TypeScript merges through it.
+  `declare module '@molstar/struct-plugin'`: the root re-exports the interfaces, and TypeScript merges through it. A
+  published package names the interface's own module instead (`@molstar/struct-plugin/commands/table`): rows added
+  through the root before a feature's types load hide that feature's rows (`plugin.api.focus`) from whoever imports
+  both.
 
 ## Packages
 

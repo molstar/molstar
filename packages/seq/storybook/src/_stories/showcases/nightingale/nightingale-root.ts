@@ -11,10 +11,11 @@ import type { ExampleView } from '@molstar/seq-examples';
 import { mountLegend } from '@molstar/seq-viewer/mount-legend';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
+import { themeKindOf } from '@molstar/ui/styles/theme';
+import { onThemeChange } from '@molstar/ui/styles/theme-change';
 import { followSvg } from '../../follow-svg.js';
 import { composeViewer } from '../../features/selection/compose.js';
 import { highlightOf, nightingaleData, type NightingaleData, Window } from './compose.js';
-import type { ThemeName } from './nightingale-adapter.js';
 
 // The Nightingale showcase's root (seq-core _spec "Resolved view"). Seq* opens p53's tracks view;
 // the adapter reads its letters, its domains and its conservation from the resolved view and the store, and what it
@@ -75,12 +76,6 @@ function ngElement(tag: string, length: number, height: number, window?: { start
   return el;
 }
 
-const themeOf = (el: HTMLElement): ThemeName =>
-  (el.closest('[data-msui-theme]')?.getAttribute('data-msui-theme') ||
-    el.ownerDocument.documentElement.getAttribute('data-msui-theme')) === 'dark'
-    ? 'dark'
-    : 'light';
-
 class NightingaleRoot extends UiElement<NightingaleStory> {
   static readonly tag = 'seq-nightingale-root';
 
@@ -118,7 +113,7 @@ class NightingaleRoot extends UiElement<NightingaleStory> {
     let data: NightingaleData | undefined;
     const els: NgElement[] = [];
     const paint = async () => {
-      const theme = themeOf(root);
+      const theme = themeKindOf(root);
       data = await nightingaleData(viewer, theme);
       const { read, features, lines, colors } = data;
       root.style.setProperty('--ng-track', colors.track);
@@ -154,12 +149,10 @@ class NightingaleRoot extends UiElement<NightingaleStory> {
       onCleanup(mountLegend(legendHost, viewer));
     }
     let redrawSvg: (() => Promise<void>) | undefined;
-    const mutations = new MutationObserver(() => {
+    onThemeChange(root, () => {
       void paint();
       void redrawSvg?.();
     });
-    mutations.observe(document.documentElement, { attributes: true, attributeFilter: ['data-msui-theme'] });
-    onCleanup(() => mutations.disconnect());
 
     pair.append(section('Nightingale', ngHost));
     if (kind === 'link') pair.append(section('Seq*', seqHost));
@@ -182,7 +175,7 @@ class NightingaleRoot extends UiElement<NightingaleStory> {
             size: { width: NgWidth + 96, height: 200 },
             // Seq*'s export in the theme shown, read at each draw
             get theme() {
-              return themeOf(root);
+              return themeKindOf(root);
             },
             ...(window ? { viewport: { positions: { [section0.address]: window } } } : {}),
           },

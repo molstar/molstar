@@ -43,8 +43,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-3: 9%;
     --msui-step-4: 13%;
     --msui-step-lit: 7%;
-    --msui-mix-muted: 25%;
-    --msui-mix-subtle: 32%;
+    --msui-mix-muted: 24%;
+    --msui-mix-subtle: 27%;
     --msui-well-mix: 8%;
   }
 
@@ -64,8 +64,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-3: 14%;
     --msui-step-4: 19%;
     --msui-step-lit: 11%;
-    --msui-mix-muted: 26%;
-    --msui-mix-subtle: 36%;
+    --msui-mix-muted: 23%;
+    --msui-mix-subtle: 29%;
     --msui-well-mix: 14%;
   }
 
@@ -85,8 +85,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-step-3: 14%;
     --msui-step-4: 19%;
     --msui-step-lit: 11%;
-    --msui-mix-muted: 18%;
-    --msui-mix-subtle: 30%;
+    --msui-mix-muted: 13%;
+    --msui-mix-subtle: 20%;
     --msui-well-mix: 14%;
   }
 
@@ -128,8 +128,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
       --msui-step-3: 14%;
       --msui-step-4: 19%;
       --msui-step-lit: 11%;
-      --msui-mix-muted: 26%;
-      --msui-mix-subtle: 36%;
+      --msui-mix-muted: 23%;
+      --msui-mix-subtle: 29%;
       --msui-well-mix: 14%;
     }
   }
@@ -202,9 +202,10 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-surface-edge: none;
     --msui-shadow-float: 0 2px 8px #00000029;
     --msui-shadow-overlay: 0 8px 28px #00000042;
+    --msui-float: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
+    --msui-overlay: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-overlay);
     --msui-z-overlay: 10;
     --msui-z-dialog: 20;
-    --msui-z-toast: 30;
     --msui-z-tooltip: 40;
     --msui-motion-fast: .1s;
     --msui-motion-base: .2s;
@@ -235,8 +236,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
 
   @media (prefers-contrast: more) {
     [data-msui-theme] {
-      --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) 15%);
-      --msui-text-subtle: color-mix(in oklab, var(--msui-fg), var(--msui-bg) 25%);
+      --msui-text-muted: color-mix(in oklab, var(--msui-fg), var(--msui-bg) calc(.6 * var(--msui-mix-muted)));
+      --msui-text-subtle: color-mix(in oklab, var(--msui-fg), var(--msui-bg) calc(.6 * var(--msui-mix-subtle)));
       --msui-line: color-mix(in oklab, var(--msui-bg), var(--msui-shade) 40%);
       --msui-line-strong: color-mix(in oklab, var(--msui-bg), var(--msui-shade) 60%);
       --msui-surface-edge: inset 0 0 0 1px var(--msui-line-strong);

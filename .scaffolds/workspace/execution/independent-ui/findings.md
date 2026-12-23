@@ -19,6 +19,8 @@
 | LAYERS | 2026-12-22 | 70 imports the wrong way, now none, a lint; min kB: a view's row 166 to 57, tree 183 to 123, log 185 to 137, history 175 to 121, command menu 409 to 297, params form 345 to 323; 89 pictures: no difference of this lane's | 1 and small ones: a form's level hung on which sheet loaded first; about 130 such pairs, none left, a lint | 1, by the browser: a form in a plain element lost its level; fixed. The re-review: 2 small, fixed | a timeline in a row is 32 px in a 24 px row, as before; three stories' outline never drawn |
 | FIELDS | 2026-12-23 | 1 to 6 ✓ red first; every dragged field: live, one step, none when cancelled, a host two frames late; a move costs 0.13 to 0.15 ms, base 0.14 to 0.16; mouse, touch, keys, Escape in Chrome | 8 and 1 of mine (five controls followed the drag no more): fixed | 6 smaller, a lost selection on a cancel among them; fixed, one end for every edit; the last round read by the orchestrator | a commit by another in mid-drag splits the step, Escape then drops the later part; two fingers in jsdom only; `commands/command-menu/choices.tsx` keeps its own range |
 | CMD | 2026-12-23 | 1 to 8 ✓; the menu opens in 3.4 to 5.4 ms, base 5.6 to 6.3; the catalogue of 435 commands 1 to 2 ms, at most 14 | 6: a stub's first pick got other arguments than its second, a search in a group said nothing matches; fixed | 7 small ones; fixed, a pending load has one end; the last round read by the orchestrator | 36 stubs do not say what they take before their part loads (Struct\*'s TODO) |
+| SEQALLOC | 2026-12-23 | no lane's: with every case run the base fails the same three guards (gene pan 64.6 kB a step, rail hover 16 B; the first comparison ran the base filtered); both put right: 63.1 kB and 0 B; 171 cases within 0.2 % of the base or under | none: read by the orchestrator, 8 lines | | the gene's zoom is 1 % under its bound; a short run of the guards is in Seq\*'s merge check, the whole at the close |
+| THEME | 2026-12-23 | 1 to 5 ✓; Seq\*'s canvas right in every theme, by pictures | a blocker (canvas and band black under forced colours) and 3 more (a host's `color-scheme`, a watcher a canvas, exports in forced colours); fixed, red first | none a second time: the fix round read by the orchestrator | rows declared through the plugin's root hid features' commands from a host: viewer and kinemage declare on the table's module |
 
 ## Open items
 
@@ -43,7 +45,5 @@
 - On the base too: in Struct\*'s command menu "spacefill" finds nothing, and "cartoon" lists "Clear the focus" and other
   scattered letters under its one true match. Done when: a representation's name finds its command, and scattered letters do not
   follow a whole word (CMD: done; FIND looks again).
-- **failure**, of this work: Seq\*'s `test:perf` fails 3 of 264 (a pan of p53 on its gene 63.0 kB a step on the base, 64.5 now, bound 64; the rail hovered 0, now 16 B); the merge checks do not run it. Done when: the commit is named, the numbers are the base's, and what the last
-  Seq\* lanes run includes it (SEQALLOC).
 
 ## Questions for the next gate

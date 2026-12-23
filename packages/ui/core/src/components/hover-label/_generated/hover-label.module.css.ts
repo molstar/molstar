@@ -29,8 +29,7 @@ defineStyles('components/hover-label/hover-label.module.css', `@layer msui.compo
   padding: var(--msui-space-2) var(--msui-space-3);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: inset 0 0 0 1px var(--msui-line),
-    var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);

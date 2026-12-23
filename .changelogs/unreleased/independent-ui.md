@@ -36,6 +36,9 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - A ring's ruler labels stand clear of its ticks and of the rings; where a ring is too small for them, the data has the
   room
 - A ligand's name on the ruler stays in its pill
+- The canvas follows the blue and high contrast themes, and a host's own colors; an export is never drawn in forced
+  colors
+- Panning and zooming a sequence on its gene, and hovering the rail, allocate less
 - A sequence that came from a source is said by its name, in what is read aloud, on cards and in exports, not by its id
 - A header's menu is titled with what it is about
 - A whole number on a ribbon's card is shown whole
@@ -48,6 +51,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - Stop pressed while an animation is starting stops it; the state tree's Cancel says why it cannot run while a cell is
   being added
 - The log's line about a slow undo names the step undone
+- In high contrast the controls over the canvas are in high contrast too
 - The command search finds a representation by its type ("spacefill"); commands that are on are checked; one that cannot
   run says why; an extension's command asks for what it needs at its first pick too
 - A drag on any field is one undo step; Escape in mid-drag gives the value back, in the scene and the selection too. The
@@ -57,6 +61,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## UI
 
+- Themes: `@molstar/ui/styles/theme` has the list, the names, which are dark and a kept choice (`themeStore`);
+  `watchTheme` and `watchTokens` tell when an element's theme changed, a host's own colors included, with one watcher a
+  page; `styles/drawing` reads tokens as colors for a canvas
+- Muted text holds 4.5:1 on every fill, in every theme
 - Commands: a run gets the same arguments from a menu, a key, a button, a host or a script; a search ranks whole words
   first and shows scattered letters only when nothing fits better; `on` says whether a toggle is on, and menu rows and
   `CommandButton` follow it; `catalogue()` lists every command as data (what it takes, what is required, why it cannot

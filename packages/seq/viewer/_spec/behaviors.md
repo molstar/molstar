@@ -201,16 +201,17 @@ binding table; per move one hit record and one modifiers record are reused.
   held for GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering,
   the hover card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once,
   after a second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
-- **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through
-  `readCssTokens`, a configured theme's table through `forcedColorTokens` over `readSystemColors`; `css-tokens.ts`):
-  `readCssTokens` reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe
-  element's computed `color`; the platform's defaults where none resolves) into the chrome and emphasis tokens: the page
-  and tracks `Canvas`; ink, the sequence, lines, breaks, the ruler, the window's grips and a letter cell's hairline
-  `CanvasText`; muted text, missing and pending `GrayText`; the accent, the hover and the window `Highlight` (the wash
-  and the muted accent a translucent `Highlight`). The data's colors stay (the meaning is in them: a residue class, a
-  category, a ramp), and the legend's swatches opt out of forcing (`forced-color-adjust: none`) to match. The mount
-  listens to the media query's change and reads the table again; the table keeps its theme (`light` or `dark`: schemes
-  pick by it), only its colors and version differ. An export never uses forced colors.
+- **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through `themeTables`,
+  a configured theme's table through `forcedColorTokens` over `readSystemColors`; `theme-tokens.ts`): `themeTables`
+  reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe element's computed
+  `color`; the platform's defaults where none resolves) into the chrome and emphasis tokens: the page and tracks
+  `Canvas`; ink, the sequence, lines, breaks, the ruler, the window's grips and a letter cell's hairline `CanvasText`;
+  muted text, missing and pending `GrayText`; the accent, the hover and the window `Highlight` (the wash and the muted
+  accent a translucent `Highlight`). The data's colors stay (the meaning is in them: a residue class, a category, a
+  ramp), and the legend's swatches opt out of forcing (`forced-color-adjust: none`) to match. The table is read again as
+  the query changes (the theme's watch; the mount's own query under a configured theme); the table keeps its theme
+  (`light` or `dark`: schemes pick by it), only its colors and version differ. An export never uses forced colors: the
+  viewer keeps its own table beside the one shown (`setTokens(shown, own)`).
 - **Toolbar** (`toolbar.ts`, `toolbarButtons(viewer, commands)`, DOM-free; `mount-toolbar.ts` mounts `@molstar/ui`'s
   toolbar over it, above the canvas): a part the host places (`ui.toolbar: mountToolbar`; the default spec lists none:
   `@molstar/ui`'s toolbar with its icons and menus is about 85 kB, the default viewer 508 kB without it), one button a

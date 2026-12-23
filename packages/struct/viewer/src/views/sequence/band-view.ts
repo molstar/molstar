@@ -14,7 +14,6 @@
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
-import { readCssTokens } from '@molstar/seq-viewer/canvas';
 import { NavigatorProvider } from '@molstar/seq-viewer/behaviors';
 import { defineViewerExtension } from '@molstar/seq-viewer/extension';
 import { mountCanvas } from '@molstar/seq-viewer/mount';
@@ -123,9 +122,7 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   el.setAttribute(BandAttribute, '');
   host.append(el);
   const offs: (() => void)[] = [];
-  let container: Element | undefined;
   let gone = false;
-  let viewerOf: { setTokens(t: ReturnType<typeof readCssTokens>): boolean } | undefined;
   // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout): read at the mount
   // and at each ink, never a frame
   const readInset = () => Number.parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).paddingTop ?? '') || 0;
@@ -133,14 +130,13 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   /** Says the band's room again (its inset or its pane moved): set once the viewer is mounted. */
   let roomChanged = () => {};
   if (stage) {
-    // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
-    // again here at each ink (a color of the same theme moves no attribute it watches)
+    // the canvas's color and ink: Seq* reads its tokens from here (its theme's source), and again as they change (it
+    // follows the theme and the colors set around it)
     const sub = stage.ink.subscribe((ink) => {
       // visual-language-ignore: the band's backdrop is the canvas's own color (the app's), as the stage's band is
       el.style.background = ink.color;
       for (const [k, v] of Object.entries(inkProperties(ink))) el.style.setProperty(k, v);
       el.setAttribute('data-msui-theme', ink.theme);
-      if (container && viewerOf) viewerOf.setTokens(readCssTokens(container));
       inset = readInset();
       roomChanged();
     });
@@ -152,8 +148,6 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       // a page with no 2D canvas (a test's DOM) has no band to draw: the pane stays empty, the plugin's link stays
       try {
         offs.push(mountCanvas(viewer, el));
-        container = el.firstElementChild ?? undefined;
-        viewerOf = viewer;
       } catch {
         el.setAttribute('data-unavailable', '');
       }

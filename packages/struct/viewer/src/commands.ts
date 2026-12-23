@@ -20,12 +20,14 @@ import {
 import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
 import { shellCommands } from '@molstar/ui/shell/shell-commands';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
-import type { UiTheme } from './spec.js';
+import type { ThemeName } from '@molstar/ui/styles/theme';
 import type { ViewerXr } from './xr.js';
 
 type NoArgs = Record<never, never>;
 
-declare module '@molstar/struct-plugin' {
+// The table's own module, not the package's root: through the root, features' rows loaded after these are lost to a host
+// (plugin › Composition, Extending a table).
+declare module '@molstar/struct-plugin/commands/table' {
   interface StructCommandTable {
     /** A tab, a card, a page or a stage pane, at a section; `context` what it is about (the shell's subject). */
     'view.open': { args: { view: string; section?: string; context?: object }; result: void };
@@ -50,7 +52,7 @@ declare module '@molstar/struct-plugin' {
     'view.set-layout': { args: { controls?: ControlsDisplay; panel?: PanelState }; result: void };
     /** The immersive session (XR) of the canvas: entered, left, or toggled (no `on`), where the browser offers it. */
     'view.xr': { args: { on?: boolean }; result: void };
-    'view.next-theme': { args: NoArgs; result: { theme: UiTheme } };
+    'view.next-theme': { args: NoArgs; result: { theme: ThemeName } };
     /** The legends over the canvas: shown, hidden, or toggled (no `show`); kept in the settings' layout. */
     'view.legends': { args: { show?: boolean }; result: { show: boolean } };
     /** The Export view (viewer › Export), mod+E: the toolbar's export button, the canvas menu's Screenshot. */
@@ -96,7 +98,7 @@ export interface ViewCommandHost {
    * layout returns to `before` (the reset undone) before any other change.
    */
   forgetPlaces(before: ShellLayout): void;
-  nextTheme(): Promise<UiTheme>;
+  nextTheme(): Promise<ThemeName>;
   /** Whether the legends show now. */
   readonly legendsOn: ReadonlyState<boolean>;
   /** Shows or hides the legends (toggles without `show`); whether they show now. */

@@ -24,10 +24,12 @@ import {
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
 import { SegmentedStrip } from '../components/segmented/strip.js';
+import { resolveColors } from '../styles/drawing.js';
+import { themeOf } from '../styles/theme.js';
 import { onThemeChange } from '../styles/theme-change.js';
 import { ScopeAttribute } from '../commands/keymap.js';
 import { classes } from './_generated/stage.module.css.js';
-import { type InkTheme, parseColorAlpha, themeForColor } from './canvas-ink.js';
+import { inkIn, type InkTheme, themeForColor } from './canvas-ink.js';
 import { type EmptyMark, EmptyStage } from './empty-stage.js';
 import { HoverLabel } from '../components/hover-label/hover-label.js';
 import { idleChrome } from './stage-idle.js';
@@ -188,23 +190,6 @@ const holdPinch = (e: WheelEvent) => {
 };
 const holdGesture = (e: Event) => e.preventDefault();
 
-/** A 1 px 2D canvas: what the CSS engine draws a color as (any syntax it knows), read back as sRGB. */
-let probe: OffscreenCanvasRenderingContext2D | null | undefined;
-
-/** A computed CSS color as `[0xRRGGBB, alpha]`: parsed, or drawn and read back where it is in another syntax. */
-function readComputed(css: string): readonly [number, number] | undefined {
-  const parsed = parseColorAlpha(css);
-  if (parsed) return parsed;
-  if (probe === undefined)
-    probe = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d');
-  if (!probe) return undefined;
-  probe.clearRect(0, 0, 1, 1);
-  probe.fillStyle = css;
-  probe.fillRect(0, 0, 1, 1);
-  const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
-  return [(r << 16) | (g << 8) | b, a / 255];
-}
-
 const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 
 /**
@@ -223,7 +208,7 @@ function resolveInk(el: Element): InkTheme | undefined {
   let b = 0;
   let rest = 1;
   for (let e: Element | null = el; e && rest > 0; e = e.parentElement) {
-    const c = readComputed(view.getComputedStyle(e).backgroundColor);
+    const [c] = resolveColors(el, [view.getComputedStyle(e).backgroundColor]);
     if (!c || c[1] <= 0) continue;
     const w = c[1] * rest;
     r += ((c[0] >> 16) & 0xff) * w;
@@ -239,9 +224,9 @@ function resolveInk(el: Element): InkTheme | undefined {
 
 /**
  * The stage (stage §2): the app's canvas, and over it one layer of chrome in the canvas's ink (`StageModel.ink`: its
- * theme follows the canvas's color, not the UI's). The layer takes no pointer, only what is in its slots does: the band
- * on top (its faded part lets the pointer through), the empty mark, the lead below the band, the hover label, and the
- * bottom bar (status | chips | corner). It measures the band (`topInset`) and itself (`size`) into the model.
+ * theme follows the canvas's color, not the UI's, but for high contrast). The layer takes no pointer, only what is in
+ * its slots does: the band on top (its faded part lets the pointer through), the empty mark, the lead below the band,
+ * the hover label, and the bottom bar (status | chips | corner). It measures the band (`topInset`) and itself (`size`) into the model.
  */
 export function Stage(props: StageProps) {
   const { model } = props;
@@ -354,7 +339,7 @@ export function Stage(props: StageProps) {
   const resolve = () => {
     unresolved = false;
     const theme = resolveInk(root);
-    if (theme) setAttr(ink, 'data-msui-theme', theme);
+    if (theme) setAttr(ink, 'data-msui-theme', inkIn(theme, model.uiTheme.value));
     else unresolved = !root.isConnected;
   };
   // The canvas's color shared with the shell's main area it sits in (stage §2): the area paints it, so what shows past
@@ -373,6 +358,10 @@ export function Stage(props: StageProps) {
   onCleanup(() => shared?.style.removeProperty('--msui-stage-color'));
   // once placed (its parents, not the page: `closest` needs no layout), and again at each measure (a move)
   queueMicrotask(share);
+  // The theme of the UI it is in, told to the model (the ink of a dark canvas in high contrast): as the color is, once
+  // placed and at each measure, and at each switch.
+  const around = () => model.setUiTheme(themeOf(root));
+  queueMicrotask(around);
   bind(model.ink, (v) => {
     setStyle(root, '--msui-stage-color', v.color);
     color = v.color;
@@ -383,6 +372,7 @@ export function Stage(props: StageProps) {
     else unresolved = false;
   });
   onThemeChange(root, () => {
+    around();
     if (resolving) resolve();
   });
   bind(model.quiet, (q) => setAttr(canvasBox, 'data-quiet', q));
@@ -482,6 +472,7 @@ export function Stage(props: StageProps) {
       fitRow();
     }
     share();
+    around();
     if (unresolved) resolve();
   });
   // The bottom row's height (stage §2): the lead's line ends above it, so a tall top-right column scrolls before it

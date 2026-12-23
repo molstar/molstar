@@ -106,6 +106,7 @@ function sameLines(a: readonly HoverLine[], b: readonly HoverLine[]): boolean {
  */
 export class StageModel {
   readonly #background: State<string>;
+  readonly #uiTheme = new State<string>('light');
   readonly #empty: State<boolean>;
   readonly #busy = new State(false);
   readonly #lines = new State<readonly HoverLine[]>([], sameLines);
@@ -123,7 +124,9 @@ export class StageModel {
 
   /** The canvas's background (a CSS color). */
   readonly background: ReadonlyState<string>;
-  /** The chrome's theme and color on the background (`inkForColor`). */
+  /** The theme of the UI around the stage (`data-msui-theme`), as the view last read it; `light` headless. */
+  readonly uiTheme: ReadonlyState<string>;
+  /** The chrome's theme and color on the background, in the UI's theme (`inkForColor`). */
   readonly ink: ReadonlyState<CanvasInk>;
   readonly empty: ReadonlyState<boolean>;
   readonly busy: ReadonlyState<boolean>;
@@ -200,9 +203,10 @@ export class StageModel {
     this.#timers = options.timers ?? GlobalTimers;
 
     this.background = this.#background;
+    this.uiTheme = this.#uiTheme;
     this.ink = derive(
-      this.#background,
-      inkForColor,
+      [this.#background, this.#uiTheme],
+      (color, ui) => inkForColor(color, ui),
       (a, b) => a.theme === b.theme && a.color === b.color && a.resolved === b.resolved,
     );
     this.empty = this.#empty;
@@ -297,6 +301,11 @@ export class StageModel {
   /** The canvas's background, a CSS color: the chrome follows it (`ink`). */
   setBackground(color: string): void {
     this.#background.set(color);
+  }
+
+  /** The theme of the UI around the stage (the view tells it): dark chrome is high contrast in a high contrast UI. */
+  setUiTheme(theme: string): void {
+    this.#uiTheme.set(theme);
   }
 
   /** Whether anything is drawn: empty and idle a while, the mark shows; something drawn, the canvas shows. */
