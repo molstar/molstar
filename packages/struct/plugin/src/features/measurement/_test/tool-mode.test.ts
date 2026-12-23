@@ -125,6 +125,19 @@ describe('tool mode', () => {
     expect(p.models.focus.current.value).toBeUndefined();
   });
 
+  it('another kind starts again with the tool on throughout, the picks dropped', async () => {
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
+    await clickAtom();
+    expect(p.models.measureTool.value?.picks).toHaveLength(1);
+    const seen: unknown[] = [];
+    const sub = p.models.tool.subscribe((t) => seen.push(t?.args.kind));
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
+    sub.unsubscribe();
+    expect(seen).not.toContain(undefined);
+    expect(seen.at(-1)).toBe('angle');
+    expect(p.models.measureTool.value).toMatchObject({ kind: 'angle', picks: [] });
+  });
+
   it('Escape releases the canvas: the picks dropped, the bindings act again', async () => {
     await p.run('tool.set', { tool: 'measure' });
     await clickAtom();
