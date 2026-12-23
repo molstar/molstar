@@ -233,6 +233,8 @@ export function CommandMenu(props: CommandMenuProps) {
           });
         }}
         onKeyDown={(e) => {
+          // an IME's keys are the composition's, its Escape too (commands §5.1)
+          if (e.isComposing || e.key === 'Process') return;
           if (!props.passThrough) trapTab(e, e.currentTarget);
           // Escape anywhere in the menu not taken by what has the focus (a select's list) closes it.
           if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -378,6 +380,13 @@ function FindUnderBox(props: {
       () => live.disposed || failed.set(true),
     );
   };
+  // while its code loads, a search is under way (commands §5.6)
+  const waiting = derive([asks, loaded, failed], (a, m, f) =>
+    a.query && !a.error && !m && !f ? labels.searching : '',
+  );
+  // once it is there what is said is the search's own
+  const said = state('');
+  effect(waiting, (t) => loaded.value || said.set(t));
   let entered = false;
   const use: SearchUse = {
     label: labels.find,
@@ -386,6 +395,7 @@ function FindUnderBox(props: {
       return from.length === 1 && sources.length > 1 ? labels.placeholderIn(from[0].title) : labels.placeholder;
     }),
     describedBy: state(noteId),
+    said,
     typed: (t) => {
       entered = false;
       if (failed.value) load();
@@ -416,6 +426,13 @@ function FindUnderBox(props: {
         {() => (
           <p class={classes.message} role="alert">
             {labels.notLoaded}
+          </p>
+        )}
+      </Show>
+      <Show when={derive(waiting, (t) => t !== '')}>
+        {() => (
+          <p class={classes.empty} data-find-status="">
+            {waiting}
           </p>
         )}
       </Show>

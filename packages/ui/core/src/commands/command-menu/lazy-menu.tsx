@@ -11,7 +11,7 @@
 // had it: the line went there), and the menu starts with that text. It imports no menu.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { type Child, deepActiveElement, effect, getScope, Show } from '../../dom/index.js';
+import { type Child, deepActiveElement, effect, getScope, onCleanup, Show } from '../../dom/index.js';
 import type { LoadOnce } from '../../load-once.js';
 import { state } from '../../state.js';
 
@@ -45,7 +45,8 @@ export function LazyMenu<At extends object, View>(props: LazyMenuProps<At, View>
       data-msui-menu-loading=""
       style="position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none;"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') props.onClose();
+        // not an IME's: that ends its composition (commands §5.1)
+        if (e.key === 'Escape' && !e.isComposing) props.onClose();
       }}
     />
   ) as HTMLInputElement;
@@ -69,9 +70,13 @@ export function LazyMenu<At extends object, View>(props: LazyMenuProps<At, View>
         giveBack();
         loaded.set({ view: v });
       },
-      () => scope.disposed || props.onClose(),
+      () => {
+        if (!scope.disposed && opened.value) props.onClose();
+      },
     );
   });
+  // removed while it loads
+  onCleanup(giveBack);
   // drawn by the watch below, a microtask after the open: it takes the focus once it is in the page
   const claim = (tries: number) => {
     if (!waiting.value) return;

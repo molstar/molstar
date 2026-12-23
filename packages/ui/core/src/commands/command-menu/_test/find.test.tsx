@@ -175,10 +175,10 @@ describe('find in the command menu', () => {
     flush();
     expect(t.captions()).toEqual(['Functions4', 'Types2']);
     expect(seen()).toBeUndefined();
-    // the answers before stay while the next search runs: nothing is written under them
+    // the answers before stay while the next search runs, without their counts: nothing is written under them
     t.type('@et');
     expect(t.status()).toBe('Searching…');
-    expect(t.captions()).toEqual(['Functions4', 'Types2']);
+    expect(t.captions()).toEqual(['Functions', 'Types']);
     expect(seen()).toBeUndefined();
   });
 
@@ -455,7 +455,7 @@ describe('find in the command menu', () => {
     expect(
       announcerRegion('polite', t.container.querySelector('[aria-modal="true"]') ?? undefined)?.lastElementChild
         ?.textContent,
-    ).toBe('4 found');
+    ).toBe('4 found. Remote: The request timed out');
     expect(t.container.querySelector('[data-find-error]')?.textContent).toBe('The request timed out');
     expect(t.options()).toHaveLength(4);
   });

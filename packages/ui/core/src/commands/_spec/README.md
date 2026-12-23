@@ -593,13 +593,14 @@ loads, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`,
   are judged with it (`when`'s `given`), so an app that opens the menu for an item writes nothing else.
 - **Closing gives the focus back** to what opened it, else (it went: a run removed it) to the host's `returnFocus()`, so
   the host's keys still reach it. **An IME's keys** (`isComposing`) are never the menu's: Enter takes the composition,
-  not a row or the run.
+  not a row or the run, and Escape ends it, not the menu.
 - **One search box** (`SearchBox`), whoever lists under it, the commands or find: one input, a combobox that keeps the
   focus, the text and the caret as one takes over from the other; the highlight, its keys and what is said are the
   box's, and a list says what it lists (`use`: its name, placeholder, rows by key, what it says, its other keys). Rows
   are `option`s in a `listbox`, captions `presentation`; the input names the highlighted one (`aria-activedescendant`).
-  The row the person went to stays highlighted, wherever it is, as rows come late or go. The announcer (dom §7) says
-  what a search found once typing pauses, every answer counted, those not shown included.
+  The row the person went to stays highlighted, wherever it is, as rows come late or go; gone itself, the first is
+  (never the row that took its place). The announcer (dom §7) says what a search found once typing pauses, every answer
+  counted, those not shown included.
 - **Browsing** (empty): Suggested (a priority above 0 now, §4.3), Recent, the top-level groups (Browse), then the
   ungrouped commands under their categories' captions; inside a group (a crumb before the input; ⌫ or ← on an empty
   input goes up, → on a group row opens it), its subgroups then its commands. Rows show the category only while
@@ -701,8 +702,9 @@ The keys for what is active (the list's, or the sentence's), as caps.
   only the first of them) or several, sync or a promise; a `FindAnswer` is `{ id, label, detail?, icon? }`. Why the
   app's: what a thing is and how a query reads (a name, a query language) are its.
 - **With the commands** (`listed`): what is typed in the list asks these sources too; their answers come under the
-  commands' matches, a caption each. The commands never wait, and "Nothing matches." is only said and shown once every
-  source answered. Why a source opts in: one that is slow, costly or answers everything does not belong under each key.
+  commands' matches, a caption each. The commands never wait; a count or "Nothing matches." is said once every source
+  answered this text, until then `labels.searching`, and a source that failed is said with its error. Why a source opts
+  in: one that is slow, costly or answers everything does not belong under each key.
 - **A find mode**, by a source's prefix typed in the list (that source alone; the prefix removed, back to the list with
   the text), or opened for it (`findMode`: `true` every source, or a source's id; `initial` its query; a prefix typed
   still narrows to its source). **A state** given as `findMode` moves the open menu to find and back, the box empty (a
@@ -721,10 +723,11 @@ The keys for what is active (the list's, or the sentence's), as caps.
 - **Prefixes never shadow**: a find source whose prefix starts, or is started by, one of the menu's prefixes (`?` help
   included) is refused when the menu is made (`checkFindPrefixes`, an error naming both). Why: typed, one would open and
   the other could never be reached.
-- **Each source on its own**: its answers show as they come, and until then those it gave to the query before; one still
-  searching after 300 ms beside others that answered says so on its caption. A search that throws or rejects shows its
-  message under that source's caption, in the danger ink, and the other sources' answers stay. Why: one source slow or
-  down (offline, not built) must not blank the others.
+- **Each source on its own**: its answers show as they come, and until then those it gave to the query before, with no
+  count (nor Show all): a number seen or said is this query's. One still searching after 300 ms says so on its caption,
+  where it has answers from before or others answered. A search that throws, rejects or answers what is no group shows
+  its message under that source's caption, in the danger ink, until the next query, and the other sources' answers stay;
+  it is said after their count. Why: one source slow or down (offline, not built) must not blank the others.
 - **The answers** under a caption per source or per group a source returns (the group's title, else the source's), each
   with its count (the group's `count` when it gives one, in what is said too); a group shows `FindMostRows` (8) rows,
   then a **Show all N** row that shows every answer given ("Show 50 of 1234" when there are more), the highlight staying
@@ -737,13 +740,14 @@ The keys for what is active (the list's, or the sentence's), as caps.
   meets one control a row), a right-click, the menu key or Shift+F10 on the highlighted row, under the row. No `menu`:
   no ⋯.
 - **Its code loads** (`find-load.ts`, about 6 kB) as a menu with sources opens, so it is there by the time find is asked
-  for; asked for sooner, the box takes what is typed, an Enter too, until it is. A load that fails says so
-  (`labels.notLoaded`), and the next key tries again. Why: a menu of commands alone never pays for it.
+  for; asked for sooner, by the list too (`listed`), that is a search under way: `labels.searching`, an Enter kept for
+  its first answer. A load that fails says so (`labels.notLoaded`), beside the commands in the list, and the next text
+  tries again. Why: a menu of commands alone never pays for it.
 - **Searching**: each search aborts the one before through its `signal`, and what an aborted one answers is dropped
   (only when the menu aborted it: a source's own `AbortError`, a timeout, is that source's failure). While a promise
-  runs the announcer says `labels.searching`, then `labels.found(n)`, `labels.nothing` or, no source answering, their
-  errors. Escape with a query clears it, a prefix kept (still in find, whichever way it was entered); with none, Escape
-  is the menu's (it closes); ⌫ on an empty box goes back to the list (not when opened for find alone).
+  runs the announcer says `labels.searching`, then `labels.found(n)`, `labels.nothing` or, their errors, after the count
+  where some answered. Escape with a query clears it, a prefix kept (still in find, whichever way it was entered); with
+  none, Escape is the menu's (it closes); ⌫ on an empty box goes back to the list (not when opened for find alone).
 
 ### 5.7 Words
 
@@ -756,8 +760,9 @@ none of its words. The commands' own words (titles, categories, reasons) are the
 `LazyMenu` (`opened`, a state; `view`, a `LoadOnce`; `label`, `onClose`, its child draws the menu with what was typed)
 imports no menu, so an app's start is without it. From the open until its code is there, a field that is not seen has
 the focus and takes what is typed; the menu starts with it, and closing gives the focus back to what had it before the
-field. Escape closes it; a load that fails closes it, and the next open loads again. Why a field: a press on a button
-that takes no focus (Safari) leaves it in the field that had it, and the line went there.
+field. Escape closes it (not an IME's); a load that fails closes it, and the next open loads again. Closed, or its
+viewer removed, while it loads, the focus goes back and nothing is drawn. Why a field: a press on a button that takes no
+focus (Safari) leaves it in the field that had it, and the line went there.
 
 ## 6. Keys
 

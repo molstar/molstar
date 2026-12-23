@@ -136,7 +136,11 @@ export class SearchBox {
       this.#picks = now;
       const at = was === undefined ? -1 : now.indexOf(was);
       if (at >= 0) this.highlight.set(at);
-      else if (this.highlight.value >= now.length) this.highlight.set(0);
+      else if (was !== undefined) {
+        // gone: the first, not whichever took its place; the person has not gone to that one
+        this.highlight.set(0);
+        this.moved.set(false);
+      } else if (this.highlight.value >= now.length) this.highlight.set(0);
     });
     const active = derive([this.highlight, picks], (h, p) => (p.length ? this.optionId(h) : undefined));
     watch([active, what.placeholder, ...(what.describedBy ? [what.describedBy] : [])], () => {

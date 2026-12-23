@@ -43,6 +43,9 @@ export type FoundRow =
   | { kind: 'answer'; key: string; answer: FindAnswer; source: FindSource<any>; landed: boolean; index: number }
   | { kind: 'all'; key: string; given: number; count: number; index: number };
 
+/** A found row's identity: its group's key has no colon but the one between its parts (`find-mode.tsx`). */
+export const foundKey = (r: FoundRow): string => `${r.kind}:${r.key}:${r.kind === 'answer' ? r.answer.id : ''}`;
+
 /** A row's height (`--msui-row`), for the scroll height of the rows not rendered yet. */
 export const RowPx = 24;
 
@@ -59,7 +62,7 @@ export function rowKey(r: Row): string {
       return `match:${r.match.command.id}:${r.match.preset?.id ?? ''}:${r.tail ?? ''}`;
     case 'found':
     case 'late':
-      return `${r.row.kind}:${r.row.key}:${r.row.kind === 'answer' ? r.row.answer.id : ''}`;
+      return foundKey(r.row);
   }
 }
 

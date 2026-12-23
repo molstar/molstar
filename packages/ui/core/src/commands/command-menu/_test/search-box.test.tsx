@@ -174,7 +174,106 @@ describe('rows that come late', () => {
     expect(t.rows()).toHaveLength(1);
     expect(t.container.querySelector('[data-find-error]')?.textContent).toBe('Offline');
     await wait(500);
+    expect(said(t.container)).toBe('1 result. Files: Offline');
+  });
+
+  it('a count is of what answered this text: until all did it is searching, and a caption gives none', async () => {
+    const s = slow('Files', { listed: true });
+    const t = mount({ manager: manager([command('a', 'Alpha')]), find: { sources: [s.source], pick: vi.fn() } });
+    t.type('alp');
+    await s.answer(answers('alp.txt', ...'123456789'), 40);
+    await wait(500);
+    expect(said(t.container)).toBe('41 results');
+    expect(t.container.querySelector('[data-show-all]')).not.toBeNull();
+    t.type('alpzz');
+    expect(captions(t.container)).toEqual(['Files']);
+    expect(t.container.querySelector('[data-show-all]')).toBeNull();
+    await wait(500);
+    expect(captions(t.container)).toEqual(['FilesSearching…']);
+    await wait(300);
+    expect(said(t.container)).toBe('Searching…');
+    await s.answer(answers('alpzz.txt'));
+    await wait(500);
+    expect(captions(t.container)).toEqual(['Files1']);
     expect(said(t.container)).toBe('1 result');
+  });
+
+  it('a source that failed with nothing else found is said as it is shown', async () => {
+    const s = slow('Files', { listed: true });
+    const t = mount({ manager: manager(), find: { sources: [s.source], pick: vi.fn() } });
+    t.type('zz');
+    await s.fail(new Error('Offline'));
+    await wait(500);
+    expect(t.container.querySelector('[role=listbox]')?.textContent).not.toContain('Nothing matches.');
+    expect(said(t.container)).toBe('Files: Offline');
+  });
+
+  it('a source that answers what is no answer failed: the search ends', async () => {
+    const bad = { id: 'bad', title: 'Bad', search: () => Promise.resolve(undefined as never) } satisfies FindSource;
+    const t = mount({ manager: manager(), find: { sources: [bad], pick: vi.fn() }, findMode: true });
+    t.type('a');
+    await wait(0);
+    expect(t.container.querySelector('[data-find-error]')).not.toBeNull();
+    expect(said(t.container)).toMatch(/^Bad: /);
+  });
+
+  it('the highlighted row gone, the first is, not the one in its place', async () => {
+    const s = slow('Slow');
+    const sources = [now(['ab', 'ac', 'ad']), s.source];
+    const t = mount({ manager: manager(), find: { sources, pick: vi.fn() }, findMode: true });
+    t.type('a');
+    await s.answer(answers('a1', 'a2', 'a3'));
+    t.type('ab');
+    for (let i = 0; i < 2; i++) t.key('ArrowDown');
+    expect(highlighted(t.container)).toBe('a2');
+    await s.answer(answers('ab1', 'ab2', 'ab3'));
+    expect(highlighted(t.container)).toBe('ab');
+  });
+
+  it('rows whose ids run together the same are different rows', async () => {
+    const group = (id: string, name: string) => ({ id, title: id, answers: answers(name) });
+    for (const [one, other] of [
+      [group('a', 'bc'), group('ab', 'c')],
+      [group('a', 'b:c'), group('a:b', 'c')],
+    ]) {
+      const s = slow('Slow');
+      const two: FindSource = { id: 'two', title: 'Two', search: () => [one, other] };
+      const pick = vi.fn();
+      const t = mount({ manager: manager(), find: { sources: [s.source, two], pick }, findMode: true });
+      t.type('a');
+      t.key('ArrowDown');
+      await s.answer(answers('first'));
+      t.key('Enter');
+      expect(pick).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }), two);
+    }
+  });
+
+  it('Show all of one source stays as another, its id the start of the first’s, answers', async () => {
+    const s = slow('a');
+    const many = now(
+      [...'123456789'].map((n) => `x${n}`),
+      { id: 'a:b' },
+    );
+    const t = mount({ manager: manager(), find: { sources: [s.source, many], pick: vi.fn() }, findMode: true });
+    t.type('x');
+    t.container.querySelector<HTMLElement>('[data-show-all]')!.click();
+    flush();
+    expect(t.options()).toHaveLength(9);
+    await s.answer(answers('x'));
+    expect(t.container.querySelector('[data-show-all]')).toBeNull();
+  });
+
+  it('Show all in the list keeps the highlight at its place', () => {
+    const many = now(
+      [...'123456789'].map((n) => `x${n}`),
+      { listed: true },
+    );
+    const t = mount({ manager: manager(), find: { sources: [many], pick: vi.fn() } });
+    t.type('x');
+    t.key('ArrowUp');
+    expect(highlighted(t.container)).toBe('Show all 9');
+    t.key('Enter');
+    expect(highlighted(t.container)).toBe('x9');
   });
 
   it('a source not `listed` is not asked by the list', () => {
@@ -343,8 +442,12 @@ describe('a menu whose code loads at the first open (§5.8)', () => {
     const host = document.createElement('div');
     const before = document.createElement('textarea');
     document.body.append(before, host);
-    const close = () => opened.set(undefined);
-    render(
+    let closes = 0;
+    const close = () => {
+      closes++;
+      opened.set(undefined);
+    };
+    const dispose = render(
       () => (
         <LazyMenu opened={opened} view={view} label="Search" onClose={close}>
           {(_, V, typed) => <V manager={manager([command('a', 'Alpha')])} onClose={close} initial={typed} />}
@@ -365,6 +468,8 @@ describe('a menu whose code loads at the first open (§5.8)', () => {
       come: () => (come(), wait(0)),
       fail: (e: Error) => (fail(e), wait(0)),
       loads: () => loads,
+      closes: () => closes,
+      dispose,
     };
   }
   const combobox = (el: HTMLElement) => el.querySelector<HTMLInputElement>('input[role=combobox]');
@@ -405,9 +510,199 @@ describe('a menu whose code loads at the first open (§5.8)', () => {
     expect(combobox(t.host)).not.toBeNull();
     expect(t.loads()).toBe(2);
   });
+
+  it('an IME’s Escape in the field is its own', async () => {
+    const t = open();
+    await t.start();
+    const field = deepActiveElement()!;
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true }));
+    await wait(0);
+    expect(t.opened.value).toBeDefined();
+    expect(deepActiveElement()).toBe(field);
+  });
+
+  it('closed meanwhile, its code’s coming or failing changes nothing', async () => {
+    for (const end of ['come', 'fail'] as const) {
+      const t = open();
+      await t.start();
+      t.opened.set(undefined);
+      await wait(0);
+      expect(deepActiveElement()).toBe(t.before);
+      await (end === 'come' ? t.come() : t.fail(new Error('offline')));
+      expect(t.closes()).toBe(0);
+      expect(t.host.querySelector('input')).toBeNull();
+      expect(deepActiveElement()).toBe(t.before);
+    }
+  });
+
+  it('its viewer removed meanwhile, the focus goes back and nothing is drawn', async () => {
+    for (const end of ['come', 'fail'] as const) {
+      const t = open();
+      await t.start();
+      t.dispose();
+      expect(deepActiveElement()).toBe(t.before);
+      await (end === 'come' ? t.come() : t.fail(new Error('offline')));
+      expect(t.closes()).toBe(0);
+      expect(t.host.childNodes).toHaveLength(0);
+      expect(deepActiveElement()).toBe(t.before);
+    }
+  });
+});
+
+describe('an IME’s Escape (§5.1)', () => {
+  it('ends its composition, not the menu: the list, find, the sentence', () => {
+    const m = manager([
+      { ...command('p', 'Put'), params: () => ({ w: PD.Text('', { label: 'Word' }) }) } as CommandDefinition<object>,
+    ]);
+    const t = mount({ manager: m, find: { sources: [now(['ab'], { prefix: '/' })], pick: vi.fn() } });
+    const escapes = (el: Element) => {
+      for (const init of [{ isComposing: true }, { key: 'Process' }])
+        expect(t.key('Escape', init, el).defaultPrevented).toBe(false);
+      expect(t.closed()).toBe(0);
+    };
+    escapes(t.input());
+    t.type('/');
+    escapes(t.input());
+    t.type('');
+    m.open('p', { shows: true });
+    flush();
+    escapes(t.container.querySelector('input')!);
+  });
 });
 
 describe('while find’s code loads', () => {
+  /** Find's code, loading until told. */
+  async function loading(run: (l: { come(): Promise<void>; fail(): Promise<void>; again(): void }) => Promise<void>) {
+    const module = await findLoader.load();
+    let come: () => void = () => {};
+    let fail: () => void = () => {};
+    const again = () =>
+      findLoader.reset(
+        new Promise<FindModule>((resolve, reject) => {
+          come = () => resolve(module);
+          fail = () => reject(new Error('offline'));
+        }),
+      );
+    again();
+    try {
+      await run({ come: () => (come(), wait(0)), fail: () => (fail(), wait(0)), again });
+    } finally {
+      findLoader.reset();
+      await findLoader.load();
+    }
+  }
+  const listed = (names: string[], extra: Partial<FindSource> = {}) => now(names, { listed: true, ...extra });
+  const list = (el: HTMLElement) => el.querySelector('[role=listbox]')?.textContent;
+  const alert = (el: HTMLElement) => el.querySelector('[role=alert]')?.textContent;
+
+  it('the list is searching, said and shown, and an Enter waits for it, not taken by the assistant', () =>
+    loading(async (l) => {
+      const pick = vi.fn();
+      const assistant = { ready: () => true, propose: () => undefined, ask: vi.fn(), setup: vi.fn() };
+      const t = mount({ manager: manager(), assistant, find: { sources: [listed(['ab'])], pick } });
+      t.type('a');
+      expect(list(t.container)).toBe('Searching…');
+      await wait(500);
+      expect(said(t.container)).toBe('Searching…');
+      t.key('Enter');
+      expect(assistant.ask).not.toHaveBeenCalled();
+      await l.come();
+      expect(pick).toHaveBeenCalledWith(expect.objectContaining({ id: 'ab' }), expect.anything());
+      expect(t.closed()).toBe(1);
+    }));
+
+  it('an Enter waits through a slow source too, and is left by the next text', () =>
+    loading(async (l) => {
+      const s = slow('Files', { listed: true });
+      const pick = vi.fn();
+      const t = mount({ manager: manager(), find: { sources: [s.source], pick } });
+      t.type('a');
+      t.key('Enter');
+      t.type('ab');
+      await l.come();
+      await s.answer(answers('ab'));
+      expect(pick).not.toHaveBeenCalled();
+      t.type('abc');
+      t.key('Enter');
+      await s.answer(answers('abc'));
+      expect(pick).toHaveBeenCalledTimes(1);
+    }));
+
+  it('a text no source is asked is not searching: the commands’ answer is all there is', () =>
+    loading(async () => {
+      const t = mount({
+        manager: manager(),
+        find: { sources: [listed(['ab'], { check: () => 'No' })], pick: vi.fn() },
+      });
+      t.type('a');
+      expect(list(t.container)).toBe('Nothing matches.');
+    }));
+
+  it('failed, the list says so with its commands, and the next text tries again', () =>
+    loading(async (l) => {
+      const t = mount({
+        manager: manager([command('a', 'Alpha')]),
+        find: { sources: [listed(['alpha.txt'])], pick: vi.fn() },
+      });
+      t.type('al');
+      await l.fail();
+      expect(alert(t.container)).toBe(DefaultFindLabels.notLoaded);
+      expect(t.rows()).toHaveLength(1);
+      l.again();
+      t.type('zz');
+      expect(alert(t.container)).toBeUndefined();
+      expect(list(t.container)).toBe('Searching…');
+      await l.fail();
+      expect(list(t.container)).toBe('');
+      expect(alert(t.container)).toBe(DefaultFindLabels.notLoaded);
+      l.again();
+      t.type('alph');
+      await l.come();
+      expect(alert(t.container)).toBeUndefined();
+      expect(t.rows()).toHaveLength(2);
+    }));
+
+  it('find itself is searching meanwhile', () =>
+    loading(async (l) => {
+      const t = mount({ manager: manager(), find: { sources: [now(['ab'])], pick: vi.fn() }, findMode: true });
+      const seen = () => t.container.querySelector('[data-find-status]')?.textContent;
+      expect(seen()).toBeUndefined();
+      t.type('a');
+      expect(seen()).toBe('Searching…');
+      expect(said(t.container)).toBe('Searching…');
+      await l.come();
+      expect(seen()).toBeUndefined();
+      expect(t.options()).toHaveLength(1);
+    }));
+
+  it('a menu closed, or its viewer removed, meanwhile: nothing is picked, drawn or thrown, the focus stays', () =>
+    loading(async (l) => {
+      for (const end of ['come', 'fail'] as const) {
+        for (const findMode of [undefined, true] as const) {
+          l.again();
+          const before = document.createElement('button');
+          document.body.append(before);
+          before.focus();
+          const pick = vi.fn();
+          const search = vi.fn(() => ({ answers: answers('ab') }));
+          const find = { sources: [listed([], { search })], pick };
+          const t = mount({ manager: manager(), find, ...(findMode ? { findMode } : {}) });
+          await wait(0);
+          t.type('a');
+          t.key('Enter');
+          t.dispose();
+          expect(deepActiveElement()).toBe(before);
+          await l[end]();
+          await wait(500);
+          expect(search).not.toHaveBeenCalled();
+          expect(pick).not.toHaveBeenCalled();
+          expect(t.closed()).toBe(0);
+          expect(t.container.textContent).toBe('');
+          expect(deepActiveElement()).toBe(before);
+        }
+      }
+    }));
+
   it('what is typed is kept, an Enter too; a load that fails says so and is tried again', async () => {
     const module = await findLoader.load();
     let come: (m: FindModule) => void = () => {};

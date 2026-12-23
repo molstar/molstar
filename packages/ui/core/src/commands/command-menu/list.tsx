@@ -8,7 +8,7 @@
 
 // The menu's list (commands §5.1–5.2): browsing, searching, prefixes and help, the Ask row.
 
-import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
+import { batch, derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import { formatChord, isMenuKey } from '../../keys/keys.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager, OpenResult } from '../manager.js';
@@ -108,27 +108,59 @@ export function ListMode(
   const searching = state(false);
   let find: { readonly module: FindModule; readonly found: Found } | undefined;
   const findLabels = { ...DefaultFindLabels, ...props.find?.labels };
+  /** The sources a text asks: none for a prefix's, nor a query one refuses. */
+  const asked = (t: string) => {
+    const q = prefixOf(t) ? '' : t.trim();
+    return q ? listed.filter((s) => !s.check?.(q)) : [];
+  };
   const answers = (module: FindModule) => {
     const found = new module.Found(props.find!, findLabels, props.onClose);
     find = { module, found };
     effect(query, (t) => {
-      const q = prefixOf(t) ? '' : t.trim();
-      found.search(q ? listed.filter((s) => !s.check?.(q)) : [], q);
+      const from = asked(t);
+      found.search(from, from.length ? t.trim() : '');
     });
     effect(found.rows, (r) => late.set(r));
     effect(found.count, (n) => lateCount.set(n));
     effect(found.searching, (s) => searching.set(s));
   };
-  if (listed.length) {
+  // Its code still loading is a search under way (commands §5.6): said so, an Enter kept for it; one that fails says so,
+  // and the next text tries again.
+  const notLoaded = state(false);
+  let entered = false;
+  const load = () => {
     const scope = getScope()!;
-    if (findLoader.value) answers(findLoader.value);
-    // not loaded: the commands alone
-    else
-      void findLoader.load().then(
-        (m) => !scope.disposed && runInScope(scope, () => answers(m)),
-        () => {},
+    let loading = false;
+    effect(query, (t) => {
+      if (find) return;
+      const some = asked(t).length > 0;
+      batch(() => {
+        notLoaded.set(false);
+        searching.set(some);
+      });
+      if (loading) return;
+      loading = true;
+      findLoader.load().then(
+        (m) => {
+          if (scope.disposed) return;
+          runInScope(scope, () => answers(m));
+          if (!entered) return;
+          entered = false;
+          const row = at();
+          if (row?.kind === 'found') pick(row);
+          else find!.found.pick(undefined);
+        },
+        () => {
+          loading = entered = false;
+          if (scope.disposed) return;
+          batch(() => {
+            notLoaded.set(searching.value);
+            searching.set(false);
+          });
+        },
       );
-  }
+    });
+  };
   const rows = derive(
     [own, late],
     (o, l) => keepSame(l.length ? [...o, ...placeFound(l, o)] : o),
@@ -139,6 +171,10 @@ export function ListMode(
     current = r;
   });
   const at = () => current.find((r): r is Pickable => pickable(r) && r.index === highlight.value);
+  if (listed.length) {
+    if (findLoader.value) answers(findLoader.value);
+    else load();
+  }
   const unmatched = derive(
     [query, rows, searching],
     (t, r, s) => !!t.trim() && !prefixOf(t) && !s && !r.some(pickable),
@@ -215,12 +251,17 @@ export function ListMode(
   const say = () => {
     const t = query.value;
     if (!t.trim()) return said.set('');
+    // what is said is what is seen (commands §5.6): no count before every source answered this text
+    if (searching.value) return said.set(findLabels.searching);
     // the commands, and every answer found, those not given included
     const n = own.value.filter(pickable).length + lateCount.value;
-    said.set(n ? labels.results(n) : searching.value ? findLabels.searching : nothing);
+    const why = find?.found.failures.value;
+    const words = [...(n ? [labels.results(n)] : []), ...(why ? [why] : [])];
+    // find not loaded: its alert says so
+    said.set(words.length ? words.join('. ') : notLoaded.value ? '' : nothing);
   };
   const sayTimer = restartable(say);
-  watch([rows, searching], () => sayTimer.start(400));
+  watch([rows, searching, notLoaded], () => sayTimer.start(400));
 
   // The pick that still loads (commands §4.2.1): whatever the person does next in the list leaves it, so nothing opens or
   // runs later over what they do now.
@@ -277,7 +318,10 @@ export function ListMode(
     leave();
     if (row.kind === 'found') {
       box.move(row.index);
-      return void find?.found.pick(row.row);
+      find?.found.pick(row.row);
+      // Show all: the highlight stays at its place
+      if (row.row.kind === 'all') box.move(row.index);
+      return;
     }
     if (row.kind === 'group') return enter(row.group.id);
     if (row.kind === 'item') {
@@ -322,14 +366,15 @@ export function ListMode(
     },
     wrote: () => {
       leave();
+      entered = false;
       message.set(undefined);
     },
     enter: (e) => {
       const row = at();
       if (e.metaKey || e.ctrlKey) ask();
       else if (row) pick(row);
-      // nothing yet, a source still searching: its first answer, once it comes
-      else if (!find?.found.pick(undefined)) ask();
+      // nothing yet, a source still searching or find still loading: its first answer, once it comes
+      else if (!(find ? find.found.pick(undefined) : (entered = searching.value))) ask();
     },
     key: (e) => {
       const empty = !box.input.value;
@@ -350,6 +395,13 @@ export function ListMode(
 
   return (
     <>
+      <Show when={notLoaded}>
+        {() => (
+          <p class={classes.message} role="alert">
+            {findLabels.notLoaded}
+          </p>
+        )}
+      </Show>
       <Show when={shared}>{(owner) => <SharedChoice manager={manager} group={owner} />}</Show>
       <Show when={message}>
         {(m) => (
@@ -372,7 +424,11 @@ export function ListMode(
       >
         <For
           each={shown}
-          fallback={() => <p class={classes.empty}>{derive(searching, (s) => (s ? findLabels.searching : nothing))}</p>}
+          fallback={() => (
+            <Show when={derive(notLoaded, (f) => !f)}>
+              {() => <p class={classes.empty}>{derive(searching, (s) => (s ? findLabels.searching : nothing))}</p>}
+            </Show>
+          )}
         >
           {(row) => {
             // A caption is not an option (a listbox owns options only): text, skipped by the highlight.

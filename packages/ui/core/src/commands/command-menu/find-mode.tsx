@@ -10,7 +10,7 @@
 // group with their counts, Show all past `FindMostRows`, and the find mode that lists them alone. The command list
 // lists them under its own matches. A chunk of its own (`find-load.ts`).
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { batch, derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../../keys/keys.js';
 import { effect, For, onCleanup, Show, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
@@ -29,7 +29,7 @@ import {
   type FindSource,
 } from './find.js';
 import { Footer } from './footer.js';
-import { type FoundRow, writeSelected } from './rows.js';
+import { foundKey, type FoundRow, writeSelected } from './rows.js';
 import type { SearchBox, SearchUse } from './search-box.js';
 
 /** How long a source may search beside others that answered before its caption says so, ms. */
@@ -64,7 +64,25 @@ const messageOf = (e: unknown) => {
   const m = (e as { message?: unknown } | undefined)?.message;
   return typeof m === 'string' ? m : String(e);
 };
-const keyOf = (r: FoundRow) => (r.kind === 'answer' ? `${r.key}${r.answer.id}` : `${r.kind}:${r.key}`);
+/** A group's key: two sources, two groups never share one, whatever is in their ids. */
+const groupKey = (source: FindSource<any>, id = '') => `${encodeURIComponent(source.id)}:${encodeURIComponent(id)}`;
+
+/** What a source answered, as its groups shown; what is no answer throws. */
+function answered(source: FindSource<any>, result: FindResult): Shown[] {
+  const groups: Shown[] = [];
+  for (const g of (Array.isArray(result) ? result : [result]) as readonly FindGroup[]) {
+    const { answers } = g;
+    if (!answers.length) continue;
+    const count = Math.max(answers.length, g.count ?? 0);
+    groups.push({ key: groupKey(source, g.id), title: g.title ?? source.title, answers, count });
+  }
+  return groups;
+}
+
+/** A source's failure, under its caption. */
+const failure = (source: FindSource<any>, e: unknown): Shown[] => [
+  { key: groupKey(source), title: source.title, answers: [], count: 0, error: messageOf(e) },
+];
 
 /** What the sources answer to the text searched now, as rows; each source's as it comes. */
 export class Found {
@@ -80,9 +98,13 @@ export class Found {
 
   /** Their rows, in the sources' order; the same row (its answer, its place) is the same object. */
   readonly rows: ReadonlyState<readonly FoundRow[]>;
-  /** How many were found, those not given included. */
+  /** How many were found by the sources that answered this query, those not given included. */
   readonly count = derive(this.#slots, (slots) =>
-    slots.reduce((n, s) => n + s.groups.reduce((k, g) => k + g.count, 0), 0),
+    slots.reduce((n, s) => n + (s.landed ? s.groups.reduce((k, g) => k + g.count, 0) : 0), 0),
+  );
+  /** Why the sources that failed did, as said; none: empty. */
+  readonly failures = derive(this.#slots, (slots) =>
+    slots.flatMap((s) => s.groups.flatMap((g) => (g.error === undefined ? [] : [`${g.title}: ${g.error}`]))).join('. '),
   );
   readonly searching = derive(this.status, (s) => s.at === 'searching');
 
@@ -97,18 +119,20 @@ export class Found {
       const out: FoundRow[] = [];
       let n = 0;
       const add = (r: FoundRow) => {
-        const was = kept.get(keyOf(r));
+        const id = foundKey(r);
+        const was = kept.get(id);
         const row = was && sameFound(was, r) ? was : r;
-        next.set(keyOf(r), row);
+        next.set(id, row);
         out.push(row);
       };
       const some = slots.some((s) => s.landed);
       for (const { source, groups, landed } of slots) {
         if (!landed && !groups.length && some && slow)
-          add({ kind: 'caption', key: `${source.id}:`, title: source.title, says: labels.searching });
+          add({ kind: 'caption', key: groupKey(source), title: source.title, says: labels.searching });
         for (const g of groups) {
           const { key } = g;
-          add({ kind: 'caption', key, title: g.title, says: String(g.count) });
+          // a count is this query's (commands §5.6)
+          add({ kind: 'caption', key, title: g.title, says: landed ? String(g.count) : slow ? labels.searching : '' });
           if (g.error !== undefined) {
             add({ kind: 'error', key, text: g.error });
             continue;
@@ -116,7 +140,7 @@ export class Found {
           const all = open.has(key) || g.answers.length <= FindMostRows;
           for (const answer of all ? g.answers : g.answers.slice(0, FindMostRows))
             add({ kind: 'answer', key, answer, source, landed, index: n++ });
-          if (!all) add({ kind: 'all', key, given: g.answers.length, count: g.count, index: n++ });
+          if (!all && landed) add({ kind: 'all', key, given: g.answers.length, count: g.count, index: n++ });
         }
       }
       kept = next;
@@ -130,6 +154,10 @@ export class Found {
    * the others answer). What a source answered before stays until it answers this one.
    */
   search(from: readonly FindSource<any>[], query: string): void {
+    batch(() => this.#search(from, query));
+  }
+
+  #search(from: readonly FindSource<any>[], query: string): void {
     this.#stop();
     if (!query) {
       this.#slots.set([]);
@@ -142,29 +170,30 @@ export class Found {
     this.#slots.set(
       from.map((source) => ({
         source,
-        groups: before.find((s) => s.source === source)?.groups ?? [],
+        groups: before.find((s) => s.source === source)?.groups.filter((g) => g.error === undefined) ?? [],
         landed: false,
       })),
     );
     const late: Promise<void>[] = [];
     for (const source of from) {
-      const failed = (e: unknown) => this.#land(source, undefined, messageOf(e));
+      let groups: Shown[];
       try {
         const r = source.search(query, mine.signal);
-        if (!isPromise(r)) {
-          this.#land(source, r);
+        if (isPromise(r)) {
+          // dropped only when the menu aborted it (a newer query): a source's own AbortError is that source's failure
+          late.push(
+            r
+              .then((x) => answered(source, x))
+              .catch((e) => failure(source, e))
+              .then((g) => (mine.signal.aborted ? undefined : this.#land(source, g))),
+          );
           continue;
         }
-        // dropped only when the menu aborted it (a newer query): a source's own AbortError is that source's failure
-        late.push(
-          r.then(
-            (x) => (mine.signal.aborted ? undefined : this.#land(source, x)),
-            (e) => (mine.signal.aborted ? undefined : failed(e)),
-          ),
-        );
+        groups = answered(source, r);
       } catch (e) {
-        failed(e);
+        groups = failure(source, e);
       }
+      this.#land(source, groups);
     }
     if (!late.length) return this.#done();
     this.status.set({ at: 'searching', text: this.labels.searching });
@@ -190,19 +219,12 @@ export class Found {
     this.#slow.set(false);
   }
 
-  #land(source: FindSource<any>, result: FindResult | undefined, error?: string): void {
-    const groups: Shown[] = [];
-    if (error !== undefined) groups.push({ key: `${source.id}:`, title: source.title, answers: [], count: 0, error });
-    else {
-      for (const g of (Array.isArray(result) ? result : [result]) as readonly FindGroup[]) {
-        const { answers } = g;
-        if (!answers.length) continue;
-        const count = Math.max(answers.length, g.count ?? 0);
-        groups.push({ key: `${source.id}:${g.id ?? ''}`, title: g.title ?? source.title, answers, count });
-      }
-    }
-    this.#expanded.set(new Set([...this.#expanded.value].filter((k) => !k.startsWith(`${source.id}:`))));
-    this.#slots.set(this.#slots.value.map((s) => (s.source === source ? { source, groups, landed: true } : s)));
+  #land(source: FindSource<any>, groups: readonly Shown[]): void {
+    batch(() => {
+      const own = groupKey(source);
+      this.#expanded.set(new Set([...this.#expanded.value].filter((k) => !k.startsWith(own))));
+      this.#slots.set(this.#slots.value.map((s) => (s.source === source ? { source, groups, landed: true } : s)));
+    });
     if (!this.#waits) return;
     // the first answer in the sources' order: one still searching before it may have a better one
     for (const s of this.#slots.value) {
@@ -214,12 +236,12 @@ export class Found {
 
   #done(): void {
     const n = this.count.value;
-    const groups = this.#slots.value.flatMap((s) => s.groups);
+    const why = this.failures.value;
     this.#waits = false;
     // a source that failed shows why, under its caption: "Nothing found." is seen only where every one answered
-    if (n) this.status.set({ at: 'found', text: this.labels.found(n) });
-    else if (!groups.length) this.status.set({ at: 'nothing', text: this.labels.nothing });
-    else this.status.set({ at: 'failed', text: groups.map((g) => `${g.title}: ${g.error}`).join('. ') });
+    if (n) this.status.set({ at: 'found', text: [this.labels.found(n), ...(why ? [why] : [])].join('. ') });
+    else if (why) this.status.set({ at: 'failed', text: why });
+    else this.status.set({ at: 'nothing', text: this.labels.nothing });
   }
 
   #take(answer: FindAnswer, source: FindSource<any>): void {
@@ -340,7 +362,7 @@ export function FoundRowView(props: {
 
 /** The keys of the found rows that can be picked. */
 export const foundPicks = (rows: readonly FoundRow[]): string[] =>
-  rows.flatMap((r) => (r.kind === 'answer' || r.kind === 'all' ? [keyOf(r)] : []));
+  rows.flatMap((r) => (r.kind === 'answer' || r.kind === 'all' ? [foundKey(r)] : []));
 
 /** What find lists, under the box: the answers alone. */
 export function FindMode(props: {
@@ -358,6 +380,11 @@ export function FindMode(props: {
   const found = new Found(props.find, labels, props.onClose);
   effect(props.asks, ({ sources, query, error }) => (error ? found.refuse(error) : found.search(sources, query)));
   if (props.entered) found.pick(firstOf(found.rows.value));
+  const pick = (row: FoundRow | undefined) => {
+    found.pick(row);
+    // Show all: the highlight stays at its place (now the group's first row past the eight)
+    if (row?.kind === 'all') box.move(row.index);
+  };
   const rowAt = (i: number) => found.rows.value.find((r) => 'index' in r && r.index === i);
   const seen = derive([found.status, found.rows], ({ at, text }, rows) =>
     at === 'nothing' || (at === 'searching' && !rows.length) ? text : '',
@@ -366,7 +393,7 @@ export function FindMode(props: {
     ...props.use,
     picks: derive(found.rows, foundPicks),
     said: derive(found.status, (s) => s.text),
-    enter: () => found.pick(rowAt(box.highlight.value)),
+    enter: () => pick(rowAt(box.highlight.value)),
     key: (e) =>
       isMenuKey(e)
         ? found.menu(rowAt(box.highlight.value), document.getElementById(box.optionId(box.highlight.value)))
@@ -384,12 +411,7 @@ export function FindMode(props: {
         <For each={found.rows}>
           {(row) => {
             const at = 'index' in row ? row.index : -1;
-            const onPick = () => {
-              // Show all: the highlight stays at its place (now the group's first row past the eight)
-              if (row.kind === 'all') box.move(at);
-              found.pick(row);
-            };
-            return <FoundRowView row={row} at={at} box={box} found={found} labels={labels} onPick={onPick} />;
+            return <FoundRowView row={row} at={at} box={box} found={found} labels={labels} onPick={() => pick(row)} />;
           }}
         </For>
       </ScrollArea>
