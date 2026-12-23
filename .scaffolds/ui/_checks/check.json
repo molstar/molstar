@@ -11,5 +11,13 @@
     "packages/seq/viewer",
     "packages/seq/storybook",
     "apps/struct-viewer"
+  ],
+  "merge": [
+    {
+      "name": "sizes",
+      "steps": [
+        ["node", "packages/ui/core/_measure/sizes.mjs"]
+      ]
+    }
   ]
 }

@@ -13,5 +13,13 @@
   "scaffold": {
     "why": "A MolViewSpec fixture is a published scene whose text shows a file URL in a home folder: an example, not a path of ours.",
     "paths": "^(\\.scaffolds/struct/|packages/struct/(?!mvs/runtime/src/_test/fixtures/features\\.mvsj$)|apps/struct-viewer/)"
-  }
+  },
+  "merge": [
+    {
+      "name": "sizes",
+      "steps": [
+        ["node", "packages/struct/_measure/sizes.mjs"]
+      ]
+    }
+  ]
 }

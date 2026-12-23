@@ -16,5 +16,13 @@
     "steps": [
       ["node", ".scaffolds/seq/_checks/ec-ids.ts"]
     ]
-  }
+  },
+  "merge": [
+    {
+      "name": "sizes",
+      "steps": [
+        ["node", "packages/seq/_measure/sizes.mjs"]
+      ]
+    }
+  ]
 }
