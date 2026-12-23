@@ -12,10 +12,11 @@ orchestrator.
 ## In progress
 
 - FLOAT, `upstream/float`, `.claude/worktrees/iui-float`: started from ACTION's `257d8951c`.
+- FIND, `upstream/find`, `.claude/worktrees/iui-find`: items 3 to 5 now, 1 and 2 after FLOAT.
 
 ## Next
 
-1. FLOAT merged; then FIND and TEXT.
+1. FLOAT merged; then the rest of FIND, and TEXT.
 
 ## Blocked
 
