@@ -42,7 +42,7 @@ Stage 5: Seq\*
 The end
 - [x] **BRIDGE** (small) the React bridge's example built in CI: `examples/ui-react`
 - [x] **NOVICE** one pass: a third app from the entries and specs alone
-- [ ] **START** (normal) its failures: one way to start, true names, no icon set with a table
+- [x] **START** (normal) its failures: one way to start, true names, no icon set with a table
 - [ ] **SLIM** the app's start no heavier than the base's; code and tests nobody needs gone
 - [ ] pictures and measures after, each difference named under "Seen"
 - [ ] specs, designs, status files, the changelog entry true

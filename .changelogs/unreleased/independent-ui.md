@@ -77,6 +77,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## UI
 
+- `mountUi` (`elements/mount`) puts content in an element of a page with the styles, a theme and tips, and takes it off
+  again; the README starts with an example. Tokens set on that element restyle all of it, what floats from it too
+- `Table` tells the row under the pointer or the focus (`onOver`); `FloatingCard` takes `folds`; a menu's `danger` row
+  looks it; `CommandManager` needs no `formats`; a table, a card and the status line load no icon set
 - `react`: `UiPart` shows any part in a React page, `useValueState` gives it a value React holds, `useScopeEffect`
   installs keys and tooltips; `UiElementHost` keeps its class. Example: `examples/ui-react`
 - Buttons, menus, toolbars, status actions, footers and the rail take one `Action`: words and a `run`, or a command by

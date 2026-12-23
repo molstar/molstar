@@ -11,12 +11,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## In progress
 
-- START, `upstream/start`, `.claude/worktrees/iui-tools`: NOVICE's failures (`upstream/novice` holds its pages, never merged).
-- SLIM, `upstream/slim`, `.claude/worktrees/iui-shell`: beside START.
+- SLIM, `upstream/slim`, `.claude/worktrees/iui-shell`: its review's fixes.
 
 ## Next
 
-1. START and SLIM reviewed and merged; then the close.
+1. SLIM merged; then the close.
 
 ## Blocked
 
@@ -41,3 +40,5 @@ SEQCMD: Seq\* keeps its own commands and keys. Gzipped, default and minimal view
 NOVICE: four pages built and working from the specs alone; what stopped it: no example and no way to mount, a host's colors half applied,
 no row under the pointer, names in specs that do not resolve. What read well: commands, `keepLayout`, `rootKeys`, history, taking an app
 off and on (520 rounds, nodes and listeners constant).
+
+START: the newcomer's first page from the README alone is 26 lines (57 before), 122 kB; the second 210 kB (303 before).
