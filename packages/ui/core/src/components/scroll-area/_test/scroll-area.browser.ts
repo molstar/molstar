@@ -94,3 +94,22 @@ it('the wheel over code in a page is the page’s', async () => {
   await page.mouse.wheel(0, 100);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(50);
 });
+
+it.each(['menu', 'popover', 'menu popover'] as const)(
+  '%s: past its round corner the pointer is on what is under it',
+  async (what) => {
+    // the page back at its start first: a scroll closes a menu
+    await fixture.page.evaluate(() => scrollTo(0, 0));
+    await settled();
+    await show(what, 'ltr');
+    const hit = await fixture.page.evaluate(async () => {
+      const surface = document.querySelector('[data-overflow-y]')!.parentElement!;
+      // once it has come in
+      await Promise.all(surface.getAnimations().map((a) => a.finished));
+      const { left, top } = surface.getBoundingClientRect();
+      const on = (d: number) => surface.contains(document.elementFromPoint(left + d, top + d));
+      return { corner: on(0.5), inside: on(6) };
+    });
+    expect(hit).toEqual({ corner: false, inside: true });
+  },
+);

@@ -26,6 +26,10 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
   overflow: hidden;
 }
 
+:where(.msui-scroll-area-root:only-child, .msui-scroll-area-root:only-child > .msui-scroll-area-viewport) {
+  border-radius: inherit;
+}
+
 .msui-scroll-area-root[data-edge] {
   margin-inline-end: calc(-1 * var(--msui-scroll-edge, var(--msui-space-1)));
 }

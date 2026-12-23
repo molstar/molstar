@@ -14,6 +14,12 @@
   overflow: hidden;
 }
 
+/* All a surface holds (a menu's rows): cut to its round corners, as the surface's own box is, so a pointer just past
+   one is on what is under it. */
+:where(.root:only-child, .root:only-child > .viewport) {
+  border-radius: inherit;
+}
+
 /* At the panel's edge (`edge`): the area takes its parent's side padding, the content gives it back, so the bar sits
    in the gutter by the panel's edge and rows keep their inset. */
 .root[data-edge] {

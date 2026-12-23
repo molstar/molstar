@@ -521,8 +521,10 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   inline end, shown while it is pointed at, scrolled or holds the focus. **It never lies over text**: a surface whose
   text is inset by 12px holds it in the inset; content with less at its end gives it 8px of its own while it overflows
   (`gutter`; across, at its foot). The 8px narrow the content and never widen it, so what overflowed still does. At its
-  end the wheel stops where it floats, and goes on to the page where it lies in one or in a band (`chain`). Why one: the
-  browser's bar takes its own width on one system and covers the last letters on another.
+  end the wheel stops where it floats, and goes on to the page where it lies in one or in a band (`chain`). An area that
+  is all its surface holds takes the surface's round corners. Why: a menu opens with its corner at the pointer, and the
+  row pressed stays marked only while the pointer is past that corner. Why one: the browser's bar takes its own width on
+  one system and covers the last letters on another.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
