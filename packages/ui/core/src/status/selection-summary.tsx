@@ -249,13 +249,15 @@ export function SelectionSummary(props: SelectionSummaryProps) {
               press: (at) => item.value?.press(at),
             };
             const label = derive(item, (a) => a?.now.label ?? '');
-            const el = (
+            return (
               <Button
                 action={reader}
                 variant="ghost"
                 class={`${classes.fixed} ${classes.action}`}
                 // its name the label, also while icon only (its words hidden)
                 aria-label={label}
+                // only an action with an icon drops its words
+                data-has-icon={derive(item, (a) => (a?.now.icon ? '' : undefined))}
                 // its sentence read after its name (the reason while it cannot run), the tip kept
                 aria-description={derive(item, (a) => a?.hint)}
                 // icon only, or with a key, the tip says its label
@@ -263,10 +265,7 @@ export function SelectionSummary(props: SelectionSummaryProps) {
               >
                 <span class={classes.label}>{label}</span>
               </Button>
-            ) as HTMLElement;
-            // only an action with an icon drops its words
-            watch([item], () => setAttr(el, 'data-has-icon', item.value?.now.icon ? '' : false));
-            return el;
+            );
           }}
         </For>
       ) : null}

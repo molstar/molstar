@@ -10,6 +10,7 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../../components/button/button.js';
+import type { IconRef } from '../../components/icon/icon.js';
 import { openContextMenu } from '../../components/context-menu/context-menu.js';
 import { Toolbar } from '../../components/toolbar/toolbar.js';
 import { flush, render } from '../../dom/index.js';
@@ -158,6 +159,26 @@ describe('a part that names a command says it as it is now', () => {
     expect(status.current.value).toBeUndefined();
   });
 
+  it('a status message\u2019s action of a command nobody registered, or without a source, is not drawn', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { manager, run } = setup();
+    for (const source of [manager, undefined]) {
+      const status = new StatusModel();
+      const el = host(() => <StatusLine status={status} source={source} />);
+      status.post('Placed', 'success', {
+        actions: [missing, source ? { command: 'spin' } : missing, { label: 'Own', run }],
+      });
+      flush();
+      const shown = [...el.querySelectorAll('button')].filter((b) => !b.closest('[hidden]') && b.textContent !== '');
+      const blank = [...el.querySelectorAll('button')].filter(
+        (b) => !b.closest('[hidden]') && !b.textContent && !b.getAttribute('aria-label'),
+      );
+      expect(shown.map((b) => b.textContent)).toEqual(source ? ['Spin', 'Own'] : ['Own']);
+      expect(blank).toEqual([]);
+    }
+    warn.mockRestore();
+  });
+
   it('a rail\u2019s item: its key under the icon', () => {
     const { manager, run } = setup();
     const m = mountShell([probeView('home', { place: 'head', order: 0 })], { source: manager });
@@ -174,6 +195,24 @@ describe('a part that names a command says it as it is now', () => {
     expect(m.qa('nav [data-rail-section="tools"] [data-rail-button]').map((b) => b.hidden)).toEqual([false, true]);
     items[0].click();
     expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('an icon that comes and goes', () => {
+  it('is drawn in its slot, the button and its focus kept', () => {
+    const icon = new State<IconRef | undefined>(undefined);
+    const el = host(() => <Button action={{ label: 'Eye', icon: icon as State<IconRef>, run: () => {} }} labelled />);
+    const b = el.querySelector('button')!;
+    const drawn = () => b.querySelectorAll(':scope > :not([hidden]) svg').length;
+    b.focus();
+    expect(drawn()).toBe(0);
+    icon.set('eye');
+    flush();
+    expect(drawn()).toBe(1);
+    icon.set(undefined);
+    flush();
+    expect(drawn()).toBe(0);
+    expect(document.activeElement).toBe(b);
   });
 });
 

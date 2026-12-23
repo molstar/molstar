@@ -124,6 +124,10 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
 .msui-button-icon {
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-button-iconPart {

@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { Icon } from '../../icon/icon.js';
 import { openMenuBelow } from '../../context-menu/context-menu.js';
-import { ActionToolbar, Button, OverlayButton } from '../button.js';
+import { type ButtonProps, ActionToolbar, Button, OverlayButton } from '../button.js';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -225,4 +225,19 @@ describe('the app’s data-* attributes', () => {
     kind.set(undefined);
     expect(b.hasAttribute('data-kind')).toBe(false);
   });
+});
+
+it('takes no reason, state or key beside an action: they are the action\u2019s (action §4)', () => {
+  const action = { label: 'Go', run: () => {} };
+  const refused: ButtonProps[] = [
+    // @ts-expect-error the action's
+    { action, reason: 'No' },
+    // @ts-expect-error the action's
+    { action, pressed: true },
+    // @ts-expect-error the action's
+    { action, 'aria-keyshortcuts': 'K' },
+    // @ts-expect-error an action's
+    { labelled: true },
+  ];
+  expect(refused).toHaveLength(4);
 });

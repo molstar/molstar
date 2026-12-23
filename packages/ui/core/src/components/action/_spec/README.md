@@ -26,8 +26,9 @@ sections (`action §1`).
   command); `follow(action, fn)` as it is and after each change, for what is shown. An app's `CommandManager` is one
   (commands §7). A part takes it as a prop, never from a context. Why: parts lie below the commands, and a part that has
   no command takes no command code (`_measure/action.ts`, and a page's modules in `_measure/_test`).
-- **A command nobody registered** reads as none: the part draws nothing for it, and it is said once in the console, not
-  in production; the same without a source. It is asked after a microtask, as a command made when wanted is made in one.
+- **A command nobody registered** reads as none, and what reads as none is not drawn, by whatever draws it (`Button` for
+  a part that hands it a reader, §4): never an empty button. It is said once in the console, not in production; the same
+  without a source. It is asked after a microtask, as a command made when wanted is made in one.
 
 ## 3. A press
 
@@ -43,7 +44,9 @@ sections (`action §1`).
   name) with its key: "Reset (Ctrl+R)". A name where only an icon shows drops the "…" of one that asks (`actionName`).
   An empty `says` (the name is on the control) leaves the key alone to tell. An `onClick` beside an action hears the
   event before the press (a row's `stopPropagation`).
-- **An icon** is a name or a glyph (`IconRef`). A part draws it with `Icon`, which holds the whole set, as a name can be
-  any of it; so a button loads the set even where every icon given is a glyph.
+- **Beside an action** a `Button` takes no `reason`, `pressed` or `aria-keyshortcuts` (its type): they are the action's.
+- **An icon** is a name or a glyph (`IconRef`), and may come and go while the button stays (its slot hidden without
+  one). A part draws it with `Icon`, which holds the whole set, as a name can be any of it; so a button loads the set
+  even where every icon given is a glyph.
 - Read in a part: `readAction` in its scope gives the states to follow (none for a plain own action: nothing is made for
   it), `now()` and `press(at)`; `actionNow` for an event.

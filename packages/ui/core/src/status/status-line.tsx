@@ -291,14 +291,14 @@ export function StatusPill(props: StatusPillProps) {
   // One line (status §2): short of room, its actions with an icon drop their words first (icon only, `data-compact`:
   // the label still their name and tip), then its words cut. Measured as the selection's summary (`fitCompact`).
   const compact = state(false);
-  const action = (a: Action) => {
+  const action = (a: Action, first: boolean) => {
     const read = readAction(a, props.source);
     const now = derive([...read.sources], () => read.now());
     const press = (at?: HTMLElement) => {
       read.press(at);
       if (isCommandAction(a)) props.onCommand?.();
     };
-    return (
+    const button = () => (
       <Button
         action={{ ...read, press }}
         size="sm"
@@ -310,6 +310,24 @@ export function StatusPill(props: StatusPillProps) {
       >
         <span class={classes.actionLabel}>{derive(now, (n) => n?.label ?? '')}</span>
       </Button>
+    );
+    if (!first) return button();
+    // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
+    return (
+      <Show when={derive(now, (n) => !!n)}>
+        {() => (
+          <span class={classes.timed}>
+            {button()}
+            <Show when={countdown}>
+              {(ms) => (
+                <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
+                  <rect x="0.75" y="0.75" rx="5" pathLength="100" />
+                </svg>
+              )}
+            </Show>
+          </span>
+        )}
+      </Show>
     );
   };
   const el = (
@@ -343,23 +361,7 @@ export function StatusPill(props: StatusPillProps) {
           {body}
         </span>
       )}
-      {props.actions?.map((a, i) =>
-        i === 0 ? (
-          // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
-          <span class={classes.timed}>
-            {action(a)}
-            <Show when={countdown}>
-              {(ms) => (
-                <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
-                  <rect x="0.75" y="0.75" rx="5" pathLength="100" />
-                </svg>
-              )}
-            </Show>
-          </span>
-        ) : (
-          action(a)
-        ),
-      ) ?? null}
+      {props.actions?.map((a, i) => action(a, i === 0)) ?? null}
       {props.onDismiss ? (
         <button
           type="button"

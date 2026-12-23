@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, isState } from '@molstar/core/reactive';
+import { derive, isState, type ReadonlyState } from '@molstar/core/reactive';
 import { type Child, type MaybeReactive, Show } from '../../dom/index.js';
 import { held } from '../../state.js';
 import {
@@ -17,6 +17,7 @@ import {
   actionKeys,
   actionName,
   actionTip,
+  isCommandAction,
   readAction,
 } from '../action/action.js';
 import { Icon, type IconRef } from '../icon/icon.js';
@@ -32,17 +33,8 @@ function dataAttributes(props: object): Record<`data-${string}`, MaybeReactive<s
   return out;
 }
 
-export interface ButtonProps {
-  /**
-   * What a press does (action §1), in place of `onClick`: the button says the action's name, icon, key, state and reason,
-   * always as they are; what is given beside it (an `icon`, a `variant`, children in place of its words) is shown
-   * instead. One that names a command nobody registered draws nothing. A part that read its action gives what it read.
-   */
-  action?: Action | ActionReader;
-  /** Reads an `action` that names a command (the app's command manager). */
-  source?: ActionSource;
-  /** Shows the action's words beside its icon; without it (and without children) the icon alone. */
-  labelled?: boolean;
+/** What any button takes. */
+interface ButtonLook {
   /** A state switches it in place (the button stays, so the focus does). */
   variant?: MaybeReactive<'default' | 'primary' | 'ghost' | 'danger'>;
   /**
@@ -66,17 +58,7 @@ export interface ButtonProps {
   'aria-label'?: MaybeReactive<string | undefined>;
   /** What more to announce after the name (what it does); while a `reason` is set, the reason in its place. */
   'aria-description'?: MaybeReactive<string | undefined>;
-  /** The key that does the same (`aria-keyshortcuts`, ARIA's syntax: `Control+K`). */
-  'aria-keyshortcuts'?: MaybeReactive<string | undefined>;
   disabled?: MaybeReactive<boolean | undefined>;
-  /**
-   * Why it cannot run now (styles §8.5, actions): while set, greyed and inert to a press but still focusable
-   * (`aria-disabled`), the reason its tooltip and its accessible description, so a pointer and a reader both learn why.
-   * Preferred over `disabled` for an action a person expects to press.
-   */
-  reason?: MaybeReactive<string | undefined>;
-  /** A toggle button's state (`aria-pressed`). */
-  pressed?: MaybeReactive<boolean | undefined>;
   /** A disclosure's state (`aria-expanded`): it shows or hides what `aria-controls` names. */
   'aria-expanded'?: MaybeReactive<boolean | undefined>;
   /** The id of what it shows or hides. */
@@ -106,14 +88,52 @@ export interface ButtonProps {
   [key: `data-${string}`]: MaybeReactive<string | undefined>;
 }
 
+/** What a press does as an action, which says its own key, state and reason. */
+interface ButtonAction {
+  /**
+   * What a press does (action §1), in place of `onClick`: the button says the action's name, icon, key, state and reason,
+   * always as they are; what is given beside it (an `icon`, a `variant`, children in place of its words) is shown
+   * instead. One that names a command nobody registered draws nothing. A part that read its action gives what it read.
+   */
+  action: Action | ActionReader;
+  /** Reads an `action` that names a command (the app's command manager). */
+  source?: ActionSource;
+  /** Shows the action's words beside its icon; without it (and without children) the icon alone. */
+  labelled?: boolean;
+  'aria-keyshortcuts'?: undefined;
+  reason?: undefined;
+  pressed?: undefined;
+}
+
+/** A button of its own (`onClick`), with what it says given beside it. */
+interface ButtonPress {
+  action?: undefined;
+  source?: undefined;
+  labelled?: undefined;
+  /** The key that does the same (`aria-keyshortcuts`, ARIA's syntax: `Control+K`). */
+  'aria-keyshortcuts'?: MaybeReactive<string | undefined>;
+  /**
+   * Why it cannot run now (styles §8.5, actions): while set, greyed and inert to a press but still focusable
+   * (`aria-disabled`), the reason its tooltip and its accessible description, so a pointer and a reader both learn why.
+   * Preferred over `disabled` for an action a person expects to press.
+   */
+  reason?: MaybeReactive<string | undefined>;
+  /** A toggle button's state (`aria-pressed`). */
+  pressed?: MaybeReactive<boolean | undefined>;
+}
+
+export type ButtonProps = ButtonLook & (ButtonAction | ButtonPress);
+
 export function Button(props: ButtonProps) {
-  return props.action ? actionButton(props, props.action) : draw(props);
+  return props.action ? actionButton(props) : draw(props);
 }
 
 /** A button of an action (action §4): what it says is the action's, as it is now. */
-function actionButton(props: ButtonProps, action: Action | ActionReader): Child {
-  const { action: _, source, labelled, title, ...given } = props;
+function actionButton(props: ButtonLook & ButtonAction): Child {
+  const { action, source, labelled, title, ...given } = props;
   const reader = 'now' in action ? action : readAction(action, source);
+  // an icon may come and go: its slot is there, hidden without one
+  const live = reader.sources.length > 0;
   const says = title === undefined ? undefined : held(title, undefined);
   const now = derive([...reader.sources], () => reader.now());
   const of = <T,>(f: (now: ActionNow) => T) => derive(now, (n) => n && f(n));
@@ -123,7 +143,7 @@ function actionButton(props: ButtonProps, action: Action | ActionReader): Child 
     return draw(
       {
         ...(first?.danger ? { variant: 'danger' } : {}),
-        ...(first?.icon
+        ...(first?.icon || live
           ? { icon: <Show when={of((n) => n.icon)}>{(name: IconRef) => <Icon name={name} />}</Show> }
           : {}),
         ...given,
@@ -135,13 +155,15 @@ function actionButton(props: ButtonProps, action: Action | ActionReader): Child 
         pressed: of((n) => n.on),
       },
       (at) => reader.press(at),
+      live && !given.icon ? derive(now, (n) => !n?.icon) : undefined,
     );
   };
-  return !('command' in action && action.command) ? button() : <Show when={derive(now, (n) => !!n)}>{button}</Show>;
+  // one that may read as none (a command's, or what a part read of one) is drawn while it is there (action §2)
+  return 'now' in action || isCommandAction(action) ? <Show when={derive(now, (n) => !!n)}>{button}</Show> : button();
 }
 
-/** The button; `press`: its action's (it knows whether it runs), after `onClick`. */
-function draw(props: ButtonProps, press?: (at: HTMLElement) => void) {
+/** The button; `press`: its action's (it knows whether it runs), after `onClick`; `iconless`: its icon's slot is empty. */
+function draw(props: ButtonLook & ButtonPress, press?: (at: HTMLElement) => void, iconless?: ReadonlyState<boolean>) {
   const reason = props.reason;
   const busy = props.busy === undefined ? undefined : held(props.busy, false);
   const rowState =
@@ -219,7 +241,7 @@ function draw(props: ButtonProps, press?: (at: HTMLElement) => void) {
       }}
     >
       {props.icon !== undefined ? (
-        <span class={classes.icon}>
+        <span class={classes.icon} hidden={iconless}>
           {busy === undefined ? (
             iconOf(props.icon)
           ) : (
