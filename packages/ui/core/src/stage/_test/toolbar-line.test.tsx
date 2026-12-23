@@ -134,7 +134,7 @@ describe('ToolbarLine', () => {
     const view = slot.querySelector('[data-line-block="view"]')!;
     expect(named(view, 'Grid')!.getAttribute('aria-pressed')).toBe('true');
     expect(named(view, 'Zoom to fit')).toBeTruthy();
-    expect(/\[data-end\] \{\s*margin-left: auto/.test(lineCss)).toBe(true);
+    expect(/\[data-end\] \{\s*margin-inline-start: auto/.test(lineCss)).toBe(true);
   });
 
   it('the chip on the line while a tool is on: in the line, one line, never cut', () => {

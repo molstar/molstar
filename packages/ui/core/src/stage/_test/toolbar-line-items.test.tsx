@@ -241,7 +241,7 @@ describe('the activity', () => {
     // drawn so: the subject stretches over the room the others leave, the view at the line's end
     expect(lineCss).toMatch(/-block \{[\s\S]*?&\[data-stretch\] \{\s*flex: auto/);
     expect(lineCss).toMatch(/-item-line-item \{[\s\S]*?&\[data-stretch\] \{\s*flex: auto/);
-    expect(lineCss).toMatch(/\[data-end\] \{\s*margin-left: auto/);
+    expect(lineCss).toMatch(/\[data-end\] \{\s*margin-inline-start: auto/);
   });
 
   it('a focus on it stays as it narrows; ended from the keyboard, to the line’s first button', async () => {

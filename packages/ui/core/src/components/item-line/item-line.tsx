@@ -22,6 +22,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { forgetFonts } from '../../styles/measure.js';
+import { type ActionNow, type ActionReader, isCommandAction, readAction } from '../action/action.js';
 import type { MenuItem } from '../context-menu/menu-level.js';
 import type { IconRef } from '../icon/icon.js';
 import { Toolbar, type ToolbarItem } from '../toolbar/toolbar.js';
@@ -69,8 +70,8 @@ interface Run {
   readonly key: string;
   readonly content?: LineContent;
   readonly actions: State<readonly LineAction[]>;
-  /** What follows it in its block is of another group. */
-  readonly apart: State<boolean>;
+  /** A separator before the run of this key (shown while that run begins another group than what stands before it). */
+  readonly rule?: string;
 }
 
 /** A block as it is drawn, kept while it has items. */
@@ -89,6 +90,10 @@ interface Plan {
 /** The plan before the line is in the page: nothing measured, every item in its first form. */
 const NoPlan: Plan = { items: [], at: new Map() };
 const LineMenu = 'menu';
+const NoActions = new State<readonly LineAction[]>([]);
+/** The key of a block's nth run of buttons, and the part that is the separator before a run. */
+const runKey = (n: number) => `\u0000${n}`;
+const ruleOf = (block: string, run: string) => `rule:${block}/${run}`;
 const same = (a: ReadonlySet<string>, b: ReadonlySet<string>) => a.size === b.size && [...a].every((x) => b.has(x));
 
 /**
@@ -120,6 +125,24 @@ export function ItemLine(props: ItemLineProps) {
   // What an item says by states (whether it shows, its words, its width, whether it is on) is followed as the list is
   const changed = new State(0);
   const scope = requireScope('ItemLine');
+  /** The actions that are commands, as they are now: whether it is registered and on (what the line follows of it). */
+  const commands = new WeakMap<LineItem, { readonly reader: ActionReader; readonly told: ReadonlyState<number> }>();
+  const commandOf = (item: LineItem) => {
+    if (isContent(item) || !isCommandAction(item)) return undefined;
+    let c = commands.get(item);
+    if (!c) {
+      const reader = runInScope(scope, () => readAction(item, props.source));
+      const now = reader.sources[0] as ReadonlyState<ActionNow | undefined>;
+      commands.set(item, (c = { reader, told: derive(now, (n) => (!n ? 0 : n.on ? 2 : 1)) }));
+    }
+    return c;
+  };
+  /** Whether an action is on: its own word, or its command's. */
+  const isOn = (item: LineItem): boolean => {
+    if (isContent(item)) return false;
+    const command = commandOf(item);
+    return command ? command.told.value === 2 : item.on !== undefined && !!valueOf(item.on);
+  };
   const measures = new WeakMap<LineItem, ReadonlyState<readonly number[]>>();
   /** What is drawn without a width told, as measured (px), by the item's id. */
   const drawn = new Map<string, number>();
@@ -144,6 +167,7 @@ export function ItemLine(props: ItemLineProps) {
         add(measures.get(item));
       } else {
         add(item.caption);
+        add(commandOf(item)?.told);
         if (item.choice || item.keep === 'on') {
           add(item.on);
           add(item.icon);
@@ -163,6 +187,8 @@ export function ItemLine(props: ItemLineProps) {
     const by = new Map<string, LineItem[]>([...(props.blocks ?? [])].map((b) => [b.id, []]));
     for (const item of all) {
       if (item.visible !== undefined && !valueOf(item.visible)) continue;
+      // a command nobody registered has no button (action §2), so no room and no surface either
+      if (commandOf(item)?.told.value === 0) continue;
       const id = item.block ?? '';
       const at = by.get(id);
       if (at) at.push(item);
@@ -206,9 +232,8 @@ export function ItemLine(props: ItemLineProps) {
       }
       const forms = formsOf(item);
       const button = !isContent(item);
-      const beside = before && (before.block ?? '') === id && !isContent(before) ? before : undefined;
-      // a group's separator goes with its first button
-      const rule = button && beside && beside.group?.id !== item.group?.id ? sizes.separator : 0;
+      // a group's separator goes with its first item
+      const rule = before && (before.block ?? '') === id && before.group?.id !== item.group?.id ? sizes.separator : 0;
       const own = widthsOf(item, forms, el);
       const widths = rule ? own.map((w) => (w > 0 ? w + rule : w)) : own;
       const last = fits.length - 1;
@@ -242,10 +267,11 @@ export function ItemLine(props: ItemLineProps) {
     const it = i === undefined ? undefined : plan.value.items[i];
     const form = it?.forms[layout.value.steps[i!] ?? 0] ?? formsOf(item)[0];
     // a compact line shows the one that is on alone
-    const off = item.keep === 'on' && !(!isContent(item) && item.on !== undefined && valueOf(item.on));
+    const off = item.keep === 'on' && !isOn(item);
     return off && layout.value.fit === 'compact' ? 'menu' : form;
   };
   const forms = (item: LineItem) => derive([layout, plan, changed], () => formOf(item));
+  const iconOf = (item: LineAction) => valueOf(item.icon) ?? commandOf(item)?.reader.now()?.icon;
   /** Under compact, the menu of the rest: a block's that says so, else the line's. */
   const rest = (props.blocks ?? []).find((b) => b.rest && b.menu);
 
@@ -256,9 +282,25 @@ export function ItemLine(props: ItemLineProps) {
       const parts = new Set<string>();
       const compact = l.fit === 'compact';
       if (l.fit === 'one-menu' && all.some((item) => formOf(item) === 'menu')) parts.add(LineMenu);
+      let before: LineItem | undefined;
+      let run = '';
+      // whether something of the block shows before this run
+      let some = false;
+      let runs = 0;
       for (const item of all) {
         const id = item.block ?? '';
+        const next = !before || (before.block ?? '') !== id;
+        if (next) {
+          runs = 0;
+          some = false;
+        }
+        const first = next || isContent(item) || isContent(before!);
+        if (first) run = isContent(item) ? item.id : runKey(runs++);
+        const apart = first && !next && before!.group?.id !== item.group?.id;
+        before = item;
         if (formOf(item) !== 'menu') {
+          if (apart && some) parts.add(ruleOf(id, run));
+          some = true;
           parts.add(`block:${id}`);
           parts.add(`item:${item.id}`);
         } else if (!compact && !parts.has(LineMenu)) {
@@ -301,10 +343,8 @@ export function ItemLine(props: ItemLineProps) {
     const count = derive([shown, items, layout, changed], () => held(block).length);
     const label = face?.label;
     const icon = derive([items, changed], (all): IconRef => {
-      const on = block
-        ? undefined
-        : all.find((x) => !isContent(x) && x.choice && x.on !== undefined && valueOf(x.on) && x.icon);
-      return (on && valueOf((on as LineAction).icon)) || face?.icon || 'ellipsis';
+      const on = block ? undefined : all.find((x) => !isContent(x) && x.choice && isOn(x) && iconOf(x));
+      return (on && iconOf(on as LineAction)) || face?.icon || 'ellipsis';
     });
     const item: ToolbarItem = {
       id: 'menu',
@@ -375,37 +415,32 @@ export function ItemLine(props: ItemLineProps) {
           const list = by.get(id)!;
           let buttons: LineAction[] = [];
           let count = 0;
-          const flushButtons = (next: LineItem | undefined) => {
-            if (!buttons.length) return;
-            const key = `\u0000${count++}`;
-            const run = before.get(key) ?? {
-              key,
-              actions: new State<readonly LineAction[]>([]),
-              apart: new State(false),
-            };
-            run.actions.set(buttons);
-            run.apart.set(!!next && next.group?.id !== buttons[buttons.length - 1].group?.id);
+          const add = (run: Run) => {
+            if (runs.length) {
+              const key = `\u0000rule ${run.key}`;
+              runs.push(before.get(key) ?? { key, rule: run.key, actions: NoActions });
+            }
             runs.push(run);
+          };
+          const flushButtons = () => {
+            if (!buttons.length) return;
+            const key = runKey(count++);
+            const run = before.get(key) ?? { key, actions: new State<readonly LineAction[]>([]) };
+            run.actions.set(buttons);
+            add(run);
             buttons = [];
           };
-          list.forEach((item, i) => {
-            if (!isContent(item)) return buttons.push(item);
-            flushButtons(item);
-            if (!item.view) return;
+          for (const item of list) {
+            if (!isContent(item)) {
+              buttons.push(item);
+              continue;
+            }
+            flushButtons();
+            if (!item.view) continue;
             const had = before.get(item.id);
-            const run =
-              had?.content === item
-                ? had
-                : {
-                    key: item.id,
-                    content: item,
-                    actions: new State<readonly LineAction[]>([]),
-                    apart: new State(false),
-                  };
-            run.apart.set(!!list[i + 1] && list[i + 1].group?.id !== item.group?.id);
-            runs.push(run);
-          });
-          flushButtons(undefined);
+            add(had?.content === item ? had : { key: item.id, content: item, actions: NoActions });
+          }
+          flushButtons();
           b.runs.set(runs);
           b.bare.set(list.some((x) => isContent(x) && x.bare));
           now.push(b);
@@ -437,7 +472,6 @@ export function ItemLine(props: ItemLineProps) {
         data-fit-part={part}
         data-stretch={derive(free, (s) => (s ? '' : undefined))}
         data-shrink={derive(form, (f) => (min >= 0 && f !== 'icon' ? '' : undefined))}
-        data-apart={derive(run.apart, (a) => (a ? '' : undefined))}
         hidden={hidden(part)}
         inert={hidden(part)}
         style={{
@@ -484,8 +518,10 @@ export function ItemLine(props: ItemLineProps) {
           {(run) =>
             run.content ? (
               content(run, run.content)
+            ) : run.rule !== undefined ? (
+              <span class={classes.rule} data-fit-part={ruleOf(id, run.rule)} hidden={hidden(ruleOf(id, run.rule))} />
             ) : (
-              <div class={classes.buttons} data-apart={derive(run.apart, (a) => (a ? '' : undefined))}>
+              <div class={classes.buttons}>
                 <Toolbar
                   source={props.source}
                   groups={derive(run.actions, (actions) => toolbarBlocks(actions, label))}

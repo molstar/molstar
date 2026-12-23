@@ -35,7 +35,7 @@
   }
 
   &[data-end] {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   /* what stands in it draws its own surface; or the line has none */
@@ -109,15 +109,18 @@
   box-shadow: none;
 }
 
-/* What is of one group told apart from what follows it: the toolbar's rule between groups. */
-.item[data-apart]:not([hidden]):has(~ :not([hidden]))::after {
-  content: "";
+/* What is of one group told apart from what stands before it: the toolbar's rule between groups, a part of its own (in
+   content it would take of the width the content told); with a gap on each side it takes what a toolbar's does. */
+.rule {
   flex: none;
-  align-self: center;
   width: 1px;
   height: var(--msui-icon);
-  margin-inline: var(--msui-space-1);
+  margin-inline: calc(var(--msui-space-1) / 2);
   background: var(--msui-line-strong);
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 /* A toolbar of the line draws a block an item (kept as others come and go); a separator only before a group's first, the

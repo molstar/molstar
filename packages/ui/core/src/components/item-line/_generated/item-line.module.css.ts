@@ -13,6 +13,7 @@ export const classes = {
   'buttons': 'msui-item-line-buttons',
   'item': 'msui-item-line-item',
   'line': 'msui-item-line-line',
+  'rule': 'msui-item-line-rule',
 } as const;
 
 defineStyles('components/item-line/item-line.module.css', `@layer msui.components {
@@ -44,7 +45,7 @@ defineStyles('components/item-line/item-line.module.css', `@layer msui.component
   }
 
   &[data-end] {
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 
   &[data-bare], [data-flat] > & {
@@ -109,14 +110,16 @@ defineStyles('components/item-line/item-line.module.css', `@layer msui.component
   padding: 0;
 }
 
-.msui-item-line-item[data-apart]:not([hidden]):has( ~ :not([hidden])):after {
-  content: "";
+.msui-item-line-rule {
   width: 1px;
   height: var(--msui-icon);
-  margin-inline: var(--msui-space-1);
+  margin-inline: calc(var(--msui-space-1) / 2);
   background: var(--msui-line-strong);
   flex: none;
-  align-self: center;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-item-line-line.msui-item-line-line.msui-item-line-line [role="toolbar"][aria-orientation][data-grouping="separators"] > [role="group"]:not([aria-label]):before {

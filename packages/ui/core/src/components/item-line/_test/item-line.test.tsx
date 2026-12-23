@@ -107,4 +107,92 @@ describe('a line of items', () => {
     flush();
     expect(shown()).toEqual(['a']);
   });
+
+  const field = (id: string, more: Partial<LineItem> = {}): LineItem =>
+    ({ id, width: 60, view: () => <i>{id}</i>, row: () => ({ id, label: id }), ...more }) as LineItem;
+  const group = (id: string) => ({ group: { id } });
+  const rules = (container: Element) =>
+    [...container.querySelectorAll<HTMLElement>('[data-fit-part^="rule:"]:not([hidden])')].map((r) => [
+      r.previousElementSibling?.querySelector('button')?.getAttribute('aria-label') ??
+        r.previousElementSibling?.textContent,
+      r.nextElementSibling?.querySelector('button')?.getAttribute('aria-label') ?? r.nextElementSibling?.textContent,
+    ]);
+
+  it('a separator between groups whatever stands on either side, counted by the fit, nothing of a told width', () => {
+    const width = new State(400);
+    const { container, shown } = mount({
+      flat: true,
+      width,
+      items: [
+        field('x', { ...group('1'), priority: 9 }),
+        item('a', 8, group('2')),
+        field('y', { ...group('3'), priority: 1 }),
+        field('z', { ...group('3'), priority: 7 }),
+      ],
+    });
+    expect(rules(container)).toEqual([
+      ['x', 'a'],
+      ['a', 'y'],
+    ]);
+    expect(container.querySelector<HTMLElement>('[data-line-item="x"]')!.style.width).toBe('60px');
+    // 60 + (4 + 9 + 28) + (4 + 9 + 60) + (4 + 60)
+    width.set(238);
+    flush();
+    expect(shown()).toEqual(['a']);
+    width.set(237);
+    flush();
+    expect(shown()).toEqual(['a', '1 more']);
+    // y gone, its group's separator with it
+    expect(rules(container)).toEqual([['x', 'a']]);
+  });
+
+  it('a command nobody registered takes no room, no surface and no row; registered later, it is there', () => {
+    const told: ((now: { label: string } | undefined) => void)[] = [];
+    const source = {
+      resolve: () => undefined,
+      follow: (_: unknown, fn: (now: { label: string } | undefined) => void) => {
+        told.push(fn);
+        return () => {};
+      },
+    };
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container, shown } = mount({
+      source,
+      width: new State(60),
+      items: [
+        { id: 'save', command: 'app.save-later', block: 'file' },
+        { ...item('a', 1), block: 'edit' },
+      ],
+    });
+    const blocks = () =>
+      [...container.querySelectorAll<HTMLElement>('[data-line-block]:not([hidden])')].map((b) => b.dataset.lineBlock);
+    expect([shown(), blocks()]).toEqual([['a'], ['edit']]);
+    for (const fn of [...told]) fn({ label: 'Save' });
+    flush();
+    expect(blocks()).not.toEqual(['edit']);
+  });
+
+  it('on a compact line the one kept while it is on is so by its command’s own word', () => {
+    const told: ((now: { label: string; on: boolean }) => void)[] = [];
+    const source = {
+      resolve: () => ({ label: 'Draw' }),
+      follow: (_: unknown, fn: (now: { label: string; on: boolean }) => void) => {
+        told.push(fn);
+        fn({ label: 'Draw', on: true });
+        return () => {};
+      },
+    };
+    const { shown } = mount({
+      source,
+      compact: new State(true),
+      items: [
+        { id: 'draw', command: 'tool.draw', keep: 'on' },
+        { ...item('a', 1), keep: true },
+      ],
+    });
+    expect(shown()).toEqual(['Draw', 'a', '1 more']);
+    for (const fn of told) fn({ label: 'Draw', on: false });
+    flush();
+    expect(shown()).toEqual(['a', '1 more']);
+  });
 });

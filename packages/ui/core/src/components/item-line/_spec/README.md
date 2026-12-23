@@ -53,11 +53,14 @@ head). Code comments cite its sections (`item-line §2`).
   button now at its place in its block, else the one before, else the line's first.
 - **Rows are made as a menu is about to open** (the items' faces now), never while it is open; a block's named groups
   are sections under their names where it has more than one.
-- **The blocks are one height with one edge**, buttons bare in them, a separator between groups. Why: blocks of
+- **The blocks are one height with one edge**, buttons bare in them, a separator between groups, whatever
+  stands on either side (it goes with its group's first item, and the fit counts it). Why: blocks of
   different heights and cut edges beside each other read as a fault.
 
 ## 4. Items that come and go
 
 A module's items are drawn while registered: the line draws a toolbar block an item, made once for it and kept while it
-stays, so an item that stays keeps its button and the focus on it. An item not `visible` is not on the line. An app
+stays, so an item that stays keeps its button and the focus on it. An item not `visible` is not on the line, nor is one that
+names a command nobody registered: no room, no surface, no row. Whether one is on is its command's word (`keep: 'on'`, the
+menu's icon). An app
 keeps its item objects: a new object is a new item.
