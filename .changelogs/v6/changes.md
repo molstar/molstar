@@ -353,7 +353,7 @@ summarized under [New packages](#new-packages), not listed change by change.
   `SortedArray` (the elements of a typical unit) is treated as a range. `find` 1.25–1.35× (one find per atom, 186k
   atoms: r 4 Å 108 → 82 ms, r 6.4 Å 199 → 153 ms; 7qpd r 4 Å 8.4 → 6.5 ms), `approxNearest` ~1.2×, `nearest` ~6 %
   (#1992)
-- `formatGenomic(n, step)` in `@molstar/core`'s `util/number`: a genomic position in bases, kb or Mb, chosen by a
+- `formatGenomic(n, step)` in `@molstar/core`'s `util/genomic`: a genomic position in bases, kb or Mb, chosen by a
   ruler's tick step.
 - `formatCount` (counts in words: exact, short, "N of M", an estimate, by locale).
 - `@molstar/core/util/sequence-constants`: the standard component of each letter by alphabet and its inverse

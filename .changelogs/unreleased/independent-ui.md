@@ -74,6 +74,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
   model, a symmetry's radius, the density's radius, component options and a membrane's opacity follow the drag; a
   transfer function follows when it rests
 - A drag through models says one line in the log, at its end
+- A command cancelled while its code loads ends at once and changes nothing
+- A production build writes the UI's styles compactly
 
 ## UI
 

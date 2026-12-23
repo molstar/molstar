@@ -67,6 +67,8 @@
 - On the base too, by reading: with no canvas, `camera.frame` frames a structure moved by a decorator where it was (`frameSpheres` skips
   a structure made of another; a volume's is right). Not this work's: into Struct\*'s TODO at FINALIZE. Done when: the last of a chain
   is framed, by a test.
+- On the base too: commands that load their code inside their own run (`lazyChunk`: data loads, volume, particles, mvs) do not look at
+  the signal while it loads; `lazyRuns`' do. Into Struct\*'s TODO at FINALIZE. Done when: a cancel in that time changes nothing, by a test.
 - The shell's heads stay off `ItemLine` (decided: their few buttons never yield, so it is no less code).
 
 ## Questions for the next gate

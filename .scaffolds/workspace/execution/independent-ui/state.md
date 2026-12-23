@@ -11,11 +11,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## In progress
 
-- SLIM, `upstream/slim`, `.claude/worktrees/iui-shell`: its review's fixes.
+The close: checks, pictures, both apps by hand.
 
 ## Next
 
-1. SLIM merged; then the close.
+1. The pull request's message; FINALIZE.
 
 ## Blocked
 
@@ -42,3 +42,5 @@ no row under the pointer, names in specs that do not resolve. What read well: co
 off and on (520 rounds, nodes and listeners constant).
 
 START: the newcomer's first page from the README alone is 26 lines (57 before), 122 kB; the second 210 kB (303 before).
+
+SLIM: Struct\*'s start 5789 kB, 1887.2 gzipped (base 5846, 1887.2).
