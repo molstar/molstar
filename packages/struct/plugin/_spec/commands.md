@@ -124,7 +124,8 @@ and `safe` (the descriptions' audio links run them, plugin › Markdown). Never 
   too.
 - **The adapter** (`toDefinition`) makes each one ui's definition: `needs` folded into `when` (a need not composed:
   `blocked`, `struct.command.needs-missing`, `data.needs`; `page` is never composed headless), `run` through the runner;
-  `definitionOf` finds the Struct\* definition again.
+  `definitionOf` finds the Struct\* definition again. A `when` that reads what no scene event tells of names it
+  (`whenChanged`, ui commands §7: the camera's the views, Undo's and Redo's the history), so a button follows it.
 - **A `target` param that is a free value** (a `TargetInput`) reads as the `target` format in the menu's sentence
   (`fields.target`, read when first wanted), unless the command declares its own `target` field. Why in the adapter:
   every area's target commands get the sentence at once, from the one convention they already follow.

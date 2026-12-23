@@ -85,9 +85,8 @@ export function createAlbum() {
     g.commit();
   };
 
-  // What the commands see. The history's states are in it: whether a command can run is asked again when it changes.
-  const { undoBlocked, canRedo } = history;
-  const context = derive([chosen, undoBlocked, canRedo], (photos, undo, redo) => ({ photos, undo, redo }));
+  // What the commands see: whether one can run is asked again when it changes (Undo and Redo follow the history itself)
+  const context = derive(chosen, (photos) => ({ photos }));
   const commands = new CommandManager({ context, formats: { get: () => undefined } });
   commands.register([
     ...historyCommands(history),

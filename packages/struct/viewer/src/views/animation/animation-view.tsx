@@ -35,11 +35,10 @@ export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
             open
             footer={() => (
               <ActionFooter
-                label="Play"
+                action={{ label: 'Play', run: () => void model.play() }}
                 busy={model.busy}
                 info={derive(playing, (p) => (p ? `Playing: ${p}` : ''))}
-                secondary={{ label: 'Stop', onClick: () => void model.stop() }}
-                onApply={() => void model.play()}
+                secondary={{ label: 'Stop', run: () => void model.stop() }}
               />
             )}
           >
@@ -63,11 +62,10 @@ export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
             open
             footer={() => (
               <ActionFooter
-                label="Apply"
+                action={{ label: 'Apply', run: () => void model.applyWiggle() }}
                 busy={model.busy}
                 onReset={() => model.wiggle.reset()}
-                secondary={{ label: 'Clear', onClick: () => void model.clearWiggle() }}
-                onApply={() => void model.applyWiggle()}
+                secondary={{ label: 'Clear', run: () => void model.clearWiggle() }}
               />
             )}
           >

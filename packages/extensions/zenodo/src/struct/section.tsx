@@ -29,11 +29,12 @@ export const ZenodoSection = domView<StructViewContext>(({ ctx }) => {
           <div data-zenodo-record="">
             <ParamsForm form={model.record} />
             <ActionFooter
-              label="Load Record"
+              action={{
+                label: 'Load Record',
+                reason: derive(noRecord, (none) => (none ? "Type a Zenodo record's id, DOI or link" : undefined)),
+                run: () => void model.list(),
+              }}
               busy={model.busy}
-              disabled={noRecord}
-              reason="Type a Zenodo record's id, DOI or link"
-              onApply={() => void model.list()}
             />
           </div>
         )}
@@ -60,7 +61,7 @@ export const ZenodoSection = domView<StructViewContext>(({ ctx }) => {
           ) : (
             <div data-zenodo-import="">
               <ParamsForm form={form} />
-              <ActionFooter label="Import File" busy={model.busy} onApply={() => void model.load()} />
+              <ActionFooter action={{ label: 'Import File', run: () => void model.load() }} busy={model.busy} />
             </div>
           )
         }

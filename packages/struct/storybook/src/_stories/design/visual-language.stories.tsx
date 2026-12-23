@@ -24,12 +24,8 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
-import {
-  Toolbar,
-  type ToolbarFace,
-  type ToolbarGroup,
-  type ToolbarMenuRow,
-} from '@molstar/ui/components/toolbar/toolbar';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { Toolbar, type ToolbarGroup } from '@molstar/ui/components/toolbar/toolbar';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { Loading, SkeletonRows } from '@molstar/ui/components/skeleton/skeleton';
 import { type Child, onCleanup } from '@molstar/ui/dom';
@@ -506,7 +502,7 @@ export const EmphasisDoDont = live(() => (
               {form(colorAndOpacity)}
             </ViewStack>
             <ViewFooter>
-              <ActionFooter label="Apply" onApply={() => {}} />
+              <ActionFooter action={{ label: 'Apply', run: () => {} }} />
             </ViewFooter>
           </>
         )}
@@ -1062,7 +1058,7 @@ export const SelectionSummary = live(() => (
             </ViewStack>
           </ViewStack>
           <ViewFooter>
-            <ActionFooter label="Apply" onApply={() => {}} />
+            <ActionFooter action={{ label: 'Apply', run: () => {} }} />
           </ViewFooter>
         </>
       )}
@@ -1094,11 +1090,10 @@ function ExportCard(props: { auto: boolean }) {
             open
             footer={() => (
               <ActionFooter
-                label="Download"
+                action={{ label: 'Download', run: () => {} }}
                 info={info}
                 onReset={() => {}}
-                onApply={() => {}}
-                secondary={{ label: 'Copy', onClick: () => {} }}
+                secondary={{ label: 'Copy', run: () => {} }}
               />
             )}
           >
@@ -1169,7 +1164,7 @@ function choiceRows(
   group: string,
   options: readonly (readonly [string, string, IconName?])[],
   heading?: string,
-): ToolbarMenuRow[] {
+): MenuItem[] {
   return options.map(([id, label, icon], i) => ({
     id: `${group}-${id}`,
     label,
@@ -1177,7 +1172,7 @@ function choiceRows(
     group,
     ...(heading && i === 0 ? { heading } : {}),
     choice: true,
-    pressed: derive(value, (v) => v === id),
+    on: derive(value, (v) => v === id),
     run: () => value.set(id),
   }));
 }
@@ -1193,16 +1188,12 @@ function canvasToolbar(): ToolbarGroup[] {
       id: 'interact',
       label: 'Interaction',
       items: [
-        { id: 'spin', icon: 'rotate-3d', title: 'Spin', pressed: spin, run: () => spin.set(!spin.value) },
+        { id: 'spin', icon: 'rotate-3d', label: 'Spin', on: spin, run: () => spin.set(!spin.value) },
         {
           id: 'mode',
           icon: 'mouse-pointer-click',
-          title: 'Select: Residue',
-          face: derive(level, (l): ToolbarFace => {
-            const at = pickLevels.find((p) => p[0] === l);
-            return { icon: 'mouse-pointer-click', title: `Select: ${at?.[1] ?? l}` };
-          }),
-          pressed: select,
+          label: derive(level, (l) => `Select: ${pickLevels.find((p) => p[0] === l)?.[1] ?? l}`),
+          on: select,
           badge: derive(level, (l) => pickLevels.find((p) => p[0] === l)?.[2]),
           run: () => select.set(!select.value),
           menu: [
@@ -1228,7 +1219,7 @@ function canvasToolbar(): ToolbarGroup[] {
         {
           id: 'camera',
           icon: 'focus',
-          title: 'Reset the camera',
+          label: 'Reset the camera',
           run: () => {},
           menu: [
             { id: 'reset', label: 'Reset', run: () => {} },
@@ -1239,7 +1230,7 @@ function canvasToolbar(): ToolbarGroup[] {
         {
           id: 'expand',
           icon: 'maximize-2',
-          title: 'Expand the viewport',
+          label: 'Expand the viewport',
           run: () => {},
           menu: [
             { id: 'expand', label: 'Expand viewport', run: () => {} },
@@ -1251,7 +1242,7 @@ function canvasToolbar(): ToolbarGroup[] {
     {
       id: 'look',
       label: 'Look',
-      items: [{ id: 'illumination', icon: 'sun', title: 'Illumination and look', run: () => {} }],
+      items: [{ id: 'illumination', icon: 'sun', label: 'Illumination and look', run: () => {} }],
     },
     {
       id: 'more',
@@ -1260,12 +1251,12 @@ function canvasToolbar(): ToolbarGroup[] {
         {
           id: 'more',
           icon: 'ellipsis',
-          title: 'More',
+          label: 'More',
           menu: [
-            { id: 'export', label: 'Export', icon: 'image', hint: '⌘E', group: 'out', run: () => {} },
-            { id: 'measure', label: 'Measure', icon: 'ruler', hint: 'M', group: 'tools', run: () => {} },
+            { id: 'export', label: 'Export', icon: 'image', keys: 'mod+E', group: 'out', run: () => {} },
+            { id: 'measure', label: 'Measure', icon: 'ruler', keys: 'M', group: 'tools', run: () => {} },
             { id: 'canvas', label: 'Canvas settings', icon: 'settings', group: 'tools', run: () => {} },
-            { id: 'xr', label: 'Enter XR', icon: 'glasses', group: 'tools', disabled: 'No XR device', run: () => {} },
+            { id: 'xr', label: 'Enter XR', icon: 'glasses', group: 'tools', reason: 'No XR device', run: () => {} },
           ],
         },
       ],

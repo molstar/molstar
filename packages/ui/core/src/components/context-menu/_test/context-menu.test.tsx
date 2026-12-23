@@ -16,7 +16,7 @@ import { jsdomSheetText } from '../../../testing/sheet.js';
 import {
   AimStopMs,
   aimsAt,
-  type ContextMenuItem,
+  type MenuItem,
   installMenuPress,
   menuPressActive,
   openContextMenu,
@@ -24,6 +24,8 @@ import {
   openMenuBelow,
   openMenuBeside,
 } from '../context-menu.js';
+import type { OwnAction } from '../../action/action.js';
+import type { MenuPlace } from '../menu-level.js';
 
 afterEach(() => {
   // A menu left open is closed first (one Escape: a layer whose element is gone releases itself, so none is left to
@@ -123,7 +125,7 @@ describe('openContextMenu', () => {
     document.body.append(root);
     const run = vi.fn();
     openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'a', label: 'Off', disabled: 'Nothing selected', run },
+      { id: 'a', label: 'Off', reason: 'Nothing selected', run },
       { id: 'b', label: 'On', run: () => {} },
     ]);
     const [off, on] = root.querySelectorAll<HTMLElement>('[role="menuitem"]');
@@ -213,7 +215,7 @@ describe('openMenuBeside', () => {
     return el;
   };
   const choice = (chosen: string) =>
-    ['light', 'dark', 'auto'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() }));
+    ['light', 'dark', 'auto'].map((id) => ({ id, label: id, choice: true, on: id === chosen, run: vi.fn() }));
 
   it('a choice: radio rows, the chosen one checked and focused', () => {
     const root = document.createElement('div');
@@ -234,7 +236,7 @@ describe('openMenuBeside', () => {
     const run = vi.fn();
     const close = openMenuBeside(root, button({ left: 900, top: 100, width: 32, height: 32 }), [
       { id: 'select', label: 'Select', run: vi.fn() },
-      { id: 'legend', label: 'Show legend', checked: true, toggle: true, run },
+      { id: 'legend', label: 'Show legend', on: true, run },
     ]);
     const box = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
     expect(box.getAttribute('aria-checked')).toBe('true');
@@ -311,7 +313,7 @@ describe('the theme of where a menu opens from (context-menu §5)', () => {
     const tool = document.createElement('button');
     part.append(tool);
     root.append(part);
-    const items: ContextMenuItem[] = [
+    const items: MenuItem[] = [
       { id: 'sub', label: 'More', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
     ];
     let close = openMenuBelow(root, tool, items);
@@ -340,7 +342,7 @@ describe('the theme of where a menu opens from (context-menu §5)', () => {
     document.body.append(root);
     const tool = document.createElement('button');
     root.append(tool);
-    const items: ContextMenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
+    const items: MenuItem[] = [{ id: 'a', label: 'A', run: () => {} }];
     let close = openMenuBelow(root, tool, items);
     const menu = () => root.ownerDocument.querySelector<HTMLElement>('[role="menu"]')!;
     expect(menu().hasAttribute('data-msui-theme')).toBe(false);
@@ -403,7 +405,7 @@ describe('a submenu (a flyout)', () => {
   it('a key hint written with "mod" shows as this platform says it (never "mod"), at the row\'s end', () => {
     const root = document.createElement('div');
     document.body.append(root);
-    openContextMenu(root, { x: 0, y: 0 }, [{ id: 'a', label: 'Save', shortcut: 'mod+S', run: () => {} }]);
+    openContextMenu(root, { x: 0, y: 0 }, [{ id: 'a', label: 'Save', keys: 'mod+S', run: () => {} }]);
     const kbd = root.querySelector('[role="menuitem"] kbd')!;
     expect(kbd.textContent).not.toContain('mod');
     expect(['⌘S', 'Ctrl+S']).toContain(kbd.textContent);
@@ -414,7 +416,7 @@ describe('a submenu (a flyout)', () => {
     const root = document.createElement('div');
     document.body.append(root);
     openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'a', label: 'Both', shortcut: 'K', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
+      { id: 'a', label: 'Both', keys: 'K', run: () => {}, items: [{ id: 'b', label: 'Sub', run: () => {} }] },
     ]);
     const row = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
     expect(row.children).toHaveLength(2);
@@ -504,7 +506,7 @@ describe('a submenu (a flyout)', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const close = openContextMenu(root, { x: 0, y: 0 }, [
-      { id: 'grid', label: 'Grid', shortcut: 'G', checked: true, toggle: true, run: vi.fn() },
+      { id: 'grid', label: 'Grid', keys: 'G', on: true, run: vi.fn() },
       { id: 'snap', label: 'Snap', run: vi.fn() },
     ]);
     const row = root.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
@@ -517,14 +519,14 @@ describe('a submenu (a flyout)', () => {
     close();
   });
 
-  it('a row says a value as it is, a group its heading; a greyed row may give no reason; a check follows its state', () => {
+  it('a row says a value as it is, a group its heading; a greyed row its reason; a check follows its state', () => {
     const root = document.createElement('div');
     document.body.append(root);
     const snap = new State(false);
     const close = openContextMenu(root, { x: 0, y: 0 }, [
       { id: 'size', label: 'Size', hint: '12 px', run: vi.fn() },
-      { id: 'grid', label: 'Grid', heading: 'Snapping', disabled: true, run: vi.fn() },
-      { id: 'snap', label: 'Snap', checked: snap, toggle: true, run: vi.fn() },
+      { id: 'grid', label: 'Grid', heading: 'Snapping', reason: 'Nothing to snap to', run: vi.fn() },
+      { id: 'snap', label: 'Snap', on: snap, run: vi.fn() },
     ]);
     const [size, grid, box] = [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
     expect(size.textContent).toBe('Size12 px');
@@ -533,7 +535,7 @@ describe('a submenu (a flyout)', () => {
     // the heading takes the separator's place
     expect(root.querySelector('[role="separator"]')).toBeNull();
     expect(grid.getAttribute('aria-disabled')).toBe('true');
-    expect(grid.hasAttribute('aria-description')).toBe(false);
+    expect(grid.getAttribute('aria-description')).toBe('Nothing to snap to');
     grid.click();
     expect(root.querySelector('[role="menu"]')).not.toBeNull();
     expect(box.getAttribute('aria-checked')).toBe('false');
@@ -550,7 +552,13 @@ describe('a submenu (a flyout)', () => {
       id: 'color',
       label: 'Color',
       run: vi.fn(),
-      items: ['confidence', 'strand', 'element'].map((id) => ({ id, label: id, checked: id === chosen, run: vi.fn() })),
+      items: ['confidence', 'strand', 'element'].map((id) => ({
+        id,
+        label: id,
+        choice: true,
+        on: id === chosen,
+        run: vi.fn(),
+      })),
     });
     const flyout = (chosen?: string, by: 'key' | 'press' = 'key') => {
       root.innerHTML = '';
@@ -581,13 +589,13 @@ describe('a submenu (a flyout)', () => {
       id,
       label: id,
       run: vi.fn(),
-      ...(checked === undefined ? {} : { checked }),
+      ...(checked === undefined ? {} : { choice: true, on: checked }),
       onActive: () => {
         log.push(`on ${id}`);
         return () => log.push(`end ${id}`);
       },
     });
-    const press = (items: ContextMenuItem[]) => {
+    const press = (items: MenuItem[]) => {
       root.innerHTML = '';
       openContextMenu(root, { x: 10, y: 20 }, [{ id: 'move', label: 'Move to', run: vi.fn(), items }]);
       const parent = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
@@ -784,12 +792,14 @@ describe('a submenu (a flyout)', () => {
   });
 });
 
+type OwnRow = OwnAction & MenuPlace;
+
 describe('onActive: a row\u2019s preview', () => {
-  const open = (extra: Partial<ContextMenuItem> = {}) => {
+  const open = (extra: Partial<OwnRow> = {}) => {
     const root = document.createElement('div');
     document.body.append(root);
     const log: string[] = [];
-    const item = (id: string, more: Partial<ContextMenuItem> = {}): ContextMenuItem => ({
+    const item = (id: string, more: Partial<OwnRow> = {}): MenuItem => ({
       id,
       label: id,
       run: () => log.push(`run ${id}`),
@@ -802,7 +812,7 @@ describe('onActive: a row\u2019s preview', () => {
     const close = openContextMenu(
       root,
       { x: 0, y: 0 },
-      [item('a'), item('b'), item('c', { disabled: 'not here', ...extra })],
+      [item('a'), item('b'), item('c', { reason: 'not here', ...extra })],
       () => log.push('closed'),
     );
     const rows = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
@@ -844,7 +854,7 @@ describe('onActive: a row\u2019s preview', () => {
 });
 
 describe('menu aim: a flyout kept while the pointer heads into it', () => {
-  const items = (pick: () => void): ContextMenuItem[] => [
+  const items = (pick: () => void): MenuItem[] => [
     { id: 'controls', label: 'Controls', run: vi.fn(), items: [{ id: 'a', label: 'Orbit', run: pick }] },
     { id: 'hide', label: 'Hide', run: vi.fn() },
     { id: 'reset', label: 'Reset', run: vi.fn() },
@@ -895,8 +905,8 @@ describe('menu aim: a flyout kept while the pointer heads into it', () => {
     try {
       const anchor = document.createElement('button');
       const opens = [
-        (root: HTMLElement, list: ContextMenuItem[]) => openContextMenu(root, { x: 10, y: 20 }, list),
-        (root: HTMLElement, list: ContextMenuItem[]) => openMenuBeside(root, anchor, list),
+        (root: HTMLElement, list: MenuItem[]) => openContextMenu(root, { x: 10, y: 20 }, list),
+        (root: HTMLElement, list: MenuItem[]) => openMenuBeside(root, anchor, list),
       ];
       for (const open of opens) {
         const root = document.createElement('div');
@@ -1061,7 +1071,7 @@ describe('menus open on the press', () => {
     });
     try {
       const runs: string[] = [];
-      const list = (name: string): ContextMenuItem[] => [
+      const list = (name: string): MenuItem[] => [
         { id: 'a', label: 'Rename', run: () => runs.push(`${name} rename`) },
         { id: 'b', label: 'Remove', run: () => runs.push(`${name} remove`) },
       ];

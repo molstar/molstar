@@ -8,11 +8,16 @@
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { formatCount } from '@molstar/core/util/number';
-import type { CommandItem } from '../commands/items.js';
 import type { IconRef } from '../components/icon/icon.js';
-import { Toolbar, type ToolbarItem, type ToolbarMenuRow } from '../components/toolbar/toolbar.js';
+import type { MenuItem } from '../components/context-menu/menu-level.js';
+import { Toolbar, type ToolbarItem } from '../components/toolbar/toolbar.js';
 import { type Child, on, Show } from '../dom/index.js';
-import { SelectionSummary, type SelectionSummaryProps } from '../status/selection-summary.js';
+import {
+  followActions,
+  type SelectionAction,
+  SelectionSummary,
+  type SelectionSummaryProps,
+} from '../status/selection-summary.js';
 import { DefaultStatusLabels } from '../status/status-labels.js';
 import { forgetFonts, measureText } from '../styles/measure.js';
 import { classes } from './_generated/toolbar-line.module.css.js';
@@ -39,7 +44,10 @@ export interface LineSubjectEmpty {
 
 /** The subject's content and its place on the line. */
 export interface LineSubject
-  extends Pick<SelectionSummaryProps, 'count' | 'label' | 'focus' | 'clear' | 'actions' | 'onMore' | 'labels'> {
+  extends Pick<
+    SelectionSummaryProps,
+    'count' | 'label' | 'focus' | 'clear' | 'actions' | 'source' | 'onMore' | 'labels'
+  > {
   /** Its least width on the line (px, default `LineSubjectMinWidth`, 120). */
   readonly minWidth?: number;
   /** Its icon form's icon (default `scan`): the count a badge on it, its menu the actions. */
@@ -73,7 +81,7 @@ export interface LineSubjectPart {
   icon(): Child;
 }
 
-const NoActions = new State<readonly CommandItem[]>([]);
+const NoActions = new State<readonly SelectionAction[]>([]);
 const NoElement = new State<Element | undefined>(undefined);
 const NoWidths: readonly number[] = Object.freeze([]);
 
@@ -100,7 +108,8 @@ export function subjectPart(props: LineSubject, at?: ReadonlyState<Element | und
     ? (empty.width as ReadonlyState<number>)
     : new State((empty?.width as number | undefined) ?? 0);
   const selected = derive(props.count, (n) => n > 0);
-  const widths = derive([props.count, words, actions, at ?? NoElement, emptyWidth], (n, w, list, el, wide) => {
+  const shown = followActions(actions, props.source);
+  const widths = derive([props.count, words, shown, at ?? NoElement, emptyWidth], (n, w, list, el, wide) => {
     // the line not in the page yet: its theme not known, nothing measured (the line fits nothing before it is)
     if (at && !el) return NoWidths;
     if (empty && n <= 0) {
@@ -112,7 +121,8 @@ export function subjectPart(props: LineSubject, at?: ReadonlyState<Element | und
     forgetFonts(el);
     // its words (a button's pad each side), its ✕, its actions with their words, its ⋯, a gap between
     let own = measureText(w, 'md', el) + 4 * s.fieldGap + s.button + (more && s.fieldGap + more);
-    for (const a of list) own += s.fieldGap + s.button + (a.icon ? 2 * s.fieldGap : 0) + measureText(a.label, 'sm', el);
+    for (const a of list)
+      own += s.fieldGap + s.button + (a.now.icon ? 2 * s.fieldGap : 0) + measureText(a.now.label, 'sm', el);
     return [Math.max(own, min), min, lineButtonWidth(short(n), el) + more];
   });
   const stop = { at: 0 };
@@ -139,19 +149,13 @@ export function subjectPart(props: LineSubject, at?: ReadonlyState<Element | und
       ),
     icon: () => {
       const none = (e: LineSubjectEmpty) => (
-        <Toolbar groups={[{ id: 'empty', items: [e.icon] }]} aria-label={e.icon.title} />
+        <Toolbar groups={[{ id: 'empty', items: [e.icon] }]} aria-label={labels.selection} source={props.source} />
       );
       // its rows built as its menu is about to open (the actions' states now), then Clear
-      const rows = new State<readonly ToolbarMenuRow[]>([], Object.is);
+      const rows = new State<readonly MenuItem[]>([], Object.is);
       const fill = () =>
         rows.set([
-          ...actions.value.map((a) => ({
-            id: a.id,
-            label: a.label,
-            ...(a.icon ? { icon: a.icon } : {}),
-            ...(a.disabled ? { disabled: a.disabled } : {}),
-            run: () => a.run(),
-          })),
+          ...actions.value.map(({ hint, ...a }) => a),
           {
             id: '\u0000clear',
             label: labels.clearSelection,
@@ -164,8 +168,7 @@ export function subjectPart(props: LineSubject, at?: ReadonlyState<Element | und
         {
           id: 'subject',
           icon,
-          title: words.value,
-          face: derive(words, (title) => ({ icon, title })),
+          label: words,
           caption: derive(props.count, short),
           menu: rows,
         },
@@ -174,10 +177,12 @@ export function subjectPart(props: LineSubject, at?: ReadonlyState<Element | und
         items.push({
           id: 'subject-more',
           icon: 'ellipsis',
-          title: labels.moreSelection,
-          run: (anchor) => props.onMore?.(anchor, { side: 'below', keyboard: false }),
+          label: labels.moreSelection,
+          run: (anchor) => props.onMore?.(anchor!, { side: 'below', keyboard: false }),
         });
-      const bar = (<Toolbar groups={[{ id: 'subject', items }]} aria-label={labels.selection} />) as HTMLElement;
+      const bar = (
+        <Toolbar source={props.source} groups={[{ id: 'subject', items }]} aria-label={labels.selection} />
+      ) as HTMLElement;
       const opening = (e: Event) => {
         const target = e.target as Element;
         if (!target.closest || target.closest('[role="menu"]')) return;

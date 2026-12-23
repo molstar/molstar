@@ -10,7 +10,7 @@
 // chunk's (`volume-inspector.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { VolumeInfo, VolumeLevelInfo } from '@molstar/struct-plugin/default';
@@ -82,7 +82,7 @@ export class VolumeRows {
   }
 
   /** A volume's "…": Add representation › (its types), then the tree's own (Move…, Clip this…, Remove). */
-  volumeMenu(ref: Ref): ContextMenuItem[] {
+  volumeMenu(ref: Ref): MenuItem[] {
     if (this.host.plugin.commands.get('volume.add-representation') === undefined) return [];
     return [
       {
@@ -99,7 +99,7 @@ export class VolumeRows {
     ];
   }
 
-  reprMenu(ref: Ref): ContextMenuItem[] {
+  reprMenu(ref: Ref): MenuItem[] {
     return [
       { id: 'remove', label: 'Remove', icon: 'trash-2', run: () => void this.host.run('volume.remove', { ref }) },
     ];

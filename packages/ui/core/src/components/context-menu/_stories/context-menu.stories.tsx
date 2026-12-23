@@ -14,7 +14,7 @@ import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';
 import { Popover } from '../../popover/popover.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
-import { type ContextMenuItem, openContextMenu } from '../context-menu.js';
+import { type MenuItem, openContextMenu } from '../context-menu.js';
 
 const meta: Meta = { title: 'Components/Context menu' };
 export default meta;
@@ -22,7 +22,7 @@ export default meta;
 const area =
   'display: grid; place-items: center; height: 240px; margin: var(--msui-space-4); border-radius: var(--msui-radius-lg); background: var(--msui-surface); color: var(--msui-text-muted);';
 
-function Area(props: { items: (ran: (what: string) => void) => readonly ContextMenuItem[]; hint: string }) {
+function Area(props: { items: (ran: (what: string) => void) => readonly MenuItem[]; hint: string }) {
   const ran = state('nothing yet');
   let root!: HTMLElement;
   return (
@@ -61,8 +61,8 @@ export const WithIcons: StoryObj = {
       <Area
         hint="Right-click here"
         items={(ran) => [
-          { id: 'focus', label: 'Focus', icon: 'scan', shortcut: 'F', run: () => ran('Focus') },
-          { id: 'hide', label: 'Hide', icon: 'eye-off', shortcut: 'H', run: () => ran('Hide') },
+          { id: 'focus', label: 'Focus', icon: 'scan', keys: 'F', run: () => ran('Focus') },
+          { id: 'hide', label: 'Hide', icon: 'eye-off', keys: 'H', run: () => ran('Hide') },
           { id: 'snapshot', label: 'Take a snapshot', icon: 'camera', run: () => ran('Snapshot') },
           { id: 'measure', label: 'Measure', run: () => ran('Measure') },
           {
@@ -71,7 +71,7 @@ export const WithIcons: StoryObj = {
             hint: 'As the file says, else the ones the scale bar shows (a long value wraps)',
             run: () => ran('Units'),
           },
-          { id: 'remove', label: 'Remove', icon: 'trash-2', disabled: 'Nothing selected', run: () => ran('Remove') },
+          { id: 'remove', label: 'Remove', icon: 'trash-2', reason: 'Nothing selected', run: () => ran('Remove') },
         ]}
       />
     )),
@@ -84,9 +84,9 @@ export const Plain: StoryObj = {
       <Area
         hint="Right-click here"
         items={(ran) => [
-          { id: 'copy', label: 'Copy', shortcut: '⌘C', run: () => ran('Copy') },
-          { id: 'paste', label: 'Paste', shortcut: '⌘V', run: () => ran('Paste') },
-          { id: 'select-all', label: 'Select all', shortcut: '⌘A', run: () => ran('Select all') },
+          { id: 'copy', label: 'Copy', keys: 'mod+C', run: () => ran('Copy') },
+          { id: 'paste', label: 'Paste', keys: 'mod+V', run: () => ran('Paste') },
+          { id: 'select-all', label: 'Select all', keys: 'mod+A', run: () => ran('Select all') },
         ]}
       />
     )),

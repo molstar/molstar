@@ -189,7 +189,7 @@ function FooterView() {
       </ExpandableList>
     </ViewStack>,
     <ViewFooter>
-      <ActionFooter label="Download" onApply={() => {}} onReset={() => {}} info="1920 × 1080, about 2 MB" />
+      <ActionFooter action={{ label: 'Download', run: () => {} }} onReset={() => {}} info="1920 × 1080, about 2 MB" />
     </ViewFooter>,
   ];
 }
@@ -223,7 +223,7 @@ function ComposedView() {
       </ExpandableList>
     </ViewStack>,
     <ViewFooter>
-      <ActionFooter label="Apply" onApply={() => {}} onReset={() => {}} />
+      <ActionFooter action={{ label: 'Apply', run: () => {} }} onReset={() => {}} />
     </ViewFooter>,
   ];
 }
@@ -537,7 +537,7 @@ export const Footer = stage(() => (
         view={() => [
           <ViewStack>{form({ animations: PD.Boolean(true) })}</ViewStack>,
           <ViewFooter>
-            <ActionFooter label="Apply" onApply={() => {}} />
+            <ActionFooter action={{ label: 'Apply', run: () => {} }} />
           </ViewFooter>,
         ]}
         options={{ title: 'Settings', height: 240 }}
@@ -549,7 +549,7 @@ export const Footer = stage(() => (
           <ViewStack>
             {form({ animations: PD.Boolean(true) })}
             <ViewFooter>
-              <ActionFooter label="Apply" onApply={() => {}} />
+              <ActionFooter action={{ label: 'Apply', run: () => {} }} />
             </ViewFooter>
           </ViewStack>
         )}

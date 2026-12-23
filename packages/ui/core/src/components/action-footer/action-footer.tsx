@@ -6,44 +6,42 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { type MaybeReactive, on, requireScope, runInScope, Show, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
+import { type Action, type ActionNow, type ActionSource, actionKeys, actionTip, readAction } from '../action/action.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/action-footer.module.css.js';
 
+/** A lesser action beside the footer's own: an action (action §1), drawn while `shown`. */
+export type FooterAction = Action & {
+  /** While false, not drawn (an action on a result, only while there is one); default true. */
+  shown?: MaybeReactive<boolean>;
+};
+
 export interface ActionFooterProps {
-  /** What applying does ("Download", "Create"). Needed with `onApply`. */
-  label?: MaybeReactive<string>;
+  /**
+   * What applying does (action §1: "Download", "Create"); its `reason` said in its tooltip, on hover and on focus (it
+   * stays focusable: `aria-disabled`), and as its accessible description. None: the footer has no apply action (a block
+   * that applies as it is edited: set defaults only).
+   */
+  action?: Action;
+  /** Reads the actions that name a command (action §2). */
+  source?: ActionSource;
   /** Running: the action shows progress and is disabled. */
   busy?: MaybeReactive<boolean>;
-  /** Not possible yet (not enough selected): the action is disabled, no progress. */
-  disabled?: MaybeReactive<boolean>;
-  /**
-   * Why it is disabled ("Select something first"): while `disabled`, the action says it in its tooltip, on hover and
-   * on focus (it stays focusable: `aria-disabled`), and as its accessible description.
-   */
-  reason?: MaybeReactive<string | undefined>;
   /** The action's tooltip while it can run (what it reads, the formats it takes). */
   title?: MaybeReactive<string | undefined>;
-  /** Applies; without it the footer has no apply action (a block that applies as it is edited: set defaults only). */
-  onApply?(): void;
   /** Set defaults (the form's reset); without it, no reset button. */
   onReset?(): void;
   /** A quiet line after the reset (the output's size). */
   info?: MaybeReactive<string>;
   /**
-   * A second, lesser action before the main one (Copy, Clear): in the muted text color; `reason` while it cannot run
-   * (Clear all with nothing to clear): `aria-disabled`, said as its tooltip and description, a press does nothing. The
-   * main one busy, it works still (Copy a result while the next one is made): one that cannot then gives its `reason`.
+   * A second, lesser action before the main one (Copy, Clear): in the muted text color; its `reason` while it cannot run
+   * (Clear all with nothing to clear). The main one busy, it works still (Copy a result while the next one is made): one
+   * that cannot then gives its `reason`.
    */
-  secondary?: {
-    label: string;
-    onClick(): void;
-    reason?: MaybeReactive<string | undefined>;
-    /** While false, not drawn (an action on a result, only while there is one); default true. */
-    shown?: MaybeReactive<boolean>;
-  };
+  secondary?: FooterAction;
   /**
    * An icon button (an `x`, ghost) that ends the info line and clears what it says (a result kept, dropped), `label`
    * its name and tooltip; `shown` while false, not drawn. Pressed, it goes: the focus moves to the action.
@@ -61,12 +59,17 @@ export interface ActionFooterProps {
  */
 export function ActionFooter(props: ActionFooterProps) {
   const busy = held(props.busy, false);
-  const off = held(props.disabled, false);
-  const disabled = derive([busy, off], (b, d) => b || d);
+  const main = props.action && readAction(props.action, props.source);
+  // as it is now; none: no such command, or a footer without an action
+  const now = main ? derive([...main.sources], () => main.now()) : new State<ActionNow | undefined>(undefined);
+  const disabled = derive([busy, now], (b, n) => b || !!n?.reason);
   // Disabled with a reason: `aria-disabled`, so it keeps the focus and the pointer and says why (its tooltip, its
-  // description); busy or without a reason, `disabled` as before.
-  const reason = derive([busy, off, held(props.reason, undefined)], (b, d, r) => (!b && d && r ? r : undefined));
-  const tip = derive([reason, held(props.title, undefined)], (r, t) => r ?? t);
+  // description); busy, `disabled`.
+  const reason = derive([busy, now], (b, n) => (b ? undefined : n?.reason));
+  const tip = derive([now, reason, held(props.title, undefined)], (n, r, t) => {
+    const keys = actionKeys(n);
+    return r || (keys && n ? actionTip(n, t) : t);
+  });
   const reasonId = uniqueId('msui-action-reason');
   const scope = requireScope('ActionFooter');
   const onKey = (e: KeyboardEvent) => {
@@ -77,7 +80,7 @@ export function ActionFooter(props: ActionFooterProps) {
     // The field's value first (forms commit text and numbers on `change`, which a browser may send after the key).
     field.dispatchEvent(new Event('change', { bubbles: true }));
     queueMicrotask(() => {
-      if (!disabled.value) props.onApply?.();
+      if (!disabled.value) main?.press();
     });
   };
   const { secondary, dismiss: clear } = props;
@@ -94,7 +97,7 @@ export function ActionFooter(props: ActionFooterProps) {
   };
   const listen = (footer: HTMLElement) =>
     // The block is its parent, there once the footer is placed in it. No apply action: nothing for Enter to do.
-    props.onApply &&
+    main &&
     queueMicrotask(() => {
       const block = footer.parentElement;
       if (block && !scope.disposed) runInScope(scope, () => on(block, 'keydown', onKey));
@@ -130,50 +133,58 @@ export function ActionFooter(props: ActionFooterProps) {
         </Show>
       ) : null}
       {secondary ? (
-        <Show when={held(secondary.shown, true)}>
-          {() => {
-            const why = held(secondary.reason, undefined);
-            return (
+        <Show when={held(secondary.shown, true)}>{() => <Lesser action={secondary} source={props.source} />}</Show>
+      ) : null}
+      {main ? (
+        <Show when={derive(now, (n) => !!n)}>
+          {() => (
+            <>
               <button
                 type="button"
-                class={classes.secondary}
-                aria-disabled={derive(why, (r) => (r ? 'true' : undefined))}
-                aria-description={derive(why, (r) => r || undefined)}
-                data-tip={derive(why, (r) => r || undefined)}
-                onClick={() => {
-                  if (!why.value) secondary.onClick();
+                class={classes.apply}
+                disabled={busy}
+                aria-disabled={derive(reason, (r) => (r ? 'true' : undefined))}
+                aria-describedby={derive(reason, (r) => (r ? reasonId : undefined))}
+                aria-keyshortcuts={derive(now, (n) => actionKeys(n)?.aria)}
+                data-tip={tip}
+                onClick={(e: MouseEvent) => {
+                  if (!busy.value) main.press(e.currentTarget as HTMLElement);
                 }}
               >
-                <span class={classes.secondaryLabel}>{secondary.label}</span>
+                {/* No icon: the label says it; a spinner only while it runs. */}
+                <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
+                <span>{derive(now, (n) => n?.label ?? '')}</span>
               </button>
-            );
-          }}
+              {/* Its reason, read as its description (`aria-describedby`), not shown: the tooltip shows it. */}
+              <span class={classes.reason} id={reasonId}>
+                {derive(reason, (r) => r ?? '')}
+              </span>
+            </>
+          )}
         </Show>
       ) : null}
-      {props.onApply ? (
-        <button
-          type="button"
-          class={classes.apply}
-          disabled={derive([disabled, reason], (d, r) => d && !r)}
-          aria-disabled={derive(reason, (r) => (r ? 'true' : undefined))}
-          aria-describedby={derive(reason, (r) => (r ? reasonId : undefined))}
-          data-tip={tip}
-          onClick={() => {
-            if (!disabled.value) props.onApply?.();
-          }}
-        >
-          {/* No icon: the label says it; a spinner only while it runs. */}
-          <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
-          <span>{props.label}</span>
-        </button>
-      ) : null}
-      {/* Its reason, read as its description (`aria-describedby`), not shown: the tooltip shows it. */}
-      {props.onApply ? (
-        <span class={classes.reason} id={reasonId}>
-          {derive(reason, (r) => r ?? '')}
-        </span>
-      ) : null}
     </div>
+  );
+}
+
+/** The lesser action's button. */
+function Lesser(props: { action: Action; source: ActionSource | undefined }) {
+  const reader = readAction(props.action, props.source);
+  const now = derive([...reader.sources], () => reader.now());
+  const why = derive(now, (n) => n?.reason);
+  return (
+    <button
+      type="button"
+      class={classes.secondary}
+      hidden={derive(now, (n) => !n)}
+      aria-disabled={derive(why, (r) => (r ? 'true' : undefined))}
+      aria-description={why}
+      aria-keyshortcuts={derive(now, (n) => actionKeys(n)?.aria)}
+      data-tip={derive(now, (n) => (n?.reason || n?.keys ? actionTip(n) : undefined))}
+      onClick={(e: MouseEvent) => reader.press(e.currentTarget as HTMLElement)}
+    >
+      <span class={classes.secondaryLabel}>{derive(now, (n) => n?.label ?? '')}</span>
+    </button>
   );
 }
 

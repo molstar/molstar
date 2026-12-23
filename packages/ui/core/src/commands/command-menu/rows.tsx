@@ -16,7 +16,8 @@ import { type CommandMatch, rowTitle } from '../query.js';
 import { followOn } from '../toggle.js';
 import type { CommandArgs, CommandGroup, CommandMenuItem } from '../types.js';
 import { onCleanup, setAttr, setText, Show, type WatchSource, watch } from '../../dom/index.js';
-import { Icon } from '../../components/icon/icon.js';
+import { type ActionNow, actionKeys, actionNow, readAction } from '../../components/action/action.js';
+import { Icon, type IconRef } from '../../components/icon/icon.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { formatChord } from '../../keys/keys.js';
 import { Keys } from './footer.js';
@@ -40,11 +41,14 @@ export function rowKey(r: Row): string {
     case 'group':
       return `group:${r.group.id}:${r.index}`;
     case 'item':
-      return `item:${r.item.id}:${r.item.label}:${r.index}`;
+      return `item:${r.item.id}:${itemNow(r.item).label}:${r.index}`;
     case 'match':
       return `match:${r.match.command.id}:${r.match.preset?.id ?? ''}:${r.index}:${r.tail ?? ''}`;
   }
 }
+
+/** A prefix's item as it is now. */
+export const itemNow = (item: CommandMenuItem): ActionNow => actionNow(item, undefined)!;
 
 /** The same row as before: its view shows the same (the query's marks are its own `watch`'s). */
 export function sameRow(a: Row, b: Row): boolean {
@@ -109,20 +113,37 @@ export function GroupRow(props: OptionProps & { manager: CommandManager<any>; gr
 
 export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
   const { item } = props;
+  const now = derive([...readAction(item, undefined).sources], () => itemNow(item));
+  const keys = actionKeys(now.value);
+  // why it cannot run in place of its detail, as a command's row
+  const meta = derive(now, (n) => n.reason ?? item.detail ?? '');
   const el = (
     <div
       id={props.id}
       class={classes.row}
       role="option"
+      aria-disabled={derive(now, (n) => (n.reason ? 'true' : undefined))}
+      aria-checked={derive(now, (n) => (n.on === undefined ? undefined : String(n.on)))}
       onClick={() => props.onPick()}
       onPointerMove={() => props.onHover()}
     >
-      <span class={classes.rowSlot}>{item.icon ? <Icon name={item.icon} /> : null}</span>
-      <span class={classes.rowTitle}>{item.label}</span>
-      <span class={classes.rowMeta} title={item.detail || undefined}>
-        {item.detail ?? ''}
+      <span class={classes.rowSlot}>
+        <Show when={derive(now, (n) => n.icon)}>{(icon: IconRef) => <Icon name={icon} />}</Show>
       </span>
-      <span />
+      <span class={classes.rowTitle}>
+        {derive(now, (n) => n.label)}
+        <Show when={derive(now, (n) => !!n.on)}>
+          {() => (
+            <span class={classes.rowOn}>
+              <Icon name="check" />
+            </span>
+          )}
+        </Show>
+      </span>
+      <span class={classes.rowMeta} title={derive(meta, (m) => m || undefined)}>
+        {meta}
+      </span>
+      {keys ? <span class={classes.rowEnd}>{keys.shown}</span> : <span />}
     </div>
   ) as HTMLElement;
   let was = false;

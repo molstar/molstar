@@ -9,16 +9,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { KeyPlatform } from '../../../keys/keys.js';
 import { createRoot } from '../../../dom/index.js';
-import { DragSlopPx } from '../context-menu.js';
+import { DragSlopPx, type MenuItem } from '../context-menu.js';
 import { HoldMs, installMenuRoutes, type MenuRoutesOptions, openRouteMenu } from '../menu-routes.js';
-import { ContextMenus, type MenuRow } from '../routes.js';
+import { ContextMenus } from '../routes.js';
 
 interface Thing {
   readonly kind: string;
   readonly id: string;
 }
 
-const row = (id: string, run: () => void = () => {}): MenuRow => ({ id, label: id, run });
+const row = (id: string, run: () => void = () => {}): MenuItem => ({ id, label: id, run });
 
 let dispose: (() => void) | undefined;
 afterEach(() => {

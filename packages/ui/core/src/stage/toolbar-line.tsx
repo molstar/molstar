@@ -7,7 +7,9 @@
  */
 
 import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
-import { Toolbar, type ToolbarItem, type ToolbarMenuRow, withOwnAction } from '../components/toolbar/toolbar.js';
+import type { IconRef } from '../components/icon/icon.js';
+import type { MenuItem } from '../components/context-menu/menu-level.js';
+import { itemAction, Toolbar, type ToolbarItem, withOwnAction } from '../components/toolbar/toolbar.js';
 import { bind, type Child, effect, For, observeResize, on, onCleanup, Show, setAttr, watch } from '../dom/index.js';
 import { itemsOf } from '../contribution-list.js';
 import { forgetFonts } from '../styles/measure.js';
@@ -236,17 +238,8 @@ export function ToolbarLine(props: ToolbarLineProps) {
   );
 
   const toolItem = (t: ToolbarLineTool): ToolbarItem => ({
-    id: t.id,
-    icon: t.icon,
-    title: t.title,
-    pressed: derive(active, (a) => a === t.id),
-    ...(t.face ? { face: t.face } : {}),
-    ...(t.menu ? { menu: t.menu } : {}),
-    ...(t.badge ? { badge: t.badge } : {}),
-    ...(t.caption ? { caption: t.caption } : {}),
-    ...(t.refused === undefined
-      ? {}
-      : { disabled: isState(t.refused) ? derive(t.refused, (r) => r ?? false) : t.refused }),
+    ...t,
+    on: derive(active, (a) => a === t.id),
     // compact keeps the active tool alone
     visible: derive([compactKept, active], (k, a) => !k || a === t.id),
     run: () => props.onTool?.(t.id),
@@ -257,49 +250,40 @@ export function ToolbarLine(props: ToolbarLineProps) {
       t.length > 0 || o.length > 0 || v.length > 0 || c || (!!activity && a) || s || r.length > 0,
   );
 
-  // The menus' rows, built as a menu is about to open (the items' faces and states now), never while one is open.
-  const refusedNow = (t: ToolbarLineTool) => (isState(t.refused) ? t.refused.value : t.refused);
-  const toolRows = (anchor: () => HTMLElement): ToolbarMenuRow[] => {
+  // The menus' rows, built as a menu is about to open (the items' actions now), never while one is open.
+  const toolRows = (anchor: () => HTMLElement): MenuItem[] => {
     const gs = groups.value;
     return gs.flatMap((g) =>
       g.tools.map((t, i) => {
-        const reason = refusedNow(t);
-        const face = t.face?.value ?? t;
-        const pressed = derive(active, (a) => a === t.id);
-        const run = () => props.onTool?.(t.id);
+        const own = toolItem(t);
         // its menu is its submenu, led by the tool itself
         const menu = isState(t.menu) ? t.menu.value : t.menu;
-        const own: ToolbarItem = { id: t.id, icon: face.icon, title: face.title, pressed, run };
         const items = menu?.length
           ? withOwnAction(own, menu, anchor).map((r) => (r.id === `${t.id}:run` ? { ...r, choice: true } : r))
           : undefined;
         return {
+          ...itemAction(own, anchor),
           id: t.id,
-          label: face.title,
-          icon: face.icon,
           group: `\u0000tools${g.id}`,
           // the groups are the menu's sections
           ...(gs.length > 1 && i === 0 ? { heading: g.label } : {}),
           choice: true,
-          pressed,
-          ...(reason ? { disabled: reason } : {}),
           ...(items ? { items } : {}),
-          run,
         };
       }),
     );
   };
-  const optionRows = (all: boolean): ToolbarMenuRow[] => {
+  const optionRows = (all: boolean): MenuItem[] => {
     const l = layout.value;
     const p = plan.value;
     return options.value
       .filter((_, i) => all || !onLine(l, p, p.fields + i))
       .map((o) => ({ group: '\u0000options', ...o.row() }));
   };
-  const viewRows = (anchor: () => HTMLElement, all: boolean): ToolbarMenuRow[] => {
+  const viewRows = (anchor: () => HTMLElement, all: boolean): MenuItem[] => {
     const l = layout.value;
     const p = plan.value;
-    const rows: ToolbarMenuRow[] = [];
+    const rows: MenuItem[] = [];
     view.value.forEach((item, i) => {
       const row = all || !onLine(l, p, p.view + i) ? toolRow(item, '\u0000view', anchor) : undefined;
       if (row) rows.push(row);
@@ -307,9 +291,9 @@ export function ToolbarLine(props: ToolbarLineProps) {
     for (const r of extraRows.value) rows.push({ group: '\u0000view-rows', ...r });
     return rows;
   };
-  const moreRows = new State<readonly ToolbarMenuRow[]>([], Object.is);
-  const viewMenuRows = new State<readonly ToolbarMenuRow[]>([], Object.is);
-  const oneRows = new State<readonly ToolbarMenuRow[]>([], Object.is);
+  const moreRows = new State<readonly MenuItem[]>([], Object.is);
+  const viewMenuRows = new State<readonly MenuItem[]>([], Object.is);
+  const oneRows = new State<readonly MenuItem[]>([], Object.is);
   /** As a menu of the line is about to open (the pointer, the focus, a key or a press on its button): its rows now. */
   const opening = (e: Event) => {
     const target = e.target as Element | null;
@@ -329,9 +313,9 @@ export function ToolbarLine(props: ToolbarLineProps) {
     else if (segment === 'one') oneRows.set([...toolRows(anchor), ...optionRows(false), ...viewRows(anchor, false)]);
   };
 
-  const oneFace = derive([active, tools], (a, list) => {
-    const t = list.find((x) => x.id === a);
-    return { icon: t?.face?.value.icon ?? t?.icon ?? OneMenuIcon, title: labels.menu };
+  const oneIcon = derive([active, tools], (a, list) => {
+    const icon = list.find((x) => x.id === a)?.icon;
+    return (isState(icon) ? icon.value : (icon as IconRef | undefined)) ?? OneMenuIcon;
   });
 
   const chipSegment = () =>
@@ -369,11 +353,9 @@ export function ToolbarLine(props: ToolbarLineProps) {
   const moreItem: ToolbarItem = {
     id: 'more',
     icon: 'ellipsis',
-    title: labels.more(1),
-    face: derive(more, (n) => ({ icon: 'ellipsis', title: labels.more(n) })),
+    label: derive(more, (n) => labels.more(n)),
     menu: moreRows,
   };
-  // each view button shows while its item is on the line, its caption while in its full form
   // each view button shows while its item is on the line, its caption while in its full form (by its id: its index
   // follows it as others come and go)
   const viewBlocks = itemBlocks((item: ToolbarLineViewItem): ToolbarItem => {
@@ -390,6 +372,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
   const toolBlocks = itemBlocks(toolItem);
   const activityToolbar = (items: ReadonlyState<readonly ToolbarItem[]>) => (
     <Toolbar
+      source={props.source}
       groups={derive(
         items,
         itemBlocks((item: ToolbarItem) => item),
@@ -403,10 +386,11 @@ export function ToolbarLine(props: ToolbarLineProps) {
     // in the tools' place, as it holds them
     <div class={classes.segment} data-line-segment="one" data-fit-part="one" hidden={hide('one')} inert={hide('one')}>
       <Toolbar
+        source={props.source}
         groups={[
           {
             id: 'one',
-            items: [{ id: 'one-menu', icon: OneMenuIcon, title: labels.menu, face: oneFace, menu: oneRows }],
+            items: [{ id: 'one-menu', icon: oneIcon, label: labels.menu, menu: oneRows }],
           },
         ]}
         elevated
@@ -423,6 +407,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
           inert={hide('tools')}
         >
           <Toolbar
+            source={props.source}
             groups={derive(groups, (gs) => gs.flatMap((g) => toolBlocks(g.tools, g.label)))}
             grouping="separators"
             elevated
@@ -514,6 +499,7 @@ export function ToolbarLine(props: ToolbarLineProps) {
             'view-buttons',
             classes.viewPart,
             <Toolbar
+              source={props.source}
               groups={derive(view, (items) => viewBlocks(items, labels.view))}
               grouping="separators"
               elevated
@@ -524,11 +510,12 @@ export function ToolbarLine(props: ToolbarLineProps) {
             'view-menu',
             classes.viewPart,
             <Toolbar
+              source={props.source}
               groups={[
                 {
                   id: 'view',
                   items: [
-                    { id: 'view-menu', icon: 'eye', title: labels.view, caption: labels.view, menu: viewMenuRows },
+                    { id: 'view-menu', icon: 'eye', label: labels.view, caption: labels.view, menu: viewMenuRows },
                   ],
                 },
               ]}

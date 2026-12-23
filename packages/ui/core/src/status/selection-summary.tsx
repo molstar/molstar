@@ -6,22 +6,28 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { CommandItem } from '../commands/items.js';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
+  createRoot,
   DomHost,
   deepActiveElement,
   For,
   on,
   onCleanup,
   rovingFocus,
-  Show,
   setAttr,
   setText,
   watch,
 } from '../dom/index.js';
+import {
+  type Action,
+  type ActionNow,
+  type ActionReader,
+  type ActionSource,
+  readAction,
+} from '../components/action/action.js';
 import { CutText } from '../components/cut-text/cut-text.js';
 import { state } from '../state.js';
 import { classes } from './_generated/selection-bar.module.css.js';
@@ -33,6 +39,53 @@ export interface SelectionKindCount {
   readonly id: string;
   readonly label: string;
   readonly count: number;
+}
+
+/** One of the app's first actions on the selection: an action (action §1) and what it says of itself. */
+export type SelectionAction = Action & {
+  readonly id: string;
+  /** What it does, in its tip and its description ("the 1 residue; leaves the volume"). */
+  readonly hint?: string;
+};
+
+/** The actions of a list as they are now, those that name a command nobody registered left out. */
+export interface SelectionActionNow {
+  readonly id: string;
+  readonly hint?: string;
+  readonly now: ActionNow;
+  readonly press: ActionReader['press'];
+}
+
+/** A list of actions followed, the list and what each says, in the current scope. */
+export function followActions(
+  actions: ReadonlyState<readonly SelectionAction[]>,
+  source: ActionSource | undefined,
+): ReadonlyState<readonly SelectionActionNow[]> {
+  const out = new State<readonly SelectionActionNow[]>([]);
+  let stop = () => {};
+  const read = (list: readonly SelectionAction[]) => {
+    stop();
+    createRoot((dispose) => {
+      stop = dispose;
+      const readers = list.map((a) => readAction(a, source));
+      const tell = () =>
+        out.set(
+          list.flatMap(({ id, hint }, i) => {
+            const now = readers[i].now();
+            return now ? [{ id, ...(hint ? { hint } : {}), now, press: readers[i].press }] : [];
+          }),
+        );
+      for (const s of new Set(readers.flatMap((r) => r.sources))) onCleanup(listen(s, tell));
+      tell();
+    });
+  };
+  read(actions.value);
+  const off = listen(actions, () => read(actions.value));
+  onCleanup(() => {
+    off();
+    stop();
+  });
+  return out.asReadonly;
 }
 
 export interface SelectionSummaryProps {
@@ -48,8 +101,10 @@ export interface SelectionSummaryProps {
   kinds?: ReadonlyState<readonly SelectionKindCount[]>;
   /** A Narrow to button: the app keeps that kind only. */
   narrow?(id: string): void;
-  /** The app's first actions on the selection (`commandItem`s: greyed with their reason while blocked). */
-  actions?: ReadonlyState<readonly CommandItem[]>;
+  /** The app's first actions on the selection, greyed with their reason while they cannot run. */
+  actions?: ReadonlyState<readonly SelectionAction[]>;
+  /** Reads the actions that name a command (action §2): the app's command manager. */
+  source?: ActionSource;
   /**
    * Its ⋯: the app opens the selection's menu by `anchor`, on `options.side`, its first row ringed when
    * `options.keyboard` (context-menu §3, Its first focus). None: no ⋯.
@@ -141,7 +196,7 @@ export function SelectionSummary(props: SelectionSummaryProps) {
   // past one kind, a Narrow to each (one kind needs none)
   const kinds = props.kinds ? derive(props.kinds, (k) => (k.length > 1 ? k : NoKinds)) : undefined;
   const kindIds = kinds ? derive(kinds, (k) => k.map((x) => x.id), sameIds) : undefined;
-  const actions = props.actions;
+  const actions = props.actions && followActions(props.actions, props.source);
   const actionIds = actions ? derive(actions, (a) => a.map((x) => x.id), sameIds) : undefined;
   // the actions icon only (status §2, One line): the first to yield, before the words that carry the count
   const compact = state(false);
@@ -188,34 +243,29 @@ export function SelectionSummary(props: SelectionSummaryProps) {
         <For each={actionIds}>
           {(id) => {
             const item = derive(actions, (a) => a.find((x) => x.id === id));
-            const label = derive(item, (a) => a?.label ?? '');
-            const el = (
+            const reader: ActionReader = {
+              sources: [item],
+              now: () => item.value?.now,
+              press: (at) => item.value?.press(at),
+            };
+            const label = derive(item, (a) => a?.now.label ?? '');
+            return (
               <Button
+                action={reader}
                 variant="ghost"
                 class={`${classes.fixed} ${classes.action}`}
-                // its icon follows the item as its label does (made once per id)
-                icon={<Show when={derive(item, (a) => a?.icon)}>{(name) => <Icon name={name} />}</Show>}
-                reason={derive(item, (a) => a?.disabled)}
                 // its name the label, also while icon only (its words hidden)
                 aria-label={label}
-                // its sentence read after its name (the reason while blocked, else the hint), the tip kept
+                // only an action with an icon drops its words
+                data-has-icon={derive(item, (a) => (a?.now.icon ? '' : undefined))}
+                // its sentence read after its name (the reason while it cannot run), the tip kept
                 aria-description={derive(item, (a) => a?.hint)}
-                // icon only, the tip says its label
-                title={derive([item, compact], (a, c) => {
-                  const keyed = a?.shortcut ? `${a.label} (${a.shortcut})` : undefined;
-                  return keyed ?? (c ? a?.label : a?.hint);
-                })}
-                onClick={() => {
-                  const a = item.value;
-                  if (a && !a.disabled) a.run();
-                }}
+                // icon only, or with a key, the tip says its label
+                title={derive([item, compact], (a, c) => (c ? undefined : a?.now.keys ? '' : (a?.hint ?? '')))}
               >
                 <span class={classes.label}>{label}</span>
               </Button>
-            ) as HTMLElement;
-            // only an action with an icon drops its words
-            watch([item], () => setAttr(el, 'data-has-icon', item.value?.icon ? '' : false));
-            return el;
+            );
           }}
         </For>
       ) : null}

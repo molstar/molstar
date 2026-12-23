@@ -12,8 +12,9 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { ActionToolbar, Button, type ToolbarAction } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import type { Action } from '@molstar/ui/components/action/action';
+import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
+import { type MenuItem, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
@@ -72,8 +73,8 @@ const ShowActionApply: Readonly<Record<'add' | 'replace' | 'component', string>>
 export const SelectionId = 'core.tab.selection';
 
 /** A menu opened under the button pressed (its items read at the press; the button its anchor: `aria-expanded`). */
-function openMenuAt(e: MouseEvent, items: ContextMenuItem[]) {
-  const el = e.currentTarget as HTMLElement;
+const openMenuAt = (e: MouseEvent, items: MenuItem[]) => openMenuBy(e.currentTarget as HTMLElement, items);
+function openMenuBy(el: HTMLElement, items: MenuItem[]) {
   openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
 }
 
@@ -92,14 +93,13 @@ function menuTrigger(button: Child): HTMLElement {
 function SummaryActions(props: { model: SelectionPanelModel }) {
   const { model } = props;
   const needs = model.needsSelection;
-  const of = (id: string) => model.actions().find((i) => i.id === id)!;
-  const press = (id: string) => (e: MouseEvent) => {
-    const now = of(id);
-    if (now.disabled) return;
-    if (now.items) openMenuAt(e, [...(typeof now.items === 'function' ? now.items() : now.items)]);
-    else now.run();
+  // the rows are made at the press: what they offer is the selection's then
+  const press = (id: string) => (at?: HTMLElement) => {
+    const now = model.actions().find((i) => i.id === id);
+    if (now?.items && at) openMenuBy(at, [...(typeof now.items === 'function' ? now.items() : now.items)]);
+    else now?.run?.(at);
   };
-  const actions: ToolbarAction[] = [
+  const actions: ActionToolbarItem[] = [
     {
       id: 'focus',
       label: 'Focus',
@@ -117,7 +117,7 @@ function SummaryActions(props: { model: SelectionPanelModel }) {
       run: () => void model.clear(),
     },
     ...model.actions().map(
-      (a): ToolbarAction => ({
+      (a): ActionToolbarItem => ({
         id: a.id,
         label: a.label,
         short: a.id === 'expand' ? 'Expand' : undefined,
@@ -213,7 +213,7 @@ function Section(props: {
   label?: ReadonlyState<string> | string;
   apply?: () => Promise<StructResult | undefined | void>;
   trailing?: Child;
-  secondary?: { label: string; onClick(): void; reason?: ReadonlyState<string | undefined> };
+  secondary?: Action;
   /** A lazy body's state: its footer shows with the body, never alone while the body loads. */
   ready?: ReadonlyState<boolean>;
   children: () => Child;
@@ -234,10 +234,7 @@ function Section(props: {
             footer: () => {
               const footer = () => (
                 <ActionFooter
-                  label={props.label ?? 'Apply'}
-                  disabled={derive(reason, (r) => r !== undefined)}
-                  reason={reason}
-                  onApply={() => void props.apply?.()}
+                  action={{ label: props.label ?? 'Apply', reason, run: () => void props.apply?.() }}
                   {...(props.secondary ? { secondary: props.secondary } : {})}
                 />
               );
@@ -282,7 +279,7 @@ function ColorSection(props: { model: SelectionPanelModel }) {
       // no Reset (it added an entry): each entry its own ✕, Clear all at the footer's start (the author, 2026-11-30)
       secondary={{
         label: 'Clear all',
-        onClick: () => void model.clearLayers(),
+        run: () => void model.clearLayers(),
         reason: derive(model.layers, (l) =>
           l.length ? undefined : 'Nothing to clear: no color, transparency or glow here',
         ),

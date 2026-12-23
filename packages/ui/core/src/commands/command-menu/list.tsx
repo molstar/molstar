@@ -41,7 +41,7 @@ import { keepRows } from '../../components/virtual-list/virtual-list.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { findSourceOf, type FindSource } from './find.js';
 import { Footer } from './footer.js';
-import { CommandRow, GroupRow, ItemRow, type Pickable, type Row, RowPx, rowKey, sameRow } from './rows.js';
+import { CommandRow, GroupRow, ItemRow, itemNow, type Pickable, type Row, RowPx, rowKey, sameRow } from './rows.js';
 import type { CommandMenuAssistant, CommandMenuProps } from './types.js';
 
 /** Rows rendered at first, and added at a time as the list scrolls or the highlight goes past them. */
@@ -255,6 +255,8 @@ export function ListMode(
     leave();
     if (row.kind === 'group') return enter(row.group.id);
     if (row.kind === 'item') {
+      const { reason } = itemNow(row.item);
+      if (reason) return message.set(reason);
       const keep = row.item.run();
       // A completion: the menu's text becomes it, and the list follows.
       if (keep && typeof keep === 'object') return setText(keep.text);
@@ -673,7 +675,7 @@ function helpPrefix(
           },
         });
       }
-      return [...help, ...prefixes, ...keys].filter((i) => !q || i.label.toLowerCase().includes(q));
+      return [...help, ...prefixes, ...keys].filter((i) => !q || itemNow(i).label.toLowerCase().includes(q));
     },
   };
 }

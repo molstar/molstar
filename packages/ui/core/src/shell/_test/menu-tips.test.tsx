@@ -34,7 +34,7 @@ describe('a menu row’s tip (shell §3.5)', () => {
     expect(at).toBe(m.root);
     openContextMenu(at, { x: 10, y: 10 }, [
       { id: 'go', label: 'Go', run: () => {} },
-      { id: 'place', label: 'Place here', disabled: 'Nothing is selected to place', run: () => {} },
+      { id: 'place', label: 'Place here', reason: 'Nothing is selected to place', run: () => {} },
     ]);
     flush();
     const row = [...m.root.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((r) =>

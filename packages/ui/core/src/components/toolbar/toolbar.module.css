@@ -272,6 +272,30 @@
   bottom: auto;
 }
 
+/* How many (`count`): a pill in the accent at the button's top right, 2px into the block's own padding so it covers less
+   of the icon, clear of the badge and the mark below it, taking no pointer (the press is the button's). */
+.count {
+  position: absolute;
+  top: calc(2px - var(--msui-surface-pad));
+  right: calc(2px - var(--msui-surface-pad));
+  min-width: calc(3.5 * var(--msui-unit));
+  height: calc(3.5 * var(--msui-unit));
+  padding-inline: calc(var(--msui-space-1) - 1px);
+  border-radius: calc(1.75 * var(--msui-unit));
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: calc(3.5 * var(--msui-unit));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 /* The open menu (its first level and its flyouts, all in the top layer): the shared menu level's (context-menu). */
 .menuRoot {
   display: grid;

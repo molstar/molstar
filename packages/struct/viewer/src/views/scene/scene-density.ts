@@ -9,7 +9,7 @@
 // row answered by them (undefined: not theirs, or not loaded yet; the rows are drawn again when a chunk arrives).
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { DensityRows } from '../volume/density-rows.js';
@@ -95,7 +95,7 @@ export class SceneVolumes {
   }
 
   /** A Density's, a volume's (Add representation ›, before the tree's own) or a representation's "…". */
-  menu(row: SceneRow): ContextMenuItem[] {
+  menu(row: SceneRow): MenuItem[] {
     if (row.type === 'density') return this.density?.menu(row.structure!) ?? [];
     if (row.kind === 'volume') return this.rows?.volumeMenu(row.id!) ?? [];
     if (row.kind === 'volume-representation') return this.rows?.reprMenu(row.id!) ?? [];

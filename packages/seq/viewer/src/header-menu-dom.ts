@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { HeaderMenuItem, HeaderMenuPortFactory } from './header-entries.js';
 
 // The header menu's default adapter (_spec/composition.md "Ports", Header menu): `@molstar/ui`'s context menu in the canvas's
@@ -25,13 +25,13 @@ export function contextMenuPort(): HeaderMenuPortFactory {
         close?.();
         const r = container.getBoundingClientRect();
         const at = { x: r.left + place.x, y: r.top + place.y };
-        const itemOf = (it: HeaderMenuItem, i: number): ContextMenuItem => ({
+        const itemOf = (it: HeaderMenuItem, i: number): MenuItem => ({
           id: `${it.name}:${i}`,
           label: it.kind === 'state' && it.text ? `${it.label} (${it.text})` : it.label,
           ...(it.icon ? { icon: it.icon } : {}),
-          ...(it.enabled ? {} : { disabled: it.why ?? 'Not available' }),
-          ...(it.key ? { shortcut: it.key } : {}),
-          ...(it.checked !== undefined ? { checked: it.checked } : {}),
+          ...(it.enabled ? {} : { reason: it.why ?? 'Not available' }),
+          ...(it.key ? { keys: it.key } : {}),
+          ...(it.checked !== undefined ? { choice: true, on: it.checked } : {}),
           ...(it.separated ? { separated: true } : {}),
           ...(it.items ? { items: it.items.map(itemOf) } : {}),
           // a row focused or hovered previews its choice (a scheme), when its command has a preview

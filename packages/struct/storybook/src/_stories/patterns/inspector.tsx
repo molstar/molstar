@@ -205,7 +205,7 @@ export function ReprInspector(props: {
           title="Clipping"
           open={!!props.clipOpen}
           trailing={changed(clip as never)}
-          footer={() => <ActionFooter label="Apply" onReset={() => clip.reset()} onApply={() => {}} />}
+          footer={() => <ActionFooter action={{ label: 'Apply', run: () => {} }} onReset={() => clip.reset()} />}
         >
           {() => <ParamsForm form={clip} units={{ radius: 'Å' }} />}
         </Expandable>

@@ -15,12 +15,13 @@
 // menu is its own (uncut). All state is `SelectionBarModel`'s.
 
 import { derive } from '@molstar/core/reactive';
+import type { ActionSource } from '@molstar/ui/components/action/action';
 import { openRouteMenu } from '@molstar/ui/components/context-menu/menu-routes';
 import { ContextMenus } from '@molstar/ui/components/context-menu/routes';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import type { CommandItem } from '@molstar/ui/commands/items';
 import { type Child, deepActiveElement, longPress, Show } from '@molstar/ui/dom';
 import { SelectionBar } from '@molstar/ui/status/selection-bar';
+import type { SelectionAction } from '@molstar/ui/status/selection-summary';
 import { StatusPill } from '@molstar/ui/status/status-line';
 import { rightClick } from './canvas-menu.js';
 import { ClipDrawLayer } from './clip-draw-layer.js';
@@ -30,6 +31,14 @@ import { menuRows } from '../../places.js';
 import type { StructViewer } from '../../viewer.js';
 import { legendsShown } from '../looks/stage-looks.js';
 import { SelectionBarModel } from './selection-bar.js';
+
+interface BarProps {
+  model: SelectionBarModel;
+  root: HTMLElement;
+  /** Reads its rows that name a command: the plugin's commands. */
+  source: ActionSource;
+  canvas: () => HTMLElement | null | undefined;
+}
 
 /** What ⋯'s menu is about: the selection itself. */
 const BarTarget = { kind: 'selection' } as const;
@@ -41,24 +50,28 @@ const BarTarget = { kind: 'selection' } as const;
  * the bar, uncut). A toolbar: one Tab stop, arrows between its buttons. Made once: its actions keyed by id, its words
  * followed in place, so a new pick keeps the focus. No Narrow to: no command narrows the selection to a kind.
  */
-function Bar(props: { model: SelectionBarModel; root: HTMLElement; canvas: () => HTMLElement | null | undefined }) {
+function Bar(props: BarProps) {
   const { model, root } = props;
   const summary = model.summary;
   // ⋯'s menu, the bar's own rows (`menu`), never cut under More… (the canvas's menus are: `stageMenus`); a route, so
   // it is the one route menu open
-  const barMenus = new ContextMenus<typeof BarTarget>({ kindOf: (t) => t.kind, mostRows: Number.POSITIVE_INFINITY });
+  const barMenus = new ContextMenus<typeof BarTarget>({
+    source: props.source,
+    kindOf: (t) => t.kind,
+    mostRows: Number.POSITIVE_INFINITY,
+  });
   barMenus.route('selection', { rows: () => model.menu() });
   const label = derive(model.state, (s) => (s?.kind === 'bar' ? s.label : ''));
   // how many are selected (the bar's hidden at 0): the atoms and the other kinds' nodes
   const count = derive(summary, (v) => (v.empty ? 0 : Math.max(1, v.count.atoms + v.nodes.length)));
   // what reads atoms: greyed with why over other kinds only, its tip saying what it acts on beside them
-  const actions = derive(model.atoms, (a): readonly CommandItem[] => {
-    const item = (id: string, icon: IconName, title: string, run: () => void): CommandItem => ({
+  const actions = derive(model.atoms, (a): readonly SelectionAction[] => {
+    const item = (id: string, icon: IconName, title: string, run: () => void): SelectionAction => ({
       id,
       label: title,
       icon,
       ...(a.uses ? { hint: `${title} ${a.uses}` } : {}),
-      ...(a.disabled ? { disabled: a.disabled } : {}),
+      ...(a.disabled ? { reason: a.disabled } : {}),
       run,
     });
     return [
@@ -89,7 +102,7 @@ function Bar(props: { model: SelectionBarModel; root: HTMLElement; canvas: () =>
 }
 
 /** The bar's slot: the bar while something is selected, Restore in its place after a clear. */
-function BarSlot(props: { model: SelectionBarModel; root: HTMLElement; canvas: () => HTMLElement | null | undefined }) {
+function BarSlot(props: BarProps) {
   const { model } = props;
   let slot: HTMLElement | undefined;
   // Restore's ✕ with the focus in the toast: the focus to the canvas (as the bar's ✕ gives it), not lost on the body
@@ -157,8 +170,13 @@ const shortLabel = (label: string) => label.split(' | ')[0] || label;
  * row's narrow (Alt+↓) opens the thing's own atom menu at the same point, and its widen (Alt+↑) comes back. The bar's
  * ⋯ menu is not one of these (uncut: `Bar`).
  */
-export function stageMenus(model: SelectionBarModel, copy?: (text: string) => void): ContextMenus<StageMenuTarget> {
+export function stageMenus(
+  model: SelectionBarModel,
+  source: ActionSource | undefined,
+  copy?: (text: string) => void,
+): ContextMenus<StageMenuTarget> {
   const menus = new ContextMenus<StageMenuTarget>({
+    source,
     kindOf: (t) => t.kind,
     inSelection: (t) => t.kind === 'atom' && t.atom !== undefined && model.holds(t.atom),
     selectionKind: 'selection',
@@ -247,7 +265,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
     typeof navigator !== 'undefined' && navigator.clipboard
       ? (text: string) => void navigator.clipboard.writeText(text).catch(() => undefined)
       : undefined;
-  const menus = stageMenus(model, copy);
+  const menus = stageMenus(model, plugin.commands, copy);
   return {
     menus,
     row: {
@@ -256,6 +274,7 @@ export function selectionChrome(viewer: StructViewer): SelectionChrome {
         <BarSlot
           model={model}
           root={viewer.root}
+          source={plugin.commands}
           canvas={() => canvasEl?.closest<HTMLElement>('[data-msui-stage-canvas]') ?? canvasEl}
         />
       ),

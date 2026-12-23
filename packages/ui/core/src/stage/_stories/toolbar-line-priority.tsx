@@ -11,7 +11,7 @@ import { Button } from '../../components/button/button.js';
 import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
 import type { ToolbarItem } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
-import type { CommandItem } from '../../commands/items.js';
+import type { SelectionAction } from '../../status/selection-summary.js';
 import { effect, onCleanup } from '../../dom/index.js';
 import { Stage } from '../stage.js';
 import { StageModel } from '../stage-model.js';
@@ -27,17 +27,17 @@ export const PriorityGroups: readonly LineToolGroup[] = [
     id: 'pick',
     label: 'Pick',
     tools: [
-      { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-      { id: 'lasso', icon: 'line-squiggle', title: 'Lasso' },
+      { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+      { id: 'lasso', icon: 'line-squiggle', label: 'Lasso' },
     ],
   },
   {
     id: 'draw',
     label: 'Draw',
     tools: [
-      { id: 'pen', icon: 'pencil', title: 'Pen' },
-      { id: 'shape', icon: 'shapes', title: 'Shape' },
-      { id: 'measure', icon: 'ruler', title: 'Measure' },
+      { id: 'pen', icon: 'pencil', label: 'Pen' },
+      { id: 'shape', icon: 'shapes', label: 'Shape' },
+      { id: 'measure', icon: 'ruler', label: 'Measure' },
     ],
   },
 ];
@@ -45,11 +45,11 @@ export const PriorityGroups: readonly LineToolGroup[] = [
 function priorityView(): ToolbarLineViewItem[] {
   const grid = new State(true);
   return [
-    { id: 'grid', icon: 'layout-grid', title: 'Grid', pressed: grid, run: () => grid.set(!grid.value) },
-    { id: 'snap', icon: 'crosshair', title: 'Snap', run: () => {} },
-    { id: 'fit', icon: 'maximize', title: 'Zoom to fit', caption: 'Fit', priority: 35, run: () => {} },
-    { id: 'layers', icon: 'layers', title: 'Layers', run: () => {} },
-    { id: 'theme', icon: 'sun-moon', title: 'Theme', run: () => {} },
+    { id: 'grid', icon: 'layout-grid', label: 'Grid', on: grid, run: () => grid.set(!grid.value) },
+    { id: 'snap', icon: 'crosshair', label: 'Snap', run: () => {} },
+    { id: 'fit', icon: 'maximize', label: 'Zoom to fit', caption: 'Fit', priority: 35, run: () => {} },
+    { id: 'layers', icon: 'layers', label: 'Layers', run: () => {} },
+    { id: 'theme', icon: 'sun-moon', label: 'Theme', run: () => {} },
   ];
 }
 
@@ -70,14 +70,14 @@ export function ToolbarLinePriorityDemo(props: { width?: number; count?: number 
   const tool = new State<string | undefined>('measure');
   const measuring = new State(true);
   const activity: ToolbarItem[] = [
-    { id: 'undo-point', icon: 'undo-2', title: 'Undo the last point', caption: 'Undo point', run: () => {} },
-    { id: 'done', icon: 'check', title: 'Done', caption: 'Done', run: () => measuring.set(false) },
+    { id: 'undo-point', icon: 'undo-2', label: 'Undo the last point', caption: 'Undo point', run: () => {} },
+    { id: 'done', icon: 'check', label: 'Done', caption: 'Done', run: () => measuring.set(false) },
   ];
   const count = new State(props.count ?? 1204);
-  const actions = new State<readonly CommandItem[]>([
+  const actions = new State<readonly SelectionAction[]>([
     { id: 'hide', label: 'Hide', icon: 'eye-off', run: () => {} },
     { id: 'copy', label: 'Copy', icon: 'copy', run: () => {} },
-    { id: 'remove', label: 'Remove', icon: 'trash-2', disabled: 'Nothing removable is selected', run: () => {} },
+    { id: 'remove', label: 'Remove', icon: 'trash-2', reason: 'Nothing removable is selected', run: () => {} },
   ]);
   const subject: LineSubject = {
     count,

@@ -10,7 +10,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
 import { defaultOf } from '../fields.js';
-import { commandItem } from '../items.js';
 import { CommandManager, type OpenOptions } from '../manager.js';
 import type { CommandDefinition, CommandOutcome } from '../types.js';
 import { paramField } from '../../forms/param-fields.js';
@@ -108,7 +107,7 @@ async function everyWay(how: OpenOptions, given: object, more: Partial<CommandDe
   got.once = once.ran[0];
   if (!how.preset) {
     const button = setup({ ...more, ask: false });
-    commandItem(button.manager, 'draw.mark', { values: how.values ?? {} })!.run();
+    button.manager.resolve({ command: 'draw.mark', values: how.values ?? {} })!.run!();
     await vi.waitFor(() => expect(button.ran.length).toBe(1));
     got.button = button.ran[0];
   }

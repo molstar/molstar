@@ -5,17 +5,17 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ContextMenus, type MenuRow, MenuMostRows, MoreRowId } from '../routes.js';
-import { submenuRows } from '../context-menu.js';
+import { ContextMenus, MenuMostRows, MoreRowId } from '../routes.js';
+import { type MenuItem, submenuRows } from '../context-menu.js';
 
 interface Thing {
   readonly kind: string;
   readonly id: string;
 }
 
-const row = (id: string): MenuRow => ({ id, label: id, run() {} });
+const row = (id: string): MenuItem => ({ id, label: id, run() {} });
 const rows = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => row(`${prefix}${i + 1}`));
-const ids = (list: readonly MenuRow[]) => list.map((r) => r.id);
+const ids = (list: readonly MenuItem[]) => list.map((r) => r.id);
 
 const make = (selected: ReadonlySet<string> = new Set()) =>
   new ContextMenus<Thing>({

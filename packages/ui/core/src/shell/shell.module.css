@@ -909,6 +909,10 @@
   &[data-key-hint]::before {
     content: attr(data-key-hint);
   }
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 /* The left column folded to its edge (shell §3.3): a strip of its views' icon buttons, its groups a hairline apart; a

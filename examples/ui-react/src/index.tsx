@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CommandButton } from '@molstar/ui/commands/command-button';
 import { CommandMenu } from '@molstar/ui/commands/command-menu/command-menu';
 import { rootKeys } from '@molstar/ui/commands/root-keys';
+import { Button } from '@molstar/ui/components/button/button';
 import { Crop } from '@molstar/ui/components/crop/crop';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { Tree } from '@molstar/ui/components/tree/tree';
@@ -20,6 +20,11 @@ import { picture, Size } from './picture.js';
 import './index.html';
 
 // A React page: React owns it (its layout, the theme, what is shown), the parts in it are `@molstar/ui`'s.
+
+// The buttons of the page say what they run: the commands' titles, icons, keys and reasons are read from the album's
+const Undo = { command: 'edit.undo' };
+const Redo = { command: 'edit.redo' };
+const OpenMenu = { command: 'menu.open' };
 
 function AlbumPage({ onClose }: { onClose(): void }) {
   const [album] = useState(createAlbum);
@@ -44,9 +49,9 @@ function AlbumPage({ onClose }: { onClose(): void }) {
     <div ref={page} className="page" {...{ [ThemeAttribute]: theme }}>
       <header>
         <h1>Photo album</h1>
-        <UiPart part={CommandButton} props={{ manager: commands, command: 'edit.undo' }} />
-        <UiPart part={CommandButton} props={{ manager: commands, command: 'edit.redo' }} />
-        <UiPart part={CommandButton} props={{ manager: commands, command: 'menu.open', label: true }} />
+        <UiPart part={Button} props={{ action: Undo, source: commands }} />
+        <UiPart part={Button} props={{ action: Redo, source: commands }} />
+        <UiPart part={Button} props={{ action: OpenMenu, source: commands, labelled: true }} />
         <label>
           Theme{' '}
           <select value={theme} onChange={(e) => setTheme(e.target.value as ThemeName)}>

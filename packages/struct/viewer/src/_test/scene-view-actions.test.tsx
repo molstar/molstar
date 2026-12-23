@@ -359,10 +359,10 @@ describe('Scene', () => {
       expect(S.ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
         args: { path: 'type.params.aspectRatio', value: 7 },
       });
-      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's, the
-      // header's reset shown: the first param that differs)
+      // the changed field's row, and nothing of the other rows; its few writes (the value, the header's reset shown:
+      // the first param that differs, the status line's words and its Undo: a button of what its command says)
       expect(rendered - before[0]).toBe(1);
-      expect(written - before[1]).toBeLessThanOrEqual(3);
+      expect(written - before[1]).toBeLessThanOrEqual(14);
     } finally {
       DomProbe.on = undefined;
     }

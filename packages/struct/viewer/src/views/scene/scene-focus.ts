@@ -11,7 +11,7 @@
 // menu is prolly too overcomplicated").
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import {
   type Ref,
   type SceneNode,
@@ -237,9 +237,9 @@ export class SceneFocus {
   }
 
   /** An Entities row's Focus (by its words) and, while something is focused, Add to the focus (v5's shift-click). */
-  entitiesMenu(n: SceneNode, entity: string | undefined): ContextMenuItem[] {
+  entitiesMenu(n: SceneNode, entity: string | undefined): MenuItem[] {
     const target = `@${n.id}`;
-    const items: ContextMenuItem[] = [
+    const items: MenuItem[] = [
       { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.focus(target, focusWords(n, entity)) },
     ];
     if (this.current.value)
@@ -262,19 +262,17 @@ export class SceneFocus {
     }
   }
 
-  menu(row: SceneRow): ContextMenuItem[] {
+  menu(row: SceneRow): MenuItem[] {
     if (row.focus === 'current') return this.actions();
     if (!row.recent) return [];
     return [{ id: 'again', label: 'Focus again', icon: 'focus', run: () => void this.again(row.key) }];
   }
 
   /** The focused row's actions: Frame again, Keep this view, Unfocus, and v5's Reset (Unfocus, the camera reset). */
-  actions(): ContextMenuItem[] {
+  actions(): MenuItem[] {
     const has = (id: string) => this.host.plugin.commands.get(id) !== undefined;
     const reset = this.host.plugin.commands.describe('camera.reset')?.available === true;
-    const items: ContextMenuItem[] = [
-      { id: 'frame', label: 'Frame again', icon: 'scan', run: () => void this.frame() },
-    ];
+    const items: MenuItem[] = [{ id: 'frame', label: 'Frame again', icon: 'scan', run: () => void this.frame() }];
     if (has('focus.keep'))
       items.push({ id: 'keep', label: 'Keep this view', icon: 'pin', run: () => void this.keep() });
     items.push({ id: 'unfocus', label: 'Unfocus', icon: 'x', separated: true, run: () => void this.unfocus() });

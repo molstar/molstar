@@ -9,7 +9,6 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
-import { commandItem } from '../items.js';
 import { CommandManager, type OpenResult } from '../manager.js';
 import type { CommandArgs, CommandDefinition } from '../types.js';
 import { paramField } from '../../forms/param-fields.js';
@@ -81,15 +80,20 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     expect(ran).toEqual([]);
   });
 
-  it('a key and a menu’s entry load it, then ask', async () => {
+  it('a key loads it, then asks; a part’s press loads it, then runs, as nothing it needs is left (§7)', async () => {
     for (const way of ['key', 'item'] as const) {
       const { manager, release, ran } = setup();
       if (way === 'key') expect(manager.handleKey(press, false)).toBe(true);
-      else commandItem(manager, 'show.membrane')!.run!();
+      else manager.resolve({ command: 'show.membrane' })!.run!();
       expect(manager.active.value).toBeUndefined();
       release();
-      await vi.waitFor(() => expect(manager.active.value).toBeDefined());
-      expect(ran).toEqual([]);
+      if (way === 'key') {
+        await vi.waitFor(() => expect(manager.active.value).toBeDefined());
+        expect(ran).toEqual([]);
+      } else {
+        await vi.waitFor(() => expect(ran).toEqual([{ item: 'ref:a', size: 3 }]));
+        expect(manager.active.value).toBeUndefined();
+      }
     }
   });
 
@@ -152,7 +156,6 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     ['cancel', (m) => expect(m.cancel()).toBe(true)],
     ['another command that runs', (m) => m.open('other')],
     ['another command that asks', (m) => m.open('asks')],
-    ['another command, refused', (m) => m.open('no')],
     ['another command’s key', (m) => m.handleKey({ ...(press as object), key: 'o', code: 'KeyO' } as never, false)],
     ['its removal', (_m, remove) => remove()],
     ['the manager’s end', (m) => m.retire()],
@@ -168,7 +171,6 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
       manager.register([
         { id: 'other', title: 'Other', category: 'All', shortcut: { key: 'o', mod: true }, run: () => ({}) },
         { id: 'asks', title: 'Asks', category: 'All', params: () => ({ n: PD.Numeric(1) }), run: () => ({}) },
-        { id: 'no', title: 'No', category: 'All', when: () => 'Not now.', run: () => ({}) },
       ]);
       const r = manager.open('show.membrane');
       expect(r.kind).toBe('loading');
@@ -185,16 +187,25 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     },
   );
 
-  it('picked again while it loads, only the last goes on; a button says nothing of the first', async () => {
-    const { manager, release, load } = setup();
+  it('a pick refused leaves it: it goes on', async () => {
+    const { manager, release } = setup();
+    manager.register([{ id: 'no', title: 'No', category: 'All', when: () => 'Not now.', run: () => ({}) }]);
+    const r = manager.open('show.membrane');
+    expect(manager.open('no').kind).toBe('blocked');
+    release();
+    expect((await settled(r)).kind).toBe('form');
+  });
+
+  it('pressed again while it loads, it runs once, and the second press is told (§7)', async () => {
+    const { manager, release, load, ran } = setup();
     const said: string[] = [];
-    const item = commandItem(manager, 'show.membrane', { onBlocked: (reason) => said.push(reason) })!;
+    manager.outcomes.subscribe((o) => said.push(o.kind));
+    const item = manager.resolve({ command: 'show.membrane' })!;
     item.run!();
     item.run!();
     release();
-    await vi.waitFor(() => expect(manager.active.value).toBeDefined());
-    expect(said).toEqual([]);
-    expect(load.mock.calls.length).toBeLessThanOrEqual(2);
+    await vi.waitFor(() => expect(said).toEqual(['blocked', 'done']));
+    expect([ran.length, load.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('a held key’s repeats wait for the end of the run, also of one that loaded first', async () => {

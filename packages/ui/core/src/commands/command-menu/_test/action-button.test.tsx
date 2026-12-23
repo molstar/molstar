@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CommandManager } from '../../manager.js';
 import { KeyPlatform } from '../../../keys/keys.js';
 import { flush, render } from '../../../dom/index.js';
-import { CommandButton } from '../../command-button.js';
+import { Button } from '../../../components/button/button.js';
 
 // A button by command id (commands §7): its tooltip with the key after the keymap, disabled with the reason, gone when
 // unregistered.
@@ -23,7 +23,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('CommandButton', () => {
+describe('a button of an action that names a command', () => {
   it('follows the command: its key, its `when`, its registration', () => {
     KeyPlatform.mac = false;
     const ctx = new State({ loaded: false });
@@ -42,15 +42,15 @@ describe('CommandButton', () => {
     ]);
     const container = document.createElement('div');
     document.body.append(container);
-    render(() => <CommandButton manager={m} command="view.reset" label />, container);
+    render(() => <Button action={{ command: 'view.reset' }} source={m} labelled />, container);
     const button = () => container.querySelector('button');
     expect(button()?.textContent).toBe('Reset…');
     expect(button()?.getAttribute('data-tip')).toBe('Nothing is loaded.');
-    expect(button()?.disabled).toBe(true);
+    expect(button()?.getAttribute('aria-disabled')).toBe('true');
     ctx.set({ loaded: true });
     flush();
     expect(button()?.getAttribute('data-tip')).toBe('Reset (Ctrl+R)');
-    expect(button()?.disabled).toBe(false);
+    expect(button()?.hasAttribute('aria-disabled')).toBe(false);
     m.keymap.remap('view.reset', { key: 'x', alt: true });
     flush();
     expect(button()?.getAttribute('data-tip')).toBe('Reset (Alt+X)');

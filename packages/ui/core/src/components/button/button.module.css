@@ -124,6 +124,11 @@
 .icon {
   --msui-icon-size: var(--msui-button-icon);
   display: inline-flex;
+
+  /* an action's icon that comes and goes: no slot, so no gap, without one */
+  &[hidden] {
+    display: none;
+  }
 }
 
 /* A busy button's spinner in its icon's place (`busy`, styles §8.5: a row's async state): the icon kept, hidden. */

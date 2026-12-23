@@ -242,7 +242,7 @@ describe("the toolbar's words (Toolbar's captions)", () => {
           {
             id: 'g',
             items: [
-              { id: 'a', icon: 'check', title: 'Allow these, once', caption: 'Allow once: a.org, b.org', run() {} },
+              { id: 'a', icon: 'check', label: 'Allow these, once', caption: 'Allow once: a.org, b.org', run() {} },
             ],
           },
         ]}
@@ -314,7 +314,7 @@ describe("a menu button's caption (Toolbar)", () => {
               {
                 id: 'm',
                 icon: 'check',
-                title: 'Levels',
+                label: 'Levels',
                 caption: 'Picking at the level of whole groups of things',
                 menu: [{ id: 'a', label: 'A', run() {} }],
               },
@@ -347,7 +347,7 @@ describe("a menu button's caption (Toolbar)", () => {
               {
                 id: 'm',
                 icon: 'check',
-                title: 'Levels',
+                label: 'Levels',
                 caption: 'Ctrl+Shift+L',
                 menu: [{ id: 'a', label: 'A', run() {} }],
               },

@@ -36,6 +36,8 @@ const AllCases = [
   { name: 'crop', entry: 'crop.ts', target: 49_000 },
   // 63.8 kB: the set of icons (a name can be any) and the DOM runtime are most of it
   { name: 'button', entry: 'button.ts', target: 68_000 },
+  // the same, its press an action (action §1) and no source: what reads one that names a command is an interface
+  { name: 'button with an action', entry: 'action.ts', target: 68_000 },
   // 117.4 kB: the set of icons with it
   { name: 'tree', entry: 'tree.ts', target: 125_000 },
   // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB

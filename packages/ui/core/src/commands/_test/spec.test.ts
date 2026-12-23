@@ -281,7 +281,8 @@ describe('the open form', () => {
     const { manager } = make([show, broken]);
     form(manager, 'look.show');
     expect(manager.open('t.broken')).toEqual({ kind: 'blocked', reason: 'No form here.' });
-    expect(manager.active.value).toBeUndefined();
+    // refused, it leaves the form that is open (§4.4)
+    expect(manager.active.value?.command.id).toBe('look.show');
   });
 
   it('any param name is a field id', () => {

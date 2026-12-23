@@ -90,7 +90,7 @@ export function MoveBody(props: { model: MoveSectionModel }) {
                         label: 'Move by hand',
                         icon: 'move-3d',
                         labelled: true,
-                        pressed: model.byHand,
+                        on: model.byHand,
                         tip: 'Move it by hand: drag its arrows and rings on the canvas · Esc stops',
                         run: () => void model.toggleByHand(),
                       },
@@ -116,11 +116,9 @@ export function MoveBody(props: { model: MoveSectionModel }) {
                         label: 'Done',
                         icon: 'check',
                         labelled: true,
-                        run: (e) => {
+                        run: (at) => {
                           // Done goes with the mode: the focus to the mode's own toggle first
-                          passFocus(e.currentTarget as Element, () =>
-                            moveBar?.querySelector<HTMLElement>('[data-action="by-hand"]'),
-                          );
+                          passFocus(at, () => moveBar?.querySelector<HTMLElement>('[data-action="by-hand"]'));
                           void model.done();
                         },
                       },

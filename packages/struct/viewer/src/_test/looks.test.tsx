@@ -309,7 +309,7 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
   it("opens from the toolbar as Settings at the canvas's part: its sections drawn, the device's rows Settings' own", async () => {
     await loadSettingsPanel();
     const canvas = viewer.places.toolbar.find((p) => p.id === 'core.toolbar.canvas') as ToolbarPart;
-    canvas.run!(viewer, document.body);
+    await viewer.run(canvas.command!, canvas.values);
     await plugin.settle();
     await loadSettingsPanel();
     await microtasks();

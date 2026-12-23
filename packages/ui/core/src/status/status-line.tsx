@@ -7,6 +7,7 @@
  */
 
 import { derive, isState, listen, type ReadonlyState } from '@molstar/core/reactive';
+import { type Action, type ActionSource, isCommandAction, readAction } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
 import { Icon } from '../components/icon/icon.js';
 import {
@@ -37,7 +38,7 @@ import { held as held2, state } from '../state.js';
 import { classes } from './_generated/status-line.module.css.js';
 import { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
 import { fitCompact, isCut } from './fit-compact.js';
-import type { StatusAction, StatusKind, StatusModel, StatusTask } from './status-model.js';
+import type { StatusKind, StatusModel, StatusTask } from './status-model.js';
 
 // The status views' text lives in a module of its own (no styles): a part that needs only the words does not load the
 // status line's.
@@ -45,6 +46,8 @@ export { DefaultStatusLabels, type StatusLabels } from './status-labels.js';
 
 export interface StatusLineProps {
   status: StatusModel;
+  /** Reads a message's actions that name a command (action §2): the app's command manager. */
+  source?: ActionSource;
   /**
    * The message was clicked: the app opens its log (the log's filter is set first: the problems for an error, else
    * everything). Without it the message is not a button.
@@ -112,6 +115,8 @@ export function StatusLine(props: StatusLineProps) {
               text={m.text}
               detail={m.detail}
               actions={m.actions}
+              source={props.source}
+              onCommand={() => status.dismiss(m.id)}
               // a message that fades (not an error) shows its time as the ring around its first action, held with the
               // model's timer
               countdown={m.ms}
@@ -190,7 +195,11 @@ export interface StatusPillProps {
   /** What follows the text (a state, a progress bar). */
   after?: Child;
   /** What the message offers (Retry, Show): quiet buttons after the body, before the ✕ (status §2). */
-  actions?: readonly StatusAction[];
+  actions?: readonly Action[];
+  /** Reads the actions that name a command (action §2). */
+  source?: ActionSource;
+  /** One of the actions that names a command was pressed (its message goes; an own action's `run` says so itself). */
+  onCommand?(): void;
   /** The message's kind (its color). */
   kind?: StatusKind;
   /** The clickable body's tooltip ("Show the log"). */
@@ -282,19 +291,45 @@ export function StatusPill(props: StatusPillProps) {
   // One line (status §2): short of room, its actions with an icon drop their words first (icon only, `data-compact`:
   // the label still their name and tip), then its words cut. Measured as the selection's summary (`fitCompact`).
   const compact = state(false);
-  const action = (a: StatusAction) => (
-    <Button
-      size="sm"
-      icon={a.icon}
-      class={classes.pillAction}
-      data-has-icon={a.icon ? '' : undefined}
-      aria-label={a.icon ? a.label : undefined}
-      title={a.icon ? derive(compact, (c) => (c ? a.label : undefined)) : undefined}
-      onClick={() => a.run()}
-    >
-      <span class={classes.actionLabel}>{a.label}</span>
-    </Button>
-  );
+  const action = (a: Action, first: boolean) => {
+    const read = readAction(a, props.source);
+    const now = derive([...read.sources], () => read.now());
+    const press = (at?: HTMLElement) => {
+      read.press(at);
+      if (isCommandAction(a)) props.onCommand?.();
+    };
+    const button = () => (
+      <Button
+        action={{ ...read, press }}
+        size="sm"
+        class={classes.pillAction}
+        data-has-icon={derive(now, (n) => (n?.icon ? '' : undefined))}
+        aria-label={derive(now, (n) => (n?.icon ? n.label : undefined))}
+        // its words on it, the tip says no more; icon only, its name
+        title={derive([now, compact], (n, c) => (n?.icon && c ? n.label : ''))}
+      >
+        <span class={classes.actionLabel}>{derive(now, (n) => n?.label ?? '')}</span>
+      </Button>
+    );
+    if (!first) return button();
+    // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
+    return (
+      <Show when={derive(now, (n) => !!n)}>
+        {() => (
+          <span class={classes.timed}>
+            {button()}
+            <Show when={countdown}>
+              {(ms) => (
+                <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
+                  <rect x="0.75" y="0.75" rx="5" pathLength="100" />
+                </svg>
+              )}
+            </Show>
+          </span>
+        )}
+      </Show>
+    );
+  };
   const el = (
     <span
       class={classes.pill}
@@ -326,23 +361,7 @@ export function StatusPill(props: StatusPillProps) {
           {body}
         </span>
       )}
-      {props.actions?.map((a, i) =>
-        i === 0 ? (
-          // its time, a subtle ring running around its first action (Undo): the countdown where the hand goes
-          <span class={classes.timed}>
-            {action(a)}
-            <Show when={countdown}>
-              {(ms) => (
-                <svg class={classes.ring} aria-hidden="true" style={{ '--msui-countdown': `${ms}ms` }}>
-                  <rect x="0.75" y="0.75" rx="5" pathLength="100" />
-                </svg>
-              )}
-            </Show>
-          </span>
-        ) : (
-          action(a)
-        ),
-      ) ?? null}
+      {props.actions?.map((a, i) => action(a, i === 0)) ?? null}
       {props.onDismiss ? (
         <button
           type="button"
@@ -356,7 +375,7 @@ export function StatusPill(props: StatusPillProps) {
       ) : null}
     </span>
   ) as HTMLElement;
-  if (props.actions?.some((a) => a.icon)) {
+  if (props.actions?.some((a) => a.icon || isCommandAction(a))) {
     const text = el.querySelector(`.${classes.text}`);
     const refit = fitCompact(el, () => !isCut(el) && !(text && isCut(text)), compact);
     refit();

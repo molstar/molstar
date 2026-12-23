@@ -8,10 +8,11 @@
 
 import { derive, type State } from '@molstar/core/reactive';
 import { type Child, onCleanup } from '../../dom/index.js';
-import type { ToolbarGroup, ToolbarMenuRow } from '../../components/toolbar/toolbar.js';
+import type { ToolbarGroup } from '../../components/toolbar/toolbar.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { state } from '../../state.js';
 import { BandPlaceholder, standInLines, bandLines, StagePlaceholder } from './placeholders.js';
+import type { MenuItem } from '../../components/context-menu/context-menu.js';
 import type { StageModel } from '../stage-model.js';
 
 // What the stage's stories share: a frame with tooltips, the placeholders wired to a model, a demo toolbar.
@@ -76,17 +77,13 @@ export function Pill(props: { children: Child }) {
   );
 }
 
-function choice(
-  value: State<string>,
-  group: string,
-  options: readonly (readonly [string, string])[],
-): ToolbarMenuRow[] {
+function choice(value: State<string>, group: string, options: readonly (readonly [string, string])[]): MenuItem[] {
   return options.map(([id, label]) => ({
     id,
     label,
     group,
     choice: true,
-    pressed: derive(value, (v) => v === id),
+    on: derive(value, (v) => v === id),
     run: () => value.set(id),
   }));
 }
@@ -106,15 +103,15 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
         {
           id: 'reset',
           icon: 'refresh-cw',
-          title: 'Reset the camera',
+          label: 'Reset the camera',
           run: () => ran('Reset the camera'),
           menu: choice(projection, 'projection', [
             ['perspective', 'Perspective'],
             ['orthographic', 'Orthographic'],
           ]),
         },
-        { id: 'spin', icon: 'rotate-3d', title: 'Spin', pressed: spin, run: () => spin.set(!spin.value) },
-        { id: 'screenshot', icon: 'camera', title: 'Screenshot', run: () => ran('Screenshot') },
+        { id: 'spin', icon: 'rotate-3d', label: 'Spin', on: spin, run: () => spin.set(!spin.value) },
+        { id: 'screenshot', icon: 'camera', label: 'Screenshot', run: () => ran('Screenshot') },
       ],
     },
     {
@@ -124,7 +121,7 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
         {
           id: 'lighting',
           icon: 'lightbulb',
-          title: 'Lighting',
+          label: 'Lighting',
           menu: [
             ...choice(lighting, 'lighting', [
               ['flat', 'Flat'],
@@ -135,7 +132,7 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
               id: 'outline',
               label: 'Outline',
               group: 'extra',
-              pressed: outline,
+              on: outline,
               run: () => outline.set(!outline.value),
             },
             {
@@ -151,19 +148,19 @@ export function demoGroups(ran: (what: string) => void = () => {}): ToolbarGroup
             },
           ],
         },
-        { id: 'sequence', icon: 'panel-top', title: 'Sequence', run: () => ran('Sequence') },
+        { id: 'sequence', icon: 'panel-top', label: 'Sequence', run: () => ran('Sequence') },
       ],
     },
     {
       id: 'view',
       label: 'View',
       items: [
-        { id: 'expand', icon: 'maximize', title: 'Expand', run: () => ran('Expand') },
+        { id: 'expand', icon: 'maximize', label: 'Expand', run: () => ran('Expand') },
         {
           id: 'fullscreen',
           icon: 'fullscreen',
-          title: 'Fullscreen',
-          disabled: 'The page does not allow it here',
+          label: 'Fullscreen',
+          reason: 'The page does not allow it here',
           run: () => {},
         },
       ],

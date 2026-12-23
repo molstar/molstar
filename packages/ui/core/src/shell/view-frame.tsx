@@ -10,7 +10,7 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
 import { Button } from '../components/button/button.js';
 import { changedProps } from './badge.js';
-import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import { type Child, onCleanup, render, requireScope, Show, type ViewRenderer } from '../dom/index.js';
@@ -149,7 +149,7 @@ export interface ViewFrameProps {
    * The layout menu's entries (Float, Dock, Split below, …), asked for when it opens: a right-click or Shift+F10 on the
    * header; with `menuButton`, a ⋯ button too.
    */
-  readonly menu?: () => readonly ContextMenuItem[];
+  readonly menu?: () => readonly MenuItem[];
   readonly menuButton?: boolean;
   /** Its ✕: what the host does (a layer, a window, a pane close it; a docked view is hidden where it is). */
   readonly onClose?: () => void;

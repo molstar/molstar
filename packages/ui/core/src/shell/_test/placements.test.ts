@@ -238,13 +238,13 @@ describe('refusals', () => {
     const { s, busy } = refusing();
     s.place('chart', 'beside', 'right');
     const rows = placementRows(s, 'chart');
-    expect(rows.find((r) => r.id === 'place:beside-right')!.checked).toBe(true);
-    expect(rows.find((r) => r.id === 'place:beside-left')!.disabled).toBe(s.labels.notAtSide('Chart', 'left'));
+    expect(rows.find((r) => r.id === 'place:beside-right')!.on).toBe(true);
+    expect(rows.find((r) => r.id === 'place:beside-left')!.reason).toBe(s.labels.notAtSide('Chart', 'left'));
     const over = () => placementRows(s, 'notes').find((r) => r.id === 'place:over')!;
-    expect(over().disabled).toBeUndefined();
+    expect(over().reason).toBeUndefined();
     busy.set('Notes is saving');
-    expect(over().disabled).toBe('Notes is saving');
-    over().run();
+    expect(over().reason).toBe('Notes is saving');
+    over().run!();
     expect(s.placements.placementOf('notes')).toBe('off');
   });
 
@@ -314,7 +314,7 @@ describe('review fixes', () => {
     s.move('notes', { kind: 'tab', group: g });
     expect(groupOf(s, 'chart').active).toBe('notes');
     expect(s.placements.placementOf('chart')).toBe('off');
-    expect(placementRows(s, 'chart').find((r) => r.id === 'place:beside-right')!.checked).toBe(false);
+    expect(placementRows(s, 'chart').find((r) => r.id === 'place:beside-right')!.on).toBe(false);
     expect(s.place('chart', 'beside', 'right')).toEqual({ ok: true, changed: true });
     expect(groupOf(s, 'chart')).toMatchObject({ id: g, active: 'chart' });
     expect(groupOf(s, 'notes').id).toBe(g);

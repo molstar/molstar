@@ -12,12 +12,12 @@
 
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { ccp4Map } from '@molstar/struct-plugin/testing';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultParts } from '../views.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
-import { defaultPlugin, fakeFont, load1cbs, mountViewer } from './fixture.js';
+import { defaultPlugin, fakeFont, load1cbs, mountViewer, nowOf } from './fixture.js';
 
 let plugin: StructPlugin;
 let model: SelectionPanelModel;
@@ -145,17 +145,17 @@ describe('the level menu (viewer › Stage)', () => {
   it('a group per kind in the scene, one level kept per kind; choosing one turns Select on', async () => {
     const m = await mountViewer(plugin);
     const part = DefaultParts().find((p) => p.id === 'core.toolbar.mode') as unknown as {
-      menu(v: unknown): { value: readonly ToolbarMenuRow[] };
+      menu(v: unknown): { value: readonly MenuItem[] };
     };
     const rows = part.menu(m.viewer).value;
     expect(rows.filter((r) => r.heading).map((r) => r.heading)).toEqual(['Structure', 'All instances', 'Volume']);
     expect(rows.filter((r) => r.group === 'volume').map((r) => r.label)).toEqual(['Cell', 'Segment', 'Whole volume']);
     const whole = rows.find((r) => r.id === 'volume:whole-volume')!;
-    expect(whole.pressed?.value).toBe(false);
-    whole.run!();
+    expect(nowOf(plugin, whole).on).toBe(false);
+    nowOf(plugin, whole).run!();
     await m.viewer.settle();
     expect(plugin.models.selection.levels.value).toMatchObject({ volume: 'whole-volume', structure: 'residue' });
-    expect(whole.pressed?.value).toBe(true);
+    expect(nowOf(plugin, whole).on).toBe(true);
     expect(plugin.models.selection.mode.value).toBe('select');
     await run('selection.set-granularity', { kind: 'volume', level: 'cell' });
     await m.close();

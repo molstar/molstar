@@ -32,19 +32,19 @@ standalone.
   fades; a value not positive and finite is ignored. For a message whose actions are an offer to read and answer (about
   20 s). Why asked for and no default for every message with actions: routine messages carry actions too (an Undo on
   each change), and each would stay on the line long after it was read.
-- **A message's actions** (`post(…, { actions })`, `StatusAction`: a label and `run`): what it offers to do about itself
-  (a failed command's Retry, a Show that picks what failed). Kept on the `StatusMessage`, wrapped so a run dismisses
-  that message unless the run posts again (a Retry failing anew keeps its new message); an error with actions still
-  stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`, "Dismiss"), as an error has, after its
-  actions and reached by Tab; a press elsewhere on the message never dismisses it (a stray click near Undo keeps it). A
-  message with no action has none and fades. Why: an offer the person read and does not want goes at once. **The message
-  gone with the focus in it** (its ✕, an action that dismissed it) gives the focus to the message that replaced it, if
-  one did (a Retry failing anew: its button of the same words, else its first action), else to the line's
-  `returnFocus(line)` (in a stage, `stageCanvas`: its canvas, stage §2), else to the line's next focusable part (a
-  task's Cancel); with none of them the browser's. A focus already moved elsewhere stays. Why: a keyboard ✕ left the
-  person on the body, Tab starting over from the page's top. The detail (`detail`) is what to do (the hint) or how long
-  it took. Why: a command's failure is posted here, never inline in the form it came from (the form keeps its height),
-  so what to do about it must be here too.
+- **A message's actions** (`post(…, { actions })`, each an action, action §1: its own, or a command's read through the
+  line's `source`): what it offers to do about itself (a failed command's Retry, a Show that picks what failed). Kept on
+  the `StatusMessage`, so a press dismisses that message unless the run posts again (a Retry failing anew keeps its new
+  message); an error with actions still stays until dismissed. **A message with an action has a ✕** (`labels.dismiss`,
+  "Dismiss"), as an error has, after its actions and reached by Tab; a press elsewhere on the message never dismisses it
+  (a stray click near Undo keeps it). A message with no action has none and fades. Why: an offer the person read and
+  does not want goes at once. **The message gone with the focus in it** (its ✕, an action that dismissed it) gives the
+  focus to the message that replaced it, if one did (a Retry failing anew: its button of the same words, else its first
+  action), else to the line's `returnFocus(line)` (in a stage, `stageCanvas`: its canvas, stage §2), else to the line's
+  next focusable part (a task's Cancel); with none of them the browser's. A focus already moved elsewhere stays. Why: a
+  keyboard ✕ left the person on the body, Tab starting over from the page's top. The detail (`detail`) is what to do
+  (the hint) or how long it took. Why: a command's failure is posted here, never inline in the form it came from (the
+  form keeps its height), so what to do about it must be here too.
 - **A message's scope** (`post(…, { scope })`, a plain string the app chooses: a pane's id, a document's): when the app
   shows several status lines (a stage a pane), the message shows in the line of its scope, not where the command came
   from (a shared toolbar acting on the active pane posts with that pane). One message on show at a time, wherever it
@@ -89,10 +89,9 @@ standalone.
   that came under a resting one goes in its time: input §1), or the focus is on the line (`onHold`, the model's `hold`);
   an error has none. Under reduced motion the ring stands still, full, and the time still runs. With `autoDismiss` (ms)
   the line keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI, gone with the line). An
-  action may carry an icon (`StatusAction.icon`) before its label. **A message cut on the line is whole on hover**, its
-  detail with it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the tip is the press's
-  alone, and a pill with no press has none. Why: the words said once and gone are the ones most worth reading, and the
-  log is a step away.
+  action may carry an icon (`icon`) before its label. **A message cut on the line is whole on hover**, its detail with
+  it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the tip is the press's alone, and a pill
+  with no press has none. Why: the words said once and gone are the ones most worth reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
@@ -114,24 +113,25 @@ standalone.
   `aria-disabled`, so their tip still shows), its clear `clear` (`square-dashed-x`, a dashed outline crossed out; a
   close or a dismissal stays `x`. Why: an `x` on a clear reads as a close), past one kind (`kinds`:
   `{ id, label, count }`), a **Narrow to** button per kind with its count (`narrow(id)`); then the app's first actions
-  (`actions`, a state of `CommandItem`s, commands §7: greyed with their reason while blocked, made once per id so a
-  reason that clears keeps the button and its focus; an action's sentence, its reason while blocked, else its `hint`, is
-  its accessible description, the tip kept); ⋯ (`onMore(anchor, { side, keyboard })`) for the selection's menu, which
-  the app opens through its menu routes (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side`
-  (`menuSide`: `above` in a stage's bottom row; default `below`), its first row ringed when `keyboard` (a key's click,
-  `detail` 0). **A toolbar**: one Tab stop, ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7), the
-  stop kept while the bar is hidden; a press that removes its own button (a Narrow to leaving one kind, an action gone)
-  gives the focus to the next, else the previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to the
-  app's `returnFocus()`, else leaves it. Nothing is drawn while `count` is 0, so the stage's row holds no bar and the
-  status keeps its line. **One line**: a raised surface a header high that never wraps; short of room, its actions drop
-  their words first (icon only, `data-compact`: the label still its accessible name and its tip; an action without an
-  icon keeps them), then its words cut (an ellipsis), then a Narrow to (its words before its count, clipped: never over
-  the next button); the ✕ and ⋯ never shrink. Measured, not estimated (the words whole and nothing past the bar's width,
-  with the actions' words): again when what it shows changes (a microtask), and when the room it has does, once a frame
-  (every box it sits in up to the page's is observed: a stage's row sizes to its content and never sees the room it
-  gains); one forced layout while its actions show their words, two while icon only. Why: the shell's slots yield by
-  cutting, never by wrapping or overlapping; the words carry the count (a count cut to "49 fi…" while the actions kept
-  their labels), and an action's icon and tip still say what it does.
+  (`actions`, a state of actions, action §1, with an `id` and a `hint`; `source` reads a command's: greyed with their
+  reason while blocked, made once per id so a reason that clears keeps the button and its focus; an action's sentence,
+  its reason while blocked, else its `hint`, is its accessible description, the tip kept); ⋯
+  (`onMore(anchor, { side, keyboard })`) for the selection's menu, which the app opens through its menu routes
+  (context-menu §3: `{ above }` or `{ below }`; the bar imports none) on `side` (`menuSide`: `above` in a stage's bottom
+  row; default `below`), its first row ringed when `keyboard` (a key's click, `detail` 0). **A toolbar**: one Tab stop,
+  ← → between its buttons (wrapping; Home, End; `rovingFocus`, dom §7), the stop kept while the bar is hidden; a press
+  that removes its own button (a Narrow to leaving one kind, an action gone) gives the focus to the next, else the
+  previous (`keepFocus`); the bar gone with the focus (its ✕) gives it to the app's `returnFocus()`, else leaves it.
+  Nothing is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a
+  raised surface a header high that never wraps; short of room, its actions drop their words first (icon only,
+  `data-compact`: the label still its accessible name and its tip; an action without an icon keeps them), then its words
+  cut (an ellipsis), then a Narrow to (its words before its count, clipped: never over the next button); the ✕ and ⋯
+  never shrink. Measured, not estimated (the words whole and nothing past the bar's width, with the actions' words):
+  again when what it shows changes (a microtask), and when the room it has does, once a frame (every box it sits in up
+  to the page's is observed: a stage's row sizes to its content and never sees the room it gains); one forced layout
+  while its actions show their words, two while icon only. Why: the shell's slots yield by cutting, never by wrapping or
+  overlapping; the words carry the count (a count cut to "49 fi…" while the actions kept their labels), and an action's
+  icon and tip still say what it does.
 - **SelectionSummary** (`selection-summary.tsx`): the selection bar's content with no surface of its own (its host's):
   the same words, ✕, Narrow to, actions and ⋯, the same keys and one line; its buttons take the host's button height
   (`--msui-button-height`, a row without one: the bar's a row, the toolbar line's 28, stage §3.2). Its words cut at

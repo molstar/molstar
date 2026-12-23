@@ -40,9 +40,9 @@ afterEach(() => {
 });
 
 const lineTools: readonly ToolbarLineTool[] = [
-  { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-  { id: 'pen', icon: 'pencil', title: 'Pen' },
-  { id: 'text', icon: 'text-cursor-input', title: 'Text', refused: 'Pick a shape to write on first' },
+  { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+  { id: 'pen', icon: 'pencil', label: 'Pen' },
+  { id: 'text', icon: 'text-cursor-input', label: 'Text', reason: 'Pick a shape to write on first' },
 ];
 
 const lineOptions = (widths: readonly number[] = [92, 100, 116]): ToolbarLineOption[] =>
@@ -54,8 +54,8 @@ const lineOptions = (widths: readonly number[] = [92, 100, 116]): ToolbarLineOpt
   }));
 
 const lineView = (): ToolbarItem[] => [
-  { id: 'grid', icon: 'layout-grid', title: 'Grid', pressed: new State(true), run: () => {} },
-  { id: 'fit', icon: 'maximize', title: 'Zoom to fit', run: () => {} },
+  { id: 'grid', icon: 'layout-grid', label: 'Grid', on: new State(true), run: () => {} },
+  { id: 'fit', icon: 'maximize', label: 'Zoom to fit', run: () => {} },
 ];
 
 function mount(props: Omit<ToolbarLineProps, 'stage'>, model = new StageModel({ empty: false })) {

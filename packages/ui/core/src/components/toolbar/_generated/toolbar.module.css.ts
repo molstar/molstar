@@ -12,6 +12,7 @@ export const classes = {
   'badge': 'msui-toolbar-badge',
   'button': 'msui-toolbar-button',
   'caption': 'msui-toolbar-caption',
+  'count': 'msui-toolbar-count',
   'face': 'msui-toolbar-face',
   'glyph': 'msui-toolbar-glyph',
   'group': 'msui-toolbar-group',
@@ -249,6 +250,28 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 [data-captions="below"] .msui-toolbar-button[data-captioned] .msui-toolbar-badge {
   top: calc(-1 * var(--msui-space-1));
   bottom: auto;
+}
+
+.msui-toolbar-count {
+  top: calc(2px - var(--msui-surface-pad));
+  right: calc(2px - var(--msui-surface-pad));
+  min-width: calc(3.5 * var(--msui-unit));
+  height: calc(3.5 * var(--msui-unit));
+  padding-inline: calc(var(--msui-space-1) - 1px);
+  border-radius: calc(1.75 * var(--msui-unit));
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: calc(3.5 * var(--msui-unit));
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  position: absolute;
+
+  &[hidden] {
+    display: none;
+  }
 }
 
 .msui-toolbar-menuRoot {

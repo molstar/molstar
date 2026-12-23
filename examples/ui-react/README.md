@@ -12,9 +12,9 @@ pnpm -C examples/ui-react typecheck
 
 - [`src/album.ts`](src/album.ts): what the album holds and does, without React and without a document: states, the
   selection (`ListSelection`), undo (`HistoryModel`), the commands (`CommandManager`).
-- [`src/index.tsx`](src/index.tsx): the page. `UiPart` shows a part in React's tree (`Tree`, `CommandButton`,
-  `CommandMenu`; `Crop` over an `<img>` of React's own), `useReactive` reads a state, `useScopeEffect` installs the keys
-  (`rootKeys`) and the tooltips; the theme is an attribute React sets.
+- [`src/index.tsx`](src/index.tsx): the page. `UiPart` shows a part in React's tree (`Tree`, `Button`, `CommandMenu`;
+  `Crop` over an `<img>` of React's own), `useReactive` reads a state, `useScopeEffect` installs the keys (`rootKeys`)
+  and the tooltips; the theme is an attribute React sets.
 - [`src/parts.tsx`](src/parts.tsx): a part of the page's own, composed of the library's (`TextInput`, `Slider` and
   `ChoiceRow` in a form) with its JSX: the file's first line says so, and React's JSX stays in the other files.
 - [`src/picture.ts`](src/picture.ts): the made-up photos.

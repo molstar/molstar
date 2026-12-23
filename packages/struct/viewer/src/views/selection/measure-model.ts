@@ -11,7 +11,7 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
@@ -199,14 +199,14 @@ export class MeasureSectionModel {
   toggleTool = () => (this.toolOn.value ? this.#run('tool.clear') : this.#run('tool.set', { tool: 'measure' }));
 
   /** A measurement's "…": Options (its form under the row), Show or Hide, Focus, Select its points (v5's), Remove. */
-  menu(m: MeasurementInfo): ContextMenuItem[] {
+  menu(m: MeasurementInfo): MenuItem[] {
     const open = this.editing.value?.ref === m.ref;
     return [
       {
         id: 'options',
         label: open ? 'Close options' : 'Options',
         icon: 'sliders-horizontal',
-        ...(Object.keys(m.style.params).length ? {} : { disabled: 'It has no options' }),
+        ...(Object.keys(m.style.params).length ? {} : { reason: 'It has no options' }),
         run: () => this.edit(open ? undefined : m),
       },
       {
@@ -219,14 +219,14 @@ export class MeasureSectionModel {
         id: 'focus',
         label: 'Focus',
         icon: 'focus',
-        ...(m.points.length ? {} : { disabled: 'It has no points' }),
+        ...(m.points.length ? {} : { reason: 'It has no points' }),
         run: () => void this.focus(m),
       },
       {
         id: 'select',
         label: 'Select its points',
         icon: 'mouse-pointer-click',
-        ...(m.points.length ? {} : { disabled: 'It has no points' }),
+        ...(m.points.length ? {} : { reason: 'It has no points' }),
         // its exact atoms, not widened to the picking level
         run: () => void this.#run('selection.set', { target: pointsTarget(m), granularity: 'element' }),
       },

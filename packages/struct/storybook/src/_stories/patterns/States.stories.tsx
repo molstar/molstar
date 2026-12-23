@@ -151,9 +151,11 @@ function Finished(props: { status: StatusModel }) {
       <ViewRow plain label="Background" description="Transparent" />
       <ViewFooter>
         <ActionFooter
-          label="Download"
-          secondary={{ label: 'Copy', onClick: () => props.status.post('Copied the image', 'success') }}
-          onApply={() => props.status.post('Downloaded 1cbs.png', 'success', { detail: '1,280 × 960 px' })}
+          action={{
+            label: 'Download',
+            run: () => props.status.post('Downloaded 1cbs.png', 'success', { detail: '1,280 × 960 px' }),
+          }}
+          secondary={{ label: 'Copy', run: () => props.status.post('Copied the image', 'success') }}
         />
       </ViewFooter>
     </>

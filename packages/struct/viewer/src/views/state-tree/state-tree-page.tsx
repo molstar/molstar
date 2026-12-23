@@ -297,15 +297,16 @@ function ParamsWell(props: {
             trailing={derive(draft.dirty, (d) => (d.length ? `${d.length} changed` : ''))}
             footer={() => (
               <ActionFooter
-                label="Update"
-                disabled={derive([draft.dirty, failed], (d, f) => !d.length || f)}
-                reason={derive([draft.dirty, failed], (d, f) =>
-                  f ? 'It failed: Retry it, or remove it' : d.length ? undefined : 'Nothing changed',
-                )}
+                action={{
+                  label: 'Update',
+                  reason: derive([draft.dirty, failed], (d, f) =>
+                    f ? 'It failed: Retry it, or remove it' : d.length ? undefined : 'Nothing changed',
+                  ),
+                  run: () => void draft.update(),
+                }}
                 busy={draft.busy}
                 info={info}
                 onReset={() => void draft.reset()}
-                onApply={() => void draft.update()}
               />
             )}
           >
@@ -455,11 +456,10 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
               open
               footer={() => (
                 <ActionFooter
-                  label={adding.kind === 'action' ? 'Apply' : 'Add'}
+                  action={{ label: adding.kind === 'action' ? 'Apply' : 'Add', run: () => void model.applyAdding() }}
                   busy={adding.busy}
                   onReset={() => form.reset()}
-                  secondary={{ label: 'Cancel', onClick: () => model.cancelAdding(), reason: adding.held }}
-                  onApply={() => void model.applyAdding()}
+                  secondary={{ label: 'Cancel', reason: adding.held, run: () => model.cancelAdding() }}
                 />
               )}
             >

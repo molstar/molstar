@@ -8,9 +8,9 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type ContextMenuItem, openContextMenu } from '../context-menu.js';
+import { type MenuItem, openContextMenu } from '../context-menu.js';
 
-// A submenu built when it opens (context-menu §2): `ContextMenuItem.items` as a function, called once each time the
+// A submenu built when it opens (context-menu §2): `MenuItem.items` as a function, called once each time the
 // submenu opens, never to draw its row.
 
 afterEach(() => {
@@ -23,7 +23,7 @@ afterEach(() => {
 const key = (el: Element, k: string) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
 
-function setup(rows: () => readonly ContextMenuItem[]) {
+function setup(rows: () => readonly MenuItem[]) {
   const root = document.createElement('div');
   document.body.append(root);
   const build = vi.fn(rows);
@@ -35,6 +35,19 @@ function setup(rows: () => readonly ContextMenuItem[]) {
   const row = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
   return { build, menus, row };
 }
+
+it('a row with a submenu says no state, its action off or on: its arrow is seen (context-menu §1)', () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  openContextMenu(root, { x: 10, y: 20 }, [
+    { id: 'off', label: 'Select', on: false, run: vi.fn(), items: [{ id: 'a', label: 'Atom', run: vi.fn() }] },
+    { id: 'plain', label: 'Interact', on: true, run: vi.fn() },
+  ]);
+  const [off, plain] = root.querySelectorAll('[data-menu-row]');
+  expect([off.getAttribute('role'), off.getAttribute('aria-checked')]).toEqual(['menuitem', null]);
+  expect(off.querySelector('[data-submenu-arrow]')).not.toBeNull();
+  expect(plain.getAttribute('aria-checked')).toBe('true');
+});
 
 describe('a submenu built when it opens', () => {
   it('its row draws its arrow without calling it; each open calls it once; the keys move the focus in and back', () => {
@@ -68,7 +81,7 @@ describe('a submenu built when it opens', () => {
 
   it('a press opens it with the focus in only on a chosen row of what it built', () => {
     const { build, menus, row } = setup(() =>
-      ['one', 'two'].map((id) => ({ id, label: id, checked: id === 'two', run: vi.fn() })),
+      ['one', 'two'].map((id) => ({ id, label: id, choice: true, on: id === 'two', run: vi.fn() })),
     );
     row.focus();
     row.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));

@@ -8,15 +8,16 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fitRail, RailPad, RailSectionGap, RailSteps, railEntries, railStep } from '../rail.js';
+import type { RailPlace } from '../shell-types.js';
 import type { RailItem, ShellViewDef } from '../shell-model.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}) => ({
   ref: id,
   def: { id, title: id, icon: 'file', render: { mount: () => () => {} }, ...extra } as ShellViewDef,
 });
-const item = (id: string, extra: Partial<RailItem> = {}): RailItem => ({
+const item = (id: string, extra: Partial<RailPlace> = {}): RailItem => ({
   id,
-  title: id,
+  label: id,
   icon: 'file',
   run() {},
   ...extra,

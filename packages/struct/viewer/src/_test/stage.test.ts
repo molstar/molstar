@@ -17,7 +17,17 @@ import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge
 import { DefaultStagePaneBox } from '../spec.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, holdStyles, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
+import {
+  defaultPlugin,
+  holdStyles,
+  ligandsCif,
+  load1cbs,
+  manualTimers,
+  microtasks,
+  mountViewer,
+  labelsOf,
+  nowOf,
+} from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
 
@@ -56,14 +66,14 @@ describe('the stage and its chrome', () => {
     const status = m.viewer.status;
     await load1cbs(plugin);
     expect(status.current.value?.kind).toBe('success');
-    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Undo']);
-    status.current.value!.actions![0].run();
+    expect(labelsOf(plugin, status.current.value?.actions)).toEqual(['Undo']);
+    nowOf(plugin, status.current.value!.actions![0]).run!();
     await plugin.settle();
     await microtasks();
-    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Redo']);
+    expect(labelsOf(plugin, status.current.value?.actions)).toEqual(['Redo']);
     await run('data.load-url', { url: 'fixture:missing.cif' });
     expect(status.current.value?.kind).toBe('error');
-    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Retry', 'Show']);
+    expect(labelsOf(plugin, status.current.value?.actions)).toEqual(['Retry', 'Show']);
     // a failed navigation shows too (every failure lands here); a successful one says nothing
     await run('view.open', { view: 'nope' });
     expect(status.current.value).toMatchObject({ kind: 'error' });
@@ -79,7 +89,7 @@ describe('the stage and its chrome', () => {
       ['error', 'data'],
     ]);
     // Show opens History, the Log under its steps at its problems
-    status.current.value!.actions![1].run();
+    nowOf(plugin, status.current.value!.actions![1]).run!();
     await microtasks();
     expect(m.viewer.shell.card.value).toBeUndefined();
     expect(findView(m.viewer.shell.layout.value, 'core.tab.history')?.group.active).toBe('core.tab.history');

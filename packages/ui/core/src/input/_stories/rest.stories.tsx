@@ -49,13 +49,13 @@ export const Rest: StoryObj = {
                       {
                         id: 'sort',
                         icon: 'list',
-                        title: 'Sort',
+                        label: 'Sort',
                         menu: [
                           { id: 'name', label: 'By name', run: () => bar.set(false) },
                           { id: 'date', label: 'By date', run: () => bar.set(false) },
                         ],
                       },
-                      { id: 'back', icon: 'x', title: 'Hide the bar', run: () => bar.set(false) },
+                      { id: 'back', icon: 'x', label: 'Hide the bar', run: () => bar.set(false) },
                     ],
                   },
                 ]}

@@ -70,14 +70,11 @@ function body(model: AnimationModel, say: (t: string) => void, frame?: ParamsFor
       }),
       // the saved file on the footer's row: the info line says it, its x clears it, Save again the lesser action
       jsx(ActionFooter, {
-        label: 'Render',
+        action: { label: 'Render', reason: model.reason, run: run(() => model.render()) },
         info: model.info,
-        secondary: { label: 'Save again', onClick: run(() => model.saveAgain()), shown: saved },
+        secondary: { label: 'Save again', run: run(() => model.saveAgain()), shown: saved },
         dismiss: { label: 'Clear the file', onClick: () => model.clear(), shown: saved },
         busy: derive(model.footer, (f) => f.kind === 'rendering'),
-        disabled: derive(model.reason, (r) => r !== undefined),
-        reason: model.reason,
-        onApply: run(() => model.render()),
       }),
     ],
   });

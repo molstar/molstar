@@ -120,7 +120,7 @@ function describeField(
 const StartsEmpty = 'Starts empty: what a run without it does, its description or its command’s says.';
 
 /** Nothing to go on: no value, an empty text, a reference to nothing. */
-function isBlank(value: unknown): boolean {
+export function isBlank(value: unknown): boolean {
   if (value === undefined || value === null || value === '') return true;
   return typeof value === 'object' && 'getValue' in value && !(value as { ref?: unknown }).ref;
 }

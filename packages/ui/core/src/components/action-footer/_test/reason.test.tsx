@@ -10,6 +10,7 @@
 // A disabled action says why (its tooltip on hover and focus, its accessible description); a footer with no apply
 // action.
 
+import { derive } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
@@ -49,7 +50,11 @@ describe('the second action while the first is busy', () => {
     const why = state<string | undefined>(undefined);
     const t = mount(() => (
       <div>
-        <ActionFooter label="Render" busy onApply={onApply} secondary={{ label: 'Copy', onClick: copy, reason: why }} />
+        <ActionFooter
+          action={{ label: 'Render', run: onApply }}
+          busy
+          secondary={{ label: 'Copy', run: copy, reason: why }}
+        />
       </div>
     ));
     const [second, first] = t.host.querySelectorAll('button');
@@ -74,11 +79,12 @@ describe('the disabled reason', () => {
     const t = mount(() => (
       <div>
         <ActionFooter
-          label="Apply"
-          disabled={empty}
-          reason="Select something first."
+          action={{
+            label: 'Apply',
+            reason: derive(empty, (e) => (e ? 'Select something first.' : undefined)),
+            run: onApply,
+          }}
           title="Color the selection"
-          onApply={onApply}
         />
       </div>
     ));
@@ -115,11 +121,11 @@ describe('the disabled reason', () => {
     expect(onApply).toHaveBeenCalledOnce();
   });
 
-  it('busy, or disabled without a reason, is disabled as before', () => {
+  it('busy, it is disabled and says no reason; idle again, its reason is back', () => {
     const busy = state(true);
     const t = mount(() => (
       <div>
-        <ActionFooter label="Download" busy={busy} disabled reason="Nothing to export." onApply={() => {}} />
+        <ActionFooter action={{ label: 'Download', reason: 'Nothing to export.', run: () => {} }} busy={busy} />
       </div>
     ));
     const button = t.host.querySelector<HTMLButtonElement>('button')!;
@@ -130,12 +136,6 @@ describe('the disabled reason', () => {
     flush();
     expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-disabled')).toBe('true');
-    const plain = mount(() => (
-      <div>
-        <ActionFooter label="Download" disabled onApply={() => {}} />
-      </div>
-    ));
-    expect(plain.host.querySelector<HTMLButtonElement>('button')!.disabled).toBe(true);
   });
 
   it('a footer with no apply action: set defaults and its info only; Enter in its block applies nothing', async () => {
@@ -163,7 +163,7 @@ describe('the disabled reason', () => {
     const host = document.createElement('div');
     document.body.append(host);
     disposers.push(
-      render(() => <ActionFooter secondary={{ label: 'Clear all', onClick: () => cleared++, reason: why }} />, host),
+      render(() => <ActionFooter secondary={{ label: 'Clear all', run: () => cleared++, reason: why }} />, host),
     );
     flush();
     const button = host.querySelector<HTMLButtonElement>('button')!;

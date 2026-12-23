@@ -234,8 +234,8 @@ describe('the cell’s draft (F-TREE-1)', () => {
     const long = new StateTreePageModel(host);
     const menu = await long.menu('c19');
     expect(menu.map((i) => i.id)).toEqual(['action:a', 'add', 'retry', 'remove']);
-    expect(menu[0].disabled).toMatch(/failed/);
-    expect(menu[1].items!.every((i) => !!i.disabled)).toBe(true);
+    expect(menu[0].reason).toMatch(/failed/);
+    expect(menu[1].items!.every((i) => !!i.reason)).toBe(true);
     menu[2].run();
     expect(host.runs.at(-1)).toMatchObject({ id: 'state.update', args: { ref: 'c19', force: true } });
     long.dispose();

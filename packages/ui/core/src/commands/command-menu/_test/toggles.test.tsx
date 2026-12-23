@@ -10,7 +10,7 @@
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
-import { CommandButton } from '../../command-button.js';
+import { Button } from '../../../components/button/button.js';
 import { CommandManager } from '../../manager.js';
 import type { CommandDefinition } from '../../types.js';
 import { manager, mount, tick } from './fixture.js';
@@ -73,8 +73,8 @@ describe('a toggle’s state while it is shown (commands §2.6)', () => {
     const dispose = render(
       () => (
         <div>
-          <CommandButton manager={m} command="grid" label />
-          <CommandButton manager={m} command="go" label />
+          <Button action={{ command: 'grid' }} source={m} labelled />
+          <Button action={{ command: 'go' }} source={m} labelled />
         </div>
       ),
       at,

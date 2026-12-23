@@ -48,12 +48,12 @@ share a page.
 ```ts
 /** What a button, a menu row, a status action or a footer does. */
 type Action = OwnAction | CommandAction;
-interface OwnAction { label; icon?; keys?; reason?; on?; danger?; run(): void }   // reason: why it cannot run now
+interface OwnAction { label; icon?; keys?; reason?; on?; danger?; run?(at?): void }   // reason: why it cannot run now; no run: it holds a menu
 interface CommandAction { command: string; values?: Values; label?; icon? }       // the rest is read from the command
 ```
 
-- The shape and its reader are a part (`components/action/`); the reader takes an `ActionSource` (`resolve(CommandAction)`: a
-  live `OwnAction`, or none), which `CommandManager` is. A toolbar without commands takes no command code.
+- The shape and its reader are a part (`components/action/`); the reader takes an `ActionSource` (`resolve`: the action as
+  it is now, or none; `follow`: the same as it changes), which `CommandManager` is. A toolbar without commands takes no command code.
 - A command's action shows its title, its icon, its key as it is now, whether it is on, and why it cannot run; a press runs
   it as the person. Why: written by hand at each place, a key edited in Help was wrong in every tip.
 - An id nobody registered draws nothing, and warns once in development.
@@ -174,6 +174,8 @@ Written by the lanes that build it.
 | Everything a program can run, as data | commands › 4.9 The catalogue |
 | A part not loaded registers stubs | commands › 4.2.1 Lazy runs |
 | A person's run is always told | commands › 4.10 Who is told |
+| One shape for what runs | action › 1. The shape |
+| What an action that names a command says and does | commands › 7. What a part shows of a command: an action |
 | The app's own ids for undo and redo | history › 2. Undo and redo |
 | React's own content in a part | react › 4. Views and elements |
 | A row that is no item, by every way in | selection › 1. The grammar |

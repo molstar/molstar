@@ -5,7 +5,8 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '../components/context-menu/context-menu.js';
+import type { Action, ActionSource } from '../components/action/action.js';
+import type { MenuItem } from '../components/context-menu/context-menu.js';
 import type { IconRef } from '../components/icon/icon.js';
 import type { Child, MaybeReactive } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
@@ -347,11 +348,9 @@ export interface ShellSection {
   readonly render: ViewRenderer<ShellViewContext>;
 }
 
-/** A button on the rail that is no view: an app-wide tool (the theme, the command menu). */
-export interface RailItem {
+/** Where a tool stands on the rail, and what else its button shows or opens. */
+export interface RailPlace {
   readonly id: string;
-  readonly icon: IconRef;
-  readonly title: string;
   /** Items of one group sit together, a hairline between groups; items without one go at the foot. */
   readonly group?: string;
   /**
@@ -361,18 +360,21 @@ export interface RailItem {
   readonly corner?: boolean;
   readonly order?: number;
   readonly priority?: number;
-  /** A small caption under its icon (a shortcut). */
+  /** A small caption under its icon, in place of the action's key. */
   readonly caption?: string;
-  readonly pressed?: ReadonlyState<boolean>;
   readonly visible?: ReadonlyState<boolean>;
   /**
-   * What a press does; `anchor` is the button (to place what it opens). An item with a `menu` and no `run` opens the
-   * menu on a press (not on hover: the pointer travels along the rail, and the hover is the tooltip's).
+   * Its menu, read as it opens: beside the button, on a press of an item whose action runs nothing (not on hover: the
+   * pointer travels along the rail, and the hover is the tooltip's).
    */
-  run?(anchor: Element): void;
-  /** Its menu, read as it opens (a choice's rows mark the chosen one with `checked`): beside the button, on a press. */
-  menu?(): readonly ContextMenuItem[];
+  menu?(): readonly MenuItem[];
 }
+
+/**
+ * A button on the rail that is no view, an app-wide tool (the theme, the command menu): an action (action §1) and its
+ * place, its key drawn under the icon.
+ */
+export type RailItem = Action & RailPlace;
 
 /** A view open in one of the shell's layers (a card, a page, a modal). */
 export interface OpenLayer {
@@ -404,6 +406,8 @@ export interface WindowCorners {
 }
 
 export interface ShellOptions {
+  /** Reads the rail's items that name a command (action §2): the app's command manager. */
+  readonly source?: ActionSource;
   /** `auto` (default): compact below `compactWidth` of the shell's own width, desktop above. */
   readonly mode?: 'auto' | ShellMode;
   readonly compactWidth?: number;

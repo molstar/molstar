@@ -26,7 +26,7 @@ import {
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openContextMenu, openMenuBelow } from '../components/context-menu/context-menu.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
@@ -312,12 +312,12 @@ const P = { by: 'person' } as const;
  * refused one greyed with its reason), Nearer the edge (not for the nearest); Hide (a view the person may remove; Put
  * back returns it); Put back › every hidden view. The layout rows only where the person may move it.
  */
-export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
+export function bandMenu(shell: ShellModel, ref: ViewRef): MenuItem[] {
   const band = shell.bands.of(ref);
   const def = shell.view(ref);
   if (!band || !def) return [];
   const t = shell.labels;
-  const items: ContextMenuItem[] = [];
+  const items: MenuItem[] = [];
   const title = shell.paneTitle(ref).value;
   // an open band's Fold is the button at its end, never repeated here; a folded band's button opens this menu
   if (band.folded) {
@@ -335,7 +335,8 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
         id: 'band-over',
         label: t.bandOver,
         icon: 'layers',
-        checked: mode === 'over',
+        choice: true,
+        on: mode === 'over',
         separated: items.length > 0,
         run: () => shell.bands.setMode(ref, 'over', P),
       },
@@ -343,7 +344,8 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
         id: 'band-push',
         label: t.bandPush,
         icon: 'panel-top',
-        checked: mode === 'push',
+        choice: true,
+        on: mode === 'push',
         run: () => shell.bands.setMode(ref, 'push', P),
       },
     );
@@ -353,14 +355,13 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): ContextMenuItem[] {
       label: t.moveTo,
       icon: 'move-3d',
       separated: true,
-      run: () => {},
       items: edges.map((edge) => {
         const no = shell.placements.refusal(ref, 'band', edge);
         return {
           id: `band-edge:${edge}`,
           label: t.bandEdge(edge),
           icon: EdgeIcons[edge],
-          ...(no ? { disabled: no } : {}),
+          ...(no ? { reason: no } : {}),
           run: () => shell.place(ref, 'band', edge, P),
         };
       }),
@@ -537,7 +538,7 @@ function BandHead(props: {
  * folded or hidden, or a view whose home is a band and that may take that edge), ticked while open; a row opens it
  * (its fold undone, a hidden one shown, another placed there) or folds it.
  */
-export function edgeMenu(shell: ShellModel, edge: Side): ContextMenuItem[] {
+export function edgeMenu(shell: ShellModel, edge: Side): MenuItem[] {
   const l = shell.layout.value;
   const here = bandsOf(l)
     .filter((b) => b.edge === edge)
@@ -556,7 +557,7 @@ export function edgeMenu(shell: ShellModel, edge: Side): ContextMenuItem[] {
         id: `band-open:${ref}`,
         label: shell.paneTitle(ref).value,
         icon: def.icon,
-        checked: open,
+        on: open,
         run: () => {
           if (open) return shell.bands.fold(ref, true, P);
           if (!band) return void shell.place(ref, 'band', edge, P);

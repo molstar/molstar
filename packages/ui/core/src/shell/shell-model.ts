@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { ActionSource } from '../components/action/action.js';
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
   findView,
@@ -159,6 +160,8 @@ export class ShellModel extends ShellRegion {
   readonly #lastRects = new Map<ViewRef, Rect>();
   /** The shell's words (shell §6): the app's (`ShellOptions.labels`) over `DefaultShellLabels`, merged once. */
   readonly labels: ShellLabels;
+  /** What reads the rail's items that name a command (`ShellOptions.source`). */
+  readonly source: ActionSource | undefined;
   /** Unique among the models on a page: the view's element ids start with it (two shells, no clash). */
   readonly uid = `msui-shell-${nextShellId++}`;
   /** How folds draw (shell §3.3, §7: `ShellOptions.bottomFold`). */
@@ -212,6 +215,7 @@ export class ShellModel extends ShellRegion {
       layout: () => self!.#layout.value,
       act: (options, fn, locks) => self!.#act(options, fn, locks),
     });
+    this.source = options.source;
     self = this;
     this.#chrome = chrome;
     this.labels = labels;

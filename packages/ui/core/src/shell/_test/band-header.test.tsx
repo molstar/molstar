@@ -150,14 +150,14 @@ describe('a band’s header', () => {
     rows()[1].click();
     flush();
     expect(m.shell.bands.of('two')!.folded).toBeUndefined();
-    edgeMenu(m.shell, 'top')[0].run();
+    edgeMenu(m.shell, 'top')[0].run!();
     expect(m.shell.bands.of('one')!.folded).toBe(true);
-    edgeMenu(m.shell, 'top')[3].run();
+    edgeMenu(m.shell, 'top')[3].run!();
     expect(m.shell.bands.of('later')!.edge).toBe('top');
     // a hidden one comes back
     m.shell.close('three');
-    expect(edgeMenu(m.shell, 'top')[2].checked).toBe(false);
-    edgeMenu(m.shell, 'top')[2].run();
+    expect(edgeMenu(m.shell, 'top')[2].on).toBe(false);
+    edgeMenu(m.shell, 'top')[2].run!();
     expect(m.shell.shows('three')).toBe(true);
   });
 
@@ -202,7 +202,7 @@ describe('a band’s header', () => {
     m.shell.bands.fold('two', true);
     m.shell.close('two');
     const before = m.shell.layout.value;
-    edgeMenu(m.shell, 'top')[1].run();
+    edgeMenu(m.shell, 'top')[1].run!();
     expect(m.shell.shows('two')).toBe(true);
     expect(m.shell.bands.of('two')!.folded).toBeUndefined();
     expect(m.shell.undoLayout()).toBe(true);
@@ -221,7 +221,7 @@ describe('a band’s header', () => {
   it('with a cap, the edge’s menu opens a folded one and folds the oldest', () => {
     const m = mountHeaded({ band: { maxOpen: { top: 2 } } });
     expect(m.shell.bands.of('one')!.folded).toBe(true);
-    edgeMenu(m.shell, 'top')[0].run();
+    edgeMenu(m.shell, 'top')[0].run!();
     expect(m.shell.bands.of('one')!.folded).toBeUndefined();
     expect(m.shell.bands.of('two')!.folded).toBe(true);
     flush();

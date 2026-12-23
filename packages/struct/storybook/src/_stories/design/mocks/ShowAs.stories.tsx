@@ -109,10 +109,11 @@ function ShowAsCard(props: { where: Where; type: string; name?: string; nothing?
       open
       footer={() => (
         <ActionFooter
-          label={derive(where, (w) => applyLabel[w])}
-          disabled={!!props.nothing}
-          reason={props.nothing ? 'Select something first' : undefined}
-          onApply={() => {}}
+          action={{
+            label: derive(where, (w) => applyLabel[w]),
+            reason: props.nothing ? 'Select something first' : undefined,
+            run: () => {},
+          }}
         />
       )}
     >

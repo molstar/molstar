@@ -11,7 +11,7 @@ import { isMenuKey } from '../../keys/keys.js';
 import { deepActiveElement } from '../../dom/index.js';
 import { ViewRow } from '../view/row.js';
 import { held } from '../../state.js';
-import type { ContextMenuItem } from '../context-menu/context-menu.js';
+import type { MenuItem } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/tree.module.css.js';
 import type { TreeProps } from './tree.js';
@@ -55,7 +55,7 @@ export interface RowContext<R> {
   /** A pointer press on the row itself, the focus not in it: the row focused, its ring hidden (tree §1). */
   pressRow(row: HTMLElement): void;
   /** The row's Move to… for its menu (tree §5), with a `move`. */
-  readonly moveItem?: (item: R) => ContextMenuItem;
+  readonly moveItem?: (item: R) => MenuItem;
   /** The scroll kept where the press began (tree §1). */
   keepScroll(): void;
   /**

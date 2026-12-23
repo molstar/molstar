@@ -46,9 +46,18 @@ const settle = async () => {
 };
 const canvas = () => m.el.querySelector('[data-struct-canvas]') as HTMLElement;
 const menus = () => [...document.querySelectorAll<HTMLElement>('[role="menu"]')];
+/** Why the camera's rows are greyed: no engine draws here. */
+const NoView = 'No view is attached';
+/** A row's words, without its key's hint (its command's: `Reset camera`, `R`). */
+const wordsOf = (row: Element) =>
+  [...row.childNodes]
+    .filter((n) => (n as Element).tagName !== 'KBD')
+    .map((n) => n.textContent)
+    .join('')
+    .trim();
 const rowsOf = (menu: HTMLElement) =>
   [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].map((r) => ({
-    label: r.textContent?.trim(),
+    label: wordsOf(r),
     ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.dataset.tip } : {}),
   }));
 const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
@@ -56,9 +65,7 @@ const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
 const placeOf = (menu: HTMLElement) => menu.style.transform;
 /** The rows a separator comes before, by label. */
 const separatedOf = (menu: HTMLElement) =>
-  [...menu.querySelectorAll<HTMLElement>(':scope > [role="separator"] + [role^="menuitem"]')].map((r) =>
-    r.textContent?.trim(),
-  );
+  [...menu.querySelectorAll<HTMLElement>(':scope > [role="separator"] + [role^="menuitem"]')].map(wordsOf);
 function closeMenus() {
   for (const menu of menus()) menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 }
@@ -90,7 +97,7 @@ function residueTargets(address: string, atomName = 'CA'): { residue: Target; at
 
 /**
  * `scene.pick` answers as over a residue (default A 12, its CA at `element`, or the atom named), as a view would: the stand-in for the
- * engine. Every other command run is recorded in `runs`.
+ * engine. Every other command run, or pressed as a row's, is recorded in `runs`.
  */
 let runs: { id: string; args?: object }[] = [];
 function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
@@ -99,6 +106,11 @@ function overResidue(address = 'A:12', label = 'GLU 12 | A', atomName = 'CA') {
   runs = [];
   vi.spyOn(plugin.views, 'value', 'get').mockReturnValue([{}] as never);
   const run = plugin.commands.run.bind(plugin.commands) as (id: string, args?: object, o?: object) => Promise<unknown>;
+  const press = plugin.commands.press.bind(plugin.commands);
+  vi.spyOn(plugin.commands, 'press').mockImplementation((id, values) => {
+    runs.push({ id, ...(values ? { args: values } : {}) });
+    press(id, values);
+  });
   vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, args?: object, o?: object) => {
     if (id !== 'scene.pick') {
       runs.push({ id, ...(args ? { args } : {}) });
@@ -124,8 +136,9 @@ describe('the canvas menu, on nothing', () => {
     expect(menus()).toHaveLength(1);
     expect(titleOf(menu)).toBeNull();
     expect(rowsOf(menu)).toEqual([
-      { label: 'Reset camera' },
-      { label: 'Back' },
+      // no engine here, so the camera's commands say so (each row its command's reason)
+      { label: 'Reset camera', disabled: NoView },
+      { label: 'Back', disabled: NoView },
       { label: 'Select all' },
       { label: 'Clear selection', disabled: 'Nothing is selected' },
       { label: 'Show legends' },
@@ -372,8 +385,10 @@ describe('in the selection: the atom under the pointer', () => {
 });
 
 describe('the selection’s menu from the keyboard, and its first focus', () => {
-  const focused = () =>
-    (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]')?.textContent?.trim();
+  const focused = () => {
+    const row = (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]');
+    return row ? wordsOf(row) : undefined;
+  };
 
   it('the menu key (and Shift+F10) on a selected thing opens the selection’s menu where the browser says', async () => {
     await plugin.api.selection.set({ target: 'A:10-14' });
@@ -436,8 +451,10 @@ describe('nine rows at most', () => {
 
 describe('the menus’ first focus', () => {
   /** The focused element's words: the menu row that has the focus. */
-  const focused = () =>
-    (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]')?.textContent?.trim();
+  const focused = () => {
+    const row = (document.activeElement as HTMLElement | null)?.closest('[role^="menuitem"]');
+    return row ? wordsOf(row) : undefined;
+  };
   /** A press held on touch (`longPress`), its wait run on fake timers. */
   const hold = (x: number, y: number) => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -457,12 +474,13 @@ describe('the menus’ first focus', () => {
     }
   };
 
-  it('the canvas menu rings its first row: right-click, the menu key, a long press', async () => {
+  it('the canvas menu rings its first row that can run: right-click, the menu key, a long press', async () => {
     for (const open of [() => rightClick(10, 10), () => menuKey(10, 10), () => hold(10, 10)]) {
       open();
       await settle();
       expect(menus()).toHaveLength(1);
-      expect(focused()).toBe('Reset camera');
+      // the camera's rows are greyed: no engine here
+      expect(focused()).toBe('Select all');
       closeMenus();
       await settle();
     }

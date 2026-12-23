@@ -17,11 +17,11 @@ import { render } from '../../../dom/index.js';
 import { StageToolbar } from '../../../stage/toolbar.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
-import type { ToolbarGroup, ToolbarMenuRow } from '../../toolbar/toolbar.js';
-import { type ContextMenuItem, openContextMenu } from '../context-menu.js';
+import type { ToolbarGroup } from '../../toolbar/toolbar.js';
+import { type MenuItem, openContextMenu } from '../context-menu.js';
 
 const ran = state('');
-const sub = (id: string): ToolbarMenuRow[] =>
+const sub = (id: string): MenuItem[] =>
   ['Front', 'Top', 'Side', 'Fit all', 'Fit selection', 'Fit the focus'].map((label) => ({
     id: `${id}:${label}`,
     label,
@@ -34,10 +34,10 @@ const groups: ToolbarGroup[] = [
     // Reset under Expand: its flyout, moved up to stay in the window, reaches above its row, so a diagonal into it
     // crosses Expand (the four corners of the aim's area)
     items: [
-      { id: 'spin', icon: 'rotate-3d', title: 'Spin', pressed: state(false), run: () => ran.set('spin') },
-      { id: 'expand', icon: 'maximize-2', title: 'Expand the viewport', run: () => ran.set('expand') },
-      { id: 'reset', icon: 'rotate-ccw', title: 'Reset the camera', run: () => ran.set('reset'), menu: sub('reset') },
-      { id: 'orient', icon: 'crosshair', title: 'Orient', run: () => ran.set('orient'), menu: sub('orient') },
+      { id: 'spin', icon: 'rotate-3d', label: 'Spin', on: state(false), run: () => ran.set('spin') },
+      { id: 'expand', icon: 'maximize-2', label: 'Expand the viewport', run: () => ran.set('expand') },
+      { id: 'reset', icon: 'rotate-ccw', label: 'Reset the camera', run: () => ran.set('reset'), menu: sub('reset') },
+      { id: 'orient', icon: 'crosshair', label: 'Orient', run: () => ran.set('orient'), menu: sub('orient') },
     ],
   },
 ];
@@ -60,7 +60,7 @@ render(
   container,
 );
 
-const contextItems = (): ContextMenuItem[] => {
+const contextItems = (): MenuItem[] => {
   const colors = ['By strand', 'By kind', 'By bead', 'By Weight', 'By confidence', 'Uniform'].map((label) => ({
     id: label,
     label,
@@ -154,7 +154,7 @@ const menus = {
   openLong(): { menu: DOMRect; rows: { row: DOMRect; label: DOMRect; hint: DOMRect }[] } {
     closeContext?.();
     const value = 'The value is a sentence of its own, longer than a menu may be wide, so it goes on to another line';
-    const items: ContextMenuItem[] = [
+    const items: MenuItem[] = [
       { id: 'short', label: 'Opacity', hint: '50 %', run: () => {} },
       { id: 'long', label: 'Color by confidence', hint: value, run: () => {} },
     ];

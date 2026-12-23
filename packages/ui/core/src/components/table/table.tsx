@@ -30,7 +30,7 @@ import {
 } from '../../dom/index.js';
 import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
-import { type ContextMenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
+import { type MenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { viewHeight } from '../virtual-list/list-window.js';
@@ -75,6 +75,8 @@ export interface TableLabels {
   readonly first?: (shown: string, total: string) => string;
   readonly wider?: string;
   readonly narrower?: string;
+  /** Why Narrower cannot go on. */
+  readonly narrowest?: string;
   readonly fit?: string;
 }
 
@@ -82,6 +84,7 @@ const DefaultLabels: Required<TableLabels> = {
   first: (shown, total) => `First ${shown} of ${total}`,
   wider: 'Wider',
   narrower: 'Narrower',
+  narrowest: 'At its least width',
   fit: 'Fit',
 };
 
@@ -292,12 +295,12 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
   };
   const headerMenu = (i: number, anchor: HTMLElement, at?: { x: number; y: number }) => {
     const root = anchor.closest<HTMLElement>('.msui-root') ?? anchor.ownerDocument.body;
-    const items: ContextMenuItem[] = [
+    const items: MenuItem[] = [
       { id: 'wider', label: labels.wider, run: () => setWidth(i, widthOf(i) + WidthStep) },
       {
         id: 'narrower',
         label: labels.narrower,
-        disabled: widthOf(i) <= minWidthOf(cols[i]) || undefined,
+        reason: widthOf(i) <= minWidthOf(cols[i]) ? labels.narrowest : undefined,
         run: () => setWidth(i, widthOf(i) - WidthStep),
       },
       { id: 'fit', label: labels.fit, run: () => fit(i) },

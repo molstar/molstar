@@ -10,7 +10,7 @@
 // menu on a thing in it and the canvas menu. Every entry runs its command; the views draw.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { StageTool } from '@molstar/ui/stage/stage';
 import {
   noAtomsReason,
@@ -43,7 +43,7 @@ export interface SelectionBarHost {
     now?(): number;
   };
   /** Extensions' rows (viewer › Places, Menu rows): the atom menu's after its own, the summary's before More. */
-  rows?(place: 'atom-menu' | 'summary-menu', target: TargetInput): ContextMenuItem[];
+  rows?(place: 'atom-menu' | 'summary-menu', target: TargetInput): MenuItem[];
 }
 
 const SelectionView = 'core.tab.selection';
@@ -229,15 +229,16 @@ export class SelectionBarModel {
   };
 
   /** The selection's menu (the bar's ⋯): Focus, then rows that open their section in Selection, then More in Selection. */
-  menu(): ContextMenuItem[] {
-    const section = (id: string, label: string, s: string, icon: ContextMenuItem['icon']): ContextMenuItem => ({
+  menu(): MenuItem[] {
+    const section = (id: string, label: string, s: string, icon: MenuItem['icon']): MenuItem => ({
       id,
       label,
       icon,
-      run: () => void this.#run('view.show-section', { view: SelectionView, section: s }),
+      command: 'view.show-section',
+      values: { view: SelectionView, section: s },
     });
     return [
-      { id: 'focus', label: 'Focus', icon: 'focus', run: () => void this.#run('focus.set', { target: 'selection' }) },
+      { id: 'focus', label: 'Focus', icon: 'focus', command: 'focus.set', values: { target: 'selection' } },
       // Make a component is Show as's New component (one card, the author, 2026-11-30)
       section('component', 'Make a component…', 'show-as', 'layers'),
       section('measure', 'Measure…', 'measure', 'ruler'),
@@ -248,7 +249,8 @@ export class SelectionBarModel {
         label: 'More in Selection',
         icon: 'mouse-pointer-click',
         separated: true,
-        run: () => void this.#run('view.open', { view: SelectionView }),
+        command: 'view.open',
+        values: { view: SelectionView },
       },
     ];
   }
@@ -257,7 +259,7 @@ export class SelectionBarModel {
    * Color…: a swatch per color, `representation.color` on the target (an atom's, the selection); `on` wraps each run
    * (the selection's menu: `#ifSelected`).
    */
-  #colorRow(target: TargetInput, on: Guard = run): ContextMenuItem {
+  #colorRow(target: TargetInput, on: Guard = run): MenuItem {
     return {
       id: 'color',
       label: 'Color…',
@@ -273,7 +275,7 @@ export class SelectionBarModel {
   }
 
   /** Show as…: a row per representation type, `representation.set` on the target. */
-  #showAsRow(target: TargetInput, on: Guard = run): ContextMenuItem {
+  #showAsRow(target: TargetInput, on: Guard = run): MenuItem {
     return {
       id: 'show-as',
       label: 'Show as…',
@@ -323,18 +325,18 @@ export class SelectionBarModel {
    * The selection's menu on a thing in it (viewer › Selection › Menus, context-menu §3 `inSelection`): every row acts on
    * the set (`target: 'selection'`): Focus, Color…, Show as…, Hide, then the summary's rows after its Focus.
    */
-  selectionMenu(): ContextMenuItem[] {
+  selectionMenu(): MenuItem[] {
     const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
     const on = this.#ifSelected;
     const [, ...rest] = this.menu();
-    const rows: (ContextMenuItem | false)[] = [
+    const rows: (MenuItem | false)[] = [
       { id: 'focus', label: 'Focus', icon: 'focus', run: on(() => this.#run('focus.set', { target: 'selection' })) },
       has('representation.color') && this.#colorRow('selection', on),
       has('representation.set') && this.#showAsRow('selection', on),
       has('representation.hide') && { id: 'hide', label: 'Hide', icon: 'eye-off', run: on(() => this.hide()) },
       ...rest,
     ];
-    return rows.filter((r): r is ContextMenuItem => !!r);
+    return rows.filter((r): r is MenuItem => !!r);
   }
 
   /**
@@ -342,29 +344,31 @@ export class SelectionBarModel {
    * selection, Focus, Show surroundings, Color…, Show as…, Measure from here (its `atom`: the pick at the measure
    * level), Make a component, Copy address.
    */
-  atomMenu(target: Target, options: { atom?: Target; copy?: (text: string) => void } = {}): ContextMenuItem[] {
+  atomMenu(target: Target, options: { atom?: Target; copy?: (text: string) => void } = {}): MenuItem[] {
     const { atom, copy } = options;
     const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
-    const run = (id: string, args: object) => () => void this.#run(id, args);
-    const rows: (ContextMenuItem | false)[] = [
+    const rows: (MenuItem | false)[] = [
       has('selection.set') && {
         id: 'select',
         label: 'Select',
         icon: 'mouse-pointer-click',
-        run: run('selection.set', { target }),
+        command: 'selection.set',
+        values: { target },
       },
       has('selection.add') && {
         id: 'add',
         label: 'Add to selection',
         icon: 'plus',
-        run: run('selection.add', { target }),
+        command: 'selection.add',
+        values: { target },
       },
-      has('focus.set') && { id: 'focus', label: 'Focus', icon: 'focus', run: run('focus.set', { target }) },
+      has('focus.set') && { id: 'focus', label: 'Focus', icon: 'focus', command: 'focus.set', values: { target } },
       has('focus.set') && {
         id: 'surroundings',
         label: 'Show surroundings',
         icon: 'locate',
-        run: run('focus.set', { target, frame: false }),
+        command: 'focus.set',
+        values: { target, frame: false },
       },
       has('representation.color') && this.#colorRow(target),
       has('representation.set') && this.#showAsRow(target),
@@ -388,47 +392,48 @@ export class SelectionBarModel {
         id: 'component',
         label: 'Make a component',
         icon: 'layers',
-        run: run('component.add', { target }),
+        command: 'component.add',
+        values: { target },
       },
       {
         id: 'copy',
         label: 'Copy address',
         icon: 'copy',
         separated: true,
-        ...(copy ? {} : { disabled: 'No clipboard here' }),
+        ...(copy ? {} : { reason: 'No clipboard here' }),
         run: () => copy?.(this.#host.plugin.targets.print(target) ?? ''),
       },
       ...(this.#host.rows?.('atom-menu', target) ?? []),
     ];
-    return rows.filter((r): r is ContextMenuItem => !!r);
+    return rows.filter((r): r is MenuItem => !!r);
   }
 
   /**
    * The canvas menu (right-click on empty canvas): Reset camera, Back, Select all, Clear selection, Hide (or Show)
    * legends, Screenshot.
    */
-  canvasMenu(): ContextMenuItem[] {
+  canvasMenu(): MenuItem[] {
     const has = (id: string) => this.#host.plugin.commands.get(id) !== undefined;
     const empty = this.#host.plugin.models.selection.summary.value.empty;
     const run =
       (id: string, args: object = {}) =>
       () =>
         void this.#run(id, args);
-    const rows: (ContextMenuItem | false)[] = [
-      has('camera.reset') && { id: 'reset', label: 'Reset camera', icon: 'refresh-cw', run: run('camera.reset') },
-      has('camera.back') && { id: 'back', label: 'Back', icon: 'undo-2', run: run('camera.back') },
+    const rows: (MenuItem | false)[] = [
+      has('camera.reset') && { id: 'reset', label: 'Reset camera', icon: 'refresh-cw', command: 'camera.reset' },
+      has('camera.back') && { id: 'back', label: 'Back', icon: 'undo-2', command: 'camera.back' },
       has('selection.all') && {
         id: 'all',
         label: 'Select all',
         icon: 'scan',
         separated: true,
-        run: run('selection.all'),
+        command: 'selection.all',
       },
       has('selection.clear') && {
         id: 'clear',
         label: 'Clear selection',
         icon: 'square-dashed-x',
-        ...(empty ? { disabled: 'Nothing is selected' } : {}),
+        ...(empty ? { reason: 'Nothing is selected' } : {}),
         run: run('selection.clear'),
       },
       has('view.legends') &&
@@ -444,10 +449,10 @@ export class SelectionBarModel {
         label: 'Screenshot',
         icon: 'image',
         separated: true,
-        run: run('view.export'),
+        command: 'view.export',
       },
     ];
-    return rows.filter((r): r is ContextMenuItem => !!r);
+    return rows.filter((r): r is MenuItem => !!r);
   }
 
   dispose(): void {

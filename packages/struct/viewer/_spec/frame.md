@@ -229,25 +229,31 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
 - **The toolbar** (`canvas-toolbar` parts): blocks by `group` in the parts' order, `more` (or `where: 'more'`) under one
   More button; shown once something is loaded; folded to one button below `layout.cornerRowBelowPx` (560) of the stage's
   width. The default pill, minimal (the author, 2026-11-26: "maybe we just need the interact / select mode, reset camera
-  and then rest under the 'more' menu"): Clear focus while something is focused (`focus.clear`, `locate-off`, "Clear
-  focus (Esc)"; leftmost, so the pill grows away from the corner), Interact | Select, a switch (each sets its mode, the
-  one on pressed; Select's level as a badge and menu: Atom to Structure, then the heading All instances with Atom,
-  Residue, Chain, each its own icon; then a group per other kind in the scene, one level kept per kind
-  (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group, Instance, Whole
-  shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is the structure's),
-  Reset camera (Orient, Reset axes: v5's), Expand (pressed while expanded; one click, no menu: the author, 2026-11-30),
-  then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas (the selection bar
-  shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the author's ask
-  (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no heading: the
-  button names it; a divider between groups only): the view (Spin, pressed while it spins; Measure, a submenu of its
-  kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection › Tools;
-  Illumination, checked while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers an
-  immersive session for the canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it),
+  and then rest under the 'more' menu"): Clear focus while something is focused (Escape's own command, `focus.escape`,
+  so its key is the button's; `locate-off`; leftmost, so the pill grows away from the corner), Interact | Select, a
+  switch (each sets its mode, the one on pressed; Select's level as a badge and menu: Atom to Structure, then the
+  heading All instances with Atom, Residue, Chain, each its own icon; then a group per other kind in the scene, one
+  level kept per kind (`selection.set-granularity { kind, level }`): Volume (Cell, Segment, Whole volume), Shape (Group,
+  Instance, Whole shape), Particles (Particle, Whole list), the structure's levels then headed Structure; the badge is
+  the structure's), Reset camera (Orient, Reset axes: v5's), Expand (pressed while expanded; one click, no menu: the
+  author, 2026-11-30), then More. Why Clear focus there: a click focuses, and its visuals had no way off on the canvas
+  (the selection bar shows only with a selection); the bar has no Unfocus of its own since. Why Expand on the pill: the
+  author's ask (2026-11-27). **More** is named for what it holds, "View options" (`MoreLabel`, icon `monitor-cog`; no
+  heading: the button names it; a divider between groups only): the view (Spin, pressed while it spins; Measure, a
+  submenu of its kinds: Distance, Angle, Dihedral, Label, each the tool on in that kind, pressed while on, Selection ›
+  Tools; Illumination, checked while the look's illumination is on, a `canvas.set`; XR, shown while the browser offers
+  an immersive session for the canvas (the device's `xr`: `auto`; `always` shows it greyed with why, `never` hides it),
   checked while presenting, `view.xr`), the panels it opens (Canvas settings, Export, Sequence: Scene with the Sequence
   row picked, its inspector below), then the layout (Layout modes, below). A More row keeps its toggle's check and its
-  menu as a submenu; the rows follow their parts' states (`ToolbarPart.visible`, `disabled`, a state `menu`): a row
-  appears, greys or ungreys as its state changes, so nothing is decided before the shell is mounted (Fullscreen was
+  menu as a submenu; the rows follow their parts' states (`ToolbarPart.visible`, a state `menu`) and their commands: a
+  row appears, greys or ungreys as its state changes, so nothing is decided before the shell is mounted (Fullscreen was
   greyed for good by the reason the shell held before it knew). A row's run closes the menu.
+- **A part names a command** (`command`, `values`; ui's action §1), under the part's `label` and `icon`: its key as the
+  person has it, its state, its reason; a press is the person's. Absent from the plugin, the part is not shown. A part
+  that does one of two things by what is on (`run`, `on`: Measure's switch, Illumination, a pane's button) or only holds
+  a menu is its own, says its key by `keys` (`commandKey`) and what it needs by `needs`. The status line's Undo and
+  Redo, the rail's command menu and the canvas menu's rows name theirs the same way. Why: a key edited in Help is right
+  in every tip.
 - **Layout modes** (v5's layout, from the view menu's Layout group; Expand is the pill's): Fullscreen (the viewer's root
   in the browser's fullscreen, `view.fullscreen`; greyed only where the page does not allow it, with why; with Expand
   on, the canvas alone: v5's `expandToFullscreen`), Show controls or Hide controls (the rail and the panel,

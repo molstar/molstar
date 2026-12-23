@@ -182,4 +182,12 @@ describe('a page a bundler builds', () => {
       modules.filter((f) => /param-definition|linear-algebra|util\/(?:assets|zip|color)|\.css\.ts/.test(f)),
     ).toEqual([]);
   });
+
+  it('with a button of its own action has no command in it (action §2)', async () => {
+    const { modules } = await page(`
+      import { Button } from '@molstar/ui/components/button/button';
+      console.log(Button({ action: { label: 'Reset', keys: 'mod+R', run() {} } }));`);
+    expect(modules).toContain('src/components/action/action.ts');
+    expect(modules.filter((f) => /^src\/(?:commands|forms|log|history|status)\//.test(f))).toEqual([]);
+  });
 });

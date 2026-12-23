@@ -27,7 +27,7 @@ that draws it is §5.
 | `keymap.ts`           | the keymap's layers, the per-key index (§6)                                                 |
 | `contexts.ts`         | `KeyContexts`: the key contexts an app enters (§6.2)                                        |
 | `escape.ts`           | `escapeLadder`, `EscapeRung`: the Escape ladder (shell §4)                                  |
-| `items.ts`            | `commandItem`, `commandItems` (§7)                                                          |
+| `actions.ts`          | `actionOf`, `followAction`: the actions that name a command (§7)                            |
 | `keys-model.ts`       | `KeysModel`: what Help lists, conflicts, keys recorded, cleared, reset (§6.6)               |
 | `help-view.tsx`       | `HelpView`: the one view in the layer, over `KeysModel` (§6.6)                              |
 
@@ -46,10 +46,11 @@ that draws it is §5.
 `CommandDefinition<Ctx>`: `id`, `title`, `category`, `icon?` (an `IconName`), `thumbnail?`, `description?` (§5.1),
 `group?`, `listed?`, `alias?`, `priority?(ctx)` (§4.3), `shortcut?`, `repeats?` (§6.1), `scope?`,
 `when?(ctx, given?): true | string | CommandRefusal` (a reason greys it and says why; `given`: the values it would run
-with, as far as they are set), `on?(ctx, given?)` (§2.6), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?`
-(§2.2), `action?`, `reshapes?`, `presets?` (`presetsChanged?`: its list is made again when a part loaded), `defaults?`,
-`preview?`, `count?`, `check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4),
-`dryRun?(args, ctx, signal, options?)` (§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
+with, as far as they are set; `whenChanged?`: a state of what it reads besides the context, §7), `on?(ctx, given?)`
+(§2.6), `params?(ctx, values)`, `ask?` (§2.1), `fields?`, `primary?` (§2.2), `action?`, `reshapes?`, `presets?`
+(`presetsChanged?`: its list is made again when a part loaded), `defaults?`, `preview?`, `count?`,
+`check?(args, ctx): string | undefined | CommandRefusal`, `effect?` (§2.4), `dryRun?(args, ctx, signal, options?)`
+(§4.6), `run(args, ctx, signal, options?)`, `assist?`, `view?`.
 
 - **A refusal for a program**: `when` and `check` may answer a `CommandRefusal` (`{ message, code, data?, field? }`; a
   `check`'s `field` names the param: the outcome's `field`, the form's) instead of a string. The menu, a button and the
@@ -152,11 +153,11 @@ script, a preview.
 (the same at each reading, never made there), or a plain value, which only a change of the context reads again.
 `manager.on(command, given?)` reads it (a throw reads as none), and every listing carries it (`CommandMatch.on`). **What
 shows it follows it** (`followOn`), while it is shown: the menu's row has a check after its title and `aria-checked`
-(§5.1), `CommandButton` is pressed (`aria-pressed`). A row not drawn and a closed menu follow nothing. Why a state: what
-a command turns changes without the context (a shell's, a player's), and a check in an open menu must not go stale.
-Undefined: the command has no state (it does something each time). Why on the command: its button, its row and a program
-say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a title that turns is not found by
-the word a person knows.
+(§5.1), a button whose action names it is pressed (`aria-pressed`, §7). A row not drawn and a closed menu follow
+nothing. Why a state: what a command turns changes without the context (a shell's, a player's), and a check in an open
+menu must not go stale. Undefined: the command has no state (it does something each time). Why on the command: its
+button, its row and a program say the same of it, and none keeps a copy; why not in the title ("Hide the legends"): a
+title that turns is not found by the word a person knows.
 
 ### 2.7 Fields
 
@@ -284,11 +285,11 @@ it.
 `registerLazy({ make })`: made when wanted, not at each change of what they come from. `stale()` marks them; the next
 `query`, `children`, `groupPath`, a `get` of an id they may hold (one they made, or one not registered) or a key the
 app's or the person's layer binds makes them, or a microtask while a view holds `want()`, so a render never registers.
-`registered(id)` looks a command up without making anything: what a derived value or a render reads (`CommandButton`
-holds `want()` while shown and derives with `registered`). One make's swaps, every stale contribution's, are one change
-(`batch`): one made later reads the commands of one made before it, so a make derived from the lists (a menu's groups)
-settles in that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change
-tries again. An unbound key makes nothing (`handleKey` runs at every keystroke).
+`registered(id)` looks a command up without making anything: what a derived value or a render reads (a followed action,
+§7, holds `want()` and reads with `registered`). One make's swaps, every stale contribution's, are one change (`batch`):
+one made later reads the commands of one made before it, so a make derived from the lists (a menu's groups) settles in
+that change. `make` returning `undefined` keeps what was made; one that throws is logged, and the next change tries
+again. An unbound key makes nothing (`handleKey` runs at every keystroke).
 
 #### 4.2.1 Lazy runs
 
@@ -307,10 +308,10 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
 - **A pick that loads first** (a stub without `params`, which does not say what it takes, or one that does not ask):
   `open` gives `loading` with the `result` to come (`form`, `ran`, `blocked`, `dropped`), as its part loads before it is
   opened. The menu stays and says that it loads.
-- **It is one thing with one end**: loaded, or left. `close`, `cancel`, its removal and the next pick, refused or not,
-  leave it, and so does whatever the person does next in the menu's list (types, enters a group, picks another row):
-  `dropped`, told `cancelled`, and nothing opens or runs later; who asked says nothing of it. Why: what opens a second
-  after the person went on is over what they do now.
+- **It is one thing with one end**: loaded, or left. `close`, `cancel`, its removal and the next pick that is not
+  refused (a press that runs leaves the presses that load alone, §7) leave it, and so does whatever the person does next
+  in the menu's list (types, enters a group, picks another row): `dropped`, told `cancelled`, and nothing opens or runs
+  later; who asked says nothing of it. Why: what opens a second after the person went on is over what they do now.
 - **A stub without `params`** is told by the catalogue as `unloaded`, and `manager.load(id)` loads the part, so a
   program asks again (§4.9). Why not run at once: the first pick would do something else than the next.
 - **A part that does not load** is the run's failure (`failed`, `detail.code` the loader's), told to a person as any
@@ -358,11 +359,12 @@ match lists what the whole text matches after it.
 `open(id, tail?, preset?)` never throws: `form` (an invocation, `active`), `ran` (no params: with the preset's or the
 given values over its defaults and its groups' shared ones, as a host's run, §4.6), `loading` (a stub that does not say
 what it takes, §4.2.1), or `blocked` with a reason (the open invocation running; a lane command while the lane is busy,
-"X is still running.", §4.7; `when`, an unknown preset, params that throw). A person sees the lane busy; a host's `run`
-waits in it. A form opened while the lane was free and confirmed after a lane run started waits for its turn (`onRun`
-returns the turn; its status stays `running`). `close()` (false while its run is in flight, queued or not),
-`cancel(id?)` (the run with that id, else the open invocation's, else the one holding the lane), `running` (the run
-holding the lane), `runs` (every run in flight, §4.7), `outcomes`, `recents`.
+"X is still running.", §4.7; `when`, an unknown preset, params that throw). A pick (the menu's, a key's) is refused
+then; a host's `run` and a part's press (§7) wait in it. A pick or a press refused changes nothing: the open form, the
+row browsed and what loads stay. A form opened while the lane was free and confirmed after a lane run started waits for
+its turn (`onRun` returns the turn; its status stays `running`). `close()` (false while its run is in flight, queued or
+not), `cancel(id?)` (the run with that id, else the open invocation's, else the one holding the lane), `running` (the
+run holding the lane), `runs` (every run in flight, §4.7), `outcomes`, `recents`.
 
 ### 4.5 Browsing
 
@@ -470,7 +472,8 @@ Every run (the menu's invocation, a command that does not ask, a key, a host's `
 - **Groups in the lane**: a group holds the lane as one `commit` run; its runs (`commit` and `output` too) pass it
   inline, never queued, and are listed in `runs` beside it without holding the lane (`running` stays the group); they
   list flat, with no link to their group. A `history` run inside a group is refused as anywhere while the lane is busy.
-  A host's run, a form and a key that come while a group runs queue behind it, or are refused, as behind any lane run.
+  A host's run, a form, a press and a key that come while a group runs queue behind it, or are refused, as behind any
+  lane run.
 - `runs` lists every run in flight as `CommandRun` (`id`, `command`, `effect`, `status`: `queued` or `running`,
   `cancelling`, `progress?`: the last `onProgress`, §4.6); `running` is the lane's running one. Why both: `running`
   keeps the one-at-a-time meaning every existing reader has (all their commands are `commit` by default), `runs` is for
@@ -507,7 +510,8 @@ the host and an agent reach it.
   step); the optimistic value goes in one flush. **`cancel`** the same, `cancelled`. `outcome` resolves however it ended
   (a retire included: `cancelled`, never overwritten by a send that ends after).
 - **History's Undo while one is open** cancels every open one first (its value put back, no step), then moves: a
-  `history` run waits for that, before its checks. A command with `awaitsEdits` (a save) waits for every open one to end
+  `history` run waits for that, before its checks. Refused while the lane is busy (§4.7), it cancels none and waits for
+  nothing; the lane is asked again after the wait. A command with `awaitsEdits` (a save) waits for every open one to end
   before it queues, so its read never holds a value half dragged and a last send never queues behind it.
 - **The table**: `state(key)` (phase, reason; a failure kept until the key's next edit), `under(prefix)` (any key of a
   subject open), `pending` (open and committing), `failures`, `idle(key?)`; for overlays `has(key)`, `optimistic` (the
@@ -547,12 +551,12 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
   silence.
 - **A host's or a script's run is not**: its outcome is what the call returns, and only that. Why: who asked is there to
   read it; a page that runs a hundred commands is not a hundred messages to the person.
-- **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row, a button with `onBlocked`), so a
-  status line leaves it. **A gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first,
-  until `endGesture` or another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a
-  view's preview), an id that names no command (there is none to tell of), a held key's repeats after its refused press,
-  a plain key refused with the focus outside the app's root (§6.1).
-- `recents` keep the menu's, keys' and buttons' picks (`open`), never a `run`.
+- **`open`** on an outcome: where it was asked shows it (the sentence, the menu's row), so a status line leaves it. **A
+  gesture's runs** (a drag's, one at each frame) refused alike are told once, at the first, until `endGesture` or
+  another gesture. Not told: a run inside a group (the group is), a dry run, a `quiet` run (a view's preview), an id
+  that names no command (there is none to tell of), a held key's repeats after its refused press, a plain key refused
+  with the focus outside the app's root (§6.1).
+- `recents` keep the picks: the menu's, a key's (`open`), a part's (`press`, §7); never a `run`.
 
 ## 5. The command menu
 
@@ -560,7 +564,7 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
 `sentence-mode.tsx` + `sentence.tsx` the sentence, `choices.tsx`, `options-fold.tsx`, `footer.tsx` keys, `find.ts` +
 `find-mode.tsx` find, `types.ts` the props and ports). Props: `manager`, `onClose`, `initial?`, `group?`, `placement?`,
 `anchor?`, `values?`, `prefixes?`, `assistant?`, `help?`, `direct?`, `forms?`, `fieldViews?`, `openIn?`, `find?`,
-`findMode?`. `CommandButton` is in `commands/command-button.tsx` (§7's rules, as a button).
+`findMode?`.
 
 ### 5.1 The shell and the list
 
@@ -614,9 +618,11 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
   keeps the rest's height. Not `VirtualList`: rows and captions mix, and the highlighted option must exist for
   `aria-activedescendant` without a layout pass.
 - **The list's filter is a frame state** (dom §3): keys faster than frames filter once.
-- **Prefixes and `?`**: a prefix's items replace the rows (`{ text }` from an item edits the line), read again when its
-  `changed` state moves (a lazy part that lands: no keystroke needed); `?` lists the app's help first when it gives one
-  (`help`: opens its `HelpView`, the menu closes), the prefixes (picking one types it), then every command with a key.
+- **Prefixes and `?`**: a prefix's items replace the rows, each an own action (action §1: its reason in place of its
+  `detail` and said on a pick, its state a check) whose `run` answers the menu (`{ text }` edits the line, `true` keeps
+  it open), read again when its `changed` state moves (a lazy part that lands: no keystroke needed); `?` lists the app's
+  help first when it gives one (`help`: opens its `HelpView`, the menu closes), the prefixes (picking one types it),
+  then every command with a key.
 - **The Ask row** (`CommandMenuAssistant`: `ready`, `propose`, `ask`, `setup`), only when the host gives one: ⌘↵, or ↵
   when nothing matches (it is then drawn as the default). A proposal opens its sentence filled in, under a line saying
   where it came from; nothing runs until Enter. Not ready: a quiet row to the setup.
@@ -865,10 +871,28 @@ wrong.
   Escape closes the menu alone, a tool stays), a field's edit (field §3), the dismissal rule's overlays, a field that
   claims its Escape, a ladder on a root inside this one (the shell's).
 
-## 7. Menus and buttons by command id
+## 7. What a part shows of a command: an action
 
-`commandItem(manager, id, { label?, hint?, values?, id?, onBlocked?, mac? })`: an entry as the command is when the menu
-is built (title or label, icon, key after the keymap, `disabled` with its `when` reason, `run` through `manager.open`:
-with `values`, the row it is for). None when the command is not registered, so an override that removes a command takes
-its entries; `commandItems` keeps those that are. Its shape fits `ContextMenuItem` as it is. Why: a menu repeats no
-action's logic, and keys, overrides and enablement apply everywhere at once.
+`CommandManager` is an `ActionSource` (action §2): a button, a menu's row, a toolbar's item, a status action or a rail's
+item gives `{ command, values?, label?, icon? }` and its part the manager as `source`.
+
+- **What it says** (`resolve`, `follow`): the title and icon (or the action's own in their place), the first key after
+  the keymap (§6.3), the `when` reason and the state (`on`, §2.6) for its values. Followed (`followAction`): the command
+  registered or gone, the context, the keymap, the state, and what the `when` reads besides the context (`whenChanged`:
+  whether a view draws, what the history can undo). A `when` that reads such a thing names it there, so an app never
+  copies it into the context. Why: a menu asks `when` as it opens, a button stays on the page, and one greyed for a
+  reason that has passed is worse than none.
+- **A choice** is one command with a value each (`{ command: 'mode.set', values: { mode } }`), its `on` a state per
+  value, made once.
+- **A press** (`press(id, values?)`) is the person's run: it waits its turn in the lane as a `run` does (§4.7), beside
+  other presses that wait or load, is kept in the recents, and told when it is refused or fails (§4.10), then or at its
+  turn, whatever the part showed. Why: what a person pressed while something loads is still wanted when it ends.
+  - A lane command that runs or waits with the same values, whoever asked, or one whose part still loads for the same
+    press, is refused ("X is still running."); with other values it waits (what is no plain data, a file, is the same
+    only as itself). Why: a second press on a slow command would run it twice. Beside the lane each press runs (a step
+    of the camera, twice). Undo and Redo: §4.7.
+  - It asks in a form only where a value the command needs is left: none given and none it starts at, or one it starts
+    at that it refuses; then it is a pick (§4.4). A given value it refuses fails the run and is said (§2.5). Why: a part
+    names what it means; a form for it would ask what was answered.
+- **None registered**: nothing drawn, so an override that removes a command takes its buttons and rows. Why: a part
+  repeats no command's logic, and keys, overrides and enablement apply everywhere at once.

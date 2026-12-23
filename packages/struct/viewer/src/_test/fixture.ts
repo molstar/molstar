@@ -10,6 +10,7 @@
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { type Action, type ActionNow, actionNow } from '@molstar/ui/components/action/action';
 import { flush } from '@molstar/ui/dom';
 import { adoptStyles, releaseStyles } from '@molstar/ui/styles/registry';
 import type { StructPlugin } from '@molstar/struct-plugin';
@@ -172,6 +173,17 @@ export function fakeFont(): () => void {
     clearFontAtlasCache();
   };
 }
+
+/** What an action says now (its command's, read from the plugin's: ui's action §2); throws where it draws nothing. */
+export function nowOf(plugin: StructPlugin, action: Action | undefined): ActionNow {
+  const now = action && actionNow(action, plugin.commands);
+  if (!now) throw new Error('no action');
+  return now;
+}
+
+/** The labels of a list of actions, as `nowOf` reads them. */
+export const labelsOf = (plugin: StructPlugin, actions: readonly Action[] | undefined) =>
+  actions?.map((a) => nowOf(plugin, a).label);
 
 /** Timers a test steps: the status's fade, the tasks' wait, the layout's write. */
 export function manualTimers() {

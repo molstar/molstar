@@ -191,7 +191,7 @@ describe('HistoryView', () => {
     expect(s.get()).toBe(1);
     expect(states(el)).toEqual(['done', 'current', 'undone']);
     const redo = button(el, 'Redo');
-    expect(redo.disabled).toBe(false);
+    expect(redo.getAttribute('aria-disabled')).toBeNull();
     expect(redo.getAttribute('data-tip')).toBe('Redo Set a to 2 (Ctrl+Shift+Z)');
     redo.click();
     await settle();
@@ -227,7 +227,7 @@ describe('HistoryView', () => {
     expect(rows(el)[1].querySelector('[data-tip="Changed outside the history"]')).not.toBeNull();
     expect(el.querySelector('[role=note]')?.textContent).toBe('Changed outside the history');
     const undo = button(el, 'Undo');
-    expect(undo.disabled).toBe(true);
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
     expect(undo.getAttribute('data-tip')).toBe('Changed outside the history');
     // "Undo every step" cannot reach the start: greyed, and the model refuses it up front.
     expect((rows(el)[0].querySelector('button') as HTMLButtonElement).disabled).toBe(true);
@@ -262,7 +262,7 @@ describe('HistoryView', () => {
     flush();
     expect(history.undoBlocked.value?.code).toBe('running');
     expect(el.querySelector('[role=note]')).toBeNull();
-    expect(button(el, 'Undo').disabled).toBe(true);
+    expect(button(el, 'Undo').getAttribute('aria-disabled')).toBe('true');
     await settle();
     open();
     await run;
@@ -363,8 +363,8 @@ describe('HistoryView', () => {
   it('says what goes here when nothing has happened', async () => {
     const { el } = await mount(0);
     expect(el.textContent).toContain('Nothing has happened yet.');
-    expect(button(el, 'Undo').disabled).toBe(true);
-    expect(button(el, 'Redo').disabled).toBe(true);
+    expect(button(el, 'Undo').getAttribute('aria-disabled')).toBe('true');
+    expect(button(el, 'Redo').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('runs the app’s actions (its commands) for Undo, Redo and the go-to, not the model’s methods (history §4)', async () => {

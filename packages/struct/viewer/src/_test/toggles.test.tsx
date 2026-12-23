@@ -45,14 +45,24 @@ it('what plays or shows elsewhere is off until it does; a command that does some
   expect(on('camera.reset')).toBeUndefined();
 });
 
+/** The commands whose state is of the values a button gives them (ui's commands §2.6). */
+const Choices: Readonly<Record<string, object>> = {
+  'selection.set-mode': { mode: 'select' },
+  'selection.set-granularity': { level: 'chain' },
+  'view.set-layout': { panel: 'full' },
+};
+
 it('each is a state an open menu follows, the same at each reading', () => {
   const ctx = {} as never;
   const toggles = plugin.commands.commands.value.filter((c) => c.on);
   expect(toggles.length).toBeGreaterThan(7);
   for (const c of toggles) {
     if (c.id === 'view.xr') continue; // none without an XR host: a plain `false`
-    const state = c.on!(ctx);
+    // a choice of values has a state per value, none without one
+    const given = Choices[c.id];
+    if (given) expect(c.on!(ctx), c.id).toBeUndefined();
+    const state = c.on!(ctx, given);
     expect(isState(state), c.id).toBe(true);
-    expect(c.on!(ctx), c.id).toBe(state);
+    expect(c.on!(ctx, given), c.id).toBe(state);
   }
 });

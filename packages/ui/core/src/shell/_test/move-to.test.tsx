@@ -7,7 +7,7 @@
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type ContextMenuItem, submenuRows } from '../../components/context-menu/context-menu.js';
+import { type MenuItem, submenuRows } from '../../components/context-menu/context-menu.js';
 import { flush } from '../../dom/index.js';
 import { flushAnnouncements } from '../../dom/announce.js';
 import { announcerRegion } from '../../testing/announcer.js';
@@ -41,12 +41,12 @@ const mount = (...args: Parameters<typeof mountDocked>) => (mounted = mountDocke
 
 const moveTo = (m: Mounted, ref: string) => viewMenu(m.shell, ref).find((i) => i.id === 'move-to');
 /** A menu's rows as `label` (a submenu's rows indented under it), with a greyed row's reason. */
-const words = (items: readonly ContextMenuItem[], depth = 0): string[] =>
+const words = (items: readonly MenuItem[], depth = 0): string[] =>
   items.flatMap((i) => [
-    `${'  '.repeat(depth)}${i.label}${i.disabled ? ` [${i.disabled}]` : ''}`,
+    `${'  '.repeat(depth)}${i.label}${i.reason ? ` [${i.reason}]` : ''}`,
     ...words(submenuRows(i), depth + 1),
   ]);
-const find = (items: readonly ContextMenuItem[] | undefined, label: string): ContextMenuItem =>
+const find = (items: readonly MenuItem[] | undefined, label: string): MenuItem =>
   (items ?? []).flatMap((i) => [i, ...submenuRows(i)]).find((i) => i.label === label)!;
 const overlay = (m: Mounted) => m.q('[data-msui-dock]')!;
 /** What the announcer said last (dom §7): its last message of the frame. */
@@ -106,14 +106,14 @@ describe('Move to: the rows', () => {
       { files: { placements: { sides: ['right'], refuse: { over: 'Files is busy' } } } },
     );
     const files = submenuRows(moveTo(m, 'files')!);
-    expect(find(files, 'Over the content').disabled).toBe('Files is busy');
-    expect(find(files, 'Split left of the content').disabled).toBe(m.shell.labels.notAtSide('Files', 'left'));
-    find(files, 'Split right of the content').run();
+    expect(find(files, 'Over the content').reason).toBe('Files is busy');
+    expect(find(files, 'Split left of the content').reason).toBe(m.shell.labels.notAtSide('Files', 'left'));
+    find(files, 'Split right of the content').run!();
     flush();
     expect(m.shell.placements.placed('files')).toEqual({ placement: 'beside', side: 'right' });
     expect(groupOf(m, 'files').size).toBe(Math.round(0.4 * m.shell.free.value.width));
     // its own placement is no place to move to
-    find(submenuRows(moveTo(m, 'files')!), 'Replace the content').run();
+    find(submenuRows(moveTo(m, 'files')!), 'Replace the content').run!();
     flush();
     expect(m.shell.placements.placementOf('files')).toBe('replace');
     expect(find(submenuRows(moveTo(m, 'files')!), 'Replace the content')).toBeUndefined();
@@ -140,12 +140,12 @@ describe('Move to: the rows', () => {
       { files: { moves: { float: false, region: false } }, outline: { moves: { join: false } } },
     );
     const files = submenuRows(moveTo(m, 'files')!);
-    expect(find(files, 'Window').disabled).toBe(m.shell.labels.cannotMove('Files'));
-    expect(find(files, 'Above the content').disabled).toBe(m.shell.labels.cannotMove('Files'));
-    expect(find(files, 'Above Notes').disabled).toBeUndefined();
+    expect(find(files, 'Window').reason).toBe(m.shell.labels.cannotMove('Files'));
+    expect(find(files, 'Above the content').reason).toBe(m.shell.labels.cannotMove('Files'));
+    expect(find(files, 'Above Notes').reason).toBeUndefined();
     // a view that stands alone: no join, with the reason; its own join is not a place
     const outline = submenuRows(moveTo(m, 'outline')!);
-    expect(find(outline, 'Join Files').disabled).toBe(m.shell.labels.standsAlone('Outline'));
+    expect(find(outline, 'Join Files').reason).toBe(m.shell.labels.standsAlone('Outline'));
   });
 
   it('a fixed view, and a locked layout, have no Move to', () => {
@@ -181,7 +181,7 @@ describe('Move to: the preview and the move', () => {
   it('a click moves it as the person: said, one undo step', () => {
     const m = mount();
     const row = find(submenuRows(moveTo(m, 'files')!), 'Below Notes');
-    row.run();
+    row.run!();
     flush();
     expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline']);
     expect(groupOf(m, 'files').id).not.toBe(railGroup(m.shell.layout.value)!.id);
@@ -195,17 +195,17 @@ describe('Move to: the preview and the move', () => {
 
   it('Window and the rail row move too', () => {
     const m = mount();
-    find(submenuRows(moveTo(m, 'files')!), 'Window').run();
+    find(submenuRows(moveTo(m, 'files')!), 'Window').run!();
     expect(findView(m.shell.layout.value, 'files')!.window).toBeDefined();
     m.shell.undoLayout();
-    find(submenuRows(moveTo(m, 'properties')!), 'Into the rail, at the end').run();
+    find(submenuRows(moveTo(m, 'properties')!), 'Into the rail, at the end').run!();
     expect(railGroup(m.shell.layout.value)?.views).toEqual(['notes', 'outline', 'properties']);
     expect(status(m)).toBe('Moved Properties: Into the rail, at the end');
   });
 
   it('a band edge’s row lays the band there, said, one undo step; at that edge already it is not listed', () => {
     const m = mount();
-    find(submenuRows(moveTo(m, 'files')!), 'Band at the bottom').run();
+    find(submenuRows(moveTo(m, 'files')!), 'Band at the bottom').run!();
     flush();
     expect(m.shell.bands.of('files')?.edge).toBe('bottom');
     expect(status(m)).toBe('Moved Files: Band at the bottom');
@@ -318,7 +318,7 @@ describe('Move to: folded groups, repeated titles, the app’s rules', () => {
     expect(rows).toContain('  Below Files');
     const join = find(submenuRows(moveTo(m, 'outline')!), 'Join Files');
     expect(join.onActive).toBeUndefined();
-    join.run();
+    join.run!();
     flush();
     expect(groupOf(m, 'outline').views).toEqual(['files', 'properties', 'outline']);
     expect(groupOf(m, 'outline').fold).toBeUndefined();

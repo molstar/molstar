@@ -15,7 +15,6 @@ import type { ParamDefinition as PD } from '@molstar/core/util/param-definition'
 import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { Icon } from '@molstar/ui/components/icon/icon';
 import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { onCleanup, Show } from '@molstar/ui/dom';
@@ -149,14 +148,7 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
                   .focus!.actions()
                   .filter((a) => a.id !== 'frame')
                   .map((a) => (
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      title={a.label}
-                      aria-label={a.label}
-                      icon={<Icon name={a.icon!} />}
-                      onClick={() => a.run()}
-                    />
+                    <Button variant="ghost" size="xs" action={a} />
                   ))}
               </>
             }
@@ -172,7 +164,7 @@ export function FocusView(props: { tree: SceneTreeModel; ctx: StructViewContext;
       {/* its own block: Enter in the options' fields refocuses with them and never runs Frame again (the footer's Enter
           applies from its block only: ui action-footer) */}
       <div>
-        <ActionFooter label="Frame again" onApply={() => void props.tree.focus!.frame()} />
+        <ActionFooter action={{ label: 'Frame again', run: () => void props.tree.focus!.frame() }} />
       </div>
     </PinnedHeader>
   );
@@ -226,7 +218,7 @@ export function RecentFocusView(props: { tree: SceneTreeModel; ctx: StructViewCo
         <div data-scene-recent-facts="">
           <ViewRow label={plugin.targets.print(r.target) || r.label} description={sizeOf(plugin, r.target)} />
         </div>
-        <ActionFooter label="Focus again" onApply={again} />
+        <ActionFooter action={{ label: 'Focus again', run: again }} />
       </PinnedHeader>
     </div>
   );

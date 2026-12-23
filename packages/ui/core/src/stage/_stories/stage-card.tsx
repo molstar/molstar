@@ -73,11 +73,8 @@ export function StageCardDemo(props: StageCardDemoProps) {
   const go = (by: number) => at.set((at.value + by + Steps.length) % Steps.length);
   const play: ToolbarItem = {
     id: 'play',
-    icon: 'play',
-    title: 'Play',
-    face: derive(playing, (p) =>
-      p ? { icon: 'pause' as const, title: 'Pause' } : { icon: 'play' as const, title: 'Play' },
-    ),
+    icon: derive(playing, (p) => (p ? 'pause' : 'play')),
+    label: derive(playing, (p) => (p ? 'Pause' : 'Play')),
     run: () => playing.set(!playing.value),
   };
   const toggle = (on: State<boolean>, label: string) => (
@@ -141,11 +138,11 @@ export function StageCardDemo(props: StageCardDemoProps) {
             <ToolbarLine
               stage={stage}
               tools={[
-                { id: 'select', icon: 'mouse-pointer-2', title: 'Select' },
-                { id: 'draw', icon: 'pencil', title: 'Draw' },
+                { id: 'select', icon: 'mouse-pointer-2', label: 'Select' },
+                { id: 'draw', icon: 'pencil', label: 'Draw' },
               ]}
               tool={new State<string | undefined>('select')}
-              view={[play, { id: 'grid', icon: 'layout-grid', title: 'Grid' }]}
+              view={[play, { id: 'grid', icon: 'layout-grid', label: 'Grid' }]}
               width={width}
             />
           }

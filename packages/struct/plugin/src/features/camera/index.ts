@@ -247,6 +247,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     id: 'camera.reset',
     title: 'Reset camera',
     when,
+    whenChanged: ctx.views,
     async run(args) {
       if (args.target !== undefined) return frame.run(args, ctx, new AbortController().signal, {});
       return move(
@@ -263,6 +264,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     id: 'camera.orient',
     title: 'Orient',
     when,
+    whenChanged: ctx.views,
     async run(args) {
       const structures =
         args.target === undefined
@@ -283,6 +285,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     view: true,
     safe: true,
     when,
+    whenChanged: ctx.views,
     params: () => ({
       ...viewParam,
       durationMs: optional(PD.Numeric(config.camera.transition.durationMs, { min: 0 })),
@@ -300,6 +303,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     view: true,
     safe: true,
     when,
+    whenChanged: ctx.views,
     params: () => viewParam,
     async run(args) {
       const c = canvas(args);

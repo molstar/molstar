@@ -10,7 +10,7 @@
 // the row before the inspector's chunk loads.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Ref, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import {
   type BandKind,
@@ -135,7 +135,7 @@ export function toggleBand(seq: StructSequenceModel, run: SequenceRun, structure
  * apart), Ligands and water (the kinds, then Everything), Follow automatically, Legend; each its command, on this
  * structure.
  */
-export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure: Ref): ContextMenuItem[] {
+export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure: Ref): MenuItem[] {
   const seq = plugin.models.sequence;
   const band = seq.band(structure);
   const run = (id: string, args: object) => () => void run_(id, args);
@@ -150,7 +150,7 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       label: 'Add track',
       icon: 'plus',
       run: () => {},
-      ...(hidden.length ? {} : { disabled: 'Every track shows' }),
+      ...(hidden.length ? {} : { reason: 'Every track shows' }),
       items: hidden.map((t) => ({
         id: `track:${t.id}`,
         label: t.label,
@@ -167,7 +167,8 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
           {
             id: `style:${value}`,
             label,
-            checked: styleKind(style) === value,
+            choice: true,
+            on: styleKind(style) === value,
             run: run('sequence.set-style', { style: styleOf(value, seq) }),
           },
           // Text's option, right under it, only while Text is the style
@@ -176,7 +177,7 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
                 {
                   id: 'style:compact',
                   label: 'Compact',
-                  checked: style === 'compact',
+                  on: style === 'compact',
                   run: run('sequence.set-style', { style: style === 'compact' ? 'text' : 'compact' }),
                 },
               ]
@@ -192,7 +193,8 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       items: LetterSchemes.map(([theme, label]) => ({
         id: `colors:${theme}`,
         label,
-        checked: colors === theme,
+        choice: true,
+        on: colors === theme,
         run: run('sequence.set-colors', { structure, theme }),
       })),
     },
@@ -205,13 +207,15 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
         {
           id: 'chains:all',
           label: 'All',
-          checked: chains === 'all',
+          choice: true,
+          on: chains === 'all',
           run: run('sequence.set-chains', { structure, chains: 'all' }),
         },
         {
           id: 'chains:none',
           label: 'None',
-          checked: chains !== 'all' && chains.length === 0,
+          choice: true,
+          on: chains !== 'all' && chains.length === 0,
           run: run('sequence.set-chains', { structure, chains: [] }),
         },
         {
@@ -219,7 +223,7 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
           label: 'Every chain apart',
           separated: true,
           run: run('sequence.set-chains', { structure, chains, apart: !band.apart }),
-          ...(band.apart ? { checked: true } : {}),
+          on: band.apart,
         },
       ],
     },
@@ -233,16 +237,14 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
         ...KindOptions.map(([kind, label]) => ({
           id: `kinds:${kind}`,
           label,
-          toggle: true,
-          checked: kinds.includes(kind),
+          on: kinds.includes(kind),
           run: run('sequence.set-kinds', { structure, kinds: toggledKinds(band, kind) }),
         })),
         {
           id: 'kinds:everything',
           label: 'Everything',
           separated: true,
-          toggle: true,
-          checked: showsEverything(band),
+          on: showsEverything(band),
           run: run('sequence.set-everything', { structure, on: !showsEverything(band) }),
         },
       ],
@@ -252,14 +254,14 @@ export function sequenceMenu(plugin: StructPlugin, run_: SequenceRun, structure:
       label: 'Follow automatically',
       icon: 'focus',
       separated: true,
-      ...(followsState(plugin).value ? { checked: true } : {}),
+      on: followsState(plugin).value,
       run: run('sequence.follow', { on: !followsState(plugin).value }),
     },
     {
       id: 'legend',
       label: 'Legend',
       icon: 'list',
-      ...(seq.legend.value ? { checked: true } : {}),
+      on: seq.legend.value,
       run: run('sequence.set-legend', { visible: !seq.legend.value }),
     },
   ];

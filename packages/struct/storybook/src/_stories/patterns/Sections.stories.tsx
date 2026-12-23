@@ -96,7 +96,7 @@ function Section(props: {
       trailing={changed(form)}
       footer={
         props.action
-          ? () => <ActionFooter label={props.action!} onReset={() => form.reset()} onApply={() => {}} />
+          ? () => <ActionFooter action={{ label: props.action!, run: () => {} }} onReset={() => form.reset()} />
           : undefined
       }
     >

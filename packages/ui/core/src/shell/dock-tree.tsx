@@ -8,7 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
-import { type ContextMenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from '../components/view/fit.js';
 import { Badge, badgedLabel, changedProps } from './badge.js';
@@ -744,7 +744,7 @@ export function Tabs(props: {
   shell: ShellModel;
   views: readonly ViewRef[];
   active: ViewRef;
-  menu: (ref: ViewRef) => ContextMenuItem[];
+  menu: (ref: ViewRef) => MenuItem[];
 }) {
   const { shell } = props;
   const list = (

@@ -8,6 +8,7 @@
 
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { KeyChord } from '../keys/keys.js';
+import type { OwnAction } from '../components/action/action.js';
 import type { IconName } from '../components/icon/icon.js';
 import type { CommandParams, Fields } from './fields.js';
 import type { FieldHint, FieldValue, FieldValues } from './flat-fields.js';
@@ -232,6 +233,8 @@ export interface CommandDefinition<Ctx> {
    * which; none are given for a key.
    */
   when?(ctx: Ctx, given?: CommandArgs): true | string | CommandRefusal;
+  /** What its `when` reads besides the context: a button that shows the command asks `when` again as it changes. */
+  whenChanged?: ReadonlyState<unknown>;
   /**
    * A toggle's state now, for the values it would run with: the menu checks its row, a button is pressed, a program
    * reads it (commands §2.6). A state where it lives in one (not made at each call), so what shows it follows it; a
@@ -479,12 +482,10 @@ export interface RecentsStore {
   save(ids: readonly string[]): void;
 }
 
-/** One thing a command-menu prefix offers (an item, a saved view, a completion, …). */
-export interface CommandMenuItem {
+/** One thing a command-menu prefix offers (an item, a saved view, a completion, …): an own action (action §1). */
+export interface CommandMenuItem extends OwnAction {
   id: string;
-  label: string;
   detail?: string;
-  icon?: IconName;
   /**
    * Does it; return true to keep the menu open (it opened an invocation, or typed another prefix), or `{ text }` to put
    * that text in the menu and keep it open (a completion that edits the line rather than runs it).

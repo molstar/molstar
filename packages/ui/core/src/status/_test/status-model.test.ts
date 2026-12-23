@@ -68,10 +68,10 @@ describe('StatusModel messages', () => {
     expect(status.current.value?.detail).toBe('Check the id.');
     t.advance(60_000);
     expect(status.current.value?.id).toBe(m.id);
-    m.actions![1].run();
+    m.actions![1].run!();
     expect(status.current.value?.text).toBe('Could not load 9XYZ (attempt 2)');
     const n = status.post('x', 'error', { actions: [{ label: 'Retry', run: () => runs.push('retry') }] });
-    n.actions![0].run();
+    n.actions![0].run!();
     expect(runs).toEqual(['retry']);
     expect(status.current.value).toBeUndefined();
     // No actions given: none kept.

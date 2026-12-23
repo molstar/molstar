@@ -5,7 +5,7 @@
  */
 
 import { announce, DomHost, frames, on, requireScope } from '../../dom/index.js';
-import type { ContextMenuItem } from '../context-menu/context-menu.js';
+import type { MenuItem } from '../context-menu/context-menu.js';
 import { classes as tip } from '../tooltip/_generated/tooltip.module.css.js';
 import { RowControls } from './row.js';
 import type { TreeProps } from './tree.js';
@@ -24,6 +24,8 @@ export interface TreeMoveLabels {
   after: string;
   /** Move to… greyed: no row takes the rows. */
   nowhere: string;
+  /** Why it is greyed. */
+  noTarget: string;
   /**
    * What a keyboard move says once it lands, by the moved rows' names and the target's ("Moved Page 2 after Page 3").
    */
@@ -35,7 +37,8 @@ export const DefaultTreeMoveLabels: TreeMoveLabels = {
   before: 'Before',
   into: 'Into',
   after: 'After',
-  nowhere: 'No row takes it',
+  nowhere: 'No place to move to',
+  noTarget: 'No other row takes these rows',
   moved: (rows, target, where) => `Moved ${rows.length === 1 ? rows[0] : `${rows.length} rows`} ${where} ${target}`,
 };
 
@@ -53,7 +56,7 @@ export interface TreeMove<R> {
 /** What a tree adds to a row's menu (`onMenu`). */
 export interface TreeMenuMore {
   /** Move to… (tree §5): a submenu of the rows that take the row, each of before, into and after. */
-  readonly move?: ContextMenuItem;
+  readonly move?: MenuItem;
 }
 
 /** What the tree gives its move, beyond its props. */
@@ -190,7 +193,7 @@ export interface TreeMoving<R> {
     keyRow: (e: KeyboardEvent) => HTMLElement | undefined,
   ): void;
   /** A row's Move to…. */
-  menuItem(row: R): ContextMenuItem;
+  menuItem(row: R): MenuItem;
   /** The rows changed: a keyboard move's row takes the focus once the host moved it. */
   rowsChanged(): void;
 }
@@ -596,24 +599,23 @@ export function treeMove<R>(
     },
     menuItem(row) {
       const key = c.keyOf(row);
-      const item: ContextMenuItem = { id: 'msui-tree-move', label: labels.moveTo, run: () => {} };
       // the targets built when the submenu opens, never for a menu only opened
-      item.items = () => {
+      const items = (): MenuItem[] => {
         const rows = c.rows();
         const moving = c.moving(key);
         const out = movingOut(rows, moving, c.keyOf, c.levelOf);
-        const found: { target: R; index: number; items: ContextMenuItem[] }[] = [];
+        const found: { target: R; index: number; items: MenuItem[] }[] = [];
         for (let index = 0; index < rows.length; index++) {
           const target = rows[index];
           if (out.has(c.keyOf(target))) continue;
-          const items: ContextMenuItem[] = [];
+          const items: MenuItem[] = [];
           for (const where of ['before', 'into', 'after'] as const) {
             if (c.move.can(moving, target, where) !== undefined) continue;
             items.push({ id: where, label: labels[where], run: () => act(moving, target, where, key) });
           }
           if (items.length) found.push({ target, index, items });
         }
-        if (!found.length) return [{ id: 'nowhere', label: labels.nowhere, disabled: true, run: () => {} }];
+        if (!found.length) return [{ id: 'nowhere', label: labels.nowhere, reason: labels.noTarget }];
         // a label that repeats says its path (its ancestors' labels, from the root)
         const names = found.map((f) => c.label(f.target));
         const count = new Map<string, number>();
@@ -625,10 +627,9 @@ export function treeMove<R>(
               ? [...ancestors(rows, f.index, c.levelOf).map(c.label), names[i]].join(' › ')
               : names[i],
           items: f.items,
-          run: () => {},
         }));
       };
-      return item;
+      return { id: 'msui-tree-move', label: labels.moveTo, items };
     },
     rowsChanged,
   };

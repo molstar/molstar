@@ -78,7 +78,7 @@ function CutActions(props: { model: ClippingSectionModel }) {
             labelled: true,
             tip: derive(r, (x) => x.hint),
             reason: derive(r, (x) => (x.disabled ? `${x.label} ${x.disabled}` : undefined)),
-            ...(k.kind === 'draw' ? { pressed: model.drawing } : {}),
+            ...(k.kind === 'draw' ? { on: model.drawing } : {}),
             run: () => void model.add(k.kind),
           };
         })}
@@ -128,7 +128,7 @@ function CutEditor(props: { model: ClippingSectionModel; cut: ReadonlyState<CutI
             label: derive(plane, (p) => (p ? 'Cut away the other side' : 'Cut away the outside instead')),
             icon: 'flip-vertical-2',
             labelled: true,
-            pressed: derive(cut, (c) => c.invert),
+            on: derive(cut, (c) => c.invert),
             tip: derive(plane, (p) => (p ? 'Which side it cuts away' : 'Its inside cut away, or its outside')),
             run: () => void model.flip(cut.value),
           },

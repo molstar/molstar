@@ -95,11 +95,11 @@ export const CutText: StoryObj = {
                 {
                   id: 'allow',
                   icon: 'shield',
-                  title: 'Allow these addresses, once',
+                  label: 'Allow these addresses, once',
                   caption: 'Allow once: first.example.org, second.example.org, third.example.org',
                   run() {},
                 },
-                { id: 'cancel', icon: 'x', title: 'Cancel', caption: 'Cancel', run() {} },
+                { id: 'cancel', icon: 'x', label: 'Cancel', caption: 'Cancel', run() {} },
               ],
             },
           ]}

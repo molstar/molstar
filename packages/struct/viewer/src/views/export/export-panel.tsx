@@ -14,6 +14,7 @@
 // A chunk of its own (`export-view.ts`): the app's start carries none of it.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import type { OwnAction } from '@molstar/ui/components/action/action';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Crop } from '@molstar/ui/components/crop/crop';
@@ -310,12 +311,9 @@ function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say
         <ParamsForm form={model.imageForm} />
       </FormGroup>
       <ActionFooter
-        label="Download"
+        action={{ label: 'Download', reason: model.reason, run: run(() => model.download()) }}
         info={model.output}
-        disabled={derive(model.reason, (r) => r !== undefined)}
-        reason={model.reason}
-        onApply={run(() => model.download())}
-        secondary={{ label: 'Copy', onClick: run(() => model.copy()) }}
+        secondary={{ label: 'Copy', run: run(() => model.copy()) }}
       />
     </ViewStack>
   );
@@ -350,16 +348,13 @@ function Action(props: {
   label: string;
   run: () => Promise<string>;
   say: (t: string) => void;
-  secondary?: { label: string; onClick(): void };
+  secondary?: OwnAction;
   info?: string;
 }) {
   const reason = props.files.reasonOf(props.command);
   return (
     <ActionFooter
-      label={props.label}
-      disabled={derive(reason, (r) => r !== undefined)}
-      reason={reason}
-      onApply={() => void saying(props.say, props.run)}
+      action={{ label: props.label, reason, run: () => void saying(props.say, props.run) }}
       {...(props.secondary ? { secondary: props.secondary } : {})}
       {...(props.info ? { info: props.info } : {})}
     />
@@ -432,7 +427,7 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
             label="Save session"
             run={() => files.saveSession('archive')}
             say={say}
-            secondary={{ label: 'Save state', onClick: () => void saying(say, () => files.saveSession('tree')) }}
+            secondary={{ label: 'Save state', run: () => void saying(say, () => files.saveSession('tree')) }}
           />
         )}
       >

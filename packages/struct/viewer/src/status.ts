@@ -198,11 +198,11 @@ export function statusBridge(
       const effect = def?.effect ?? 'commit';
       if (e.id === 'history.undo') {
         status.post(r.message ?? 'Undone', 'info', {
-          actions: [{ label: 'Redo', icon: 'redo-2', run: () => run('history.redo') }],
+          actions: [{ command: 'history.redo' }],
         });
       } else if (e.id === 'history.redo') {
         status.post(r.message ?? 'Redone', 'info', {
-          actions: [{ label: 'Undo', icon: 'undo-2', run: () => run('history.undo') }],
+          actions: [{ command: 'history.undo' }],
         });
       } else if (r.message && Recorded.has(effect)) {
         // a gesture that names what the person pressed (a parent's eye) says that, not each run's own words
@@ -219,7 +219,7 @@ export function statusBridge(
         // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
         const skipped = loadedAlready(r.value);
         const actions = [
-          ...(undo ? [{ label: 'Undo', icon: 'undo-2' as const, run: () => run('history.undo') }] : []),
+          ...(undo ? [{ command: 'history.undo' }] : []),
           ...(skipped.length
             ? [
                 {

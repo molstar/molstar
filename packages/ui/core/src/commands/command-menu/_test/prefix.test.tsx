@@ -49,6 +49,23 @@ describe('a prefix’s rows', () => {
     expect(t.closed()).toBe(1);
   });
 
+  it('a row is an action: why it cannot run in place of its detail, and a pick says it; its state a check', () => {
+    const run = vi.fn();
+    const items = [
+      { id: 'a', label: 'Saved view', detail: 'Yesterday', reason: 'Its file is gone', run },
+      { id: 'b', label: 'Follow', on: true, run },
+    ];
+    const t = mount({ manager: manager(), prefixes: [{ char: '#', title: 'Views', items: () => items }] });
+    t.type('#');
+    const [a, b] = t.options();
+    expect([a.getAttribute('aria-disabled'), a.textContent]).toEqual(['true', 'Saved viewIts file is gone']);
+    expect(b.getAttribute('aria-checked')).toBe('true');
+    a.click();
+    expect(run).not.toHaveBeenCalled();
+    b.click();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('`?` lists the prefixes (picking one types it) and the commands with keys', () => {
     KeyPlatform.mac = true;
     const m = manager([
