@@ -22,7 +22,7 @@ Stage 3: small parts right
 - [x] **INPUT** (normal) item 9: the pointer rested, the last input a key; a viewer's keys
 
 Stage 4: the parts that carry others
-- [ ] **ACTION** (core) item 10: one action shape
+- [x] **ACTION** (core) item 10: one action shape
 - [ ] **FLOAT** (core) item 11: one floating part, one floating card
 - [ ] **TEXT** (core) item 12: one rule for cut text, one scroll bar
 - [ ] **FIND** (normal) item 13: one search box; status and log finished

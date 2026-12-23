@@ -26,6 +26,7 @@
 | EXPORT | 2026-12-23 | 1 to 3 ✓; kB min: a picture's part without DOM 3.5, the crop 48.1; the app's crop by mouse, touch, keys; a print PNG opened, 850 × 709 | 8, none blocks: the crop measured its wrapper, a thin crop jumped when the image was refused, inches a pixel short; fixed | none a second time: read by the orchestrator | Auto-crop past WebP's side fails only at encoding (Struct\*'s TODO); no Safari, no touch device |
 | BRIDGE | 2026-12-23 | a photo album in React of the library's parts alone, 519 kB min (react-dom 130), 17 steps by mouse and keys, strict mode, four closes leave no listener or sheet | none: read by the orchestrator | | seven hard places, below; React 19 not tried |
 | OUTSIDE | 2026-12-23 | 1 to 3 ✓; the example: 52 checks in Chrome, development and production, strict mode | none: read by the orchestrator | | no real IME; React's content is empty while the part is made (react §4) |
+| ACTION | 2026-12-23 | 1 to 5 ✓; one shape for seven; kB min: a button with a command 68.0; a menu opens in 2.4 ms (2.3); source +1,729 −1,354 | 7, none blocks: a missing command drew an empty button, a late icon never came, a slow command pressed twice ran twice; fixed | 8, none blocks: Undo could take back a load, or cost a half-filled form; a file taken for another; three tests too weak; fixed, read by the orchestrator | own actions that are no commands yet: Measure, Illumination, show-controls, pane toggles (Struct\*'s) |
 
 ## Open items
 
@@ -42,8 +43,7 @@
 - On the base too: a command's form in the menu: what is under its list ("Options", a row of choices) starts left of the rows and is
   cut at the foot, with two lines over it. Done when: it stands on the rows' line, whole (FIND).
 - What a page from outside met (BRIDGE), each for the lane named; done when `examples/ui-react` needs no way around:
-  - Undo and Redo grey only by the manager's `context`: the app had to put the history's state in it (ACTION).
-  - `Icon` brings the whole set, 22 kB, into a page whose icons are few (ACTION: an action's icon may be a glyph).
+  - `Icon` brings the whole set, 22 kB, into a page whose icons are few: `Button` draws through it, since a name may be any icon (FIX).
   - `installTooltips`: disposing its scope leaves the tip's element (FLOAT).
   - `CommandMenu` always carries the find mode, 6 kB (FIND), `Tree` its rows' moving, 8 kB (kept: measured, small).
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
