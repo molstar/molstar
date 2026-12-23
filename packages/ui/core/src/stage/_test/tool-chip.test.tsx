@@ -89,6 +89,51 @@ describe('ToolChip', () => {
     expect(onMode).toHaveBeenCalledWith('distance');
   });
 
+  it('stays as its tool’s mode changes: an arrow key keeps the focus on the mode chosen, its words followed', () => {
+    const at = (value: string, status?: State<string | undefined>): StageTool => ({
+      title: 'Measure',
+      hint: `Click for: ${value}`,
+      status,
+      // new arrays each time, as an app derives them
+      modes: { options: ['distance', 'angle', 'dihedral'].map((v) => ({ value: v, label: v })), value },
+    });
+    const tool = new State<StageTool | undefined>(at('distance', new State<string | undefined>('1 picked')));
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <ToolChip tool={tool} onDone={() => {}} onMode={(v) => tool.set(at(v, new State<string | undefined>(v)))} />
+      ),
+      container,
+    );
+    flush();
+    const chip = container.querySelector<HTMLElement>('[data-tool-chip]')!;
+    const live = chip.querySelector('[aria-live]')!;
+    const radios = [...chip.querySelectorAll<HTMLElement>('[role=radio]')];
+    radios[0].focus();
+    for (const i of [1, 2, 0]) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      flush();
+      expect(container.querySelector('[data-tool-chip]')).toBe(chip);
+      expect(document.activeElement).toBe(radios[i]);
+      expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual([0, 1, 2].map((j) => String(i === j)));
+      expect(radios.map((r) => r.tabIndex)).toEqual([0, 1, 2].map((j) => (i === j ? 0 : -1)));
+      expect(chip.querySelector('[aria-live]')).toBe(live);
+      const mode = radios[i].textContent;
+      expect(live.textContent).toBe(`Measure Click for: ${mode} · ${mode}`);
+    }
+    // another tool: its own modes, or none
+    tool.set({ title: 'Clip', hint: 'Drag', modes: { options: [{ value: 'box', label: 'Box' }], value: 'box' } });
+    flush();
+    expect(chip.querySelector('[aria-label="Clip mode"]')!.textContent).toBe('Box');
+    expect([...chip.querySelectorAll('button')].at(-1)!.getAttribute('data-tip')).toBe('End clip (Escape)');
+    expect(live.textContent).toBe('Clip Drag');
+    tool.set({ title: 'Move', hint: 'Drag it' });
+    flush();
+    expect(chip.querySelector('[role=radiogroup]')).toBeNull();
+    expect(live.textContent).toBe('Move Drag it');
+  });
+
   it('is one row of buttons on one surface: the modes bare, Done their size, the same over the canvas and on a line', async () => {
     const { readFileSync } = await import('node:fs');
     const path = await import('node:path');
