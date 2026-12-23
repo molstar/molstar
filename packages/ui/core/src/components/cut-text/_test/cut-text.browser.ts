@@ -7,6 +7,8 @@
 // Cut text as Chromium draws it (styles §10), by hand (`pnpm -C packages/ui/core test:browser`): each case's box beside
 // the same box with the expected words written out, the same to the pixel. The page is `cut-text.fixture.tsx`.
 
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type FixturePage, openFixture } from '../../../_test/browser-page.js';
 import type { Shown } from './cut-text.fixture.js';
@@ -99,7 +101,7 @@ describe('a name and what trails it', () => {
   });
 });
 
-it('a resize and a font that comes late are followed with no script', async () => {
+it('a resize is followed with no script', async () => {
   const { page } = fixture;
   await page.evaluate((s) => (window as unknown as { show(s: Shown): void }).show(s), {
     name: Name,
@@ -113,6 +115,58 @@ it('a resize and a font that comes late are followed with no script', async () =
   await settled();
   const shot = (id: string) => page.locator(id).screenshot();
   expect((await shot('#cut')).equals(await shot('#expected'))).toBe(true);
+});
+
+it('a font that comes late: both cuts are drawn for it, as if it had been there', async () => {
+  const { page } = fixture;
+  // a real font file, a wider one, held back until the text is drawn without it
+  const file = readFileSync(
+    resolve(import.meta.dirname, '../../../../../../../cli/seq-render/fonts/LiberationMono-Regular.ttf'),
+  );
+  let arrive = () => {};
+  const held = new Promise<void>((done) => {
+    arrive = done;
+  });
+  await page.route('https://late.test/late.ttf', async (route) => {
+    await held;
+    await route.fulfill({ body: file, contentType: 'font/ttf', headers: { 'access-control-allow-origin': '*' } });
+  });
+  const draw = async () => {
+    await page.evaluate(
+      (name) => (window as unknown as { both(name: string, width: number): void }).both(name, 130),
+      Name,
+    );
+    await settled();
+  };
+  const now = async () => ({
+    end: await page.locator('#end').screenshot(),
+    middle: await page.locator('#middle').screenshot(),
+    words: await page.locator('#middle > span').getAttribute('data-cut'),
+  });
+  const css = (text: string) => page.addStyleTag({ content: text }).then(() => {});
+  // the page's font named from the start, its file not there yet
+  await css(':root, .msui-root { --msui-font-sans: Late, sans-serif; font-family: var(--msui-font-sans) }');
+  await draw();
+  const before = await now();
+  await css('@font-face { font-family: Late; src: url(https://late.test/late.ttf); font-display: swap }');
+  // drawn without it while it is on its way (a picture would wait for it)
+  await draw();
+  expect(await page.evaluate(() => document.fonts.status)).toBe('loading');
+  expect(await page.locator('#middle > span').getAttribute('data-cut')).toBe(before.words);
+  arrive();
+  await page.evaluate(() => document.fonts.ready);
+  await settled();
+  const after = await now();
+  // drawn anew, with the font there
+  await draw();
+  const fresh = await now();
+  expect(after.words).not.toBe(before.words);
+  expect(after.words).toBe(fresh.words);
+  for (const cut of ['end', 'middle'] as const) {
+    expect(after[cut].equals(before[cut]), cut).toBe(false);
+    expect(after[cut].equals(fresh[cut]), cut).toBe(true);
+  }
+  expect(fixture.errors).toEqual([]);
 });
 
 it('a reader hears it whole, once', async () => {

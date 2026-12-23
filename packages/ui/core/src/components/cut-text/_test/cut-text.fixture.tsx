@@ -66,3 +66,24 @@ const muted = 'color: rgb(120, 120, 120)';
   flush();
   dispose = end;
 };
+
+/** A name cut at its end and in its middle, one box each (what a font that comes late moves). */
+(window as unknown as { both(name: string, width: number): void }).both = (name, width) => {
+  dispose();
+  const box = `width: ${width}px; margin-bottom: 8px`;
+  const end = render(
+    () => (
+      <>
+        <div id="end" style={box}>
+          <CutText text={name} />
+        </div>
+        <div id="middle" style={box}>
+          <CutText text={name} cut="middle" />
+        </div>
+      </>
+    ),
+    container,
+  );
+  flush();
+  dispose = end;
+};
