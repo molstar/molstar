@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// One edit for every field that a press or a drag changes (field §3): `fieldEdit` is its phase, whatever makes the
+// One edit for every field that a press, a drag or typing changes (field §3): `fieldEdit` is its phase, whatever makes the
 // input; `rangeEvents` drives it from a native range, `editDrag` from a pointer dragged over an element.
 
 import { drag, dragEscape, effect, frameState, requireScope } from '../../dom/index.js';
@@ -27,20 +27,22 @@ export interface EditedField<T> {
   show?(): void;
 }
 
-/** What holds an edit open. */
-export type EditHolder = 'pointer' | 'key';
+/** What holds an edit open: a press, a key held down, a text being typed. */
+export type EditHolder = 'pointer' | 'key' | 'text';
 
 /** An edit from its press to its end (field §3). */
 export interface FieldEdit<T> {
-  /** What holds it open: a pointer's press or a key's; undefined between edits. */
+  /** What holds it open; undefined between edits. */
   readonly by: EditHolder | undefined;
   /** The pointer that holds it: another one's press, moves and release are not this edit's. */
   readonly pointer: number | undefined;
   /** The value as the field shows it: the last one told to a host that has not answered yet, else the host's. */
   value(): T;
+  /** Whether that is another value than the one the edit (open, or the last) began from. */
+  readonly differs: boolean;
   /**
-   * A press begins one. A key begins none while something is held; a pointer's press ends what was open. A host whose
-   * `begin` throws has begun nothing.
+   * A press begins one. A key or typing begins none while something is held; a pointer's press ends what was open. A
+   * host whose `begin` throws has begun nothing.
    */
   begin(by: EditHolder, pointer?: number): void;
   /**
@@ -55,7 +57,7 @@ export interface FieldEdit<T> {
   offer(apply: () => void): void;
   /**
    * Its one end, whatever ends it: a release (one step) or a cancel (the pointer lost, the field gone: the value
-   * before). Nothing of it is left: no value waiting for its frame, no claim on Escape, no listener, no transaction.
+   * before; a text's field gone is one left: a step). Nothing of it is left: no value waiting for its frame, no claim on Escape, no listener, no transaction.
    */
   end(how: 'commit' | 'cancel'): void;
   /** Draws the value again (`EditedField.show`). */
@@ -67,7 +69,7 @@ const AnswerMs = 1500;
 
 /**
  * The edit of one field, for the current scope: Escape while it is held cancels it and reaches nothing else
- * (`dragEscape`, dom §6), the scope's pause or end cancels it.
+ * (`dragEscape`, dom §6), the scope's pause or end cancels it (a text's commits it).
  */
 export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
   const scope = requireScope('fieldEdit');
@@ -179,14 +181,16 @@ export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
       }
     }
   };
-  scope.onActive((active) => {
-    if (active) return;
-    end('cancel');
+  const gone = () => {
+    // what is typed is whole at every letter; a drag cut short is not
+    end(by === 'text' ? 'commit' : 'cancel');
     lane.drop();
+  };
+  scope.onActive((active) => {
+    if (!active) gone();
   });
   scope.onCleanup(() => {
-    end('cancel');
-    lane.drop();
+    gone();
     clearTimeout(refused);
   });
   return {
@@ -197,10 +201,13 @@ export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
       return pointer;
     },
     value,
+    get differs() {
+      return !equals(value(), before);
+    },
     begin(next, id) {
-      if (by && next === 'key') return;
+      if (by && next !== 'pointer') return;
       // a pointer's press whose release never came is cancelled, a key still down has done its step
-      end(by === 'key' ? 'commit' : 'cancel');
+      end(by === 'pointer' ? 'cancel' : 'commit');
       lane.drop();
       gesture?.begin();
       begun = true;
@@ -209,7 +216,8 @@ export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
       before = value();
       changed = false;
       spent = false;
-      escape.hold(() => end('escape'));
+      // (typing goes on after its Escape: the next edit)
+      escape.hold(() => end(next === 'text' ? 'cancel' : 'escape'));
       if (next === 'key') listen(true);
     },
     change(v) {
@@ -219,6 +227,7 @@ export function fieldEdit<T>(field: EditedField<T>): FieldEdit<T> {
       if (by) tell(v);
       else {
         // an edit of its own, over at once: nothing is held for it
+        before = value();
         gesture?.begin();
         try {
           tell(v);

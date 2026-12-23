@@ -18,9 +18,9 @@ the announcer (dom §7), which says nothing without a document. Code comments ci
 - **Over the rows as shown** (`rows: () => readonly K[]`, in order, a filter's hits): Shift ranges over them and Mod+A
   takes them; a hidden row is never selected by a range. **A disabled row** (`disabled(key)`, a list's `aria-disabled`
   row, a heading among the rows) is taken by no way in: a press on it, with Shift or Mod too, is not taken
-  (`fromPointer` false; `click` and `toggle` do nothing) and leaves the anchor; a range and Mod+A pass over it (Shift+End,
-  Shift+↓ onto or over it, a Shift press over it), and one of disabled rows alone changes nothing. Why: what the person
-  sees is what a range means, and one rule in the grammar spares each list and app a guard of its own.
+  (`fromPointer` false; `click` and `toggle` do nothing) and leaves the anchor; a range and Mod+A pass over it
+  (Shift+End, Shift+↓ onto or over it, a Shift press over it), and one of disabled rows alone changes nothing. Why: what
+  the person sees is what a range means, and one rule in the grammar spares each list and app a guard of its own.
 - **The calls**: `click(key)` selects it alone (the app's `selectOne` when given: it picks a parent, it flies there) and
   sets the anchor; `toggle(key)` (Mod) adds or removes it and sets the anchor, keeping members another writer added;
   `extend(key)` (Shift) selects the shown rows from the anchor to it in the rows' order, the anchor kept, so a second
