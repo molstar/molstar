@@ -14,6 +14,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
 import {
   bind,
+  DomHost,
   drag,
   For,
   frameState,
@@ -401,7 +402,9 @@ function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: MenuAt
 
 /**
  * A band's little chrome (shell §2.1, Bands): no header and no title; at its end, past its inner edge (over none of its
- * content), its fold and, when its menu has rows, its menu (⋯), their tips naming the band; shown while the pointer is over the band or the focus in it (`data-shown`; the keys reach them in the tab order).
+ * content), its fold and, when its menu has rows, its menu (⋯), their tips naming the band; shown while the pointer
+ * is over the band, a moment longer (`BandChromeLingerMs`), or the focus in it (`data-shown`; the keys reach them in the
+ * tab order).
  */
 function BandEnd(props: {
   shell: ShellModel;
@@ -591,19 +594,33 @@ export function edgeMenu(shell: ShellModel, edge: Side): MenuItem[] {
   });
 }
 
-/** Whether the pointer is over `band` or the focus in it: its end's chrome shows. */
+/** How long a band's end chrome stays once the pointer left the band: the way to it may lead over the content. */
+export const BandChromeLingerMs = 800;
+
+/** Whether the pointer is over `band` (or was a moment ago) or the focus in it: its end's chrome shows. */
 function hoverOrFocus(band: HTMLElement): ReadonlyState<boolean> {
   const shown = new State(false);
   let over = false;
   let focused = false;
+  let timer: unknown;
+  const stay = () => {
+    if (timer !== undefined) DomHost.clearTimeout(timer);
+    timer = undefined;
+  };
+  onCleanup(stay);
   const show = () => shown.set(over || focused);
   on(band, 'pointerenter', () => {
+    stay();
     over = true;
     show();
   });
   on(band, 'pointerleave', () => {
-    over = false;
-    show();
+    stay();
+    timer = DomHost.setTimeout(() => {
+      timer = undefined;
+      over = false;
+      show();
+    }, BandChromeLingerMs);
   });
   on(band, 'focusin', () => {
     focused = true;

@@ -583,14 +583,15 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 - **Little chrome**: no frame header (its body the view's, `ViewPlacement` `band`); at its end (the right end across,
   the bottom end upright, `band.end` px in so it lines up with the view's content), past its inner edge, its fold
   (`foldBand`) and, while its menu has rows, its menu (⋯, `layoutMenu`): no title (the tips name the band), no box (each
-  button its own see-through ground, the canvas's colour at 60 %), shown while the pointer is over the band or the focus
-  is in it (`data-shown`), in the tab order. Why past the edge: on the band it covered what the content ends with (a
-  ruler's last label), and room kept for it would take the band's width for good. Why no title and no Fold row: the band
-  reads as content; a label and a menu repeating the button beside it are noise. Its menu (`bandMenu`, on ⋯, a
-  right-click anywhere on it, Shift+F10 or the menu key with the focus in it): Unfold (a folded band's button only);
-  Over the content or Pushing it (a choice, `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused
-  one greyed with its reason); Nearer the edge (not for the nearest, `bands.nearest`); Hide (a view the person may
-  remove: hidden in place); Put back ›. The layout rows only where the person may move it.
+  button its own see-through ground, the canvas's colour at 60 %), shown while the pointer is over the band, 800 ms
+  longer (`BandChromeLingerMs`: the way to it may lead over the content) or the focus is in it (`data-shown`), in the
+  tab order. Why past the edge: on the band it covered what the content ends with (a ruler's last label), and room kept
+  for it would take the band's width for good. Why no title and no Fold row: the band reads as content; a label and a
+  menu repeating the button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or
+  the menu key with the focus in it): Unfold (a folded band's button only); Over the content or Pushing it (a choice,
+  `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge
+  (not for the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout
+  rows only where the person may move it.
 - **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
   step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
   (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or

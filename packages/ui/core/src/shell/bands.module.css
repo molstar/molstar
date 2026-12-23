@@ -111,8 +111,8 @@
   flex: 0 1 auto;
 }
 
-/* Its little chrome (no header): at its end its menu and its fold, shown while the pointer is over the band or
-   the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
+/* Its little chrome (no header): at its end its menu and its fold, shown while the pointer is over the band, a
+   moment longer, or the focus in it; the end of a band across the content is its right end, of an upright one its bottom end. */
 .end {
   position: absolute;
   z-index: 2;

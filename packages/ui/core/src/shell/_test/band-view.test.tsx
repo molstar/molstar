@@ -19,7 +19,7 @@ import { Stage } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
-import { bandMenu } from '../band-view.js';
+import { BandChromeLingerMs, bandMenu } from '../band-view.js';
 import { FoldedBands } from '../parts/bands.js';
 import type { ShellOptions } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
@@ -261,9 +261,19 @@ describe('little chrome', () => {
     track.dispatchEvent(new PointerEvent('pointerenter'));
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    // the pointer on its way to them leaves the band: they wait for it, and go when it does not come
+    vi.useFakeTimers();
     track.dispatchEvent(new PointerEvent('pointerleave'));
+    vi.advanceTimersByTime(BandChromeLingerMs - 1);
+    track.dispatchEvent(new PointerEvent('pointerenter'));
+    vi.advanceTimersByTime(BandChromeLingerMs);
+    flush();
+    expect(end(m, 'track').hasAttribute('data-shown')).toBe(true);
+    track.dispatchEvent(new PointerEvent('pointerleave'));
+    vi.advanceTimersByTime(BandChromeLingerMs);
     flush();
     expect(end(m, 'track').hasAttribute('data-shown')).toBe(false);
+    vi.useRealTimers();
     // the keys reach them: the focus in it shows them
     const menuButton = end(m, 'track').querySelector<HTMLButtonElement>('[data-band-menu] button')!;
     expect(menuButton.tabIndex).toBe(0);
