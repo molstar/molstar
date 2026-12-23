@@ -19,25 +19,18 @@ import type { ExportPreview } from '@molstar/struct-plugin/features/export/index
 import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
 import { contentBox, drawnRegion, withMargin } from '@molstar/struct-plugin/features/export/render';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
+import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
+import { clampCrop, type CropBox, cropMin, croppedTo, growCrop, sameCrop } from '@molstar/ui/picture/crop-box';
+import { type PictureFormatId, PictureFormats, pictureFormat } from '@molstar/ui/picture/format';
+import { type PictureSize, type PrintSize, type PrintUnit, printIn, shownPrint } from '@molstar/ui/picture/size';
 import {
-  clampCrop,
+  FigureSize,
   FrameKeys,
-  pickParams,
-  type CropBox,
-  type CropHandle,
-  AllFormats,
-  convertPrint,
-  dragCrop,
-  Formats,
-  type ImageFormat,
   ImageParams,
   type ImageValues,
   imageParams,
-  isJpeg,
-  type PrintSize,
-  type PrintUnit,
+  pickParams,
   type Resolution,
-  shownPrint,
 } from './image-options.js';
 
 /** What the view lends the models: saving a file, copying an image or text. */
@@ -67,26 +60,7 @@ const cleared: Pick<
 };
 
 // the image's options, from their own module (`image-options.ts`)
-export {
-  type Resolution,
-  Resolutions,
-  type ImageFormat,
-  Formats,
-  AllFormats,
-  isJpeg,
-  type PrintUnit,
-  type PrintSize,
-  type CropBox,
-  convertPrint,
-  shownPrint,
-  clampCrop,
-  type CropHandle,
-  CropHandles,
-  dragCrop,
-  imageParams,
-  ImageParams,
-  type ImageValues,
-} from './image-options.js';
+export { type Resolution, Resolutions, imageParams, ImageParams, type ImageValues } from './image-options.js';
 
 /** The Image section's options (the viewer spec's `export`). */
 export interface ExportImageOptions {
@@ -96,8 +70,8 @@ export interface ExportImageOptions {
   readonly previewPx?: number;
   /** The preview again this long after what it shows changed (ms, 300). */
   readonly debounceMs?: number;
-  /** The formats the platform encodes (`imageFormats()` in a page); default all three. */
-  readonly formats?: readonly ImageFormat[];
+  /** The formats the platform encodes (`imageFormats()` in a page); default every one. */
+  readonly formats?: readonly PictureFormatId[];
 }
 
 /**
@@ -127,17 +101,15 @@ function changes<T>(s: ReadonlyState<T>, f: (v: T) => void): { unsubscribe(): vo
 
 const isPlan = (p: unknown): p is ExportPlan => !!p && typeof p === 'object' && 'width' in p && !('refused' in p);
 
-/** A crop this close to the frame's edges is the whole frame (v5's `isFullFrame`, 1e-5). */
-const Eps = 1e-5;
-
 /** The Image section (viewer › Export › Image & animation). */
 export class ExportImageModel {
   /** The section's output: `image`, or an `export-output` part's id (the Image | Animation switch). */
   readonly mode = new State<string>('image');
   readonly resolution = new State<Resolution>('viewport');
   readonly custom = new State({ width: 1920, height: 1080 });
-  readonly print = new State<PrintSize>({ width: 180, height: 120, unit: 'mm', dpi: 300 });
-  readonly format = new State<ImageFormat>('png');
+  /** The print size as typed, exact; a switch of its unit converts it (`setUnit`). */
+  readonly print = new State<PrintSize>(FigureSize);
+  readonly format = new State<PictureFormatId>('png');
   readonly quality = new State(0.9);
   /** JPEG HDR's headroom (v5's 4). */
   readonly headroom = new State(4);
@@ -185,6 +157,10 @@ export class ExportImageModel {
    * they are the same. The preview outlines it.
    */
   readonly encoded: ReadonlyState<CropBox | undefined>;
+  /** The box shown on the preview (`shownCrop`). */
+  readonly box: ReadonlyState<CropBox | undefined>;
+  /** The frame's pixels (the plan's; before one, a hundred a side): a crop's key steps and its smallest side. */
+  readonly frame: ReadonlyState<PictureSize>;
   readonly #exp: StructPlugin['models']['export'];
   readonly #subs: { unsubscribe(): void }[] = [];
   readonly #options: Required<ExportImageOptions>;
@@ -211,14 +187,14 @@ export class ExportImageModel {
       maxWaitMs: options.maxWaitMs ?? 2000,
       previewPx: options.previewPx ?? 320,
       debounceMs: options.debounceMs ?? 300,
-      formats: options.formats ?? AllFormats,
+      formats: options.formats ?? PictureFormats.map((f) => f.id),
     };
     // the look's illumination on: the path tracer's options go with the request
     const lookState = (plugin.models as { canvas?: { look(v: string): ReadonlyState<CanvasLook> } }).canvas?.look(
       'main',
     );
     this.#lit = lookState ? derive(lookState, (l) => !!l.illumination?.on) : new State(false);
-    const params = imageParams(options.formats ?? AllFormats);
+    const params = imageParams(this.#options.formats);
     const banded = plugin.config.export.image.guardBand === 'auto';
     this.guardBand = new State(banded);
     this.form = new ParamsFormModel(
@@ -263,19 +239,20 @@ export class ExportImageModel {
           v.resolution === 'custom'
             ? { ...v.custom, unit: 'px' }
             : v.resolution === 'print'
-              ? { width: v.print.width, height: v.print.height, unit: v.print.unit, dpi: v.print.dpi }
+              ? { ...v.print }
               : v.resolution;
         const overlays = {
           ...(v.axes ? { axes: true } : {}),
           ...(v.scale ? { scale: true } : {}),
           ...(v.legend ? { legend: true } : {}),
         };
+        const format = pictureFormat(v.format);
         return {
           size,
           format: v.format,
-          ...(v.format !== 'png' ? { quality: v.quality } : {}),
-          ...(v.format === 'jpeg-hdr' ? { headroom: v.headroom } : {}),
-          ...(v.transparent && !isJpeg(v.format) ? { transparent: true } : {}),
+          ...(format.lossy ? { quality: v.quality } : {}),
+          ...(format.hdr ? { headroom: v.headroom } : {}),
+          ...(v.transparent && format.transparency ? { transparent: true } : {}),
           ...(Object.keys(overlays).length ? { overlays } : {}),
           // the crop's Expand on its box (none without a crop: the whole frame)
           ...(v.autoCrop
@@ -348,33 +325,24 @@ export class ExportImageModel {
         let r: CropBox | undefined;
         if (v.mode !== 'image' && v.region) r = v.region;
         else if (shown && v.expand > 0 && isPlan(v.plan)) {
-          // the Expand in fractions of the frame, kept inside it
-          const ex = v.expand / v.plan.width;
-          const ey = v.expand / v.plan.height;
-          const x = Math.max(0, shown.x - ex);
-          const y = Math.max(0, shown.y - ey);
-          r = {
-            x,
-            y,
-            width: Math.min(1, shown.x + shown.width + ex) - x,
-            height: Math.min(1, shown.y + shown.height + ey) - y,
-          };
+          r = growCrop(shown, v.expand, v.plan);
         }
-        const same = (a: CropBox, b: CropBox) =>
-          Math.abs(a.x - b.x) < Eps &&
-          Math.abs(a.y - b.y) < Eps &&
-          Math.abs(a.width - b.width) < Eps &&
-          Math.abs(a.height - b.height) < Eps;
-        return r && !(shown && same(r, shown)) ? r : undefined;
+        return r && !sameCrop(r, shown, 1e-5) ? r : undefined;
       },
     );
+    this.box = derive([this.crop, this.autoCrop, this.autoBox], () => this.shownCrop());
+    // an image refused has the size it was refused at: a crop is often what cures it
+    this.frame = derive([this.plan, this.request, this.previewImage], (p, request, image) => {
+      if (isPlan(p)) return p;
+      const asked = exp.frameSize(request);
+      return asked ?? (image ? { width: image.width, height: image.height } : { width: 0, height: 0 });
+    });
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
     this.output = derive([this.plan, this.format, this.autoCrop, this.request], (p, f, auto, request) => {
       if (!isPlan(p)) return p.refused;
       // a drawn crop's pixels with its Expand, as the render reads them
       const { width: w, height: h } = drawnRegion(request.crop, p.width, p.height) ?? p;
-      const fmt = Formats.find(([v]) => v === f)?.[1] ?? f;
-      return `${auto ? 'up to ' : ''}${w} × ${h} px · ${fmt}${p.tiles > 1 ? ` · ${p.tiles} tiles` : ''}`;
+      return `${auto ? 'up to ' : ''}${w} × ${h} px · ${pictureFormat(f).label}${p.tiles > 1 ? ` · ${p.tiles} tiles` : ''}`;
     });
   }
 
@@ -538,9 +506,9 @@ export class ExportImageModel {
    * it rounded: switching back and forth keeps the pixels.
    */
   setUnit(unit: PrintUnit) {
-    this.print.set(convertPrint(this.print.value, unit));
-    const p = shownPrint(this.print.value);
-    this.form.load({ ...this.form.values.value, unit, printWidth: p.width, printHeight: p.height });
+    this.print.set(printIn(this.print.value, unit));
+    const { width, height } = shownPrint(this.print.value);
+    this.form.load({ ...this.form.values.value, unit, printWidth: width, printHeight: height });
   }
 
   #fromForm(v: ImageValues, changed: string) {
@@ -570,34 +538,33 @@ export class ExportImageModel {
     this.guardBand.set(v.guardBand);
   }
 
-  /** The smallest crop a side, as fractions of the frame: `config.export.crop.minPx` of its pixels. */
-  #minCrop(): { x: number; y: number } {
-    const p = this.plan.value;
-    const minPx = this.plugin.config.export.crop.minPx;
-    return isPlan(p) ? { x: Math.min(1, minPx / p.width), y: Math.min(1, minPx / p.height) } : { x: 0.02, y: 0.02 };
-  }
-
-  /** The frame's pixels a side (the plan's), for a key's step. */
-  #frame(): { width: number; height: number } {
-    const p = this.plan.value;
-    return isPlan(p) ? p : { width: 100, height: 100 };
+  /** The smallest crop a side, the frame's pixels. */
+  get minCropPx(): number {
+    return this.plugin.config.export.crop.minPx;
   }
 
   /**
-   * A manual crop (a drawn box, Crop's, Delete's none): Auto-crop off and the box, one step (one write of the request).
-   * A box that is the whole frame is none (v5's `isFullFrame`).
+   * A manual crop (a drawn box, a drag's, Crop's, Delete's none): Auto-crop off and the box, one step (one write of the
+   * request). A box that is the whole frame is none (v5's `isFullFrame`).
    */
   setCrop(box: CropBox | undefined) {
-    this.#manual(box && clampCrop(box, this.#minCrop()));
-  }
-
-  #manual(box: CropBox | undefined) {
-    const whole = box && box.x <= Eps && box.y <= Eps && box.width >= 1 - Eps && box.height >= 1 - Eps;
     batch(() => {
       this.autoCrop.set(false);
-      this.crop.set(whole ? undefined : box);
+      this.crop.set(box && croppedTo(clampCrop(box, cropMin(this.minCropPx, this.frame.value))));
     });
   }
+
+  #before: { auto: boolean; crop: CropBox | undefined } = { auto: true, crop: undefined };
+  /** A drag on the box, or a key held: cancelled, what was there before (Auto-crop's box, Auto-crop on again). */
+  readonly cropGesture: FieldGesture = {
+    begin: () => void (this.#before = { auto: this.autoCrop.value, crop: this.crop.value }),
+    commit: () => {},
+    cancel: () =>
+      batch(() => {
+        this.autoCrop.set(this.#before.auto);
+        this.crop.set(this.#before.crop);
+      }),
+  };
 
   /**
    * v5's `toggleAutocrop`: on, every render crops to its content (the box follows); off, the whole frame (v5 resets the
@@ -612,7 +579,7 @@ export class ExportImageModel {
 
   /** v5's Reset crop: the whole frame (Auto-crop off, no box). One step. */
   resetCrop() {
-    this.#manual(undefined);
+    this.setCrop(undefined);
   }
 
   /**
@@ -628,36 +595,12 @@ export class ExportImageModel {
     return true;
   }
 
-  /** The crop moved by frame pixels (the arrows: 1, Shift 10). */
-  nudge(dxPx: number, dyPx: number) {
-    // the box shown (Auto-crop's too: moved, it is a manual one, as a drag's)
-    const c = this.shownCrop();
-    const f = this.#frame();
-    if (c) this.#manual(clampCrop({ ...c, x: c.x + dxPx / f.width, y: c.y + dyPx / f.height }, this.#minCrop()));
-  }
-
-  /** The crop's right and bottom edges moved by frame pixels, its top-left corner kept (Alt+arrows). */
-  resizeCrop(dwPx: number, dhPx: number) {
-    const c = this.shownCrop();
-    if (!c) return;
-    const f = this.#frame();
-    this.#manual(dragCrop(c, 'se', dwPx / f.width, dhPx / f.height, this.#minCrop()));
-  }
-
   /**
    * The box shown on the preview: Auto-crop's once claimed (a settled preview's), else the drawn one; none while Auto
    * waits for its preview, nor with the whole frame.
    */
   shownCrop(): CropBox | undefined {
     return this.autoCrop.value ? this.autoBox.value : this.crop.value;
-  }
-
-  /**
-   * A drag on the preview from `from` (the box shown when it started) by a handle, `dx`, `dy` fractions of the frame:
-   * an edge or a corner resizes, `move` moves. The box is then a drawn one: Auto-crop off (one state for the crop).
-   */
-  dragCrop(from: CropBox, handle: CropHandle, dx: number, dy: number) {
-    this.#manual(dragCrop(from, handle, dx, dy, this.#minCrop()));
   }
 
   /** Asks the command (its dry run) whether it can run now: what the footer greys Download with. */
@@ -670,7 +613,7 @@ export class ExportImageModel {
   /** The file's name: the Name, else `molstar-image`, with the format's extension. */
   fileName(): string {
     const base = this.name.value.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'molstar-image';
-    return `${base}.${isJpeg(this.format.value) ? 'jpg' : this.format.value}`;
+    return `${base}.${pictureFormat(this.format.value).extension}`;
   }
 
   /** Renders through `export.image` (the one image path). */
@@ -686,7 +629,7 @@ export class ExportImageModel {
     if (this.autoCrop.value) await this.settled();
     const bytes = await this.render();
     const name = this.fileName();
-    await this.ports.save({ name, bytes, type: `image/${isJpeg(this.format.value) ? 'jpeg' : this.format.value}` });
+    await this.ports.save({ name, bytes, type: pictureFormat(this.format.value).type });
     return `Saved ${name}`;
   }
 

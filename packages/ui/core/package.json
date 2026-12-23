@@ -124,6 +124,11 @@
       "types": "./lib/components/corner-stack/corner-stack.d.ts",
       "import": "./lib/components/corner-stack/corner-stack.js"
     },
+    "./components/crop/crop": {
+      "molstar-src": "./src/components/crop/crop.tsx",
+      "types": "./lib/components/crop/crop.d.ts",
+      "import": "./lib/components/crop/crop.js"
+    },
     "./components/cut-text/cut-text": {
       "molstar-src": "./src/components/cut-text/cut-text.tsx",
       "types": "./lib/components/cut-text/cut-text.d.ts",
@@ -502,6 +507,8 @@
     "./components/context-menu/_test/*": null,
     "./components/context-menu/menu-level": null,
     "./components/corner-stack/_test/*": null,
+    "./components/crop/_stories/*": null,
+    "./components/crop/_test/*": null,
     "./components/cut-text/_stories/*": null,
     "./components/expandable/_stories/*": null,
     "./components/expandable/_test/*": null,
@@ -579,6 +586,7 @@
     "./keys/_test/*": null,
     "./log/_stories/*": null,
     "./log/_test/*": null,
+    "./picture/_test/*": null,
     "./react/_test/*": null,
     "./shell/_stories/*": null,
     "./shell/_test/*": null,

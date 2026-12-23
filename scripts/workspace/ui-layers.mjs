@@ -26,7 +26,7 @@ import { importsFrom } from './imports.mjs';
 export const Layers = [
   {
     name: 'base',
-    areas: ['keys', 'text', 'dom', 'input', 'icons', 'state', 'contribution-list', 'contribution-order'],
+    areas: ['keys', 'text', 'picture', 'dom', 'input', 'icons', 'state', 'contribution-list', 'contribution-order'],
     among: 'all',
   },
   { name: 'look', areas: ['styles'], among: {} },

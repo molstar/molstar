@@ -14,10 +14,11 @@ import { describe, expect, it } from 'vitest';
 
 const src = resolve(process.cwd(), 'packages/ui/core/src');
 
-/** The model files: `*-model.ts`, `*-commands.ts`, the shell's layout, the stage's ink. */
+/** The model files: `*-model.ts`, `*-commands.ts`, `picture/`, the shell's layout, the stage's ink. */
 const isModel = (path: string) =>
   /(^|[/\\])[\w-]*model\.ts$/.test(path) ||
   /-commands\.ts$/.test(path) ||
+  /(^|[/\\])picture[/\\]/.test(relative(src, path)) ||
   /shell[/\\]layout\.ts$/.test(path) ||
   /stage[/\\]canvas-ink\.ts$/.test(path);
 

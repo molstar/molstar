@@ -15,14 +15,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { resolvePlaces, type StructViewer } from '../index.js';
-import {
-  cameraFacts,
-  clampCrop,
-  convertPrint,
-  ExportFilesModel,
-  ExportImageModel,
-  type ExportPorts,
-} from '../views/export/export-model.js';
+import { cameraFacts, ExportFilesModel, ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { imageFormats } from '../views/export/export-panel.js';
 import { loadExportPanel } from '../views/export/export-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
@@ -95,6 +88,27 @@ describe('the image’s options (viewer › Export › Image)', () => {
     // a side typed is taken as typed
     m.form.set('printWidth', 100);
     expect(m.request.value.size).toMatchObject({ width: 100, unit: 'mm' });
+    // in the unit shown
+    m.form.set('unit', 'in');
+    m.form.set('printHeight', 2);
+    expect(m.request.value.size).toMatchObject({ height: 2, unit: 'in' });
+    expect((m.request.value.size as { width: number }).width).toBeCloseTo(100 / 25.4, 10);
+    expect(m.form.values.value).toMatchObject({ printWidth: 3.94, printHeight: 2 });
+  });
+
+  it('inches typed are the pixels they say: side × DPI, rounded once', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(false);
+    m.form.set('resolution', 'print');
+    m.form.set('unit', 'in');
+    m.form.set('printHeight', 2);
+    for (const dpi of [75, 100, 150, 300])
+      for (const side of [1.5, 2.5, 3.1, 4.7, 5.5, 7.5]) {
+        m.form.set('dpi', dpi);
+        m.form.set('printWidth', side);
+        expect(m.output.value, `${side} in at ${dpi}`).toBe(`${Math.round(side * dpi)} × ${2 * dpi} px · PNG`);
+      }
+    m.dispose();
   });
 
   it('Format, quality, Transparent, Axes, Scale, Legend, Name: what reaches export.image', () => {
@@ -146,34 +160,14 @@ describe('the image’s options (viewer › Export › Image)', () => {
     m.dispose();
   });
 
-  it('a crop stays inside the frame; mm and inches convert both ways', () => {
-    expect(clampCrop({ x: 0.9, y: -1, width: 0.5, height: 2 })).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
-    expect(convertPrint({ width: 1, height: 2, unit: 'in', dpi: 300 }, 'mm')).toEqual({
-      width: 25.4,
-      height: 50.8,
-      unit: 'mm',
-      dpi: 300,
-    });
-  });
-
-  it('the crop’s keys as the design has them: 1 frame px (Shift 10), Alt moves the right and bottom edges; ≥ minPx', () => {
+  it('a crop is at least `config.export.crop.minPx` (32) a side of the frame', () => {
     const m = new ExportImageModel(plugin, ports);
     // no view: the viewport is `config.camera.headlessSize`, 1024 × 768
-    m.setCrop({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
-    m.nudge(1, 0);
-    expect(m.crop.value!.x).toBeCloseTo(0.25 + 1 / 1024, 10);
-    m.nudge(0, 10);
-    expect(m.crop.value!.y).toBeCloseTo(0.25 + 10 / 768, 10);
-    m.resizeCrop(10, -1);
-    expect(m.crop.value).toMatchObject({ x: 0.25 + 1 / 1024 });
-    expect(m.crop.value!.width).toBeCloseTo(0.5 + 10 / 1024, 10);
-    expect(m.crop.value!.height).toBeCloseTo(0.5 - 1 / 768, 10);
-    // never under `config.export.crop.minPx` (32) a side
-    m.resizeCrop(-100_000, -100_000);
-    expect(m.crop.value!.width).toBeCloseTo(32 / 1024, 10);
-    expect(m.crop.value!.height).toBeCloseTo(32 / 768, 10);
+    expect(m.frame.value).toMatchObject({ width: 1024, height: 768 });
+    expect(m.minCropPx).toBe(32);
     m.setCrop({ x: 0, y: 0, width: 0.001, height: 0.001 });
     expect(m.crop.value!.width).toBeCloseTo(32 / 1024, 10);
+    expect(m.crop.value!.height).toBeCloseTo(32 / 768, 10);
   });
 
   it('WebP offered only where the page encodes it; JPEG, JPEG HDR and PNG everywhere', () => {
@@ -324,16 +318,24 @@ describe('the Export tab (viewer › Export)', () => {
     // a drag on the preview with no crop starts a box (jsdom has no layout: a fixed rect)
     preview.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
     const at = (type: string, x: number, y: number) =>
-      preview.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y, bubbles: true }) as PointerEvent);
+      preview.dispatchEvent(
+        new MouseEvent(type, {
+          clientX: x,
+          clientY: y,
+          buttons: type === 'pointerup' ? 0 : 1,
+          bubbles: true,
+          cancelable: true,
+        }) as PointerEvent,
+      );
     at('pointerdown', 10, 20);
     at('pointermove', 60, 70);
     at('pointerup', 60, 70);
     flush();
-    const crop = preview.querySelector<HTMLElement>('[data-export-crop]')!;
+    const crop = preview.querySelector<HTMLElement>('[data-crop-box]')!;
     expect(crop.getAttribute('style')).toBe('left: 10%; top: 20%; width: 50%; height: 50%');
     preview.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     flush();
-    expect(preview.querySelector('[data-export-crop]')).toBeNull();
+    expect(preview.querySelector('[data-crop-box]')).toBeNull();
   });
 
   it('the camera’s rows: a value cut fades with its whole text a tooltip (`data-tip-overflow`, no native title)', async () => {

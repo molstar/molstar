@@ -22,7 +22,7 @@ A module imports its own layer's folder, and the layers above it in this table; 
 
 | Layer | Folders | What |
 |---|---|---|
-| base | `keys/`, `text/`, `dom/`, `input/`, `icons`, `state`, `contribution-list`, `contribution-order` | key names and chords; how a search fits a text and a name reads as a label; the DOM runtime; what the last input was; icon names; small helpers. No styles, no components |
+| base | `keys/`, `text/`, `picture/`, `dom/`, `input/`, `icons`, `state`, `contribution-list`, `contribution-order` | key names and chords; how a search fits a text and a name reads as a label; a picture's size, format and crop; the DOM runtime; what the last input was; icon names; small helpers. No styles, no components |
 | look | `styles/` | tokens, themes, the reset, the registry, text measured and cut, tokens for a drawing |
 | parts | `components/` | a folder a part, each alone: fields without a params model, rows and headings, floating parts, lists and how a person selects in one, a drawing's chrome |
 | models with views | `forms/`, `commands/`, `log/`, `history/`, `status/` | each a model without DOM and its views. Beside one another only: `status` and `history` read `log` and `commands`, `forms` reads what a command's field is (`commands/fields`); the rest none |
