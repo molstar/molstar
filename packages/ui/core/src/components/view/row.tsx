@@ -8,7 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { Child, ElementProps, MaybeReactive } from '../../dom/index.js';
-import type { IconRef } from '../icon/icon.js';
+import type { IconOrNode, IconRef } from '../icon/icon.js';
 import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
 import { classes } from './_generated/row.module.css.js';
 import { CutLine, CutText } from '../cut-text/cut-text.js';
@@ -23,7 +23,7 @@ import { held } from '../../state.js';
  */
 export function ViewRow(
   props: {
-    icon?: IconRef | Child;
+    icon?: IconOrNode;
     label: MaybeReactive<string>;
     description?: MaybeReactive<string>;
     trailing?: Child;

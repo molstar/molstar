@@ -20,7 +20,7 @@ import {
   isCommandAction,
   readAction,
 } from '../action/action.js';
-import type { IconRef } from '../icon/icon.js';
+import type { IconOrNode, IconRef } from '../icon/icon.js';
 import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
 import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { lucideLoaderCircle } from '../icon/_generated/lucide/loader-circle.js';
@@ -51,10 +51,10 @@ interface ButtonLook {
    * the button is square and needs a `title`. Why a name is drawn: a name passed as a node rendered as text over the
    * row (Settings' Options showed "sliders-horizontal").
    */
-  icon?: IconRef | Child;
+  icon?: IconOrNode;
   children?: Child;
   /**
-   * Tooltip (the app's, `data-tip`: no native `title`) and, without an `aria-label`, an icon-only button's accessible
+   * Tooltip (`data-tip`: no native `title`), shown where the page installs the tips (`mountUi`, `installTooltips`), and, without an `aria-label`, an icon-only button's accessible
    * name (required for icon-only buttons). With an `action`: what it says of itself in its tip, in place of its name.
    */
   title?: MaybeReactive<string | undefined>;
@@ -266,7 +266,7 @@ function draw(props: ButtonLook & ButtonPress, press?: (at: HTMLElement) => void
 }
 
 /** A registered icon's name drawn as its `Icon`, a node as it is. */
-const iconOf = (icon: IconRef | Child): Child => (typeof icon === 'string' ? <Icon name={icon as IconRef} /> : icon);
+const iconOf = (icon: IconOrNode): Child => (typeof icon === 'string' ? <Icon name={icon as IconRef} /> : icon);
 
 export interface OverlayButtonProps {
   /** The accessible name and the tooltip (required: the chip shows an icon only). */

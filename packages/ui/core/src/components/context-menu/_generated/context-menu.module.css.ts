@@ -81,7 +81,6 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 
   &:hover:not([aria-disabled="true"]), &[aria-expanded="true"], &:focus-visible {
     background: var(--msui-control-hover);
-    color: var(--msui-text);
   }
 
   &:focus-visible {
@@ -91,6 +90,10 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 
   &[role="menuitemradio"][aria-checked="true"] {
     color: var(--msui-accent-strong);
+  }
+
+  &[data-danger] {
+    color: color-mix(in oklab, var(--msui-danger), var(--msui-text) 40%);
   }
 
   &[aria-disabled="true"] {

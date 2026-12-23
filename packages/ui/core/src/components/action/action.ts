@@ -22,7 +22,10 @@ export interface OwnAction {
   /** What it does: its name, and its words where it shows any. */
   readonly label: Live<string>;
   readonly icon?: Live<IconRef | undefined>;
-  /** Its key, written once (`mod+E`, `Alt+↑`, `Esc`) or as a chord; each part shows it for the platform (`keysLook`). */
+  /**
+   * Its key, written once (`mod+E`, `Alt+↑`, `Esc`) or as a chord; each part shows it for the platform (`keysLook`). It
+   * only says it: the app listens for it (`chordMatches`), or gives a command, whose key runs it.
+   */
   readonly keys?: Live<string | KeyChord | undefined>;
   /** Why it cannot run now: greyed, reached by the keyboard still, not run; the reason its tip and its description. */
   readonly reason?: Live<string | undefined>;

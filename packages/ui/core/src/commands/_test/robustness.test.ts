@@ -148,3 +148,16 @@ describe('lazy commands and keys', () => {
     expect(make).toHaveBeenCalledTimes(1);
   });
 });
+
+it('a manager without formats: a field that names one is plain text (commands §2.2)', async () => {
+  const m = new CommandManager<object>({ readParam: paramField, context: new State<object>({}) });
+  const run = vi.fn(() => ({ message: 'ok' }));
+  m.register([{ ...show(run), params: () => ({ what: PD.Text('') }) }]);
+  expect((await m.run('show', { what: 'A' })).ok).toBe(true);
+  const r = m.open('show');
+  if (r.kind !== 'form') throw new Error(r.kind);
+  r.invocation.type('B');
+  expect(r.invocation.accept()).toBe(true);
+  await r.invocation.confirm();
+  expect(run).toHaveBeenCalledTimes(2);
+});

@@ -152,6 +152,26 @@ describe('openMenu', () => {
     expect(menu(root)).not.toBeNull();
   });
 
+  it('a row that removes says so by its ink, not while it is greyed (context-menu §1)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    openMenu(
+      { x: 0, y: 0 },
+      [
+        { id: 'a', label: 'Open', run: () => {} },
+        { id: 'b', label: 'Remove', danger: true, run: () => {} },
+      ],
+      { root },
+    );
+    const rows = [...root.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(rows.map((r) => r.hasAttribute('data-danger'))).toEqual([false, true]);
+    const sheet = jsdomSheetText(path.resolve(import.meta.dirname, '../_generated/context-menu.module.css.ts'));
+    // the greyed ink comes after it, at its weight
+    const at = ['[data-danger]', '[aria-disabled="true"]{'].map((s) => sheet.replace(/\s+\{/g, '{').lastIndexOf(s));
+    expect(at[0]).toBeGreaterThan(0);
+    expect(at[1]).toBeGreaterThan(at[0]);
+  });
+
   it('closes on Escape and on a press elsewhere, and not on a press inside', () => {
     const a = setup();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));

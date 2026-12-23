@@ -8,7 +8,7 @@ import { type IconProps, IconOnDemand } from './icon-on-demand.js';
 import './set.js';
 
 export { type AppIconNames, type IconGlyph, type IconName, registerIcons } from '../../icons.js';
-export type { IconProps, IconRef } from './icon-on-demand.js';
+export type { IconOrNode, IconProps, IconRef } from './icon-on-demand.js';
 
 /**
  * A stroke icon by name (Lucide's, the library's mark, an app's registered glyph) or a glyph of the caller's, in

@@ -36,6 +36,11 @@ describe.each([false, true])('secondary text, more contrast asked: %s', (more) =
     expect(under('--msui-text-subtle', Fills, t)).toEqual([]);
   });
 
+  it.each(Themes)("%s: a menu's danger row at 4.5:1, at rest and marked (context-menu §1)", (theme) => {
+    const t = { ...themeTokens(theme, more), '--ink': 'color-mix(in oklab, var(--msui-danger), var(--msui-text) 40%)' };
+    expect(under('--ink', ['--msui-surface-raised', '--msui-control-hover'], t)).toEqual([]);
+  });
+
   it.each(Themes)('%s: text, muted, subtle: each a step fainter', (theme) => {
     const t = themeTokens(theme, more);
     const [text, muted, subtle] = ['--msui-text', '--msui-text-muted', '--msui-text-subtle'].map((n) =>
