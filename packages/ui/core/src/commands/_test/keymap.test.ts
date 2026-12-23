@@ -64,7 +64,7 @@ describe('keymap layers', () => {
     keymap.remap('a', { key: 'q', mod: true });
     expect(keymap.shortcut(a)).toEqual({ key: 'q', mod: true });
     expect(keymap.isRemapped('a')).toBe(true);
-    expect(keymap.defaultShortcut(a)).toEqual({ key: 'x' });
+    expect(keymap.defaultShortcuts(a)).toEqual([{ key: 'x' }]);
     keymap.remap('c', { key: 'z' });
     keymap.reset('a');
     expect(keymap.shortcut(a)).toEqual({ key: 'x' });

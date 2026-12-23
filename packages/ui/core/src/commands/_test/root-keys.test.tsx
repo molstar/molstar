@@ -107,6 +107,7 @@ describe('the focus in the root', () => {
     menu(first)!.setAttribute('aria-label', 'Hledat');
     expect(await key(first, 'n')).toBe(false);
     blur();
+    expect(await key(document.body, 'n')).toBe(false);
     expect(await key(document.body, 'Tab')).toBe(true);
     expect(menu(first)!.contains(document.activeElement)).toBe(true);
     expect(await key(document.activeElement!, 'k', Mod)).toBe(true);
@@ -169,6 +170,7 @@ describe('the focus on nothing', () => {
     const heard = vi.fn();
     window.addEventListener('keydown', heard);
     expect(await key(document.body, 'n')).toBe(false);
+    expect(await key(document.body, 'k', Mod)).toBe(false);
     press(second.querySelector('p')!);
     heard.mockClear();
     expect(await key(document.body, 'n')).toBe(true);

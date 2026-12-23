@@ -17,7 +17,6 @@ export const classes = {
   'kinds': 'msui-log-log-view-kinds',
   'log': 'msui-log-log-view-log',
   'more': 'msui-log-log-view-more',
-  'moreGroup': 'msui-log-log-view-moreGroup',
   'open': 'msui-log-log-view-open',
   'row': 'msui-log-log-view-row',
   'search': 'msui-log-log-view-search',
@@ -199,17 +198,6 @@ defineStyles('log/log-view.module.css', `@layer msui.components {
   gap: var(--msui-space-2);
   flex-direction: column;
   display: flex;
-}
-
-.msui-log-log-view-moreGroup {
-  flex-direction: column;
-  align-items: stretch;
-  display: flex;
-
-  & + & {
-    padding-top: var(--msui-space-2);
-    border-top: 1px solid var(--msui-line);
-  }
 }
 }
 `);

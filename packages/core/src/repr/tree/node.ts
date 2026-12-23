@@ -10,6 +10,7 @@
 // a theme expression) holds positional values in `args` instead of an id and children; which kinds are data forms is
 // the language's declaration (schema `KindSpec.data`), passed to the readers that need it.
 
+import { IdPattern } from './id-pattern.js';
 import { type Column, isColumn } from './column.js';
 import { type AddressAtom, AtomBrand, type Bytes, isAtomObject, type Quantity, type Sym } from './values.js';
 
@@ -25,6 +26,8 @@ export type Value = Atom | Column | readonly Value[] | ValueRecord | Node;
 export interface ValueRecord {
   readonly [key: string]: Value;
 }
+
+export { IdHint, IdPattern } from './id-pattern.js';
 
 export type Params = Readonly<Record<string, Value>>;
 
@@ -111,14 +114,6 @@ export const OperatorKinds: ReadonlySet<string> = new Set([
 export function isOperatorKind(kind: string): boolean {
   return OperatorKinds.has(kind);
 }
-
-/**
- * An id is local: unique among its siblings, and a node's address is the path of ids from the root (address.ts). So an
- * id is one address segment: letters, digits, `_`, `.`, `+`, `-`, opening with a letter, a digit or `_` (no separator,
- * no empty segment, nothing an address would have to quote).
- */
-export const IdPattern = /^[\p{L}\p{N}_][\p{L}\p{N}_.+-]*$/u;
-export const IdHint = 'a letter, digit or _, then letters, digits, _, ., + or -';
 
 /**
  * Keys no param or record may have: `kind` (an object with a `kind` is a node), `$…` (the encodings' tagged atoms

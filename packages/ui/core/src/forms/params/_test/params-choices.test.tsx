@@ -94,8 +94,8 @@ describe("a select's unavailable choices (`ParamsFormModel.disableChoices`)", ()
     expect(option('Sheet').getAttribute('data-tip')).toBe('Needs a body');
     // Cleared: every choice can be picked again.
     form.disableChoices('shape', undefined);
-    expect(form.choiceDisabled('shape', 'sheet')).toBeUndefined();
-    expect(form.choiceDisabled('theme', 'map')).toBe('Needs a model from Predictor');
+    expect(form.choicesDisabled('shape').value?.get('sheet')).toBeUndefined();
+    expect(form.choicesDisabled('theme').value?.get('map')).toBe('Needs a model from Predictor');
   });
 
   it('follows `disableChoices` while the list is open', () => {

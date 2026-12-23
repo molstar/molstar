@@ -16,10 +16,9 @@ import {
   checkRawSize,
   checkSnapshots,
   checkTree,
-  DefaultSecurityBounds,
   IssueBudget,
-  type SecurityBounds,
 } from '../bounds.js';
+import { DefaultSecurityBounds, type SecurityBounds } from '../default-bounds.js';
 
 // Each bound at its value and one past it (EC-280, EC-287), on bounds made small so the fixtures stay small; the
 // defaults are the ones the security spec names.

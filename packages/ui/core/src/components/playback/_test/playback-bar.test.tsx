@@ -145,8 +145,8 @@ describe('the playback bar', () => {
     flush();
     expect(s.clip.playing.value).toBe(false);
     // the disabled ink: the bar's buttons' rule (nested, so read from the source: jsdom applies no nested rule)
-    const css = generatedCss(path.resolve(import.meta.dirname, '../_generated/playback.module.css.ts'));
-    const bar = css.slice(css.indexOf('.msui-playback-playbackBar {'));
+    const css = generatedCss(path.resolve(import.meta.dirname, '../_generated/bar.module.css.ts'));
+    const bar = css.slice(css.indexOf('.msui-playback-bar-playbackBar {'));
     const ink = bar.slice(bar.indexOf('&[aria-disabled="true"] {'));
     expect(ink.slice(0, ink.indexOf('}'))).toMatch(/color: var\(--msui-text-subtle\);\s*opacity: 0?\.4;/);
     expect(bar).toContain('&:hover:not(:disabled, [aria-disabled="true"])');

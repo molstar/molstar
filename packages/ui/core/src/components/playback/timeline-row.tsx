@@ -32,8 +32,10 @@ import { setValue } from '../field/number-input.js';
 import { Icon, type IconName } from '../icon/icon.js';
 import { Select } from '../select/select.js';
 import { classes } from './_generated/playback.module.css.js';
+import { classes as scrubberClasses } from './_generated/scrubber.module.css.js';
 import type { PlaybackLabels } from './labels.js';
-import { Lead, labelsOf, None, PlayButton } from './playback-parts.js';
+import { Lead } from './playback-deck.js';
+import { labelsOf, None, PlayButton } from './playback-parts.js';
 import {
   clamped,
   type LaneInstant,
@@ -224,7 +226,7 @@ function Scrubbed(props: TimelineRowProps & { model: TimelineModel; timeline?: s
   };
   const scrubber: HTMLInputElement = (
     <input
-      class={classes.scrubber}
+      class={scrubberClasses.range}
       type="range"
       min="0"
       max={max}

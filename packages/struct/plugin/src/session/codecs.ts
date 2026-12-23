@@ -15,7 +15,8 @@ import { MsgPackCodec } from '@molstar/core/repr/codecs/msgpack';
 import { printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import type { RuntimeContext } from '@molstar/core/task';
 import { unzip, zip } from '@molstar/core/util/zip/zip';
-import { checkArchive, type SecurityBounds, archiveLimits } from '../security/bounds.js';
+import { archiveLimits, checkArchive } from '../security/bounds.js';
+import type { SecurityBounds } from '../security/default-bounds.js';
 import type { SecurityRefusal } from '../security/codes.js';
 import type { AssetEntry } from './write.js';
 

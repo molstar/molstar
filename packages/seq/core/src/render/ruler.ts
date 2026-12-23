@@ -5,7 +5,7 @@
  */
 
 import { issueOf } from '@molstar/core/repr/tree';
-import { formatGenomic } from '@molstar/core/util/number';
+import { formatGenomic } from '@molstar/core/util/genomic';
 import { findNumbering, type Numbering, type NumberingOf, parseLabel, type QuerySystem } from '@molstar/seq-core/query';
 import type { NumberingEntry, StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';

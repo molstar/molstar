@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { stageCanvas } from '../stage-canvas.js';
 import { StandInBackground, story } from '../../_stories/support.js';
 import { Button } from '../../components/button/button.js';
-import { PlaybackDeck } from '../../components/playback/playback-parts.js';
+import { PlaybackDeck } from '../../components/playback/playback-deck.js';
 import { StepperRow } from '../../components/playback/stepper.js';
 import { TimelineRow } from '../../components/playback/timeline-row.js';
 import { Stepper } from '../../components/playback/stepper-model.js';

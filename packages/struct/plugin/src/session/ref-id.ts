@@ -9,7 +9,7 @@
 // rejects escaped as `_<hex>_`. A bijection with no table: decoding strips `r_` and the escapes, so two refs never
 // meet in one id, and ids are unique across the data level as refs are.
 
-import { IdPattern } from '@molstar/core/repr/tree';
+import { IdPattern } from '@molstar/core/repr/tree/id-pattern';
 
 const Prefix = 'r_';
 /** What an id keeps after its first character, `_` aside (escaped, being the escape's own mark). */

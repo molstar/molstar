@@ -662,6 +662,8 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
   adopts the registered styles into its document or shadow root when it connects, the base styles (`base.ts`: the reset
   and the foundations) first. Why: a page gets exactly the styles of the components it uses, with no stylesheet to link
   in any build setup.
+- **A production build of an app squeezes the generated sheets** (`scripts/esbuild/squeezed-styles.mjs`: comments and
+  spaces that mean nothing). Why: they are strings to a bundler, which minifies the code around them only.
 - **`sideEffects` names what registers as it loads** (`package.json`: the generated style modules, `styles/base`), so a
   bundler drops an import nobody uses, its styles with it, and keeps a sheet nothing names. A module that calls anything
   at its top level that is not marked or known pure, or only imports such modules, is named there; a test reads the

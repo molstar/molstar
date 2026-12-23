@@ -18,7 +18,8 @@ import { classes } from './_generated/playback.module.css.js';
 import { type PlaybackLabels } from './labels.js';
 import { StepList } from './step-list.js';
 import { type StepperModel } from './stepper-model.js';
-import { Lead, PlayButton, labelsOf } from './playback-parts.js';
+import { Lead } from './playback-deck.js';
+import { PlayButton, labelsOf } from './playback-parts.js';
 import { CutText } from '../cut-text/cut-text.js';
 
 /** Up to this many steps, the position is dots; past it, "i / N" opening the list of their titles. */

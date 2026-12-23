@@ -320,6 +320,9 @@ a chunk that gives the runs by id. Generic over the definition (`CommandDefiniti
   refusal (§4.10).
 - **The first run loads** `load()` and keeps it; runs at once share one load; a failed load is not kept, so the next run
   loads again. `make(chunk)` gives the runs once.
+- **A run ended while it loads ends then** (its signal: a cancel, the owner's stop), with the signal's reason, and its
+  effect never comes, though the chunk does; the load goes on for the others. Why: a load that never settles would hold
+  the lane, and what a person cancelled would happen later.
 - **Failures are errors with a code**, so a run's outcome carries it (§4.6): `load-failed` (each waiting run's error
   naming its own id), `make-failed` (`make` threw; tried again next run), `missing-run` (an id the chunk lacks: never a
   `TypeError`), `disposed` (`alive()` false when the load settled: nothing is made over a gone owner). The default

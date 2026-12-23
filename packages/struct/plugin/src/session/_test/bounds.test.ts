@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { visitTree } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import { DefaultStructPluginConfig } from '../../config.js';
-import { checkJsonText, checkRawSize, checkTree, DefaultSecurityBounds } from '../../security/bounds.js';
+import { checkJsonText, checkRawSize, checkTree } from '../../security/bounds.js';
+import { DefaultSecurityBounds } from '../../security/default-bounds.js';
 import { readSession } from '../io.js';
 import { builtInTransformers } from '../transformers.js';
 

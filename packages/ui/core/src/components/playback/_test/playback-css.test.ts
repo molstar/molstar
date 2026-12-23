@@ -18,9 +18,10 @@ const rule = (text: string, selector: string) => {
 
 describe('playback CSS', () => {
   const playback = css('playback.module.css.ts');
+  const scrubber = css('scrubber.module.css.ts');
 
   it('in a narrow row the scrubber shrinks, then the name and the position go before play is cut', () => {
-    expect(rule(playback, '.msui-playback-scrubber')).toMatch(/flex: (1 1 )?96px;/);
+    expect(rule(scrubber, '.msui-playback-scrubber-range')).toMatch(/flex: (1 1 )?96px;/);
     expect(playback).toMatch(
       /@container msui-row-content \(width < 200px\) \{\s*\.msui-playback-bar > \.msui-playback-label \{\s*display: none/,
     );

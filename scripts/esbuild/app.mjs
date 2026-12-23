@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
 import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
+import { squeezedStylesPlugin } from './squeezed-styles.mjs';
 import { startBytes } from './start-closure.mjs';
 import { resolveCopy } from './copy.mjs';
 import { collectLicences, formatLicences, LicencesFile } from './licences.mjs';
@@ -259,6 +260,7 @@ async function buildPackage(rawPkg, variant) {
       ...(variant ? [getBackendSetPlugin(cfg.variants[variant])] : []),
       sourceJsExtensionPlugin,
       zodEnglishOnlyPlugin,
+      ...(production ? [squeezedStylesPlugin] : []),
       staticAssetsPlugin(outdir),
       sassPlugin({ type: 'css', embedded: false, importers: [sassImporter], silenceDeprecations: ['import'] }),
     ],
