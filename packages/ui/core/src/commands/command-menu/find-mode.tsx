@@ -131,8 +131,13 @@ export class Found {
           add({ kind: 'caption', key: groupKey(source), title: source.title, says: labels.searching });
         for (const g of groups) {
           const { key } = g;
-          // a count is this query's (commands §5.6)
-          add({ kind: 'caption', key, title: g.title, says: landed ? String(g.count) : slow ? labels.searching : '' });
+          // a count is this query's; a failure has none (commands §5.6)
+          add({
+            kind: 'caption',
+            key,
+            title: g.title,
+            says: landed ? (g.error === undefined ? String(g.count) : '') : slow ? labels.searching : '',
+          });
           if (g.error !== undefined) {
             add({ kind: 'error', key, text: g.error });
             continue;

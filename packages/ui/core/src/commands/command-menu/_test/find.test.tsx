@@ -405,8 +405,8 @@ describe('find in the command menu', () => {
     flush();
     expect([...t.container.querySelectorAll('[data-caption]')].map((c) => c.textContent)).toEqual([
       'Files4',
-      'Remote0',
-      'Index0',
+      'Remote',
+      'Index',
     ]);
     expect([...t.container.querySelectorAll('[data-find-error]')].map((c) => c.textContent)).toEqual([
       'Remote is offline',
