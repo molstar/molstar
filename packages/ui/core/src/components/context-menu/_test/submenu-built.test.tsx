@@ -36,6 +36,19 @@ function setup(rows: () => readonly MenuItem[]) {
   return { build, menus, row };
 }
 
+it('a row with a submenu says no state, its action off or on: its arrow is seen (context-menu §1)', () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  openContextMenu(root, { x: 10, y: 20 }, [
+    { id: 'off', label: 'Select', on: false, run: vi.fn(), items: [{ id: 'a', label: 'Atom', run: vi.fn() }] },
+    { id: 'plain', label: 'Interact', on: true, run: vi.fn() },
+  ]);
+  const [off, plain] = root.querySelectorAll('[data-menu-row]');
+  expect([off.getAttribute('role'), off.getAttribute('aria-checked')]).toEqual(['menuitem', null]);
+  expect(off.querySelector('[data-submenu-arrow]')).not.toBeNull();
+  expect(plain.getAttribute('aria-checked')).toBe('true');
+});
+
 describe('a submenu built when it opens', () => {
   it('its row draws its arrow without calling it; each open calls it once; the keys move the focus in and back', () => {
     const pick = vi.fn();

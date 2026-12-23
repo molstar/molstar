@@ -97,8 +97,7 @@ export function toolRow(item: ToolbarItem, group: string, anchor: () => HTMLElem
   if (item.visible !== undefined && !valueOf(item.visible)) return undefined;
   const row = { ...itemAction(item, anchor), id: item.id, group };
   const menu = item.menu === undefined ? undefined : valueOf(item.menu);
-  // a submenu's row says no state: its first row does
-  return menu?.length ? ({ ...row, on: undefined, items: withOwnAction(item, menu, anchor) } as MenuItem) : row;
+  return menu?.length ? ({ ...row, items: withOwnAction(item, menu, anchor) } as MenuItem) : row;
 }
 
 /** The folded toolbar's rows: `lead`'s first (a group of their own), then each block's items, a hairline between. */

@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, of } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { type Child } from '../../../dom/index.js';
 import { Heading, Note, page, story, ThemePair } from '../../../_stories/support.js';

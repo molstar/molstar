@@ -228,6 +228,10 @@ interface MenuRow {
 /** Whether a row opens a submenu: rows given, or a function that builds them as it opens (never called here). */
 const hasSubmenu = (item: MenuItem) => typeof item.items === 'function' || !!item.items?.length;
 
+/** What a row turns, or none: a row with a submenu says no state (context-menu §1), its rows do. */
+const stateOf = ({ item, first }: { readonly item: MenuItem; readonly first: ActionNow }) =>
+  hasSubmenu(item) ? undefined : first.on;
+
 /** A submenu's rows: built now when given as a function (context-menu §2, A submenu built when it opens). */
 export const submenuRows = (item: MenuItem): readonly MenuItem[] =>
   typeof item.items === 'function' ? item.items() : (item.items ?? []);
@@ -336,10 +340,10 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
     }
     const icons = list.some((i) => i.first.icon || i.item.picture);
     const header = depth === 0 ? options.header : undefined;
-    const checks = list.some((i) => i.first.on !== undefined);
+    const checks = list.some((i) => stateOf(i) !== undefined);
     // a choice's rows keep the check's slot on every row (the labels hold their column); an on-off row's slot is its
     // own: a menu with one toggle gives the other rows no empty column
-    const radios = list.some((i) => i.first.on !== undefined && i.item.choice);
+    const radios = list.some((i) => stateOf(i) !== undefined && i.item.choice);
     // Each row's item and its rest (the pointer over it, or its first move: below, one listener a level, not one a row)
     const rowOf = new Map<Element, readonly [MenuRow, (e: PointerEvent) => void]>();
     const rowAt = (e: Event) => rowOf.get((e.target as Element).closest?.('[role^="menuitem"]') as Element);
@@ -440,7 +444,7 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
             timerRow = row;
             timer = DomHost.setTimeout(act, restMs);
           };
-          const { on } = first;
+          const on = stateOf(entry);
           const keys = actionKeys(first);
           const text = keys ? (
             // out of the row's name: said as its shortcut (`aria-keyshortcuts`)

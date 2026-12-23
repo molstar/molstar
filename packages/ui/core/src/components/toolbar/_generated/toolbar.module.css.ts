@@ -253,6 +253,8 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
 }
 
 .msui-toolbar-count {
+  top: calc(2px - var(--msui-surface-pad));
+  right: calc(2px - var(--msui-surface-pad));
   min-width: calc(3.5 * var(--msui-unit));
   height: calc(3.5 * var(--msui-unit));
   padding-inline: calc(var(--msui-space-1) - 1px);
@@ -266,8 +268,6 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   font-variant-numeric: tabular-nums;
   pointer-events: none;
   position: absolute;
-  top: 2px;
-  right: 2px;
 
   &[hidden] {
     display: none;

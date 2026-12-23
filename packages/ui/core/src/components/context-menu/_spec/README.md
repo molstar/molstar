@@ -41,6 +41,8 @@ out.
 - **An on-off row** (`on` its state, true or false): `menuitemcheckbox`, a check at its end when on, not the accent (no
   choice is made). It is not focused first. Only the toggle rows take the check's slot: a menu with one toggle (a layer
   list's "Show legend") gives the other rows no empty column. Why: a toggle is one row's state, not a list's.
+- **A row with a submenu says no state**, whatever its action's `on`: its arrow stands at its end, and its rows say
+  which is on. Why: an unchecked row's mark is not drawn, so the arrow of one that was off was not either.
 - **A key and a check** on one row: both, the key then the check, in one trailing cell (as a key and a submenu's arrow).
   Why: a checked command keeps its key in sight, and the check is the row's state.
 - A run closes the menu either way; the host reads the state again the next time it opens the menu, unless `on` is a
