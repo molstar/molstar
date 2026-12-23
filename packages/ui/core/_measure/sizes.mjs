@@ -34,12 +34,14 @@ const AllCases = [
   { name: 'picture, no DOM', entry: 'picture.ts', target: 3_850 },
   // 45.2 kB: the DOM runtime and the reactive core are most of it, the field's edit and the crop 6.4
   { name: 'crop', entry: 'crop.ts', target: 49_000 },
-  // 63.8 kB: the set of icons (a name can be any) and the DOM runtime are most of it
-  { name: 'button', entry: 'button.ts', target: 68_000 },
+  // 68.0 kB (a press that waits, a menu button lit while its menu is open): the set of icons (a name can be any) and the DOM runtime are most of it
+  { name: 'button', entry: 'button.ts', target: 71_000 },
   // the same, its press an action (action §1) and no source: what reads one that names a command is an interface
-  { name: 'button with an action', entry: 'action.ts', target: 68_000 },
+  { name: 'button with an action', entry: 'action.ts', target: 71_000 },
   // 117.4 kB: the set of icons with it
   { name: 'tree', entry: 'tree.ts', target: 125_000 },
+  // 95.3 kB, half of it the set of icons and the DOM runtime: no shell, no commands (popover §1)
+  { name: 'tip, popover, menu', entry: 'floating.ts', target: 102_000 },
   // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB
   { name: 'commands alone', entry: 'commands.ts', target: 98_000 },
   // 318.4 kB: core's params with what they import (vectors, colors, assets: about 90 kB) and every control
@@ -51,8 +53,8 @@ const AllCases = [
   { name: 'headless models', entry: 'models.ts', target: 240_000 },
   // 262.6 kB, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
   { name: 'shell view', entry: 'shell-view.ts', target: 278_000, lazy: true },
-  // 200.3 kB: the stage and its chrome, its subject always loaded
-  { name: 'stage view', entry: 'stage-view.ts', target: 208_000 },
+  // 209.7 kB: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
+  { name: 'stage view', entry: 'stage-view.ts', target: 218_000 },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;

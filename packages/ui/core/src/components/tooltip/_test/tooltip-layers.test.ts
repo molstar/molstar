@@ -69,7 +69,7 @@ describe('a tip is whole', () => {
       expect(style.whiteSpace).toBe('normal');
       expect(style.textOverflow).not.toBe('ellipsis');
       expect(style.overflowWrap).toBe('anywhere');
-      expect(style.maxWidth).toBe('240px');
+      expect(style.maxWidth).toBe('min(240px, var(--msui-float-width, 240px))');
     } finally {
       tip.remove();
       remove();

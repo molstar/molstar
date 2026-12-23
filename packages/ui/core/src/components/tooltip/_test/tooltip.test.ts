@@ -137,6 +137,7 @@ describe('tooltips', () => {
     Object.defineProperty(label, 'clientWidth', { value: 60 });
     row.getBoundingClientRect = () =>
       ({ top: 100, height: 26, left: 0, right: 200, bottom: 126, width: 200 }) as DOMRect;
+    Object.defineProperty(row, 'offsetHeight', { value: 26 });
     tip().style.lineHeight = '16.8px';
     over(label);
     vi.advanceTimersByTime(400);
@@ -147,8 +148,7 @@ describe('tooltips', () => {
     expect(Number.parseFloat(tip().style.paddingBlock)).toBeCloseTo(4.6);
     // Wrapped, taller than the row: the card keeps its own padding.
     label.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
-    tip().getBoundingClientRect = () =>
-      ({ top: 0, height: 60, left: 0, right: 300, bottom: 60, width: 300 }) as DOMRect;
+    Object.defineProperty(tip(), 'offsetHeight', { value: 60 });
     over(label);
     vi.advanceTimersByTime(400);
     expect(tip().hidden).toBe(false);
@@ -167,9 +167,9 @@ describe('tooltips', () => {
     const part = row.firstElementChild as HTMLElement;
     Object.defineProperty(part, 'scrollWidth', { value: 120 });
     Object.defineProperty(part, 'clientWidth', { value: 60 });
-    vi.stubGlobal('innerWidth', 1000);
+    const window1000 = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1000);
     row.getBoundingClientRect = () => rect(700, 940);
-    tip().getBoundingClientRect = () => rect(0, 200, 0, 24);
+    Object.defineProperty(tip(), 'offsetWidth', { value: 200 });
     const x = () => Number(/translate\((-?[\d.]+)px/.exec(tip().style.transform)?.[1]);
     const showAt = (left: number, right: number, ask = '') => {
       part.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
@@ -188,6 +188,7 @@ describe('tooltips', () => {
     // Asked for the right, with room there: the right, though the left has more.
     showAt(500, 700, 'right');
     expect(x()).toBe(708);
+    window1000.mockRestore();
   });
 
   it("shows a row's card when the keyboard focuses the row (a tree's arrows), not a button in it", () => {
@@ -226,6 +227,28 @@ describe('tooltips', () => {
     off();
     scope.dispose();
     scoped.remove();
+  });
+
+  it('its element goes with the scope it was made in, as with the uninstall: one end', () => {
+    const at = document.body.appendChild(document.createElement('div'));
+    const scope = new ViewScope();
+    const off = runInScope(scope, () => installTooltips(at));
+    expect(at.querySelector('[role="tooltip"]')).not.toBeNull();
+    scope.dispose();
+    expect(at.querySelector('[role="tooltip"]')).toBeNull();
+    off();
+    at.remove();
+  });
+
+  it('its anchor gone, it goes, with no pointer event after (popover §3)', async () => {
+    vi.useRealTimers();
+    const b = root.querySelector<HTMLElement>('#a')!;
+    b.matches = (() => true) as typeof b.matches;
+    b.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    expect(tip().hidden).toBe(false);
+    b.remove();
+    await Promise.resolve();
+    expect(tip().hidden).toBe(true);
   });
 
   describe('groups', () => {

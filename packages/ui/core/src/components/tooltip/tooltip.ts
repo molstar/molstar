@@ -4,7 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { eventTarget, observeResize, on, restartable } from '../../dom/index.js';
+import { createRoot, eventTarget, observeResize, on, onCleanup, restartable } from '../../dom/index.js';
+import { float } from '../popover/float.js';
+import type { FloatSide } from '../popover/place.js';
 import { inputRest } from '../../input/rest.js';
 import { editsText } from '../../keys/keys.js';
 import { classes } from './_generated/tooltip.module.css.js';
@@ -41,7 +43,7 @@ function groupOf(el: HTMLElement): Element | undefined {
  * Tooltips for icon buttons: any element in `root` with `data-tip` (the text) gets one, placed by `data-tip-side`
  * (`left` for the rail and the canvas stack, `right`, `top` for the bottom of the canvas, `bottom` by default; to the
  * other side where there is no room), on hover or keyboard focus (never for an element in an `inert` part: hidden UI takes no pointer). One element is reused,
- * positioned in the viewport; buttons keep their `aria-label` for assistive technology (no native `title` as well).
+ * tied to its anchor while it shows (popover §1); buttons keep their `aria-label` for assistive technology (no native `title` as well).
  * `data-tip-overflow` (no text) shows the element's own text, only while it (or a `data-tip-part` in it) is cut off (a
  * long label, faded at its end), whole: wrapped as every tip (a title too: wrapped at the tip's width, never cut); never over a native `title` the
  * element has, or that an element between the pointer and it has. A titled element's own words (`data-tip-part` inside
@@ -61,26 +63,25 @@ function groupOf(el: HTMLElement): Element | undefined {
  * program's focus is not a question: input §1).
  * A layer inside another (on an element in the other's root) answers the pointer and the focus in it; the outer one
  * leaves those events, so one tip shows, the nearest layer's.
- * Called in a scope (its listeners are `on`'s: paused and released with it); returns the uninstall function.
+ * Called in a scope (its listeners are `on`'s: paused with it), which takes it all away as it ends, its element too; so
+ * does the uninstall function it returns.
  */
 export function installTooltips(root: HTMLElement): () => void {
   const tip = document.createElement('div');
   tip.className = classes.tooltip;
   tip.setAttribute('role', 'tooltip');
-  // In the top layer (a manual popover, as Select's floating options): its fixed position is the viewport's whatever
-  // its ancestors are. Without it, a transformed, filtered or contained ancestor (a host's dialog, an animated panel, a
-  // docs page's story frame) would be the box it is placed in, and the tip would land offset by that box.
   tip.setAttribute('popover', 'manual');
   tip.hidden = true;
   root.append(tip);
-  const reveal = () => {
-    tip.hidden = false;
-    if (typeof tip.showPopover === 'function' && tip.isConnected && !tip.matches(':popover-open')) tip.showPopover();
-  };
+  // while it shows: tied to its anchor (popover §1), in the top layer
+  let letGo: (() => void) | undefined;
   const conceal = () => {
+    letGo?.();
+    letGo = undefined;
     // no write when hidden already: every key hides the tip, and a layer per root would write on each
-    if (!tip.hidden) tip.hidden = true;
-    if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
+    if (tip.hidden) return;
+    tip.hidden = true;
+    tip.hidePopover?.();
   };
 
   const rest = inputRest();
@@ -123,67 +124,36 @@ export function installTooltips(root: HTMLElement): () => void {
     // A cut element's own text (`data-tip-overflow`) is shown whole: it wraps, never cut again (stage §2, whole on hover)
     tip.dataset.kind = row ? 'row' : title === undefined || text !== title ? 'overflow' : '';
     tip.style.paddingBlock = '';
-    reveal();
-    // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
-    // own padding.
-    if (row) {
+    tip.hidden = false;
+    letGo?.();
+    // a row's card: outside the panel the row is in, on the side it asks for if there is room, else the roomier
+    const panel = row
+      ? (el.closest<HTMLElement>('[data-tip-edge]') ?? el.closest<HTMLElement>('[role="tabpanel"]'))
+      : null;
+    createRoot((dispose) => {
+      letGo = dispose;
+      const floating = float(tip, {
+        anchor: el,
+        side: row ? rowSide(panel ?? el, panel?.dataset.tipEdge) : Sides[el.dataset.tipSide ?? 'bottom'],
+        align: 'center',
+        gap: TipGap,
+        ...(panel ? { beside: panel } : {}),
+        // with no room outside either edge there is no card: over its panel it would cover the next rows
+        placed: ({ room }) => panel && tip.offsetWidth > room && hide(),
+        away: (gone) => gone && hide(),
+        gone: hide,
+      });
+      if (!row || tip.hidden) return;
+      // A row's card on one line is the row's height, its text level with the row's; wrapped (a long text), it keeps its
+      // own padding.
       const line = Number.parseFloat(getComputedStyle(tip).lineHeight);
-      const height = el.getBoundingClientRect().height;
+      const height = el.offsetHeight;
       if (line > 0 && height > line) {
         tip.style.paddingBlock = `${(height - line) / 2}px`;
-        if (tip.getBoundingClientRect().height > height + 0.5) tip.style.paddingBlock = '';
+        if (tip.offsetHeight > height + 1) tip.style.paddingBlock = '';
       }
-    }
-    const side = row ? 'beside' : (el.dataset.tipSide ?? 'bottom');
-    const r = el.getBoundingClientRect();
-    const t = tip.getBoundingClientRect();
-    const gap = 8;
-    let x: number;
-    let y: number;
-    let panel: DOMRect | undefined;
-    if (side === 'beside') {
-      // Outside the panel the row is in, clear of its edge: on the side it asks for if there is room, else the roomier.
-      const host = el.closest<HTMLElement>('[data-tip-edge]') ?? el.closest<HTMLElement>('[role="tabpanel"]');
-      const edge = host?.getBoundingClientRect() ?? r;
-      panel = edge;
-      const clear = 8;
-      const left = edge.left - clear - t.width;
-      const right = edge.right + clear;
-      const fitsLeft = left >= 4;
-      const fitsRight = right + t.width <= window.innerWidth - 4;
-      const asked = host?.dataset.tipEdge;
-      const roomLeft = edge.left;
-      const roomRight = window.innerWidth - edge.right;
-      x =
-        asked === 'left' && fitsLeft
-          ? left
-          : asked === 'right' && fitsRight
-            ? right
-            : fitsLeft && (!fitsRight || roomLeft >= roomRight)
-              ? left
-              : right;
-      y = r.top + (r.height - t.height) / 2;
-    } else if (side === 'left' || side === 'right') {
-      // Beside it; to the other side when there is no room (never pushed back over the element).
-      const left = r.left - gap - t.width;
-      const right = r.right + gap;
-      x = side === 'left' ? (left >= 4 ? left : right) : right + t.width <= window.innerWidth - 4 ? right : left;
-      y = r.top + (r.height - t.height) / 2;
-    } else {
-      // Below it (or above, `top`); to the other side when there is no room.
-      const above = r.top - gap - t.height;
-      const below = r.bottom + gap;
-      const fitsBelow = below + t.height <= window.innerHeight - 4;
-      y = side === 'top' ? (above >= 4 ? above : below) : fitsBelow || above < 4 ? below : above;
-      x = r.left + (r.width - t.width) / 2;
-    }
-    x = Math.max(4, Math.min(x, window.innerWidth - t.width - 4));
-    y = Math.max(4, Math.min(y, window.innerHeight - t.height - 4));
-    // A card beside its panel never lies over it: with no room outside either edge there is no card (it would cover the
-    // next rows).
-    if (panel && x < panel.right && x + t.width > panel.left && panel !== r) return hide();
-    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
-    tip.dataset.side = side;
+      floating.place();
+    });
   };
 
   const hide = () => {
@@ -288,12 +258,28 @@ export function installTooltips(root: HTMLElement): () => void {
     on(window, 'keydown', hide),
     on(window, 'scroll', hide, { capture: true }),
   ];
-  return () => {
+  // one end: the uninstall, or the scope it was made in (its listeners went with that, and the element stayed)
+  const end = () => {
     hide();
     tip.remove();
     watch?.disconnect();
     for (const off of offs) off();
   };
+  onCleanup(end);
+  return end;
+}
+
+/** A tip's distance from its anchor, px. */
+const TipGap = 8;
+
+/** `data-tip-side`'s words. */
+const Sides: Readonly<Record<string, FloatSide>> = { bottom: 'below', top: 'above', left: 'left', right: 'right' };
+
+/** The side of a row's card: what its panel asks for, else the roomier. */
+function rowSide(panel: Element, asked: string | undefined): FloatSide {
+  if (asked === 'left' || asked === 'right') return asked;
+  const r = panel.getBoundingClientRect();
+  return r.left >= window.innerWidth - r.right ? 'left' : 'right';
 }
 
 /**
