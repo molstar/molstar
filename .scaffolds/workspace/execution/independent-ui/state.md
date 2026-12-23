@@ -11,12 +11,12 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## In progress
 
-- SEQDOM, `upstream/seqdom`, `.claude/worktrees/iui-tools`: built and reviewed; its findings being fixed.
+- SEQCMD, `upstream/seqcmd`, `.claude/worktrees/iui-tools`: beside FIX.
 - FIX, `upstream/fix`, `.claude/worktrees/iui-shell`: the faults known now; NOVICE's failures after it.
 
 ## Next
 
-1. SEQDOM and FIX reviewed and merged; then SEQCMD, NOVICE, the close.
+1. FIX and SEQCMD reviewed and merged; then NOVICE, the close.
 
 ## Blocked
 

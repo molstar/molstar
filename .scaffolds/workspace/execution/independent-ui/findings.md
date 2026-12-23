@@ -51,7 +51,7 @@
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
 - **failure**, on the base too: the genome ring's story at 420 px usually has no legend, now and then it has (0 of 4 loads over ten
   seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
-  the cause is named, and the legend is there on every load, or never by a rule (SEQDOM).
+  the cause is named, and the legend is there on every load, or never by a rule (done, SEQDOM: every load).
 - On the base too: a volume loaded alone shows "No structure is loaded.": `frame-on-load` runs `camera.frame`, which refuses. Done
   when: a volume is framed, or nothing is run and nothing said (FIX).
 - **The maintainer's words**, on the base too: the measure bar over the canvas, "the spacing in the toolbar is off: the nested buttons
