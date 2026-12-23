@@ -283,11 +283,12 @@ function rowSide(panel: Element, asked: string | undefined): FloatSide {
 }
 
 /**
- * Whether the anchor can still carry a tip: in the document, rendered (not under a `display: none` or `hidden`), and not
- * in an inert part (a hidden panel).
+ * Whether the anchor can still carry a tip: in the document, rendered (not under a `display: none` or `hidden`), not in an
+ * inert part (a hidden panel), and with no menu of its own open, which the tip would cover (context-menu §3).
  */
 function usable(el: HTMLElement | undefined): el is HTMLElement {
-  return !!el && el.isConnected && (el.checkVisibility?.() ?? true) && !el.closest('[inert]');
+  if (!el?.isConnected || !(el.checkVisibility?.() ?? true) || el.closest('[inert]')) return false;
+  return !(el.getAttribute('aria-haspopup') === 'menu' && el.getAttribute('aria-expanded') === 'true');
 }
 
 /** Whether an element from `at` up to `anchor` (both included) has a native `title`. */

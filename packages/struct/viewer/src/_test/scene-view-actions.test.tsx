@@ -221,6 +221,41 @@ describe('Scene', () => {
     expect(row('Protein')).toBeDefined();
   });
 
+  it('Rename opens over the row as it is now, though it was made again under its menu', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const before = rowOfNode(comp.id);
+    await click(button(row(label), `More for ${label}`));
+    const rename = [...S.m!.el.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (e) => e.textContent?.trim() === 'Rename',
+    )!;
+    // its structure folded and unfolded at once: the row is another element, its menu still open
+    const structure = rowOfNode(nodeOf('structure').id);
+    key(structure, 'ArrowLeft');
+    flush();
+    key(structure, 'ArrowRight');
+    flush();
+    await microtasks();
+    expect(before.isConnected).toBe(false);
+    await click(rename);
+    expect(newest('[aria-label="Component name"]')).not.toBeNull();
+  });
+
+  it('a right-click on the "…" whose menu is open: that closes, the row’s own opens', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const more = button(row(label), `More for ${label}`)!;
+    await click(more);
+    const o = { bubbles: true, cancelable: true, button: 2, clientX: 5, clientY: 5 };
+    more.dispatchEvent(new PointerEvent('pointerdown', o));
+    more.dispatchEvent(new MouseEvent('contextmenu', o));
+    await settle();
+    expect(S.m!.el.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    key(document.activeElement as HTMLElement, 'Escape');
+  });
+
   it('the "…" of a representation: Show legend, unchecked until asked for; on, the corner shown too; off and on again', async () => {
     await open();
     await S.plugin.commands.run('view.legends', { show: false });

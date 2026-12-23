@@ -23,22 +23,34 @@ container.className = 'msui-root';
 document.body.append(container);
 render(
   () =>
-    places.flatMap((at) =>
-      [false, true].map((l) => (
-        <div
-          id={`${at}-${l ? 'long' : 'short'}`}
-          style="position: relative; width: 600px; height: 200px; margin: 0 0 8px;"
-        >
-          <FloatingCard
-            at={at}
-            title="A title that is long enough to reach the buttons, and past them by a lot of words"
-            onClose={() => {}}
-            footer={<span>1 / 3</span>}
+    places
+      .flatMap((at) =>
+        [false, true].map((l) => (
+          <div
+            id={`${at}-${l ? 'long' : 'short'}`}
+            style="position: relative; width: 600px; height: 200px; margin: 0 0 8px;"
           >
-            {l ? long : 'Short.'}
+            <FloatingCard
+              at={at}
+              title="A title that is long enough to reach the buttons, and past them by a lot of words"
+              onClose={() => {}}
+              footer={<span>1 / 3</span>}
+            >
+              {l ? long : 'Short.'}
+            </FloatingCard>
+          </div>
+        )),
+      )
+      .concat(
+        // in what a view over the content is put in (shell §2.1): its room's place and its surface's size are its own
+        <div
+          id="in-over"
+          style="position: relative; width: 600px; height: 200px; --msui-over-x: 50px; --msui-over-y: 40px; --msui-over-w: 300px; --msui-over-h: 90px; --msui-card-w: 500px; --msui-card-h: 150px;"
+        >
+          <FloatingCard at="top-left" title="A card in a view over the content">
+            Short.
           </FloatingCard>
-        </div>
-      )),
-    ) as never,
+        </div>,
+      ) as never,
   container,
 );

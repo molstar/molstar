@@ -10,6 +10,7 @@ import { DomHost } from '@molstar/ui/dom/host';
 import { render } from '@molstar/ui/dom/render';
 import type {
   HeaderMenuItem,
+  HeaderPartBox,
   HeaderPartsHeader,
   HeaderPartsPortFactory,
   HeaderPartsState,
@@ -52,12 +53,8 @@ export function partsDomPort(): HeaderPartsPortFactory {
     for (const type of types) layer.addEventListener(type, own);
     let dispose: (() => void) | undefined;
     let last: HeaderPartsState = { headers: [] };
-    const press = (
-      h: HeaderPartsHeader,
-      it: HeaderMenuItem | undefined,
-      box: { x: number; y: number; height: number },
-    ) => {
-      const place = { x: box.x, y: box.y + box.height };
+    const press = (h: HeaderPartsHeader, it: HeaderMenuItem | undefined, { name: part, box }: HeaderPartBox) => {
+      const place = { x: box.x, y: box.y + box.height, part };
       if (!it) return void behavior.openMenu(h.geometry.target, place);
       if (it.items && it.kind === 'action') return void behavior.openMenu(h.geometry.target, place, it.name);
       void behavior.run(it.name, h.geometry.target);
@@ -109,7 +106,7 @@ export function partsDomPort(): HeaderPartsPortFactory {
               title: it ? it.label : 'Actions',
               ...(it?.pressed !== undefined ? { pressed: it.pressed } : {}),
               ...(it && !it.enabled ? { 'aria-description': it.why } : {}),
-              onClick: () => press(h, it, s.box),
+              onClick: () => press(h, it, s),
             }) as HTMLElement;
             b.dataset.part = s.name;
             if (it && !it.enabled) b.setAttribute('aria-disabled', 'true');
@@ -137,7 +134,7 @@ export function partsDomPort(): HeaderPartsPortFactory {
               cursor: it?.command ? 'pointer' : 'default',
             });
             at(b, s.box);
-            b.addEventListener('click', () => it?.command && press(h, it, s.box));
+            b.addEventListener('click', () => it?.command && press(h, it, s));
             buttons.push(b);
           }
           // one tab stop a header, roving

@@ -92,13 +92,13 @@ describe('Floating', () => {
     );
     const floating = container.firstElementChild as HTMLElement;
     await flush();
-    expect(floating.hidden).toBe(false);
+    expect(floating.hasAttribute('data-float-away')).toBe(false);
     top = -50;
     window.dispatchEvent(new Event('scroll'));
-    expect(floating.hidden).toBe(true);
+    expect(floating.hasAttribute('data-float-away')).toBe(true);
     top = 100;
     window.dispatchEvent(new Event('scroll'));
-    expect(floating.hidden).toBe(false);
+    expect(floating.hasAttribute('data-float-away')).toBe(false);
     container.remove();
     anchor.remove();
   });

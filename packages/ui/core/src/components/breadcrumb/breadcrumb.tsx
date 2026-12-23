@@ -136,15 +136,9 @@ export function Breadcrumb<S extends BreadcrumbStep>(props: BreadcrumbProps<S>) 
   more.setAttribute('aria-haspopup', 'menu');
   more.dataset.ellipsis = '';
   more.addEventListener('click', () => {
-    closeMenu?.();
     closeMenu = openMenu(
       { below: more },
       hidden.map((s) => ({ id: s.id, label: s.label, run: () => props.go(s) })),
-      {
-        onClose: () => {
-          closeMenu = undefined;
-        },
-      },
     );
   });
   /** The line with `cut`'s steps behind the ellipsis. */

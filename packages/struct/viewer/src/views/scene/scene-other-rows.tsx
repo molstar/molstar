@@ -407,7 +407,7 @@ function trailing(rows: OtherRows, row: SceneRow, eyeName?: ReadonlyState<string
       <RowMore
         label={`More for ${item.entry.label ?? ''}`}
         when={rows.hasMenu(row)}
-        open={(el) => openMenu({ below: el }, rows.menu(row))}
+        open={(_, at) => openMenu(at, rows.menu(row))}
       />
     </span>
   );

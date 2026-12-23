@@ -83,6 +83,8 @@ function floats(anchor: FloatOptions['anchor'], options: Partial<FloatOptions> =
   return { el, gone, at: () => el.style.transform };
 }
 
+const hidden = (el: Element) => el.hasAttribute('data-float-away');
+
 describe('a floating part and its anchor', () => {
   it('follows an anchor that moved with no event, and reads no layout while nothing moves', () => {
     const { el: anchor, at, read } = anchorAt(100, 50);
@@ -166,10 +168,53 @@ describe('a floating part and its anchor', () => {
     expect(read).not.toHaveBeenCalled();
     at.top = 60;
     scroller.dispatchEvent(new Event('scroll'));
-    expect(f.el.hidden).toBe(true);
+    expect(hidden(f.el)).toBe(true);
     at.top = 150;
     scroller.dispatchEvent(new Event('scroll'));
-    expect([f.el.hidden, f.at()]).toEqual([false, 'translate(20px, 170px)']);
+    expect([hidden(f.el), f.at()]).toEqual([false, 'translate(20px, 170px)']);
+  });
+
+  it('out of sight with the focus in it, it keeps the focus and what it had, and what hangs from it goes with it', () => {
+    const { el: anchor, at } = anchorAt(20, 120);
+    const f = floats(anchor);
+    const field = document.createElement('input');
+    f.el.append(field);
+    field.getBoundingClientRect = () => rect(20, 150);
+    field.focus();
+    const list = document.createElement('div');
+    document.body.append(list);
+    createRoot(() => float(list, { anchor: field, gone() {} }));
+    at.top = -60;
+    window.dispatchEvent(new Event('scroll'));
+    expect([hidden(f.el), hidden(list), document.activeElement === field, f.el.hidden]).toEqual([
+      true,
+      true,
+      true,
+      false,
+    ]);
+    at.top = 120;
+    window.dispatchEvent(new Event('scroll'));
+    expect([hidden(f.el), hidden(list), document.activeElement === field]).toEqual([false, false, true]);
+  });
+
+  it('an anchor no longer drawn (display: none) is out of sight: it keeps its place, not the window’s corner', () => {
+    const { el: anchor, at, read } = anchorAt(20, 120);
+    const f = floats(anchor);
+    read.mockImplementation(() => rect(0, 0, 0, 0));
+    window.dispatchEvent(new Event('scroll'));
+    expect([hidden(f.el), f.at()]).toEqual([true, 'translate(20px, 140px)']);
+    read.mockImplementation(() => rect(at.left, at.top));
+    window.dispatchEvent(new Event('scroll'));
+    expect(hidden(f.el)).toBe(false);
+  });
+
+  it('with nothing in the document to be by it ends at once: not found, or taken out before', () => {
+    for (const anchor of [() => undefined, document.createElement('button'), () => document.createElement('button')]) {
+      const f = floats(anchor);
+      expect(f.gone).toHaveBeenCalledTimes(1);
+      expect(f.at()).toBe('');
+      dispose();
+    }
   });
 
   it('hears a scroll inside its anchor’s shadow root', () => {

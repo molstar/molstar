@@ -1274,10 +1274,171 @@ describe('a menu and what it opens from (popover §1, §3)', () => {
     let close = openMenu({ below: more }, one);
     expect(more.getAttribute('aria-expanded')).toBe('true');
     close();
+    // no menu, no word of one: the attribute is as it was
+    expect(more.hasAttribute('aria-expanded')).toBe(false);
+    // a button with a state of its own (a fold) keeps it, whatever it came to meanwhile
+    more.setAttribute('aria-expanded', 'false');
+    openMenu({ below: more }, one)();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.setAttribute('aria-expanded', 'true');
+    close = openMenu({ below: more }, one);
+    more.setAttribute('aria-expanded', 'false');
+    close();
     expect(more.getAttribute('aria-expanded')).toBe('false');
     list.setAttribute('aria-expanded', 'true');
     close = openMenu({ below: list }, one);
     close();
     expect(list.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  /** A press as a browser sends it: a mouse's click with its release, a touch's or a pen's in a later task. */
+  const tap = async (el: Element, pointerType = 'touch') => {
+    const o = { bubbles: true, cancelable: true, button: 0, pointerType };
+    el.dispatchEvent(new PointerEvent('pointerdown', o));
+    el.dispatchEvent(new PointerEvent('pointerup', o));
+    if (pointerType !== 'mouse') await new Promise((r) => setTimeout(r, 20));
+    el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+  };
+
+  it('a press on what it opened from closes it, and does not open it again, with no install and any pointer', async () => {
+    const { more } = inRoot();
+    more.addEventListener('click', () => openMenu({ below: more }, one));
+    for (const pointer of ['touch', 'mouse', 'pen']) {
+      await tap(more, pointer);
+      expect(menus(), pointer).toHaveLength(1);
+      await tap(more, pointer);
+      expect(menus(), pointer).toHaveLength(0);
+    }
+    await tap(more);
+    await tap(document.body);
+    expect(menus()).toHaveLength(0);
+    // a click with no press (a screen reader's) closes it too
+    more.click();
+    expect(menus()).toHaveLength(1);
+    more.click();
+    expect(menus()).toHaveLength(0);
+    // and the key after a press that closed it opens it
+    await tap(more);
+    await tap(more);
+    more.click();
+    expect(menus()).toHaveLength(1);
+  });
+
+  it('a pen’s press with the install: its late click neither closes the menu nor opens another', async () => {
+    const { ui, more } = inRoot();
+    more.setAttribute('aria-haspopup', 'menu');
+    more.addEventListener('click', () => openMenu({ below: more }, one));
+    const uninstall = createRoot((d) => {
+      installMenuPress(ui);
+      return d;
+    });
+    await tap(more, 'pen');
+    expect(menus()).toHaveLength(1);
+    await tap(more, 'pen');
+    expect(menus()).toHaveLength(0);
+    uninstall();
+  });
+
+  it('a right press on what it opened from is a press elsewhere: its own menu takes the place', () => {
+    const { ui, more } = inRoot();
+    ui.addEventListener('contextmenu', (e) => openMenu({ x: e.clientX, y: e.clientY }, one, { from: ui }));
+    openMenu({ below: more }, one);
+    more.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }));
+    expect(menus()).toHaveLength(0);
+    more.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 }));
+    expect(menus()).toHaveLength(1);
+  });
+
+  it('nothing opens by, or from, what is not in the document', () => {
+    const { ui, more } = inRoot();
+    more.remove();
+    const onClose = vi.fn();
+    for (const at of [{ below: more }, { below: () => more }, { x: 5, y: 5 }]) {
+      expect(openMenu(at, one, { from: more, onClose }).closed).toBe(true);
+      expect(document.querySelectorAll('[role="menu"]')).toHaveLength(0);
+    }
+    expect(onClose).toHaveBeenCalledTimes(3);
+    // what it is by is asked for, though what it was opened from was made again
+    const next = document.createElement('button');
+    ui.append(next);
+    expect(openMenu({ below: () => next }, one, { from: more }).closed).toBe(false);
+  });
+
+  it('what it opened from never has two: another takes its place', () => {
+    const { more } = inRoot();
+    const onClose = vi.fn();
+    openMenu({ below: more }, one, { onClose });
+    const close = openMenu({ below: more }, one);
+    expect(menus()).toHaveLength(1);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    close();
+    expect(more.hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('its button drawn anew, it stays by the new one: marked, a press on it closes, the focus goes back to it', async () => {
+    const { list, more } = inRoot();
+    more.dataset.key = 'a';
+    const find = () => list.querySelector<HTMLElement>('[data-key="a"]') ?? undefined;
+    const redraw = () => {
+      const next = document.createElement('button');
+      next.dataset.key = 'a';
+      next.getBoundingClientRect = () =>
+        ({ left: 0, top: 50, right: 20, bottom: 70, width: 20, height: 20 }) as DOMRect;
+      find()!.replaceWith(next);
+      return next;
+    };
+    more.focus();
+    const close = openMenu({ below: find }, one);
+    let now = redraw();
+    await Promise.resolve();
+    now = redraw();
+    await Promise.resolve();
+    expect(menus()).toHaveLength(1);
+    expect(now.getAttribute('aria-expanded')).toBe('true');
+    close();
+    expect(document.activeElement).toBe(now);
+    expect(now.hasAttribute('aria-expanded')).toBe(false);
+    now.addEventListener('click', () => openMenu({ below: find }, one));
+    openMenu({ below: find }, one);
+    await tap(now);
+    expect(menus()).toHaveLength(0);
+  });
+
+  it('its close says that it is closed: at once, where its button is out of sight or not found', () => {
+    const { more } = inRoot();
+    const onClose = vi.fn();
+    const none = openMenu({ below: () => undefined }, one, { onClose });
+    expect([none.closed, menus().length, onClose.mock.calls.length]).toEqual([true, 0, 1]);
+    more.getBoundingClientRect = () =>
+      ({ left: 0, top: -50, right: 20, bottom: -30, width: 20, height: 20 }) as DOMRect;
+    const away = openMenu({ below: more }, one, { onClose });
+    expect([away.closed, menus().length, onClose.mock.calls.length]).toEqual([true, 0, 2]);
+    // the next one is not taken for the spent one's
+    more.getBoundingClientRect = () => ({ left: 0, top: 50, right: 20, bottom: 70, width: 20, height: 20 }) as DOMRect;
+    const open = openMenu({ below: more }, one);
+    expect([open.closed, menus().length]).toEqual([false, 1]);
+    open();
+    expect(open.closed).toBe(true);
+  });
+
+  it('by a key from a button out of sight, the button comes into view first; that scroll closes nothing', () => {
+    const { list, more } = inRoot();
+    let top = -50;
+    more.getBoundingClientRect = () =>
+      ({ left: 0, top, right: 20, bottom: top + 20, width: 20, height: 20 }) as DOMRect;
+    more.scrollIntoView = vi.fn(() => {
+      top = 10;
+    });
+    const frames: ((t: number) => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (fn: (t: number) => void) => frames.push(fn));
+    const close = openMenu({ below: more }, one);
+    expect(more.scrollIntoView).toHaveBeenCalledOnce();
+    list.dispatchEvent(new Event('scroll'));
+    expect(menus()).toHaveLength(1);
+    for (const f of frames.splice(0)) f(0);
+    list.dispatchEvent(new Event('scroll'));
+    expect([close.closed, menus().length]).toEqual([true, 0]);
+    vi.unstubAllGlobals();
   });
 });

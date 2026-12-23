@@ -9,10 +9,11 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { type MaybeReactive, Show } from '../../dom/index.js';
 import { Button } from '../button/button.js';
-import { menuPressActive } from '../context-menu/context-menu.js';
+import { type MenuAt, menuPressActive } from '../context-menu/context-menu.js';
 import { openRouteMenu } from '../context-menu/menu-routes.js';
 import type { ContextMenus } from '../context-menu/routes.js';
 import { Icon } from '../icon/icon.js';
+import { inSameRow } from '../tree/same-row.js';
 import { classes } from './_generated/row.module.css.js';
 
 /**
@@ -20,20 +21,21 @@ import { classes } from './_generated/row.module.css.js';
  * the press, `installMenuPress`), its press never picking the row. `when` false (a row with no menu now): an empty slot
  * of its width in its place, so the controls before it (the eye) keep one column on every row of a list. The menu is
  * the one a right-click on the row opens: `menu`, the target's route (context-menu §3) under the button; else `open`,
- * given the button.
+ * given the button and where its menu goes: under it, and under the same row's where a tree made the row again as its
+ * node changed (tree §1), so the menu stays.
  */
 export function RowMore<T>(props: {
   label: MaybeReactive<string>;
-  open?: (anchor: HTMLElement) => void;
+  open?: (anchor: HTMLElement, at: MenuAt) => void;
   menu?: { readonly menus: ContextMenus<T>; readonly target: T };
   when?: ReadonlyState<boolean>;
 }) {
   const open = (anchor: HTMLElement, e: MouseEvent) => {
     const menu = props.menu;
-    if (!menu) return props.open?.(anchor);
+    if (!menu) return props.open?.(anchor, { below: inSameRow(anchor, '[data-row-more] button') });
     // a key's click rings the first row; a press's (its click run at once, `installMenuPress`) is the pointer's
     const keyboard = e.detail === 0 && !menuPressActive();
-    openRouteMenu(menu.menus, menu.target, { below: anchor }, { keyboard });
+    openRouteMenu(menu.menus, menu.target, { below: inSameRow(anchor, '[data-row-more] button') }, { keyboard });
   };
   const button = () => {
     const el = (

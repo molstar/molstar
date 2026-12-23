@@ -199,6 +199,42 @@ describe('the header menu over the view', () => {
     expect(container.querySelector('[role="menu"]')).not.toBeNull();
   });
 
+  it('a press on the "⋯" of its open menu closes it and opens none; it moves with its header, a page’s scroll elsewhere closes nothing', async () => {
+    const { v, container, headers, press } = await mount();
+    const r = container.getBoundingClientRect();
+    const dots = geo(v, Domains).slots.find((s) => s.name === 'seq:menu')!.box;
+    const xy = { clientX: r.left + dots.x + dots.width / 2, clientY: r.top + dots.y + dots.height / 2 };
+    const canvas = container.querySelector('canvas')!;
+    press(canvas, xy);
+    await v.settle();
+    expect(container.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    // what the drawn button is while its menu is open: an element in its box
+    const seat = container.querySelector<HTMLElement>('[data-header-menu-seat]')!;
+    expect([seat.style.left, seat.style.top, seat.style.width]).toEqual([
+      `${dots.x}px`,
+      `${dots.y}px`,
+      `${dots.width}px`,
+    ]);
+    const other = document.createElement('div');
+    document.body.append(other);
+    other.dispatchEvent(new Event('scroll'));
+    expect(container.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    // the header moved down (a track moved above it): the element goes with it
+    await v.execute('track.move', { address: Letters, after: 'domains' });
+    await v.settle();
+    frames.flush();
+    const now = geo(v, Domains).slots.find((s) => s.name === 'seq:menu')!.box;
+    expect(now.y).not.toBe(dots.y);
+    expect(seat.style.top).toBe(`${now.y}px`);
+    press(seat, xy);
+    await v.settle();
+    expect(container.querySelector('[role="menu"], [data-header-menu-seat]')).toBeNull();
+    expect(headers.menu.value).toBeUndefined();
+    press(canvas, { clientX: xy.clientX, clientY: r.top + now.y + now.height / 2 });
+    await v.settle();
+    expect(container.querySelectorAll('[role="menu"]')).toHaveLength(1);
+  });
+
   it('each item applies its command when clicked as a browser clicks, over the data: Move up, Reverse, Hide', async () => {
     const { v, container, headers, press } = await mount();
     // the menu's rows over the data, where a press would begin the view's drag (and capture the pointer)

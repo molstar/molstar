@@ -617,7 +617,7 @@ export function headerExtras(inner: HeaderShared): HeaderExtras {
     const name = hit.state ?? '';
     const g = inner.geometry().find((g) => g.target.track === target.track && g.target.section === target.section);
     const box = g?.slots.find((s) => s.name === name)?.box ?? g?.states.find((s) => s.name === name)?.box;
-    const at = box ? { x: box.x, y: box.y + box.height } : { x, y };
+    const at = box ? { x: box.x, y: box.y + box.height, part: name } : { x, y };
     if (name === HeaderMenuName) return void openMenu(target, at);
     const e = inner.entries().find((e) => e.name === name);
     if (!e) return;

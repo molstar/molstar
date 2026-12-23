@@ -11,7 +11,7 @@ import { KeyPlatform, keyHint, isMenuKey } from '../../keys/keys.js';
 import { DomHost, on } from '../../dom/index.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/title.module.css.js';
-import { DragSlopPx, type MenuAt, openMenu } from './context-menu.js';
+import { DragSlopPx, type MenuAt, type MenuClose, openMenu } from './context-menu.js';
 import type { ContextMenus, MenuPath } from './routes.js';
 
 /** How long a press is held before it opens the menu (ms): a press, not a click. */
@@ -43,7 +43,7 @@ export function openRouteMenu<T>(
   target: T,
   at: MenuAt,
   options: OpenRouteOptions = {},
-): (() => void) | undefined {
+): MenuClose | undefined {
   return openAt(menus, target, at, options);
 }
 
@@ -54,7 +54,7 @@ function openAt<T>(
   at: MenuAt,
   options: OpenRouteOptions,
   along?: MenuPath<T>,
-): (() => void) | undefined {
+): MenuClose | undefined {
   const menu = menus.resolve(target, options.own);
   if (!menu) return undefined;
   const token = ++tokens;
@@ -102,6 +102,8 @@ function openAt<T>(
       : {}),
   };
   const close = openMenu(at, menu.rows, opts);
+  // closed at once (what it is by is out of sight): no menu, no keys of one
+  if (close.closed) return close;
   current = { token, close };
   if (path) {
     // Alt+↑ ↓ while it is open, before the menu's own arrows (the capture phase), only when it has a path

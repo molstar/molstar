@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, State } from '@molstar/core/reactive';
+import { derive } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
@@ -34,7 +34,6 @@ export interface PaneLabelProps {
 export function PaneLabel(props: PaneLabelProps) {
   const { shell, pane } = props;
   const t = shell.labels;
-  const open = new State(false);
   let close: (() => void) | undefined;
   onCleanup(() => close?.());
   const title = shell.paneTitle(pane);
@@ -77,17 +76,8 @@ export function PaneLabel(props: PaneLabelProps) {
         icon={<Icon name={props.icon} />}
         title={t.paneOptions}
         aria-haspopup="menu"
-        aria-expanded={open}
         onClick={(e: MouseEvent) => {
-          if (close) return close();
-          const at = e.currentTarget as HTMLElement;
-          open.set(true);
-          close = openMenu({ below: at }, rows(), {
-            onClose: () => {
-              close = undefined;
-              open.set(false);
-            },
-          });
+          close = openMenu({ below: e.currentTarget as HTMLElement }, rows());
         }}
       />
       <StageBlockWords>{title}</StageBlockWords>

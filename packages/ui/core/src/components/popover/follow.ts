@@ -39,12 +39,13 @@ export function holdsAcross(outer: Node, el: Element): boolean {
 
 /**
  * Listens to the scrolls that move `el` (its page's, or a scroller's around it, in any shadow root), in the current
- * scope: `fn` in the capture phase, never for a scroll of another part of the page.
+ * scope: `fn` in the capture phase, never for a scroll of another part of the page. `now`: the element in `el`'s place
+ * where it was drawn anew.
  */
-export function onScrolled(el: Element, fn: (e: Event) => void): void {
+export function onScrolled(el: Element, fn: (e: Event) => void, now: () => Element = () => el): void {
   const heard = (e: Event) => {
     // the window's own is the page's
-    if (!(e.target instanceof Node) || holdsAcross(e.target, el)) fn(e);
+    if (!(e.target instanceof Node) || holdsAcross(e.target, now())) fn(e);
   };
   for (const tree of treesOf(el)) on((tree as Document).defaultView ?? tree, 'scroll', heard, { capture: true });
 }

@@ -263,15 +263,11 @@ export function LogView(props: LogViewProps) {
             aria-expanded={derive(more, (a) => !!a)}
             pressed={moreOn}
             onClick={(e) => {
-              if (more.value) return closeMore();
               const anchor = e.currentTarget as HTMLElement;
               more.set(anchor);
               // the shared menu (styles §5): under its button inside the panel, checkable rows, the sources a group
               closeMenu = openMenu({ below: anchor }, moreItems(), {
-                onClose: () => {
-                  closeMenu = undefined;
-                  more.set(undefined);
-                },
+                onClose: () => more.set(undefined),
               });
             }}
           />

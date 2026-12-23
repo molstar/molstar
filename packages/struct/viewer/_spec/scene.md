@@ -80,19 +80,19 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   `tool.set { tool: 'move', args: { ref } }`, and Selection's Move asked for: `view.show-section`), Reset transform,
   Remove; a component: Focus, Select, Add representation › (the types a representation's definition lists, read once:
   `representation.set`), Set coloring › (the themes that apply: `representation.color-by`), Include, Subtract, Intersect
-  the selection (`component.modify`), Rename (a field over its row, Enter runs `component.rename`), Remove; a
-  representation: Select, Clip this…, Slab through this…, Show legend (an on-off row, ui's `toggle`: checked while its
-  legend is not hidden; `representation.set-legend`, the view's, no undo step; shown again while the person hid every
-  legend, `view.legends` shows the corner too), Remove (its params: the inspector's full form); an entity, chain or
-  residue: Focus, Add to the focus (while something is focused: `focus.set` with `add`, v5's shift-click), Select; a
-  volume: Add representation ›, Move…, Clip this…, Slab through this… (a map loaded alone is cut too), Remove; a volume
-  representation: Remove; a structure's Density: Stream density, Stop streaming or Retry (Volume); a particle list: Add
-  representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…; a measurement:
-  Remove. A structure's and a component's Focus focuses the selection (`focus.set` of `selection`) where the node holds
-  part of it (`holdsSelection`, read when it runs), else the node, as the canvas's selection menu; a click or a
-  double-click stays on the row's own target (the authors). Assembly, Crystal symmetry, the model index and the
-  hierarchy presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look as
-  preset are the menu's Preset group (Looks); Undo is History's.
+  the selection (`component.modify`), Rename (a field by its row, found by its ref, Enter runs `component.rename`),
+  Remove; a representation: Select, Clip this…, Slab through this…, Show legend (an on-off row, ui's `toggle`: checked
+  while its legend is not hidden; `representation.set-legend`, the view's, no undo step; shown again while the person
+  hid every legend, `view.legends` shows the corner too), Remove (its params: the inspector's full form); an entity,
+  chain or residue: Focus, Add to the focus (while something is focused: `focus.set` with `add`, v5's shift-click),
+  Select; a volume: Add representation ›, Move…, Clip this…, Slab through this… (a map loaded alone is cut too), Remove;
+  a volume representation: Remove; a structure's Density: Stream density, Stop streaming or Retry (Volume); a particle
+  list: Add representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…; a
+  measurement: Remove. A structure's and a component's Focus focuses the selection (`focus.set` of `selection`) where
+  the node holds part of it (`holdsSelection`, read when it runs), else the node, as the canvas's selection menu; a
+  click or a double-click stays on the row's own target (the authors). Assembly, Crystal symmetry, the model index and
+  the hierarchy presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look
+  as preset are the menu's Preset group (Looks); Undo is History's.
 - **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
   (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
