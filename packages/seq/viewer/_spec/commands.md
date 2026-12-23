@@ -100,8 +100,9 @@ step runs is a jump of the view's history of its own, as `clades.reveal`'s); `se
 ## Legends
 
 `legends.ts`: `LegendModel`, derived when the view settles (never per frame: `viewLegends` over the settled layout,
-merged), the entry under the hover (`updateHover`: a mark's value), and the reader's substitution (`cvdSafe`, from
-`theme.cvdSafe`, part of the frame's key).
+merged; until the view first settles, at each still frame laid out, so a source slow to answer holds back no other
+layer's legend, and one of 600 tiles did for its whole load), the entry under the hover (`updateHover`: a mark's value),
+and the reader's substitution (`cvdSafe`, from `theme.cvdSafe`, part of the frame's key).
 `legendRows(viewer, { of, omit, maxItems })` is what a view of them shows (a size entry's `size` is the channel's value
 in the layer's own units; the part draws circles by ratio to the row's largest; titles by `legendTitle`) (`of` an
 address or a list, then `omit` removes those; `selectLegends` is the one rule): a row a legend, its entries with
