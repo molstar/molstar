@@ -18,6 +18,13 @@
       "steps": [
         ["node", "packages/ui/core/_measure/sizes.mjs"]
       ]
+    },
+    {
+      "name": "workspace tests",
+      "steps": [
+        ["npx", "vitest", "run", "scripts/workspace", "packages/ui/core/_measure"]
+      ],
+      "minutes": 3
     }
   ]
 }

@@ -134,7 +134,7 @@ function NodeAction(props: { title: string; params: PD.Params }) {
       {() => (
         <>
           <ParamsForm form={form} units={units} />
-          <ActionFooter label="Apply" onReset={() => form.reset()} onApply={() => {}} />
+          <ActionFooter action={{ label: 'Apply', run: () => {} }} onReset={() => form.reset()} />
         </>
       )}
     </ConciseFold>
@@ -159,7 +159,7 @@ function NodeBody(props: { node: PatternNode }) {
         <Expandable
           title="Update"
           open
-          footer={() => <ActionFooter label="Update" onReset={() => form.reset()} onApply={() => {}} />}
+          footer={() => <ActionFooter action={{ label: 'Update', run: () => {} }} onReset={() => form.reset()} />}
         >
           {() => <ParamsForm form={form} />}
         </Expandable>

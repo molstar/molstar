@@ -133,7 +133,8 @@ lane of the slicing plan that lands it, the lane that first draws it; **no** is 
 | `components/grouped-list` | the selection panel, the snapshot list | **no**: rows and `reorderRows`; no mock needed it |
 | `components/tabs` | stage panes | **no**: `Segmented` in a pane's body from two plots; the shell's groups tab |
 | `components/preview-card` | the export card | **no**: the card composes `SectionList`, `Segmented`, `ParamsForm`, `ActionFooter`; promoted when a second card needs the frame (§promote-on-reuse) |
-| `stage`: the crop box; a `StagePlaceholder` export | the image export | **no**: in the viewer until a second user |
+| `picture` (sizes, print, formats, a crop's box); `components/crop` | the image export | built: any app sizes and crops a picture |
+| `stage`: a `StagePlaceholder` export | the image export | **no**: in the viewer until a second user |
 
 What stays in Struct\* (viewer-specific): the scene, selection, measurement, volume and trajectory panels; the
 export card and its image preview; the theme and representation pickers (they read the plugin's registries); the

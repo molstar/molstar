@@ -184,7 +184,12 @@ describe('a section’s body is one inset', () => {
     expect(label).toContain('overflow: hidden');
     const box = document.createElement('div');
     document.body.append(box);
-    render(() => <ActionFooter label="Add" secondary={{ label: 'Measure on the canvas', onClick() {} }} />, box);
+    render(
+      () => (
+        <ActionFooter action={{ label: 'Add', run() {} }} secondary={{ label: 'Measure on the canvas', run() {} }} />
+      ),
+      box,
+    );
     flush();
     const button = box.querySelector<HTMLElement>('.msui-action-footer-secondary')!;
     expect(button.querySelector('.msui-action-footer-secondaryLabel')?.textContent).toBe('Measure on the canvas');

@@ -29,7 +29,9 @@ Stage 4: the parts that carry others
 - [ ] **SHELL** (core) item 14: the shell as a core with parts, holds, the main area as a frame, a view's place, 24 px
 - [ ] **TOOLS** (normal) item 15: one line of items; `stageTools` and the corner stack in the apps
 - [x] **VIDEO** (`briefs/video.md`, normal) item 16: the video encoder without a viewer
-- [ ] **EXPORT** (normal) item 16: picture export as parts
+- [x] **EXPORT** (normal) item 16: picture export as parts
+- [ ] **OUTSIDE** (small) three of the hard places the React example met: a disabled row's click, a text field's undo step, a part's
+  children from React
 
 Stage 5: Seq\*
 - [x] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
@@ -37,7 +39,7 @@ Stage 5: Seq\*
 - [ ] **SEQCMD** (normal) item 19: the command layer, by its measured weight
 
 The end
-- [ ] the React bridge's example built in CI, or the bridge gone
+- [x] **BRIDGE** (small) the React bridge's example built in CI: `examples/ui-react`
 - [ ] **NOVICE** one pass: a third app from the entries and specs alone
 - [ ] **FIX** its failures, and the last review's
 - [ ] pictures and measures after, each difference named under "Seen"

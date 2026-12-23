@@ -9,15 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { type MaybeReactive, on, requireScope, runInScope, Show, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
-import {
-  type Action,
-  type ActionNow,
-  type ActionSource,
-  actionKeys,
-  actionTip,
-  type OwnAction,
-  readAction,
-} from '../action/action.js';
+import { type Action, type ActionNow, type ActionSource, actionKeys, actionTip, readAction } from '../action/action.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/action-footer.module.css.js';
 
@@ -27,15 +19,7 @@ export type FooterAction = Action & {
   shown?: MaybeReactive<boolean>;
 };
 
-/** An action's words apart, read as the action they are: what the export view still gives. */
-interface FooterWords {
-  label?: MaybeReactive<string>;
-  disabled?: MaybeReactive<boolean>;
-  reason?: MaybeReactive<string | undefined>;
-  onApply?(): void;
-}
-
-export interface ActionFooterProps extends FooterWords {
+export interface ActionFooterProps {
   /**
    * What applying does (action §1: "Download", "Create"); its `reason` said in its tooltip, on hover and on focus (it
    * stays focusable: `aria-disabled`), and as its accessible description. None: the footer has no apply action (a block
@@ -57,7 +41,7 @@ export interface ActionFooterProps extends FooterWords {
    * (Clear all with nothing to clear). The main one busy, it works still (Copy a result while the next one is made): one
    * that cannot then gives its `reason`.
    */
-  secondary?: FooterAction | (Omit<FooterWords, 'onApply'> & { shown?: MaybeReactive<boolean>; onClick(): void });
+  secondary?: FooterAction;
   /**
    * An icon button (an `x`, ghost) that ends the info line and clears what it says (a result kept, dropped), `label`
    * its name and tooltip; `shown` while false, not drawn. Pressed, it goes: the focus moves to the action.
@@ -75,8 +59,7 @@ export interface ActionFooterProps extends FooterWords {
  */
 export function ActionFooter(props: ActionFooterProps) {
   const busy = held(props.busy, false);
-  const own = props.action ?? (props.onApply && inWords(props, props.onApply));
-  const main = own && readAction(own, props.source);
+  const main = props.action && readAction(props.action, props.source);
   // as it is now; none: no such command, or a footer without an action
   const now = main ? derive([...main.sources], () => main.now()) : new State<ActionNow | undefined>(undefined);
   const disabled = derive([busy, now], (b, n) => b || !!n?.reason);
@@ -100,8 +83,7 @@ export function ActionFooter(props: ActionFooterProps) {
       if (!disabled.value) main?.press();
     });
   };
-  const { secondary: second, dismiss: clear } = props;
-  const secondary = second && ('onClick' in second ? inWords(second, second.onClick) : second);
+  const { secondary, dismiss: clear } = props;
   // The dismiss button goes once pressed: the focus it had moves to the action (else the footer's first button).
   const dismiss = (button: HTMLElement) => {
     const footer = button.parentElement;
@@ -151,7 +133,7 @@ export function ActionFooter(props: ActionFooterProps) {
         </Show>
       ) : null}
       {secondary ? (
-        <Show when={held(second!.shown, true)}>{() => <Lesser action={secondary} source={props.source} />}</Show>
+        <Show when={held(secondary.shown, true)}>{() => <Lesser action={secondary} source={props.source} />}</Show>
       ) : null}
       {main ? (
         <Show when={derive(now, (n) => !!n)}>
@@ -205,15 +187,6 @@ function Lesser(props: { action: Action; source: ActionSource | undefined }) {
     </button>
   );
 }
-
-/** The words apart as an action. */
-const inWords = (words: FooterWords, run: () => void): OwnAction => ({
-  label: held(words.label, ''),
-  reason: derive([held(words.disabled, undefined), held(words.reason, undefined)], (off, why) =>
-    off === false ? undefined : why || (off ? 'Not possible now' : undefined),
-  ),
-  run,
-});
 
 /**
  * A one-line field whose Enter applies: text, number and the like; not a text area, a list box, a check or a slider.

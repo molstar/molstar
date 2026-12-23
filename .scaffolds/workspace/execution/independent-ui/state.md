@@ -11,14 +11,19 @@ orchestrator.
 
 ## In progress
 
-- EXPORT, `upstream/export`, `.claude/worktrees/iui-export`: started.
+- OUTSIDE, `upstream/outside`, `.claude/worktrees/iui-outside`: the three of BRIDGE's findings that no lane holds.
+- ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
 
 ## Next
 
-1. Both apps used by hand: stage 3 ends. ACTION.
+1. ACTION merged; then FLOAT.
 
 ## Blocked
 
 Nothing.
 
 Stage 2 is done (`95b8ebf10`): merge checks of ui, struct, seq pass; both apps used by mouse and keys, Seq\* beside the base.
+
+Stage 3 is done: merge checks of ui, struct, seq pass; both apps used by mouse and keys. Its 89 pictures against stage 2's: muted text in
+all, 21 with more (`tools/strong.mjs`), each traced to THEME, CMD or INPUT; one more line in the command help (M), and the ring's legend
+by chance.

@@ -114,11 +114,14 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
   grid-column: 2;
 }
 
+:where(.msui-field-facts) {
+  margin: 0;
+}
+
 .msui-field-facts {
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
   row-gap: 0;
-  margin: 0;
 }
 
 .msui-field-row > .msui-field-fact {
@@ -210,11 +213,14 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
   display: block;
 }
 
+:where(.msui-field-slider) {
+  width: 100%;
+}
+
 .msui-field-slider {
   align-items: center;
   gap: var(--msui-space-2);
   grid-template-columns: minmax(0, 1fr) 48px;
-  width: 100%;
   display: grid;
   container-type: inline-size;
 

@@ -166,6 +166,9 @@
   Molecular Surface's form.
 - **The default engine is 72 kB gzipped over the 1,393 kB it had** before graphics' modular passes: for graphics'
   authors.
+- **Auto-crop past what a format holds fails only as it is encoded**: the cropped size is known once the frame is
+  rendered, so an image over WebP's 16,383 px a side is refused after its render, not by the plan
+  (`features/export/plan.ts`, `pastFormat`).
 - **The minimal plugin loads every canvas pass and effect** (`features/export/plan.ts` names `DefaultCanvasEffects`;
   about 390 kB minified with their shaders, half of its growth over the minimal engine): passes loaded when first drawn
   would halve it (`packages/struct/_measure/sizes.mjs`).

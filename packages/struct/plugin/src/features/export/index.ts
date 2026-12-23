@@ -24,8 +24,10 @@ import {
   type ImageResult,
   isRefusal,
   type PlanEnv,
+  frameSize,
   resolvePlan,
 } from './plan.js';
+import type { PictureSize } from '@molstar/ui/picture/size';
 import type { FrameRenderer, FrameRequest } from './render.js';
 import type { ImageLegend } from './legend-overlay.js';
 import type { Legend } from '../look/themes.js';
@@ -99,6 +101,11 @@ export class ExportModel {
     return isRefusal(plan)
       ? { refused: plan.message, code: plan.code, ...(plan.data ? { data: plan.data } : {}) }
       : plan;
+  }
+
+  /** The frame a request asks for, pixels, refused or not (a crop of it is in these); none for no size at all. */
+  frameSize(request: ImageRequest): PictureSize | undefined {
+    return frameSize(request, this.env());
   }
 
   /** The Export view's edit: the request changed and resolved again (the dry run); a settled preview goes stale. */

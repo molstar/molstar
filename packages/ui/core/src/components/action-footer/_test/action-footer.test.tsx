@@ -7,6 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
@@ -31,7 +32,9 @@ function mount(disabled = false) {
         <input type="number" class="n" />
         <textarea class="notes" />
         <input type="checkbox" class="check" />
-        <ActionFooter label="Download" disabled={off.asReadonly} onApply={apply} />
+        <ActionFooter
+          action={{ label: 'Download', reason: derive(off, (o) => (o ? 'Not yet.' : undefined)), run: apply }}
+        />
       </div>
     ),
     host,

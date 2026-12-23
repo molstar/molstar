@@ -101,10 +101,13 @@
   grid-column: 2;
 }
 
-/* Facts (`FactList`): rows on a form's columns, their values text. */
+/* Facts (`FactList`): rows on a form's columns, their values text. Its margin is a default: a form's place sets it. */
+:where(.facts) {
+  margin: 0;
+}
+
 .facts {
   row-gap: 0;
-  margin: 0;
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
 }
@@ -221,14 +224,18 @@
 /* A slider: the track from the control inset (where a field's text starts), the number in a box at the end, its unit
    after it. A container: narrower than 100 px the track goes and the number stays, the whole width. A last resort
    (styles §5, the narrow form): beside its label the value column is at least 120 (the label's cap, the stacked form)
-   and stacked a docked group's least leaves it 150, so only a slider squeezed by something else of its own drops it. */
+   and stacked a docked group's least leaves it 150, so only a slider squeezed by something else of its own drops it.
+   Its width is a default: a class given to it sets another. */
+:where(.slider) {
+  width: 100%;
+}
+
 .slider {
   display: grid;
   container-type: inline-size;
   grid-template-columns: minmax(0, 1fr) 48px;
   align-items: center;
   gap: var(--msui-space-2);
-  width: 100%;
 
   &[data-unit] {
     grid-template-columns: minmax(0, 1fr) 48px auto;

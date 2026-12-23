@@ -158,7 +158,7 @@ function SettingsView() {
       })}
     </ViewStack>,
     <ViewFooter>
-      <ActionFooter label="Apply" onApply={() => {}} onReset={() => {}} />
+      <ActionFooter action={{ label: 'Apply', run: () => {} }} onReset={() => {}} />
     </ViewFooter>,
   ];
 }
@@ -274,9 +274,8 @@ export function demoViews(): ShellViewDef[] {
         </ViewStack>,
         <ViewFooter>
           <ActionFooter
-            label="Discard"
-            onApply={() => ctx.close()}
-            secondary={{ label: 'Keep', onClick: () => ctx.close() }}
+            action={{ label: 'Discard', run: () => ctx.close() }}
+            secondary={{ label: 'Keep', run: () => ctx.close() }}
           />
         </ViewFooter>,
       ]),

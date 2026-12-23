@@ -56,29 +56,27 @@ export const Layouts: StoryObj = {
       return (
         <div style={page}>
           <Block title="Plain">
-            <ActionFooter label="Download" onApply={did('download')} />
+            <ActionFooter action={{ label: 'Download', run: did('download') }} />
           </Block>
           <Block title="Reset and info">
-            <ActionFooter label="Save" info="1920 × 1080 px" onReset={did('reset')} onApply={did('save')} />
+            <ActionFooter action={{ label: 'Save', run: did('save') }} info="1920 × 1080 px" onReset={did('reset')} />
           </Block>
           <Block title="Secondary action">
             <ActionFooter
-              label="Download"
-              secondary={{ label: 'Copy', onClick: did('copy') }}
-              onApply={did('download')}
+              action={{ label: 'Download', run: did('download') }}
+              secondary={{ label: 'Copy', run: did('copy') }}
             />
           </Block>
           <Block title="A result kept">
             <ActionFooter
-              label="Export"
+              action={{ label: 'Export', run: () => (saved.set(true), last.set('export')) }}
               info={derive(saved, (f) => (f ? 'Exported report.csv · 12 kB' : '120 rows'))}
-              secondary={{ label: 'Export again', onClick: did('export again'), shown: saved }}
+              secondary={{ label: 'Export again', run: did('export again'), shown: saved }}
               dismiss={{
                 label: 'Clear the result',
                 onClick: () => (saved.set(false), last.set('clear')),
                 shown: saved,
               }}
-              onApply={() => (saved.set(true), last.set('export'))}
             />
           </Block>
           <Note>last: {last.asReadonly} (Enter in the field applies too)</Note>
@@ -100,15 +98,14 @@ export const States: StoryObj = {
         <div style={page}>
           <Block title="Busy (press Apply)">
             <ActionFooter
-              label="Apply"
+              action={{ label: 'Apply', run: apply }}
               busy={busy.asReadonly}
-              secondary={{ label: 'Copy', onClick: () => {} }}
+              secondary={{ label: 'Copy', run: () => {} }}
               onReset={() => {}}
-              onApply={apply}
             />
           </Block>
           <Block title="Disabled">
-            <ActionFooter label="Apply" disabled={of(true)} onApply={() => {}} />
+            <ActionFooter action={{ label: 'Apply', reason: 'Nothing to apply', run: () => {} }} />
           </Block>
         </div>
       );
@@ -133,13 +130,14 @@ export const DisabledReason: StoryObj = {
               <div style="display: grid; gap: var(--msui-space-2);">
                 <Block title="Disabled, with its reason">
                   <ActionFooter
-                    label="Apply"
-                    disabled={derive(selected, (s) => !s)}
-                    reason="Select something first."
+                    action={{
+                      label: 'Apply',
+                      reason: derive(selected, (s) => (s ? undefined : 'Select something first.')),
+                      run: () => last.set('apply'),
+                    }}
                     title="Color the selection"
                     info={derive(selected, (s) => (s ? '12 beads' : 'Nothing selected'))}
                     onReset={() => last.set('reset')}
-                    onApply={() => last.set('apply')}
                   />
                 </Block>
                 <label style="display: flex; gap: var(--msui-space-2); align-items: center;">

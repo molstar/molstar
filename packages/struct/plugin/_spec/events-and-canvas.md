@@ -267,8 +267,12 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   (`viewport`: the view's, else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a
   print size in mm or in at a DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound
   (`struct.export.too-large`, a print size with the largest DPI that fits), at least `config.export.crop.minPx` a side
-  (`struct.export.bad-size`), a crop box inside the frame (`struct.export.bad-crop`). All `invalid`, before any render.
-  A run resolves again when it starts (the look or the view may have changed while it waited).
+  (`struct.export.bad-size`), a crop box inside the frame (`struct.export.bad-crop`), an image its format can hold
+  (`struct.export.too-large`: a WebP's side at most 16,383 px, a JPEG's 32,767, the canvas that encodes it; with
+  Auto-crop not asked, its size known only once rendered). `models.export.frameSize` is the frame asked for even when
+  refused (a crop of it is in its pixels, and often the cure). The names' sizes, the print's pixels and what a format
+  holds are ui's (picture §1, §2). All `invalid`, before any render. A run resolves again when it starts (the look or
+  the view may have changed while it waited).
 - **Tiles**: past the device's render target (its smaller of renderbuffer and texture size;
   `config.export.tile.maxTargetPx` caps it, 0: the device's), the engine's image pass renders the frame as tiles
   (`ImagePass.getPixels`: sub-frusta of the one camera by `Camera.Crop`, each rendering an overlap past its part,

@@ -502,7 +502,7 @@ export const EmphasisDoDont = live(() => (
               {form(colorAndOpacity)}
             </ViewStack>
             <ViewFooter>
-              <ActionFooter label="Apply" onApply={() => {}} />
+              <ActionFooter action={{ label: 'Apply', run: () => {} }} />
             </ViewFooter>
           </>
         )}
@@ -1058,7 +1058,7 @@ export const SelectionSummary = live(() => (
             </ViewStack>
           </ViewStack>
           <ViewFooter>
-            <ActionFooter label="Apply" onApply={() => {}} />
+            <ActionFooter action={{ label: 'Apply', run: () => {} }} />
           </ViewFooter>
         </>
       )}
@@ -1090,11 +1090,10 @@ function ExportCard(props: { auto: boolean }) {
             open
             footer={() => (
               <ActionFooter
-                label="Download"
+                action={{ label: 'Download', run: () => {} }}
                 info={info}
                 onReset={() => {}}
-                onApply={() => {}}
-                secondary={{ label: 'Copy', onClick: () => {} }}
+                secondary={{ label: 'Copy', run: () => {} }}
               />
             )}
           >
