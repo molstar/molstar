@@ -12,7 +12,6 @@ orchestrator.
 ## In progress
 
 - ACTION, `upstream/action`, `.claude/worktrees/iui-action`: started.
-- BRIDGE, `upstream/bridge`, `.claude/worktrees/iui-bridge`: started.
 
 ## Next
 

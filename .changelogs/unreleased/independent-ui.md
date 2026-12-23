@@ -66,6 +66,8 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## UI
 
+- `react`: `UiPart` shows any part in a React page, `useValueState` gives it a value React holds, `useScopeEffect`
+  installs keys and tooltips; `UiElementHost` keeps its class. Example: `examples/ui-react`
 - `picture/` (sizes by name, print size, formats, a crop's box; no DOM) and `Crop`, a crop over any picture by mouse,
   touch and keys
 - Nothing opens under a pointer that did not move: toolbar menus, submenus, tips, a message's hold (`input/rest`)

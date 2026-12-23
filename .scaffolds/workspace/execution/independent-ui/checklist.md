@@ -37,7 +37,7 @@ Stage 5: Seq\*
 - [ ] **SEQCMD** (normal) item 19: the command layer, by its measured weight
 
 The end
-- [ ] the React bridge's example built in CI, or the bridge gone
+- [x] **BRIDGE** (small) the React bridge's example built in CI: `examples/ui-react`
 - [ ] **NOVICE** one pass: a third app from the entries and specs alone
 - [ ] **FIX** its failures, and the last review's
 - [ ] pictures and measures after, each difference named under "Seen"
