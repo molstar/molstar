@@ -8,7 +8,7 @@
  */
 
 // An over view as a card (shell §2.1): its body on a raised card with no header nor ✕, centred in the content's
-// rectangle clear of the stage's chrome, at most its `cardMax`; the content dimmed under it by its scrim, not by its
+// rectangle clear of the stage's chrome, at its size; the content dimmed under it by its scrim, not by its
 // own opacity; Escape removes it, the focus back on the content's group.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,7 @@ function mountCard() {
   m = mountShell(
     [
       probeView('files', { home: 'left' }),
-      probeView('crop', { home: 'stage', placements: { overFrame: 'card', cardMax: { width: 400, height: 300 } } }),
+      probeView('crop', { home: 'stage', placements: { card: { width: 400, height: 300, header: false } } }),
       probeView('chart', { home: 'stage' }),
     ],
     { docking: 'over', moves: 'all', sizes: { left: 180 } },
@@ -39,7 +39,7 @@ function mountCard() {
   return m;
 }
 
-const card = (m: Mounted) => m.q<HTMLElement>('[data-over-frame="card"]');
+const card = (m: Mounted) => m.q<HTMLElement>('[data-over-view][data-at="center"]');
 const content = (m: Mounted) => m.q<HTMLElement>('[data-app-main]')!.parentElement!;
 
 describe('an over view as a card', () => {

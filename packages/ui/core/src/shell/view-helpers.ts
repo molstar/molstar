@@ -24,10 +24,6 @@ export function holds(ix: LayoutIndex, n: LayoutNode, pane: string): boolean {
   return false;
 }
 
-export function menuRoot(el: Element): HTMLElement {
-  return el.closest<HTMLElement>('.msui-root') ?? (el.ownerDocument.body as HTMLElement);
-}
-
 /** A rectangle of `el` relative to the shell's main area (where a window opens beside it). */
 export function anchorIn(el: Element | undefined, shell: ShellModel, main: HTMLElement): Rect | undefined {
   if (!el) return undefined;

@@ -179,3 +179,6 @@ Written by the lanes that build it.
 | The app's own ids for undo and redo | history › 2. Undo and redo |
 | React's own content in a part | react › 4. Views and elements |
 | A row that is no item, by every way in | selection › 1. The grammar |
+| One floating part, tied to its anchor | popover › 1. The contract |
+| A greyed row's reason on the row | context-menu › 1. Checked rows, greyed rows |
+| One floating card; a window is one that is dragged | card › 1. The card |

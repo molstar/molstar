@@ -13,7 +13,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
@@ -145,11 +145,8 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       onClick={(e: MouseEvent) => {
         const now = m.value;
         if (!now) return;
-        const el = e.currentTarget as HTMLElement;
-        const r = el.getBoundingClientRect();
-        openContextMenu(
-          el.closest<HTMLElement>('.msui-root') ?? document.body,
-          { x: r.left, y: r.bottom },
+        openMenu(
+          { below: e.currentTarget as HTMLElement },
           // its options are the row's own toggle (styles §8.5, the row pattern)
           model.menu(now).filter((i) => i.id !== 'options'),
         );

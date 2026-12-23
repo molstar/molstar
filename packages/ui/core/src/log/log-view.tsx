@@ -9,7 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
-import { type MenuItem, openMenuBelow } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
@@ -382,19 +382,12 @@ export function LogView(props: LogViewProps) {
             aria-expanded={derive(more, (a) => !!a)}
             pressed={moreOn}
             onClick={(e) => {
-              if (more.value) return closeMore();
               const anchor = e.currentTarget as HTMLElement;
               more.set(anchor);
               // the shared menu (styles §5): under its button inside the panel, checkable rows, the sources a group
-              closeMenu = openMenuBelow(
-                (anchor.closest('.msui-root') as HTMLElement | null) ?? document.body,
-                anchor,
-                moreItems(),
-                () => {
-                  closeMenu = undefined;
-                  more.set(undefined);
-                },
-              );
+              closeMenu = openMenu({ below: anchor }, moreItems(), {
+                onClose: () => more.set(undefined),
+              });
             }}
           />
         </div>

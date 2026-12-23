@@ -427,7 +427,7 @@ edits are saved, never undone (plugin › Session › Snapshots).
   EC-180), the Story (docked: Story), the list's view (an icon-only `Segmented`, compact or expanded). The view and what
   Add includes are kept per viewer in the `layout` store (`snapshots.view`, `snapshots.include`), never in a session or
   a snapshot. Clear all is the command menu's only (`snapshot.clear`). More (⋯) opens its menu under the button (ui's
-  `openMenuBelow`, its `aria-expanded`).
+  `openMenu`, its `aria-expanded`).
 - **Rows** (`role="option"`, numbered, `#key` · the description's first line as text): compact, one line, its icon slot
   kept empty (the titles on the text column under the toolbar's labels) and the shared grip (`ReorderGrip`: drag, or its
   arrows) among the trailing actions before Retake, as every reorderable list's (the author: "maybe we should show the

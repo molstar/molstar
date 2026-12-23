@@ -580,9 +580,10 @@ cannot run now), `listed`, `unloaded` (a stub that does not say what it takes: `
 - **Placement**: `centred` (the default) wherever it was opened from, on its container, or with `within` on that
   element's rect (a stage; `centreOn`, `placeWhenLaid`, `place.ts`: after layout, never from a zero rect, again as the
   scrim resizes; 560 wide less 16 px gutters, 12 % down; its whole width below `narrowBelow`); `anchored` under `anchor`
-  (its button), kept inside the container and locked to `group` (⌫ does not go up past it). Why centred by default: a
-  menu anchored to its button ends up too small. Which groups exist is the host's (a host shows a group only past a
-  minimum of commands).
+  (its button), tied to it as every menu (popover §1: in the window, with it as it moves, closed as it goes; in sight
+  all the while, for what is typed) and locked to `group` (⌫ does not go up past it). Why centred by default: a menu
+  anchored to its button ends up too small. Which groups exist is the host's (a host shows a group only past a minimum
+  of commands).
 - **What it was opened for** (`values`: `{ target: id }`) is offered to every command picked in it (§2.5), and its rows
   are judged with it (`when`'s `given`), so an app that opens the menu for an item writes nothing else.
 - **Closing gives the focus back** to what opened it, else (it went: a run removed it) to the host's `returnFocus()`, so

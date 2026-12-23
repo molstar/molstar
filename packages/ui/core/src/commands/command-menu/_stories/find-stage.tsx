@@ -12,7 +12,7 @@
 import { State } from '@molstar/core/reactive';
 import { CommandManager } from '../../manager.js';
 import { onCleanup, Show } from '../../../dom/index.js';
-import { openContextMenu } from '../../../components/context-menu/context-menu.js';
+import { openMenu } from '../../../components/context-menu/context-menu.js';
 import { installTooltips } from '../../../components/tooltip/tooltip.js';
 import { CommandMenu, type CommandMenuFind, type FindAnswer, type FindGroup } from '../command-menu.js';
 
@@ -66,8 +66,7 @@ function find(say: (s: string) => void, ms = 250): CommandMenuFind {
     ],
     pick: (a, s) => say(`Picked ${a.label} (${s.title})`),
     menu: (a, anchor) => {
-      const r = anchor.getBoundingClientRect();
-      openContextMenu(anchor.closest('[role=dialog]') as HTMLElement, { x: r.left, y: r.bottom + 2 }, [
+      openMenu({ below: anchor }, [
         { id: 'open', label: `Open ${a.label}`, run: () => say(`Open ${a.label}`) },
         { id: 'copy', label: 'Copy the name', run: () => say(`Copied ${a.label}`) },
       ]);

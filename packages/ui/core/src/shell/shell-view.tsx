@@ -188,7 +188,7 @@ export function ShellView(props: ShellViewProps) {
   setAttr(root, 'data-docking', shell.docking === 'over' && 'over');
   if (props.tooltips !== false) {
     onCleanup(installTooltips(root));
-    // Its menus open at the closest `.msui-root` (`menuRoot`), outside it when the app's root wraps it: the layer there
+    // Its menus open at the closest `.msui-root` (popover §1), outside it when the app's root wraps it: the layer there
     // too, once the shell is in the document (shell §3.5); inside the shell, its own layer answers (the nearest).
     const scope = getScope();
     DomHost.queueMicrotask(() => {

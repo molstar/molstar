@@ -32,14 +32,6 @@
 .header {
   /* A container: a narrow header lets its kind word go before the title fades (styles §8.3). */
   container: msui-view-header / inline-size;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--msui-space-1);
-  height: var(--msui-header);
-  /* On the view's text column: its padding and a block's own (`--msui-inner`). */
-  padding-inline: calc(var(--msui-view-pad) + var(--msui-inner));
-  min-width: 0;
 
   /* Beside the rail (shell §3.1): the rail's padding above, then a row as tall as a rail item, so the title, the
      actions and ✕ are centred on the rail's first item (`--msui-shell-head-inset`, `--msui-shell-head-row`). */
@@ -48,22 +40,6 @@
     height: var(--msui-shell-head, var(--msui-header));
     padding-top: var(--msui-shell-head-inset, 0px);
   }
-}
-
-.title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: var(--msui-text-sm);
-  font-weight: var(--msui-weight-title);
-  line-height: var(--msui-leading-sm);
-  /* A long title fades (styles §2). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* A heading that is a view (a wordmark): drawn whole, its effects reaching past its box. */

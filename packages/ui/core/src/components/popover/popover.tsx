@@ -19,7 +19,8 @@ import { dismissable } from './dismiss.js';
  * (styles §5): what is in it (a form, rows) pads the rest of the inset.
  */
 export function Popover(props: {
-  anchor: HTMLElement;
+  /** What it opens from; a function finds it again where a row drawn anew has another (popover §1). */
+  anchor: HTMLElement | (() => HTMLElement | undefined);
   onClose(refocus?: boolean): void;
   children: Child;
   /** A heading at its top (a header, styles §4), which also names it. */
@@ -34,6 +35,7 @@ export function Popover(props: {
   column?: HTMLElement | null;
 }) {
   let panel: HTMLElement | undefined;
+  const from = typeof props.anchor === 'function' ? props.anchor() : props.anchor;
   // One rule with the other overlays (dismiss.ts): a layer opened from it (a select's options) takes its own presses and
   // keys first; Escape with the focus on another surface is that surface's. A dialog: Tab stays in it.
   dismissable({
@@ -44,10 +46,11 @@ export function Popover(props: {
   return (
     <Floating
       anchor={props.anchor}
+      onGone={() => props.onClose()}
       align={props.align ?? 'end'}
       column={
         props.column === undefined
-          ? (props.anchor.closest<HTMLElement>('.msui-surface') ?? undefined)
+          ? (from?.closest<HTMLElement>('.msui-surface') ?? undefined)
           : (props.column ?? undefined)
       }
     >

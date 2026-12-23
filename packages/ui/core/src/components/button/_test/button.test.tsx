@@ -13,7 +13,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../../../dom/index.js';
 import { Icon } from '../../icon/icon.js';
-import { openMenuBelow } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { type ButtonProps, ActionToolbar, Button, OverlayButton } from '../button.js';
 
 afterEach(() => {
@@ -161,7 +161,7 @@ describe('a menu action says whether its menu is open', () => {
               icon: 'chevron-down',
               menu: true,
               run: (at) => {
-                openMenuBelow(root, at!, [{ id: 'a', label: 'A', run: () => {} }]);
+                openMenu({ below: at! }, [{ id: 'a', label: 'A', run: () => {} }], { root });
               },
             },
           ]}

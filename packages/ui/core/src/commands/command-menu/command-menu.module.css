@@ -32,7 +32,7 @@
   padding: 12vh clamp(0px, calc((100% - 560px) / 2), var(--msui-space-4)) var(--msui-space-4);
   background: color-mix(in oklab, var(--msui-bg), transparent 70%);
 
-  /* Anchored: the menu is placed under its button (`placeUnder`). */
+  /* Anchored: the menu floats under its button (popover §1), a popover's own box reset. */
   &[data-placement="anchored"],
   &[data-placement="within"] {
     padding: 0;
@@ -54,6 +54,14 @@
   box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+
+  [data-placement="anchored"] > & {
+    inset: 0 auto auto 0;
+    width: min(560px, var(--msui-float-width, 100%));
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
 }
 
 /* The head: the slot at the inset, then the line typed into (crumbs and the input, or the sentence). */

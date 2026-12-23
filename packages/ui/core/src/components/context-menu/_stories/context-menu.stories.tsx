@@ -14,7 +14,7 @@ import { state } from '../../../state.js';
 import { Button } from '../../button/button.js';
 import { Popover } from '../../popover/popover.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
-import { type MenuItem, openContextMenu } from '../context-menu.js';
+import { type MenuItem, openMenu } from '../context-menu.js';
 
 const meta: Meta = { title: 'Components/Context menu' };
 export default meta;
@@ -24,22 +24,16 @@ const area =
 
 function Area(props: { items: (ran: (what: string) => void) => readonly MenuItem[]; hint: string }) {
   const ran = state('nothing yet');
-  let root!: HTMLElement;
   return (
-    <div
-      ref={(el: HTMLElement) => {
-        root = el;
-        onCleanup(installTooltips(el));
-      }}
-    >
+    <div ref={(el: HTMLElement) => onCleanup(installTooltips(el))}>
       <div
         style={area}
         onContextMenu={(e: MouseEvent) => {
           e.preventDefault();
-          openContextMenu(
-            root,
+          openMenu(
             { x: e.clientX, y: e.clientY },
             props.items((what) => ran.set(what)),
+            { from: e.currentTarget as Element },
           );
         }}
       >
@@ -133,33 +127,33 @@ export const UnderAScaledRoot: StoryObj = {
     story(() => {
       const open = state(false);
       let anchor!: HTMLElement;
-      let root!: HTMLElement;
       return (
         <div style="height: 320px; margin: var(--msui-space-4);">
           <div
             class="msui-root"
             style="width: 600px; transform: scale(0.6); transform-origin: 0 0; border-radius: var(--msui-radius-lg); background: var(--msui-surface);"
-            ref={(el: HTMLElement) => {
-              root = el;
-              onCleanup(installTooltips(el));
-            }}
+            ref={(el: HTMLElement) => onCleanup(installTooltips(el))}
           >
             <div
               style={area}
               onContextMenu={(e: MouseEvent) => {
                 e.preventDefault();
-                openContextMenu(root, { x: e.clientX, y: e.clientY }, [
-                  { id: 'focus', label: 'Focus', icon: 'scan', run: () => {} },
-                  {
-                    id: 'more',
-                    label: 'More',
-                    items: [
-                      { id: 'a', label: 'Snapshot', run: () => {} },
-                      { id: 'b', label: 'Measure', run: () => {} },
-                    ],
-                    run: () => {},
-                  },
-                ]);
+                openMenu(
+                  { x: e.clientX, y: e.clientY },
+                  [
+                    { id: 'focus', label: 'Focus', icon: 'scan', run: () => {} },
+                    {
+                      id: 'more',
+                      label: 'More',
+                      items: [
+                        { id: 'a', label: 'Snapshot', run: () => {} },
+                        { id: 'b', label: 'Measure', run: () => {} },
+                      ],
+                      run: () => {},
+                    },
+                  ],
+                  { from: e.currentTarget as Element },
+                );
               }}
             >
               Right-click here

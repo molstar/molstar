@@ -284,7 +284,7 @@ defineStyles('components/select/select.module.css', `@layer msui.components {
 .msui-select-menuPopover {
   --msui-icon-size: var(--msui-icon-sm);
   min-width: 180px;
-  max-height: calc(100vh - 16px);
+  max-height: var(--msui-float-height, 100vh);
   padding: var(--msui-space-1) var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);

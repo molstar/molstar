@@ -104,6 +104,11 @@
       "types": "./lib/components/caption/caption.d.ts",
       "import": "./lib/components/caption/caption.js"
     },
+    "./components/card/floating-card": {
+      "molstar-src": "./src/components/card/floating-card.tsx",
+      "types": "./lib/components/card/floating-card.d.ts",
+      "import": "./lib/components/card/floating-card.js"
+    },
     "./components/choices/choices": {
       "molstar-src": "./src/components/choices/choices.tsx",
       "types": "./lib/components/choices/choices.d.ts",
@@ -440,11 +445,6 @@
       "types": "./lib/stage/stage.d.ts",
       "import": "./lib/stage/stage.js"
     },
-    "./stage/stage-card": {
-      "molstar-src": "./src/stage/stage-card.tsx",
-      "types": "./lib/stage/stage-card.d.ts",
-      "import": "./lib/stage/stage-card.js"
-    },
     "./stage/toolbar": {
       "molstar-src": "./src/stage/toolbar.tsx",
       "types": "./lib/stage/toolbar.d.ts",
@@ -501,6 +501,8 @@
     "./components/button/_test/*": null,
     "./components/caption/_stories/*": null,
     "./components/caption/_test/*": null,
+    "./components/card/_stories/*": null,
+    "./components/card/_test/*": null,
     "./components/choices/_stories/*": null,
     "./components/choices/_test/*": null,
     "./components/color/_stories/*": null,

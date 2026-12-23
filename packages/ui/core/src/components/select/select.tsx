@@ -128,7 +128,7 @@ export function Select(props: SelectProps) {
           return placement === 'inline' ? (
             list
           ) : (
-            <Floating anchor={anchor} placement={placement}>
+            <Floating anchor={anchor} placement={placement} onGone={() => open.set(false)}>
               {list}
             </Floating>
           );
@@ -585,7 +585,7 @@ export function MenuPopover(props: {
     close: (reason) => (reason === 'outside' ? props.onClose() : props.onClose(true)),
   });
   return (
-    <Floating anchor={props.anchor} align="end">
+    <Floating anchor={props.anchor} align="end" onGone={() => props.onClose()}>
       <div
         class={classes.menuPopover}
         role="menu"

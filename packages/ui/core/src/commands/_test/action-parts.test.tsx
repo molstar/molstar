@@ -11,7 +11,7 @@ import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../../components/button/button.js';
 import type { IconRef } from '../../components/icon/icon.js';
-import { openContextMenu } from '../../components/context-menu/context-menu.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
 import { Toolbar } from '../../components/toolbar/toolbar.js';
 import { flush, render } from '../../dom/index.js';
 import { KeyPlatform } from '../../keys/keys.js';
@@ -125,17 +125,13 @@ describe('a part that names a command says it as it is now', () => {
     const { manager, on, run } = setup();
     on.set(true);
     const root = host(() => null);
-    openContextMenu(
-      root,
+    openMenu(
       { x: 0, y: 0 },
       [
         { id: 'a', command: 'spin' },
         { id: 'b', ...missing },
       ],
-      undefined,
-      {
-        source: manager,
-      },
+      { root, source: manager },
     );
     const rows = [...root.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
     expect(rows.map((r) => [r.getAttribute('role'), r.textContent, r.getAttribute('aria-checked')])).toEqual([

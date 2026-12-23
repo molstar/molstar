@@ -9,7 +9,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../_stories/support.js';
-import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
 import { SelectionBar } from '../selection-bar.js';
 import { SelectionSummary } from '../selection-summary.js';
 import { SelectionBench } from './selection-bench.js';
@@ -68,14 +68,12 @@ export const Narrow: StoryObj = {
                 clear={() => {}}
                 focus={() => {}}
                 onMore={(anchor, { side, keyboard }) =>
-                  (side === 'above' ? openMenuAbove : openMenuBelow)(
-                    anchor.parentElement ?? anchor,
-                    anchor,
+                  openMenu(
+                    side === 'above' ? { above: anchor } : { below: anchor },
                     [
                       { id: 'copy', label: 'Copy the names', run: () => {} },
                       { id: 'invert', label: 'Invert the selection', run: () => {} },
                     ],
-                    undefined,
                     { pointer: !keyboard },
                   )
                 }
@@ -136,14 +134,12 @@ export const Summary: StoryObj = {
                     clear={() => {}}
                     focus={() => {}}
                     onMore={(anchor, { side, keyboard }) =>
-                      (side === 'above' ? openMenuAbove : openMenuBelow)(
-                        anchor.parentElement ?? anchor,
-                        anchor,
+                      openMenu(
+                        side === 'above' ? { above: anchor } : { below: anchor },
                         [
                           { id: 'copy', label: 'Copy the names', run: () => {} },
                           { id: 'invert', label: 'Invert the selection', run: () => {} },
                         ],
-                        undefined,
                         { pointer: !keyboard },
                       )
                     }

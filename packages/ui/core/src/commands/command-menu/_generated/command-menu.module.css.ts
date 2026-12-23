@@ -79,6 +79,14 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
   flex-direction: column;
   display: flex;
   overflow: hidden;
+
+  [data-placement="anchored"] > & {
+    width: min(560px, var(--msui-float-width, 100%));
+    border: 0;
+    margin: 0;
+    padding: 0;
+    inset: 0 auto auto 0;
+  }
 }
 
 .msui-command-menu-head {

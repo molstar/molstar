@@ -99,7 +99,9 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - A command preset's values reach commands without a form
 - Command search puts whole words first, then a word's start, letters together, scattered letters
 - Find shows "Nothing found." and a group's true count
-- An open menu follows its button, wraps long values and closes with its viewer
+- Menus, tips, popovers, lists and the command menu under its button follow what they open from and close with it, one
+  menu a button, with mouse, touch, pen and keys; a greyed menu row says why on itself
+- `FloatingCard`: a card with a title, Fold and Close over any content, without the shell
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape
 - Text is measured in its own font inside a shadow root

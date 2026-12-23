@@ -62,8 +62,8 @@ actions), and its view. Code comments cite its sections (`log §2`).
 - `LogView` fills its parent (a flex column; styles §8.4: a view that virtualizes fills the body). A `ViewToolbar`: a
   few icon toggles, each named by its `aria-label`, said in its tooltip, `aria-pressed`: All, Errors, Warnings, Info,
   each kind with its count of entries beside its icon, in its name (what is seen is in the name) and in its tooltip
-  (none: no number); then More filters, the shared menu under its button inside the panel (`openMenuBelow`: no title,
-  the button says it; Escape with the focus back, a press outside; a row run closes it) with the other kinds (Success,
+  (none: no number); then More filters, the shared menu under its button inside the panel (`openMenu`: no title, the
+  button says it; Escape with the focus back, a press outside; a row run closes it) with the other kinds (Success,
   Debug) and, once something wrote with a source, a group of Messages and a source each (run again: every source; the
   filter's own source too while nothing writes it, a kept filter from an earlier session: checked, so it can be
   cleared), checkable rows with their state; its button pressed while a choice in it is on; then the text filter

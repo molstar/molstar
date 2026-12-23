@@ -327,7 +327,7 @@ describe('TabStrip overflow: menu', () => {
     ]);
     expect(rows[2].getAttribute('aria-disabled')).toBe('true');
     // why, never its name again; a tab that gives no reason says the strip's word
-    expect([rows[1], rows[2]].map((r) => r.getAttribute('data-tip'))).toEqual(['Not available now', 'Not yet']);
+    expect([rows[1], rows[2]].map((r) => r.getAttribute('aria-description'))).toEqual(['Not available now', 'Not yet']);
     rows[3].click();
     flush();
     expect(value.value).toBe('seven');

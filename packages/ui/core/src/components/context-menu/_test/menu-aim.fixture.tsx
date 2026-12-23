@@ -18,7 +18,7 @@ import { StageToolbar } from '../../../stage/toolbar.js';
 import { state } from '../../../state.js';
 import { adoptStyles } from '../../../styles/registry.js';
 import type { ToolbarGroup } from '../../toolbar/toolbar.js';
-import { type MenuItem, openContextMenu } from '../context-menu.js';
+import { type MenuItem, openMenu } from '../context-menu.js';
 
 const ran = state('');
 const sub = (id: string): MenuItem[] =>
@@ -148,7 +148,7 @@ const menus = {
   /** A context menu at a point (its flyouts on a rest of 300 ms). */
   openContext(x: number, y: number): void {
     closeContext?.();
-    closeContext = openContextMenu(container, { x, y }, contextItems(), undefined, { pointer: true });
+    closeContext = openMenu({ x, y }, contextItems(), { root: container, pointer: true });
   },
   /** A context menu of a short row and one of a long value: its box, each row's, its label's and its value's. */
   openLong(): { menu: DOMRect; rows: { row: DOMRect; label: DOMRect; hint: DOMRect }[] } {
@@ -158,7 +158,7 @@ const menus = {
       { id: 'short', label: 'Opacity', hint: '50 %', run: () => {} },
       { id: 'long', label: 'Color by confidence', hint: value, run: () => {} },
     ];
-    closeContext = openContextMenu(container, { x: 20, y: 20 }, items, undefined, { pointer: true });
+    closeContext = openMenu({ x: 20, y: 20 }, items, { root: container, pointer: true });
     const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
     for (const a of menu.getAnimations()) a.finish();
     return {

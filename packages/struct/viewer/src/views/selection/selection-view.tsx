@@ -14,7 +14,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import type { Action } from '@molstar/ui/components/action/action';
 import { ActionToolbar, Button, type ActionToolbarItem } from '@molstar/ui/components/button/button';
-import { type MenuItem, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
@@ -75,7 +75,7 @@ export const SelectionId = 'core.tab.selection';
 /** A menu opened under the button pressed (its items read at the press; the button its anchor: `aria-expanded`). */
 const openMenuAt = (e: MouseEvent, items: MenuItem[]) => openMenuBy(e.currentTarget as HTMLElement, items);
 function openMenuBy(el: HTMLElement, items: MenuItem[]) {
-  openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
+  openMenu({ below: el }, items);
 }
 
 /** A button that opens a menu (`aria-haspopup`). */

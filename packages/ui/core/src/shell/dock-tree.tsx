@@ -8,7 +8,7 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '../keys/keys.js';
-import { type MenuItem, openContextMenu } from '../components/context-menu/context-menu.js';
+import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { fitSize } from '../components/view/fit.js';
 import { Badge, badgedLabel, changedProps } from './badge.js';
@@ -61,7 +61,6 @@ import {
   isRemovable,
   hasShown,
   holds,
-  menuRoot,
   sameGroup,
   sameList,
   shownViews,
@@ -766,13 +765,12 @@ export function Tabs(props: {
             onClick={() => shell.select(ref, { by: 'person' })}
             onContextMenu={(e: MouseEvent) => {
               e.preventDefault();
-              openContextMenu(menuRoot(e.currentTarget as Element), { x: e.clientX, y: e.clientY }, props.menu(ref));
+              openMenu({ x: e.clientX, y: e.clientY }, props.menu(ref), { from: e.currentTarget as Element });
             }}
             onKeyDown={(e: KeyboardEvent) => {
               if (isMenuKey(e)) {
                 e.preventDefault();
-                const r = (e.currentTarget as Element).getBoundingClientRect();
-                openContextMenu(menuRoot(e.currentTarget as Element), { x: r.left, y: r.bottom }, props.menu(ref));
+                openMenu({ below: e.currentTarget as Element }, props.menu(ref));
               }
             }}
           >

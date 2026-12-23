@@ -21,7 +21,7 @@ describe('popover CSS', () => {
 
   it('covering a view’s column it pads as the view does; with none, it is at least a docked group wide', () => {
     const own = rule(popover, '.msui-popover-popover');
-    expect(own).toContain('min-width: min(280px, 100vw - 16px)');
+    expect(own).toContain('min-width: min(280px, var(--msui-float-width, 280px))');
     expect(own).toMatch(
       /\[data-column\] > & \{[^}]*min-width: 0;[^}]*padding-inline: var\(--msui-view-pad, var\(--msui-surface-pad\)\)/,
     );

@@ -17,7 +17,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
@@ -122,25 +122,10 @@ function Mark(props: { icon: IconName; tip: string | ReadonlyState<string>; fail
   );
 }
 
-/** Opens a cell's "…" (or the root's Add) at a point, read as it opens. */
-function openMenu(
-  model: StateTreePageModel,
-  ref: string,
-  anchor: HTMLElement,
-  at?: { x: number; y: number },
-  button?: boolean,
-) {
-  const r = anchor.getBoundingClientRect();
+/** Opens a cell's "…" (or the root's Add), its rows read first; none where its page closed meanwhile (`openMenu`). */
+function openCellMenu(model: StateTreePageModel, ref: string, anchor: HTMLElement, at: MenuAt) {
   void model.menu(ref).then((items) => {
-    if (!items.length || !anchor.isConnected) return;
-    openContextMenu(
-      anchor.closest<HTMLElement>('.msui-root') ?? document.body,
-      at ?? { x: r.left, y: r.bottom },
-      items,
-      undefined,
-      // from its "…": the button is its anchor (read after the press: a second press closes it, ui's installMenuPress)
-      button ? { anchor } : undefined,
-    );
+    if (items.length) openMenu(at, items, { from: anchor });
   });
 }
 
@@ -148,7 +133,7 @@ function MoreButton(props: { model: StateTreePageModel; ref: string; label: Read
   return (
     <RowMore
       label={derive(props.label, (l) => `More for ${l}`)}
-      open={(el) => openMenu(props.model, props.ref, el, undefined, true)}
+      open={(el, at) => openCellMenu(props.model, props.ref, el, at)}
     />
   );
 }
@@ -231,7 +216,7 @@ function CellTree(props: { model: StateTreePageModel }) {
           onPick={(r) => model.pick(r.ref)}
           // Space shows or hides the cell, as its eye
           onShowHide={(r) => void model.toggleVisible(r.ref)}
-          onMenu={(r, at, anchor) => openMenu(model, r.ref, anchor, at)}
+          onMenu={(r, at, anchor) => openCellMenu(model, r.ref, anchor, at)}
           aria-label="State tree"
           edge
           render={(r) => rowView(model, r)}

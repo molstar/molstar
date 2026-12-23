@@ -143,7 +143,7 @@ legend entry and the canvas; nine rows and More…; widen and narrow; the select
 - **Parts added**: `ContextMenus`, `installMenuRoutes`, `ListSelection`, `PickStep`, `SelectionBar`, `Breadcrumb`,
   find sources; a new `selection/` folder with its `_spec`.
 - **Struct\*'s viewer**: its atom and canvas menus become routes of two kinds; its rows' Shift and Mod picks go through
-  `ListSelection`; its lists light set members. Seq\*'s context menu keeps `openContextMenu` (unchanged).
+  `ListSelection`; its lists light set members. Seq\*'s context menu keeps `openMenu`.
 - **Edge cases**: a row removed while selected leaves the selection (the app's port decides); an anchor filtered out
   makes the next Shift act as a click; a menu closing after another opened does not clear the other (a token).
 - **Performance**: `extend` over 100k rows is one `set` call, no per-row state; a hover written only on change

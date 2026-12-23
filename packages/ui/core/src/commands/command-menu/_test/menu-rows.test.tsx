@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CommandFormat } from '../../types.js';
 import { flush } from '../../../dom/index.js';
 import { classes } from '../_generated/command-menu.module.css.js';
@@ -193,6 +193,24 @@ describe('the list’s rows', () => {
     expect(metaRule).toMatch(/overflow: hidden/);
     // a box placed at its cell's end spills past the cell's start, over the label
     expect(metaRule).not.toMatch(/justify-self: end/);
+  });
+
+  it('anchored, it floats under its button, follows it, and closes with it (popover §1)', async () => {
+    const anchor = document.body.appendChild(document.createElement('button'));
+    let left = 40;
+    anchor.getBoundingClientRect = () =>
+      ({ left, right: left + 30, top: 10, bottom: 40, width: 30, height: 30 }) as DOMRect;
+    const onClose = vi.fn();
+    const t = mount({ manager: manager([]), placement: 'anchored', anchor, onClose });
+    await Promise.resolve();
+    const menu = t.container.querySelector<HTMLElement>('[data-msui-command-menu]')!;
+    expect(menu.style.transform).toBe('translate(40px, 40px)');
+    left = 90;
+    window.dispatchEvent(new Event('resize'));
+    expect(menu.style.transform).toBe('translate(90px, 40px)');
+    anchor.remove();
+    await Promise.resolve();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('anchored under its button, the menu stays in its group: ⌫ on the empty input does not go up', () => {

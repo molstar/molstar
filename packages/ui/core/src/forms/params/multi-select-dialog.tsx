@@ -107,7 +107,7 @@ export function MultiSelectDialog(props: {
     }
   });
   const el = (
-    <Floating anchor={anchor} placement="below">
+    <Floating anchor={anchor} placement="below" onGone={close}>
       <div
         role="dialog"
         aria-label={props.label}

@@ -42,13 +42,6 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-header {
-  align-items: center;
-  gap: var(--msui-space-1);
-  height: var(--msui-header);
-  padding-inline: calc(var(--msui-view-pad) + var(--msui-inner));
-  flex: none;
-  min-width: 0;
-  display: flex;
   container: msui-view-header / inline-size;
 
   &[data-head="rail"] {
@@ -56,21 +49,6 @@ defineStyles('shell/view.module.css', `@layer msui.components {
     height: var(--msui-shell-head, var(--msui-header));
     padding-top: var(--msui-shell-head-inset, 0px);
   }
-}
-
-.msui-shell-view-title {
-  white-space: nowrap;
-  min-width: 0;
-  font-size: var(--msui-text-sm);
-  font-weight: var(--msui-weight-title);
-  line-height: var(--msui-leading-sm);
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  flex: 1;
-  margin: 0;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-shell-view-title[data-view] {

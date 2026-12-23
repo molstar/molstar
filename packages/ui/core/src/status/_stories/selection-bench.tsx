@@ -11,7 +11,7 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { CommandManager } from '../../commands/manager.js';
-import { openMenuAbove, openMenuBelow } from '../../components/context-menu/context-menu.js';
+import { openMenu } from '../../components/context-menu/context-menu.js';
 import { installTooltips } from '../../components/tooltip/tooltip.js';
 import { For, onCleanup, setAttr, watch } from '../../dom/index.js';
 import { ListSelection } from '../../components/selection/list-selection.js';
@@ -155,12 +155,9 @@ export function SelectionBench(props: { words?: boolean; narrow?: boolean; selec
           actions={actions}
           source={manager}
           onMore={(anchor, { side, keyboard }) => {
-            const open = side === 'above' ? openMenuAbove : openMenuBelow;
-            open(
-              anchor.parentElement ?? anchor,
-              anchor,
+            openMenu(
+              side === 'above' ? { above: anchor } : { below: anchor },
               actions.value,
-              undefined,
               // from the keyboard its first row ringed (context-menu §3)
               { pointer: !keyboard, source: manager },
             );

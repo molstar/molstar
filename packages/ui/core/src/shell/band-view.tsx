@@ -26,7 +26,7 @@ import {
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { type MenuItem, openContextMenu, openMenuBelow } from '../components/context-menu/context-menu.js';
+import { type MenuItem, type MenuAt, openMenu } from '../components/context-menu/context-menu.js';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { across, type BandBox, type BandGeometry, NoBands } from './bands.js';
@@ -181,8 +181,7 @@ function FoldedBand(props: { shell: ShellModel; ref: ViewRef }) {
   on<KeyboardEvent>(el, 'keydown', (e) => {
     if (!isMenuKey(e)) return;
     e.preventDefault();
-    const r = el.getBoundingClientRect();
-    openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });
+    openBandMenu(shell, ref, el, { below: el });
   });
   return el;
 }
@@ -257,8 +256,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
   on<KeyboardEvent>(el, 'keydown', (e) => {
     if (e.defaultPrevented || !isMenuKey(e)) return;
     e.preventDefault();
-    const r = (e.target as Element).getBoundingClientRect();
-    openBandMenu(shell, ref, el, { x: r.left, y: r.bottom });
+    openBandMenu(shell, ref, el, { below: e.target as Element });
   });
   bind(title, (t) => setAttr(el, 'aria-label', t));
   // The fit (shell §2.1, Bands): what its content measures across its edge, told to the model while it shows (its size
@@ -385,9 +383,9 @@ export function bandMenu(shell: ShellModel, ref: ViewRef): MenuItem[] {
 }
 
 /** Opens a band's menu at `at` (its rows read now). */
-function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: { x: number; y: number }): void {
+function openBandMenu(shell: ShellModel, ref: ViewRef, from: Element, at: MenuAt): void {
   const items = bandMenu(shell, ref);
-  if (items.length) openContextMenu(from.closest<HTMLElement>('.msui-root') ?? document.body, at, items);
+  if (items.length) openMenu(at, items, { from });
 }
 
 /**
@@ -407,25 +405,21 @@ function BandEnd(props: {
   const edge = derive(box, (b) => b?.edge ?? 'top');
   // ⋯ only while its menu has rows (Fold is the button beside it, never in the menu)
   const hasMenu = derive([shell.layout, shell.views, shell.absent], () => bandMenu(shell, ref).length > 0);
-  let menu!: HTMLElement;
   const el = (
     <div class={classes.bandEnd} data-band-end="">
       <span
         data-band-menu=""
         hidden={derive(hasMenu, (m) => !m)}
-        ref={(e: HTMLElement) => {
-          menu = e;
-          e.firstElementChild?.setAttribute('aria-haspopup', 'menu');
-        }}
+        ref={(e: HTMLElement) => e.firstElementChild?.setAttribute('aria-haspopup', 'menu')}
       >
         <Button
           variant="ghost"
           size="sm"
           icon={<Icon name="ellipsis" />}
           title={derive(title, (x) => t.layoutMenu(x))}
-          onClick={() => {
-            const r = menu.getBoundingClientRect();
-            openBandMenu(shell, ref, menu, { x: r.left, y: r.bottom });
+          onClick={(e: MouseEvent) => {
+            const button = e.currentTarget as HTMLElement;
+            openBandMenu(shell, ref, button, { below: button });
           }}
         />
       </span>
@@ -500,8 +494,7 @@ function BandHead(props: {
                 icon={<Icon name={EdgeIcons[e]} />}
                 title={t.bandsAt(e)}
                 onClick={(ev: MouseEvent) => {
-                  const at = ev.currentTarget as HTMLElement;
-                  openMenuBelow(at.closest<HTMLElement>('.msui-root') ?? document.body, at, edgeMenu(shell, e));
+                  openMenu({ below: ev.currentTarget as HTMLElement }, edgeMenu(shell, e));
                 }}
               />
             </span>

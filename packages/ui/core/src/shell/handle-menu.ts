@@ -8,7 +8,7 @@
 // too: the drag is the desktop's, `DockDrag`; the menu is not). A click after a drag never reaches it (the drag's).
 
 import { isMenuKey } from '../keys/keys.js';
-import { openMenuBelow } from '../components/context-menu/context-menu.js';
+import { openMenu } from '../components/context-menu/context-menu.js';
 import { eventTarget, on } from '../dom/index.js';
 import { placementRows } from './placement-items.js';
 import type { ShellModel } from './shell-model.js';
@@ -25,9 +25,7 @@ export function handleMenus(shell: ShellModel, root: HTMLElement): void {
     const ref = el?.getAttribute(ViewHandleAttr);
     if (!el || !ref || el.closest('[data-msui-shell]') !== root || !shell.view(ref)) return;
     e.preventDefault();
-    openMenuBelow(el.closest<HTMLElement>('.msui-root') ?? root, el, placementRows(shell, ref), undefined, {
-      pointer: e.detail > 0,
-    });
+    openMenu({ below: el }, placementRows(shell, ref), { pointer: e.detail > 0 });
   };
   on<MouseEvent>(root, 'click', places);
   on<KeyboardEvent>(root, 'keydown', (e) => {

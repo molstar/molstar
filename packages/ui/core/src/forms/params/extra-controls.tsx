@@ -143,7 +143,7 @@ function FieldOptions(props: {
     tab: true,
   });
   return (
-    <Floating anchor={props.anchor} placement="over">
+    <Floating anchor={props.anchor} placement="over" onGone={props.onClose}>
       <ScrollArea
         class={select.list}
         contentClass={select.listContent}

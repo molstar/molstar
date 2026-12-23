@@ -14,7 +14,7 @@
 
   /* Its menus (in the top layer, still its descendants): as tall as the room above, measured as one opens. */
   & [role="menu"] {
-    max-height: var(--msui-stage-menu-room, calc(100vh - var(--msui-space-4)));
+    max-height: var(--msui-stage-menu-room, var(--msui-float-height, 100vh));
   }
 }
 

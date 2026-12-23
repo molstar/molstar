@@ -12,6 +12,7 @@ import type { Child, MaybeReactive } from '../dom/index.js';
 import type { ViewRenderer } from '../dom/view.js';
 import type { BandMode, DockTarget, Rect, ShellLayout, Side, ViewMoves, ViewRef } from './layout.js';
 import type { ShellLabels } from './shell-labels.js';
+import type { CardAt } from '../components/card/floating-card.js';
 import type { ShellModel } from './shell-model.js';
 
 /**
@@ -83,20 +84,11 @@ export interface ViewPlacements {
   readonly home?: true;
   // How the view is drawn over or in place of the content (shell §2.1, An over view as a card)
   /**
-   * Over the content (`frame`, default: its frame with a header and ✕; `card`: its body on a raised card, no header nor
-   * ✕, centred in the content's rectangle clear of the stage's chrome, `ShellModel.contentInsets`): the view's, never a
-   * `place` call's, so one view is never drawn two ways.
+   * Over the content as a card of its size (shell §2.1, An over view as a card), in the content's rectangle clear of the
+   * stage's chrome (`ShellModel.contentInsets`). None: its frame covers the content's share and dims it. The view's,
+   * never a `place` call's, so one view is never drawn two ways.
    */
-  readonly overFrame?: 'frame' | 'card';
-  /** A card's largest size (px; default `CardMax`, 960 × 640). */
-  readonly cardMax?: { readonly width: number; readonly height: number };
-  /**
-   * A framed over view of a size (shell §2.1, An over view of a size): px or a share (`'40%'`) of the content's
-   * rectangle clear of the stage's chrome, each at most all of it; at that rectangle's top right, the content outside it
-   * neither dimmed nor covered (a pick there reaches the content). Without it, the frame covers the content's share and
-   * dims the content.
-   */
-  readonly overSize?: { readonly width: RegionSize; readonly height: RegionSize };
+  readonly card?: OverCard;
   /**
    * In place (`none`, default: its pane maximized; `chrome`: drawn in the content's share, the stage's
    * line, status row and bands kept over it, the content pane not maximized).
@@ -131,8 +123,19 @@ export function regionSizeOf(
 /** A grid's shape, columns × rows (`ShellModel.grid`; shell §2.1, A grid over the free rectangle). */
 export type GridShape = '2x1' | '1x2' | '2x2';
 
-/** A card's largest size when its view gives none (`ViewPlacements.cardMax`; shell §2.1). */
-export const CardMax = Object.freeze({ width: 960, height: 640 });
+/** An over view's card (`ViewPlacements.card`; shell §2.1). */
+export interface OverCard {
+  /** Its place (card §2): `center` (default) dims what lies under it, a corner leaves the rest live. */
+  readonly at?: CardAt;
+  /** px, or a share of that rectangle; never past it. Default 960 × 640 (`CardSize`). */
+  readonly width?: RegionSize;
+  readonly height?: RegionSize;
+  /** Its header (title, menu, ✕), as a window's (default true). `false`: its name and close are the app's, on its line. */
+  readonly header?: false;
+}
+
+/** An over view's card when it gives no size (shell §2.1). */
+export const CardSize = Object.freeze({ width: 960, height: 640 });
 
 /** The edges a band lies at when its view names none (`ViewPlacements.edges`; shell §2.1, Bands). */
 export const DefaultBandEdges: readonly StageSide[] = ['top', 'bottom'];

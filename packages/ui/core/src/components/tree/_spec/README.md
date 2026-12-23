@@ -39,10 +39,12 @@ Code comments cite its sections (`tree §3`).
   else, or where it returns false, `onPick`); where Space is the eye, Enter is the keyboard's pick, as a click: it picks
   the row, Shift+Enter adds it, and it never opens it (opening, a layer's focus of the camera and the surroundings,
   stays the double-click's and the row's Focus action; the author, 2026-12-01: "pick only"). A right-click, Shift+F10
-  and the menu key `onMenu` (the same menu as the row's "…"). A press (a click, Enter, Space) is the selection's
-  (`fromPointer`), or the host's own where it gives `onPick` (it gets the event: a layer list's second click unpicks
-  after a wait); Mod+A and Escape are the selection's (`fromKey`), taken (stopped) only when they act, so an Escape with
-  nothing selected goes on to the next rung (keys K2); a single pick's tree takes neither (below).
+  and the menu key `onMenu` (the same menu as the row's "…"): at the pointer, or by the row itself (`{ below }`, found
+  again when made again), so near the window's end it goes over the row and does not cover it. A press (a click, Enter,
+  Space) is the selection's (`fromPointer`), or the host's own where it gives `onPick` (it gets the event: a layer
+  list's second click unpicks after a wait); Mod+A and Escape are the selection's (`fromKey`), taken (stopped) only when
+  they act, so an Escape with nothing selected goes on to the next rung (keys K2); a single pick's tree takes neither
+  (below).
 - **A key's move is one frame write** (`TreeNavigation`'s `inFrame`, dom §3's frame lane): the row an arrow, Home or End
   moves to is made active, scrolled to and focused in the next frame's tick, the last of that frame's moves only, found
   by its key then (rows that came or went above it meanwhile move it, not the move); so what a focus sets off (the

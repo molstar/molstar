@@ -27,6 +27,7 @@
 | BRIDGE | 2026-12-23 | a photo album in React of the library's parts alone, 519 kB min (react-dom 130), 17 steps by mouse and keys, strict mode, four closes leave no listener or sheet | none: read by the orchestrator | | seven hard places, below; React 19 not tried |
 | OUTSIDE | 2026-12-23 | 1 to 3 ✓; the example: 52 checks in Chrome, development and production, strict mode | none: read by the orchestrator | | no real IME; React's content is empty while the part is made (react §4) |
 | ACTION | 2026-12-23 | 1 to 5 ✓; one shape for seven; kB min: a button with a command 68.0; a menu opens in 2.4 ms (2.3); source +1,729 −1,354 | 7, none blocks: a missing command drew an empty button, a late icon never came, a slow command pressed twice ran twice; fixed | 8, none blocks: Undo could take back a load, or cost a half-filled form; a file taken for another; three tests too weak; fixed, read by the orchestrator | own actions that are no commands yet: Measure, Illumination, show-controls, pane toggles (Struct\*'s) |
+| FLOAT | 2026-12-23 | 1 to 4 ✓; one rule for seven; no box read while nothing moves; a menu built in 3.0 ms (2.4), drawn in 17 (17); 131 cases in Chrome | 8, two block: a second tap on "…" gave two menus; Seq\*'s legend's menu closed by itself; fixed | 7, none blocks: a right press gave two menus, a detached row's menu in the corner, a pen's late click; fixed, read by the orchestrator | the browser's own 200 % zoom and a real pen not tried; `StepCard`, Seq\*'s keys panel and the drag's tip place themselves (SEQDOM) |
 
 ## Open items
 
@@ -42,9 +43,10 @@
     (BUGS 11, THEME).
 - On the base too: a command's form in the menu: what is under its list ("Options", a row of choices) starts left of the rows and is
   cut at the foot, with two lines over it. Done when: it stands on the rows' line, whole (FIND).
+- On the base too: status text is drawn over the axes at the bottom left, one line or three; at 390 px three lines also cross the
+  structure. The stage does not know the axes' corner. Done when: a message stands clear of the axes (TOOLS).
 - What a page from outside met (BRIDGE), each for the lane named; done when `examples/ui-react` needs no way around:
   - `Icon` brings the whole set, 22 kB, into a page whose icons are few: `Button` draws through it, since a name may be any icon (FIX).
-  - `installTooltips`: disposing its scope leaves the tip's element (FLOAT).
   - `CommandMenu` always carries the find mode, 6 kB (FIND), `Tree` its rows' moving, 8 kB (kept: measured, small).
 - **failure**, graphics' (not owned): on this Mac's Dawn the export of smoothed colours reads 50 black vertices, alone on the
   base 7 of 7 runs too, so not from its move (`webgpu-arena-export.test.ts`). It has passed in CI in its old file; in the new

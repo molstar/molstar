@@ -7,16 +7,16 @@ Branch: `claude/independent-ui-7597dc`   Base: `origin/master` at `51e60324c`
 Stages 0 and 1 are merged; the library's design is `.scaffolds/ui/design/independent.md`.
 
 Pictures and measures of the base are taken; the tools and their README are kept outside the repository, their folder known to the
-orchestrator.
+orchestrator. The base's pictures are `before-a`: with animations allowed, since a cut text's look hangs on one.
 
 ## In progress
 
-- FLOAT, `upstream/float`, `.claude/worktrees/iui-float`: started from ACTION's `257d8951c`.
-- FIND, `upstream/find`, `.claude/worktrees/iui-find`: items 3 to 5 now, 1 and 2 after FLOAT.
+- FIND, `upstream/find`, `.claude/worktrees/iui-find`: items 3 to 5 done at `9bb632927`; 1 and 2 after FLOAT, then its review.
+- TEXT, `upstream/text`, `.claude/worktrees/iui-text`: items 1 and 2 done at `0c8dfe252`; 3, the tips and FLOAT's and FIND's cut text after them.
 
 ## Next
 
-1. FLOAT merged; then the rest of FIND, and TEXT.
+1. FIND and TEXT merged; then SHELL.
 
 ## Blocked
 
