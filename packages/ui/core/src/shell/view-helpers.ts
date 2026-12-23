@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { viewIdOf } from './shell-types.js';
 import {
   type GroupNode,
   type LayoutIndex,
@@ -42,8 +43,9 @@ export function shownViews(shell: ShellModel, g: GroupNode | undefined): ViewRef
 }
 
 /** Whether a group has a view that shows (no list made: asked per node while the tree's state is written). */
-export function hasShown(shell: ShellModel, g: GroupNode): boolean {
-  for (const v of g.views) if (shell.shows(v)) return true;
+export function hasShown(shell: ShellModel, g: GroupNode, l: ShellLayout = shell.layout.value): boolean {
+  for (const v of g.views)
+    if (shell.view(v) && !shell.absent.value.has(viewIdOf(v)) && !l.hidden.includes(v)) return true;
   return false;
 }
 
@@ -105,10 +107,8 @@ export function isRemovable(shell: ShellModel, ref: ViewRef | undefined): boolea
 
 /** A group's views closed by the person's ✕ (a window's, a pane's): one act, one undo step (docking L2). */
 export function closeViews(shell: ShellModel, views: readonly ViewRef[]): void {
-  const commit = shell.layoutStep();
-  try {
-    for (const v of views) shell.close(v, { by: 'person' });
-  } finally {
-    commit();
-  }
+  const by = { by: 'person' } as const;
+  shell.act(by, () => {
+    for (const v of views) shell.close(v, by);
+  });
 }

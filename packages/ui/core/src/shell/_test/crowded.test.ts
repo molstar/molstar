@@ -67,6 +67,18 @@ describe('the crowded rule (800 px, three columns)', () => {
     },
   );
 
+  it('a third column that shows again folds another in the same write', () => {
+    const s = crowded('over', 1600);
+    third(s);
+    s.close('outline');
+    s.setWidth(800);
+    s.setArea(800, 600);
+    expect(foldOf(s.layout.value, 'right')).toBeUndefined();
+    s.show('outline');
+    expect(foldOf(s.layout.value, 'right')).toEqual({ by: 'shell' });
+    expect(contentWidth(s, 800)).toBeGreaterThanOrEqual(MinMainSize);
+  });
+
   it('the person’s act that crowded is one undo step with its fold', () => {
     const s = crowded('over', 800);
     const home = findView(s.layout.value, 'outline')!.group.id;

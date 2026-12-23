@@ -36,6 +36,12 @@ export const NoFreeInsets: Insets = Object.freeze({ top: 0, right: 0, bottom: 0,
 type Area = { readonly width: number; readonly height: number };
 
 /**
+ * Whether a group has a view that shows (`ShellModel`'s: registered, not absent, not hidden), in the layout asked about:
+ * a write asks it of the layout it makes, before that is the one shown.
+ */
+export type GroupShows = (g: GroupNode, l?: ShellLayout) => boolean;
+
+/**
  * What the parts docked over the main area cover of each of its edges in `over` (shell §2.1): along the path from the
  * tree's root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside the
  * main area); a left column folded whole as its edge strip, the bottom group folded as nothing (its button is the
@@ -43,7 +49,7 @@ type Area = { readonly width: number; readonly height: number };
  * docked tree draws (`dock-tree.tsx`'s `nodeShows`), `groupShows` the model's (a group with a view that shows). Read
  * from the tree's places, nothing made but the result: a splitter drag writes the layout every frame.
  */
-export function overInsets(l: ShellLayout, groupShows: (g: GroupNode) => boolean): Insets {
+export function overInsets(l: ShellLayout, groupShows: GroupShows): Insets {
   let top = 0;
   let right = 0;
   let bottom = 0;
@@ -64,8 +70,8 @@ export function overInsets(l: ShellLayout, groupShows: (g: GroupNode) => boolean
       let home: Home | undefined;
       if (n === root && rootRow) home = i === 0 ? 'left' : i === last ? 'right' : undefined;
       else if (n === middle && !row && i === last) home = 'bottom';
-      if (!(home ? containerShows(l, c, home, groupShows) : anyShown(c, groupShows))) {
-        if (home === 'left' && anyShown(c, groupShows)) left += EdgeWidth;
+      if (!(home ? containerShows(l, c, home, groupShows) : anyShown(c, groupShows, l))) {
+        if (home === 'left' && anyShown(c, groupShows, l)) left += EdgeWidth;
         continue;
       }
       const size = (c as GroupNode).size ?? DefaultGroupSize;
@@ -108,35 +114,30 @@ function headOf(c: LayoutNode | undefined, home: Home): GroupNode | undefined {
  * whole (the person's fold or the shell's) or none of its groups is open (the right one not while the rail is hidden); the bottom unless every group that shows is
  * its folded head.
  */
-export function containerShows(
-  l: ShellLayout,
-  c: LayoutNode,
-  home: Home,
-  groupShows: (g: GroupNode) => boolean,
-): boolean {
+export function containerShows(l: ShellLayout, c: LayoutNode, home: Home, groupShows: GroupShows): boolean {
   const head = headOf(c, home);
-  if (home === 'bottom') return anyShownBut(c, head?.fold ? head : undefined, groupShows);
+  if (home === 'bottom') return anyShownBut(c, head?.fold ? head : undefined, groupShows, l);
   if (home === 'right' && !l.rail) return false;
-  return !foldsContainer(head, home) && anyOpen(c, groupShows);
+  return !foldsContainer(head, home) && anyOpen(c, groupShows, l);
 }
 
 /** Whether a container has a group with a view that shows (its folded part draws buttons). */
-export function anyShown(n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
-  return anyShownBut(n, undefined, groupShows);
+export function anyShown(n: LayoutNode, groupShows: GroupShows, l: ShellLayout): boolean {
+  return anyShownBut(n, undefined, groupShows, l);
 }
 
-function anyShownBut(n: LayoutNode, skip: GroupNode | undefined, groupShows: (g: GroupNode) => boolean): boolean {
-  if (n.kind === 'group') return n !== skip && groupShows(n);
+function anyShownBut(n: LayoutNode, skip: GroupNode | undefined, groupShows: GroupShows, l: ShellLayout): boolean {
+  if (n.kind === 'group') return n !== skip && groupShows(n, l);
   if (n.kind !== 'split') return false;
-  for (const c of n.children) if (anyShownBut(c, skip, groupShows)) return true;
+  for (const c of n.children) if (anyShownBut(c, skip, groupShows, l)) return true;
   return false;
 }
 
 /** Whether a container has an open group (not folded) with a view that shows. */
-function anyOpen(n: LayoutNode, groupShows: (g: GroupNode) => boolean): boolean {
-  if (n.kind === 'group') return !n.fold && groupShows(n);
+function anyOpen(n: LayoutNode, groupShows: GroupShows, l: ShellLayout): boolean {
+  if (n.kind === 'group') return !n.fold && groupShows(n, l);
   if (n.kind !== 'split') return false;
-  for (const c of n.children) if (anyOpen(c, groupShows)) return true;
+  for (const c of n.children) if (anyOpen(c, groupShows, l)) return true;
   return false;
 }
 
@@ -160,7 +161,7 @@ export function freeRectOf(area: Area, insets: Insets): Rect {
  * root to the content, each sibling that shows at its size (a pane of only hidden or absent views takes none). None
  * while nothing is beside the content: the same object, so the content's share stays `free` itself.
  */
-export function regionInsets(l: ShellLayout, groupShows: (g: GroupNode) => boolean): Insets {
+export function regionInsets(l: ShellLayout, groupShows: GroupShows): Insets {
   let top = 0;
   let right = 0;
   let bottom = 0;
@@ -171,7 +172,7 @@ export function regionInsets(l: ShellLayout, groupShows: (g: GroupNode) => boole
     if (at < 0) break;
     for (let i = 0; i < n.children.length; i++) {
       const c = n.children[i];
-      if (i === at || !anyShown(c, groupShows)) continue;
+      if (i === at || !anyShown(c, groupShows, l)) continue;
       const size = (c as GroupNode).size ?? DefaultGroupSize;
       if (n.dir === 'row') {
         if (i < at) left += size;
@@ -254,7 +255,7 @@ export class FreeRect implements BandStates {
       readonly views: ReadonlyState<ReadonlyMap<string, ShellViewDef>>;
       readonly absent: ReadonlyState<ReadonlySet<string>>;
     },
-    groupShows: (g: GroupNode) => boolean,
+    groupShows: GroupShows,
     maximized?: ReadonlyState<string | undefined>,
   ) {
     const docking = options.docking ?? 'beside';

@@ -22,6 +22,8 @@ export interface PersonActsHost {
   held(): HeldClaims | undefined;
   /** How often something was taken from a hold (`Holds.taken`). */
   taken(): number;
+  /** The layout without what holds have of it (`ShellModel.unheld`): the same value while nothing of it changes. */
+  unheld(): ShellLayout;
   /** An undo step's layout written back under the holds it was under (not a step itself). */
   apply(layout: ShellLayout, held: HeldClaims | undefined): void;
   /** The person's act or gesture changed the layout (once each; an undo too): what is current of it is no more. */
@@ -37,6 +39,7 @@ interface Kept {
 /** The start of an open step. */
 interface Before extends Kept {
   readonly layout: ShellLayout;
+  readonly unheld: ShellLayout;
   readonly taken: number;
 }
 
@@ -121,7 +124,8 @@ export class PersonActs {
       if (--this.#open > 0) return;
       const before = this.#before;
       this.#before = undefined;
-      if (!before || this.#host.layout.value === before.layout) return;
+      // nothing written, of what shows or of what a hold gives back
+      if (!before || (this.#host.layout.value === before.layout && this.#host.unheld() === before.unheld)) return;
       // a write of the same value (a drag's last frame after its release) is no step; taking what a hold had is one,
       // the same as it is kept (a panel a hold hid, opened: shell §2, Holds)
       const same = deepEqual(this.#host.persisted(), before.kept);
@@ -158,6 +162,7 @@ export class PersonActs {
   #now(): Before {
     return {
       layout: this.#host.layout.value,
+      unheld: this.#host.unheld(),
       kept: this.#host.persisted(),
       held: this.#host.held(),
       taken: this.#host.taken(),

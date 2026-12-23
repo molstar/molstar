@@ -28,6 +28,7 @@ import {
 import { unfoldColumn } from './folds.js';
 import type { HeldClaims, Holds } from './holds.js';
 import type { RegionSizing } from './region-sizing.js';
+import type { LayoutWrite } from './shell-moves.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
 import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from './shell-types.js';
 
@@ -43,7 +44,9 @@ export interface LayoutStoreHost {
   view(ref: string): ShellViewDef | undefined;
   /** The model's one layout write (`reveal`: the view moved, shown where it lands). */
   setLayout(layout: ShellLayout, reveal?: ViewRef): void;
-  /** The same of a whole layout from elsewhere, what holds have of it put over it (`Holds.over`). */
+  /** The model's write of an operation (`LayoutWrite`). */
+  readonly write: LayoutWrite;
+  /** A whole layout from elsewhere written, what holds have of it put over it (`Holds.over`), the sizes clamped then. */
   setWhole(layout: ShellLayout): void;
   /** `ShellMoves.move`, and `dock` (into the view's home). */
   move(ref: ViewRef, target: DockTarget, rules: MoveRules): Refusal | undefined;
@@ -129,7 +132,7 @@ export class LayoutStore {
   readonly apply = (l: ShellLayout): void => {
     const h = this.#host;
     h.sizing.reset();
-    h.setWhole(h.sizing.clampSizes(placeMissing(h.placement, l, h.views())));
+    h.setWhole(placeMissing(h.placement, l, h.views()));
   };
 
   /** The named layout the layout is now (shell §2, Layouts): the one applied last (or the default's at the start, after a reset), until the person edits it. */
@@ -192,8 +195,11 @@ export class LayoutStore {
 
   /** Whether a view is at its place in the default layout: shown, in its group there (a view with no place is). */
   atHome(ref: ViewRef): boolean {
+    return this.#atHomeIn(this.#host.layout.value, ref);
+  }
+
+  #atHomeIn(l: ShellLayout, ref: ViewRef): boolean {
     const home = this.#homeOf(ref);
-    const l = this.#host.layout.value;
     const now = findView(l, ref);
     return home === undefined || (!!now && !now.window && now.group.id === home && !l.hidden.includes(ref));
   }
@@ -207,7 +213,8 @@ export class LayoutStore {
     if (rules.locked) return { refused: 'layoutLocked' };
     if (!h.view(ref)) return { refused: 'nowhere' };
     if (rules.chosen && !rules.chosen(ref)) return { refused: 'cannotMove', ref };
-    if (this.atHome(ref)) return { refused: 'unchanged' };
+    // there because a hold brought it: it is what the hold gives back that goes home
+    if (this.atHome(ref) && this.#atHomeIn(h.holds.given(h.layout.value), ref)) return { refused: 'unchanged' };
     const before = h.layout.value;
     const home = this.#homeOf(ref)!;
     const group = findGroup(before, home);
@@ -223,10 +230,13 @@ export class LayoutStore {
     const placed = findView(h.layout.value, ref);
     if (!placed || (h.layout.value === before && placed.group.id !== home)) return { refused: 'cannotMove', ref };
     // its group opens, and the column it is under when that is folded (as `show` does: shell §2, Folds)
-    let l = unfoldColumn(selectView(h.layout.value, ref), placed.group.id);
-    // shown in the right column while the rail is hidden: the rail comes back (as `show` does)
-    if (!l.rail && !placed.window && inRightColumn(l, placed.group.id)) l = setRail(l, true);
-    h.setLayout(l, ref);
+    h.write((from) => {
+      const at = findView(from, ref);
+      if (!at) return from;
+      const l = unfoldColumn(selectView(from, ref), at.group.id);
+      // shown in the right column while the rail is hidden: the rail comes back (as `show` does)
+      return !l.rail && !at.window && inRightColumn(l, at.group.id) ? setRail(l, true) : l;
+    }, ref);
     return undefined;
   }
 

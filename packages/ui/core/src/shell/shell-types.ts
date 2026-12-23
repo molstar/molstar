@@ -500,7 +500,10 @@ export const ruledByPerson = (options: ActOptions | undefined) => options?.by ==
  */
 export type LayoutBy = 'person' | 'app' | 'restore' | 'fit' | `hold:${string}`;
 
-/** A change of the layout as told to `ShellModel.onChange`: one an act, whatever the act wrote on its way. */
+/**
+ * A change of the layout as told to `ShellModel.onChange`: one an act, whatever the act wrote on its way. `previous` is
+ * `layout` itself when only what is kept changed (`ShellModel.unheld`: a view closed that a hold hides).
+ */
 export interface LayoutChange {
   readonly layout: ShellLayout;
   readonly previous: ShellLayout;

@@ -11,10 +11,9 @@
 
 import { edgeHead, foldPlace } from './fold-place.js';
 import { foldGroup, isFolded } from './folds.js';
-import { anyShown, containerShows, EdgeWidth } from './free-rect.js';
+import { anyShown, containerShows, EdgeWidth, type GroupShows } from './free-rect.js';
 import type { Held, Holds } from './holds.js';
 import {
-  type GroupNode,
   type LayoutNode,
   MinGroupSize,
   MinMainSize,
@@ -46,7 +45,7 @@ function holdsMain(n: LayoutNode): boolean {
  */
 export function eachColumn(
   l: ShellLayout,
-  groupShows: (g: GroupNode) => boolean,
+  groupShows: GroupShows,
   visit: (node: LayoutNode, side: SideColumn | undefined, takes: ColumnTakes) => void,
 ): void {
   const root = l.root;
@@ -60,8 +59,8 @@ export function eachColumn(
         if (i === at) continue;
         const c = n.children[i];
         const side = n === root ? (i === 0 ? 'left' : i === last ? 'right' : undefined) : undefined;
-        if (side ? containerShows(l, c, side, groupShows) : anyShown(c, groupShows)) visit(c, side, 'size');
-        else visit(c, side, side === 'left' && anyShown(c, groupShows) ? 'edge' : 'none');
+        if (side ? containerShows(l, c, side, groupShows) : anyShown(c, groupShows, l)) visit(c, side, 'size');
+        else visit(c, side, side === 'left' && anyShown(c, groupShows, l) ? 'edge' : 'none');
       }
     }
     n = n.children[at];
@@ -77,7 +76,7 @@ function leastOf(n: LayoutNode): number {
 }
 
 /** The least width the columns beside the main area and the rail take of the shell's (px). */
-export function leastWidth(l: ShellLayout, groupShows: (g: GroupNode) => boolean): number {
+export function leastWidth(l: ShellLayout, groupShows: GroupShows): number {
   let w = l.rail ? RailWidth : 0;
   eachColumn(l, groupShows, (c, _, takes) => {
     if (takes === 'size') w += leastOf(c);
@@ -87,7 +86,7 @@ export function leastWidth(l: ShellLayout, groupShows: (g: GroupNode) => boolean
 }
 
 /** The side columns that draw at their size, as bits (left 1, right 2). */
-export function openColumns(l: ShellLayout, groupShows: (g: GroupNode) => boolean): number {
+export function openColumns(l: ShellLayout, groupShows: GroupShows): number {
   let open = 0;
   eachColumn(l, groupShows, (_, side, takes) => {
     if (side && takes === 'size') open |= Bit[side];
@@ -133,7 +132,7 @@ export class CrowdedRule {
     prev: ShellLayout,
     next: ShellLayout,
     width: number,
-    groupShows: (g: GroupNode) => boolean,
+    groupShows: GroupShows,
     person = false,
   ): { readonly layout: ShellLayout; readonly changed: boolean } {
     // a write that moves no column (a window's rectangle, a region pane's size) reads nothing
@@ -192,7 +191,7 @@ export class CrowdedRule {
    * The side column to fold: the one opened last that did not open now, else the one opened now; one that folds. None
    * while one column alone takes its size (a shell narrower than one column and the main area is compact's, §3.7).
    */
-  #pick(l: ShellLayout, fresh: number, tried: number, groupShows: (g: GroupNode) => boolean): SideColumn | undefined {
+  #pick(l: ShellLayout, fresh: number, tried: number, groupShows: GroupShows): SideColumn | undefined {
     let sized = 0;
     eachColumn(l, groupShows, (_, __, takes) => {
       if (takes === 'size') sized++;

@@ -195,26 +195,32 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   `app` (an operation that says no one), `hold:<name>` (as the hold begins and as it lets go), `restore`, `fit` (the
   shell fitting what shows: its width or the main area's size, a view that shows on a condition). One change an act, at
   its end, `previous` the layout before it: an act's steps on the way are never told, and one inside another is the
-  outer one's. A listener that writes is told after every listener heard the change before. Every way in says it: a
-  control, a key, a command (its `origin`), a drag (each of its writes; the undo step at its end), a press that raises a
-  window. `ActOptions.under: 'app'`: the person's act through the app's own control is said as theirs under the app's
-  rules (no lock, no chosen views, no undo step). Why: a panel closed by the person is remembered and one a tour hid is
-  not; a reader of the bare layout cannot tell them, nor a move's steps from a close.
+  outer one's (`act(options, fn)`: several operations as one, a window's views closed). A change only of what is kept (a
+  view closed that a hold hides) is told too, `layout` the same value: a reader that stores the layout writes it. A
+  listener that writes is told after every listener heard the change before. Every way in says it: a control, a key, a
+  command (its `origin`), a drag (each of its writes; the undo step at its end), a press that raises a window.
+  `ActOptions.under: 'app'`: the person's act through the app's own control is said as theirs under the app's rules (no
+  lock, no chosen views, no undo step). Why: a panel closed by the person is remembered and one a tour hid is not; a
+  reader of the bare layout cannot tell them, nor a move's steps from a close.
 - **Holds** (`hold(name, change, { owner, signal })`, `holds.ts`, `shell-holds.ts`): the layout changed for a while.
   `change` is a function of the layout value; `release()` gives back what it changed but what someone else, the person
   or the app, changed since. A layout is read as **parts** (the rail; a view's place, and whether it is hidden; a
   group's open view, fold and length; a docked size; a band's mode and fold; a window's rectangle): a hold claims the
   parts it changed, each with the value it wants; under them lies what each is without any hold. So several last at once
   and let go in any order, a part two want staying while either lasts; a part someone else writes is no hold's from then
-  on (opened and closed again by the person, it stays closed). A shell's own fit takes nothing. Views moved: the
-  structure untouched since, it comes back whole; else each view goes back beside what was next to it. A fold a hold
-  makes is the shell's (`by: 'shell'`); a part that rests or wakes under it is so once the hold lets go.
+  on (opened and closed again by the person, it stays closed). A shell's own fit takes nothing. **An operation that
+  finds the layout as it asks because of a hold** (a view closed that it hides, a group folded that it folded) is asked
+  of the layout without holds as well, in the one write every operation passes (`LayoutWrite`: a function of the layout
+  it is given), so it stays as asked once the hold lets go. Views moved: the structure untouched since, it comes back
+  whole; else each view goes back beside what was next to it. A fold a hold makes is the shell's (`by: 'shell'`); a part
+  that rests or wakes under it is so once the hold lets go.
   - **Its end**: `release`, its `owner` (a view) closed, hidden or gone, its `signal` aborted, or another hold of its
     name (in one change). An owner that is not there, and a `change` that throws, hold nothing.
-  - **Never kept**: `save`, the keeper and the undo steps have the layout without holds (`unheld`), and a hold is no
-    undo step. A `restore` or an undo is put under what is held; the person's act that took a part from a hold is a
-    step, and its undo holds the part again. A whole layout chosen (`applyLayout`, `resetLayout`) is written as it is:
-    every hold lets go of what it had.
+  - **Never kept**: `save` (a window's kept rectangle too), the keeper and the undo steps have the layout without holds
+    (`unheld`, one value while nothing of it changes), and a hold is no undo step. A `restore` or an undo is put under
+    what is held, the sizes fitted to the shell after; the person's act that took a part from a hold is a step, and its
+    undo holds the part again. A whole layout chosen (`applyLayout`, `resetLayout`) is written as it is: every hold lets
+    go of what it had.
   - Why: a mode, a tour or a focus that hides panels has one way back, which never undoes what the person did meanwhile.
     Why parts, not the layout before: a layout put back whole loses the person's changes, and two holds could end in one
     order only.

@@ -385,7 +385,15 @@ export class StagePlacements {
         : placement === 'band'
           ? { placement, side: side ?? this.firstEdge(ref) }
           : { placement };
-    if (motionOf(before, to) === 'none') return { ok: true, changed: false };
+    if (motionOf(before, to) === 'none') {
+      // as a hold put it: what the hold gives back is as asked too (shell §2, Holds)
+      if (s.unheld !== s.layout.value) {
+        if (placement === 'off') s.close(ref, { by });
+        else if (placement === 'beside') this.#beside(ref, to.side!, by);
+        else if (placement === 'band') s.move(ref, { kind: 'band', edge: to.side! }, { by });
+      }
+      return { ok: true, changed: false };
+    }
     const refused = batch(() => {
       switch (placement) {
         case 'off': {

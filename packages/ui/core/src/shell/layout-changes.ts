@@ -5,23 +5,27 @@
  */
 
 import { type ReadonlyState, reportUnhandledError } from '@molstar/core/reactive';
+import { sameData } from '@molstar/core/util/object';
 import type { ShellLayout } from './layout.js';
 import type { LayoutBy, LayoutChange } from './shell-types.js';
 
 /**
  * Who changes the layout, and who is told (shell §2, Who did it), a collaborator of `ShellModel`. An act is one change,
- * whatever it writes on its way: its listeners are told once, at its end, by whom it began.
+ * whatever it writes on its way: its listeners are told once, at its end, by whom it began. A change of what is kept is
+ * one too, though nothing shows of it (a view closed that a hold hides: shell §2, Holds).
  */
 export class LayoutChanges {
   readonly #layout: ReadonlyState<ShellLayout>;
+  readonly #unheld: () => ShellLayout;
   readonly #listeners = new Set<(change: LayoutChange) => void>();
   #by: LayoutBy | undefined;
   /** What waits for the act's end, and the changes not told yet (a listener that writes adds one). */
   readonly #after: (() => void)[] = [];
   #telling = false;
 
-  constructor(layout: ReadonlyState<ShellLayout>) {
+  constructor(layout: ReadonlyState<ShellLayout>, unheld: () => ShellLayout) {
     this.#layout = layout;
+    this.#unheld = unheld;
   }
 
   /** Who the act in flight is by; none: no act. */
@@ -34,13 +38,14 @@ export class LayoutChanges {
     if (this.#by !== undefined) return fn();
     this.#by = by;
     const previous = this.#layout.value;
+    const kept = this.#unheld();
     try {
       return fn();
     } finally {
       this.#by = undefined;
       const layout = this.#layout.value;
       // a drag writes a layout a frame: with nobody to tell, nothing is made
-      if (layout !== previous && this.#listeners.size)
+      if (this.#listeners.size && (layout !== previous || !sameData(this.#unheld(), kept)))
         this.#after.push(() => this.#tell({ layout, previous, by }));
       if (this.#after.length) this.#flush();
     }

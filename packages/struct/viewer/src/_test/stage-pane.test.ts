@@ -162,13 +162,13 @@ describe('the stage pane', () => {
         args,
         origin && { origin },
       );
-      return new Set(told);
+      return [...told];
     };
-    expect(await as('view.open', { view: 'pae' }, 'person')).toEqual(new Set(['person']));
-    expect(await as('view.pop-out', { pane: 'pae' }, 'person')).toEqual(new Set(['person']));
-    expect(await as('view.dock', { pane: 'pae' }, 'script')).toEqual(new Set(['app']));
-    expect(await as('view.show-tabs', {}, 'person')).toEqual(new Set(['person']));
-    expect(await as('view.close', { pane: 'pae' }, 'person')).toEqual(new Set(['person']));
+    expect(await as('view.open', { view: 'pae' }, 'person')).toEqual(['person']);
+    expect(await as('view.pop-out', { pane: 'pae' }, 'person')).toEqual(['person']);
+    expect(await as('view.dock', { pane: 'pae' }, 'script')).toEqual(['app']);
+    expect(await as('view.show-tabs', {}, 'person')).toEqual(['person']);
+    expect(await as('view.close', { pane: 'pae' }, 'person')).toEqual(['person']);
     expect(shell.canUndoLayout.value).toBe(false);
     // the open list never emptied on the way of a move
     expect(lists).toEqual([[], ['ext.pane.pae'], []]);

@@ -10,15 +10,18 @@
 // Who changed the layout, from the view (shell §2, Who did it): a press, a key, a drag and a splitter are the person's;
 // a hold's demo (the story) driven as a person does: what they opened during the tour stays.
 
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flush, flushFrame, render } from '../../dom/index.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { HoldDemo } from '../_stories/folds.stories.js';
+import { KeeperDemo } from '../_stories/keeper.stories.js';
+import { edgeMenu } from '../band-view.js';
 import { dockLoader } from '../dock-load.js';
 import { findGroup, findView, viewOpen } from '../layout.js';
 import type { LayoutChange, ShellModel } from '../shell-model.js';
 import { mountDocked } from './dock-geometry.js';
-import { key, type Mounted } from './fixture.js';
+import { closeViews } from '../view-helpers.js';
+import { key, type Mounted, probeView } from './fixture.js';
 
 beforeAll(() => dockLoader.load());
 
@@ -83,6 +86,50 @@ describe('every way in says who', () => {
     flush();
     expect(by(() => m.win('files')!.dispatchEvent(pointer('pointerdown', { x: 1, y: 1 })))).toEqual(['person']);
   });
+});
+
+describe('several operations of one press are one change', () => {
+  it('a window of three tabs closed by its ✕; one step', () => {
+    const { m, by } = mount();
+    m.shell.float('files');
+    for (const v of ['notes', 'outline']) m.shell.dock(v, findView(m.shell.layout.value, 'files')!.group.id);
+    flush();
+    expect(findView(m.shell.layout.value, 'files')!.group.views).toHaveLength(3);
+    expect(by(() => closeViews(m.shell, ['files', 'notes', 'outline']))).toEqual(['person']);
+    expect(m.shell.undoLayout()).toBe(true);
+    expect(m.shell.canUndoLayout.value).toBe(false);
+  });
+
+  it('a folded band hidden, shown from its edge’s menu', () => {
+    const { m, by } = mount();
+    m.shell.registerViews([probeView('strip', { home: 'band' }).def]);
+    m.shell.show('strip');
+    m.shell.bands.fold('strip', true);
+    m.shell.close('strip');
+    const row = edgeMenu(m.shell, 'top').find((i) => (i as { id?: string }).id === 'band-open:strip') as {
+      run(): void;
+    };
+    expect(by(() => row.run())).toEqual(['person']);
+    expect(m.shell.bands.of('strip')?.folded).toBeFalsy();
+  });
+});
+
+it('the Keeper story says each write', async () => {
+  vi.useFakeTimers();
+  let shell!: ShellModel;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const dispose = render(() => <KeeperDemo setup={(s) => (shell = s)} />, root);
+  cleanup = () => {
+    dispose();
+    root.remove();
+  };
+  flush();
+  const said = () => root.querySelector('[data-writes]')!.textContent;
+  shell.float('inspect');
+  await vi.advanceTimersByTimeAsync(200);
+  flush();
+  expect(said()).toMatch(/^\d+$/);
 });
 
 describe('the Hold story', () => {

@@ -93,6 +93,8 @@ export class Holds {
   readonly #base = new Map<PartKey, Claim>();
   #shape: Shape | undefined;
   #taken = 0;
+  /** What layouts are without any hold (`given`), kept while no claim changes: a drag's readers ask it a frame. */
+  #given = new WeakMap<ShellLayout, ShellLayout>();
 
   /** How often someone else took what a hold had: a number that grows. */
   get taken(): number {
@@ -123,6 +125,7 @@ export class Holds {
     fit: (l: ShellLayout) => ShellLayout = (x) => x,
   ): ShellLayout {
     const next = shellFolds(l, fit(change(l)));
+    if (next !== l) this.#touch();
     const under = this.#base.size ? this.given(l) : undefined;
     const wanted = under && shellFolds(under, change(under));
     const was = shapeOf(l);
@@ -165,6 +168,7 @@ export class Holds {
     h.claims.clear();
     h.moved = false;
     this.#sweep();
+    this.#touch();
     // nothing moved by another hold is left: the structure as it was before the first
     const whole = this.#moved() ? undefined : this.#shape;
     const next = give(l, back, whole);
@@ -189,7 +193,23 @@ export class Holds {
 
   /** `l` as it is without any hold (what is saved, and an undo step's): the same value when nothing is held. */
   given(l: ShellLayout): ShellLayout {
-    return this.#base.size || this.#shape ? give(l, this.#base, this.#shape) : l;
+    if (!this.active) return l;
+    let g = this.#given.get(l);
+    if (!g) {
+      g = give(l, this.#base, this.#shape);
+      this.#given.set(l, g);
+    }
+    return g;
+  }
+
+  /** Whether anything of the layout is held. */
+  get active(): boolean {
+    return this.#base.size > 0 || !!this.#shape;
+  }
+
+  /** A claim or the base changed: what was given back is made again. */
+  #touch(): void {
+    this.#given = new WeakMap();
   }
 
   /**
@@ -197,8 +217,11 @@ export class Holds {
    * (the shell's own fits take nothing).
    */
   follow(prev: ShellLayout, next: ShellLayout, takes: boolean): void {
-    if (prev === next || !(this.#base.size || this.#shape)) return;
-    if (this.#shape && shapeOf(prev) !== shapeOf(next)) this.#shape = undefined;
+    if (prev === next || !this.active) return;
+    if (this.#shape && shapeOf(prev) !== shapeOf(next)) {
+      this.#shape = undefined;
+      this.#touch();
+    }
     if (!takes) return;
     for (const key of [...this.#base.keys()]) if (!same(read(prev, key), read(next, key))) this.#take(key);
   }
@@ -210,6 +233,7 @@ export class Holds {
   }
 
   #forget(key: PartKey): void {
+    this.#touch();
     for (const h of this.#holds) h.claims.delete(key);
     this.#base.delete(key);
   }
@@ -220,20 +244,27 @@ export class Holds {
   }
 
   /**
-   * An operation that changes nothing of the layout shown but would without the holds (a part rests under a hold that
-   * folded it): what the holds give back is as it says.
+   * What an operation makes of the layout without the holds, theirs to give back: a part it finds as it asks because a
+   * hold made it so (a view hidden, closed now; a group folded that rests now) is as it says once the hold lets go.
+   * What it changes of the layout shown is its writer's anyway (`follow`).
    */
   under(l: ShellLayout, op: (l: ShellLayout) => ShellLayout): void {
-    if (!this.#base.size) return;
-    const next = op(this.given(l));
+    if (!this.active) return;
+    const was = this.given(l);
+    const next = op(was);
+    if (next === was) return;
     for (const [key, c] of this.#base) {
       const value = read(next, key);
       if (!same(c.value, value)) this.#base.set(key, { value, from: next });
     }
+    // the structure given back is the one it made
+    if (this.#shape && shapeOf(was) !== shapeOf(next)) this.#shape = { ...this.#shape, was: next };
+    this.#touch();
   }
 
   /** What `h` claims forgotten, not given back (the layout it was on is replaced). */
   drop(h: Held): void {
+    if (h.claims.size) this.#touch();
     h.claims.clear();
     h.moved = false;
     this.#sweep();
@@ -241,7 +272,8 @@ export class Holds {
 
   /** Every hold lets go of all it changed (a layout someone chose is written whole), the holds going on empty. */
   forget(): void {
-    if (this.#base.size || this.#shape) this.#taken++;
+    if (this.active) this.#taken++;
+    this.#touch();
     for (const h of this.#holds) {
       h.claims.clear();
       h.moved = false;
@@ -252,7 +284,7 @@ export class Holds {
 
   /** The claims now, to `recall`; undefined when nothing is held. */
   claimed(): HeldClaims | undefined {
-    if (!this.#base.size && !this.#shape) return undefined;
+    if (!this.active) return undefined;
     return {
       of: new Map(this.#holds.map((h) => [h, { claims: new Map(h.claims), moved: h.moved }])),
       base: new Map(this.#base),
@@ -262,6 +294,7 @@ export class Holds {
 
   /** The claims as they were (`claimed`), of the holds that still last; a hold begun since keeps its own. */
   recall(claims: HeldClaims | undefined): void {
+    this.#touch();
     const since = new Map(this.#base);
     for (const h of this.#holds) {
       const was = claims?.of.get(h);
@@ -279,6 +312,7 @@ export class Holds {
 
   /** A whole layout from elsewhere (a restore, an undo) held as the one before it was: `l` is what the holds give back. */
   over(l: ShellLayout): ShellLayout {
+    this.#touch();
     this.#shape = undefined;
     for (const h of this.#holds) h.moved = [...h.claims.keys()].some((k) => kindOf(k) === 'place');
     if (!this.#base.size) return l;
@@ -292,6 +326,7 @@ export class Holds {
     for (const [key, c] of top) if (!same(read(next, key), c.value)) this.#forget(key);
     const now = shapeOf(next);
     this.#shape = now !== shapeOf(l) ? { was: l, now } : undefined;
+    this.#touch();
     return next;
   }
 }

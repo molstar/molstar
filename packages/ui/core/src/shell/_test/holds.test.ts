@@ -14,12 +14,16 @@ import {
   edgeOf,
   findGroup,
   findView,
+  MinMainSize,
   moveView,
+  RailWidth,
   removeView,
   resizeNode,
   RightGroup,
+  selectView,
   setHidden,
   setRail,
+  setWindowRect,
   type ShellLayout,
   viewOpen,
 } from '../layout.js';
@@ -162,7 +166,8 @@ describe('a hold gives back what it changed', () => {
       return removeView(x, 'plot');
     });
     expect(value(s).windows).toHaveLength(2);
-    expect(json(s.save())).toBe(json({ ...JSON.parse(before), ...(s.save().places && { places: s.save().places }) }));
+    // neither the windows nor a rectangle of theirs is kept
+    expect(json(s.save())).toBe(before);
     h.release();
     expect(json(value(s))).toBe(before);
   });
@@ -382,6 +387,154 @@ describe('a hold and what is kept', () => {
   });
 });
 
+describe('an operation that finds the layout as it asks because of a hold', () => {
+  const held = (change: (l: ShellLayout) => ShellLayout, op: (s: ShellModel) => void) => {
+    const s = shell();
+    const h = s.hold('tour', change);
+    const shown = json(value(s));
+    op(s);
+    expect(json({ ...value(s), seq: 0 })).toBe(json({ ...(JSON.parse(shown) as ShellLayout), seq: 0 }));
+    const saved = json(s.save());
+    h.release();
+    expect(json({ ...s.save(), seq: 0 })).toBe(json({ ...(JSON.parse(saved) as ShellLayout), seq: 0 }));
+    return s;
+  };
+
+  it('a view closed that it hides stays closed, the person’s, the app’s or placed off', () => {
+    for (const close of [(s: ShellModel) => void s.close('log', P), (s: ShellModel) => void s.close('log')])
+      expect(value(held((l) => setHidden(l, 'log', true), close)).hidden).toEqual(['log']);
+    // one the app placed at its home leaves the layout as it closes
+    const s = shell();
+    const h = s.hold('tour', (l) => setHidden(l, 'plot', true));
+    s.place('plot', 'off');
+    h.release();
+    expect(findView(value(s), 'plot')).toBeUndefined();
+  });
+
+  it('a view shown, a tab selected, a size, the rail, a window’s rectangle, a move: as asked', () => {
+    let s = shell();
+    s.close('log');
+    let h = s.hold('tour', (l) => setHidden(l, 'log', false));
+    s.show('log');
+    h.release();
+    expect(value(s).hidden).toEqual([]);
+    s = shell();
+    h = s.hold('tour', (l) => selectView(l, 'tasks'));
+    s.show('tasks', P);
+    h.release();
+    expect(findGroup(value(s), RightGroup)!.group.active).toBe('tasks');
+    s = shell();
+    h = s.hold('tour', (l) => resizeNode(l, RightGroup, 420));
+    s.resize(RightGroup, 420, P);
+    h.release();
+    expect(findGroup(value(s), RightGroup)!.group.size).toBe(420);
+    s = held(
+      (l) => setRail(l, false),
+      (x) => x.toggleRail(false, P),
+    );
+    expect(value(s).rail).toBe(false);
+    s = held(
+      (l) => moveView(l, 'tasks', { kind: 'edge', home: 'bottom' }),
+      (x) => void x.move('tasks', { kind: 'edge', home: 'bottom' }, P),
+    );
+    expect(groupOf(s, 'tasks')).toBe(groupOf(s, 'log'));
+    expect(findGroup(value(s), RightGroup)!.group.views).toEqual(['notes']);
+  });
+
+  it('is told, once, and is an undo step of the person’s', () => {
+    const s = shell();
+    const h = s.hold('tour', quiet);
+    const told: string[] = [];
+    s.onChange((c) => told.push(c.by));
+    s.close('log', P);
+    s.close('log', P);
+    expect(told).toEqual(['person']);
+    expect(s.undoLayout(P)).toBe(true);
+    h.release();
+    expect(value(s).hidden).toEqual([]);
+  });
+
+  it('a rest under a hold is written by the keeper', async () => {
+    vi.useFakeTimers();
+    const s = shell();
+    const written: ShellLayout[] = [];
+    keepLayout(s, { read: () => undefined, write: (v) => void written.push(v as ShellLayout) });
+    s.hold('tour', quiet);
+    s.rest(RightGroup);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written).toHaveLength(1);
+    expect(findGroup(written[0], RightGroup)!.group.fold).toEqual({ by: 'part' });
+  });
+});
+
+describe('a hold and the sizes', () => {
+  it('an undo and a restore under a hold leave the main area its least width', () => {
+    const s = shell({}, 1000);
+    const left = groupOf(s, 'files');
+    const stored = s.save();
+    s.close('log', P);
+    s.hold('wide', (l) => resizeNode(l, left, 900));
+    const main = () =>
+      1000 - RailWidth - findGroup(value(s), left)!.group.size! - findGroup(value(s), RightGroup)!.group.size!;
+    expect(main()).toBeGreaterThanOrEqual(MinMainSize);
+    s.undoLayout(P);
+    expect(main()).toBeGreaterThanOrEqual(MinMainSize);
+    s.restore(stored);
+    expect(main()).toBeGreaterThanOrEqual(MinMainSize);
+    expect(json({ ...s.save(), seq: 0 })).toBe(json({ ...stored, seq: 0 }));
+  });
+
+  it('a held window’s rectangle is never kept, closed or docked meanwhile', () => {
+    for (const act of [
+      (s: ShellModel) => void s.close('guide', P),
+      (s: ShellModel) => s.dock('guide', RightGroup, P),
+      (s: ShellModel) => void s.move('guide', { kind: 'edge', home: 'left' }, P),
+    ]) {
+      const s = shell();
+      const rect = { x: 40, y: 50, width: 320, height: 330 };
+      s.show('guide');
+      s.setWindowRect(groupOf(s, 'guide'), rect);
+      s.hold('tour', (l) => setWindowRect(l, findView(l, 'guide')!.group.id, { ...rect, x: 200, width: 500 }));
+      act(s);
+      expect(s.save().places?.guide).toEqual(rect);
+    }
+  });
+
+  it('a pane beside the content gives way while a hold opens a panel, and gets its size back', () => {
+    const s = shell({}, 1200);
+    s.setArea(500, 800);
+    s.resize(groupOf(s, 'plot'), 260, P);
+    const size = () => findGroup(value(s), groupOf(s, 'plot'))!.group.size;
+    expect(size()).toBe(260);
+    const saved = json(s.save());
+    const h = s.hold('tour', (l) => resizeNode(l, RightGroup, 500));
+    s.setArea(340, 800);
+    expect(size()).toBeLessThan(260);
+    expect(json(s.save())).toBe(saved);
+    h.release();
+    s.setArea(500, 800);
+    expect(size()).toBe(260);
+    // one the person sized meanwhile is theirs
+    s.setArea(340, 800);
+    s.resize(groupOf(s, 'plot'), 100, P);
+    s.setArea(500, 800);
+    expect(size()).toBe(100);
+  });
+});
+
+it('the layout without holds is one value while nothing changes, a crowded fold among them', () => {
+  const s = shell();
+  s.hold('tour', quiet);
+  expect(s.unheld).toBe(s.unheld);
+  const c = shell({ docking: 'over' }, 1600);
+  c.move('outline', { kind: 'split', node: 'main', side: 'right' }, P);
+  c.setWidth(800);
+  expect(isFolded(value(c), RightGroup)).toBe(true);
+  const was = c.unheld;
+  expect(isFolded(was, RightGroup)).toBe(false);
+  expect(c.unheld).toBe(was);
+});
+
 describe('a hold and a crowded shell', () => {
   it('a panel a hold opens in a narrow shell folds another; released, all is as it was', () => {
     const s = shell({ docking: 'over' }, 1600);
@@ -432,7 +585,9 @@ describe('who changed the layout', () => {
     expect(by(() => s.close('log', P))).toEqual(['person']);
     expect(by(() => s.show('log'))).toEqual(['app']);
     expect(by(() => s.select('tasks', P))).toEqual(['person']);
-    expect(by(() => s.undoLayout())).toEqual(['person']);
+    expect(by(() => s.undoLayout(P))).toEqual(['person']);
+    s.close('log', P);
+    expect(by(() => s.undoLayout())).toEqual(['app']);
     expect(by(() => s.resetLocation('plot', P))).toEqual([]);
     expect(by(() => s.place('notes', 'beside', 'left', P))).toEqual(['person']);
     expect(by(() => s.grid(['plot'], '2x1'))).toEqual(['app']);

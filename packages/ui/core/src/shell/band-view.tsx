@@ -555,13 +555,10 @@ export function edgeMenu(shell: ShellModel, edge: Side): MenuItem[] {
           if (open) return shell.bands.fold(ref, true, P);
           if (!band) return void shell.place(ref, 'band', edge, P);
           // shown and unfolded in one undo step
-          const step = shell.layoutStep();
-          try {
+          shell.act(P, () => {
             if (!shell.shows(ref)) shell.show(def.id, P);
             if (shell.bands.of(ref)?.folded) shell.bands.fold(ref, false, P);
-          } finally {
-            step();
-          }
+          });
         },
       },
     ];

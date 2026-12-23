@@ -157,8 +157,11 @@ export class PanePlaces {
   /** The pane back in the panel (docked, on the rail), its floating box kept for the next Pop out. */
   dock(id: string, act?: ActOptions): void {
     // one move (the shell's `dock`): into the panel, shown there
-    this.#shell.dock(id, undefined, act);
-    this.#shell.show(id, act);
+    // one act: the shell's readers are told of it once
+    this.#shell.act(act ?? {}, () => {
+      this.#shell.dock(id, undefined, act);
+      this.#shell.show(id, act);
+    });
     this.#panes.set(id, { floating: false, ...(this.#panes.get(id)?.rect ? { rect: this.#panes.get(id)!.rect } : {}) });
   }
 

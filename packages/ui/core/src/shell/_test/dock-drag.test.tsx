@@ -15,6 +15,7 @@ import { announcerRegion } from '../../testing/announcer.js';
 import { Stage, ToolChip } from '../../stage/stage.js';
 import { StageModel } from '../../stage/stage-model.js';
 import { dockLoader } from '../dock-load.js';
+import { foldGroup } from '../folds.js';
 import { findGroup, findView, inRegion, railGroup } from '../layout.js';
 import { Main, mountDocked } from './dock-geometry.js';
 import { type Mounted, probeView } from './fixture.js';
@@ -862,6 +863,31 @@ describe('dock-drag: folded parts', () => {
     expect(foldOf(m, lower)).toEqual({ by: 'part' });
     // A hover is not the person's press: no undo step.
     expect(m.shell.canUndoLayout.value).toBe(false);
+  });
+
+  it('a fold a hold made comes back as the hold’s: left, cancelled, and let go with it', () => {
+    vi.useFakeTimers();
+    const m = mount();
+    m.shell.splitBelow('outline');
+    const lower = groupOf(m, 'outline').id;
+    const before = m.shell.save();
+    const h = m.shell.hold('tour', (l) => foldGroup(l, lower));
+    flush();
+    const t = tab(m, 'Files');
+    drag(m, t, [40, 16], [790, 584], false);
+    vi.advanceTimersByTime(500);
+    expect(foldOf(m, lower)).toBeUndefined();
+    move(m, t, 430, 300);
+    expect(foldOf(m, lower)).toEqual({ by: 'shell' });
+    move(m, t, 790, 584);
+    vi.advanceTimersByTime(500);
+    expect(foldOf(m, lower)).toBeUndefined();
+    escape();
+    expect(foldOf(m, lower)).toEqual({ by: 'shell' });
+    expect(m.shell.canUndoLayout.value).toBe(false);
+    h.release();
+    expect(foldOf(m, lower)).toBeUndefined();
+    expect(m.shell.save()).toEqual(before);
   });
 
   it('the left edge strip, rested on, unfolds its column; leaving the column folds it back', () => {

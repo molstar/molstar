@@ -5,6 +5,7 @@
  */
 
 import { eachColumn } from './crowded.js';
+import type { GroupShows } from './free-rect.js';
 import {
   clampRect,
   findView,
@@ -84,7 +85,7 @@ export function fitWindows(
 }
 
 /** How many panes of the main area's region show (the content and the groups with a view that shows), up to `max`. */
-export function regionPanes(root: LayoutNode | undefined, max: number, groupShows: (g: GroupNode) => boolean): number {
+export function regionPanes(root: LayoutNode | undefined, max: number, groupShows: GroupShows): number {
   if (!root) return 1;
   let count = 0;
   const walk = (n: LayoutNode) => {
@@ -100,10 +101,7 @@ export function regionPanes(root: LayoutNode | undefined, max: number, groupShow
  * The panes in the main area's bottom corners, of those that show: down the last child of each column, the first or
  * last of each row.
  */
-export function cornerPanes(
-  root: LayoutNode | undefined,
-  groupShows: (g: GroupNode) => boolean,
-): { left?: string; right?: string } {
+export function cornerPanes(root: LayoutNode | undefined, groupShows: GroupShows): { left?: string; right?: string } {
   if (!root) return { left: 'content', right: 'content' };
   const shows = (n: LayoutNode): boolean =>
     n.kind === 'content' || (n.kind === 'group' ? groupShows(n) : n.kind === 'split' && n.children.some(shows));
@@ -193,7 +191,7 @@ export function clampSizes(
   l: ShellLayout,
   width: number,
   wanted: Map<string, number>,
-  groupShows: (g: GroupNode) => boolean,
+  groupShows: GroupShows,
 ): ShellLayout {
   if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
   const room = width - (l.rail ? RailWidth : 0) - MinMainSize;

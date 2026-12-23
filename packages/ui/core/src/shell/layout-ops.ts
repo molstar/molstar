@@ -459,6 +459,7 @@ export function columnOf(layout: ShellLayout, groupId: string): SplitNode | unde
 }
 
 export function setHidden(layout: ShellLayout, ref: ViewRef, hidden: boolean): ShellLayout {
+  if (layout.hidden.includes(ref) === hidden) return layout;
   const list = layout.hidden.filter((v) => v !== ref);
   return normalize({ ...layout, hidden: hidden ? [...list, ref] : list });
 }

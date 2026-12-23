@@ -195,8 +195,10 @@ export function shellCommands<Ctx = unknown>(
       alias: ['undo layout', 'undo move'],
       shortcut: { key: 'z', mod: true, alt: true },
       when: () => (shell.locked.value ? t.layoutLocked : shell.canUndoLayout.value ? true : t.nothingToUndo),
-      run: () =>
-        shell.undoLayout() ? { message: t.layoutUndoneMessage } : { message: t.nothingToUndo, changed: false },
+      run: (_args, _ctx, _signal, options) =>
+        shell.undoLayout({ by: by(options) })
+          ? { message: t.layoutUndoneMessage }
+          : { message: t.nothingToUndo, changed: false },
     },
     {
       id: 'view.reset-layout',

@@ -5,7 +5,9 @@
  */
 
 import { batch, derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import { findView, type GroupNode, layoutIndex, mainNode, selectView, type ShellLayout } from './layout.js';
+import type { GroupShows } from './free-rect.js';
+import { findView, layoutIndex, mainNode, selectView, type ShellLayout } from './layout.js';
+import type { LayoutWrite } from './shell-moves.js';
 import { cornerPanes, followPane, paneNodeIn, regionPanes } from './region-sizes.js';
 import {
   type Insets,
@@ -23,11 +25,12 @@ export interface PaneStateHost {
   readonly absent: ReadonlyState<ReadonlySet<string>>;
   readonly hiddenViews: ReadonlyState<readonly string[]>;
   /** Whether a group has a view that shows. */
-  readonly groupShows: (g: GroupNode) => boolean;
+  readonly groupShows: GroupShows;
   view(id: string): ShellViewDef | undefined;
   /** The app's content's title, when it gave itself none. */
   readonly mainTitle: string;
-  setLayout(layout: ShellLayout): void;
+  /** The model's write of an operation (`LayoutWrite`). */
+  readonly write: LayoutWrite;
   float(pane: string): void;
   close(pane: string): void;
 }
@@ -126,7 +129,7 @@ export class PaneState {
     if (place.window) return this.maximizedState.set(pane);
     if (!layoutIndex(l).regionNodes.has(place.group.id)) return;
     batch(() => {
-      if (place.group.active !== pane) this.#host.setLayout(selectView(l, pane));
+      if (place.group.active !== pane) this.#host.write((x) => selectView(x, pane));
       this.maximizedState.set(pane);
     });
   }

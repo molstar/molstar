@@ -37,11 +37,20 @@ import { bandEdge, newWindowRect, type PlacementHost, placeAtHome, type WindowHo
 import { isLayerHome, isShownHome, type ShellMode, type ShellViewDef, type ShowOptions } from './shell-types.js';
 import { orderOf } from './view-registry.js';
 
+/**
+ * Writes an operation of the layout: `op` as a function of the layout it is given, or why not. It is asked of the layout
+ * shown, and of the layout without holds where something is held (shell §2, Holds), so it reads nothing else of the
+ * layout. Undefined when written, else the refusal.
+ */
+export type LayoutWrite = (op: (l: ShellLayout) => ShellLayout | Refusal, reveal?: ViewRef) => Refusal | undefined;
+
 /** What the moves read of the model and do to it. */
 export interface MovesHost {
   readonly layout: ReadonlyState<ShellLayout>;
-  /** The model's one layout write (`reveal`: the view moved, shown where it lands). */
-  setLayout(layout: ShellLayout, reveal?: ViewRef): void;
+  /** The model's one way to write an operation (`LayoutWrite`; `reveal`: the view moved, shown where it lands). */
+  readonly write: LayoutWrite;
+  /** The layout without what holds changed of it: the window rectangles kept are its. */
+  unheld(): ShellLayout;
   view(id: string): ShellViewDef | undefined;
   readonly placement: PlacementHost;
   /** What a new window's rectangle reads of the main area: its size and the mode (`ShellChrome`'s states). */
@@ -70,9 +79,15 @@ export class ShellMoves {
   }
 
   /** What a new window's rectangle reads, as it is now. */
-  #windowHost(): WindowHost {
+  #windowHost(layout: ShellLayout): WindowHost {
     const h = this.#host;
-    return { area: h.area.value, lastRects: h.lastRects, mode: h.mode.value, layout: h.layout.value };
+    return { area: h.area.value, lastRects: h.lastRects, mode: h.mode.value, layout };
+  }
+
+  /** A window's rectangle kept for the view's next float, as it is without any hold (shell §2, Holds: never saved). */
+  #keepRect(ref: ViewRef): void {
+    const w = findView(this.#host.unheld(), ref)?.window;
+    if (w) this.#host.lastRects.set(ref, w.rect);
   }
 
   /**
@@ -83,27 +98,26 @@ export class ShellMoves {
    * §2.1, Bands), unless it is not remembered (`remember: false`: it leaves); an on-demand view keeps its rule (`#hide`).
    */
   close(ref: ViewRef): void {
-    const h = this.#host;
-    const l = h.layout.value;
-    const place = findView(l, ref);
-    if (!place) return;
-    const def = h.view(ref);
-    if (place.window) h.lastRects.set(ref, place.window.rect);
-    // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
-    const inBand = def?.home === 'band' && def.remember !== false && !!bandOf(l, ref);
-    const leaves = isShownHome(def?.home) && !inBand;
-    if (def && (def.instances === 'many' || leaves)) return h.setLayout(removeView(l, ref));
-    h.setLayout(this.#hide(l, ref, def));
+    const def = this.#host.view(ref);
+    this.#keepRect(ref);
+    const over = this.#over.get(ref);
+    this.#over.delete(ref);
+    this.#host.write((l) => {
+      if (!findView(l, ref)) return l;
+      // Its subject and focus go with it (`#setLayout`), and so does a maximize of its pane.
+      const inBand = def?.home === 'band' && def.remember !== false && !!bandOf(l, ref);
+      const leaves = isShownHome(def?.home) && !inBand;
+      if (def && (def.instances === 'many' || leaves)) return removeView(l, ref);
+      return this.#hide(l, ref, def, over);
+    });
   }
 
   /**
    * A docked view hidden (shell §2, close). An on-demand one that was its group's open view gives its place back to the
    * view it was shown over, while that one still shows in the group; else the group folds (shell §2, hidden views).
    */
-  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef | undefined): ShellLayout {
+  #hide(l: ShellLayout, ref: ViewRef, def: ShellViewDef | undefined, over: ViewRef | undefined): ShellLayout {
     const place = findView(l, ref)!;
-    const over = this.#over.get(ref);
-    this.#over.delete(ref);
     const next = setHidden(l, ref, true);
     if (!def?.onDemand || place.group.active !== ref || place.group.fold) return next;
     if (over && place.group.views.includes(over) && !next.hidden.includes(over) && this.#host.shows(over))
@@ -113,7 +127,7 @@ export class ShellMoves {
   }
 
   /** An on-demand view shown in its place: the view it is shown over is where its ✕ goes back (shell §2). */
-  noteOver(ref: ViewRef, l: ShellLayout): void {
+  #noteOver(ref: ViewRef, l: ShellLayout): void {
     const place = findView(l, ref);
     if (!place) return;
     const over = place.group.active;
@@ -130,11 +144,15 @@ export class ShellMoves {
    * hidden view back in its place); one not placed at its home (a window for `float`); with `target`, moved there,
    * checked as every move (refused, shown where it is or at home). The rail comes back for a view in its column.
    */
-  shown(ref: ViewRef, def: ShellViewDef, options: ShowOptions, rules: MoveRules): ShellLayout {
+  show(ref: ViewRef, def: ShellViewDef, options: ShowOptions, rules: MoveRules): void {
+    if (def.onDemand && !options.target) this.#noteOver(ref, this.#host.layout.value);
+    this.#host.write((l) => this.#shown(l, ref, def, options, rules), ref);
+  }
+
+  #shown(from: ShellLayout, ref: ViewRef, def: ShellViewDef, options: ShowOptions, rules: MoveRules): ShellLayout {
     const h = this.#host;
-    let l = h.layout.value;
+    let l = from;
     const place = findView(l, ref);
-    if (def.onDemand && place && !options.target) this.noteOver(ref, l);
     if (place && !options.target) {
       // its group opens, and the column it is under when that is folded (shell §2, Folds: `reveal`)
       l = unfoldColumn(selectView(l, ref), place.group.id);
@@ -143,7 +161,7 @@ export class ShellMoves {
       const moved = moveTarget(l, ref, options.target, rules);
       l = !isRefusal(moved) ? moved : place ? selectView(l, ref) : placeAtHome(h.placement, l, ref, def, true);
     } else if (def.home === 'float') {
-      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(this.#windowHost(), ref, def, options.anchorRect) });
+      l = moveView(l, ref, { kind: 'float', rect: newWindowRect(this.#windowHost(l), ref, def, options.anchorRect) });
     } else {
       l = placeAtHome(h.placement, l, ref, def, true);
     }
@@ -154,13 +172,12 @@ export class ShellMoves {
 
   /** `ref` to `target`: undefined when it moved, else why not (`Refusal`). */
   move(ref: ViewRef, target: DockTarget, rules: MoveRules): Refusal | undefined {
-    const h = this.#host;
-    const next = moveTarget(h.layout.value, ref, target, rules);
-    if (isRefusal(next)) return next;
-    const place = findView(h.layout.value, ref);
-    if (place?.window && target.kind !== 'float') h.lastRects.set(ref, place.window.rect);
-    h.setLayout(this.#landed(next, ref, rules), ref);
-    return undefined;
+    return this.#host.write((l) => {
+      const next = moveTarget(l, ref, target, rules);
+      if (isRefusal(next)) return next;
+      if (target.kind !== 'float') this.#keepRect(ref);
+      return this.#landed(next, ref, rules);
+    }, ref);
   }
 
   /**
@@ -174,12 +191,12 @@ export class ShellMoves {
 
   /** A group's views to `target` as one, its active view kept (`moveGroup`). */
   moveGroup(group: string, target: DockTarget, rules: MoveRules): Refusal | undefined {
-    const h = this.#host;
-    const next = moveGroup(h.layout.value, group, target, rules);
-    if (isRefusal(next)) return next;
-    const first = findGroup(h.layout.value, group)?.group.views[0];
-    h.setLayout(first ? this.#landed(next, first, rules) : next);
-    return undefined;
+    return this.#host.write((l) => {
+      const next = moveGroup(l, group, target, rules);
+      if (isRefusal(next)) return next;
+      const first = findGroup(l, group)?.group.views[0];
+      return first ? this.#landed(next, first, rules) : next;
+    });
   }
 
   float(ref: ViewRef, anchorRect: Rect | undefined, rules: MoveRules): void {
@@ -189,7 +206,13 @@ export class ShellMoves {
         ref,
         {
           kind: 'float',
-          rect: newWindowRect(this.#windowHost(), ref, def, anchorRect, this.#host.placement.corners),
+          rect: newWindowRect(
+            this.#windowHost(this.#host.layout.value),
+            ref,
+            def,
+            anchorRect,
+            this.#host.placement.corners,
+          ),
         },
         rules,
       );
@@ -210,9 +233,8 @@ export class ShellMoves {
       return;
     }
     if (moveRefusal(l, [ref], target, rules, findView(l, ref)?.group.id)) return;
-    const place = findView(l, ref);
-    if (place?.window) h.lastRects.set(ref, place.window.rect);
-    h.setLayout(placeAtHome(h.placement, removeView(l, ref), ref, def, true, into), ref);
+    this.#keepRect(ref);
+    h.write((x) => placeAtHome(h.placement, removeView(x, ref), ref, def, true, into), ref);
   }
 
   /** A window's views into another group (a window docked whole). */
