@@ -179,6 +179,8 @@ defineStyles('components/markdown/markdown.module.css', `@layer msui.components 
 }
 
 .msui-markdown-table {
+  min-width: 0;
+
   & table {
     border-collapse: collapse;
     font-variant-numeric: tabular-nums;
