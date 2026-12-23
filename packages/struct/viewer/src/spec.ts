@@ -409,8 +409,8 @@ export interface StructViewerLayoutSpec {
 
 /**
  * What the page's canvas draws (viewer › Ports › Canvas host): its effects (`Canvas3DOptions.effects`) and its
- * context's optional passes (`Canvas3DContext.Attribs.passes`); one left out is the built-in set (`DefaultCanvasEffects`,
- * `DefaultPasses`). Settings shows only the rows of what it draws (viewer › Looks › Canvas settings, What the canvas
+ * context's optional passes (`Canvas3DContext.Attribs.passes`); one left out is the plugin's (its canvas
+ * parts, plugin › Canvas › Parts). Settings shows only the rows of what it draws (viewer › Looks › Canvas settings, What the canvas
  * draws).
  */
 export interface StructViewerCanvasSpec {
@@ -421,8 +421,8 @@ export interface StructViewerCanvasSpec {
 export interface StructViewerSpec {
   readonly layout?: StructViewerLayoutSpec;
   /**
-   * What the canvas draws: its effects and optional passes; left out (the default spec), the full sets, composed by the
-   * canvas host (`domCanvasHost`), so a module reading the spec never loads the effects' code.
+   * What the canvas draws: its effects and optional passes; left out (the default spec), what the plugin's composition
+   * names (its canvas parts).
    */
   readonly canvas?: StructViewerCanvasSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */

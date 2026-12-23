@@ -12,8 +12,8 @@ import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default
 import { OcclusionProducer } from '@molstar/graphics/canvas3d/effects/occlusion';
 import { OutlineProducer } from '@molstar/graphics/canvas3d/effects/outline';
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
-import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
-import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
+import { PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
+import { type CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import { backendsOf, DefaultStructViewerSpec, type DomCanvasOptions, domCanvasHost } from '../index.js';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
@@ -115,7 +115,7 @@ describe('domCanvasHost', () => {
     expect(create.mock.calls[0][3]).toMatchObject({ failIfMajorPerformanceCaveat: false });
   });
 
-  it('composes the built-in effects and optional passes, as the headless host does; a host may give fewer', async () => {
+  it('draws with what it is given, else what the plugin’s canvas gives (`create`), else neither effects nor passes', async () => {
     stubPage();
     const create = vi.spyOn(Canvas3DContext, 'create').mockImplementation(async () => fakeContext());
     const made = vi
@@ -124,16 +124,18 @@ describe('domCanvasHost', () => {
     const container = document.createElement('div');
     document.body.append(container);
     (await domCanvasHost(container).create()).dispose();
-    expect(create.mock.calls[0][3]).toMatchObject({ passes: DefaultPasses });
-    expect(made.mock.calls[0][3]).toEqual({ effects: DefaultCanvasEffects });
-    // a host's canvas (the app's) takes the defaults too
-    (await hostCanvasHost({})(container, {}).create()).dispose();
-    expect(create.mock.calls[1][3]).toMatchObject({ passes: DefaultPasses });
-    expect(made.mock.calls[1][3]).toEqual({ effects: DefaultCanvasEffects });
-    // fewer: what the host gives, nothing added
-    (await domCanvasHost(container, { effects: [OutlineProducer], passes: {} }).create()).dispose();
-    expect(create.mock.calls[2][3]).toMatchObject({ passes: {} });
-    expect(made.mock.calls[2][3]).toEqual({ effects: [OutlineProducer] });
+    expect(create.mock.calls[0][3]?.passes ?? {}).toEqual({});
+    expect(made.mock.calls[0][3]?.effects ?? []).toEqual([]);
+    // the plugin's: its parts, by its engine's lists
+    const [effects, passes] = [new EffectList(), new PassRegistry()];
+    (await hostCanvasHost({})(container, {}).create({ effects, passes })).dispose();
+    expect(create.mock.calls[1][3]?.passes).toBe(passes);
+    expect(made.mock.calls[1][3]?.effects).toBe(effects);
+    // the host's own, over them: nothing added
+    const own = { effects: [OutlineProducer], passes: {} };
+    (await domCanvasHost(container, own).create({ effects, passes })).dispose();
+    expect(create.mock.calls[2][3]?.passes).toEqual({});
+    expect(made.mock.calls[2][3]?.effects).toEqual([OutlineProducer]);
   });
 
   it("draws a look's occlusion and outline: the canvas lists them, their values reach it", async () => {

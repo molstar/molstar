@@ -387,32 +387,33 @@ the classic UI's rule, its `limitCanvasSettings`): a row of what the canvas does
 section it does not list; illumination, multi-sampling and the volumes' resolution where its context lacks the pass,
 illumination's budget and pace with it; sharpening and antialiasing where it does not list them), a row the device
 cannot draw is disabled with the device's reason (`ParamsFormModel.disable`: an effect's row, illumination's switch row,
-the device's rows). Illumination is one row like Fog: the engine's group switched by its `enabled` (ui's `switchedBy`,
-params §2), its switch and its sliders, its rows behind the switch (all of them, the engine marking none essential: no
-Advanced) and not drawn while it is off, so none of them gives a reason; its device rows, Budget and Pace, are disabled
-with "Turn on Illumination to change this." while it is off, in the card and in Settings (`disableDevice`; the device's
-reason first where it cannot draw the pass), the display range's row's help ends with what is in effect ("HDR: not
-available (this screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects'
-order (Effect order, after tone mapping) is one row (`EffectOrderModel`, `effect-order.ts`; drawn by
-`effect-order-view.tsx`): its control a disclosure saying how many effects (`aria-expanded`, `aria-controls`), opening
-under the row the list of the output chain's effects the canvas lists, first to run at the top (the look's `effectOrder`
-over the engine's own priorities, ties by id as the engine breaks them), each named as its section reads (Depth of
-field, Tone mapping, Antialiasing, Sharpening: `effectName`, `EffectNames`, the card's effect sections titled by the
-same; an effect not there, its id as a sentence-case label). The list is ui's reorder (Visual language › Reordering): a
-row dragged by its grip, the grip's ArrowUp and ArrowDown a place at a time, the focus on the moved row's grip (rows by
-place, so the moved effect's row is the one at its new place); a move writes the whole order, each effect the number of
-the place it lands in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo
-step; a move shows at once and the next builds on it (the order as moved while its runs are on their way: two quick keys
-lose neither), standing only on the look and the canvas it was made from: an undo (at once, even back to an order of the
-moves in flight), another edit or another canvas drops it, so a later move never sends an undone one again; the list
-follows the look (an undo). Closed by its control, the focus stays on it. Why one row and a list: the order is one
-thing, and numbers per effect said nothing a person could read. With no canvas every row shows and the order has none.
-The card's sections and Settings' device groups are made again where the rows change (a canvas attached, another: the
-effects, passes and order listed, never the display range, so a screen change replaces no form, keeps the focus and a
-held row), the reasons set again otherwise (another backend); a form replaced holds no subscription of its own
-(`ParamsFormModel` has nothing to dispose). Why: a setting the canvas cannot draw would change nothing the person sees;
-a pass the host did not compose is not this viewer's to offer. Tested per row on the testing canvas
-(`canvas-drawn.test.ts`).
+the device's rows). A row whose part is a lazy loader (plugin › Canvas › Parts) stays usable and says under it what its
+code does (`ParamsFormModel.note`): "Loading…" while it comes, "Could not be loaded" and how to try again where it
+failed. Illumination is one row like Fog: the engine's group switched by its `enabled` (ui's `switchedBy`, params §2),
+its switch and its sliders, its rows behind the switch (all of them, the engine marking none essential: no Advanced) and
+not drawn while it is off, so none of them gives a reason; its device rows, Budget and Pace, are disabled with "Turn on
+Illumination to change this." while it is off, in the card and in Settings (`disableDevice`; the device's reason first
+where it cannot draw the pass), the display range's row's help ends with what is in effect ("HDR: not available (this
+screen is not HDR)": `SettingsViewModel.help`, the form's host help, followed in place). The effects' order (Effect
+order, after tone mapping) is one row (`EffectOrderModel`, `effect-order.ts`; drawn by `effect-order-view.tsx`): its
+control a disclosure saying how many effects (`aria-expanded`, `aria-controls`), opening under the row the list of the
+output chain's effects the canvas lists, first to run at the top (the look's `effectOrder` over the engine's own
+priorities, ties by id as the engine breaks them), each named as its section reads (Depth of field, Tone mapping,
+Antialiasing, Sharpening: `effectName`, `EffectNames`, the card's effect sections titled by the same; an effect not
+there, its id as a sentence-case label). The list is ui's reorder (Visual language › Reordering): a row dragged by its
+grip, the grip's ArrowUp and ArrowDown a place at a time, the focus on the moved row's grip (rows by place, so the moved
+effect's row is the one at its new place); a move writes the whole order, each effect the number of the place it lands
+in (`movedOrder`: the order's own numbers, ties spread ten apart first), one `canvas.set`, one undo step; a move shows
+at once and the next builds on it (the order as moved while its runs are on their way: two quick keys lose neither),
+standing only on the look and the canvas it was made from: an undo (at once, even back to an order of the moves in
+flight), another edit or another canvas drops it, so a later move never sends an undone one again; the list follows the
+look (an undo). Closed by its control, the focus stays on it. Why one row and a list: the order is one thing, and
+numbers per effect said nothing a person could read. With no canvas every row shows and the order has none. The card's
+sections and Settings' device groups are made again where the rows change (a canvas attached, another: the effects,
+passes and order listed, never the display range, so a screen change replaces no form, keeps the focus and a held row),
+the reasons set again otherwise (another backend); a form replaced holds no subscription of its own (`ParamsFormModel`
+has nothing to dispose). Why: a setting the canvas cannot draw would change nothing the person sees; a pass the host did
+not compose is not this viewer's to offer. Tested per row on the testing canvas (`canvas-drawn.test.ts`).
 
 ## Snapshots
 

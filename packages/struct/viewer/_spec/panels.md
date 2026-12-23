@@ -187,26 +187,23 @@ files; every location a person or a file names goes through the plugin's assets 
 `Canvas3D`. **What it draws is the viewer spec's** (`StructViewerSpec.canvas`: `effects`, `passes`, the one place a host
 says it): the viewer gives them to the canvas host at attach with the device's backend and power preference
 (`DomCanvasOptions.effects`, `passes`: their carrier); where the spec leaves one out, the engine's (`create`'s `effects`
-and `passes`: its registry's, the canvas feature's), else the built-in effects (`DefaultCanvasEffects`) and every
-optional pass (`DefaultPasses`), as the default spec does (composed by the host, so a module that reads the spec never
-loads the effects' code); a spec gives fewer as the headless host does (`@molstar/engine-headless`'s screenshot helper),
-and Settings hides the rows of what it leaves out (Looks › Canvas settings, What the canvas draws). Why: a canvas lists
-what it draws, and one given none draws no occlusion, shadow, outline, bloom, glow light, depth of field, tone mapping,
-antialiasing, sharpening, illumination, multi-sampling or clip ghost, its look's values kept, never drawn; the default
-effects' code is on the bundle that composes them (the viewer's root, which the plugin's entries never import). Tested
-with a stand-in canvas composed as asked (`dom-canvas-host.test.ts`): the defaults, fewer, a spec's without occlusion
-(no Occlusion row), a look's occlusion and outline listed and reaching the canvas; it resizes with the container (a
-`ResizeObserver`) and with the device pixel ratio (a media query on the current ratio, made again at each change). **A
-resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback runs after layout
-and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio and pixel scale in)
-sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a draw a frame later
-(`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's canvas (Seq*'s
-surface) does the same on its own. A create that fails half way disposes what it made (the context, the canvas) before
-it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes `Canvas3D` and the
-context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the viewer's only for it
-(Names). **XR** is the viewer's too (plugin › Canvas › Look and device): the viewer wraps the host it is given
-(`withXr`) and follows the engine's XR of the canvas it made (`XrPort`, `viewer.xr`: `supported`, `presenting`, `set`),
-let go when the canvas goes; `view.xr` enters and leaves (refused, with why, where the browser offers no session).
+and `passes`: the composition's parts, plugin › Canvas › Parts), and with neither none: the host names no part's code.
+Settings hides the rows of what the canvas lacks (Looks › Canvas settings, What the canvas draws). Why: the composition
+of the plugin says what is in the start, so a host that brought its own would carry what the composition left out.
+Tested with a stand-in canvas composed as asked (`dom-canvas-host.test.ts`): the plugin's, the host's own, a spec's
+without occlusion (no Occlusion row), a look's occlusion and outline listed and reaching the canvas; it resizes with the
+container (a `ResizeObserver`) and with the device pixel ratio (a media query on the current ratio, made again at each
+change). **A resize is sized and drawn in the observer's callback** (`handleResize`, then a `tick`: the callback runs
+after layout and before paint), and a size the canvas has (the container's fractional box in device pixels: ratio and
+pixel scale in) sets nothing, and a hidden container (0 × 0) keeps the last size: sizing a canvas clears it, so a draw a
+frame later (`requestResize`) showed a blank frame at each step of a drag, the panels' blink. The sequence band's canvas
+(Seq*'s surface) does the same on its own. A create that fails half way disposes what it made (the context, the canvas)
+before it rejects; `dispose` (the plugin's detach) disconnects the observer, removes the listener, disposes `Canvas3D`
+and the context and removes the canvas. Why in the viewer: it is the page's, and `@molstar/graphics` is the viewer's
+only for it (Names). **XR** is the viewer's too (plugin › Canvas › Look and device): the viewer wraps the host it is
+given (`withXr`) and follows the engine's XR of the canvas it made (`XrPort`, `viewer.xr`: `supported`, `presenting`,
+`set`), let go when the canvas goes; `view.xr` enters and leaves (refused, with why, where the browser offers no
+session).
 
 ## Themes
 
@@ -347,13 +344,13 @@ or a load does the same from each.
 
 - **`createStructViewerHost(target, init)`** (v5's `Viewer.create(elementOrId, options)`; the app's `createViewer`, the
   same over its composition): `target` an element or its id (none: it rejects before anything is made); the plugin made
-  from `init.pluginSpec` (default `DefaultStructPluginSpec()`) with the options' configuration over it, on `init.ports`
-  (default `domPorts()`, no `persistKey`: a host keeps nothing unless it says so, and several share a page); the viewer
-  from `init.viewerSpec` with the options' layout over it; the canvas `domCanvasHost` with the options' backend and
-  caveat; then `applyHostOptions`; then `init.loads`, in order, as `host` (`loaded`). It returns
-  `{ plugin, viewer, options, loaded, load(...loads), loadAs(origin, ...loads), dispose }` (`load` as `host`, the host's
-  code; `loadAs('url', …)` for what markup or a link names). A creation that fails disposes what it made before it
-  rejects.
+  from `init.pluginSpec` (default `DefaultStructPluginSpec()`, loaded only where none is given) with the options'
+  configuration over it, on `init.ports` (default `domPorts()`, no `persistKey`: a host keeps nothing unless it says so,
+  and several share a page); the viewer from `init.viewerSpec` with the options' layout over it; the canvas
+  `domCanvasHost` with the options' backend and caveat; then `applyHostOptions`; then `init.loads`, in order, as `host`
+  (`loaded`). It returns `{ plugin, viewer, options, loaded, load(...loads), loadAs(origin, ...loads), dispose }`
+  (`load` as `host`, the host's code; `loadAs('url', …)` for what markup or a link names). A creation that fails
+  disposes what it made before it rejects.
 - **Sized by its element**: the viewer's root fills it (`width`, `height` 100%); the canvas follows its container (Ports
   › Canvas host). A page sizes the element; the viewer never sizes the page.
 - **Several on a page**: each its own plugin, viewer, keys (a focused viewer's) and Shift (the one under the pointer or
@@ -481,13 +478,14 @@ order: the snapshot, the structure URL, MolViewSpec, the database ids (v5's orde
 
 ## The app
 
-`apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `DefaultStructPluginSpec()`; `appPorts`:
-`domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec with the extensions' parts
-(`appViewerParts`), embedded by `?embedded=1` only; `composeApp`: the URL's options over them, Hosts; `createViewer`:
-the embedding call over the same composition, Hosts › Embedding), `url.ts` the URL (Hosts › Parameters: options, the
-loads after ready in F-URL-1's order as origin `url`, what was not read one warning in the log), `index.ts` the page
-(`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest: `build/struct-viewer.js`, one ES
-module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page imports it and calls
+`apps/struct-viewer`: `compose.ts` is the composition root (`appPluginSpec`: `FullStructPluginSpec` with the canvas
+parts the first picture draws with in the start and loaders for those off by default, plugin › Canvas › Parts;
+`appPorts`: `domPorts()` and `persistKey: 'struct-viewer'`; `appViewerSpec`: the default viewer spec with the
+extensions' parts (`appViewerParts`), embedded by `?embedded=1` only; `composeApp`: the URL's options over them, Hosts;
+`createViewer`: the embedding call over the same composition, Hosts › Embedding), `url.ts` the URL (Hosts › Parameters:
+options, the loads after ready in F-URL-1's order as origin `url`, what was not read one warning in the log), `index.ts`
+the page (`window.molstar`), `single.ts` the single file (`molstar.single` in the manifest: `build/struct-viewer.js`,
+one ES module with every lazy chunk inlined, no workers, wasm or fonts to fetch; a page imports it and calls
 `composeApp(element, search)`; its smoke page `smoke/browser/struct/`, `node smoke/run.mjs struct`). The app holds no
 feature: what it does, a host does with the same calls. Measured at its first build: the start (entry and its static
 chunks) 4,376,997 B, 1,360,790 B gzipped; the viewer's own share 19.8 kB minified.

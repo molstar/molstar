@@ -29,3 +29,18 @@ describe("the menu's chunk", () => {
     expect(static_.map((f) => relative(src, f))).toEqual([]);
   });
 });
+
+describe("the default composition's chunk", () => {
+  it('no viewer module takes a value from it statically: its code would be in the start of every composition', () => {
+    const values = (f: string) =>
+      [
+        ...readFileSync(f, 'utf8').matchAll(
+          /^(?:import|export) (?!type )([^;]*?) from '@molstar\/struct-plugin\/default'/gm,
+        ),
+      ]
+        .flatMap((m) => m[1].replace(/[{}]/g, '').split(','))
+        .map((n) => n.trim())
+        .filter((n) => n && !n.startsWith('type '));
+    expect(files(src).flatMap((f) => values(f).map((n) => `${relative(src, f)}: ${n}`))).toEqual([]);
+  });
+});
