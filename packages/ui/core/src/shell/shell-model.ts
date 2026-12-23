@@ -31,9 +31,9 @@ import { LayoutChanges } from './layout-changes.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
 import { FreeRect, type GroupShows } from './free-rect.js';
+import { paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
-import { ShellRegion } from './shell-region.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { reordered, ViewRegistry } from './view-registry.js';
@@ -41,7 +41,7 @@ import { ShellHolds } from './shell-holds.js';
 import { ShellMoves } from './shell-moves.js';
 import type { PlaceResult, StagePlacement, StagePlacements } from './placements.js';
 import type { BandsModel, ShellBands } from './bands.js';
-import type { LayersModel } from './layers.js';
+import type { LayersModel, ShellLayers } from './layers.js';
 import { LayoutAside } from './layout-aside.js';
 import { ShellParts } from './shell-part.js';
 import type { WindowsModel } from './windows.js';
@@ -60,8 +60,13 @@ import {
   type LayoutChange,
   type LayoutHold,
   type NamedLayout,
+  type OpenLayer,
+  type PaneInsets,
+  type PanePort,
+  type PaneStatus,
   type RailItem,
   ruledByPerson,
+  type ShellMode,
   type ShellOptions,
   type ShellSection,
   type ShellViewDef,
@@ -132,6 +137,9 @@ const sameInsets = (a: ContentInsets, b: ContentInsets) =>
   a.bottomLeft === b.bottomLeft &&
   a.bottomRight === b.bottomRight;
 
+/** No layer open: a shell without the part. */
+const NoLayer = new State<OpenLayer | undefined>(undefined).asReadonly;
+
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
 
@@ -140,7 +148,7 @@ let nextShellId = 1;
  * saves and restores), what is open in the layers over it, the mode. Operations are named for what a person does; each
  * is one change of the layout.
  */
-export class ShellModel extends ShellRegion {
+export class ShellModel {
   /** What is registered (`view-registry.ts`): the views and which are absent are read here. */
   readonly #registry: ViewRegistry;
   readonly #views: State<ReadonlyMap<string, ShellViewDef>>;
@@ -212,29 +220,16 @@ export class ShellModel extends ShellRegion {
 
   constructor(options: ShellOptions = {}) {
     const labels: ShellLabels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
-    // the chrome first: the base reads it (`ShellPresentation`)
-    let self: ShellModel | undefined;
     const parts = new ShellParts(options.parts);
-    const chrome = new ShellChrome(
+    this.#parts = parts;
+    this.#chrome = new ShellChrome(
       options.mode ?? 'auto',
       options.compactWidth ?? 720,
       labels.fullscreenUnavailable,
       parts.has('compact'),
     );
-    // the main area's panes and sizes (`shell-region.ts`): the base's operations over the parts made below
-    super(chrome, {
-      panes: () => self!.#panes,
-      sizing: () => self!.#sizing,
-      moves: () => self!.#moves,
-      layout: () => self!.#layout.value,
-      layers: () => parts.model<LayersModel>('layers')?.api,
-      act: (options, fn, locks) => self!.#act(options, fn, locks),
-    });
     this.source = options.source;
-    self = this;
-    this.#chrome = chrome;
     this.labels = labels;
-    this.#parts = parts;
     this.#aside = new LayoutAside((id) => parts.has(id));
     this.folds = { bottomFold: parts.has('rail') ? (options.bottomFold ?? 'rail') : 'handle' };
     this.dropOutside = parts.has('windows') ? (options.dropOutside ?? 'float') : 'cancel';
@@ -440,6 +435,10 @@ export class ShellModel extends ShellRegion {
   /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. Its part's (§2.2). */
   get bands(): ShellBands {
     return this.#need('bands');
+  }
+
+  get #layers(): ShellLayers | undefined {
+    return this.#parts.model<LayersModel>('layers')?.api;
   }
 
   #windows(): WindowsModel | undefined {
@@ -822,7 +821,221 @@ export class ShellModel extends ShellRegion {
   }
 
   // ---------------------------------------------------------------------------------------------------------------
+  // What is open over the layout (shell §3.6), the frame and its sizes (§3.7, §3.9)
+
+  get card(): ReadonlyState<OpenLayer | undefined> {
+    return this.#layers?.card ?? NoLayer;
+  }
+
+  get page(): ReadonlyState<OpenLayer | undefined> {
+    return this.#layers?.page ?? NoLayer;
+  }
+
+  get modal(): ReadonlyState<OpenLayer | undefined> {
+    return this.#layers?.modal ?? NoLayer;
+  }
+
+  /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
+  backTarget(open: OpenLayer | undefined): OpenLayer | undefined {
+    return this.#layers?.backTarget(open);
+  }
+
+  /** The card's Back (shell §3.6): the card it came from opens again in its place; false when it came from none. */
+  back(): boolean {
+    return this.#layers?.back() ?? false;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Expand and Fullscreen (shell §3.9)
+
+  /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell; not saved, left by a docked show. */
+  get expanded(): ReadonlyState<boolean> {
+    return this.#chrome.expandedState.asReadonly;
+  }
+
+  /** Expands (`true`), steps back (`false`), or toggles (no argument). */
+  toggleExpanded(on = !this.#chrome.expandedState.value): void {
+    this.#chrome.expandedState.set(on);
+  }
+
+  /** Whether the shell is fullscreen now (the view writes back what the browser did, its own Esc included). */
+  get fullscreen(): ReadonlyState<boolean> {
+    return this.#chrome.fullscreen;
+  }
+
+  /** What was asked of fullscreen (the view does it, then writes the result); undefined: nothing pending. */
+  get fullscreenRequest(): ReadonlyState<boolean | undefined> {
+    return this.#chrome.fullscreenRequest;
+  }
+
+  /** Whether fullscreen can be asked for here, or why not (an iframe that forbids it; headless: no screen). */
+  get fullscreenAvailable(): ReadonlyState<true | string> {
+    return this.#chrome.fullscreenAvailable;
+  }
+
+  /** Asks for fullscreen (or out of it); nothing where it is not available. */
+  requestFullscreen(on?: boolean): void {
+    this.#chrome.requestFullscreen(on);
+  }
+
+  /** The view's: what the browser did (and the request is done). */
+  setFullscreen(on: boolean): void {
+    this.#chrome.setFullscreen(on);
+  }
+
+  /** The view's: whether fullscreen can be asked for, or why not. */
+  setFullscreenAvailable(available: true | string): void {
+    this.#chrome.setFullscreenAvailable(available);
+  }
+
+  get area(): ReadonlyState<{ width: number; height: number }> {
+    return this.#chrome.areaState.asReadonly;
+  }
+
+  /** The shell's own measured width (px; 0 while unmeasured, headless). */
+  get width(): ReadonlyState<number> {
+    return this.#chrome.widthState.asReadonly;
+  }
+
+  get mode(): ReadonlyState<ShellMode> {
+    return this.#chrome.modeState;
+  }
+
+  /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
+  get modeOption(): ReadonlyState<'auto' | ShellMode> {
+    return this.#chrome.modeOptionState.asReadonly;
+  }
+
+  /** The mode from now on (shell §3.7): `auto` (by the width), `desktop` or `compact`, as a person picks it. Not saved. */
+  setModeOption(mode: 'auto' | ShellMode): void {
+    this.#chrome.modeOptionState.set(mode);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
   // The main area's region (shell §2.1)
+
+  /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
+  arrangeGrid(columns?: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
+  }
+
+  /** The pane shown alone in the main area (its id: `content` or a view's ref; shell §2.1); undefined: every pane. */
+  get maximized(): ReadonlyState<string | undefined> {
+    return this.#panes.maximizedState.asReadonly;
+  }
+
+  /** Shows a pane alone, or every pane (`PaneState.maximize`); no undo step (a view under a tab is shown for it). */
+  maximize(pane: string | undefined, options?: ActOptions): void {
+    this.#act({ ...options, under: 'app' }, () => this.#panes.maximize(pane));
+  }
+
+  toggleMaximize(pane: string, options?: ActOptions): void {
+    this.#act({ ...options, under: 'app' }, () => this.#panes.toggleMaximize(pane));
+  }
+
+  /** The pane of the region a person or an agent last worked in: `content` or a view's ref (shell §2.1). */
+  get activePane(): ReadonlyState<string> {
+    return this.#panes.activeState.asReadonly;
+  }
+
+  setActivePane(pane: string): void {
+    this.#panes.setActive(pane);
+  }
+
+  /** A pane's status (shell §2.1; `PaneState.status`). */
+  paneStatus(pane: string): ReadonlyState<PaneStatus> {
+    return this.#panes.status(pane);
+  }
+
+  /** A pane's port (shell §2.1; `PaneState.port`). */
+  panePort(pane: string): PanePort {
+    return this.#panes.port(pane);
+  }
+
+  /** A pane's own title (`PaneState.setTitle`). Returns the undo. */
+  setPaneTitle(pane: string, title: string | ReadonlyState<string>): () => void {
+    return this.#panes.setTitle(pane, title);
+  }
+
+  /** A pane's title: its own (`setPaneTitle`), else its view's (the app's content: "Main"). */
+  paneTitle(pane: string): ReadonlyState<string> {
+    return this.#panes.title(pane);
+  }
+
+  /** What of a pane's bottom edge the shell's chrome covers (`PaneState.insets`). */
+  paneInsets(pane: string): ReadonlyState<PaneInsets> {
+    return this.#panes.insets(pane);
+  }
+
+  /** The widths of the shell's chrome over the main area's bottom corners (`ShellView`'s `over`): the view's input. */
+  setOverChrome(chrome: PaneInsets): void {
+    this.#panes.setOverChrome(chrome);
+  }
+
+  /** The pane the pointer is over (`content`, a view's ref), or none: the view's input. */
+  setPaneHovered(pane: string | undefined): void {
+    this.#panes.setHovered(pane);
+  }
+
+  /** The pane the focus is in, or none: the view's input. */
+  setPaneFocused(pane: string | undefined): void {
+    this.#panes.setFocused(pane);
+  }
+
+  /** The region node a pane is in (`content`, or the group of a view's ref), if it is in the region. */
+  paneNode(pane: string): string | undefined {
+    return paneNodeIn(this.#layout.value, pane);
+  }
+
+  /** A docked view into a new group under its own (Split below). */
+  splitBelow(ref: ViewRef, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.splitBelow(ref, rules));
+  }
+
+  /** A docked view into the group above or below its own in its column. */
+  moveInColumn(ref: ViewRef, dir: -1 | 1, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.moveInColumn(ref, dir, rules));
+  }
+
+  /**
+   * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
+   * does it; else the node takes `measured` (`fitSize`), clamped as a resize. Whether either did.
+   */
+  fit(nodeId: string, measured?: number, options?: ActOptions): boolean {
+    return !!this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
+  }
+
+  /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */
+  setFitter(ref: ViewRef, fit: () => boolean): () => void {
+    return this.#sizing.setFitter(ref, fit);
+  }
+
+  /**
+   * A docked node's size: at least `MinGroupSize`, at most what leaves the main area `MinMainSize` (the shell's width
+   * known); a pane of the main area's region at least `MinPaneSize`, at most what leaves the content its least size
+   * (`clampRegion`, the main area's size known).
+   */
+  resize(nodeId: string, size: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.resize(nodeId, size), true);
+  }
+
+  /**
+   * A pane's length across its side the person keeps (shell §2.1, A pane as long as its content), px, at least
+   * `MinAcrossSize` and at most the side's; `undefined` fits it to its content again. One undo step for the person.
+   */
+  resizeAcross(groupId: string, px: number | undefined, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.resizeAcross(groupId, px), true);
+  }
+
+  /** `auto`'s mode follows this (the shell's own width, px). */
+  setWidth(width: number): void {
+    this.#sizing.setWidth(width);
+  }
+
+  /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
+  setArea(width: number, height: number): void {
+    this.#sizing.setArea(width, height);
+  }
 
   /**
    * `ref` beside a node of the main area's region (`of`: the app's content, a region group's id, or a view's ref: its
