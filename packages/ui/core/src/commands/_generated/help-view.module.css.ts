@@ -54,6 +54,10 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
   &:hover {
     background: var(--msui-control-hover);
   }
+
+  &:has(.msui-commands-help-view-on) {
+    grid-template-columns: minmax(0, 1fr) fit-content(72%);
+  }
 }
 
 .msui-commands-help-view-action {

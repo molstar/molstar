@@ -30,6 +30,11 @@
   &:hover {
     background: var(--msui-control-hover);
   }
+
+  /* Several ways, each with where it works, wrap before what the row does is squeezed to a letter a line. */
+  &:has(.on) {
+    grid-template-columns: minmax(0, 1fr) fit-content(72%);
+  }
 }
 
 .action {
