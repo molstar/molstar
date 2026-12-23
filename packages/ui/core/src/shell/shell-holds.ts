@@ -44,7 +44,8 @@ export class ShellHolds {
   constructor(host: ShellHoldsHost) {
     this.#host = host;
     const check = () => {
-      // most writes of a shell find no hold: nothing is queued for them
+      // most writes of a shell find no hold: nothing is made nor queued for them
+      if (!this.#running.size) return;
       for (const r of this.#running.values()) if (r.owner !== undefined) return host.changes.after(this.#check);
     };
     for (const source of [host.layout, ...host.sources]) listen(source, check);

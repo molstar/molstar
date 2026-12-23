@@ -39,8 +39,10 @@ export class LayoutChanges {
     } finally {
       this.#by = undefined;
       const layout = this.#layout.value;
-      if (layout !== previous) this.#after.push(() => this.#tell({ layout, previous, by }));
-      this.#flush();
+      // a drag writes a layout a frame: with nobody to tell, nothing is made
+      if (layout !== previous && this.#listeners.size)
+        this.#after.push(() => this.#tell({ layout, previous, by }));
+      if (this.#after.length) this.#flush();
     }
   }
 
