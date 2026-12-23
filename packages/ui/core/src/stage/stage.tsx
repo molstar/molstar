@@ -7,6 +7,7 @@
  */
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { sameShallow } from '@molstar/core/util/object';
 import {
   activity,
   bind,
@@ -672,37 +673,56 @@ export interface ToolChipProps {
  * the Escape key named, and Done; a polite live region, so a reader hears it change. Only while a tool is on.
  */
 export function ToolChip(props: ToolChipProps) {
+  const of = <T,>(f: (tool: StageTool) => T) => derive(props.tool, (t) => t && f(t));
+  // The chip stays while a tool is on, what it says followed in place: a mode chosen by a key keeps the focus, and a
+  // reader hears the words that changed. Only its strip is another one, with other modes.
+  const modes = derive(props.tool, (t) => t?.modes && { title: t.title, options: t.modes.options }, sameModes);
   return (
-    <Show when={props.tool}>
-      {(tool) => {
-        return (
-          <div class={classes.hint} data-stage-hint="" data-tool-chip="" data-placement={props.placement ?? 'over'}>
-            {tool.modes ? (
+    <Show when={of(() => true)}>
+      {() => (
+        <div class={classes.hint} data-stage-hint="" data-tool-chip="" data-placement={props.placement ?? 'over'}>
+          <Show when={modes}>
+            {(m) => (
               <SegmentedStrip
-                options={tool.modes.options}
-                value={tool.modes.value}
+                options={m.options}
+                value={of((t) => t.modes?.value)}
                 onChange={(v) => props.onMode?.(v)}
                 bare
                 class={classes.hintModes}
-                aria-label={`${tool.title} mode`}
+                aria-label={`${m.title} mode`}
               />
-            ) : null}
-            {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
-            <span class={classes.hintText} role="status" aria-live="polite">
-              <strong class={classes.hintTitle}>{tool.title}</strong> {tool.hint}
-              {tool.status ? (
-                <Show when={tool.status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>
-              ) : null}
-            </span>
-            <kbd class={classes.hintKey} title="Escape ends it">
-              Esc
-            </kbd>
-            <Button variant="ghost" title={`End ${tool.title.toLowerCase()} (Escape)`} onClick={() => props.onDone()}>
-              Done
-            </Button>
-          </div>
-        );
-      }}
+            )}
+          </Show>
+          {/* only its words are the live region: the strip and Done are controls, never read out on a change */}
+          <span class={classes.hintText} role="status" aria-live="polite">
+            <strong class={classes.hintTitle}>{of((t) => t.title)}</strong> {of((t) => t.hint)}
+            <Show when={of((t) => t.status)}>
+              {(status) => <Show when={status}>{(s) => <span class={classes.hintStatus}> · {s}</span>}</Show>}
+            </Show>
+          </span>
+          <kbd class={classes.hintKey} title="Escape ends it">
+            Esc
+          </kbd>
+          <Button
+            variant="ghost"
+            title={of((t) => `End ${t.title.toLowerCase()} (Escape)`)}
+            onClick={() => props.onDone()}
+          >
+            Done
+          </Button>
+        </div>
+      )}
     </Show>
   );
 }
+
+type ChipModes = { readonly title: string; readonly options: NonNullable<StageTool['modes']>['options'] };
+
+/** The same strip: a tool's name and its modes, whatever arrays they come in. */
+const sameModes = (a: ChipModes | undefined, b: ChipModes | undefined) =>
+  a === b ||
+  (!!a &&
+    !!b &&
+    a.title === b.title &&
+    a.options.length === b.options.length &&
+    a.options.every((o, i) => sameShallow(o, b.options[i])));

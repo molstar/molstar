@@ -130,15 +130,23 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   fields take either.
 - **One icon needs no set.** `Glyph` (`components/icon/glyph.ts`) draws an icon from its markup, in JSX or as a call
   that gives the element; each of Lucide's is a module of its own (`@molstar/ui/components/icon/lucide/<name>`,
-  exporting `lucide<Name>`). `Icon` draws by name, and so loads every name's markup, as does a part whose `icon` may be
-  a name (a button). Why: a page with one eye loaded the whole set.
+  exporting `lucide<Name>`). Why: a page with one eye loaded the whole set.
+- **A small part brings no set.** `Icon` (`icon.ts`) draws any name on the first frame, and so brings the set (`set.ts`)
+  to what draws with it: the shell, a toolbar, a menu opened on its own. A part a small page takes alone (a button, a
+  tree with its rows' menus, a select, the command menu) draws its own marks from their modules and the caller's icon by
+  `IconOnDemand`: at once where the set is there or the name registered, else its box, the shapes as the set loads (a
+  load that fails is warned once; the next icon asks again, and every box is filled when the set comes). A page with a
+  few names registers those (`registerIcons({ 'undo-2': lucideUndo2 })`) and never loads the set. Why: a part whose
+  `icon` may be any name (a button) brought 23 kB of names to a page with two.
 - **An app registers its named glyphs** (`registerIcons(glyphs)`, `@molstar/ui/icons`: headless, no DOM and no set's
   markup, so a headless host registers without a view), once at its composition; `IconName` widens by `AppIconNames`, an
-  interface the app augments with its names, so a registered name type-checks and a misspelt one does not. A name taken
-  (the set's, another registration's) is warned and the first kept; the same glyph again is a no-op; the call returns
-  what removes the names it added (a test that registers its own restores: files share their worker's registry). A name
-  not registered draws Lucide's `circle-help`, warned once. Why: the package names no app's concept; commands, menus and
-  toolbars carry icon names as data, readable and serializable, so a registry and not markup at every site.
+  interface the app augments with its names, so a registered name type-checks and a misspelt one does not. An app's
+  glyph under a name of the set is drawn for it, always, whether the set is there or comes later (the marks a part draws
+  from their modules stay the library's); a name another registration has is warned and the first kept; the same glyph
+  again is a no-op; the call returns what removes the names it added (a test that registers its own restores: files
+  share their worker's registry). A name not registered draws Lucide's `circle-help`, warned once. Why: the package
+  names no app's concept; commands, menus and toolbars carry icon names as data, readable and serializable, so a
+  registry and not markup at every site.
 - An icon's slot keeps its width (`--msui-icon-slot`, 16) whatever the icon's size, so text stays in its column; a 12px
   icon is centered in it. An icon-only button is square at its height, the icon centered.
 - Stroke icons scale their stroke with their size (a 24 viewBox, stroke 2): don't resize an icon by transform.

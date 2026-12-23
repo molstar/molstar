@@ -66,6 +66,10 @@ defineStyles('shell/bands.module.css', `@layer msui.components {
   &[data-mode="push"][data-edge="right"] {
     box-shadow: inset 1px 0 0 var(--msui-line);
   }
+
+  &[data-mode="push"][data-edge][data-bare] {
+    box-shadow: none;
+  }
 }
 
 .msui-shell-bands-body {

@@ -41,7 +41,8 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
     // on already as asked: nothing to do (the M key again)
     if (was?.id === t.id && JSON.stringify(was.args) === JSON.stringify(args)) return Unchanged(`${t.title} is on`);
     model.remember(t.id, args);
-    if (was) await runOf(model.get(was.id)?.end?.(was.args, ctx.models), signal, options);
+    const again = was?.id === t.id;
+    if (was) await runOf(model.get(was.id)?.end?.(was.args, ctx.models, again), signal, options);
     const hint = t.hint(args, ctx.models);
     const status = t.status?.(args, ctx.models);
     model.state.set({
@@ -58,6 +59,13 @@ export function toolRuns(model: ToolModel, commands: StructCommandManager): Comm
     } catch (e) {
       // a start that fails leaves no tool on (its state was set for the start to read)
       if (model.state.value?.id === t.id) model.state.set(undefined);
+      // what its last mode had begun, which it left to the start that failed: without the run's signal, as a stop is one
+      // of the ways to fail; the failure told is the start's
+      if (again)
+        await runOf(t.end?.(was.args, ctx.models), new AbortController().signal, {
+          ...options,
+          signal: undefined,
+        }).catch(() => undefined);
       throw e;
     }
     const ended = was && was.id !== t.id ? ` (${was.title} ended)` : '';

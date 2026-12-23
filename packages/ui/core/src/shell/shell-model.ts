@@ -1060,9 +1060,15 @@ export class ShellModel {
     this.#sizing.setWidth(width);
   }
 
-  /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
-  setArea(width: number, height: number): void {
-    this.#sizing.setArea(width, height);
+  /**
+   * The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. `rtl`: the page
+   * runs right to left, so the left column and what else is docked lie mirrored (the free rectangle with them, shell §2.1).
+   */
+  setArea(width: number, height: number, rtl = false): void {
+    batch(() => {
+      this.#chrome.rtlState.set(rtl);
+      this.#sizing.setArea(width, height);
+    });
   }
 
   /**

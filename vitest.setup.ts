@@ -45,6 +45,10 @@ if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.showPopover) {
   document.head.append(style);
 }
 
+// Every icon by its name at once, as an app that imports the set has them: else it loads when a name first needs it, and
+// the files of a worker, which share it, would find icons drawn or not by the order they run in.
+if (typeof document !== 'undefined') await import('./packages/ui/core/src/components/icon/set.js');
+
 // The document a worker's DOM files share (vitest.config.ts: one project of DOM files, a worker kept across them), as
 // the first file found it: what a file leaves on it is put back when the file ends (below). Kept on the global, as the
 // worker's files share it and this module runs again for each.

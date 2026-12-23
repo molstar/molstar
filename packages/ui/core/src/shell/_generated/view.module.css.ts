@@ -79,6 +79,15 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
+.msui-shell-view-header .msui-shell-view-actions button.msui-button-button {
+  --msui-button-height: var(--msui-row);
+  --msui-button-icon: var(--msui-icon-sm);
+
+  &[data-icon-only] {
+    margin-inline: calc(-.5 * var(--msui-unit));
+  }
+}
+
 .msui-shell-view-headerButton {
   margin-inline: calc(-.5 * var(--msui-unit));
   flex: none;

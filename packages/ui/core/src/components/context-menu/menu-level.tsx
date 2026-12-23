@@ -38,7 +38,9 @@ import {
   isCommandAction,
   readAction,
 } from '../action/action.js';
-import { Icon } from '../icon/icon.js';
+import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { lucideCheck } from '../icon/_generated/lucide/check.js';
+import { lucideChevronRight } from '../icon/_generated/lucide/chevron-right.js';
 import { writeCutText } from '../cut-text/cut.js';
 import { dismissable } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
@@ -436,11 +438,11 @@ export function menuLevels(items: readonly MenuItem[], options: MenuLevelOptions
             const mark = hasSubmenu(item) ? (
               // a submenu's arrow at the row's end, as menus have it (the label never carries it)
               <span class={classes.check} data-submenu-arrow="">
-                <Icon name="chevron-right" />
+                <Icon name={lucideChevronRight} />
               </span>
             ) : checks && (radios || on !== undefined) ? (
               // drawn on every checkable row, shown while checked (a state changes it in place)
-              <span class={classes.check}>{on !== undefined ? <Icon name="check" /> : null}</span>
+              <span class={classes.check}>{on !== undefined ? <Icon name={lucideCheck} /> : null}</span>
             ) : null;
             const label = (<span class={classes.label}>{first.label}</span>) as HTMLElement;
             row = (

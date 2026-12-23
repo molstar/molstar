@@ -184,12 +184,11 @@ describe('registerIcons', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const first = registerIcons({ 'test-lens': Lens });
     const again = registerIcons({ 'test-lens': Lens });
-    const other = registerIcons({ 'test-lens': Slide, eye: Slide });
+    const other = registerIcons({ 'test-lens': Slide });
     try {
-      expect(warn).toHaveBeenCalledTimes(2);
+      expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]?.[0])).toMatch(/"test-lens" is taken/);
       expect(Icon({ name: 'test-lens' as IconName }).querySelector('circle')).not.toBeNull();
-      expect(Icon({ name: 'eye' }).querySelector('rect')).toBeNull();
       again();
       other();
       expect(Icon({ name: 'test-lens' as IconName }).querySelector('circle')).not.toBeNull();

@@ -76,6 +76,17 @@ describe('free rectangle: over', () => {
     expect(s.contentRect.value).toBe(s.free.value);
   });
 
+  it('right to left, the docked tree lies mirrored: the free rectangle is between the same columns, on their side', () => {
+    const s = shell({ docking: 'over' });
+    s.setArea(1000, 600, true);
+    expect(s.freeInsets.value).toEqual({ top: 0, right: 200, bottom: 120, left: 220 + RailWidth });
+    expect(s.free.value).toEqual({ x: 260, y: 0, width: 1000 - 200 - 260, height: 480 });
+    s.fold('left');
+    expect(s.freeInsets.value).toEqual({ top: 0, right: EdgeWidth, bottom: 120, left: 220 + RailWidth });
+    s.setArea(1000, 600);
+    expect(s.freeInsets.value).toEqual({ top: 0, right: 220 + RailWidth, bottom: 120, left: EdgeWidth });
+  });
+
   it('before the main area is measured, the unmeasured area less the parts', () => {
     const s = shell({ docking: 'over' }, false);
     expect(s.free.value).toEqual({

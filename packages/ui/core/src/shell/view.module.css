@@ -72,6 +72,16 @@
   gap: var(--msui-space-1);
 }
 
+/* A view's own buttons are the header's beside them: 24 px to press, a small control's icon. */
+.header .actions button.msui-button-button {
+  --msui-button-height: var(--msui-row);
+  --msui-button-icon: var(--msui-icon-sm);
+
+  &[data-icon-only] {
+    margin-inline: calc(-0.5 * var(--msui-unit));
+  }
+}
+
 /* 24 px to press, its icon a small control's; half a unit of it in the gaps, so the icons stand as small buttons' do. */
 .headerButton {
   display: inline-flex;

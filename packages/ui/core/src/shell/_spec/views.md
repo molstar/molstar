@@ -66,8 +66,10 @@ keeps its state (a canvas is not rebuilt).
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
   or the bottom group down; a folded lower group's unfolds it, "Unfold <title>"), in that order, for every app (no
-  option). A group of one view shows both; a `removable: false` view has no ✕. Why: ✕ is the open view's (it hides it,
-  never folds), the fold the group's: two acts, two buttons; the button that puts a part away is at the end.
+  option). A view's own buttons are the header's size, 24 px to press with a 12 px icon, whatever size they ask for: one
+  row of buttons, one size. A group of one view shows both; a `removable: false` view has no ✕. Why: ✕ is the open
+  view's (it hides it, never folds), the fold the group's: two acts, two buttons; the button that puts a part away is at
+  the end.
 
 ### 3.2 The rail
 

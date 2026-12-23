@@ -9,10 +9,11 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { type MaybeReactive, Show } from '../../dom/index.js';
 import { Button } from '../button/button.js';
-import { type MenuAt, menuPressActive } from '../context-menu/context-menu.js';
+import { type MenuAt, menuPressActive } from '../context-menu/open-menu.js';
 import { openRouteMenu } from '../context-menu/menu-routes.js';
 import type { ContextMenus } from '../context-menu/routes.js';
-import { Icon } from '../icon/icon.js';
+import { Glyph } from '../icon/glyph.js';
+import { lucideEllipsis } from '../icon/_generated/lucide/ellipsis.js';
 import { inSameRow } from '../tree/same-row.js';
 import { classes } from './_generated/row.module.css.js';
 
@@ -43,7 +44,7 @@ export function RowMore<T>(props: {
         variant="ghost"
         size="xs"
         title={props.label}
-        icon={<Icon name="ellipsis" />}
+        icon={<Glyph glyph={lucideEllipsis} />}
         onClick={(e: MouseEvent) => {
           e.stopPropagation();
           open(e.currentTarget as HTMLElement, e);

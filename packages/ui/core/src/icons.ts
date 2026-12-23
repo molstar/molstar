@@ -32,22 +32,21 @@ export type IconGlyph = `<${string}`;
 
 /** The glyphs apps registered, by name. */
 const registered = new Map<string, IconGlyph>();
-/** The names `Icon`'s own set draws (Lucide's), once its module has loaded. */
-const reserved = new Set<string>();
 
 const taken = (name: string) => console.warn(`registerIcons: the icon "${name}" is taken; the first kept`);
 
 /**
- * An app's named glyphs, once at its composition: `Icon` draws them by name. A name the set or another registration
- * already has is warned and the first kept; the same glyph under the same name again is a no-op (an app composed twice
- * on a page). Returns what removes the names this call added (a test that registers its own restores: files share
- * their worker's registry).
+ * An app's named glyphs, once at its composition: `Icon` draws them by name, before the set's of that name, loaded or
+ * not. A name another registration has is warned and the first kept; the same glyph under the same name again is a no-op (an app composed twice
+ * on a page). A page with a few of the set's icons registers those (`{ 'undo-2': lucideUndo2 }`): they draw at once and
+ * the set is never loaded. Returns what removes the names this call added (a test that registers its own restores: files
+ * share their worker's registry).
  */
 export function registerIcons(glyphs: Readonly<Record<string, IconGlyph>>): () => void {
   const added: string[] = [];
   for (const [name, glyph] of Object.entries(glyphs)) {
     if (registered.get(name) === glyph) continue;
-    if (reserved.has(name) || registered.has(name)) {
+    if (registered.has(name)) {
       taken(name);
       continue;
     }
@@ -62,15 +61,4 @@ export function registerIcons(glyphs: Readonly<Record<string, IconGlyph>>): () =
 /** The glyph an app registered under `name`, if any. */
 export function registeredIcon(name: string): IconGlyph | undefined {
   return registered.get(name);
-}
-
-/**
- * The names of `Icon`'s own set (its module calls this when it loads): a registration of one of them is warned and
- * dropped, the set's kept (the set came first), also one made before the set loaded.
- */
-export function reserveIconNames(names: Iterable<string>): void {
-  for (const name of names) {
-    reserved.add(name);
-    if (registered.delete(name)) taken(name);
-  }
 }

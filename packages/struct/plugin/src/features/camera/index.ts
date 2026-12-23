@@ -191,7 +191,8 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const frame: StructCommand<Move> = {
     id: 'camera.frame',
-    needs: ['loaded-structure'],
+    // anything drawn: a volume alone is framed too
+    needs: ['loaded'],
     title: 'Frame',
     category: 'Camera',
     effect: 'view',
@@ -261,6 +262,7 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
 
   const orient: StructCommand<Move> = {
     ...frame,
+    needs: ['loaded-structure'],
     id: 'camera.orient',
     title: 'Orient',
     when,

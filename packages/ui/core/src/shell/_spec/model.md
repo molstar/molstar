@@ -356,11 +356,12 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   the main area); a left column folded whole as its edge (`EdgeWidth`, 28 px, `--msui-shell-edge`); the bottom group
   folded as nothing (its button is the rail's, or a handle over the main area); the rail at the right (`RailWidth`: the
   right column's fold); a lower group folded to its header, or a head rested alone, moves no edge; a column whose views
-  are all hidden, nothing. Every part folded: the main area less the edges. A new value only at a write that moves an
-  edge (an unrelated write, a drag's frame keep the same object, 0 B a frame; a splitter's frame, which writes the
-  layout, makes its two new values only, the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it
-  is the app's (a camera's centre slides to its middle, a document pads by its insets); the shell does not know what the
-  content is.
+  are all hidden, nothing. In a right-to-left page the docked tree lies mirrored, so its left column covers the right
+  edge (`setArea`'s `rtl`, read with each measure of the main area and as a `dir` in the page changes). Every part
+  folded: the main area less the edges. A new value only at a write that moves an edge (an unrelated write, a drag's
+  frame keep the same object, 0 B a frame; a splitter's frame, which writes the layout, makes its two new values only,
+  the tree read in place: `_test/free.quick.ts`). Why a state: what to do with it is the app's (a camera's centre slides
+  to its middle, a document pads by its insets); the shell does not know what the content is.
 - **The panes' rectangles** (`ShellModel.paneRects: ReadonlyState<ReadonlyMap<string, Rect>>`; `pane-rects.ts`): where
   each pane of the region lies, by `content` or the ref of the view it shows, in the main area's px, header and all (the
   content's pane under the bands over it: `contentRect` is what is clear). Computed from the region's tree and its box
@@ -592,7 +593,8 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   are its bands and their stack, back when it ends. A layout write that moves no band computes no geometry
   (`_test/free.quick.ts`).
 - **A bare band** (`band.bare`): no padding around the view, which draws from the band's edges and insets itself (a view
-  that is part of the content: a track on its colour). Why: an app took the padding off by reaching into the shell's
+  that is part of the content: a track on its colour), nor a hairline: the view covers it, all but the room its end's
+  buttons may have, where a stub of it would show. Why: an app took the padding off by reaching into the shell's
   elements.
 - **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
   own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else

@@ -19,7 +19,11 @@ import { onCleanup, setAttr, Show, type WatchSource, watch } from '../../dom/ind
 import { type ActionNow, actionKeys, actionNow, readAction } from '../../components/action/action.js';
 import { writeCutText } from '../../components/cut-text/cut.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
-import { Icon, type IconRef } from '../../components/icon/icon.js';
+import type { IconRef } from '../../components/icon/icon.js';
+import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
+import { lucideCheck } from '../../components/icon/_generated/lucide/check.js';
+import { lucideChevronRight } from '../../components/icon/_generated/lucide/chevron-right.js';
+import { lucideListTree } from '../../components/icon/_generated/lucide/list-tree.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { formatChord } from '../../keys/keys.js';
 import type { FindAnswer, FindSource } from './find.js';
@@ -115,12 +119,12 @@ export function GroupRow(props: OptionProps & { manager: CommandManager<any>; gr
       onPointerMove={() => props.onHover()}
     >
       <span class={classes.rowSlot}>
-        <Icon name={props.group.icon ?? 'list-tree'} />
+        <Icon name={props.group.icon ?? lucideListTree} />
       </span>
       <span class={classes.rowTitle}>{props.group.title}</span>
       <CutText text={path.join(' › ')} class={classes.rowMeta} />
       <span class={classes.rowEnd}>
-        <Icon name="chevron-right" />
+        <Icon name={lucideChevronRight} />
       </span>
     </div>
   ) as HTMLElement;
@@ -155,7 +159,7 @@ export function ItemRow(props: OptionProps & { item: CommandMenuItem }) {
         <Show when={derive(now, (n) => !!n.on)}>
           {() => (
             <span class={classes.rowOn}>
-              <Icon name="check" />
+              <Icon name={lucideCheck} />
             </span>
           )}
         </Show>
@@ -233,7 +237,7 @@ export function CommandRow(
           <Show when={on}>
             {() => (
               <span class={classes.rowOn}>
-                <Icon name="check" />
+                <Icon name={lucideCheck} />
               </span>
             )}
           </Show>

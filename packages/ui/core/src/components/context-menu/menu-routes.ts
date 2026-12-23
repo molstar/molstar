@@ -9,9 +9,11 @@
 
 import { KeyPlatform, keyHint, isMenuKey } from '../../keys/keys.js';
 import { DomHost, on } from '../../dom/index.js';
-import { Icon } from '../icon/icon.js';
+import { Glyph } from '../icon/glyph.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
+import { lucideChevronUp } from '../icon/_generated/lucide/chevron-up.js';
 import { classes } from './_generated/title.module.css.js';
-import { DragSlopPx, type MenuAt, type MenuClose, openMenu } from './context-menu.js';
+import { DragSlopPx, type MenuAt, type MenuClose, openMenu } from './open-menu.js';
 import type { ContextMenus, MenuPath } from './routes.js';
 
 /** How long a press is held before it opens the menu (ms): a press, not a click. */
@@ -167,7 +169,7 @@ function stepButton<T>(
     e.stopPropagation();
     if (live) go(d, e.detail === 0);
   });
-  button.append(Icon({ name: d < 0 ? 'chevron-up' : 'chevron-down' }));
+  button.append(Glyph({ glyph: d < 0 ? lucideChevronUp : lucideChevronDown }));
   return button;
 }
 

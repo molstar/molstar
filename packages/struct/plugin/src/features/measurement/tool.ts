@@ -268,5 +268,6 @@ export const MeasureToolMode: StructTool<{ kind?: MeasureKind }> = {
     models.measureTool.value
       ? { command: 'measurement.pick', args: { target } }
       : { command: 'measurement.start', args: { kind, from: target } },
-  end: (_args, models) => (models.measureTool.value ? { command: 'measurement.cancel' } : undefined),
+  // another kind: its start drops the picks, and the tool is never off between the two (its chip keeps the focus)
+  end: (_args, models, again) => (!again && models.measureTool.value ? { command: 'measurement.cancel' } : undefined),
 };

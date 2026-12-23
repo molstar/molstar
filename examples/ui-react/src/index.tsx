@@ -8,8 +8,12 @@ import { CommandMenu } from '@molstar/ui/commands/command-menu/command-menu';
 import { rootKeys } from '@molstar/ui/commands/root-keys';
 import { Button } from '@molstar/ui/components/button/button';
 import { Crop } from '@molstar/ui/components/crop/crop';
+import { lucideImage } from '@molstar/ui/components/icon/lucide/image';
+import { lucideRedo2 } from '@molstar/ui/components/icon/lucide/redo-2';
+import { lucideUndo2 } from '@molstar/ui/components/icon/lucide/undo-2';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { Tree } from '@molstar/ui/components/tree/tree';
+import { registerIcons } from '@molstar/ui/icons';
 import { UiPart, useReactive, useScopeEffect, useValueState } from '@molstar/ui/react';
 import { ThemeAttribute, ThemeLabels, type ThemeName, ThemeNames } from '@molstar/ui/styles/theme';
 import { StrictMode, useRef, useState } from 'react';
@@ -18,6 +22,9 @@ import { type Album, createAlbum } from './album.js';
 import { Fields } from './parts.js';
 import { picture, Size } from './picture.js';
 import './index.html';
+
+// The icons the page names (the undo commands', a photo's), so the whole set of them is never loaded
+registerIcons({ image: lucideImage, 'redo-2': lucideRedo2, 'undo-2': lucideUndo2 });
 
 // A React page: React owns it (its layout, the theme, what is shown), the parts in it are `@molstar/ui`'s.
 

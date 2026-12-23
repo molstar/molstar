@@ -14,6 +14,8 @@ import type { ShellMode } from './shell-types.js';
 export class ShellChrome {
   readonly widthState = new State(0);
   readonly areaState = new State({ width: 0, height: 0 });
+  /** The page runs right to left: the docked tree is laid from its right end. */
+  readonly rtlState = new State(false);
   readonly modeOptionState: State<'auto' | ShellMode>;
   readonly modeState: ReadonlyState<ShellMode>;
   /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell. */

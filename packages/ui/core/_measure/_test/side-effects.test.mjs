@@ -22,8 +22,6 @@ const Apart = /(?:^|\/)(?:_test|_stories|testing)\//;
 
 /** What a module does as it loads that only its own exports need: with none of them used, a page loses nothing. */
 const OwnUse = {
-  // the set's names, for the `Icon` beside it
-  'components/icon/icon.ts': /^reserveIconNames\(/,
   // its patterns, put together
   'components/markdown/markdown.ts': /^const \w+ = (?:new RegExp|\[|\(\(\) =>)/,
   // a test setup drops its words
@@ -125,9 +123,16 @@ describe('`sideEffects` (styles §9)', () => {
   });
 });
 
-/** A page of `code`, bundled: its text and the sources of the package in it. */
-async function page(code) {
-  const r = await build({
+/** The sources of the package a page of `code` loads before any `import()` of its own. */
+async function starts(code) {
+  const { outputs } = (await bundle(code, { splitting: true, outdir: 'out' })).metafile;
+  const chunks = new Set(Object.keys(outputs).filter((k) => outputs[k].entryPoint === '<stdin>'));
+  for (const k of chunks) for (const i of outputs[k].imports) if (i.kind === 'import-statement') chunks.add(i.path);
+  return [...chunks].flatMap((k) => Object.keys(outputs[k].inputs));
+}
+
+const bundle = (code, options) =>
+  build({
     stdin: { contents: code, resolveDir: root, loader: 'ts' },
     bundle: true,
     minify: true,
@@ -138,7 +143,12 @@ async function page(code) {
     metafile: true,
     logLevel: 'error',
     absWorkingDir: root,
+    ...options,
   });
+
+/** A page of `code`, bundled: its text and the sources of the package in it. */
+async function page(code) {
+  const r = await bundle(code);
   const [out] = Object.values(r.metafile.outputs);
   return {
     text: r.outputFiles[0].text,
@@ -181,6 +191,19 @@ describe('a page a bundler builds', () => {
       console.log(Glyph({ glyph: lucideEye }));`);
     expect(modules).toContain('src/components/icon/_generated/lucide/eye.ts');
     expect(modules.filter((f) => /\/lucide(?:\.ts|\/)/.test(f))).toHaveLength(1);
+  });
+
+  it('with a button and its own icons never asks for the set; a toolbar has it from the start (styles §4.1)', async () => {
+    const button = await starts(`
+      import { Button } from '@molstar/ui/components/button/button';
+      import { lucideEye } from '@molstar/ui/components/icon/lucide/eye';
+      document.body.append(Button({ icon: lucideEye, title: 'Show', onClick() {} }));`);
+    expect(button).toContain('src/components/icon/icon-on-demand.ts');
+    expect(button).not.toContain('src/components/icon/_generated/lucide.ts');
+    const toolbar = await starts(`
+      import { Toolbar } from '@molstar/ui/components/toolbar/toolbar';
+      console.log(Toolbar);`);
+    expect(toolbar).toContain('src/components/icon/_generated/lucide.ts');
   });
 
   it('with commands loads neither the params library nor the look', async () => {

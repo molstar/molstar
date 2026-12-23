@@ -23,7 +23,9 @@ import {
 } from '../../dom/index.js';
 import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
-import { Icon } from '../icon/icon.js';
+import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { lucideCheck } from '../icon/_generated/lucide/check.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { dismissable, ownsEscape, refocusFrom } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { TextInput } from '../text-input/text-input.js';
@@ -172,7 +174,7 @@ export function SelectButton(props: {
         id={id ? `${id}-value` : props.labelId}
         part={props.title !== undefined}
       />
-      <Icon name="chevron-down" class={classes.chevron} />
+      <Icon name={lucideChevronDown} class={classes.chevron} />
     </button>
   ) as HTMLButtonElement;
   watch([props.open], () => setAttr(button, 'aria-expanded', String(props.open.value)));
@@ -297,7 +299,7 @@ export function OptionList(props: {
         }}
       >
         {parts ? parts.content : <span class={classes.optionLabel}>{label}</span>}
-        <Icon name="check" class={classes.check} />
+        <Icon name={lucideCheck} class={classes.check} />
       </button>
     ) as HTMLButtonElement;
     parts?.bind(button);
@@ -374,7 +376,7 @@ export function OptionList(props: {
         onClick={() => open.set(!open.value)}
       >
         <span>{name}</span>
-        <Icon name="chevron-down" class={classes.groupChevron} />
+        <Icon name={lucideChevronDown} class={classes.groupChevron} />
       </button>
     ) as HTMLButtonElement;
     const body = (<div class={classes.groupBody}>{options.map(option)}</div>) as HTMLElement;

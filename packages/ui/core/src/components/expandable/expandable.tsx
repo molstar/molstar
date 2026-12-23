@@ -22,7 +22,8 @@ import {
   watch,
 } from '../../dom/index.js';
 import { held } from '../../state.js';
-import { Icon } from '../icon/icon.js';
+import { Glyph } from '../icon/glyph.js';
+import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
 import { classes } from './_generated/expandable.module.css.js';
 import { CutLine, CutText } from '../cut-text/cut-text.js';
 
@@ -153,7 +154,7 @@ export function Expandable(props: ExpandableProps) {
 
   // concise: the chevron right after the title, what trails after both, a line of its own
   const concise = props.variant === 'concise';
-  const chevron = <Icon name="chevron-down" class={classes.chevron} />;
+  const chevron = <Glyph glyph={lucideChevronDown} class={classes.chevron} />;
   const trailing =
     props.trailing != null ? <CutText text={props.trailing} part trails class={classes.trailing} /> : null;
   const root = (
