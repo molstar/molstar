@@ -19,7 +19,7 @@ Stage 3: small parts right
 - [x] **CMD** (core) item 7: the command core
 - [x] **FIELDS** (core) item 6: one form row, one drag for every field
 - [x] **DOORS** (normal) item 8: one icon alone, `sideEffects`, commands without `ParamDefinition`, no barrels
-- [ ] **INPUT** (normal) item 9: the pointer rested, the last input a key; a viewer's keys
+- [x] **INPUT** (normal) item 9: the pointer rested, the last input a key; a viewer's keys
 
 Stage 4: the parts that carry others
 - [ ] **ACTION** (core) item 10: one action shape

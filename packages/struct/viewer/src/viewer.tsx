@@ -13,8 +13,7 @@
 // backwards; a creation that fails half way disposes what it made before it rejects (EC-241).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { escapeLadder } from '@molstar/ui/commands/escape';
-import { chordMatches, fieldKeepsChord, isMac } from '@molstar/ui/keys/keys';
+import { rootKeys } from '@molstar/ui/commands/root-keys';
 import { domView, type ViewRenderer, render } from '@molstar/ui/dom';
 import { LogProblems } from '@molstar/ui/log/log-model';
 import '@molstar/ui/styles/base';
@@ -585,146 +584,17 @@ export async function createStructViewer(
         window.removeEventListener('blur', blur);
       });
     }
-    // Escape's one order wherever the focus is in the viewer (viewer › Command menu, Escape's one order): what has the
-    // focus first (a text field, an open menu's own: they prevent it), then the shell's rungs (its own ladder, on its
-    // root inside this one: Expand, a maximized pane, a view over the content), then this ladder's rungs (ui shell §4,
-    // the Escape ladder): the tool's drag and the tool (the chrome's), then the topmost overlay (the command menu); none
-    // active, the key goes on to the keymap, whose Escape is the last rung (`focus.escape`)
-    const rungs = [
-      { id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() },
-      { id: 'command-menu', title: 'Command menu', active: () => !!menu.opened.value, run: () => menu.close() },
-    ];
-    // An Escape ending an IME composition, which the ladder leaves, runs the same rungs (viewer › Command menu,
-    // Escape's one order). A field's own Escape (a search's text, a draft) is the field's: the ladder's rule, decided
-    // by the authors. Heard first (registered before the ladder).
-    const unladdered = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || !e.isComposing) return;
-      const rung = rungs.find((r) => r.active());
-      if (!rung) return;
-      e.preventDefault();
-      rung.run();
-    };
-    root.addEventListener('keydown', unladdered);
-    undo.push(() => root.removeEventListener('keydown', unladdered));
-    const ladder = escapeLadder(root, rungs);
-    undo.push(() => ladder.dispose());
-    // A focused viewer's keys (EC-240, viewer › Command menu): the plugin's key input runs the command on a key, and a
-    // key it took never reaches the browser (mod+S, mod+O, mod+K); a text field keeps its own chords (mod+Z, mod+A, the
-    // clipboard, mod+Shift+V: ui's shared rule, commands §6.1; GATE 2, question 3). While the menu is open its keys are
-    // its own, but the menu's key closes it. An Escape the ladder took is prevented before this hears it.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented) return;
-      if (menu.opened.value) {
-        if (isMenuKey(plugin, e)) {
-          e.preventDefault();
-          menu.close();
-        }
-        return;
-      }
-      if (fieldKeepsChord(e)) return;
-      if (plugin.commands.handleKey(e)) e.preventDefault();
-      // the viewer's own keys after the keymap's (M: the measure tool at its last kind)
-      else if (chrome.key(e)) e.preventDefault();
-    };
-    root.addEventListener('keydown', onKey);
-    undo.push(() => root.removeEventListener('keydown', onKey));
-    // A press outside the open command menu closes it and does nothing else (viewer › Command menu, Escape's one order): on the page's chrome (a
-    // panel, the toolbar, the rail) the press and its click are held; on the canvas a click is the plugin's to hold (a
-    // drag is no click: it turns the camera and leaves the menu)
-    let held = false;
-    const isMenu = (t: EventTarget | null) =>
-      t instanceof Element && !!t.closest('[role="dialog"][aria-label="Commands"]');
-    const isCanvas = (t: EventTarget | null) => t instanceof Element && !!t.closest('[data-msui-stage-canvas]');
-    const onPress = (e: PointerEvent) => {
-      held = false;
-      if (!menu.opened.value || isMenu(e.target) || isCanvas(e.target)) return;
-      held = true;
-      e.preventDefault();
-      e.stopPropagation();
-      menu.close();
-    };
-    const onClick = (e: MouseEvent) => {
-      if (!held) return;
-      held = false;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    root.addEventListener('pointerdown', onPress, true);
-    root.addEventListener('click', onClick, true);
-    // focus on nothing (a press on the canvas leaves it on the page's body): Escape is still the viewer's while its
-    // menu is open, and Tab or the menu's key goes back into the menu (it is not modal: viewer › Command menu)
-    const doc = root.ownerDocument;
-    // the menu closed with the focus on nothing (what opened it gone, and no root to take it): its key on the page's
-    // body is still this viewer's until the focus goes elsewhere (viewer › Command menu)
-    let orphaned = false;
-    let wasOpen = false;
-    const closedSub = menu.opened.subscribe((at) => {
-      if (at || !wasOpen) {
-        wasOpen = !!at;
-        return;
-      }
-      wasOpen = false;
-      queueMicrotask(() => {
-        const now = doc.activeElement;
-        orphaned = !now || now === doc.body || now === doc.documentElement;
-      });
+    // The viewer's keys (viewer › Command menu, Keys; ui commands §6.7): Escape's one order, the shell's rungs first (its
+    // own ladder, on its root inside this one), then the tool's drag and the tool, then the menu; else the keymap, whose
+    // Escape is the last rung (`focus.escape`)
+    const keys = rootKeys(root, {
+      commands: plugin.commands,
+      rungs: [{ id: 'tool', title: 'Tool', active: () => chrome.toolOn(), run: () => chrome.endTool() }],
+      menu: { open: menu.opened, close: () => menu.close(), command: 'view.open-commands' },
+      // the canvas's keys are the plugin's (the engine's listener), its click with the menu open too (`canvasClicks`)
+      content: '[data-msui-stage-canvas]',
     });
-    // A press on the viewer's own chrome where nothing takes the focus (a panel's text, its background) leaves it on the
-    // page's body: the viewer's keys are still its own there (viewer › Keys), as the canvas's are, until the focus goes
-    // elsewhere or a press lands outside. The canvas keeps its own path (the engine's, for a key on the body with the
-    // pointer over it), so a key is run once.
-    let chromePressed = false;
-    const onDocPress = (e: PointerEvent) => {
-      const t = e.target;
-      chromePressed = t instanceof Node && root.contains(t) && !isCanvas(t);
-    };
-    doc.addEventListener('pointerdown', onDocPress, true);
-    const overCanvas = () => !!root.querySelector('[data-msui-stage-canvas]')?.matches(':hover');
-    const onFocusIn = () => {
-      orphaned = false;
-      chromePressed = false;
-    };
-    doc.addEventListener('focusin', onFocusIn);
-    const onPageKey = (e: KeyboardEvent) => {
-      const t = e.target;
-      if (e.defaultPrevented) return;
-      if (t !== doc.body && t !== doc.documentElement && t !== doc) return;
-      if (!menu.opened.value) {
-        if (chromePressed && !overCanvas()) {
-          // as the root's keys: the ladder (the tool first), the keymap, the viewer's own
-          if (ladder.handle(e) || plugin.commands.handleKey(e) || chrome.key(e)) {
-            e.preventDefault();
-            e.stopPropagation();
-          }
-          return;
-        }
-        if (!orphaned || !isMenuKey(plugin, e)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        void plugin.commands.run('view.open-commands', {});
-        return;
-      }
-      if (e.key === 'Tab' || isMenuKey(plugin, e)) {
-        const input = root.querySelector<HTMLElement>('[role="dialog"][aria-label="Commands"] [role="combobox"]');
-        if (!input) return;
-        input.focus();
-      } else if (e.key === 'Escape') {
-        // one press, one rung, in the ladder's order (the tool's drag and the tool, then the menu); the engine's window
-        // listener (the canvas's keys, which end a tool too) never sees a press taken here
-        if (!ladder.handle(e)) menu.close();
-      } else return;
-      e.preventDefault();
-      e.stopPropagation();
-    };
-    doc.addEventListener('keydown', onPageKey);
-    undo.push(() => {
-      root.removeEventListener('pointerdown', onPress, true);
-      root.removeEventListener('click', onClick, true);
-      doc.removeEventListener('keydown', onPageKey);
-      doc.removeEventListener('focusin', onFocusIn);
-      doc.removeEventListener('pointerdown', onDocPress, true);
-      closedSub.unsubscribe();
-    });
+    undo.push(() => keys.dispose());
     element.append(root);
     undo.push(() => root.remove());
     // the styles are adopted where the root is connected, when it is (never a <style> in the host's tree)
@@ -762,13 +632,6 @@ export async function createStructViewer(
     await disposeAll();
     throw e;
   }
-}
-
-/** The menu's own key (`view.open-commands`' chord after the keymap). */
-function isMenuKey(plugin: StructPlugin, e: KeyboardEvent): boolean {
-  const c = plugin.commands.get('view.open-commands');
-  const chord = c ? plugin.commands.shortcut(c) : undefined;
-  return !!chord && chordMatches(chord, e, isMac());
 }
 
 /**

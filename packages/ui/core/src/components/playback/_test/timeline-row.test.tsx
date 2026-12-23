@@ -14,6 +14,7 @@ import { installTooltips } from '../../tooltip/tooltip.js';
 import { State } from '@molstar/core/reactive';
 import { Durationless, Timeline, type TimelineModel, timelinePosition, timelineValueText } from '../timeline-model.js';
 import { TimelineRow } from '../timeline-row.js';
+import { hover } from '../../../testing/gestures.js';
 
 // The timeline row's names, its speed choice, its positions and its empty state (playback §3).
 
@@ -49,7 +50,7 @@ describe('a lane’s name', () => {
     expect(label.textContent).toBe('A long simulation name');
     expect(label.hasAttribute('data-tip-overflow')).toBe(true);
     const tip = () => container.querySelector<HTMLElement>('[role="tooltip"]')!;
-    const over = () => label.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    const over = () => hover(label);
     // Fits: no tip.
     over();
     vi.advanceTimersByTime(600);

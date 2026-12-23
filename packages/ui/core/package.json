@@ -581,6 +581,8 @@
     "./forms/params/params-rows": null,
     "./history/_stories/*": null,
     "./history/_test/*": null,
+    "./input/_stories/*": null,
+    "./input/_test/*": null,
     "./keys/_test/*": null,
     "./log/_stories/*": null,
     "./log/_test/*": null,

@@ -26,6 +26,7 @@ import {
   setAttr,
   watch,
 } from '../../dom/index.js';
+import { inputRest } from '../../input/rest.js';
 import { keyHint } from '../../keys/keys.js';
 import { Icon, type IconRef } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
@@ -239,6 +240,7 @@ const backKey = (side: string | undefined) =>
 export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevelOptions): MenuLevels {
   const restMs = options.restMs ?? DefaultRestMs;
   const theme = options.theme;
+  const input = inputRest();
   // The open flyouts: `flyouts[d]` hangs from a row of level `d` (the first level is 0).
   const flyouts: Flyout[] = [];
   let timer: unknown;
@@ -402,8 +404,6 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
               // a flyout from another row: kept while the pointer heads into it (each move restarts the wait), switched
               // once it stops or turns away
               stopTimer();
-              // where it was at the move before: the same spot is a still pointer (a move sent after a scroll or a
-              // layout), which aims at nothing
               if (last && aimsAt(last, { x: e.clientX, y: e.clientY }, open.el.getBoundingClientRect())) {
                 timerRow = row;
                 timer = DomHost.setTimeout(act, AimStopMs);
@@ -486,16 +486,16 @@ export function menuLevels(items: readonly ContextMenuItem[], options: MenuLevel
         })}
       </div>
     ) as HTMLElement;
-    // The pointer over a row: its preview, and its rest; a menu that opened under a still pointer gets no pointerover
-    // for its row, so the first move is the rest's start. In the level's scope (gone with it, held while paused).
+    // The pointer over a row: its preview, and its rest; a menu that opened under a still pointer starts neither until
+    // its first move (input §1). In the level's scope (gone with it, held while paused).
     on<PointerEvent>(el, 'pointerover', (e) => {
       const at = hovers(e) && rowAt(e);
       if (!at) return;
-      activate(at[0], depth);
-      at[1](e);
+      input.over((e.target as Element).closest('[role^="menuitem"]')!, () => activate(at[0], depth));
+      if (input.moved) at[1](e);
     });
     on<PointerEvent>(el, 'pointermove', (e) => {
-      const at = hovers(e) && rowAt(e);
+      const at = input.moved && hovers(e) && rowAt(e);
       if (at) at[1](e);
     });
     // off the level (into its flyout, whose own enter takes over, or away): no rest runs after

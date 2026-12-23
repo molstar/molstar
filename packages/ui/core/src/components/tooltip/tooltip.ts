@@ -4,7 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { observeResize, on, restartable } from '../../dom/index.js';
+import { eventTarget, observeResize, on, restartable } from '../../dom/index.js';
+import { inputRest } from '../../input/rest.js';
+import { editsText } from '../../keys/keys.js';
 import { classes } from './_generated/tooltip.module.css.js';
 
 /** Shown after the pointer rests this long; moving to the next item of the group while one is shown switches at once. */
@@ -52,8 +54,11 @@ function groupOf(el: HTMLElement): Element | undefined {
  * or `"right"` if there is room there, else the side with more room (toward the content a panel sits beside); none
  * where neither has room (a card over the panel would cover the next rows).
  * Tooltip groups: once a tip is shown, the next anchor of the same group shows at once while the pointer stays in the
- * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the nearest ancestor with `data-tip-group` (`none` opts out), else a
- * toolbar, menu, menubar, listbox, tree, tablist, grid or list. The keyboard's focus always shows at once.
+ * group (or within a short grace after it hides, the pointer having left it); another group's waits. A group is the
+ * nearest ancestor with `data-tip-group` (`none` opts out), else a toolbar, menu, menubar, listbox, tree, tablist, grid
+ * or list. The keyboard's focus always shows at once.
+ * What comes under a resting pointer has no tip until the pointer moves, and a text field none unless Tab came to it (the
+ * program's focus is not a question: input §1).
  * A layer inside another (on an element in the other's root) answers the pointer and the focus in it; the outer one
  * leaves those events, so one tip shows, the nearest layer's.
  * Called in a scope (its listeners are `on`'s: paused and released with it); returns the uninstall function.
@@ -78,6 +83,7 @@ export function installTooltips(root: HTMLElement): () => void {
     if (typeof tip.hidePopover === 'function' && tip.matches(':popover-open')) tip.hidePopover();
   };
 
+  const rest = inputRest();
   let target: HTMLElement | undefined;
   // Whether the pointer (not the keyboard focus) brought the tip: it then ends when the pointer is not over the anchor.
   let byPointer = false;
@@ -243,8 +249,10 @@ export function installTooltips(root: HTMLElement): () => void {
       // a second one over it.
       if (titledBetween(e.target as Element, el)) return hide();
       if (el === target) return;
+      // came under a resting pointer (input §1): what was here is gone or covered, whether or not this one's tip comes
+      if (!rest.moved) hide();
       // warm by where the pointer was before this move (entering the group from outside is not staying in it)
-      show(el, handsOff(el), true);
+      rest.over(el, () => show(el, handsOff(el), true));
     } finally {
       inGroup = !!shownGroup && shownGroup.contains(e.target as Node);
     }
@@ -258,7 +266,10 @@ export function installTooltips(root: HTMLElement): () => void {
   const onFocus = (e: FocusEvent) => {
     if (!answer(e)) return;
     const el = tipOf(e, true);
-    if (el?.matches(':focus-visible')) show(el, true, false);
+    if (!el?.matches(':focus-visible')) return;
+    // a text field always matches it, whoever put the focus there
+    if (editsText(eventTarget(e)) && rest.lastKey !== 'Tab') return;
+    show(el, true, false);
   };
 
   const onMove = (e: PointerEvent) => {

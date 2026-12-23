@@ -7,6 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, runInScope, ViewScope } from '../../../dom/index.js';
+import { hover } from '../../../testing/gestures.js';
 import { installTooltips } from '../tooltip.js';
 
 // A tip whose anchor goes (a panel closed under a resting pointer) must not stay on screen.
@@ -34,7 +35,7 @@ describe('tooltips', () => {
     vi.useRealTimers();
   });
   const tip = () => root.querySelector<HTMLElement>('[role="tooltip"]') as HTMLElement;
-  const over = (el: Element) => el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  const over = (el: Element) => hover(el);
   const a = () => root.querySelector('#a') as HTMLElement;
 
   it('shows after the delay and hides on pointerout', () => {
@@ -52,6 +53,44 @@ describe('tooltips', () => {
     over(a());
     vi.advanceTimersByTime(400);
     expect(tip().hidden).toBe(true);
+  });
+
+  it('none for what comes under a resting pointer, until it moves; the one before it ends', () => {
+    const at = { clientX: 30, clientY: 30 };
+    hover(a(), at);
+    vi.advanceTimersByTime(400);
+    expect(tip().textContent).toBe('Reset');
+    root.insertAdjacentHTML('beforeend', '<button id="n" data-tip="Next">y</button>');
+    const next = root.querySelector('#n')!;
+    next.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, ...at }));
+    vi.advanceTimersByTime(2000);
+    expect(tip().hidden).toBe(true);
+    next.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, clientX: 31, clientY: 30 }));
+    vi.advanceTimersByTime(400);
+    expect(tip().textContent).toBe('Next');
+  });
+
+  it('none for a text field the program focused or a press did; Tab into it shows it, and a button’s focus always', () => {
+    root.insertAdjacentHTML('beforeend', '<input id="f" data-tip="A name"><button id="p" data-tip="Pin">p</button>');
+    const focus = (id: string) => {
+      const el = root.querySelector<HTMLElement>(id)!;
+      // jsdom has no :focus-visible; a browser's text field always matches it
+      el.matches = (() => true) as unknown as typeof el.matches;
+      el.focus();
+    };
+    const shown = () => !tip().hidden && tip().textContent;
+    const press = (key: string) => root.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    focus('#f');
+    expect(shown()).toBe(false);
+    focus('#p');
+    expect(shown()).toBe('Pin');
+    press('Enter');
+    focus('#f');
+    expect(shown()).toBe(false);
+    focus('#p');
+    press('Tab');
+    focus('#f');
+    expect(shown()).toBe('A name');
   });
 
   it('hides when its anchor is removed, at the next pointer event in the root', () => {

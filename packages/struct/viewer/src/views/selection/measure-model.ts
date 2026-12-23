@@ -16,6 +16,8 @@ import type { IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { noAtomsReason, type Ref, type StructPlugin, type StructResult, type Target } from '@molstar/struct-plugin';
 import type { MeasureKind, MeasurementInfo } from '@molstar/struct-plugin/default';
+import type { KeyChord } from '@molstar/ui/keys/keys';
+import { commandKey } from '../../keys.js';
 import { latestWins } from '@molstar/ui/commands/transactions';
 import { topName } from '../edit-through.js';
 
@@ -80,6 +82,9 @@ export class MeasureSectionModel {
   /** The measurement whose options are open (its "…" › Options), and their form. */
   readonly editing = new State<{ readonly ref: Ref; readonly form: ParamsFormModel } | undefined>(undefined);
 
+  /** The key that turns the measure tool on, as the keymap has it. */
+  readonly toolKey: ReadonlyState<KeyChord | undefined>;
+
   constructor(host: MeasureHost) {
     this.#host = host;
     const { plugin } = host;
@@ -101,6 +106,7 @@ export class MeasureSectionModel {
         },
       },
     });
+    this.toolKey = commandKey(plugin, 'measurement.tool');
     this.picks = derive(selection.additions, () =>
       selection.additionLoci().map((a, index) => ({
         index,

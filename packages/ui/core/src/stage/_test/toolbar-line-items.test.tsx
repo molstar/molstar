@@ -30,6 +30,7 @@ import { type LineSubject, LineSubjectMinWidth, subjectPart } from '../toolbar-l
 import { ToolbarLinePriorityDemo } from '../_stories/toolbar-line-priority.js';
 import type { CommandItem } from '../../commands/items.js';
 import { classes as summaryClasses } from '../../status/_generated/selection-bar.module.css.js';
+import { hover } from '../../testing/gestures.js';
 
 const lineCss = readFileSync(path.resolve(import.meta.dirname, '../_generated/toolbar-line.module.css.ts'), 'utf8');
 
@@ -83,7 +84,7 @@ export const named = (root: ParentNode, name: string) =>
 export function press(el: Element) {
   const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
   const Pointer = typeof PointerEvent === 'undefined' ? MouseEvent : PointerEvent;
-  el.dispatchEvent(new Pointer('pointerover', init));
+  hover(el);
   el.dispatchEvent(new Pointer('pointerdown', init));
   el.dispatchEvent(new MouseEvent('mousedown', init));
   el.dispatchEvent(new Pointer('pointerup', init));

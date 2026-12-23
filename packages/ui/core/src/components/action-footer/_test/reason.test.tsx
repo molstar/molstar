@@ -15,6 +15,7 @@ import { flush, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { ActionFooter } from '../action-footer.js';
+import { hover } from '../../../testing/gestures.js';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -87,7 +88,7 @@ describe('the disabled reason', () => {
     const described = document.getElementById(button.getAttribute('aria-describedby')!);
     expect(described?.textContent).toBe('Select something first.');
     // Hover: the reason in its tooltip.
-    button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(button);
     vi.advanceTimersByTime(400);
     expect(t.tip().hidden).toBe(false);
     expect(t.tip().textContent).toBe('Select something first.');

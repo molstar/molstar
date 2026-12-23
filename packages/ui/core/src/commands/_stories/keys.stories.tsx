@@ -8,9 +8,9 @@
 
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { Note, page, story, ThemePair } from '../../_stories/support.js';
-import { ContextsView, keysDemo, LadderView } from './keys-demo.js';
+import { ContextsView, keysDemo, LadderView, RootKeysView } from './keys-demo.js';
 
-// Key contexts and the Escape ladder (commands §6.2, §6.6; shell §4), over the real command manager: two contexts
+// Key contexts, the Escape ladder and an app's root (commands §6.2, §6.6, §6.7; shell §4), over the real command manager: two contexts
 // sharing Space, a command that yields, Help's one row per key, and a ladder of three rungs.
 
 const meta: Meta = { title: 'Commands/Keys' };
@@ -42,6 +42,23 @@ export const Ladder: StoryObj = {
     story(() => (
       <div style={page}>
         <ThemePair>{() => <LadderView />}</ThemePair>
+      </div>
+    )),
+};
+
+/**
+ * An app's root (commands §6.7), twice on a page. Press a panel's text and N counts there, not in the other; in the name
+ * it types; over the drawing it is the drawing's. T turns the tool on, mod+K opens the menu: Escape ends the tool, then
+ * closes the menu, wherever the focus is. A press outside the menu closes it, a press on the drawing leaves it.
+ */
+export const RootKeys: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={page}>
+        <div style="display: flex; flex-wrap: wrap; gap: var(--msui-space-4);">
+          <RootKeysView name="First" />
+          <RootKeysView name="Second" />
+        </div>
       </div>
     )),
 };

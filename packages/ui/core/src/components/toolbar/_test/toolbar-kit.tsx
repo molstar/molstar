@@ -12,7 +12,7 @@
 import { setImmediate } from 'node:timers/promises';
 import { afterAll, afterEach, beforeAll, vi } from 'vitest';
 import { DomProbe, flush, render, type ViewScope } from '../../../dom/index.js';
-import { stubPointerCapture } from '../../../testing/gestures.js';
+import { hover, stubPointerCapture } from '../../../testing/gestures.js';
 import { showPopovers } from '../../../testing/popovers.js';
 import { Toolbar, type ToolbarGroup, type ToolbarMenuRow, type ToolbarProps } from '../toolbar.js';
 
@@ -65,8 +65,7 @@ export function mount(props: ToolbarProps, parent?: ViewScope) {
 
 export const key = (el: Element, k: string) =>
   el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-export const over = (el: Element, from: Element | null = null) =>
-  el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse', relatedTarget: from }));
+export const over = (el: Element, from: Element | null = null) => hover(el, { relatedTarget: from });
 export const out = (el: Element, to: Element | null = null) =>
   el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: to }));
 /** The microtasks: a floating menu shows, then the focus goes into it. */

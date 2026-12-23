@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot, flush, render } from '../../../dom/index.js';
 import { ViewRow } from '../../view/row.js';
 import { state } from '../../../state.js';
+import { hover as moveOnto } from '../../../testing/gestures.js';
 import { SelectionBar } from '../../../status/selection-bar.js';
 import { Toolbar } from '../../toolbar/toolbar.js';
 import { Tree } from '../../tree/tree.js';
@@ -69,7 +70,7 @@ const mount = (view: () => any) => {
 };
 const tip = () => root.querySelector<HTMLElement>('[role="tooltip"]')!;
 const hover = (el: Element) => {
-  el.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  moveOnto(el);
   vi.advanceTimersByTime(400);
 };
 const leave = (el: Element) => el.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }));
@@ -434,7 +435,7 @@ describe('never over a native title inside the anchor', () => {
     hover(el);
     expect(shown()).toBe('Options 2 changed');
     // onto the titled child while shown: it ends
-    titled.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    moveOnto(titled);
     expect(shown()).toBeUndefined();
   });
 });

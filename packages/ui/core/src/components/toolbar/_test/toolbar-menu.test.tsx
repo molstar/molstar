@@ -13,7 +13,7 @@ import { createRoot, delegateEvents, DomProbe, flush, render, ViewScope } from '
 import { AimStopMs, installMenuPress } from '../../context-menu/context-menu.js';
 import { styleText } from '../../../styles/registry.js';
 import { state } from '../../../state.js';
-import { countListeners } from '../../../testing/gestures.js';
+import { countListeners, hover } from '../../../testing/gestures.js';
 import { MenuCloseDelayMs, MenuHoldMs, Toolbar, type ToolbarFace, type ToolbarMenuRow } from '../toolbar.js';
 import { disposeMounts, groups, key, levels, mount, out, over, settle, toolbarFixtures } from './toolbar-kit.js';
 
@@ -153,6 +153,32 @@ describe('Toolbar: the menu button pattern', () => {
     flush();
     expect(t.menu()).toBeNull();
     expect(select.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens nothing under a pointer that did not move: after Escape or a run closed it, or as the bar came (input §1)', async () => {
+    const at = { clientX: 40, clientY: 40 };
+    const pointer = (type: string, el: Element, x = 40) =>
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', ...at, clientX: x }));
+    const t = mount({ groups: groups() });
+    const select = t.button('Select');
+    hover(document.body, at);
+    // the bar came under the pointer: some browsers send a move with it, at the same place
+    pointer('pointerover', select);
+    pointer('pointermove', select);
+    await settle();
+    expect(t.menu()).toBeNull();
+    pointer('pointermove', select, 41);
+    await settle();
+    expect(t.menu()).not.toBeNull();
+    key(select, 'Escape');
+    await settle();
+    pointer('pointerover', select, 41);
+    await settle();
+    expect(t.menu()).toBeNull();
+    pointer('pointermove', document.body, 90);
+    pointer('pointerover', select);
+    await settle();
+    expect(t.menu()).not.toBeNull();
   });
 
   it('a tap opens the menu with the button’s own action first, and a second tap closes it', async () => {

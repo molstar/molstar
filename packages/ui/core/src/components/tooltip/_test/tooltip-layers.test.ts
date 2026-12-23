@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createRoot } from '../../../dom/index.js';
 import { applyGeneratedSheet } from '../../../testing/sheet.js';
 import { installTooltips } from '../tooltip.js';
+import { hover } from '../../../testing/gestures.js';
 
 // A layer inside another answers what happens in it (one tip, the nearest's); a tip is whole: it wraps, never cut.
 
@@ -39,8 +40,7 @@ describe('tooltip layers', () => {
     outer.remove();
     vi.useRealTimers();
   });
-  const over = (id: string) =>
-    outer.querySelector(`#${id}`)!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+  const over = (id: string) => hover(outer.querySelector(`#${id}`)!);
   const shown = () => [...outer.querySelectorAll<HTMLElement>('[role="tooltip"]')].filter((t) => !t.hidden);
 
   it('one tip for an anchor inside both layers: the inner one’s', () => {

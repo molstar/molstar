@@ -17,7 +17,7 @@ import type { KeyTable } from '../../behaviors/types.js';
 /**
  * The design's default keys for commands that carry no `shortcut` (commands' Keys, Defaults). The command menu (mod+K,
  * shift+mod+P), Escape's rungs before the keymap (a tool, an overlay) and the keys that open a view with args (mod+E:
- * the export; M: measure) are the viewer's; Escape's last rung is here (`focus.escape`, plugin › Focus › Escape). A
+ * the export) are the viewer's; the measure tool's M is its command's (`measurement.tool`); Escape's last rung is here (`focus.escape`, plugin › Focus › Escape). A
  * default whose command the composition lacks is skipped silently.
  */
 export const DefaultKeys: Readonly<Record<string, { readonly keys: readonly string[]; readonly scope: string }>> = {

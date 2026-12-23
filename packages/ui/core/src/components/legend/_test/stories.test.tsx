@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../../dom/index.js';
 import { axeViolations } from '../../../testing/axe.js';
 import * as Stories from '../_stories/legend.stories.js';
+import { hover } from '../../../testing/gestures.js';
 
 // The stories are the contract: Acting draws what its hint says (legend §1, §2), in both themes.
 
@@ -99,7 +100,7 @@ describe('Legend stories', () => {
       Object.defineProperty(label, 'clientWidth', { configurable: true, value: 120 });
       vi.useFakeTimers();
       try {
-        label.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+        hover(label);
         vi.advanceTimersByTime(1000);
         expect(tips[0].hidden).toBe(false);
         expect(tips[0].textContent).toBe(label.textContent);

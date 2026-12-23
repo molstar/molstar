@@ -356,6 +356,8 @@ interface StructCommandTable {
   'measurement.add': Cmd<{ kind: MeasureKind; targets?: readonly TargetInput[] }, { ref: Ref }>;
   /** The measure tool (view): a new start ends the one in progress. */
   'measurement.start': Cmd<{ kind: MeasureKind; from?: TargetInput }>;
+  /** The measure tool on at its last kind (M). */
+  'measurement.tool': Cmd<NoArgs>;
   'measurement.pick': Cmd<{ target: TargetInput }>;
   'measurement.cancel': Cmd<NoArgs>;
 

@@ -17,6 +17,7 @@ import { accessibleName, axeViolations } from '../../testing/axe.js';
 import { stubPointerCapture } from '../../testing/gestures.js';
 import { findView, railGroup, rightColumn } from '../layout.js';
 import { key, microtasks, mountShell, probeView } from './fixture.js';
+import { hover } from '../../testing/gestures.js';
 
 /** An icon's drawn markup (what a button's svg holds). */
 const glyph = (name: 'panel-right-close' | 'panel-left-close' | 'eye-off') => (Icon({ name }) as SVGElement).innerHTML;
@@ -165,7 +166,7 @@ describe('ShellView: the rail', () => {
     flush();
     const button = m.railButton('Theme')!;
     expect(button.getAttribute('aria-haspopup')).toBe('menu');
-    button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    hover(button);
     expect(document.querySelector('[role="menu"]')).toBeNull();
     button.click();
     const rows = [...document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
