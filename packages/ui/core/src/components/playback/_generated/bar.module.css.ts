@@ -93,7 +93,7 @@ defineStyles('components/playback/bar.module.css', `@layer msui.components {
     flex: 1 1 0;
   }
 
-  & .msui-playback-scrubber-range {
+  & input.msui-playback-scrubber-range {
     min-width: var(--msui-playback-scrubber-min, 64px);
   }
 }
