@@ -12,7 +12,7 @@
 
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flush, render } from '../../dom/index.js';
+import { delegateEvents, flush, render } from '../../dom/index.js';
 import { countListeners } from '../../testing/gestures.js';
 import { RootKeysView } from '../_stories/keys-demo.js';
 import { type RootKeyCommands, rootKeys } from '../root-keys.js';
@@ -85,6 +85,19 @@ describe('the focus in the root', () => {
     expect(await key(first, 'Escape')).toBe(false);
   });
 
+  it('Escape in the menu is the menu’s: one press closes it alone, the tool stays; the next ends it', async () => {
+    first.focus();
+    await key(first, 't');
+    await key(first, 'k', Mod);
+    const field = menu(first)!.querySelector<HTMLElement>('[role="combobox"]')!;
+    field.focus();
+    expect(await key(field, 'Escape')).toBe(true);
+    expect(menu(first)).toBeNull();
+    expect(says(first)).toContain('tool on');
+    expect(await key(first, 'Escape')).toBe(true);
+    expect(says(first)).toContain('tool off');
+  });
+
   it('with the menu open its keys are its own; its own key closes it, found by its mark', async () => {
     first.focus();
     await key(first, 'k', Mod);
@@ -153,8 +166,9 @@ describe('the focus on nothing', () => {
 
 describe('what a host keeps', () => {
   it('is neither run nor prevented, Escape too, wherever the focus is; disposed, nothing listens', () => {
-    const count = countListeners();
     const root = document.createElement('div');
+    delegateEvents(root);
+    const count = countListeners();
     document.body.append(root);
     const ran: string[] = [];
     const open = new State(false);

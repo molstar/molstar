@@ -193,6 +193,23 @@ describe('Escape while a field is edited', () => {
   });
 });
 
+describe('Escape in the open menu', () => {
+  it('closes the menu alone, the tool stays; the next ends the tool', async () => {
+    await plugin.api.tool.set({ tool: 'measure' });
+    button().focus();
+    m.viewer.menu.open();
+    await settle();
+    const field = m.el.querySelector<HTMLElement>('[role="dialog"] [role="combobox"]')!;
+    expect(document.activeElement).toBe(field);
+    expect(key(field, 'Escape').defaultPrevented).toBe(true);
+    await settle();
+    expect([menuOpen(), plugin.models.tool.value?.id]).toEqual([false, 'measure']);
+    key(document.activeElement!, 'Escape');
+    await settle();
+    expect(plugin.models.tool.value).toBeUndefined();
+  });
+});
+
 describe('two viewers on a page', () => {
   it('only the one in use takes a key', async () => {
     const other = await defaultPlugin();

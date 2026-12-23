@@ -9,6 +9,7 @@
 // an app writes no key routing of its own.
 
 import type { ReadonlyState } from '@molstar/core/reactive';
+import { delegateEvents } from '../dom/index.js';
 import { chordMatches, fieldKeepsChord, isMac, type KeyChord } from '../keys/keys.js';
 import { type EscapeLadder, escapeLadder, type EscapeListen, type EscapeRung, plainListen } from './escape.js';
 
@@ -78,6 +79,10 @@ export function rootKeys(root: HTMLElement, options: RootKeysOptions): EscapeLad
     const c = menu && commands.get(menu.command);
     return !!c && commands.shortcuts(c).some((chord) => chordMatches(chord, e, isMac()));
   };
+
+  // What has the focus first: the handlers of what is rendered in the root (the open menu's Escape) are run by its own
+  // delegating listener (dom §4), so that one is put before these.
+  delegateEvents(root);
 
   // Escape's order
   const own = options.rungs ?? [];

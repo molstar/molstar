@@ -834,7 +834,8 @@ wrong.
   after a press on it, or while the pointer is over it; a press on it leaves the menu open (a drag turns the camera;
   what a click does there is the app's).
 - **`keep(e)`**: the keys a host keeps, Escape too: neither run nor prevented, wherever the focus is.
-- **What comes before**: whatever prevented the key: a field's edit (field §3), the dismissal rule's overlays, a field
+- **What comes before**: whatever prevented the key: what has the focus (a handler of the app's own JSX, the open menu's
+  Escape: it closes the menu alone, a tool stays), a field's edit (field §3), the dismissal rule's overlays, a field
   that claims its Escape, a ladder on a root inside this one (the shell's).
 
 ## 7. Menus and buttons by command id
