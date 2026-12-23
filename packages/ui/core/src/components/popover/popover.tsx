@@ -44,6 +44,7 @@ export function Popover(props: {
   return (
     <Floating
       anchor={props.anchor}
+      onGone={() => props.onClose()}
       align={props.align ?? 'end'}
       column={
         props.column === undefined

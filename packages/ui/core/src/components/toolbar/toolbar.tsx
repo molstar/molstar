@@ -601,7 +601,13 @@ function ToolbarMenu(props: {
   ) as HTMLElement;
   menus.el = el;
   const floating = (
-    <Floating anchor={button} placement={props.side} gap={MenuGap} shift={vertical ? 0 : MenuPad}>
+    <Floating
+      anchor={button}
+      placement={props.side}
+      gap={MenuGap}
+      shift={vertical ? 0 : MenuPad}
+      onGone={() => menus.hide()}
+    >
       {el}
     </Floating>
   );

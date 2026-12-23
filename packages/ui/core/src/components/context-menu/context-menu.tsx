@@ -19,7 +19,7 @@ import {
 } from '../../dom/index.js';
 import type { ActionSource } from '../action/action.js';
 import { dismissable } from '../popover/dismiss.js';
-import { scaleOf } from '../popover/scale.js';
+import { scaleOf } from '../popover/float.js';
 import { classes as level } from './_generated/context-menu.module.css.js';
 import { classes } from './_generated/title.module.css.js';
 import { type MenuItem, menuLevels } from './menu-level.js';

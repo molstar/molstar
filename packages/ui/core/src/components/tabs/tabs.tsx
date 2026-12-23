@@ -375,7 +375,7 @@ function MoreMenu(props: { anchor: HTMLElement; items: readonly MenuItem[]; labe
   el.append(levels.el);
   dismissable({ layer: () => el, anchor: props.anchor, tab: true, close: props.close, refocus: () => props.anchor });
   const floating = (
-    <Floating anchor={props.anchor} align="end">
+    <Floating anchor={props.anchor} align="end" onGone={props.close}>
       {el}
     </Floating>
   );

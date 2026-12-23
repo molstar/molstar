@@ -185,11 +185,9 @@ describe('a popover under a scaled root', () => {
     await new Promise((r) => setTimeout(r, 0));
     flush();
     const layer = root.querySelector<HTMLElement>('[popover]')!;
-    expect(layer.style.transform).toBe('scale(0.5)');
+    // under the anchor (bottom 72 + 2), its end edge on the anchor's (120): drawn 100 wide, so its left at 120 - 100
+    expect(layer.style.transform).toBe('translate(20px, 74px) scale(0.5)');
     expect(layer.style.transformOrigin).toBe('0 0');
-    // under the anchor (bottom 72 + 2), its end edge on the anchor's (120): drawn 100 wide, so left = 120 - 100
-    expect(layer.style.top).toBe('74px');
-    expect(layer.style.left).toBe('20px');
     dispose();
   });
 });

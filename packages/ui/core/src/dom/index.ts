@@ -33,7 +33,7 @@ export {
   type ViewElementProps,
 } from './element.js';
 export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
-export { Kept } from './kept.js';
+export { FocusableAncestor, Kept } from './kept.js';
 export { type LongPressOptions, longPress } from './long-press.js';
 export { activeElement, eventTarget, InteractiveSelector, isEditable, isInside } from './events.js';
 export {
