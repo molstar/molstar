@@ -10,7 +10,7 @@ import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { describe, expect, it, vi } from 'vitest';
 import { paramField } from '../../forms/param-fields.js';
-import { defaultsOf, type Fields, fieldsOf, isSameValue, type ParamReader } from '../fields.js';
+import { defaultsOf, type Field, type Fields, fieldsOf, isSameValue, type ParamReader } from '../fields.js';
 import { CommandManager } from '../manager.js';
 import type { CommandDefinition } from '../types.js';
 import { checkArgs, mergeArgs } from '../validate.js';
@@ -35,7 +35,10 @@ const every: Fields = {
     kind: 'mapped',
     defaultValue: { name: 'flat', params: {} },
     options: ['flat', 'ramp'].map((value) => ({ value, label: value })),
-    map: (name) => ({ kind: 'group', fields: name === 'ramp' ? { steps: { kind: 'number', defaultValue: 3 } } : {} }),
+    map: (name): Field =>
+      name === 'ramp'
+        ? { kind: 'group', fields: { steps: { kind: 'number', defaultValue: 3 } } }
+        : { kind: 'group', fields: {} },
   },
   near: {
     kind: 'conditioned',

@@ -9,6 +9,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { State } from '@molstar/core/reactive';
+import { defaultOf } from '../fields.js';
 import { commandItem } from '../items.js';
 import { CommandManager, type OpenOptions } from '../manager.js';
 import type { CommandDefinition, CommandOutcome } from '../types.js';
@@ -96,8 +97,8 @@ async function everyWay(how: OpenOptions, given: object, more: Partial<CommandDe
   const opened = form.manager.open('draw.mark', how);
   if (opened.kind !== 'form') throw new Error('expected a form');
   // what it asks for, taken as shown
-  const { missing, params } = opened.invocation.state.value;
-  for (const name of missing) opened.invocation.set(name, params[name].defaultValue);
+  const { missing, takes } = opened.invocation.state.value;
+  for (const name of missing) opened.invocation.set(name, defaultOf(takes[name]));
   await opened.invocation.confirm();
   got.form = form.ran[0];
   const once = setup({ ...more, ask: false });
