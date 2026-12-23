@@ -13,11 +13,10 @@ orchestrator.
 
 - INPUT, `upstream/input`, `.claude/worktrees/iui-input`: written, testing.
 - DOORS, `upstream/doors`, `.claude/worktrees/iui-doors`: the same.
-- THEME, `upstream/theme`, `.claude/worktrees/iui-theme`: in its fix round.
 
 ## Next
 
-1. THEME, INPUT and DOORS merged: stage 3 ends; then ACTION.
+1. INPUT and DOORS merged: stage 3 ends; then ACTION.
 
 ## Blocked
 

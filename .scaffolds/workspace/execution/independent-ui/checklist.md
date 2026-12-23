@@ -15,7 +15,7 @@ Stage 2: remove, move, one way
 - [x] **LAYERS** (core) item 3 and 4: layers one way, the lint rule, `testing/` open, the look check over Seq\*
 
 Stage 3: small parts right
-- [ ] **THEME** (normal) item 5: theme and tokens for a drawing; Seq\*'s colours
+- [x] **THEME** (normal) item 5: theme and tokens for a drawing; Seq\*'s colours
 - [x] **CMD** (core) item 7: the command core
 - [x] **FIELDS** (core) item 6: one form row, one drag for every field
 - [ ] **DOORS** (normal) item 8: one icon alone, `sideEffects`, commands without `ParamDefinition`, no barrels
