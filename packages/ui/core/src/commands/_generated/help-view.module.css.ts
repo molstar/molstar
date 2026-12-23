@@ -60,8 +60,8 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
 
 @container (width < 260px) {
   .msui-commands-help-view-row {
-    padding-block: var(--msui-space-1);
-    grid-template-columns: minmax(0, 1fr);
+    flex-wrap: wrap;
+    display: flex;
   }
 }
 
@@ -75,7 +75,8 @@ defineStyles('commands/help-view.module.css', `@layer msui.components {
   align-items: center;
   gap: var(--msui-space-1) var(--msui-space-2);
   flex-wrap: wrap;
-  margin: 0;
+  margin-block: 0;
+  margin-inline: auto 0;
   display: flex;
 }
 

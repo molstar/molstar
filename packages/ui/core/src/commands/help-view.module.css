@@ -35,11 +35,11 @@
   }
 }
 
-/* No room for both: the ways go below what they do. */
+/* A narrow list: ways with no room beside what they do go below it, at the row's end. */
 @container (width < 260px) {
   .row {
-    grid-template-columns: minmax(0, 1fr);
-    padding-block: var(--msui-space-1);
+    display: flex;
+    flex-wrap: wrap;
   }
 }
 
@@ -55,7 +55,8 @@
   justify-content: flex-end;
   align-items: center;
   gap: var(--msui-space-1) var(--msui-space-2);
-  margin: 0;
+  margin-block: 0;
+  margin-inline: auto 0;
 }
 
 .keys {
