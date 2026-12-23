@@ -491,6 +491,7 @@
     "./commands/command-menu/_stories/*": null,
     "./commands/command-menu/_test/*": null,
     "./commands/command-menu/find-mode": null,
+    "./commands/command-menu/search-box": null,
     "./components/action-footer/_stories/*": null,
     "./components/action-footer/_test/*": null,
     "./components/action/_test/*": null,

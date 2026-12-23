@@ -6,7 +6,7 @@
 
 // What the command menu takes (commands §5): its props, a command's own form, a field editor by format, the assistant.
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import type { ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandParams } from '../fields.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager } from '../manager.js';
@@ -14,6 +14,7 @@ import type { FieldChoices } from '../sentence.js';
 import type { CommandArgs, CommandDefinition, CommandMenuPrefix } from '../types.js';
 import type { Child } from '../../dom/index.js';
 import type { CommandMenuFind } from './find.js';
+import type { CommandMenuLabels } from './labels.js';
 
 export interface CommandMenuProps {
   manager: CommandManager<any>;
@@ -77,9 +78,17 @@ export interface CommandMenuProps {
   fieldViews?: Readonly<Record<string, CommandFieldView>>;
   /** Find sources and what their rows do (commands §5.6): a find mode by a source's prefix, or `findMode`. */
   find?: CommandMenuFind<any>;
-  /** Opens in find mode (needs `find`): every source (`true`), or one by id; `initial` its query. */
-  findMode?: true | string;
+  /**
+   * Opens in find mode (needs `find`): every source (`true`), or one by id; `initial` its query. A state: the app moves
+   * the open menu to find and back by it, with an empty box; left by a key, the menu clears it.
+   */
+  findMode?: FindScope | State<FindScope | undefined>;
+  /** The menu's words, over the defaults (commands §5.7). */
+  labels?: Partial<CommandMenuLabels>;
 }
+
+/** What find mode asks: every source, or one by id. */
+export type FindScope = true | string;
 
 /**
  * The options of a sentence as a form takes them: what they are, as the command's `params` gave them, their values as

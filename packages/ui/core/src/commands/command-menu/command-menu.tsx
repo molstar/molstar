@@ -6,27 +6,36 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
 import {
   deepActiveElement,
   effect,
+  follow,
+  For,
   getScope,
   observeResize,
   onCleanup,
   rememberFocus,
   runInScope,
+  setAttr,
+  setText,
   Show,
   trapTab,
+  watch,
 } from '../../dom/index.js';
 import { float } from '../../components/popover/float.js';
+import { Icon } from '../../components/icon/icon.js';
 import { placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../invocation.js';
 import { state } from '../../state.js';
 import { classes } from './_generated/command-menu.module.css.js';
-import { FindMode } from './find-mode.js';
-import { checkFindPrefixes, findSourceOf } from './find.js';
+import { askFind, checkFindPrefixes, type CommandMenuFind, DefaultFindLabels, findSourceOf } from './find.js';
+import { findLoader } from './find-load.js';
+import { type CommandMenuLabels, DefaultCommandMenuLabels } from './labels.js';
 import { ListMode } from './list.js';
+import { SearchBox, type SearchUse } from './search-box.js';
 import { SentenceMode } from './sentence-mode.js';
-import type { CommandMenuProps } from './types.js';
+import type { CommandMenuProps, FindScope } from './types.js';
 
 export type { CommandMenuItem, CommandMenuPrefix } from '../types.js';
 export {
@@ -39,6 +48,7 @@ export {
   type FindResult,
   type FindSource,
 } from './find.js';
+export { type CommandMenuLabels, DefaultCommandMenuLabels } from './labels.js';
 export type {
   CommandFieldView,
   CommandFieldViewProps,
@@ -46,6 +56,7 @@ export type {
   CommandMenuAssistant,
   CommandMenuProps,
   CommandViewProps,
+  FindScope,
 } from './types.js';
 
 /**
@@ -77,24 +88,44 @@ export function CommandMenu(props: CommandMenuProps) {
     props.onClose();
   });
   onCleanup(() => manager.close());
-  // Find (commands §5.6): opened for it (`findMode`), or by a source's prefix in the initial text or typed in the list;
-  // back to the list with a text (`back`), unless opened for find alone.
+  const labels = { ...DefaultCommandMenuLabels, ...props.labels };
+  // Find (commands §5.6): opened for it (`findMode`), moved to it by the app (`findMode`, a state), or by a source's
+  // prefix in the initial text or typed in the list; back to the list with what is in the box, unless opened for find
+  // alone.
   const find = props.find;
   // a find prefix never shadows the menu's own (`?` help included): refused here, where both are given
-  if (find) checkFindPrefixes(find.sources, [...(props.prefixes ?? []).map((p) => p.char), '?']);
-  const finding = state<{ text: string; byPrefix: boolean } | undefined>(
-    find && props.findMode !== undefined
-      ? { text: props.initial ?? '', byPrefix: false }
+  if (find) {
+    checkFindPrefixes(find.sources, [...(props.prefixes ?? []).map((p) => p.char), '?']);
+    // its code, while the person reads the list; a load that fails is tried again by what needs it
+    findLoader.load().catch(() => {});
+  }
+  const mode = find && typeof props.findMode === 'object' ? props.findMode : undefined;
+  const opened = mode ? mode.value : (props.findMode as FindScope | undefined);
+  const finding = state<Finding | undefined>(
+    find && opened !== undefined
+      ? { scope: opened }
       : find && props.initial && findSourceOf(find.sources, props.initial)
-        ? { text: props.initial, byPrefix: true }
+        ? { byPrefix: true }
         : undefined,
   );
-  let back = props.initial;
-  const toList = (text: string) => {
-    back = text;
+  let box: SearchBox | undefined;
+  // what the box starts with, also as an open command is left for the list
+  let start = props.initial;
+  if (mode)
+    follow(mode, (scope, first) => {
+      const now = finding.value;
+      if (first || (scope === undefined ? !now || now.byPrefix : now?.scope === scope)) return;
+      // a command open meanwhile is left for it
+      start = '';
+      if (scope !== undefined) manager.close();
+      finding.set(scope === undefined ? undefined : { scope });
+      box?.write('', true);
+    });
+  const toList = () => {
+    start = '';
     finding.set(undefined);
+    mode?.set(undefined);
   };
-  const scope = typeof props.findMode === 'string' ? props.findMode : undefined;
   // where the focus goes when what opened it went (a run removed it): the host's, else nowhere (commands §5.1)
   const fallback = () => props.returnFocus?.() ?? undefined;
   const restore = rememberFocus(fallback);
@@ -153,7 +184,7 @@ export function CommandMenu(props: CommandMenuProps) {
         role="dialog"
         // not modal while what is behind stays usable (`passThrough`): no aria-modal, no Tab trap
         aria-modal={props.passThrough ? undefined : 'true'}
-        aria-label="Commands"
+        aria-label={labels.menu}
         // the mark a host finds the menu by, whatever its label (commands §5.1)
         data-msui-command-menu=""
         ref={(el: HTMLElement) => {
@@ -180,36 +211,27 @@ export function CommandMenu(props: CommandMenuProps) {
       >
         <Show
           when={manager.active}
-          fallback={() => (
-            <Show
-              when={finding}
-              fallback={() => (
-                <ListMode
-                  {...props}
-                  {...(back !== undefined ? { initial: back } : {})}
-                  onPropose={(t) => proposed.set(t)}
-                  onFind={(_, text) => finding.set({ text, byPrefix: true })}
-                />
-              )}
-            >
-              {(f) =>
-                find ? (
-                  <FindMode
-                    find={find}
-                    initial={f.text}
-                    {...(scope !== undefined ? { scope } : {})}
-                    byPrefix={f.byPrefix}
-                    {...(f.byPrefix || props.findMode === undefined ? { onBack: toList } : {})}
-                    onClose={props.onClose}
-                  />
-                ) : null
-              }
-            </Show>
-          )}
+          fallback={() => {
+            box = new SearchBox(start);
+            return (
+              <Searching
+                {...props}
+                box={box}
+                labels={labels}
+                finding={finding}
+                onPropose={(t) => proposed.set(t)}
+                onFind={() => finding.set({ byPrefix: true })}
+                {...(mode || props.findMode === undefined ? { onBack: toList } : {})}
+                // a command picked in the list may have moved the menu to find: it stays
+                onListClose={() => finding.value || props.onClose()}
+              />
+            );
+          }}
         >
           {(invocation) => (
             <SentenceMode
               manager={manager}
+              labels={labels}
               invocation={invocation}
               proposed={proposed.asReadonly}
               onClose={props.onClose}
@@ -223,5 +245,161 @@ export function CommandMenu(props: CommandMenuProps) {
         </Show>
       </div>
     </div>
+  );
+}
+
+/** In find: what it asks (`findMode`), or by the prefix typed. */
+type Finding = { readonly scope?: FindScope; readonly byPrefix?: boolean };
+
+/** The search: its one box, over the command list or find. */
+function Searching(
+  props: Omit<CommandMenuProps, 'labels'> & {
+    box: SearchBox;
+    labels: CommandMenuLabels;
+    finding: State<Finding | undefined>;
+    onPropose(words: string): void;
+    onFind(): void;
+    onBack?(): void;
+    onListClose(): void;
+  },
+) {
+  const { box, manager, finding } = props;
+  const browsed = state<string | undefined>(props.group);
+  queueMicrotask(() => box.input.focus());
+  return (
+    <>
+      <div class={classes.head} data-find={derive(finding, (f) => (f ? '' : undefined))}>
+        <span class={classes.headSlot}>
+          <Icon name="search" />
+        </span>
+        <span class={classes.headLine}>
+          <For each={derive([finding, browsed, manager.groups], (f, g) => (f ? [] : manager.groupPath(g)))}>
+            {(g) => (
+              <button
+                type="button"
+                class={classes.crumb}
+                onClick={() => {
+                  browsed.set(g.id);
+                  box.write('', true);
+                  box.input.focus();
+                }}
+              >
+                {g.title}
+                <Icon name="chevron-right" />
+              </button>
+            )}
+          </For>
+          {box.input}
+        </span>
+      </div>
+      <Show
+        when={finding}
+        fallback={() => <ListMode {...props} browsed={browsed} onClose={props.onListClose} onFind={props.onFind} />}
+      >
+        {(f) => (
+          <FindUnderBox
+            box={box}
+            find={props.find!}
+            finding={f}
+            onClose={props.onClose}
+            {...(props.onBack ? { onBack: props.onBack } : {})}
+          />
+        )}
+      </Show>
+    </>
+  );
+}
+
+/** Find under the box: its line (a hint, a parse error), then its answers once their code is there (`find-load.ts`). */
+function FindUnderBox(props: {
+  box: SearchBox;
+  find: CommandMenuFind<any>;
+  finding: Finding;
+  onBack?(): void;
+  onClose(): void;
+}) {
+  const { box, find, finding } = props;
+  const { sources } = find;
+  const labels = { ...DefaultFindLabels, ...find.labels };
+  const scope = typeof finding.scope === 'string' ? finding.scope : undefined;
+  const ask = (t: string) => askFind(find, labels, t, scope);
+  const asks = derive(box.query, ask);
+  const noteId = `${box.listId}-note`;
+  const text = document.createTextNode('');
+  const note = (
+    <p id={noteId} class={classes.note}>
+      {text}
+    </p>
+  ) as HTMLElement;
+  watch([asks], () => {
+    setText(text, asks.value.note);
+    setAttr(note, 'data-error', asks.value.error !== undefined ? '' : undefined);
+  });
+  const loaded = state(findLoader.module);
+  const failed = state(false);
+  const live = getScope()!;
+  const load = () => {
+    if (loaded.value) return;
+    failed.set(false);
+    findLoader.load().then(
+      (m) => live.disposed || loaded.set(m),
+      () => live.disposed || failed.set(true),
+    );
+  };
+  let entered = false;
+  const use: SearchUse = {
+    label: labels.find,
+    placeholder: derive(box.text, (t) => {
+      const from = ask(t).sources;
+      return from.length === 1 && sources.length > 1 ? labels.placeholderIn(from[0].title) : labels.placeholder;
+    }),
+    describedBy: state(noteId),
+    typed: (t) => {
+      entered = false;
+      if (failed.value) load();
+      if (finding.byPrefix && !findSourceOf(sources, t)) props.onBack?.();
+    },
+    enter: () => {
+      entered = true;
+    },
+    key: (e) => {
+      const t = box.input.value;
+      if (e.key === 'Escape' && ask(t).query) {
+        // the query cleared first, a prefix kept (still in find); with no query, Escape is the menu's (commands §5.6)
+        e.stopPropagation();
+        box.write(findSourceOf(sources, t)?.prefix ?? '', true);
+        return true;
+      }
+      if (e.key !== 'Backspace' || t || !props.onBack) return false;
+      props.onBack();
+      return true;
+    },
+  };
+  box.use(use);
+  load();
+  return (
+    <>
+      {note}
+      <Show when={failed}>
+        {() => (
+          <p class={classes.message} role="alert">
+            {labels.notLoaded}
+          </p>
+        )}
+      </Show>
+      <Show when={loaded}>
+        {({ FindMode }) => (
+          <FindMode
+            box={box}
+            use={use}
+            find={find}
+            labels={labels}
+            asks={asks as ReadonlyState<ReturnType<typeof ask>>}
+            entered={entered}
+            onClose={props.onClose}
+          />
+        )}
+      </Show>
+    </>
   );
 }

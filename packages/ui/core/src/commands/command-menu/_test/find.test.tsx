@@ -7,7 +7,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { flushAnnouncements } from '../../../dom/announce.js';
 import { announcerRegion } from '../../../testing/announcer.js';
@@ -15,12 +15,15 @@ import { axeViolations } from '../../../testing/axe.js';
 import type { CommandMenuFind, FindAnswer, FindGroup, FindSource } from '../command-menu.js';
 import { manager, mount } from './fixture.js';
 import { KeyPlatform } from '../../../keys/keys.js';
+import { findLoader } from '../find-load.js';
 import { FindStage } from '../_stories/find-stage.js';
 
 // Find in the command menu (commands §5.6): a mode by a prefix or opened for it; the query in its own box, its hint or
 // parse error under it; answers under a caption per source or group with counts, Show all past eight; a pick, a row's
 // menu; the search debounced on the frame, the one before aborted, "Searching…" said meanwhile.
 
+// find's code there already, as once a menu with sources was open
+beforeAll(async () => void (await findLoader.load()));
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.useRealTimers();

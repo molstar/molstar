@@ -47,6 +47,11 @@ export interface FindSource<A extends FindAnswer = FindAnswer> {
   readonly prefix?: string;
   /** Under the query box while the query is empty or fine (what to type, the query's language). */
   readonly hint?: string;
+  /**
+   * Its answers are listed with the commands too, under their matches, as they come (commands §5.6): what is typed in
+   * the menu asks it, no prefix needed.
+   */
+  readonly listed?: boolean;
   /** The query's parse error, if it has one: shown under the box, no search run. */
   check?(query: string): string | undefined;
   /** The answers for a query (not empty, the prefix taken off); a rejection other than an abort is its error. */
@@ -75,6 +80,13 @@ export interface FindLabels {
   menuFor: (label: string) => string;
   /** The list's name. */
   answers: string;
+  /** Find's code did not load. */
+  notLoaded: string;
+  /** The keys under the list. */
+  move: string;
+  pickKey: string;
+  menuKey: string;
+  clear: string;
 }
 
 export const DefaultFindLabels: FindLabels = {
@@ -88,6 +100,11 @@ export const DefaultFindLabels: FindLabels = {
   showAll: (n, of) => (of === undefined ? `Show all ${n}` : `Show ${n} of ${of}`),
   menuFor: (label) => `Menu for ${label}`,
   answers: 'Answers',
+  notLoaded: 'Find did not load: type again to try again.',
+  move: 'move',
+  pickKey: 'pick',
+  menuKey: 'menu',
+  clear: 'clear',
 };
 
 /** Find as registered with the command menu (`CommandMenuProps.find`): the sources and what a row does. */
@@ -121,6 +138,23 @@ export function parseFind<A extends FindAnswer>(
   if (by) return { sources: [by], query: text.slice(by.prefix?.length ?? 0).trim() };
   const only = scope === undefined ? undefined : sources.find((s) => s.id === scope);
   return { sources: only ? [only] : sources, query: text.trim() };
+}
+
+/** What a find text asks: the sources, the query, its parse error, and the line under the box (commands §5.6). */
+export interface FindAsk {
+  readonly sources: readonly FindSource<any>[];
+  readonly query: string;
+  readonly error: string | undefined;
+  readonly note: string;
+}
+
+export function askFind(find: CommandMenuFind<any>, labels: FindLabels, text: string, scope?: string): FindAsk {
+  const { sources, query } = parseFind(find.sources, text, scope);
+  let error: string | undefined;
+  if (query) for (const s of sources) if ((error = s.check?.(query))) break;
+  // a source's hint (its query's language) while the query is empty or fine; find's own only while it is empty
+  const own = sources.length === 1 ? sources[0].hint : undefined;
+  return { sources, query, error, note: error ?? own ?? (query ? '' : labels.hint) };
 }
 
 /**

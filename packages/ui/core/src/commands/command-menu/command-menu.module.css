@@ -76,6 +76,29 @@
   border-bottom: 1px solid var(--msui-line);
 }
 
+/* In find its line is under it, and closes the box in its place. */
+.head[data-find] {
+  border-bottom: 0;
+}
+
+/* The line under the box: the source's hint muted, a parse error in the danger ink; a line high when empty (a typed
+   query with no source hint), so the box never jumps as the first key lands. */
+.note {
+  flex: none;
+  min-height: calc(var(--msui-leading-xs) + var(--msui-space-1) + 1px);
+  margin: 0;
+  padding: 0 var(--msui-inset) var(--msui-space-1);
+  padding-inline-start: calc(var(--msui-inset) + var(--msui-icon-slot) + var(--msui-icon-gap));
+  border-bottom: 1px solid var(--msui-line);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  &[data-error] {
+    color: var(--msui-danger);
+  }
+}
+
 /* Its icon: an object's size (a header's, styles §4.1), centered on the first line. */
 .headSlot {
   --msui-icon-size: var(--msui-icon);
