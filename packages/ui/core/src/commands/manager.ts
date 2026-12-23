@@ -9,7 +9,7 @@
 // `group.ts`.
 
 import { type Observable, type ReadonlyState, ReactiveModel, State, Subject } from '@molstar/core/reactive';
-import { deepEqual } from '@molstar/core/util/object';
+import { sameData } from '@molstar/core/util/object';
 import type { ActionNow, ActionSource, CommandAction } from '../components/action/action.js';
 import { actionOf, followAction } from './actions.js';
 import { type CatalogueArgument, type CatalogueEntry, describeFields, isBlank } from './catalogue.js';
@@ -609,8 +609,6 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   /** `press`: a part's (§7), asking in a form only where a needed value is left; else it waits its turn, as a `run`. */
   #open(command: CommandDefinition<Ctx>, how: OpenOptions & { readonly press?: boolean }): OpenResult<Ctx> {
     const runs = !!how.press && (runsAtOnce(command) || !this.#lacks(command, how.values ?? {}));
-    // one pick at a time: what still loads gives way to it, refused or not; only presses that run wait beside each other
-    this.#dropPending((p) => !(runs && p.press));
     const { tail, preset } = how;
     const way = preset === undefined ? undefined : this.#presets(command).find((p) => p.id === preset);
     if (preset !== undefined && !way) return { kind: 'blocked', reason: `${command.title} has no "${preset}".` };
@@ -621,14 +619,25 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     const lane = !loads && inLane(effectOf(command));
     const busy = runs ? undefined : (this.#inFlight() ?? (lane ? this.#queue.laneHead : undefined));
     if (busy) return { kind: 'blocked', reason: `${titleOf(busy.command)} is still running.` };
+    const refused = loads ? undefined : this.#laneRefusal(command, undefined);
+    if (refused) return { kind: 'blocked', reason: refused };
+    const ctx = this.#options.context.value;
     const blocked = this.blocked(command, { ...how.offered, ...given });
     if (blocked) return { kind: 'blocked', reason: blocked };
-    // what the stub refuses already loads nothing: the run below says it
-    if (
-      loads &&
-      (!saysAll(command) || 'args' in this.#prepare(command, given, how.offered, this.#options.context.value))
-    )
-      return { kind: 'loading', result: this.#openLoaded(command, how) };
+    // refused for its values, it loads, closes and drops nothing, and its run says why (asked only where that matters)
+    const changes = loads || this.#pending.size > 0 || !!this.#active.value || !!this.#browser.browsing.value;
+    if (atOnce && changes && saysAll(command) && !('args' in this.#prepare(command, given, how.offered, ctx)))
+      return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
+    if (!atOnce) {
+      try {
+        this.#startArgs(command, { ctx, offered: this.#offeredTo(command, how.offered), given });
+      } catch (e) {
+        return { kind: 'blocked', reason: errorMessage(e) };
+      }
+    }
+    // one pick at a time: what still loads gives way to it; only presses that run wait beside each other
+    this.#dropPending((p) => !(runs && p.press));
+    if (loads) return { kind: 'loading', result: this.#openLoaded(command, how) };
     this.#browser.end();
     this.#closeActive();
     if (atOnce) return { kind: 'ran', result: this.#runNow(command, given, how.offered) };
@@ -830,7 +839,7 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     const form = this.#inFlight();
     const all: Partial<Asked<Ctx>>[] = [...this.#pressed, ...this.#queue.entries];
     if (form) all.push({ command: form.command, args: form.args() });
-    return all.some((a) => a.command === command && !!a.args && deepEqual(a.args, args));
+    return all.some((a) => a.command === command && !!a.args && sameData(a.args, args));
   }
 
   /**
@@ -961,6 +970,8 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
     }
     const first = dryRun ? undefined : this.#beforeRun(command);
     if (first) await first;
+    // retired while it waited: nothing runs any more
+    if (this.isRetired || signal?.aborted) return refuse(aborted);
     const ctx = this.#options.context.value;
     const prepared = this.#prepare(command, given, how.offered, ctx);
     if (!('args' in prepared)) return refuse(prepared);
@@ -1245,11 +1256,13 @@ export class CommandManager<Ctx> extends ReactiveModel implements ActionSource {
   /**
    * What a run waits for while a transaction is open (commands §4.8), before the lane; none otherwise. A `history` run
    * (Undo) cancels it first: its optimistic value goes and what it sent is put back with no step, then the run moves
-   * through the steps before. A command that `awaitsEdits` (a save) waits for it to end.
+   * through the steps before; one the lane refuses now cancels nothing (its caller asks the lane next). A command that
+   * `awaitsEdits` (a save) waits for it to end.
    */
   #beforeRun(command: CommandDefinition<Ctx>): Promise<unknown> | undefined {
     if (this.transactions.pending.value === 0) return undefined;
-    if (effectOf(command) === 'history') return this.transactions.cancelAll();
+    if (effectOf(command) === 'history')
+      return this.#laneRefusal(command, undefined) ? undefined : this.transactions.cancelAll();
     return command.awaitsEdits ? this.transactions.idle() : undefined;
   }
 

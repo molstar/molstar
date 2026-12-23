@@ -156,7 +156,6 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
     ['cancel', (m) => expect(m.cancel()).toBe(true)],
     ['another command that runs', (m) => m.open('other')],
     ['another command that asks', (m) => m.open('asks')],
-    ['another command, refused', (m) => m.open('no')],
     ['another command’s key', (m) => m.handleKey({ ...(press as object), key: 'o', code: 'KeyO' } as never, false)],
     ['its removal', (_m, remove) => remove()],
     ['the manager’s end', (m) => m.retire()],
@@ -172,7 +171,6 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
       manager.register([
         { id: 'other', title: 'Other', category: 'All', shortcut: { key: 'o', mod: true }, run: () => ({}) },
         { id: 'asks', title: 'Asks', category: 'All', params: () => ({ n: PD.Numeric(1) }), run: () => ({}) },
-        { id: 'no', title: 'No', category: 'All', when: () => 'Not now.', run: () => ({}) },
       ]);
       const r = manager.open('show.membrane');
       expect(r.kind).toBe('loading');
@@ -188,6 +186,15 @@ describe('a stub that does not say what it takes (commands §4.2.1)', () => {
         expect(told.filter((t) => t === 'cancelled')).toHaveLength(1);
     },
   );
+
+  it('a pick refused leaves it: it goes on', async () => {
+    const { manager, release } = setup();
+    manager.register([{ id: 'no', title: 'No', category: 'All', when: () => 'Not now.', run: () => ({}) }]);
+    const r = manager.open('show.membrane');
+    expect(manager.open('no').kind).toBe('blocked');
+    release();
+    expect((await settled(r)).kind).toBe('form');
+  });
 
   it('pressed again while it loads, it runs once, and the second press is told (§7)', async () => {
     const { manager, release, load, ran } = setup();
