@@ -37,8 +37,8 @@
   lane is compared with the base's failures, so ours are told from those.
 
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
-  - **failure**: tab labels run together at 390 px (SHELL); the selection bar covers the scale bar (TOOLS).
-  - **failure**: the fold button lies over the end of Struct\*'s band, where the ruler ends (SHELL).
+  - **failure**: tab labels run together at 390 px (done, SHELL); the selection bar covers the scale bar (TOOLS).
+  - **failure**: the fold button lies over the end of Struct\*'s band, where the ruler ends (done, SHELL).
   - **failure**: Seq\*'s canvas stays light in blue and contrast; Struct\*'s band and toolbar keep a blue accent in contrast
     (BUGS 11, THEME).
 - On the base too: status text is drawn over the axes at the bottom left, one line or three; at 390 px three lines also cross the
