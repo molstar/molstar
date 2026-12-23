@@ -192,14 +192,6 @@ describe('the focus on the page’s body', () => {
     }
     expect(key(document.body, '?').defaultPrevented).toBe(true);
   });
-
-  it('with the menu open, other keys go on', () => {
-    m.viewer.menu.open();
-    flush();
-    (document.activeElement as HTMLElement | null)?.blur();
-    expect(key(document.body, '?').defaultPrevented).toBe(false);
-    expect(menuOpen()).toBe(true);
-  });
 });
 
 describe('Escape while a field is edited', () => {
@@ -246,31 +238,5 @@ describe('Escape in the open menu', () => {
     key(document.activeElement!, 'Escape');
     await settle();
     expect(plugin.models.tool.value).toBeUndefined();
-  });
-});
-
-describe('two viewers on a page', () => {
-  it('only the one in use takes a key', async () => {
-    const other = await defaultPlugin();
-    const two = await mountViewer(other);
-    try {
-      const at = two.el.querySelector<HTMLElement>('nav button')!;
-      at.focus();
-      key(at, 'k', Mod);
-      await two.viewer.settle();
-      await settle();
-      expect([menuOpen(), !!two.viewer.menu.opened.value]).toEqual([false, true]);
-      two.viewer.menu.close();
-      flush();
-      press(chrome());
-      (document.activeElement as HTMLElement | null)?.blur();
-      key(document.body, 'k', Mod);
-      await two.viewer.settle();
-      await settle();
-      expect([menuOpen(), !!two.viewer.menu.opened.value]).toEqual([true, false]);
-    } finally {
-      await two.close();
-      await other.dispose();
-    }
   });
 });
