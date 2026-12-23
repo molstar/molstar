@@ -213,16 +213,17 @@ layers), what they share (the cuts, the representations, the one commit a step w
 ### Superposition
 
 Each method superposes structures onto the reference (the first loaded, or `reference`) with the engine's algorithms
-(`alignAndSuperpose`, `tmAlign`, `superposeLigandsByMccs`, the SIFTS mapping, `superpose`) and writes one conformation
-transform per structure in one step, tagged with what it was superposed onto, how and the RMSD (the tree is the record:
-undo, sessions). The positions are the structures as loaded, so the result is the reference's own transform composed
-with it, and the same inputs give the same transform: "already so", `changed: false`. What a structure contributes is
-its `targets` entry, else its selection, else its first polymer chain; why it cannot is `struct.superposition.unusable`
-(no polymer, not one chain, fewer than `config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes
-`atoms`, each structure's targets in the order given (the picks: v5's one-atom history entries, paired in that order,
-never merged), else `target` in every structure it selects in; the first of `atoms` leads unless `reference` names one.
-`by-database` leaves out the structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the
-structures still where a superposition put them; `.remove` puts one (or every) structure back and drops the record.
+(`alignAndSuperpose`, `tmAlign`, `superposeLigandsByMccs`, the SIFTS mapping, `superpose`: with the runs in `run.ts`, a
+chunk loaded at the first run) and writes one conformation transform per structure in one step, tagged with what it was
+superposed onto, how and the RMSD (the tree is the record: undo, sessions). The positions are the structures as loaded,
+so the result is the reference's own transform composed with it, and the same inputs give the same transform: "already
+so", `changed: false`. What a structure contributes is its `targets` entry, else its selection, else its first polymer
+chain; why it cannot is `struct.superposition.unusable` (no polymer, not one chain, fewer than
+`config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes `atoms`, each structure's targets in the
+order given (the picks: v5's one-atom history entries, paired in that order, never merged), else `target` in every
+structure it selects in; the first of `atoms` leads unless `reference` names one. `by-database` leaves out the
+structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures still where a
+superposition put them; `.remove` puts one (or every) structure back and drops the record.
 
 ### State tree
 
