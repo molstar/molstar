@@ -39,6 +39,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   border: 0;
   flex-direction: column;
   margin: 0;
+  padding: 0;
   display: flex;
   position: fixed;
   inset: 0 auto auto 0;

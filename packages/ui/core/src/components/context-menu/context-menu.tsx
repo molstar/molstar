@@ -18,7 +18,7 @@ import {
   rememberFocus,
 } from '../../dom/index.js';
 import type { ActionSource } from '../action/action.js';
-import { CutText } from '../cut-text/cut-text.js';
+import { writeCutText } from '../cut-text/cut.js';
 import { dismissable } from '../popover/dismiss.js';
 import { float, floatMount, outOfSight, themeOf } from '../popover/float.js';
 import { onScrolled } from '../popover/follow.js';
@@ -425,7 +425,7 @@ function titleRow(title: string, tools: (() => Child) | undefined): () => Child 
   return () => (
     <>
       <div class={classes.title} role="presentation">
-        <CutText text={title} class={classes.titleText} />
+        <span class={classes.titleText} data-tip-overflow="" ref={(el: HTMLElement) => writeCutText(el, title)} />
         {tools?.()}
       </div>
       <div class={level.separator} role="separator" />
