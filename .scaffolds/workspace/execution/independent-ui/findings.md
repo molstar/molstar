@@ -42,7 +42,7 @@
 ## Open items
 
 - **failure**: the nightly heavy tests fail on the main line at `e6918d9ee`, before this work. Done when: the close's heavy
-  lane is compared with the base's failures, so ours are told from those.
+  lane is compared with the base's failures, so ours are told from those (done: one fails here, the keyword asked again, on the base alike).
 
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
   - **failure**: tab labels run together at 390 px (done, SHELL); the selection bar covers the scale bar (done, TOOLS).

@@ -49,6 +49,10 @@ All of it: `.changelogs/unreleased/independent-ui.md`.
 
 - `features/canvas/helper-raise.ts` raises the axes and the scale line by wrapping the canvas's props, until graphics takes such an
   inset.
+- On a Mac's WebGPU (Dawn on Metal) about 60 of 812 tests fail, on `origin/master` too: surfaces made on the GPU, particle targets'
+  levels. No graphics code changes here; the WebGPU job is the word on them. One, "keep a chain drawn in every frame while its finer
+  levels are let go", failed once in five runs here and in none of five there.
+- The nightly bound of a built-in keyword asked again on a million atoms (0.5 ms) fails, on `origin/master` too: 16 ms.
 - Not tried: a real touch screen or pen, a screen reader, an input method editor, React 19.
 
 Stories to look at: Foundations/In a page; Components/Command menu, Context menu, Cut text, Crop, ItemLine, Scroll area; the shell's and

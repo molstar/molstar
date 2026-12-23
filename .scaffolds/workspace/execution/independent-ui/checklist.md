@@ -44,8 +44,8 @@ The end
 - [x] **NOVICE** one pass: a third app from the entries and specs alone
 - [x] **START** (normal) its failures: one way to start, true names, no icon set with a table
 - [x] **SLIM** the app's start no heavier than the base's; code and tests nobody needs gone
-- [ ] pictures and measures after, each difference named under "Seen"
-- [ ] specs, designs, status files, the changelog entry true
-- [ ] the close check in ui, core, seq, struct; the workspace's own checks
-- [ ] the pull request's message drafted, with what to click through
-- [ ] FINALIZE
+- [x] pictures and measures after, each difference named under "Seen"
+- [x] specs, designs, status files, the changelog entry true
+- [x] the close check in ui, core, seq, struct; the workspace's own checks
+- [x] the pull request's message drafted, with what to click through
+- [ ] FINALIZE: all but the maintainer's word on the fold-back and the closing line

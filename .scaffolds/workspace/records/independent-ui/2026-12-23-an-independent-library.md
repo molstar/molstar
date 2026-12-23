@@ -42,5 +42,5 @@ newcomer's try belongs before the last stage.
 
 - `packages/struct/TODO.md`: Reset layout and the strip, `camera.frame` without a canvas, cancel in a lazy load, actions that are no
   commands, a keyword asked again.
-- Graphics': an inset for what the canvas draws at its bottom edge; 15 WebGPU tests that fail on this Mac on the base too.
+- Graphics': an inset for what the canvas draws at its bottom edge; about 60 WebGPU tests that fail on this Mac on the base too.
 - Not tried: a real touch screen or pen, the browser's own 200 % zoom, React 19, an input method editor, a screen reader.
