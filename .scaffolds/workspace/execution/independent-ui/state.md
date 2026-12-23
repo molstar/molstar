@@ -16,11 +16,14 @@ orchestrator.
 
 ## Next
 
-1. Stage 3 is done, both apps used by hand; its pictures being compared with stage 2's.
-2. ACTION and EXPORT merged; then FLOAT.
+1. ACTION and EXPORT merged; then FLOAT.
 
 ## Blocked
 
 Nothing.
 
 Stage 2 is done (`95b8ebf10`): merge checks of ui, struct, seq pass; both apps used by mouse and keys, Seq\* beside the base.
+
+Stage 3 is done: merge checks of ui, struct, seq pass; both apps used by mouse and keys. Its 89 pictures against stage 2's: muted text in
+all, 21 with more (`tools/strong.mjs`), each traced to THEME, CMD or INPUT; one more line in the command help (M), and the ring's legend
+by chance.
