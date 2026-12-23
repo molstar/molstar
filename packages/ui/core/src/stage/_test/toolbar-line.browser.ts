@@ -57,6 +57,22 @@ describe('the toolbar line in Chromium', () => {
     }
   });
 
+  it.each(cases)('%s: a menu’s button is bare in its block, no surface around it', async (id) => {
+    const around = await page.evaluate(
+      (id) =>
+        [
+          ...document.querySelectorAll(
+            `#${id} [data-msui-item-line] [data-line-block] [role="toolbar"], #${id} [data-msui-item-line] [data-line-block] [role="toolbar"] > [role="group"]`,
+          ),
+        ].map((e) => {
+          const s = getComputedStyle(e);
+          return `${s.paddingLeft} ${s.boxShadow} ${s.backgroundColor}`;
+        }),
+      id,
+    );
+    expect(new Set(around)).toEqual(new Set(['0px none rgba(0, 0, 0, 0)']));
+  });
+
   it('a tool picked moves no tool; the chip is after the subject, before the view', async () => {
     const place = async (id: string) => (await buttons(id)).slice(0, 3).map((b) => b.left);
     expect(await place('chip')).toEqual(await place('path'));

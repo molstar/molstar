@@ -382,20 +382,28 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   top: calc(var(--msui-stage-toolbar-room, 0px) + var(--msui-stage-top-inset, 0px) + var(--msui-space-3));
   z-index: var(--msui-z-raised, 1);
   align-items: center;
-  gap: var(--msui-space-2);
+  gap: var(--msui-space-1) var(--msui-space-2);
   max-width: calc(100% - 2 * var(--msui-space-3));
-  padding: var(--msui-space-1) var(--msui-space-1) var(--msui-space-1) var(--msui-space-3);
+  box-sizing: border-box;
+  --msui-stage-chip-button: calc(7 * var(--msui-unit));
+  --msui-segmented-bare-height: var(--msui-stage-chip-button);
+  padding: var(--msui-surface-pad);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-float);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
+  flex-wrap: wrap;
   width: max-content;
   display: flex;
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
+
+  && > button {
+    --msui-button-height: var(--msui-stage-chip-button);
+  }
 }
 
 .msui-stage-hintModes {
@@ -404,8 +412,8 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
 .msui-stage-hint[data-placement="line"] {
   z-index: auto;
-  box-sizing: border-box;
   white-space: nowrap;
+  flex-wrap: nowrap;
   max-width: none;
   height: 100%;
   position: relative;
@@ -415,38 +423,15 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
   & .msui-stage-hintText {
     white-space: nowrap;
-  }
-
-  & > button {
-    --msui-button-height: calc(7 * var(--msui-unit));
-    padding-inline: var(--msui-space-2);
-    border-radius: var(--msui-radius-md);
-  }
-
-  & .msui-stage-hintModes {
-    --msui-segmented-height: calc(7 * var(--msui-unit));
-    --msui-segmented-pad: 0px;
-    margin-inline-start: calc(-1 * var(--msui-space-2));
-  }
-
-  & [role="radiogroup"] {
-    box-shadow: none;
-    background: none;
-  }
-
-  & [role="radio"] {
-    border-radius: var(--msui-radius-md);
-
-    &[aria-checked="true"] {
-      background: var(--msui-control-active);
-      box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
-    }
+    flex: none;
   }
 }
 
 .msui-stage-hintText {
+  flex: 1 1 calc(40 * var(--msui-unit));
   white-space: normal;
   overflow-wrap: anywhere;
+  margin-inline-start: calc(var(--msui-space-3) - var(--msui-surface-pad));
 }
 
 .msui-stage-hintTitle {

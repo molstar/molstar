@@ -102,8 +102,7 @@ describe('the story’s drawing', () => {
   const shapes = () => page.$$eval('#drawing rect', (r) => r.length);
   const pan = () => page.$eval('#drawing svg g', (g) => (g as SVGGElement).style.transform);
   const readout = () => page.textContent('#drawing [data-readout]');
-  const tool = () =>
-    page.getAttribute('#drawing [data-line-block="tools"] button[aria-pressed="true"]', 'aria-label');
+  const tool = () => page.getAttribute('#drawing [data-line-block="tools"] button[aria-pressed="true"]', 'aria-label');
 
   it('a drag draws and pans nothing; Escape in mid drag leaves nothing, the tool on; the next ends the tool', async () => {
     const [x, y] = await at(400, 200);

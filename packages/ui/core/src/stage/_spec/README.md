@@ -235,9 +235,12 @@ one for every tool (measure, clip, move): while a tool is on, its modes as a str
 kinds; `onMode`), its name, what to click ("Click two points for a distance") and what it has so far ("1 of 2 picked",
 live), the Escape key named as a key cap and Done (the tool's end, what it made kept), as a raised pill at the top
 centre below the band, in the canvas's ink, its text whole (it wraps, never cut); its words alone a polite live region
-(never the strip nor Done: controls are not read out on a change). Why over the canvas: the chip is about the clicks
-there, and the bottom row's slots are what the person works on. Why one chip: a tool's state is one pattern, so every
-tool says it the same way.
+(never the strip nor Done: controls are not read out on a change). **One surface, one row of buttons**: the modes are a
+bare strip (styles §5), Done as high (28), as round and padded as they are, concentric with the chip, whose pad is the
+same all round (`--msui-surface-pad`); the words start 12 in, and 16 from the modes. On a line only its place differs,
+never its look. Why: a well in the pill, a raised segment in the well and a smaller Done were three nested boxes, with
+other insets at each end. Why over the canvas: the chip is about the clicks there, and the bottom row's slots are what
+the person works on. Why one chip: a tool's state is one pattern, so every tool says it the same way.
 
 ### 3.2 The toolbar
 

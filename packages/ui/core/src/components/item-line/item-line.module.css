@@ -100,8 +100,10 @@
   }
 }
 
-/* Its toolbars are bare: the block is the surface (`.buttons` said three times: over the toolbar's own). */
-.buttons.buttons.buttons > [role="toolbar"] {
+/* Its toolbars are bare, a menu's one button too: the block is the surface (`.buttons` said three times: over the
+   toolbar's own). */
+.buttons.buttons.buttons > [role="toolbar"],
+.buttons.buttons.buttons > [role="toolbar"] > [role="group"] {
   padding: 0;
   background: none;
   box-shadow: none;

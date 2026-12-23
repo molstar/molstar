@@ -52,6 +52,12 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
     --msui-segmented-height: var(--msui-strip-height);
     --msui-segmented-icon: var(--msui-strip-icon);
   }
+
+  &[data-bare] {
+    --msui-segmented-height: max(var(--msui-segmented-bare-height, var(--msui-row)), var(--msui-touch-target, 0px));
+    --msui-segmented-pad: 0px;
+    --msui-segmented-radius: var(--msui-radius-md);
+  }
 }
 
 .msui-segmented-segmented[data-narrow-pending] > .msui-segmented-well {
@@ -87,6 +93,11 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
   &[data-icons] {
     --msui-segmented-min: var(--msui-segmented-height);
   }
+
+  [data-bare] > & {
+    box-shadow: none;
+    background: none;
+  }
 }
 
 .msui-segmented-content {
@@ -121,6 +132,15 @@ defineStyles('components/segmented/segmented.module.css', `@layer msui.component
     box-shadow: 0 0 0 1px var(--msui-line),
       inset 0 0 0 1px var(--msui-selected-edge);
     color: var(--msui-accent-strong);
+  }
+
+  [data-bare] &:hover:not([aria-disabled="true"], [aria-checked="true"]) {
+    background: var(--msui-control-hover);
+  }
+
+  [data-bare] &[aria-checked="true"] {
+    background: var(--msui-control-active);
+    box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
   &[aria-disabled="true"] {

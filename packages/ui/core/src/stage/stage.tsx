@@ -682,6 +682,7 @@ export function ToolChip(props: ToolChipProps) {
                 options={tool.modes.options}
                 value={tool.modes.value}
                 onChange={(v) => props.onMode?.(v)}
+                bare
                 class={classes.hintModes}
                 aria-label={`${tool.title} mode`}
               />
@@ -696,12 +697,7 @@ export function ToolChip(props: ToolChipProps) {
             <kbd class={classes.hintKey} title="Escape ends it">
               Esc
             </kbd>
-            <Button
-              variant="ghost"
-              size="xs"
-              title={`End ${tool.title.toLowerCase()} (Escape)`}
-              onClick={() => props.onDone()}
-            >
+            <Button variant="ghost" title={`End ${tool.title.toLowerCase()} (Escape)`} onClick={() => props.onDone()}>
               Done
             </Button>
           </div>

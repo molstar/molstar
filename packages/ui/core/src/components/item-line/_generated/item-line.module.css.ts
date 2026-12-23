@@ -103,7 +103,7 @@ defineStyles('components/item-line/item-line.module.css', `@layer msui.component
   }
 }
 
-.msui-item-line-buttons.msui-item-line-buttons.msui-item-line-buttons > [role="toolbar"] {
+.msui-item-line-buttons.msui-item-line-buttons.msui-item-line-buttons > [role="toolbar"], .msui-item-line-buttons.msui-item-line-buttons.msui-item-line-buttons > [role="toolbar"] > [role="group"] {
   box-shadow: none;
   background: none;
   padding: 0;
