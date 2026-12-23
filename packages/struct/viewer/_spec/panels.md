@@ -182,8 +182,9 @@ key (and its storage, with the settings lane).
 `domCanvasHost(container)` (`dom-canvas-host.ts`): what `plugin.attachCanvas` takes on a page; the viewer gives it the
 stage's `[data-struct-canvas]` (`StructViewerOptions.canvasHost`), at creation, before a host loads (plugin › Lifetime
 allows either; at creation the first load draws with no attach after it). `create` puts a canvas filling the container,
-makes the graphics context on the first of the default backends (its own asset manager reads only the graphics layer's
-files; every location a person or a file names goes through the plugin's assets port and its read policy), then
+makes the graphics context on the first that can of the composition's backends (`create`'s `backends`, plugin › Canvas ›
+Backends; both, lazy, where it is given none), the device's choice first (its own asset manager reads only the graphics
+layer's files; every location a person or a file names goes through the plugin's assets port and its read policy), then
 `Canvas3D`. **What it draws is the viewer spec's** (`StructViewerSpec.canvas`: `effects`, `passes`, the one place a host
 says it): the viewer gives them to the canvas host at attach with the device's backend and power preference
 (`DomCanvasOptions.effects`, `passes`: their carrier); where the spec leaves one out, the engine's (`create`'s `effects`

@@ -59,11 +59,11 @@ function generatedIds() {
   return { reset: () => void (n = 0), restore: () => spy.mockRestore() };
 }
 
-/** 10 nodes under the root, then the pair 'pAa' and 'pBB'; each with a dependent */
+/** 16 nodes under the root, then the pair 'pAa' and 'pBB'; each with a dependent */
 async function withPair() {
   const state = newState();
   const b = state.build();
-  for (const ref of [...Array.from({ length: 10 }, (_, i) => `k${i}`), 'pAa', 'pBB']) {
+  for (const ref of [...Array.from({ length: 16 }, (_, i) => `k${i}`), 'pAa', 'pBB']) {
     b.toRoot().apply(Node, { value: 1 }, { ref });
     b.toRoot().apply(Node, { value: 1 }, { ref: `${ref}-dep`, dependsOn: [ref] });
   }
@@ -163,7 +163,7 @@ describe('a transient tree after a removal', () => {
     const tree = b.getTree();
     expect(tree.children.get(StateTransform.RootRef).toArray()).toEqual(['a', 'b']);
     expect(inconsistencies(tree)).toEqual([]);
-    expect(state.tree.children.get(StateTransform.RootRef).size).toBe(24);
+    expect(state.tree.children.get(StateTransform.RootRef).size).toBe(36);
   });
 });
 

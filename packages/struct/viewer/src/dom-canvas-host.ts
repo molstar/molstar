@@ -18,7 +18,7 @@ import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effect
 import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import type { CanvasHost } from '@molstar/struct-plugin';
-import { type BackendChoice, backendsOf, type CanvasBackend } from '@molstar/struct-plugin/features/canvas/backend';
+import { type BackendChoice, backendsOf } from '@molstar/struct-plugin/features/canvas/backend';
 import { AllLazyBackends } from '@molstar/struct-plugin/features/canvas/backends/lazy';
 
 /**
@@ -30,8 +30,6 @@ import { AllLazyBackends } from '@molstar/struct-plugin/features/canvas/backends
 export interface DomCanvasOptions {
   /** Which of the backends first: `auto` (default) in their order, one named before the others. */
   readonly backend?: BackendChoice;
-  /** The backends it may be made with: the plugin's (its canvas's composition) where undefined, else both, lazy. */
-  readonly backends?: readonly CanvasBackend[];
   /** `default` (the browser's), `high-performance`, `low-power`; default the engine's (`high-performance`). */
   readonly powerPreference?: 'default' | 'high-performance' | 'low-power';
   /** v5's `allowMajorPerformanceCaveat`, inverted: off (default) accepts a slow (software) context. */
@@ -80,7 +78,7 @@ export function domCanvasHost(container: HTMLElement, options: DomCanvasOptions 
         context = await Canvas3DContext.create(
           canvas,
           new DefaultAssetManager(),
-          backendsOf(options.backends ?? createOptions?.backends ?? AllLazyBackends, options.backend),
+          backendsOf(createOptions?.backends ?? AllLazyBackends, options.backend),
           {
             handleResize: resize,
             // the optional passes: the viewer spec's (`StructViewerSpec.canvas`), else the engine's (its registry's: the

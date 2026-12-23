@@ -239,8 +239,8 @@ export interface CanvasOptions {
   readonly parts?: readonly AnyCanvasPart[];
   /**
    * The graphics backends a page's canvas may draw with, in the order tried (plugin › Canvas › Backends), each from the
-   * start (`features/canvas/backends/webgpu`, `…/webgl`) or its lazy loader (`features/canvas/backends/lazy`). Default
-   * both lazy: a canvas draws with one in any case, and a page fetches the one it uses.
+   * start (`features/canvas/backends/webgpu`, `…/webgl`) or its lazy loader (`features/canvas/backends/lazy`). None
+   * listed: both, lazy (a canvas draws with one in any case).
    */
   readonly backends?: readonly CanvasBackend[];
 }
@@ -248,7 +248,7 @@ export interface CanvasOptions {
 function canvasFeature(options: CanvasOptions = {}): StructFeature {
   const parts = options.parts ?? [];
   const lazyParts = parts.filter(isLazyPart);
-  const backends = options.backends ?? AllLazyBackends;
+  const backends = options.backends?.length ? options.backends : AllLazyBackends;
   return {
     id: 'canvas',
     title: 'Canvas',

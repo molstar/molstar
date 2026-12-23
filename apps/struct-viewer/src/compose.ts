@@ -86,7 +86,7 @@ import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.j
 
 /** The canvas's parts: what the first picture draws with in the start, the rest fetched when it is turned on. */
 const AppCanvas = Canvas.with({
-  // WebGPU where it has WebGL2's features, else WebGL: a browser fetches the one it draws with
+  // WebGPU where it has WebGL2's features, else WebGL: fetched as it is tried
   backends: AllLazyBackends,
   parts: [
     OcclusionPart,

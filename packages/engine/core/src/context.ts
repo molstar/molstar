@@ -94,10 +94,12 @@ export type PluginInitializedState = { kind: 'no' } | { kind: 'yes' } | { kind: 
 const REMOVED_SPEC_KEYS = ['actions', 'animations', 'customFormats'] as const;
 
 /**
- * The entries `log.entries` keeps, the last ones: every evaluated transform logs its timing, so an unbounded log grew by
+ * The entries `log.entries` keeps at least, the last ones: every evaluated transform logs its timing, so an unbounded log grew by
  * tens of MB over a long session (perf-audit-2 12/B3). The classic Log shows the last 10.
  */
 const LogSize = 1000;
+/** What the log grows past `LogSize` before it is cut back: a cut copies what it keeps, so not one an entry. */
+const LogSlack = 250;
 
 export class PluginContext {
   runTask = <T>(task: Task<T>, params?: { useOverlay?: boolean }) => this.managers.task.run(task, params);
@@ -924,7 +926,7 @@ export class PluginContext {
       this.subs.push(
         this.events.log.subscribe((e) => {
           const entries = this.log.entries.push(e);
-          this.log.entries = entries.size > LogSize ? entries.shift() : entries;
+          this.log.entries = entries.size > LogSize + LogSlack ? Vector.of(entries.toArray().slice(-LogSize)) : entries;
         }),
       );
 

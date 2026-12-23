@@ -315,7 +315,7 @@ async function loadMvs(plugin: PluginContext, mvsx: string, snapshot?: number) {
   const entries = plugin.managers.snapshot.state.entries;
   const index =
     snapshot ?? (mvsSnapshotArg ? +mvsSnapshotArg : entries.toArray().findIndex((e) => !!e.snapshot.transition));
-  const entry = entries.get(index)!;
+  const entry = entries.get(index < 0 ? entries.size + index : index)!;
   plugin.managers.snapshot.setCurrent(entry.snapshot.id);
   const { transition } = entry.snapshot;
   await plugin.state.setSnapshot({ ...entry.snapshot, transition: transition && { ...transition, autoplay: false } });

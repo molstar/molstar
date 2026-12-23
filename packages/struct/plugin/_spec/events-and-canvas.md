@@ -257,6 +257,26 @@ multi-sampling).
 - **A host that lists its canvas's own** effects or passes (viewer › Ports › Canvas host) draws with those: the
   composition's parts are not joined to them.
 
+### Backends
+
+The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), by the parts' rule.
+
+- **A composition lists them in the order tried** (`Canvas.with({ backends })`), any or all: `features/canvas/backends/`
+  `webgpu` (`WebGPU`) and `webgl` (`WebGL`: WebGL2, else WebGL1), their code in the start; `lazy` (`LazyWebGPU`,
+  `LazyWebGL`, `AllLazyBackends`), fetched when a canvas is made with one; `all` (`AllBackends`). A lazy one says
+  without its code whether the browser has it.
+- **None listed is both, lazy.** Why, where a part named neither way is not there: a canvas draws with one in any case,
+  and a page then fetches what it tries: one, or both where the browser has WebGPU and its device turns out not to do.
+  The default spec has both in the start.
+- **Automatic** (the device's `backend`): in the order listed, WebGPU beside another only where it has what WebGL2 has;
+  alone, wherever it runs. **One asked for** comes first, whatever it lacks; WebGPU then falls back to the others, WebGL
+  never to WebGPU (who asks for WebGL avoids it), and one the composition lacks is as automatic.
+- **One that cannot be fetched** is one that cannot make a context: the next is tried.
+- **They reach the canvas by its host** (`CanvasHostCreateOptions.backends`; the headless host has its own), and the
+  setting by `drawn.backends`: it offers what is listed, and is not shown where that is one choice.
+- **What a build still has**: a build that splits no code carries the lazy ones too; and the effects' and passes'
+  shaders are in both languages whatever is listed, as their modules import both (graphics).
+
 ### Camera
 
 - **`plugin.models.camera`**: `view(id)` (`StructView.camera`, `CameraState`: position, target, up, field of view in

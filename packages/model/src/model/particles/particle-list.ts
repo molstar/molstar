@@ -1575,7 +1575,7 @@ export namespace Particle {
   let nestingCode: typeof ParticleNesting | undefined;
   /**
    * `particle-nesting.ts` gives its code as it loads: a list without templates never needs it, so a program with none
-   * does not carry it (`model.md §Nested lists`). What makes a nested or deferred list imports it.
+   * does not carry it (`model.md`, Nested lists). What makes a nested or deferred list imports it.
    */
   export function provideNesting(nesting: typeof ParticleNesting) {
     nestingCode = nesting;

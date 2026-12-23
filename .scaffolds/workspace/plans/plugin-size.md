@@ -4,10 +4,17 @@
 
 - **In progress**, wanted by the maintainer (2026-12-23: "i think it's too big and we should address that"; optional particles, surfaces
   and the like "makes sense"). No target is agreed; 800 to 900 kB was asked about.
-- **Step 1 is built** (branch `claude/struct-plugin-parts`; the canvas's Parts section of Struct\*'s plugin spec): minimal 1,375 → 1,265,
-  every feature with loaders 1,435 (default, every part in the start, as before: 1,541), the Struct\* app's start 1,856 → 1,819.
-  The compositions: the minimal takes neither, the default every part, the app the parts its first picture draws with and loaders for
-  those off by default.
+- **Steps 1, 2 and 4 are built, 3 as far as the engine and the model go** (branch `claude/struct-plugin-parts`; the canvas's Parts and
+  Backends sections of Struct\*'s plugin spec). Gzip, kB:
+
+| | before | parts | backends | particles | `immutable` |
+|---|---|---|---|---|---|
+| plugin, minimal | 1,375 | 1,265 | 999 | 981 | **963** |
+| engine, minimal | 1,092 | 1,092 | 828 | | **794** |
+
+  Every feature with lazy parts and backends: 1,130; the default, every part and both backends in the start: 1,509; the Struct\* app's
+  start 1,856 → 1,559 before the last two.
+- **What is left needs `@molstar/graphics` changed**, so an agreement with those who work on it (step 3).
 
 ## Measured
 
@@ -78,12 +85,17 @@ What each lazy loader has to answer:
 
 1. **The optional passes and effects: a part, or a lazy loader** (up to 111 kB out of the start of who takes the loader). Built. Of the
    111, antialiasing is 46 (SMAA's tables) and on by default: with it from the start an app saves about 36.
-2. **One backend can be built, then only the browser's is loaded** (105 to 152 kB). The build's alias of `gl/backends/default` works for
-   the plugin; the viewer's `dom-canvas-host.ts` imports all three lists. Making a context waits already.
-3. **What is drawn, by the same rule**: surfaces made on the GPU, particles, merged and paged drawing, volumes, labels: a loader's code comes when the
-   first such object is made. The engine's context and the renderer name each today. Each its own change, the largest first, its saving
-   measured before and after.
-4. **`immutable` gone** (19 kB) from core's state tree and the four other places. Is it part of a published v5 API: to look at first.
+2. **The backends a composition lists, each in the start or lazy.** Built. More than was measured (105 to 152 kB): the engine named both as
+   its fallback too, so every composition had them; it fetches them now where none is given. What stays is the passes' shaders, in both
+   languages: each pass imports both (graphics).
+3. **What is drawn, by the same rule.** Particles: out of the start but for the plain list, 13 kB, which every loci names and
+   `graphics/repr/util.ts` too. The features (particles, volumes, shapes) are a composition's to list already, their code lazy. Left, all
+   named by the renderer or the structure representations: surfaces made on the GPU and the shared compute (40), merged and paged drawing
+   (60), volumes, slices and texture meshes (24), labels (17), by files read as empty in the minimal plugin. A loader's code would come
+   when the first such object is made. Each its own change, its saving measured before and after.
+4. **`immutable` gone.** Built: core's state tree, the log, the snapshot list, toasts and custom properties use core's collections. The
+   tree is faster with it (20,000 nodes: a walk 35 → 18 ms, opening a session 25 → 9, a build 17 → 11; 20 nodes: up to 1.5 times slower,
+   microseconds).
 5. **All of the graphics load after the start** (to about 600 kB). The only step that goes well under 900. The plugin and its commands
    are ready first, the canvas follows; a host that never draws loads none of it. A design first: the engine's transforms and registries
    import graphics by name throughout.
@@ -93,4 +105,4 @@ What each lazy loader has to answer:
 - Whether what is lazy today by its own choice (themes, particles, volumes) gets a form in the start too.
 - The target, and what it counts: gzip or brotli, the minimal or the default composition.
 - Whether 3 is worth its work if 5 is done.
-- 2, 3 and 5 change `@molstar/graphics` and the engine: agreed with those who work on them.
+- 3 and 5 change `@molstar/graphics`: agreed with those who work on it.

@@ -124,29 +124,31 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
   (no pages) as it is; a consumer that does not read pages takes `ParticleSlots.flatten`. A tile set's slot view
   (`ParticleTileView.createSlots`): a tile's list its page at its base, a particle's slot its key; a tile added or let
   go a page.
-- **Nested lists** (`model/particles/particle-nesting.ts`): a target of kind `particles` (a template) places a whole
-  list at each of its particles, its pose composed with each one's (`q (p - c) + t`, `q qc`; `c` the template's center,
-  its boundary's by default). Two levels (`MaxNestingDepth`: a template places no template; `ParticleNesting.check`), so
-  memory is copies + placements, not copies x placements. An expanded instance's identity its path (`ParticlePath`: its
-  top particle and its index in the template), one index by the top particles' prefix sums (`getExpansion`, cached; none
-  for a list without templates). `ParticleNesting.flatten` the reference (the templates' target, entity and compartment
-  ids moved past the top list's; an instance without an entity or compartment its top particle's);
-  `Particle.getBoundary` by the copies' spheres. Drawn by the leaves only: a template never a target geometry; drawn as
-  it is where a GPU culls the store's (its copies expanded there: the target representation's store object), else the
-  particle representations draw `flatten`'s list, their loci the given list's (`toFlatLoci`, `fromFlatIndices`). Themed
-  by its leaves by level, no copy expanded (`getThemeList`: a slot list of its top list's leaves, `getTopList`, and each
-  template's, `getLeafList`, in the flattened list's ids, `getIdSpace`). What it hides as drawn whole (the GPU's
-  occlusion primed, as a flat list's density grid): its templates' grids placed by their copies, into the blocks a copy
-  covers whole (`getDensityGrid`: a block on a copy's edge none, the gaps between copies open). Read and written by
-  packs (formats.md §3). Loci by path sets: `Particle.Loci.indices` the top particles held whole (a copy its every
-  instance), `partial` the copies held in part (ascending tops, a template particle set each), canonical (`createLoci`:
-  a set neither empty nor all, no top in both), so loci compare by their parts; one instance (`ofInstance`), a copy
-  (`ofCopy`), template particles in every copy (`ofTemplateParticles`), queries by level (`selectTop`,
-  `selectInTemplate`: a template's particles tested once), `union`, `intersect`, `subtract`; size, bounds (a whole copy
-  by its template's sphere placed, a copy's many held particles by their set's sphere, once a template and set: the isg
-  2x2x2's half in every copy 21 ms, not 316) and labels by path (`Particle 2 › Particle 7`). Nothing a copy expanded but
-  where asked (`forEachInstance`, `toFlatLoci`). Why not the flattened list's indices: a loci of a template particle in
-  every copy, or of the whole list, would be a set as large as the expansion.
+- **Nested lists** (`model/particles/particle-nesting.ts`; not reached from `particle-list.ts`, which every loci names:
+  the module gives the list its code as it loads, `Particle.provideNesting`, and a templated or deferred list without it
+  throws, so what makes one imports it): a target of kind `particles` (a template) places a whole list at each of its
+  particles, its pose composed with each one's (`q (p - c) + t`, `q qc`; `c` the template's center, its boundary's by
+  default). Two levels (`MaxNestingDepth`: a template places no template; `ParticleNesting.check`), so memory is
+  copies + placements, not copies x placements. An expanded instance's identity its path (`ParticlePath`: its top
+  particle and its index in the template), one index by the top particles' prefix sums (`getExpansion`, cached; none for
+  a list without templates). `ParticleNesting.flatten` the reference (the templates' target, entity and compartment ids
+  moved past the top list's; an instance without an entity or compartment its top particle's); `Particle.getBoundary` by
+  the copies' spheres. Drawn by the leaves only: a template never a target geometry; drawn as it is where a GPU culls
+  the store's (its copies expanded there: the target representation's store object), else the particle representations
+  draw `flatten`'s list, their loci the given list's (`toFlatLoci`, `fromFlatIndices`). Themed by its leaves by level,
+  no copy expanded (`getThemeList`: a slot list of its top list's leaves, `getTopList`, and each template's,
+  `getLeafList`, in the flattened list's ids, `getIdSpace`). What it hides as drawn whole (the GPU's occlusion primed,
+  as a flat list's density grid): its templates' grids placed by their copies, into the blocks a copy covers whole
+  (`getDensityGrid`: a block on a copy's edge none, the gaps between copies open). Read and written by packs (formats.md
+  §3). Loci by path sets: `Particle.Loci.indices` the top particles held whole (a copy its every instance), `partial`
+  the copies held in part (ascending tops, a template particle set each), canonical (`createLoci`: a set neither empty
+  nor all, no top in both), so loci compare by their parts; one instance (`ofInstance`), a copy (`ofCopy`), template
+  particles in every copy (`ofTemplateParticles`), queries by level (`selectTop`, `selectInTemplate`: a template's
+  particles tested once), `union`, `intersect`, `subtract`; size, bounds (a whole copy by its template's sphere placed,
+  a copy's many held particles by their set's sphere, once a template and set: the isg 2x2x2's half in every copy 21 ms,
+  not 316) and labels by path (`Particle 2 › Particle 7`). Nothing a copy expanded but where asked (`forEachInstance`,
+  `toFlatLoci`). Why not the flattened list's indices: a loci of a template particle in every copy, or of the whole
+  list, would be a set as large as the expansion.
 - **Sequence** (`model/sequence/`): protein, DNA, RNA or generic sequences with seq ids and microheterogeneity;
   alignment (`alignment/`).
 - **Shape** (`model/shape/`): structural only; graphics builds the renderable one.

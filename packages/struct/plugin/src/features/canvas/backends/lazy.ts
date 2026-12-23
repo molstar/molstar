@@ -42,5 +42,8 @@ export const LazyWebGL: CanvasBackend = {
   ],
 };
 
-/** Both, WebGPU first: a page fetches the one it draws with. */
+/**
+ * Both, WebGPU first: a page fetches the one it draws with (WebGPU's too where the browser has it and the device then
+ * turns out not to do).
+ */
 export const AllLazyBackends: readonly CanvasBackend[] = [LazyWebGPU, LazyWebGL];

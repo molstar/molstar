@@ -107,5 +107,7 @@ describe('a composition’s backends', () => {
     expect(await given(DefaultStructPluginSpec().features)).toBe(AllBackends);
     await q!.dispose();
     expect(await given(MinimalStructPluginSpec().features)).toBe(AllLazyBackends);
+    await q!.dispose();
+    expect(await given(FullStructPluginSpec(Canvas.with({ backends: [] })).features)).toBe(AllLazyBackends);
   });
 });
