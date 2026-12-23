@@ -21,14 +21,13 @@
 | CMD | 2026-12-23 | 1 to 8 ✓; the menu opens in 3.4 to 5.4 ms, base 5.6 to 6.3; the catalogue of 435 commands 1 to 2 ms, at most 14 | 6: a stub's first pick got other arguments than its second, a search in a group said nothing matches; fixed | 7 small ones; fixed, a pending load has one end; the last round read by the orchestrator | 36 stubs do not say what they take before their part loads (Struct\*'s TODO) |
 | SEQALLOC | 2026-12-23 | no lane's: with every case run the base fails the same three guards (gene pan 64.6 kB a step, rail hover 16 B; the first comparison ran the base filtered); both put right: 63.1 kB and 0 B; 171 cases within 0.2 % of the base or under | none: read by the orchestrator, 8 lines | | the gene's zoom is 1 % under its bound; a short run of the guards is in Seq\*'s merge check, the whole at the close |
 | THEME | 2026-12-23 | 1 to 5 ✓; Seq\*'s canvas right in every theme, by pictures | a blocker (canvas and band black under forced colours) and 3 more (a host's `color-scheme`, a watcher a canvas, exports in forced colours); fixed, red first | none a second time: the fix round read by the orchestrator | rows declared through the plugin's root hid features' commands from a host: viewer and kinemage declare on the table's module |
+| DOORS | 2026-12-23 | kB min, before and after: an icon 39.3, 2.7; tree 184.6, 117.4; commands 195.6, 94.7; form 345, 318; shell view 289, 262 | 5, none blocks: a missing reader was silent, a bound let 300 kB in; fixed | none a second time: read by the orchestrator | headless models 223 to 234, causes beside the bound; Struct\*'s bounds passed on the base already, now what is measured |
 
 ## Open items
 
 - **failure**: the nightly heavy tests fail on the main line at `e6918d9ee`, before this work. Done when: the close's heavy
   lane is compared with the base's failures, so ours are told from those.
 
-- **failure**: size bounds already red on the base: ui's headless models and commands alone, struct's engine default and
-  plugin minimal. Done when: DOORS and CMD bring them under, or a bound is raised with its cause.
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
   - **failure**: a log row's details run into "Retry"; a text band's bar covers the last letter; the command menu's last row
     is cut (FIND, TEXT).

@@ -11,12 +11,11 @@ orchestrator.
 
 ## In progress
 
-- INPUT, `upstream/input`, `.claude/worktrees/iui-input`: done, in review.
-- DOORS, `upstream/doors`, `.claude/worktrees/iui-doors`: done, in review.
+- INPUT, `upstream/input`, `.claude/worktrees/iui-input`: done, in its fix round.
 
 ## Next
 
-1. INPUT and DOORS merged: stage 3 ends; then ACTION.
+1. INPUT merged: stage 3 ends; then ACTION.
 
 ## Blocked
 

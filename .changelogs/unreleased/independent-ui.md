@@ -4,6 +4,7 @@
   whole float past 2^53 is written with an exponent, `{ "$number": "1e+20" }` in JSON). An `integer` param refuses one,
   `long: true` takes ids, and a union picks the member that keeps them exact
 - A column of 64-bit ids (`uint64`) in the tree's typed columns, read and written by every codec
+- `round` lies in `util/number` and `NumericSlider` in `util/numeric-slider` too, for a page that takes them alone
 
 ## IO
 
@@ -61,6 +62,10 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 
 ## UI
 
+- Commands say what they take as plain fields (`commands/fields`); for `ParamDefinition`, a manager gets
+  `readParam: paramField` (`forms/param-fields`)
+- `Glyph` draws one icon (`components/icon/lucide/<name>`) without the set; the package declares its `sideEffects`, so a
+  page loads the parts it takes
 - Themes: `@molstar/ui/styles/theme` has the list, the names, which are dark and a kept choice (`themeStore`);
   `watchTheme` and `watchTokens` tell when an element's theme changed, a host's own colors included, with one watcher a
   page; `styles/drawing` reads tokens as colors for a canvas
