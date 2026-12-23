@@ -168,6 +168,8 @@
 
   /* a key is one thing: never cut in two */
   &:is(kbd) {
+    /* the row's end, not the key's own (a key is left to right in every page) */
+    justify-self: end;
     white-space: nowrap;
   }
 }

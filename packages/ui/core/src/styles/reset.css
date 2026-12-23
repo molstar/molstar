@@ -150,6 +150,13 @@
     cursor: default;
   }
 
+  /* A key or a combination reads left to right in every page (keys §1): `⌘K` is no word to mirror. */
+  :where(.msui-root) :where(kbd),
+  :where(.msui-root) :where([data-key-hint])::before {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
+
   :where(.msui-root) :where(svg) {
     display: block;
     flex-shrink: 0;

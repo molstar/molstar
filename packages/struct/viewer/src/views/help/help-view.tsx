@@ -47,7 +47,8 @@ function Basic(props: { model: HelpModel; basic: HelpBasic }) {
       <div style="flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere;">
         <strong>{b.title}</strong> {b.text}
         <span class="msui-muted" hidden={derive(keys, (k) => !k)}>
-          {derive(keys, (k) => ` (${k})`)}
+          {' ('}
+          <span dir="ltr">{keys}</span>)
         </span>
       </div>
       {b.action ? (
