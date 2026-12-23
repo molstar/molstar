@@ -84,7 +84,7 @@ export function PresetsList<T>(props: {
       {() => {
         const presets = props.presets();
         return (
-          <Floating anchor={props.anchor} placement="over">
+          <Floating anchor={props.anchor} placement="over" onGone={() => open.set(false)}>
             <OptionList
               aria-label={props.label}
               options={presets.map(([, label], i) => [String(i), label] as const)}

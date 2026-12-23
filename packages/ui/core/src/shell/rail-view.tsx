@@ -17,12 +17,7 @@ import {
   readAction,
 } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
-import {
-  type MenuItem,
-  openContextMenu,
-  openMenuBeside,
-  openMenuBelow,
-} from '../components/context-menu/context-menu.js';
+import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
 import { Icon, type IconRef } from '../components/icon/icon.js';
 import { captionName } from '../components/toolbar/caption-name.js';
 import { createRoot, DomHost, For, observeResize, onCleanup, rovingFocus, Show, setAttr, watch } from '../dom/index.js';
@@ -35,7 +30,7 @@ import { putBackRows, railMenu } from './view-menu.js';
 import { groupNode } from './dock-tree.js';
 import { BottomFoldButton, edgeContainer, foldedPart, groupsIn } from './folds-view.js';
 import { Badge, badgedLabel, changedName, changedProps } from './badge.js';
-import { menuRoot, shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
+import { shownViews, activeOf, sameEntries, sameGroup, hasShown } from './view-helpers.js';
 import { columnFolded, containerFolded, isFolded } from './folds.js';
 
 /**
@@ -128,10 +123,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
     if (!now || (now.reason && !isCommandAction(item))) return;
     if (now.run) return now.run(anchor);
     if (!item.menu) return;
-    anchor.setAttribute('aria-expanded', 'true');
-    openMenuBeside(menuRoot(rail), anchor, item.menu(), 'left', () => anchor.setAttribute('aria-expanded', 'false'), {
-      ...(shell.source ? { source: shell.source } : {}),
-    });
+    openMenu({ beside: anchor }, item.menu(), shell.source ? { source: shell.source } : {});
   };
   // A press leaves no hover shade until the pointer leaves (shell §3.2): a press that folds the column would else keep
   // the hover's step, one from the selected one, and the button read as open under the pointer.
@@ -158,13 +150,14 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
           onPointerLeave={unpressed}
           onContextMenu={(ev: MouseEvent) => {
             ev.preventDefault();
-            openContextMenu(menuRoot(rail), { x: ev.clientX, y: ev.clientY }, railMenu(shell, ref, isRtl(rail)));
+            openMenu({ x: ev.clientX, y: ev.clientY }, railMenu(shell, ref, isRtl(rail)), {
+              from: ev.currentTarget as Element,
+            });
           }}
           onKeyDown={(ev: KeyboardEvent) => {
             if (isMenuKey(ev)) {
               ev.preventDefault();
-              const r = (ev.currentTarget as Element).getBoundingClientRect();
-              openContextMenu(menuRoot(rail), { x: r.left, y: r.bottom }, railMenu(shell, ref, isRtl(rail)));
+              openMenu({ below: ev.currentTarget as Element }, railMenu(shell, ref, isRtl(rail)));
             }
           }}
         >
@@ -287,7 +280,7 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   aria-haspopup="menu"
                   onClick={(ev: MouseEvent) => {
                     const anchor = ev.currentTarget as Element;
-                    openMenuBeside(menuRoot(rail), anchor, putBackRows(shell, shell.layout.value.hidden));
+                    openMenu({ beside: anchor }, putBackRows(shell, shell.layout.value.hidden));
                   }}
                 >
                   <Icon name="eye" />
@@ -310,9 +303,8 @@ export function Rail(props: { shell: ShellModel; hideable: boolean }) {
                   aria-haspopup="menu"
                   ref={(el: HTMLElement) => (moreButton = el)}
                   onClick={() => {
-                    openMenuBeside(
-                      menuRoot(rail),
-                      moreButton,
+                    openMenu(
+                      { beside: moreButton },
                       overflow.value.flatMap((e): MenuItem[] => {
                         const { id, view, item } = e;
                         if (view)
@@ -445,9 +437,10 @@ export function MainCorner(props: {
             variant="ghost"
             icon={<Icon name="eye" />}
             title={shell.labels.putBackMenu}
+            aria-haspopup="menu"
             onClick={(ev: MouseEvent) => {
               const anchor = ev.currentTarget as Element;
-              openMenuBelow(menuRoot(anchor), anchor, putBackRows(shell, shell.layout.value.hidden));
+              openMenu({ below: anchor }, putBackRows(shell, shell.layout.value.hidden));
             }}
           />
         )}

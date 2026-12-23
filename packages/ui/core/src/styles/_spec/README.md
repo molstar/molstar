@@ -738,16 +738,10 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   it, beside or under the icon. A step's card reads at the UI's size or at reading size (`StepCard`'s `textSize`,
   playback §3). Why: each is drawn once here, so no view draws its own bar, badge or card text.
 - **Submenu aim** (every menu's flyouts, `openMenu`): context-menu §2.
-- **Menus under a scaled root**: a root shown scaled by a CSS transform (an app fitted to a frame) gets its menus and
-  popovers on their anchors at its scale. A context menu's wrapper (`mountFor`, context-menu: the body, for a
-  transformed ancestor) is then a box at the window's corner with `transform: scale(s)` about it, `s` the root's box
-  width over its `offsetWidth` (`scaleOf`); a menu and its flyouts are placed in that frame: points, rects and the
-  window over `s`, the levels' own sizes as laid out (`translate` in the frame lands on the anchor on screen). A popover
-  (`Floating`, in the top layer: no wrapper) takes the same `s` on itself, from its corner, and places by its drawn size
-  (`s` times its layout's). Without a scale the wrapper stays `display: contents`. A transform, `scale`, `translate` or
-  `rotate` on an ancestor sends the menu to the wrapper; the wrapper takes only the root's custom properties (its
-  tokens), never its position, size or transform. Why: a menu sent to the body to escape the transform was on its anchor
-  but at the page's size, larger than the app around it.
+- **Menus under a scaled root**: a root shown scaled by a CSS transform (an app fitted to a frame) gets what floats in
+  it (menus, popovers, tips) on its anchor at its scale: in the top layer, scaled from its corner by the root's box
+  width over its `offsetWidth` (`scaleOf`), placed by its drawn size (popover §2). Why: a menu at the page's size was
+  larger than the app around it.
 - **Menus open on the press**, a drag onto a row and release runs it: context-menu §3. A row's "…" is `RowMore`
   (`components/view/row-more`): a menu button whose slot stays when the row has no menu.
 - **Tooltips warm in their group**: once one has shown, the next of its group (a toolbar, a menu, the rail) shows at

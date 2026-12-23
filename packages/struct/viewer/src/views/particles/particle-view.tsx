@@ -13,7 +13,7 @@
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
 import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
@@ -77,10 +77,10 @@ export function Targets(props: { i: ParticleListInspector }) {
     i.pick(t.id);
     void i.reset();
   };
-  const menu = (el: HTMLElement, t: ParticleTargetInfo, at: { x: number; y: number }) =>
-    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, at, [
-      { id: 'reset', label: "Back to the file's", icon: 'undo-2', run: () => backToFile(t) },
-    ]);
+  const menu = (el: HTMLElement, t: ParticleTargetInfo, at: MenuAt) =>
+    openMenu(at, [{ id: 'reset', label: "Back to the file's", icon: 'undo-2', run: () => backToFile(t) }], {
+      from: el,
+    });
   const row = (t: ParticleTargetInfo) => (
     <ViewRow
       icon={targetIcon(t)}
@@ -105,8 +105,8 @@ export function Targets(props: { i: ParticleListInspector }) {
           i.pick(t.id);
         } else if (isMenuKey(e) && reset(t)) {
           e.preventDefault();
-          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          menu(e.currentTarget as HTMLElement, t, { x: r.left, y: r.bottom });
+          const row = e.currentTarget as HTMLElement;
+          menu(row, t, { below: row });
         }
       }}
       trailing={

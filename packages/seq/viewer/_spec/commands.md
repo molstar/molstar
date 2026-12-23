@@ -192,16 +192,17 @@ frame.
   `document.body`), a choice the same command; the menu ends with a separator and "Show all" and "Hide all"
   (`layers-menu.ts`, shared with the header's: one `layer.show` or `layer.hide` over the layers listed that are in the
   other state, one patch, one undo step; disabled with "Every layer is shown" or "Every layer is hidden" when it would
-  change nothing). A layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters",
-  never the track's name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id
-  (`<track>:<index>`) has no eye. The button is a native one in the part's tab order: Enter and Space click it, never
-  select an entry; the focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and the
-  row dimmed; click the eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a hidden
-  layer's entry nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is
-  chrome). Why in the part and never on the view: the part is what a host places, and the edit is the spec's existing
-  command, so the legend gains no owner. The button and its tooltip are a chunk of their own (`legend-eye-dom.ts`),
-  loaded the first time a part draws an eye, its room (20 px) held until it lands: the default viewer's first chunk
-  carries none of them (measured: 22.6 kB eager, 3.0 kB with the chunk).
+  change nothing). It stays open, by the eye found again, while the legend is drawn anew (every hover, pan and tile). A
+  layer's name (`LegendModel.layerName`) is core's `layerName` (a letters layer "Sequence letters", never the track's
+  name alone), the one the track header's Layers and "Hidden layers" menus say too; a layer of no id (`<track>:<index>`)
+  has no eye. The button is a native one in the part's tab order: Enter and Space click it, never select an entry; the
+  focus stays on it across the redraw a hide brings. The gestures: click the eye, hidden and the row dimmed; click the
+  eye-off, shown and the row as it was; a shown layer's entry unchanged (the click rule); a hidden layer's entry
+  nothing; undo one step. `layers: false` drops it (a figure's legend, printed, where the button is chrome). Why in the
+  part and never on the view: the part is what a host places, and the edit is the spec's existing command, so the legend
+  gains no owner. The button and its tooltip are a chunk of their own (`legend-eye-dom.ts`), loaded the first time a
+  part draws an eye, its room (20 px) held until it lands: the default viewer's first chunk carries none of them
+  (measured: 22.6 kB eager, 3.0 kB with the chunk).
 - **A layer's row keeps its place when hidden**: a hidden layer draws nothing and derives no legend, so `LegendModel`
   keeps the legends each layer last had while shown and, at each settle, puts them back for a layer the spec hides
   (core's `keepHiddenLegends`; `Legend.hidden`, the hidden layers among `layers`): each joined to a shown legend of the

@@ -27,6 +27,7 @@ import { state } from '../../state.js';
 import { milliseconds } from '../../styles/transitions.js';
 import type { IconRef } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
+import type { MenuAt } from '../context-menu/context-menu.js';
 import { type ListRange, listWindow, type VirtualListHandle, viewHeight } from '../virtual-list/list-window.js';
 import { classes } from './_generated/tree.module.css.js';
 import { type Fold, foldOf } from './fold.js';
@@ -122,10 +123,10 @@ export interface TreeProps<R> {
    */
   readonly onActivate?: (row: R) => void;
   /**
-   * Its menu: a right-click (at the pointer), Shift+F10 or the menu key (under the row). With `move`, `more.move` is the
-   * row's Move to… (tree §5), for the host to put among its rows.
+   * Its menu: a right-click (at the pointer), Shift+F10 or the menu key (by the row):
+   * `at` as `openMenu` takes it. With `move`, `more.move` is the row's Move to… (tree §5), for the host to put among its rows.
    */
-  readonly onMenu?: (row: R, at: { x: number; y: number }, anchor: HTMLElement, more?: TreeMenuMore) => void;
+  readonly onMenu?: (row: R, at: MenuAt, anchor: HTMLElement, more?: TreeMenuMore) => void;
   /**
    * Rows moved between rows (tree §5): a row, or the selection's shown rows, dragged onto another; Alt+↑ ↓ and the menu's
    * Move to… from the keyboard. The app says where they may go (`can`) and moves them (`move`, one call a move).

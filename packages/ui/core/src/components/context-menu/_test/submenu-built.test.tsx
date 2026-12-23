@@ -8,7 +8,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type MenuItem, openContextMenu } from '../context-menu.js';
+import { type MenuItem, openMenu } from '../context-menu.js';
 
 // A submenu built when it opens (context-menu §2): `MenuItem.items` as a function, called once each time the
 // submenu opens, never to draw its row.
@@ -27,10 +27,14 @@ function setup(rows: () => readonly MenuItem[]) {
   const root = document.createElement('div');
   document.body.append(root);
   const build = vi.fn(rows);
-  openContextMenu(root, { x: 10, y: 20 }, [
-    { id: 'hide', label: 'Hide', run: vi.fn() },
-    { id: 'recent', label: 'Open recent', run: vi.fn(), items: build },
-  ]);
+  openMenu(
+    { x: 10, y: 20 },
+    [
+      { id: 'hide', label: 'Hide', run: vi.fn() },
+      { id: 'recent', label: 'Open recent', run: vi.fn(), items: build },
+    ],
+    { root },
+  );
   const menus = () => [...root.querySelectorAll<HTMLElement>('[role="menu"]')];
   const row = root.querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
   return { build, menus, row };
@@ -39,10 +43,14 @@ function setup(rows: () => readonly MenuItem[]) {
 it('a row with a submenu says no state, its action off or on: its arrow is seen (context-menu §1)', () => {
   const root = document.createElement('div');
   document.body.append(root);
-  openContextMenu(root, { x: 10, y: 20 }, [
-    { id: 'off', label: 'Select', on: false, run: vi.fn(), items: [{ id: 'a', label: 'Atom', run: vi.fn() }] },
-    { id: 'plain', label: 'Interact', on: true, run: vi.fn() },
-  ]);
+  openMenu(
+    { x: 10, y: 20 },
+    [
+      { id: 'off', label: 'Select', on: false, run: vi.fn(), items: [{ id: 'a', label: 'Atom', run: vi.fn() }] },
+      { id: 'plain', label: 'Interact', on: true, run: vi.fn() },
+    ],
+    { root },
+  );
   const [off, plain] = root.querySelectorAll('[data-menu-row]');
   expect([off.getAttribute('role'), off.getAttribute('aria-checked')]).toEqual(['menuitem', null]);
   expect(off.querySelector('[data-submenu-arrow]')).not.toBeNull();

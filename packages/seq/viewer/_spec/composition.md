@@ -340,10 +340,13 @@ The `headers` behavior's params, as the hover card's port is its behavior's.
   time window, not a geometric triangle; leaving the menu stops any rest); Tab in a flyout closes the whole menu; the
   row `aria-controls` its flyout, the flyout is `aria-labelledby` its row and scrolls inside the window; ← or Esc in it
   closes it alone, the focus on its row (a preview ends: `behavior.cancelPreview`), Esc again the menu; a choice closes
-  all, a press outside closes all. The flyouts are `@molstar/ui`'s `MenuItem.items` (`openContextMenu`), each a dismiss
-  layer of its own; its keyboard is the menu's, and closed the focus goes back to the canvas. The view resolving again
-  (a source's answer, an edit, a scheme previewed in the menu, an undo) keeps the menu while its header is shown, and
-  closes it when its section or track is gone or hidden. Why: a load landing just after the menu opened, or its own
+  all, a press outside closes all. The flyouts are `@molstar/ui`'s `MenuItem.items` (`openMenu`), each a dismiss layer
+  of its own; its keyboard is the menu's, and closed the focus goes back to the canvas. Opened from a drawn part (a "⋯",
+  a slot, a chip: `place.part`), it is by an element kept in that part's box while it is open (`geometry`), so the part
+  is the menu's button as any (ui context-menu §3): a press on it closes it and opens none, it moves with its header,
+  and a scroll elsewhere in the page leaves it. Why: at a point, a second press opened it again. The view resolving
+  again (a source's answer, an edit, a scheme previewed in the menu, an undo) keeps the menu while its header is shown,
+  and closes it when its section or track is gone or hidden. Why: a load landing just after the menu opened, or its own
   preview, closed it at once (the menu opened nothing, a submenu closed at its first hovered row).
 - **The parts** (`parts`: `canvas`, the default, or a `HeaderPartsPortFactory` given the canvas's element and the
   behavior): the layout lays out every header as the canvas's (the same boxes); once the port's `loaded()` resolves (the

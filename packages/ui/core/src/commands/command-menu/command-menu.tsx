@@ -6,7 +6,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { deepActiveElement, effect, observeResize, onCleanup, rememberFocus, Show, trapTab } from '../../dom/index.js';
+import {
+  deepActiveElement,
+  effect,
+  getScope,
+  observeResize,
+  onCleanup,
+  rememberFocus,
+  runInScope,
+  Show,
+  trapTab,
+} from '../../dom/index.js';
+import { float } from '../../components/popover/float.js';
 import { placeWhenLaid } from './place.js';
 import type { CommandInvocation } from '../invocation.js';
 import { state } from '../../state.js';
@@ -36,17 +47,6 @@ export type {
   CommandMenuProps,
   CommandViewProps,
 } from './types.js';
-
-/** An anchored menu's place: under the anchor, its left edge on the anchor's, kept inside the scrim. */
-function placeUnder(scrim: HTMLElement, menu: HTMLElement | undefined, anchor: Element) {
-  if (!menu) return;
-  const box = scrim.getBoundingClientRect();
-  const at = anchor.getBoundingClientRect();
-  const left = Math.max(0, Math.min(at.left - box.left, box.width - menu.offsetWidth));
-  menu.style.position = 'absolute';
-  menu.style.left = `${left}px`;
-  menu.style.top = `${Math.max(0, at.bottom - box.top)}px`;
-}
 
 /**
  * The command menu (commands §5): a modal dialog over its positioned container (a scrim fills it; the content behind
@@ -138,9 +138,7 @@ export function CommandMenu(props: CommandMenuProps) {
       class={props.passThrough ? `${classes.scrim} ${classes.through}` : classes.scrim}
       data-placement={anchored ? 'anchored' : props.within ? 'within' : undefined}
       ref={(scrim: HTMLElement) => {
-        // Anchored: under its button, inside the container (commands §5.1).
-        if (anchored) queueMicrotask(() => placeUnder(scrim, menu, anchored));
-        else if (props.within) {
+        if (props.within && !anchored) {
           // after layout (the scrim connected, its stage sized); again whenever the scrim (the stage's size) changes
           requestAnimationFrame(() => centre(scrim));
           observeResize(scrim, () => centre(scrim));
@@ -158,8 +156,18 @@ export function CommandMenu(props: CommandMenuProps) {
         aria-label="Commands"
         // the mark a host finds the menu by, whatever its label (commands §5.1)
         data-msui-command-menu=""
-        ref={(el) => {
+        ref={(el: HTMLElement) => {
           menu = el;
+          // Anchored: under its button, with it (commands §5.1, popover §1), once it is in the document.
+          if (!anchored) return;
+          const scope = getScope()!;
+          queueMicrotask(() => {
+            if (!el.isConnected) return;
+            runInScope(scope, () =>
+              // the person types in it: kept where it is while its button is out of sight
+              float(el, { anchor: anchored, gap: 0, away: () => {}, gone: () => props.onClose() }),
+            );
+          });
         }}
         onKeyDown={(e) => {
           if (!props.passThrough) trapTab(e, e.currentTarget);

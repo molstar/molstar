@@ -89,7 +89,7 @@ export const stageViews: readonly ShellViewDef[] = [
     title: 'Crop',
     icon: 'crop',
     home: 'stage',
-    placements: { overFrame: 'card', cardMax: { width: 420, height: 260 } },
+    placements: { card: { width: 420, height: 260, header: false } },
     render: rowsView(['Width 1920', 'Height 1080', 'Keep the ratio']),
   },
   {
@@ -101,12 +101,12 @@ export const stageViews: readonly ShellViewDef[] = [
     render: rowsView(['Row 1 · 0.42', 'Row 2 · 0.87', 'Row 3 · 0.13']),
   },
   {
-    // over the content at its size, the rest of the content live (shell §2.1, An over view of a size)
+    // over the content at its corner, the rest of the content live (shell §2.1, An over view as a card)
     id: 'legend',
     title: 'Legend',
     icon: 'list',
     home: 'stage',
-    placements: { overSize: { width: 220, height: '50%' } },
+    placements: { card: { at: 'top-right', width: 220, height: '50%' } },
     render: rowsView(['Bound', 'Opened', 'Released']),
   },
   { id: 'track', title: 'Track', icon: 'chart-gantt', home: 'band', region: { size: 40 }, render: rowsView(['Track']) },

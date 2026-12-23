@@ -10,10 +10,11 @@ import { insert, renderIn } from './render.js';
 import { type MaybeReactive, requireScope, toStream } from './scope.js';
 
 /**
- * What a focusable ancestor is (the focus's place when a kept part hides with no `returnFocus` of its own): what can hold
+ * What a focusable ancestor is (the focus's place when a kept part hides with no `returnFocus` of its own, or when what a
+ * floating part hung from is gone): what can hold
  * content; a button or a field never holds a focusable part.
  */
-const FocusableAncestor = 'a[href], [tabindex], [contenteditable="true"]';
+export const FocusableAncestor = 'a[href], [tabindex], [contenteditable="true"]';
 
 /**
  * A part kept once built (dom §1): `children` is built the first time `when` holds, in a scope of its own, then only

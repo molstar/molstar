@@ -404,7 +404,7 @@ describe('the Slots story', () => {
     expect(rule).toMatch(/white-space: normal/);
     expect(rule).toMatch(/text-overflow: clip/);
     // never past the window's bottom: a text taller than it is clamped inside it
-    expect(rule).toMatch(/max-height: calc\(100vh - /);
+    expect(rule).toMatch(/max-height: var\(--msui-float-height/);
     expect(rule).toMatch(/overflow: hidden/);
     vi.useRealTimers();
   });

@@ -16,9 +16,9 @@ export const classes = {
 defineStyles('components/popover/popover.module.css', `@layer msui.components {
 .msui-popover-popover {
   width: max-content;
-  min-width: min(280px, 100vw - 16px);
-  max-width: min(340px, 100vw - 16px);
-  max-height: calc(100vh - 16px);
+  min-width: min(280px, var(--msui-float-width, 280px));
+  max-width: min(340px, var(--msui-float-width, 340px));
+  max-height: var(--msui-float-height, 100vh);
   padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);

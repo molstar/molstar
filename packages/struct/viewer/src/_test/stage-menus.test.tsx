@@ -58,7 +58,7 @@ const wordsOf = (row: Element) =>
 const rowsOf = (menu: HTMLElement) =>
   [...menu.querySelectorAll<HTMLElement>(':scope > [role^="menuitem"]')].map((r) => ({
     label: wordsOf(r),
-    ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.dataset.tip } : {}),
+    ...(r.getAttribute('aria-disabled') === 'true' ? { disabled: r.getAttribute('aria-description') } : {}),
   }));
 const titleOf = (menu: HTMLElement) => menu.getAttribute('aria-label');
 /** Where the menu was placed (client px). */
@@ -235,10 +235,10 @@ describe('the atom menu, on something', () => {
 
   it('the menu key opens it on what is under the browser’s point too', async () => {
     overResidue();
-    menuKey(3, 4);
+    menuKey(13, 14);
     await settle();
     expect(titleOf(menus()[0])).toBe('GLU 12 | A');
-    expect(placeOf(menus()[0])).toBe('translate(3px, 4px)');
+    expect(placeOf(menus()[0])).toBe('translate(13px, 14px)');
   });
 
   it('on a thing outside the selection it is still the atom menu', async () => {

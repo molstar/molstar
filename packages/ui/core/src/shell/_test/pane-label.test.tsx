@@ -84,7 +84,24 @@ describe('PaneLabel', () => {
     (document.querySelector('[role^="menuitem"]') as HTMLElement).click();
     flush();
     expect(picked()).toBe('side');
-    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(button.hasAttribute('aria-expanded')).toBe(false);
+  });
+
+  it('its button out of sight at a click, no menu; the next click opens one', () => {
+    const { button, rows } = mount();
+    let top = -50;
+    button.getBoundingClientRect = () =>
+      ({ left: 0, top, right: 20, bottom: top + 20, width: 20, height: 20 }) as DOMRect;
+    button.click();
+    flush();
+    expect(rows()).toEqual([]);
+    top = 50;
+    button.click();
+    flush();
+    expect(rows().length).toBeGreaterThan(0);
+    button.click();
+    flush();
+    expect(rows()).toEqual([]);
   });
 
   it('a double click beside its button fills the area with the pane, and a second brings every pane back', () => {

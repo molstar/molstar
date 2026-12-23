@@ -11,7 +11,7 @@ import { derive } from '@molstar/core/reactive';
 import { Note, story, ThemePair } from '../../../_stories/support.js';
 import { onCleanup } from '../../../dom/index.js';
 import { state } from '../../../state.js';
-import { openMenuBelow } from '../../context-menu/context-menu.js';
+import { openMenu } from '../../context-menu/context-menu.js';
 import { Segmented } from '../../segmented/segmented.js';
 import { installTooltips } from '../../tooltip/tooltip.js';
 import { Legend, type LegendItem, type LegendRamp } from '../legend.js';
@@ -128,15 +128,13 @@ function ActingLegend(props: { answers: Readonly<Record<Question, readonly Legen
       selected={selected}
       select={(id) => picked.set({ ...picked.value, [question.value]: id })}
       menu={(id, anchor, open) =>
-        openMenuBelow(
-          anchor.closest<HTMLElement>('.msui-root') ?? document.body,
-          anchor,
+        openMenu(
+          { below: anchor },
           [
             { id: 'only', label: 'Show only this', run: () => shown.set(new Set([id])) },
             { id: 'all', label: 'Show all', run: () => shown.set(new Set(all.map((i) => i.id!))) },
           ],
-          open.onClose,
-          { pointer: !open.keyboard },
+          { onClose: open.onClose, pointer: !open.keyboard },
         )
       }
     />

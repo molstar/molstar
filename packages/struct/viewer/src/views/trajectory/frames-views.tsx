@@ -12,7 +12,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
-import { type MenuItem, openMenuBeside } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { PlaybackDeck } from '@molstar/ui/components/playback/playback-parts';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
@@ -157,8 +157,7 @@ export function FramesBar(props: { viewer: StructViewer; player: FramesPlayer })
             aria-haspopup="menu"
             onClick={(e: MouseEvent) => {
               const el = e.currentTarget as HTMLElement;
-              const open = (items: MenuItem[]) =>
-                openMenuBeside(el.closest<HTMLElement>('.msui-root') ?? document.body, el, items);
+              const open = (items: MenuItem[]) => openMenu({ beside: el }, items);
               const items = views.menu();
               if (Array.isArray(items)) open(items);
               else void items.then(open);

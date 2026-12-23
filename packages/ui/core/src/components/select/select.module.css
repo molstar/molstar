@@ -103,7 +103,7 @@
    does: over the field, the current option lies on the field's text. */
 .listContent {
   display: grid;
-  /* its rows never wider than the list (a list at the window's width, 100vw less 16 px: a long name wraps, never past) */
+  /* its rows never wider than the list (a list at the window's width: a long name wraps, never past) */
   grid-template-columns: minmax(0, 1fr);
   padding: var(--msui-space-1) var(--msui-surface-pad);
 }
@@ -299,7 +299,7 @@
   display: grid;
   min-width: 180px;
   /* Taller than the window (sub-entries opened in place): it scrolls rather than run off it. */
-  max-height: calc(100vh - 16px);
+  max-height: var(--msui-float-height, 100vh);
   overflow-y: auto;
   /* A surface (styles §5): its entries (rows padding --msui-inner) put their text on the inset. */
   padding: var(--msui-space-1) var(--msui-surface-pad);

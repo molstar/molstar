@@ -15,18 +15,18 @@ export const classes = {
 defineStyles('components/popover/floating.module.css', `@layer msui.components {
 .msui-popover-floating-floating {
   color: inherit;
+  width: max-content;
+  max-width: var(--msui-float-width);
   --msui-rise-x: 0px;
   --msui-rise-y: 0px;
   --msui-floating-room: 100vh;
-  width: max-content;
-  max-width: calc(100vw - 16px);
   animation: msui-float-in var(--msui-motion-fast) var(--msui-ease);
   background: none;
   border: 0;
   margin: 0;
   padding: 0;
   position: fixed;
-  inset: auto;
+  inset: 0 auto auto 0;
   overflow: visible;
 
   &:has( > [role="dialog"]) {

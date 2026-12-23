@@ -24,6 +24,7 @@ const block = (text: string, selector: string) => {
 describe('the panel header beside the rail (shell §3.1)', () => {
   const shell = css('shell.module.css.ts');
   const view = css('view.module.css.ts');
+  const card = css('../../components/card/_generated/card.module.css.ts');
 
   it('one set of tokens: the rail’s padding above, a row as tall as a rail item, their sum the header', () => {
     for (const selector of ['.msui-shell-shell', '.msui-shell-dock']) {
@@ -39,7 +40,8 @@ describe('the panel header beside the rail (shell §3.1)', () => {
 
   it('the header pads the inset above and centres its row: the title, the actions and ✕ on the rail item’s centre', () => {
     const header = block(view, '.msui-shell-view-header');
-    expect(header).toContain('align-items: center');
+    // its row is a card's header's (card §1)
+    expect(block(card, '.msui-card-header')).toContain('align-items: center');
     const rail = header.slice(header.indexOf('[data-head="rail"]'));
     expect(rail).toContain('box-sizing: border-box');
     expect(rail).toContain('height: var(--msui-shell-head, var(--msui-header))');

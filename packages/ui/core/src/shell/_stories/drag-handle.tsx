@@ -70,7 +70,7 @@ export const handleViews: readonly ShellViewDef[] = [
     title: 'Crop',
     icon: 'crop',
     home: 'stage',
-    placements: { first: 'over', drop: 'stage', overFrame: 'card', cardMax: { width: 420, height: 260 } },
+    placements: { first: 'over', drop: 'stage', card: { width: 420, height: 260, header: false } },
     render: gripView('crop', 'Move Crop', ['Width 1920', 'Height 1080']),
   },
   {

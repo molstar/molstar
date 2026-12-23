@@ -13,7 +13,7 @@
 import { derive, State } from '@molstar/core/reactive';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { Button } from '@molstar/ui/components/button/button';
-import { type MenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
@@ -34,11 +34,10 @@ const Icons: Readonly<Record<KinemageRow['type'], IconRef>> = {
 };
 
 const NoMenu = new State(false);
-const rootOf = (el: HTMLElement) => el.closest<HTMLElement>('.msui-root') ?? el.ownerDocument.body;
 
-function menuAt(model: KinemagePanelModel, row: KinemageRow, anchor: HTMLElement, at: { x: number; y: number }) {
+function menuAt(model: KinemagePanelModel, row: KinemageRow, from: HTMLElement, at: MenuAt) {
   const items = model.menu(row) as MenuItem[];
-  if (items.length) openContextMenu(rootOf(anchor), at, items);
+  if (items.length) openMenu(at, items, { from });
 }
 
 /** A row as Scene draws one: the eye, then the "…". */
@@ -68,10 +67,7 @@ function rowView(model: KinemagePanelModel, row: KinemageRow): TreeRowView {
       <RowMore
         label={`More for ${row.label}`}
         when={model.menu(row).length ? undefined : NoMenu}
-        open={(el) => {
-          const r = el.getBoundingClientRect();
-          menuAt(model, row, el, { x: r.left, y: r.bottom });
-        }}
+        open={(el, at) => menuAt(model, row, el, at)}
       />
     </span>
   );
@@ -104,8 +100,7 @@ function NextFrame(props: { model: KinemagePanelModel }) {
           icon: 'step-forward',
           run: () => void model.nextFrame(s),
         }));
-        const el = e.currentTarget as HTMLElement;
-        openMenuBelow(rootOf(el), el, items);
+        openMenu({ below: e.currentTarget as HTMLElement }, items);
       }}
     >
       Next frame

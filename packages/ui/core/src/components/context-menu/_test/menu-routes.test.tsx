@@ -112,7 +112,7 @@ describe('installMenuRoutes', () => {
     // under or over an element: that element's; the root's own theme is not written again (it inherits it)
     const other = document.createElement('button');
     root.append(other);
-    openRouteMenu(root, setupMenus(), { kind: 'file', id: 'a.txt' }, { above: other });
+    openRouteMenu(setupMenus(), { kind: 'file', id: 'a.txt' }, { above: other }, { root });
     expect(menus()[0].hasAttribute('data-msui-theme')).toBe(false);
   });
 
@@ -139,12 +139,12 @@ describe('installMenuRoutes', () => {
       ({ left: 12, top: 100, right: 200, bottom: 124, width: 188, height: 24 }) as DOMRect;
     a.focus();
     a.dispatchEvent(new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true, cancelable: true }));
-    expect(menus()[0].style.transform).toBe('translate(12px, 124px)');
+    expect(menus()[0].style.transform).toBe('translate(12px, 128px)');
     // the browser's contextmenu after the key goes to the focused menu: nothing more opens
     expect(menus()[0].contains(document.activeElement)).toBe(true);
     right(document.activeElement!, 0, 0);
     expect(menus()).toHaveLength(1);
-    expect(menus()[0].style.transform).toBe('translate(12px, 124px)');
+    expect(menus()[0].style.transform).toBe('translate(12px, 128px)');
     menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(menus()).toHaveLength(0);
     // a later contextmenu with no pointer (VoiceOver's VO+Shift+M on the row) opens the row's menu
@@ -243,7 +243,7 @@ describe('installMenuRoutes', () => {
           target: () => file,
         }),
       });
-      openRouteMenu(s.root, model, file, { x: 0, y: 0 }, { onClose: closed });
+      openRouteMenu(model, file, { x: 0, y: 0 }, { root: s.root, onClose: closed });
       expect(menus()).toHaveLength(1);
       return { ...s, closed };
     };
@@ -270,7 +270,7 @@ describe('installMenuRoutes', () => {
     const host = document.body.appendChild(document.createElement('div'));
     const inner = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
     const closed = vi.fn();
-    openRouteMenu(inner, setupMenus(), { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { onClose: closed });
+    openRouteMenu(setupMenus(), { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { root: inner, onClose: closed });
     host.remove();
     await Promise.resolve();
     expect(closed).toHaveBeenCalledTimes(1);
@@ -278,14 +278,14 @@ describe('installMenuRoutes', () => {
 
   it('a menu closing after another opened leaves the other', () => {
     const { root, menus: model, rowEl, ran } = setup();
-    const closeA = openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 })!;
+    const closeA = openRouteMenu(model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { root })!;
     const closedB = vi.fn();
-    openRouteMenu(root, model, { kind: 'file', id: 'b.txt' }, { x: 0, y: 0 }, { onClose: closedB });
+    openRouteMenu(model, { kind: 'file', id: 'b.txt' }, { x: 0, y: 0 }, { root, onClose: closedB });
     closeA();
     expect(labels()).toEqual(['open b.txt', 'rename']);
     expect(closedB).not.toHaveBeenCalled();
     // a target with no menu leaves the open one
-    expect(openRouteMenu(root, model, { kind: 'none', id: 'x' }, { x: 0, y: 0 })).toBeUndefined();
+    expect(openRouteMenu(model, { kind: 'none', id: 'x' }, { x: 0, y: 0 }, { root })).toBeUndefined();
     expect(labels()).toEqual(['open b.txt', 'rename']);
     right(rowEl('a.txt'));
     right(rowEl('b.txt'));
@@ -356,13 +356,13 @@ describe('the title row', () => {
 
   it('says the app’s words; a path adds widen and narrow, named with the level and the key', () => {
     const { root, menus: model } = steps();
-    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 40, y: 50 });
+    openRouteMenu(model, { kind: 'file', id: 'a.txt' }, { x: 40, y: 50 }, { root });
     expect(title().textContent).toBe('docs › a.txt');
     expect(step('widen')!.getAttribute('aria-label')).toMatch(/^Widen to the folder \((Alt\+↑|⌥↑)\)$/);
     expect(step('narrow')).toBeNull();
     // at the path's end: an empty slot, no button
     expect(title().querySelectorAll('span[aria-hidden="true"]')).toHaveLength(1);
-    openRouteMenu(root, model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 });
+    openRouteMenu(model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 }, { root });
     expect(title().textContent).toBe('Plain');
     expect(step('widen')).toBeNull();
   });
@@ -370,7 +370,7 @@ describe('the title row', () => {
   it('the buttons re-open the menu one step up or down at the same point', () => {
     const { root, menus: model } = steps();
     const closed = vi.fn();
-    openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 40, y: 50 }, { onClose: closed });
+    openRouteMenu(model, { kind: 'line', id: 'a.txt#1' }, { x: 40, y: 50 }, { root, onClose: closed });
     expect(labels()[0]).toBe('line row 1 (a.txt#1)');
     step('widen')!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     expect(menus()).toHaveLength(1);
@@ -390,7 +390,7 @@ describe('the title row', () => {
     const outer = vi.fn();
     document.addEventListener('keydown', outer, true);
     try {
-      openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 40, y: 50 }, { keyboard: true });
+      openRouteMenu(model, { kind: 'line', id: 'a.txt#1' }, { x: 40, y: 50 }, { root, keyboard: true });
       altKey('ArrowUp');
       expect(title().textContent).toBe('docs › a.txt');
       // from the keyboard: its first row takes the ring
@@ -405,7 +405,7 @@ describe('the title row', () => {
       // the menu's own arrows never saw them
       expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
       // no path: the key is not taken
-      openRouteMenu(root, model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 }, { keyboard: true });
+      openRouteMenu(model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 }, { root, keyboard: true });
       const seen = vi.fn();
       menus()[0].addEventListener('keydown', seen);
       altKey('ArrowUp');
@@ -435,7 +435,7 @@ describe('the title row', () => {
       steps: () => ({ steps, at: 1, target: (_s, i) => things[i] }),
     });
     model.route('empty', { rows: () => [] });
-    openRouteMenu(root, model, things[1], { x: 0, y: 0 }, { keyboard: true });
+    openRouteMenu(model, things[1], { x: 0, y: 0 }, { root, keyboard: true });
     // `group` has no route, `empty` no rows
     expect(step('widen')!.getAttribute('aria-disabled')).toBe('true');
     expect(step('narrow')!.getAttribute('aria-disabled')).toBe('true');
@@ -453,7 +453,7 @@ describe('the title row', () => {
 
   it('Home, End and ↓’s wrap stay on the rows; only ↑ from the first row reaches the title’s tools', () => {
     const { root, menus: model } = steps();
-    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { keyboard: true });
+    openRouteMenu(model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { root, keyboard: true });
     const press = (key: string) =>
       document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     const at = () => document.activeElement?.getAttribute('data-step') ?? document.activeElement?.textContent;
@@ -472,8 +472,8 @@ describe('the title row', () => {
 
   it('after another menu opened, the first one’s keys are gone', () => {
     const { root, menus: model } = steps();
-    openRouteMenu(root, model, { kind: 'line', id: 'a.txt#1' }, { x: 0, y: 0 });
-    openRouteMenu(root, model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 });
+    openRouteMenu(model, { kind: 'line', id: 'a.txt#1' }, { x: 0, y: 0 }, { root });
+    openRouteMenu(model, { kind: 'plain', id: 'p' }, { x: 0, y: 0 }, { root });
     const seen = vi.fn();
     menus()[0].addEventListener('keydown', seen);
     altKey('ArrowUp');
@@ -483,7 +483,7 @@ describe('the title row', () => {
 
   it('from the pointer rings no row (the menu holds the focus, ↓ goes to the first row); from the keyboard its first', () => {
     const { root, menus: model } = steps();
-    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 });
+    openRouteMenu(model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { root });
     expect(document.activeElement).toBe(menus()[0]);
     menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
     expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
@@ -492,7 +492,7 @@ describe('the title row', () => {
       new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }),
     );
     expect(document.activeElement?.getAttribute('data-step')).toBe('widen');
-    openRouteMenu(root, model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { keyboard: true });
+    openRouteMenu(model, { kind: 'file', id: 'a.txt' }, { x: 0, y: 0 }, { root, keyboard: true });
     expect(document.activeElement?.textContent).toBe('file row 1 (a.txt)');
   });
 });

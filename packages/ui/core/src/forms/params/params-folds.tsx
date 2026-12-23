@@ -70,7 +70,7 @@ export function SelectRow(props: {
       </Row>
       <Show when={open}>
         {() => (
-          <Floating anchor={button} placement="over">
+          <Floating anchor={button} placement="over" onGone={() => open.set(false)}>
             <OptionList
               options={available ? indexed.filter((_, i) => available(options[i])) : indexed}
               disabled={props.disabled && derive(props.disabled, (d) => reasonsOf(options, d))}

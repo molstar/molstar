@@ -30,7 +30,7 @@ import {
 } from '../../dom/index.js';
 import { ListSelection, type SelectionPort } from '../selection/list-selection.js';
 import { held, state } from '../../state.js';
-import { type MenuItem, openContextMenu, openMenuBelow } from '../context-menu/context-menu.js';
+import { type MenuItem, openMenu } from '../context-menu/context-menu.js';
 import { Icon } from '../icon/icon.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { viewHeight } from '../virtual-list/list-window.js';
@@ -294,7 +294,6 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
     if (sortable(cols[i])) sort.set(nextSort(sort.value, cols[i].id));
   };
   const headerMenu = (i: number, anchor: HTMLElement, at?: { x: number; y: number }) => {
-    const root = anchor.closest<HTMLElement>('.msui-root') ?? anchor.ownerDocument.body;
     const items: MenuItem[] = [
       { id: 'wider', label: labels.wider, run: () => setWidth(i, widthOf(i) + WidthStep) },
       {
@@ -305,8 +304,8 @@ export function Table<R, K = string>(props: TableProps<R, K>) {
       },
       { id: 'fit', label: labels.fit, run: () => fit(i) },
     ];
-    if (at) openContextMenu(root, at, items, undefined, { pointer: true, from: anchor });
-    else openMenuBelow(root, anchor, items);
+    if (at) openMenu(at, items, { pointer: true, from: anchor });
+    else openMenu({ below: anchor }, items);
   };
 
   /** A row's keys (table §1): the cursor's moves, with Shift the selection's range. True when taken. */

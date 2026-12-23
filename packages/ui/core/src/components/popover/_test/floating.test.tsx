@@ -23,6 +23,11 @@ beforeAll(() => {
 });
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
+/** Where a floating part was put: its transform's `translate`, px. */
+const at = (el: HTMLElement) => {
+  const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(el.style.transform)!;
+  return { x: Number(x), y: Number(y) };
+};
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -62,7 +67,7 @@ describe('Floating', () => {
     );
     const floating = container.firstElementChild as HTMLElement;
     await flush();
-    expect(observed).toEqual([floating, anchor, column]);
+    expect(new Set(observed)).toEqual(new Set([floating, anchor, column]));
     expect(floating.style.width).toBe('200px');
     width = 150;
     callback!();
@@ -87,13 +92,13 @@ describe('Floating', () => {
     );
     const floating = container.firstElementChild as HTMLElement;
     await flush();
-    expect(floating.hidden).toBe(false);
+    expect(floating.hasAttribute('data-float-away')).toBe(false);
     top = -50;
     window.dispatchEvent(new Event('scroll'));
-    expect(floating.hidden).toBe(true);
+    expect(floating.hasAttribute('data-float-away')).toBe(true);
     top = 100;
     window.dispatchEvent(new Event('scroll'));
-    expect(floating.hidden).toBe(false);
+    expect(floating.hasAttribute('data-float-away')).toBe(false);
     container.remove();
     anchor.remove();
   });
@@ -122,11 +127,10 @@ describe('Floating', () => {
     current.getBoundingClientRect = read;
     await flush();
     // The option's middle (52 + 12 into the list) on the anchor's (100 + 10): the list's top at 46.
-    expect(floating.style.top).toBe('46px');
-    expect(floating.style.left).toBe('10px');
+    expect(at(floating)).toEqual({ x: 10, y: 46 });
     document.dispatchEvent(new Event('scroll'));
     expect(read).toHaveBeenCalledTimes(1);
-    expect(floating.style.top).toBe('46px');
+    expect(at(floating).y).toBe(46);
   });
 
   it('below: a select’s list gets the room on its side, less than its height: it never covers its field', async () => {
@@ -153,17 +157,17 @@ describe('Floating', () => {
     select.querySelector('button')!.click();
     await flush();
     const floating = select.querySelector<HTMLElement>('[popover]')!;
-    const box = () => [floating.dataset.side, given(floating), floating.style.top];
-    // 150 under the field, less the gap and the window's margin
-    expect(box()).toEqual(['below', '140px', '152px']);
+    const box = () => [floating.dataset.side, given(floating), at(floating).y];
+    // 150 under the field, less the gap and the window's room
+    expect(box()).toEqual(['below', '144px', 152]);
     innerHeight.mockReturnValue(900);
     window.dispatchEvent(new Event('resize'));
-    expect(box()).toEqual(['below', '', '152px']);
+    expect(box()).toEqual(['below', '', 152]);
     // more room above: over the field, its end a gap from it
     innerHeight.mockReturnValue(300);
     top = 200;
     window.dispatchEvent(new Event('resize'));
-    expect(box()).toEqual(['above', '190px', '8px']);
+    expect(box()).toEqual(['above', '194px', 4]);
     height.mockRestore();
     innerHeight.mockRestore();
     const css = readFileSync(

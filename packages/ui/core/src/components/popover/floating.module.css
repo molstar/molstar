@@ -4,10 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* What floats over the layout (`Floating`): a popover in the top layer, placed by the script. */
+/* What floats over the layout (`Floating`): a popover in the top layer, placed by a transform from the window's corner
+   (`float`), which says too the most it may be there (`--msui-float-width`, `--msui-float-height`: the window's less the
+   room at its edges, in this part's own px at any scale or zoom). */
 .floating {
   position: fixed;
-  inset: auto;
+  inset: 0 auto auto 0;
   margin: 0;
   padding: 0;
   overflow: visible;
@@ -15,7 +17,7 @@
   background: none;
   color: inherit;
   width: max-content;
-  max-width: calc(100vw - 16px);
+  max-width: var(--msui-float-width);
   /* It floats in (styles §7.1) from the side it opened on (`data-side`, where it was placed: a flip counts); over its
      field it only fades, so the current option stays on the field's text. It leaves at once: a pick or Esc is done.
      Its own offsets first: they are custom properties, which inherit, so a layer inside another (a select in a popover,

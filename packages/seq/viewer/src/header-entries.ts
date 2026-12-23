@@ -534,10 +534,12 @@ export const BuiltInHeaderEntries: readonly HeaderActionEntry[] = /* @__PURE__ *
 
 // ---- the ports (the `headers` behavior's params) ----
 
-/** Where a menu is shown: a point in the canvas (CSS px from its top left). */
+/** Where a menu is shown: a point in the canvas (CSS px from its top left), or by a drawn part of its header. */
 export interface HeaderMenuPlace {
   readonly x: number;
   readonly y: number;
+  /** The slot or chip it opens from, by name (`HeadersBehavior.geometry` has its box now); the point is under it. */
+  readonly part?: string;
 }
 
 /** The menu's port (_spec/composition.md "Ports", Header menu): shows a menu at a place, one at a time. */

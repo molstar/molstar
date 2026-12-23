@@ -35,7 +35,7 @@ sections (`action §1`).
 - **An own action** runs unless it has a `reason`.
 - **A command's goes to its source whatever was shown**: it runs as the person, or is refused and said. Why: a `when`
   may read what no context tells of, so what is shown can be behind; and a press on a greyed button on a touch screen
-  has no tip to say why. A menu's greyed row stays inert: the menu was just built, and its reason is beside it.
+  has no tip to say why. A menu's greyed row stays inert: the menu was just built, and its reason is on it.
 
 ## 4. The parts
 

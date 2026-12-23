@@ -14,9 +14,9 @@
   width: max-content;
   /* At least a new docked group's width (styles §8.4: 280): a form in it is a size container with no width of its own
      to give, and would be squeezed into the anchor's width or into the narrow form's stacked labels. */
-  min-width: min(280px, calc(100vw - 16px));
-  max-width: min(340px, calc(100vw - 16px));
-  max-height: calc(100vh - 16px);
+  min-width: min(280px, var(--msui-float-width, 280px));
+  max-width: min(340px, var(--msui-float-width, 340px));
+  max-height: var(--msui-float-height, 100vh);
   overflow-y: auto;
   padding: var(--msui-space-1) var(--msui-surface-pad) var(--msui-space-2);
   border-radius: var(--msui-radius-lg);
