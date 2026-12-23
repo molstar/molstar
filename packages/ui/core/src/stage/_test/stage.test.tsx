@@ -446,7 +446,7 @@ describe('Stage', () => {
     flush();
     expect(root.querySelector('[data-placement="cursor"]')).toBeNull();
     const top = root.querySelector<HTMLElement>('[data-placement="top-right"]')!;
-    expect(top.parentElement!.classList.contains(classes.topRight)).toBe(true);
+    expect(top.parentElement!.classList.contains(classes.topRightParts)).toBe(true);
     expect(root.querySelector(`.${classes.corner} [data-placement]`)).toBeNull();
   });
 
@@ -460,7 +460,7 @@ describe('Stage', () => {
       'legend',
     ]);
     // in a column's flow, not placed on its own: what is under the label moves down while it shows
-    expect(css).toMatch(/\.msui-stage-topRight \{[^}]*flex-direction: column/);
+    expect(css).toMatch(/\.msui-stage-topRightParts \{[^}]*flex-direction: column/);
     expect(hoverCss).toMatch(/\.msui-hover-label-top \{[^}]*position: relative/);
     // hidden, it leaves the flow after its fade (what is under it never sits under the fading label)
     expect(hoverCss).toMatch(/\.msui-hover-label-top\.msui-hover-label-out \{[^}]*display: none/);

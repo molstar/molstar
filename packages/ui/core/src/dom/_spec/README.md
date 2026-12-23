@@ -167,7 +167,10 @@ its sections (`dom §2.2`). The code is the truth for how.
   is whatever is open's. One listener a document, on the window's capture, there while a gesture that asked for it
   lives. Why: the hand is on the drag, not on the card around it; heard any later, a layer's dismissal (the document's
   capture) takes the key first. A text's edit holds it too (field §3), so a key that ends an IME composition is let
-  through.
+  through. **A pointer's drag that began says so** (`dragBegan`, by `hold` but for an edit by a key or by typing, and by
+  a drag without it; `onDragBegan` hears it, `isDragging` asks whether it is on still, so it ends however it ends): a
+  tip goes and a held press shows none until the release (styles §10). Why: a drag lifts under the same held finger, and
+  neither knows the other.
 - **`dropTarget(el, { onDrop, onOver? })`** (`drop-target.ts`): one element that takes the files dropped on it, for the
   scope's life. Only a drag carrying files counts (`dragHasFiles`, which makes no array: it runs on every drag-over);
   the element carries `data-dragging` while one is over it or what it holds (entered and left counted); the cursor says
@@ -176,9 +179,10 @@ its sections (`dom §2.2`). The code is the truth for how.
   prevented) is left to that one. Why: the files are one gesture, and a well that is a drop target must not leave the
   overlay on. A drag over allocates nothing (`drop-target.quick.ts`).
 - **`longPress(el, { onPress, ms?, slopPx? })`** (`long-press.ts`): a touch or pen press held `ms` (500) without moving
-  past `slopPx` (10) calls `onPress` at its client point; a mouse is left to its right-click; once it fired, the
-  `contextmenu` and `click` the browser sends for that press are prevented. Why: iOS sends no `contextmenu`, so a view's
-  menu on touch is this one gesture, never each view's own timer.
+  past `slopPx` (10) calls `onPress` at its client point; a mouse is left to its right-click; once it fired (unless
+  `onPress` said `false`: not taken), the `contextmenu` and `click` the browser sends for that press are prevented (none
+  within 350 ms of the release, or a key: the next click is its own). Why: iOS sends no `contextmenu`, so a view's menu
+  on touch is this one gesture, never each view's own timer.
 
 ## 7. Elements, views, focus
 

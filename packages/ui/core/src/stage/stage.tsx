@@ -23,6 +23,7 @@ import {
   setStyle,
 } from '../dom/index.js';
 import { Button } from '../components/button/button.js';
+import { ScrollArea } from '../components/scroll-area/scroll-area.js';
 import { SegmentedStrip } from '../components/segmented/strip.js';
 import { resolveColors } from '../styles/drawing.js';
 import { themeOf } from '../styles/theme.js';
@@ -302,7 +303,13 @@ export function Stage(props: StageProps) {
             {props.lead}
           </div>
         )}
-        <div class={`${classes.slot} ${classes.topRight}`} data-msui-stage-top-right="" data-stage-chrome="">
+        <ScrollArea
+          class={classes.topRight}
+          contentClass={`${classes.slot} ${classes.topRightParts}`}
+          gutter
+          data-msui-stage-top-right=""
+          data-stage-chrome=""
+        >
           <Show when={derive(model.hoverAt, (p) => p === 'top-right')}>
             {() => (
               <HoverLabel
@@ -314,7 +321,7 @@ export function Stage(props: StageProps) {
             )}
           </Show>
           {props.topRight}
-        </div>
+        </ScrollArea>
       </div>
       {bottom}
       {props.overlays === undefined ? null : (

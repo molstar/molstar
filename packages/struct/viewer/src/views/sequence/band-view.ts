@@ -11,6 +11,8 @@
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
 
+import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
+import { createRoot } from '@molstar/ui/dom';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
@@ -28,15 +30,16 @@ export const BandAttribute = 'data-struct-sequence-band';
 export const LegendAttribute = 'data-struct-sequence-legend';
 
 // The band's layout (viewer › Sequence, Join): it fills its pane however tall the pane is resized (one background below
-// the tracks, the band's, never the pane's own), scrolls the chains that outgrow it, and insets its tracks.
+// the tracks, the band's, never the pane's own), scrolls the chains that outgrow it (`ScrollArea`), and insets its tracks.
 defineStyles(
   'struct-viewer/sequence-band',
   `@layer msui.components {
   [${BandAttribute}] {
     height: 100%;
     flex: 1 0 auto;
-    overflow-x: hidden;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     box-sizing: border-box;
     /* No padding of its own: Seq*'s frame insets the tracks' wells 8px from the band's edges, the stage's toolbar's
        inset from the canvas's (the author: "the padding/margin around the sequence is bigger than for the toolbar") */
@@ -122,6 +125,12 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   el.setAttribute(BandAttribute, '');
   host.append(el);
   const offs: (() => void)[] = [];
+  // what it scrolls: its bar in a gutter of its own, never over a letter; at its end the wheel goes on (ui styles §8.4)
+  const rows = host.ownerDocument.createElement('div');
+  createRoot((dispose) => {
+    el.append(ScrollArea({ gutter: true, chain: true, fade: false, children: rows }) as HTMLElement);
+    offs.push(dispose);
+  });
   let gone = false;
   // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout): read at the mount
   // and at each ink, never a frame
@@ -147,7 +156,7 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       if (gone) return;
       // a page with no 2D canvas (a test's DOM) has no band to draw: the pane stays empty, the plugin's link stays
       try {
-        offs.push(mountCanvas(viewer, el));
+        offs.push(mountCanvas(viewer, rows));
       } catch {
         el.setAttribute('data-unavailable', '');
       }
@@ -173,7 +182,7 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
         viewer.setFillHeight(undefined);
       });
       offs.push(
-        legendRow(plugin, viewer, el, (px) => {
+        legendRow(plugin, viewer, rows, (px) => {
           legend = px;
           roomChanged();
           tell();

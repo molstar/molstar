@@ -23,10 +23,7 @@ defineStyles('commands/command-menu/find.module.css', `@layer msui.components {
 }
 
 .msui-command-menu-find-title {
-  text-overflow: ellipsis;
-  white-space: nowrap;
   min-width: 0;
-  overflow: hidden;
 }
 
 .msui-command-menu-find-count {

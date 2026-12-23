@@ -40,11 +40,7 @@ import {
 /** A fold closed at first, its meta after the title. */
 function Fold(props: { title: string; meta?: ReadonlyState<string>; children: () => Child }) {
   return (
-    <Expandable
-      title={props.title}
-      variant="concise"
-      trailing={props.meta ? <span class="msui-muted">{props.meta}</span> : undefined}
-    >
+    <Expandable title={props.title} variant="concise" trailing={props.meta}>
       {props.children}
     </Expandable>
   );

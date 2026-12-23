@@ -263,8 +263,7 @@ function Section(props: {
   return el;
 }
 
-const count = (n: ReadonlyState<readonly unknown[]>) =>
-  derive(n, (l) => (l.length ? <span class="msui-muted">{l.length}</span> : null));
+const count = (n: ReadonlyState<readonly unknown[]>) => derive(n, (l) => (l.length ? String(l.length) : ''));
 
 /** Color, transparency, glow: the kind's strip, its value, Apply; the layers applied below. */
 function ColorSection(props: { model: SelectionPanelModel }) {

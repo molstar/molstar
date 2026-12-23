@@ -24,6 +24,7 @@ export const classes = {
   'kind': 'msui-shell-view-kind',
   'loadFailed': 'msui-shell-view-loadFailed',
   'title': 'msui-shell-view-title',
+  'words': 'msui-shell-view-words',
 } as const;
 
 defineStyles('shell/view.module.css', `@layer msui.components {
@@ -42,8 +43,6 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-header {
-  container: msui-view-header / inline-size;
-
   &[data-head="rail"] {
     box-sizing: border-box;
     height: var(--msui-shell-head, var(--msui-header));
@@ -51,12 +50,17 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   }
 }
 
+.msui-shell-view-words {
+  flex: auto;
+
+  & > .msui-shell-view-title {
+    flex: auto;
+  }
+}
+
 .msui-shell-view-title[data-view] {
   align-items: center;
-  animation: none;
   display: flex;
-  overflow: visible;
-  mask-image: none;
 }
 
 .msui-shell-view-kind {
@@ -122,7 +126,16 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   display: flex;
 }
 
-[data-band][data-edge="left"] > * > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent, [data-band][data-edge="right"] > * > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent {
+[data-band][data-edge="top"] [data-band-body] > .msui-shell-view-frame, [data-band][data-edge="bottom"] [data-band-body] > .msui-shell-view-frame {
+  height: max-content;
+}
+
+[data-band][data-edge="left"] [data-band-body] > .msui-shell-view-frame, [data-band][data-edge="right"] [data-band-body] > .msui-shell-view-frame {
+  width: max-content;
+  height: 100%;
+}
+
+[data-band][data-edge="left"] [data-band-body] > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent, [data-band][data-edge="right"] [data-band-body] > .msui-shell-view-frame[data-placement="band"] > * > .msui-shell-view-bodyWrap > .msui-shell-view-body > * > .msui-shell-view-bodyContent {
   height: 100%;
   min-height: max-content;
 }
@@ -157,12 +170,6 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   min-width: 0;
   color: var(--msui-text-muted);
   display: flex;
-}
-
-@container msui-view-header (width < 240px) {
-  .msui-shell-view-kind {
-    display: none;
-  }
 }
 
 .msui-shell-view-bodyContent [data-view-toolbar]:first-child:has( > input) {

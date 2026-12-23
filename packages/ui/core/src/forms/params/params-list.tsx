@@ -21,6 +21,8 @@ import type { ParamsFormLabels } from './labels.js';
 import { type FormOptions, Nested, type Place } from './params-place.js';
 import { FormRows } from './params-rows.js';
 import { PresetsButton, presetIndex } from './presets.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 
 /**
  * An object list (a list of like things: a volume's channels, a set of points): the count on the value column, Add and
@@ -122,7 +124,7 @@ function ObjectListItem(props: {
   const open = state(false);
   // The item at this index now (the entries are by index: a list changed elsewhere puts another item here).
   const item = derive(binding.value, (v) => v?.[index]);
-  const labelText = document.createTextNode('');
+  const labelText = (<CutText text="" class={classes.itemLabel} />) as HTMLElement;
   const swatch = colorKeyOf(param.element) ? ((<span class={classes.swatch} />) as HTMLElement) : null;
   const edit = (
     <Button
@@ -142,7 +144,7 @@ function ObjectListItem(props: {
       {/* A click anywhere on the row opens or closes the item's params (the sliders say so; remove does not). */}
       <div class={classes.itemRow} onClick={() => open.set(!open.value)}>
         {swatch}
-        <span class={classes.itemLabel}>{labelText}</span>
+        {labelText}
         {edit}
         <Button
           variant="ghost"
@@ -197,7 +199,7 @@ function ObjectListItem(props: {
     (a, b) => a.label === b.label && a.color === b.color,
   );
   watch([label, open], () => {
-    setText(labelText, label.value.label);
+    writeCutText(labelText, label.value.label);
     if (swatch && label.value.color !== undefined) setStyle(swatch, 'background', colorToHex(label.value.color));
     setAttr(root, 'data-open', open.value);
     setAttr(edit, 'aria-expanded', String(open.value));

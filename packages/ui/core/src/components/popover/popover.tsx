@@ -10,6 +10,7 @@ import { type Child, frame, type MaybeReactive } from '../../dom/index.js';
 import { Floating } from './floating.js';
 import { classes } from './_generated/popover.module.css.js';
 import { dismissable } from './dismiss.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 
 /**
  * A panel of controls in a popover from its button (a header's settings): a raised surface placed as a menu is
@@ -63,8 +64,10 @@ export function Popover(props: {
           frame(() => el.querySelector<HTMLElement>('button:not(:disabled), input, select, [tabindex="0"]')?.focus());
         }}
       >
-        {props.title !== undefined ? <div class={classes.title}>{props.title}</div> : null}
-        {props.children}
+        <ScrollArea contentClass={classes.body}>
+          {props.title !== undefined ? <div class={classes.title}>{props.title}</div> : null}
+          {props.children}
+        </ScrollArea>
       </div>
     </Floating>
   );

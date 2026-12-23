@@ -7,6 +7,7 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { decodeHtmlEntities } from '@molstar/core/util/html-entities';
 import { bind, getScope, onCleanup } from '../../dom/index.js';
+import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/markdown.module.css.js';
 
 /**
@@ -118,7 +119,7 @@ export function Markdown(props: MarkdownProps): HTMLElement {
       const code: string[] = [];
       for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
       const pre = document.createElement('pre');
-      pre.appendChild(element('code', code.join('\n')));
+      pre.appendChild(across(element('code', code.join('\n')), classes.code));
       root.appendChild(pre);
     } else if (isTableStart(lines, i)) {
       list = paragraph = undefined;
@@ -153,6 +154,19 @@ export function Markdown(props: MarkdownProps): HTMLElement {
     }
   }
   return root;
+}
+
+/**
+ * What is wider than the text (code, a table) scrolls across by itself (`ScrollArea`): its bar under it in a gutter of
+ * its own, the wheel the page's. With no view around (a one-off render) nothing would end it: as it is.
+ */
+function across(el: HTMLElement, contentClass?: string): HTMLElement {
+  if (getScope())
+    return ScrollArea({ axis: 'x', chain: true, gutter: true, contentClass, children: el }) as HTMLElement;
+  const box = document.createElement('div');
+  if (contentClass) box.className = contentClass;
+  box.appendChild(el);
+  return box;
 }
 
 interface InlineContext {
@@ -214,7 +228,7 @@ function table(root: HTMLElement, lines: readonly string[], start: number, ctx: 
   // A wide table scrolls by itself, not the description.
   const wrap = document.createElement('div');
   wrap.className = classes.table;
-  wrap.appendChild(el);
+  wrap.appendChild(across(el));
   root.appendChild(wrap);
   return i;
 }

@@ -24,7 +24,6 @@ export const classes = {
   'intervalValue': 'msui-field-intervalValue',
   'knob': 'msui-field-knob',
   'label': 'msui-field-label',
-  'labelText': 'msui-field-labelText',
   'number': 'msui-field-number',
   'numberWithUnit': 'msui-field-numberWithUnit',
   'numeric': 'msui-field-numeric',
@@ -125,12 +124,9 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
 }
 
 .msui-field-row > .msui-field-fact {
-  white-space: nowrap;
-  text-overflow: ellipsis;
   grid-column: 2;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
 }
 
 .msui-field-label {
@@ -142,16 +138,6 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
   align-items: center;
   padding-inline-start: calc(var(--msui-form-level, 0) * var(--msui-form-indent));
   display: flex;
-}
-
-.msui-field-labelText {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-field-control {

@@ -18,6 +18,7 @@ import {
   uniqueId,
 } from '../../dom/index.js';
 import { Button } from '../button/button.js';
+import { CutText } from '../cut-text/cut-text.js';
 import { Icon } from '../icon/icon.js';
 import { dismissable } from '../popover/dismiss.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
@@ -104,8 +105,8 @@ export function FloatingCard(props: FloatingCardProps): HTMLElement {
       style={{ '--msui-card-w': size(props.width), '--msui-card-h': size(props.height) } as never}
     >
       <header class={classes.header}>
-        <div id={named} class={classes.title} data-tip-overflow="">
-          {props.title}
+        <div id={named} class={classes.title}>
+          <CutText text={props.title} />
         </div>
         <Button
           variant="ghost"

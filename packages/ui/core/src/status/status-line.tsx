@@ -9,6 +9,8 @@
 import { derive, isState, listen, type ReadonlyState } from '@molstar/core/reactive';
 import { type Action, type ActionSource, isCommandAction, readAction } from '../components/action/action.js';
 import { Button } from '../components/button/button.js';
+import { wholeWords } from '../components/cut-text/cut-lines.js';
+import { writeCutText } from '../components/cut-text/cut.js';
 import { Icon } from '../components/icon/icon.js';
 import {
   announce,
@@ -26,7 +28,6 @@ import {
   setAttr,
   setShown,
   setStyle,
-  setText,
   watch,
 } from '../dom/index.js';
 import { inputRest } from '../input/rest.js';
@@ -271,10 +272,12 @@ export function StatusPill(props: StatusPillProps) {
       data-tip-part=""
       style={props.onClick ? { '--msui-status-lines': String(props.lines ?? 3) } : undefined}
     >
-      {props.text}
+      {props.onClick ? wholeWords(props.text) : props.text}
       {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
       {props.detail ? ' ' : null}
-      {props.detail ? <span class={classes.detail}>{props.detail}</span> : null}
+      {props.detail ? (
+        <span class={classes.detail}>{props.onClick ? wholeWords(props.detail) : props.detail}</span>
+      ) : null}
     </span>
   ) as HTMLElement;
   const body = (
@@ -463,10 +466,8 @@ export function TaskPill(props: {
         })()
       : null;
   const cancelLabel = props.labels?.cancel ?? DefaultStatusLabels.cancel;
-  const label = document.createTextNode('');
   // the task's progress in words beside its label: its `detail`, else the share done; none while indeterminate and silent
-  const words = document.createTextNode('');
-  const wordsEl = (<span class={classes.words}>{words}</span>) as HTMLElement;
+  const wordsEl = (<span class={classes.words} data-tip-part="" />) as HTMLElement;
   const fill = (<span class={classes.fill} />) as HTMLElement;
   const bar = (
     <span class={classes.progress} role="progressbar" aria-valuemin="0" aria-valuemax="100">
@@ -485,19 +486,21 @@ export function TaskPill(props: {
   const { onTask } = props;
   const tip = props.labels?.showTasks ?? DefaultStatusLabels.showTasks;
   const open = onTask ? ((<button type="button" class={classes.open} data-tip={tip} />) as HTMLElement) : undefined;
+  const label = (
+    <span class={classes.text} data-tip-part="" aria-hidden={onTask ? 'true' : undefined} />
+  ) as HTMLElement;
   const root = (
     <span class={classes.pill} data-task={derive(task, (t) => t?.id ?? '')}>
       <span
         class={classes.main}
         data-press={onTask ? '' : undefined}
         data-tip={onTask ? tip : undefined}
+        data-tip-overflow={onTask ? undefined : ''}
         onClick={onTask ? () => task.value && onTask(task.value.id, root) : undefined}
       >
         {open ?? null}
         <Icon name="loader-circle" class={classes.spin} />
-        <span class={classes.text} data-tip-part={onTask ? '' : undefined} aria-hidden={onTask ? 'true' : undefined}>
-          {label}
-        </span>
+        {label}
         {wordsEl}
         {parts}
         {bar}
@@ -511,10 +514,10 @@ export function TaskPill(props: {
     const t = task.value;
     if (!t) return;
     const percent = Math.round((t.progress ?? 0) * 100);
-    setText(label, t.label);
+    writeCutText(label, t.label);
     if (open) setAttr(open, 'aria-label', t.label);
     const said = t.detail ?? (t.progress === undefined ? '' : progressText(percent));
-    setText(words, said);
+    writeCutText(wordsEl, said);
     setShown(wordsEl, said !== '');
     setShown(bar, t.progress !== undefined);
     setStyle(fill, 'width', `${percent}%`);
@@ -532,12 +535,11 @@ const NoParts: readonly string[] = [];
 
 /** A task's part in its pill: its label and, when known, its progress; made once, its text following its record. */
 function TaskPart(props: { task: ReadonlyState<StatusTask | undefined>; progress: (percent: number) => string }) {
-  const text = document.createTextNode('');
-  const el = (<span class={classes.part}>{text}</span>) as HTMLElement;
+  const el = (<span class={classes.part} data-tip-part="" />) as HTMLElement;
   watch([props.task], () => {
     const t = props.task.value;
     if (!t) return;
-    setText(text, t.progress === undefined ? t.label : `${t.label} ${props.progress(Math.round(t.progress * 100))}`);
+    writeCutText(el, t.progress === undefined ? t.label : `${t.label} ${props.progress(Math.round(t.progress * 100))}`);
   });
   return el;
 }

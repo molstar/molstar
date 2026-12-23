@@ -18,6 +18,7 @@ import { type PlaybackLabels } from './labels.js';
 import { headingRepeatsTitle, type StepperModel } from './stepper-model.js';
 import { None, labelsOf } from './playback-parts.js';
 import { StepperBar } from './stepper.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /**
  * A step's card (playback §4): its title, where it is and the controls (from two steps on), then its description. Its
@@ -63,7 +64,10 @@ export function StepCard(props: {
             <>
               {titled ? (
                 <div class={classes.bar}>
-                  <span class={classes.title}>{derive([model.title, repeated], (t, r) => (r ? '' : (t ?? '')))}</span>
+                  <CutText
+                    text={derive([model.title, repeated], (t, r) => (r ? '' : (t ?? '')))}
+                    class={classes.title}
+                  />
                 </div>
               ) : null}
               <div class={classes.stepRow} data-step-row="">

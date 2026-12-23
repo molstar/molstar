@@ -180,11 +180,8 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   font-size: var(--msui-text-xs);
   line-height: var(--msui-leading-xs);
   font-variant-numeric: tabular-nums;
+  text-align: start;
   white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
   overflow: hidden;
 
   &[hidden] {
@@ -208,8 +205,6 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
   overflow-wrap: anywhere;
   text-align: start;
   max-width: none;
-  animation: none;
-  mask-image: none;
 }
 
 .msui-toolbar-toolbar:has(.msui-toolbar-button[data-caption-whole]), .msui-toolbar-group:has( > .msui-toolbar-button[data-caption-whole]) {

@@ -14,6 +14,7 @@ import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { formatChord } from '@molstar/ui/keys/keys';
+import { CutText } from '@molstar/ui/components/cut-text/cut-text';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
@@ -43,7 +44,7 @@ function Well(props: { model: HomeModel; well: HomeWell; focus: () => boolean })
               : well.action.description || undefined
           }
         >
-          {well.action.title}
+          <CutText text={well.action.title} part />
         </span>
       }
       fixedTitle

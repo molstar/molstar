@@ -28,6 +28,7 @@ import {
   type ActionSource,
   readAction,
 } from '../components/action/action.js';
+import { CutMiddle } from '../components/cut-text/cut-middle.js';
 import { CutText } from '../components/cut-text/cut-text.js';
 import { state } from '../state.js';
 import { classes } from './_generated/selection-bar.module.css.js';
@@ -120,7 +121,7 @@ export interface SelectionSummaryProps {
   labels?: Partial<StatusLabels>;
   /**
    * How its words cut short of room: `end` (default, an ellipsis) or `middle` (their head, the count, and their tail
-   * kept: `CutText`'s middle cut).
+   * kept: `CutMiddle`).
    */
   cut?: 'end' | 'middle';
   /** Its words' type size: `md` (default, the selection bar's) or `sm` (a toolbar's, as its other buttons). */
@@ -163,7 +164,6 @@ export function SelectionSummary(props: SelectionSummaryProps) {
   const words = label
     ? derive([props.count, label], (n, l) => l || labels.count(n))
     : derive(props.count, (n) => labels.count(n));
-  const text = document.createTextNode('');
   const focus = (
     <button
       type="button"
@@ -177,22 +177,12 @@ export function SelectionSummary(props: SelectionSummaryProps) {
       onClick={() => props.focus?.()}
     >
       {props.cut === 'middle' ? (
-        <CutText
-          text={words}
-          cut="middle"
-          keep={derive(words, countLength)}
-          size={props.size ?? 'md'}
-          part
-          class={classes.text}
-        />
+        <CutMiddle text={words} keep={derive(words, countLength)} size={props.size ?? 'md'} part class={classes.text} />
       ) : (
-        <span class={classes.text} data-tip-part="">
-          {text}
-        </span>
+        <CutText text={words} part class={classes.text} />
       )}
     </button>
   ) as HTMLElement;
-  if (props.cut !== 'middle') watch([words], () => setText(text, words.value));
   // past one kind, a Narrow to each (one kind needs none)
   const kinds = props.kinds ? derive(props.kinds, (k) => (k.length > 1 ? k : NoKinds)) : undefined;
   const kindIds = kinds ? derive(kinds, (k) => k.map((x) => x.id), sameIds) : undefined;
@@ -220,18 +210,20 @@ export function SelectionSummary(props: SelectionSummaryProps) {
         <For each={kindIds}>
           {(id) => {
             const kind = derive(kinds, (k) => k.find((x) => x.id === id));
-            const name = document.createTextNode('');
             const count = document.createTextNode('');
             const el = (
               <button type="button" class={classes.narrow} data-narrow={id} onClick={() => props.narrow?.(id)}>
-                <span class={classes.text}>{name}</span>
+                <CutText
+                  text={derive(kind, (k) => (k ? labels.narrowTo(k.label) : ''))}
+                  part="none"
+                  class={classes.text}
+                />
                 <span class={classes.count}>{count}</span>
               </button>
             ) as HTMLElement;
             watch([kind], () => {
               const k = kind.value;
               if (!k) return;
-              setText(name, labels.narrowTo(k.label));
               setText(count, String(k.count));
               setAttr(el, 'data-tip', `${labels.narrowTo(k.label)} (${k.count})`);
             });

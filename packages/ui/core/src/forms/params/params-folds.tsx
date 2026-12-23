@@ -6,9 +6,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, type ReadonlyState, type State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { type Child, deepActiveElement, effect, Show, setAttr, setText, uniqueId, watch } from '../../dom/index.js';
+import { type Child, deepActiveElement, effect, Show, setAttr, uniqueId, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Button } from '../../components/button/button.js';
 import { Icon } from '../../components/icon/icon.js';
@@ -23,6 +23,7 @@ import type { ParamsFormLabels } from './labels.js';
 import { Nested, type Place } from './params-place.js';
 import { setValue } from '../../components/field/number-input.js';
 import { PresetsList } from './presets.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 
 /**
  * A choice as a row: the label and the current option in a select's field; opened, the options over the field (the
@@ -49,19 +50,17 @@ export function SelectRow(props: {
   const index = derive(binding.value, (v) => String(options.findIndex((o) => o[0] === v)));
   // Mol*'s option categories are the list's groups.
   const indexed = options.map(([, label, group], i) => [String(i), label, group] as const);
-  // The button's text: a node of the row's own, written by the row's watch.
-  const labelText = document.createTextNode('');
   const { labelId } = props;
   const button = (
     <SelectButton
       size="sm"
       open={open}
       aria-label={labelId ? undefined : props.label}
-      label={labelId ? <span id={`${labelId}-value`}>{labelText}</span> : labelText}
+      label={derive(index, (i) => indexed[Number(i)]?.[1] ?? '')}
+      labelId={labelId && `${labelId}-value`}
     />
   ) as HTMLElement;
   if (labelId) setAttr(button, 'aria-labelledby', `${labelId} ${labelId}-value`);
-  watch([index], () => setText(labelText, indexed[Number(index.value)]?.[1] ?? ''));
   return (
     <>
       <Row head={props.head}>
@@ -115,25 +114,17 @@ export function PresetsRow(props: {
 }) {
   const l = props.labels;
   const open = state(false);
-  const labelText = document.createTextNode('');
+  const labelText = new State('');
   const button = (
     <SelectButton size="sm" open={open} aria-label={l.presetsOf(props.label)} label={labelText} />
   ) as HTMLElement;
   watch([props.current], () => {
     const i = props.current.value;
-    setText(labelText, i === undefined ? l.custom : props.presets[i][1]);
+    labelText.set(i === undefined ? l.custom : props.presets[i][1]);
   });
   return (
     <>
-      <Row
-        head={
-          <span class={field.labelText} data-tip-overflow="">
-            {l.presets}
-          </span>
-        }
-      >
-        {button}
-      </Row>
+      <Row head={<CutText text={l.presets} />}>{button}</Row>
       <PresetsList
         open={open}
         anchor={button}
@@ -185,15 +176,7 @@ export function ScriptControl(props: {
         binding={language}
       />
       <Nested level={props.place.level + 1}>
-        <Row
-          head={
-            <span class={field.labelText} id={expressionId} data-tip-overflow="">
-              Expression
-            </span>
-          }
-        >
-          {area}
-        </Row>
+        <Row head={<CutText text="Expression" id={expressionId} />}>{area}</Row>
       </Nested>
     </>
   );
@@ -236,26 +219,20 @@ export function Collapsible(props: {
   const own = props.state;
   const open = props.force ? derive([own, props.force], (o, f) => o || f) : own;
   const meta = props.meta;
-  const metaText = document.createTextNode('');
   const header = (
     <button type="button" class={classes.foldHeader} onClick={() => own.set(!own.value)}>
-      <span class={field.labelText} data-tip-overflow="">
-        {props.title}
-      </span>
+      <CutText text={props.title} />
       <Icon name="chevron-right" class={classes.chevron} />
     </button>
   ) as HTMLElement;
-  watch(meta ? [open, meta] : [open], () => {
-    setAttr(header, 'aria-expanded', String(open.value));
-    if (meta) setText(metaText, meta.value);
-  });
+  watch([open], () => setAttr(header, 'aria-expanded', String(open.value)));
   return (
     <div class={classes.fold}>
       <div class={field.row}>
         <span class={field.label}>{header}</span>
         {meta || props.action ? (
           <div class={field.control}>
-            {meta ? <span class={classes.meta}>{metaText}</span> : null}
+            {meta ? <CutText text={meta} class={classes.meta} /> : null}
             {props.action}
           </div>
         ) : null}
@@ -282,9 +259,7 @@ export function PageLink(props: {
   /** A control at the row's end (Presets). */
   action?: Child;
 }) {
-  const metaText = document.createTextNode('');
   const { meta } = props;
-  if (meta) watch([meta], () => setText(metaText, meta.value));
   return (
     <div class={classes.fold}>
       <div class={field.row}>
@@ -296,15 +271,13 @@ export function PageLink(props: {
             data-page-path={props.path}
             onClick={props.onOpen}
           >
-            <span class={field.labelText} data-tip-overflow="">
-              {props.title}
-            </span>
+            <CutText text={props.title} />
             <Icon name="chevron-right" class={classes.chevron} />
           </button>
         </span>
         {meta || props.action ? (
           <div class={field.control}>
-            {meta ? <span class={classes.meta}>{metaText}</span> : null}
+            {meta ? <CutText text={meta} class={classes.meta} /> : null}
             {props.action}
           </div>
         ) : null}

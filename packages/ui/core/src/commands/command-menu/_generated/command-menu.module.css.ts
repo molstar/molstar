@@ -297,13 +297,10 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
 
 .msui-command-menu-rowMeta {
   text-align: end;
-  text-overflow: ellipsis;
   min-width: 0;
   color: var(--msui-text-subtle);
   font-size: var(--msui-text-xs);
-  white-space: nowrap;
   padding-inline-start: var(--msui-space-2);
-  overflow: hidden;
 }
 
 .msui-command-menu-rowEnd {
@@ -397,13 +394,7 @@ defineStyles('commands/command-menu/command-menu.module.css', `@layer msui.compo
 
 .msui-command-menu-askText {
   color: var(--msui-text-muted);
-  white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   padding-inline-start: var(--msui-space-2);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-command-menu-askKeys {

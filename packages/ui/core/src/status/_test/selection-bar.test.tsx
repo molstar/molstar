@@ -306,7 +306,6 @@ describe('SelectionBar', () => {
     expect(rule('.narrow')).toMatch(/overflow: clip/);
     expect(rule('.count')).toMatch(/flex: none/);
     expect(rule('.more')).toMatch(/flex: none/);
-    expect(rule('.text')).toMatch(/text-overflow: ellipsis/);
   });
 
   it('no axe violation', async () => {

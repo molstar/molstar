@@ -16,6 +16,7 @@ import type { CommandInvocation } from '../invocation.js';
 import type { FieldChoice, FieldChoices } from '../sentence.js';
 import { For, Show, setAttr, setShown, setText, watch } from '../../dom/index.js';
 import { Icon } from '../../components/icon/icon.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { Slider } from '../../components/field/slider.js';
 import { Select } from '../../components/select/select.js';
@@ -202,9 +203,7 @@ export function ChoiceList(props: {
               <span class={menu.rowTitle} data-current={c.current ? '' : undefined}>
                 {c.label}
               </span>
-              <span class={menu.rowMeta} title={c.detail || undefined}>
-                {c.detail ?? ''}
-              </span>
+              <CutText text={c.detail ?? ''} class={menu.rowMeta} />
               <span />
             </div>
           ) as HTMLElement;

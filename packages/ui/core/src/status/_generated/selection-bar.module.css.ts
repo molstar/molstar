@@ -124,9 +124,7 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
 }
 
 .msui-status-selection-bar-text {
-  text-overflow: ellipsis;
   min-width: 0;
-  overflow: hidden;
 }
 
 .msui-status-selection-bar-count {

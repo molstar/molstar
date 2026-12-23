@@ -539,8 +539,9 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
 - **Its size is its content's** (the fit): the view measures what its content takes across the edge (its frame at its
   own extent, one observer: `bands.setContent`, an input; before it, the view's `region.size`, else
   `DefaultBandSize` 96) and the band takes it, at most `band.maxShare` (`ShellOptions.band.maxShare`, 0.4) of the whole
-  main area along it (not of what other bands leave; `bands.capOf`), the rest scrolling inside it. A drag on its inner
-  edge (a `separator`, the arrows by 16 px, 64 with Shift) sets a size the person keeps (`bands.setSize`: from one 24 px
+  main area along it (not of what other bands leave; `bands.capOf`), the rest scrolling inside it (`ScrollArea`: down in
+  a band across, across in an upright one, its bar in a gutter, the wheel going on at its end). A drag on its inner edge
+  (a `separator`, the arrows by 16 px, 64 with Shift) sets a size the person keeps (`bands.setSize`: from one 24 px
   line, `MinBandSize`, up to the cap; written once a frame, the gesture one undo step); a double-click fits it again
   (`bands.fit`: a view that fits itself does, `setFitter`, else the kept size is forgotten). `resize(band's id, px)`
   keeps a size too. Along its edge the view takes the whole band: upright (left, right), its body's content is the

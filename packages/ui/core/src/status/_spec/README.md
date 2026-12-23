@@ -87,39 +87,38 @@ standalone.
 - **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between;
   wrapped together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
   never cut), a ✕. **It wraps**: its actions and the ✕ stay on its first line, a short one is a row high. Where a press
-  opens it whole (`onClick`), three lines at most (`lines`; 1: one line), then "…", its tip whole by pointer and by
-  keyboard; with no press, onto as many as it needs. Why: a cut message is read whole by hover alone, which touch and
-  keys lack; why at most three: a long error would cover the view. A task's pill keeps one line: its words change as it
-  runs, and a line more or less at each step would jump. **Before it wraps**, as the selection's summary: short of room,
-  its actions with an icon drop their words first (icon only, `data-compact`: the label still their name and tip; one
-  without an icon keeps them), then its words wrap; measured, not estimated (`fitCompact`), again when its text changes
-  and when its room does. Why: two actions that never shrank left the message a word. Focus order: the body (a button
-  when it opens the log), the actions, the ✕; no button in another. The announcer says the text only, once, not the
-  buttons (they are reached by Tab). An action's label is the app's words (the message's), so `labels` has none. The
-  detail's ink: `--msui-status-muted` (a stage may set it), else the muted text. A message that fades shows its time as
-  a subtle ring running around its first action (Undo, Restore: `countdown`, the message's `ms`), never a bar under the
-  message (it read as an underline out of step with the button); none without an action (the time still runs). It is
-  paused while the pointer, moved there (a line that came under a resting one goes in its time: input §1), or the focus
-  is on the line (`onHold`, the model's `hold`); an error has none. Under reduced motion the ring stands still, full,
-  and the time still runs. With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's
-  `restartable`: paused with hidden UI, gone with the line). An action may carry an icon (`icon`) before its label. **A
-  message still cut is whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut
-  text); uncut, the tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are
-  the ones most worth reading, and the log is a step away.
+  opens it whole (`onClick`), three lines at most (`lines`; 1: one line), then "…" after a whole word (`wholeWords`,
+  styles §10), its tip whole by pointer and by keyboard; with no press, onto as many as it needs. Why: a cut message is
+  read whole by hover alone, which touch and keys lack; why at most three: a long error would cover the view. A task's
+  pill keeps one line: its words change as it runs, and a line more or less at each step would jump. **Before it
+  wraps**, as the selection's summary: short of room, its actions with an icon drop their words first (icon only,
+  `data-compact`: the label still their name and tip; one without an icon keeps them), then its words wrap; measured,
+  not estimated (`fitCompact`), again when its text changes and when its room does. Why: two actions that never shrank
+  left the message a word. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in
+  another. The announcer says the text only, once, not the buttons (they are reached by Tab). An action's label is the
+  app's words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else
+  the muted text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
+  `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
+  none without an action (the time still runs). It is paused while the pointer, moved there (a line that came under a
+  resting one goes in its time: input §1), or the focus is on the line (`onHold`, the model's `hold`); an error has
+  none. Under reduced motion the ring stands still, full, and the time still runs. With `autoDismiss` (ms) the line
+  keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI, gone with the line). An action
+  may carry an icon (`icon`) before its label. **A message still cut is whole on hover**, its detail with it, then what
+  a press does ("… · Show the log"; styles §10, cut text); uncut, the tip is the press's alone, and a pill with no press
+  has none. Why: the words said once and gone are the ones most worth reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes its label, its progress bar
   (`role="progressbar"`, hidden when indeterminate), its progress in words after the label (`StatusTask.detail`, the
   app's: "1.2 of 3.4 MB"; else the share, `labels.progress`; none while indeterminate with no detail) and whether Cancel
   shows (hidden by its attribute; the click reads the latest `abort`); its parts after its label, muted, each its label
   and progress (`labels.progress`), one made per id. **Short of room**, the label is cut first, to its first word
-  (`8ch`, a fade), its parts with it (by the same weight); then its words shrink, ending in an ellipsis inside the line.
-  Why: left whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10). **Pressed**
-  (`onTask(id, pill)` on the line, `TaskPills`, `TaskPill`; none: no button; `data-task` is its id): anywhere on its
-  body, or its button's Enter, the app only shows its `TaskList`: the line asks for that task
-  (`StatusModel.showTask(id, back)`), so its row comes in view with the focus, also in a list that still loads, and
-  Escape there gives the focus back to the pill (`TaskPill` alone, with no model, asks nothing). A pill or a row that
-  ends with the focus gives it to `returnFocus`. The button lies under the text and is named by the task alone. Why: a
-  name with the progress in it is said at every step while it has the focus, and a progress bar inside a button is not
-  read as one.
+  (`8ch`), its parts with it (by the same weight); then its words shrink; each is cut text (styles §10). Why: left
+  whole, the line's clip cut them mid-glyph; the whole text is the tip's (styles §10). **Pressed** (`onTask(id, pill)`
+  on the line, `TaskPills`, `TaskPill`; none: no button; `data-task` is its id): anywhere on its body, or its button's
+  Enter, the app only shows its `TaskList`: the line asks for that task (`StatusModel.showTask(id, back)`), so its row
+  comes in view with the focus, also in a list that still loads, and Escape there gives the focus back to the pill
+  (`TaskPill` alone, with no model, asks nothing). A pill or a row that ends with the focus gives it to `returnFocus`.
+  The button lies under the text and is named by the task alone. Why: a name with the progress in it is said at every
+  step while it has the focus, and a progress bar inside a button is not read as one.
 - **`StatusTask.listOnly`**: a part for the tasks list only, not a part in its root's pill (an engine step); the pill's
   words are an element of their own, so the label is cut first.
 - **`TaskList`** (`task-list.tsx`, a module of its own, so an app's start does not load it): the running tasks as a list
@@ -146,7 +145,7 @@ standalone.
   Nothing is drawn while `count` is 0, so the stage's row holds no bar and the status keeps its line. **One line**: a
   raised surface a header high that never wraps; short of room, its actions drop their words first (icon only,
   `data-compact`: the label still its accessible name and its tip; an action without an icon keeps them), then its words
-  cut (an ellipsis), then a Narrow to (its words before its count, clipped: never over the next button); the ✕ and ⋯
+  cut (styles §10), then a Narrow to (its words before its count, clipped: never over the next button); the ✕ and ⋯
   never shrink. Measured, not estimated (the words whole and nothing past the bar's width, with the actions' words):
   again when what it shows changes (a microtask), and when the room it has does, once a frame (every box it sits in up
   to the page's is observed: a stage's row sizes to its content and never sees the room it gains); one forced layout
@@ -156,10 +155,10 @@ standalone.
 - **SelectionSummary** (`selection-summary.tsx`): the selection bar's content with no surface of its own (its host's):
   the same words, ✕, Narrow to, actions and ⋯, the same keys and one line; its buttons take the host's button height
   (`--msui-button-height`, a row without one: the bar's a row, the toolbar line's 28, stage §3.2). Its words cut at
-  their end (default) or in their middle (`cut: 'middle'`: `CutText`, styles §10, the count at their head kept whole and
-  their end kept). `size`: its words' type, `md` (default, the bar's) or `sm` (a toolbar's: the line's subject, as its
-  other buttons). `stop`: where its Tab stop is, kept by a host that hides and shows it. Not drawn (a host's other form
-  shows: inside `[hidden]`), it reads no layout; its boxes resize as it shows again. `SelectionBar` draws it in its
+  their end (default) or in their middle (`cut: 'middle'`: `CutMiddle`, styles §10, the count at their head kept whole
+  and their end kept). `size`: its words' type, `md` (default, the bar's) or `sm` (a toolbar's: the line's subject, as
+  its other buttons). `stop`: where its Tab stop is, kept by a host that hides and shows it. Not drawn (a host's other
+  form shows: inside `[hidden]`), it reads no layout; its boxes resize as it shows again. `SelectionBar` draws it in its
   frame (a raised surface a header high, `SelectionBarProps` its props but `cut`, `size` and `stop`), its behaviour
   unchanged. Why one part: the bar and a toolbar line's subject say a selection one way, and a fix lands in both.
 - **Text is the app's**: `labels` (`StatusLabels`, `DefaultStatusLabels` English) on `StatusLine`, `StatusPill`,

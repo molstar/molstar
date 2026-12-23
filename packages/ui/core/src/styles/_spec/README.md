@@ -80,10 +80,10 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
 - **Numbers at a fixed precision** where a field is narrower than its value (a vector's three fields: 2 decimals,
   `Vec3Control`; `NumberInput`'s `digits`, `showNumber`), the full value while the field is focused, so what is typed
   starts from what is held. Why: "-19.0573" was cut mid-digit in Move's Position (the author's review, 2026-11-30).
-- **Overflow**: text that is cut off fades at its end (`msui-fade-overflow`, no ellipsis), but only variable content (a
-  name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are never cut:
-  they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name is still
-  recognizable and has its full text in a tooltip.
+- **Overflow**: text that does not fit is cut one way (§10, Cut text: after a whole word, then "…"), but only variable
+  content (a name, data in a row, a file name). The UI's own labels (buttons, choices, options, menu items, tabs) are
+  never cut: they fit, their control grows, or their group wraps. Why: a cut label hides what an action does; a cut name
+  is still recognizable and has its full text in a tooltip.
 
 ## 3. Spacing
 
@@ -185,8 +185,8 @@ Things that belong together visually share a column; each column is a token, so 
 - **One label column** for every form (`.msui-form`): `--msui-label` (112px), or wider when a form's longest label needs
   it, up to about half the form's width; in a narrow form, at most 40% of it (the form is a size container), so the
   values keep room at a docked group's least width; one width for the whole form, so values line up across its sections.
-  Labels never wrap: a label past the cap stays on one line and fades at its end, with its full text in its tooltip.
-  Why: a wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
+  Labels never wrap: a label past the cap stays on one line and is cut (§10), with its full text in its tooltip. Why: a
+  wrapped label makes a row two or three rows tall and breaks the form's rhythm; a field's label is the name of a
   parameter, recognizable from its start.
 - **Nested form levels keep one value column.** A group, a choice's settings, an advanced fold or a list item inside a
   form is a level deeper: its labels indent by a form level (`--msui-form-indent`, 12px: form labels have no icon to
@@ -194,10 +194,10 @@ Things that belong together visually share a column; each column is a token, so 
   every depth starts on the same value column. Why: values that share a column can be compared at a glance; a form that
   steps its fields right at each level reads as a tree, not a form.
 - **A header's description goes to the end** (`Expandable`'s `trailing` with `fixedTitle`, every well): the title at the
-  start keeps its text (cut with an ellipsis only where the header is narrower than the title); the description takes
-  the room left, aligned to the end against the chevron (a gap before it, never under it), muted, cut first with an
-  ellipsis and whole in its tooltip. Why: the descriptions of a list of wells line up on one edge instead of trailing
-  each title at its own length (the author: "maybe the panel descriptions should be right-aligned?").
+  start, the description in the room left, aligned to the end against the chevron (a gap before it, never under it),
+  muted: a name and what trails it (§10, `CutLine`), so the title is cut only once the description is gone. Why: the
+  descriptions of a list of wells line up on one edge instead of trailing each title at its own length (the author:
+  "maybe the panel descriptions should be right-aligned?").
 - **One section row**: a well's header (`Expandable` `well` or `flat`) ends in its chevron at the row's end whatever its
   title does; `SectionList` draws a slot's sections with `fixedTitle`, as a host's own wells (Home's load actions), so a
   built-in section and an extension's are one row. Why: Home's wells had the chevron after the label, the extensions'
@@ -310,10 +310,9 @@ Things that belong together visually share a column; each column is a token, so 
 - **Captions** (`components/caption`): a strip of shortcuts (`Segmented`'s icons, `Swatches`) carries no label of its
   own; a caption over it names the control muted and its current value strong ("Type **Outline**"), on the strip's
   column, a unit above it (the components' `label`; `valueLabel` names a value the strip has no shortcut for). It is one
-  line at any width: the name keeps its width, the value fades where it is cut (§2), whole in its tooltip. Why: the
-  caption says in words which one is picked, also when the strip cannot show it; a label beside the strip only repeated
-  what its icons show; a value that wrapped pushed the strip down as the pick changed (the author: "No wrapping at 180:
-  keep the strip in place").
+  line at any width: the name keeps its width, the value is cut (§10). Why: the caption says in words which one is
+  picked, also when the strip cannot show it; a label beside the strip only repeated what its icons show; a value that
+  wrapped pushed the strip down as the pick changed (the author: "No wrapping at 180: keep the strip in place").
 - **On the grid** (§3, §2): sizes, gaps and line heights.
 - The Alignment stories draw the columns over a panel built with the primitives, and over the same content laid out ad
   hoc.
@@ -467,9 +466,9 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   row would otherwise sit on.
 - Heights: a docked header 36 (§8.1), a window's or a lower group's 32; a section header 32 (`--msui-header`; flat, a
   row); rows, form rows and `ViewToolbar` a row (24); controls 20.
-- The title is sm (12/16), strong (as a tab), one line, fading when cut (§2); the header's parts are a unit apart. A
-  view's `kind` (what the title names: "Colour" under "Appearance") follows it, sm, regular, muted, whole; a header
-  under 240 px drops it before the title fades (the title is what the view is for).
+- The title is sm (12/16), strong (as a tab), one line, cut where it is long (§10); the header's parts are a unit apart.
+  A view's `kind` (what the title names: "Colour" under "Appearance") follows it, sm, regular, muted, whole or not at
+  all: it trails the title (§10; the title is what the view is for).
 - The body pads a unit (`--msui-space-1`) at top and bottom. Its top-level blocks are two units apart (`--msui-space-2`,
   the body's gap, `ViewStack`'s default and a `fill` view's parts: its toolbar and the list under it, so a hovered or
   picked row never touches the control above it); sections one (`ExpandableList`, `ViewStack gap="sections"`). Only the
@@ -517,6 +516,15 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the
   last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list
   of a few rows filling its part left an empty band over its editor (a list of notes).
+- **The bar** of everything that scrolls is `ScrollArea`'s (a view, a menu, a popover, a select's options, a card, a
+  legend, the stage's column, a band, code and tables in text; not a strip of tabs, which shows none): an overlay at the
+  inline end, shown while it is pointed at, scrolled or holds the focus. **It never lies over text**: a surface whose
+  text is inset by 12px holds it in the inset; content with less at its end gives it 8px of its own while it overflows
+  (`gutter`; across, at its foot). The 8px narrow the content and never widen it, so what overflowed still does. At its
+  end the wheel stops where it floats, and goes on to the page where it lies in one or in a band (`chain`). An area that
+  is all its surface holds takes the surface's round corners. Why: a menu opens with its corner at the pointer, and the
+  row pressed stays marked only while the pointer is past that corner. Why one: the browser's bar takes its own width on
+  one system and covers the last letters on another.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
@@ -526,7 +534,7 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   danger color with a 12 icon and what to do (`ViewError`, `role="alert"`), not a toast.
 - **Width**: a view works at a new docked group's width (280, `DefaultGroupSize`) and stays usable down to the least a
   place gives it (a docked group 180, `MinGroupSize`; a window 240 × 160, `MinWindow`); labels are never cut (§2), names
-  fade.
+  are (§10).
 
 ### 8.5 Primitives
 
@@ -538,28 +546,28 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
   `ViewFrame` (header and body; `viewBody`) and `SectionList` (`shell/section-list.tsx`: a slot's sections as
   `Expandable`s). Why apart: a list or a log outside a shell needs a row and an empty line, not a shell.
 - **A row** (`ViewRow`): the `.msui-row` columns (a slot kept when empty, the text, what trails), `level` indenting a
-  slot per level; its text one line, the label then a muted description, each fading where it is cut off, the label
-  keeping its width first. It carries the side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut
-  off, a card beside the view shows the whole text, the parts joined by " · ", at the row's height and the parts' sizes
-  and weights (§10, cut text). Why: a name is data a person needs whole; a card beside the panel shows it without
-  covering the next rows. A row of the host's own (`content`: a playback bar in a tree) fills the text column in place
-  of the label and description and shrinks with it, never in the trailing column (which keeps its width and would run
-  past the row's edge). A list of facts (label and value, no icons) is `plain`: no slot, its text on the column; a list
-  of things keeps the slot even when empty.
+  slot per level; its text one line, the label then a muted description that trails it (§10, `CutLine`). It carries the
+  side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut off, a card beside the view shows the
+  whole text, the parts joined by " · ", at the row's height and the parts' sizes and weights (§10, cut text). Why: a
+  name is data a person needs whole; a card beside the panel shows it without covering the next rows. A row of the
+  host's own (`content`: a playback bar in a tree) fills the text column in place of the label and description and
+  shrinks with it, never in the trailing column (which keeps its width and would run past the row's edge). A list of
+  facts (label and value, no icons) is `plain`: no slot, its text on the column; a list of things keeps the slot even
+  when empty.
 - **A row that turns a thing on or off** (`SwitchRow`): a plain row, its label the row's width, what it does or runs on
   as the description, its actions (Reset, an options fold's toggle) trailing, the switch last and always shown. Never a
   form's one-row form: a form gives the label its label column (half the row at most) and the switch the value column,
   so a list of switches reads as cut labels and switches mid-row. Its trailing actions are square icon buttons
-  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description fades before
+  (`Button`'s `icon`: a registered icon's name is drawn as its `Icon`, never as text), so the description is cut before
   them (the row's rule, whole in the side card), never cut mid-word under a label that showed on hover (Settings'
   Options drew "sliders-horizontal" over its description).
 - **A list may offer a compact and an expanded view**; expanded rows are `lg` (`ViewRow` `size`): a picture and two
   lines. Two rows high (48), a media slot (64 × 44, the picture's aspect, the small radius) in place of the icon slot
-  and kept when empty, the label over the description, each one line and fading; what trails centred, on hover as in a
-  compact row. A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands
-  for centred, a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be
-  read, and a list of pictures (saved views) needs them read; compact stays the default, one line a thing. Which view a
-  list shows is a per-viewer preference.
+  and kept when empty, the label over the description, each one line; what trails centred, on hover as in a compact row.
+  A row without a picture holds a tile there (`data-media-placeholder`: the sunken surface, what it stands for centred,
+  a number or an icon), never an empty slot that reads as a blank column. Why: a 16 px thumbnail cannot be read, and a
+  list of pictures (saved views) needs them read; compact stays the default, one line a thing. Which view a list shows
+  is a per-viewer preference.
 - **A list's row shows its actions; a tree's row on hover**: a list's rows (Cuts, Measurements, notes, layers, an
   inspector's header) show their trailing actions always; a dense tree's rows (`Tree`'s `treeitem`: layers, the state
   tree) show them on hover (or the keyboard's focus in the row, their menu open, or the row picked; always without hover
@@ -670,8 +678,43 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   Ctrl without Alt, are shortcuts (Meta+Alt is never AltGr); a composition's first key moves the focus only, so the
   composition lands in the field; the field's undo starts after it), the matches (by label or group) show with their
   groups open, ArrowDown enters them, Enter picks the first.
-- **Cut text** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover only while they
-  are cut, after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
+- **Cut text** (`components/cut-text/`: `CutText`, `CutLine`; `writeCutText` for elements made without JSX): one line
+  that does not fit its box is cut one way, wherever it is.
+  - **The rule**: after a whole word (before the comma or dash after it), then "…"; inside a text's first word only,
+    never inside a character (marks, an emoji's parts). Scripts without spaces by their words (`Intl.Segmenter`);
+    right-to-left text at its own end, in a page of either direction. A no-break space in the text ties two words ("12
+    Å"). Why "…": a fade can look like the word's end.
+  - **What trails** a name (a description, a count, a kind), in a `CutLine` after it, goes before the name is cut: a
+    text that `trails` is cut after a word of its own, and where its widest word does not fit it is gone whole; anything
+    else (an element, a number that would mislead cut) stays or goes whole. Gone, it leaves no "…": the name is whole.
+    The caller says what trails, so what tells two names apart is in the name ("chain A 12–47", "HEM 201").
+  - **By the styles alone**: `cutWords` (`styles/cut.ts`) writes the text with a soft hyphen where a cut may be and
+    joiners where a line would else end, in `data-words`; the box draws it while its text overflows (its own inline
+    scroll timeline, `animation-timeline: scroll(self inline)`), wrapped in one line's height,
+    `hyphenate-character: "…"`. So no size is read, no resize or font listened to, and a list of any length and a
+    heading cut alike; what fits is the plain text. Whole or cut it stands at the edge its host gives it (a description
+    at its row's end stays there); a host that centres says `text-align: start` for it (a button's caption): a cut line
+    in the middle has a gap before it. Without scroll timelines the wrapped text is drawn always, the same. Letters a
+    line may end between without a space (Han, kana, Hangul, Thai) are joined one by one, not by `word-break: keep-all`:
+    under it WebKit ends a line at no soft hyphen, and cuts nothing. **Its ground is the browser's cut**
+    (`text-overflow: ellipsis`), and only what draws the words takes the text's ink: where a browser lacks a part of
+    this (asked by `@supports`), or a page stops every animation (`* { animation: none !important }`), the text shows,
+    cut inside a word. Why: a text that is not there is worse than one cut badly. Why not measured: a measure per row is
+    a layout read or a canvas call per row and per resize, and wrong until the font is there.
+  - **The text stays whole** in the element: a reader's, a copy's, the tip's. The drawn cut is generated content no
+    reader reads. The text under it has no ink (transparent, not `opacity: 0`), so a selection and a word found in the
+    page show; one past the cut does not, and none in forced colors, where the system gives transparent text its ink
+    back, so there its opacity goes. The words drawn are of its first 2,000 characters.
+  - **Tried in** Chrome 158 (the tests), Safari 27's engine and Firefox 163 (by hand: rows, a tree, a menu, a params
+    form, the status, the log): the same words in each, by scroll timelines in all three.
+  - **A text of a few lines** (a status message, status §2: `-webkit-line-clamp`) ends its last line after a whole word
+    too, then "…": `wholeWords` (`components/cut-text/cut-lines.ts`) writes each word as a box, which the browser leaves
+    out whole, where it cuts plain text inside a word. A word past 24 characters (an address) may be cut inside.
+  - **A host's own content** (an element, words with marks in them) is taken as it is and cut by the browser, inside a
+    word: text in it that should be cut as the rest is a `CutText` of its own.
+- **A cut text's tip** (`tooltip.ts`, the tooltip layer's rule): words cut to fit show their whole text on hover, the
+  keyboard's focus and a finger's held press, only while they are cut (a part that trails and is gone whole is cut too),
+  after the group's delay, in the tooltip's look. A row's label and description (`ViewRow`, a tree's row:
   `data-tip-row`) in a card beside the view, joined by " · "; an element's own text (`data-tip-overflow`: a caption's
   value, a header's title, a selection bar's words without a press); a titled control's own words (`data-tip-part`
   inside a `data-tip`: a toolbar button's caption, past 240px, alone and away from its menu on a menu button, which has
@@ -683,22 +726,30 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   element has, or that an element under the pointer inside it has (a summary's in a cut header). Why: a name is data a
   person needs whole, and a tip over text that is whole only repeats it; a native `title` shows always, ignores the
   group and is not the package's look.
+  - **By the keyboard and by touch** the thing is asked, not its text: a focused row or control says the text cut in it
+    (its own, its parts', a cut text's inside it), a focused container of rows nothing. A finger held 600 ms on a cut
+    text, or on a control or row with one, shows it, over the text; that press then clicks nothing, and the tip stays
+    until the next press, key or scroll; a drag that lifts under the finger takes it (dom §6, `onDragBegan`). One of a
+    list has it beside the list by the keyboard, as rows have their card (under it, it would cover the next), and keeps
+    it as the focus scrolls it into view. A press held on whole text is a press; one that opens a menu (500 ms) shows
+    the menu alone, whose title has the name. Why: neither has a hover, and a name is data a person needs whole.
   - **A caption kept whole**: a toolbar button's caption can say it is never cut (`captionWhole`): no 240px bound, no
-    fade and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
+    cut and no tip for it; it takes the room the bar is given and wraps onto as many lines as it needs, its button (and
     what holds it) shrinking with that room and growing in height, never past it. Every other caption is cut at 240px.
     Why: words a person reads to act on the button (what a press agrees to) must be read whole without hover, which a
     touch screen never shows.
-  - **A middle cut** (`CutText`, `components/cut-text/`, `cut: 'end' | 'middle'`): the end cut is CSS's ellipsis; the
-    middle cut is measured by `measureText(text, size, at)` (`styles/measure.ts`, `TypeSize`: one 2D canvas context, the
-    fonts read from the type tokens of the theme root `at` sits in, `[data-msui-theme]`, once until `forgetFonts` (a
+  - **A middle cut** (`CutMiddle`, a module of its own: a list of rows loads no measure), for the few texts whose both
+    ends matter, is measured by `measureText(text, size, at)` (`styles/measure.ts`, `TypeSize`: one 2D canvas context,
+    the fonts read from the type tokens of the theme root `at` sits in, `[data-msui-theme]`, once until `forgetFonts` (a
     host's layout write); widths cached per font and string, at most 2,000, the least recently used dropped first, a hit
     the most recent; headless, a per-size average advance), the longest head and tail that fit around "…", the head kept
     whole up to `keep` characters, a 2 px slack (`CutSlack`), the whole kept in a box within half of it (its box follows
     its whole text: an unconstrained box is exactly its width); the search's candidates measured once and not kept
     (`measureTextOnce`). It cuts once a settled width: its box's resizes coalesced to one a frame at most, none for a
-    change within the slack. Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`,
-    generated content no reader reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`,
-    or `data-tip-part` in a titled host). Why measured: CSS has no middle cut, and a long name keeps both its ends (a
+    change within the slack, and again when a font has loaded (`forgetWidths`). Its characters are a person's
+    (`charactersOf`). Its whole text stays its own and its box's width, drawn over by the cut (`data-cut`, generated
+    content no reader reads): a reader hears it whole, the tip shows it whole while cut (`data-tip-overflow`, or
+    `data-tip-part` in a titled host). Why measured: CSS has no middle cut, and a long name keeps both its ends (a
     file's extension, a path's leaf, a count); why drawn over: a cut written as the text would be what a reader hears
     and the tip shows; why per theme root: the tokens live there, and a theme may change them.
 - **A name holds the visible words** (WCAG 2.5.3, label in name): a control whose name differs from the words it shows

@@ -233,7 +233,7 @@ describe('Scene', () => {
     const field = inspector();
     const legend = field.querySelector<HTMLElement>('[role=group][aria-label="Legend"]')!;
     // the cartoon's elements (1CBS's polymer), never the periodic table
-    expect([...legend.querySelectorAll('span')].map((e) => e.textContent).filter((t) => t)).toEqual([
+    expect([...legend.querySelectorAll('[data-words]')].map((e) => e.textContent).filter((t) => t)).toEqual([
       'C',
       'N',
       'O',
@@ -272,7 +272,7 @@ describe('Scene', () => {
     )!;
     await click(label);
     const entries = () =>
-      [...inspector().querySelectorAll('[role=group][aria-label="Legend"] span')]
+      [...inspector().querySelectorAll('[role=group][aria-label="Legend"] [data-words]')]
         .map((e) => e.textContent)
         .filter((t) => t);
     expect(entries()).toEqual(['C', 'N', 'O', 'S']);

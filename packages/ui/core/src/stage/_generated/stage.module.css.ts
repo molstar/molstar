@@ -33,6 +33,7 @@ export const classes = {
   'tools': 'msui-stage-tools',
   'top': 'msui-stage-top',
   'topRight': 'msui-stage-topRight',
+  'topRightParts': 'msui-stage-topRightParts',
   'upper': 'msui-stage-upper',
 } as const;
 
@@ -344,16 +345,19 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-topRight {
-  align-items: flex-end;
-  gap: var(--msui-space-2);
+  pointer-events: none;
   max-width: min(calc(70 * var(--msui-unit)), 60%);
   max-height: 100%;
   margin: calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) calc(-1 * var(--msui-space-2)) auto;
+  flex: none;
+}
+
+.msui-stage-topRightParts {
+  align-items: flex-end;
+  gap: var(--msui-space-2);
   padding: var(--msui-space-2);
   flex-direction: column;
-  flex: none;
   display: flex;
-  overflow-y: auto;
 }
 
 .msui-stage-hint {

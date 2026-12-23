@@ -68,6 +68,22 @@ describe('the text layout', () => {
     expect(strips.bandH[1]).toBeGreaterThan(0);
   });
 
+  it('past its cap its rail has a slot of its own: no letter under it at any width, and none kept where it fits', async () => {
+    const s = await settle(p53TextSpec(), [], { section: { maxPx: 120 } });
+    for (let width = 400; width < 560; width += 7) {
+      const sec = (await s.frame({ size: { width, height: 400 } })).layout.sections[0];
+      const left = sec.sectionRail!.y - sec.sectionRail!.bottom + sec.sectionRail!.y;
+      const { axes, n } = text(sec).strips;
+      for (let i = 0; i < n; i++) expect(axes[i].x0 + axes[i].width, `${width}`).toBeLessThanOrEqual(left);
+    }
+    const whole = await settle(p53TextSpec(), [], { section: { maxPx: 4000 } });
+    const fits = (await whole.frame({ size: Size })).layout.sections[0];
+    expect(fits.sectionRail).toBeUndefined();
+    expect(text(fits).geometry!.unitsPerLine).toBeGreaterThanOrEqual(
+      text((await s.frame({ size: Size })).layout.sections[0]).geometry!.unitsPerLine,
+    );
+  });
+
   it('placement is the inverse of hit-testing over random widths and scales; offsetAt runs in reading order', async () => {
     const s = await settle(p53TextSpec());
     const r = rng(3);

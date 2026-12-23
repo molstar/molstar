@@ -16,7 +16,7 @@ place in a document). Code comments cite its sections (`breadcrumb §1`).
   it). Why the app's `go`: where a step leads (a pick at that depth, a place) is the app's; the breadcrumb only says
   which was pressed.
 - **One line that cuts**: it never wraps (`overflow: clip`). A step keeps its width (`flex: none`), so the line
-  overflows and the overflow is what cuts it; only the last step shrinks, its label cut with an ellipsis; every label is
+  overflows and the overflow is what cuts it; only the last step shrinks, its label cut (styles §10); every label is
   whole on hover (`data-tip`). Why: steps that shrank on their own read "…" each before any was hidden. When the line
   does not fit, steps are hidden from the middle behind an ellipsis button (`…`, named `labels.more(n)`, the hidden
   labels on hover) whose menu (`openMenu`) lists them; a pick there calls `go`. The first and the last steps always

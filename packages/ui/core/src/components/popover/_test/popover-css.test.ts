@@ -22,8 +22,13 @@ describe('popover CSS', () => {
   it('covering a view’s column it pads as the view does; with none, it is at least a docked group wide', () => {
     const own = rule(popover, '.msui-popover-popover');
     expect(own).toContain('min-width: min(280px, var(--msui-float-width, 280px))');
-    expect(own).toMatch(
-      /\[data-column\] > & \{[^}]*min-width: 0;[^}]*padding-inline: var\(--msui-view-pad, var\(--msui-surface-pad\)\)/,
+    expect(own).toMatch(/\[data-column\] > & \{[^}]*min-width: 0;/);
+    expect(rule(popover, '.msui-popover-body')).toMatch(
+      /\[data-column\] & \{[^}]*padding-inline: var\(--msui-view-pad, var\(--msui-surface-pad\)\)/,
     );
+  });
+
+  it('scrolls by its ScrollArea, never by a bar of the browser’s', () => {
+    expect(popover).not.toMatch(/overflow(-y)?: auto/);
   });
 });

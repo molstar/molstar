@@ -9,6 +9,7 @@
 import type { Child, MaybeReactive } from '../../dom/index.js';
 import { classes } from './_generated/field.module.css.js';
 import { dataAttributes } from './row.js';
+import { CutText } from '../cut-text/cut-text.js';
 
 /**
  * Facts, read and not set (field §1): `FactRow`s on a form's columns, so a list of them lines up with the fields of a
@@ -31,9 +32,11 @@ export function FactRow(props: {
 }) {
   return (
     <div class={classes.row} hidden={props.hidden} {...dataAttributes(props.data)}>
-      <dt class={classes.label}>{props.label}</dt>
-      <dd class={classes.fact} data-tip-overflow="">
-        {props.value}
+      <dt class={classes.label}>
+        <CutText text={props.label} />
+      </dt>
+      <dd class={classes.fact}>
+        <CutText text={props.value} />
       </dd>
     </div>
   );

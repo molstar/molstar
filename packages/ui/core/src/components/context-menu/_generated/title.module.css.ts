@@ -28,9 +28,7 @@ defineStyles('components/context-menu/title.module.css', `@layer msui.components
 }
 
 .msui-context-menu-title-titleText {
-  text-overflow: ellipsis;
   flex: 1;
-  overflow: hidden;
 }
 
 .msui-context-menu-title-step {

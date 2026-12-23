@@ -15,6 +15,7 @@ import { isMenuKey } from '../../keys/keys.js';
 import { effect, For, onCleanup, Show, watch } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Icon } from '../../components/icon/icon.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { classes } from './_generated/command-menu.module.css.js';
 import { classes as own } from './_generated/find.module.css.js';
@@ -297,7 +298,7 @@ export function FoundRowView(props: {
   if (row.kind === 'caption')
     return (
       <div class={`${classes.caption} ${own.caption}`} role="presentation" data-caption={row.key}>
-        <span class={own.title}>{row.title}</span>
+        <CutText text={row.title} class={own.title} />
         <span class={own.count}>{row.says}</span>
       </div>
     );
@@ -334,9 +335,7 @@ export function FoundRowView(props: {
       >
         <span class={classes.rowSlot}>{row.answer.icon ? <Icon name={row.answer.icon} /> : null}</span>
         <span class={classes.rowTitle}>{row.answer.label}</span>
-        <span class={classes.rowMeta} title={row.answer.detail || undefined}>
-          {row.answer.detail ?? ''}
-        </span>
+        <CutText text={row.answer.detail ?? ''} class={classes.rowMeta} />
         {found.hasMenu ? (
           // not a button inside an option (one control a row for a reader): the keyboard opens the menu by Shift+F10
           <span

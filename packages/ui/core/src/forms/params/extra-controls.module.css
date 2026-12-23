@@ -41,17 +41,9 @@
   min-width: 0;
 }
 
-/* A value in a field (names, a count): data, so it fades when cut (styles §2). */
+/* A value in a field (names, a count). */
 .value {
   flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  /* Cut off: it fades out (reset.css, msui-fade-overflow). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 .chevron {

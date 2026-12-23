@@ -116,39 +116,25 @@
   grid-column: 2;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
-/* The label: at least the label token wide, one line (styles §2: the column fits it; past the cap its text fades, its
-   full text in its tooltip, `data-tip-overflow`). A level (--msui-form-level, set by a nested block) indents it by
+/* The label: at least the label token wide, one line (styles §2: the column fits it; past the cap its text is cut,
+   §10). A level (--msui-form-level, set by a nested block) indents it by
    --msui-form-indent inside the same column. */
 .label {
   display: flex;
   align-items: center;
   /* At most 40% of a narrow form (a container query unit: the form is its labels' container), so a docked group at its
-     least keeps room for the values; the text fades past it (styles §5). */
+     least keeps room for the values; the text is cut past it (styles §5). */
   min-width: min(var(--msui-label), 40cqi);
   /* A form a level in on its section's columns (a fold's, a row's options: --msui-form-label-cap set) keeps its labels
-     to the least width, the level's indent included, so its values stay on the section's column; a longer text fades
+     to the least width, the level's indent included, so its values stay on the section's column; a longer text is cut
      (styles §5). */
   max-width: var(--msui-form-label-cap, none);
   padding-block: var(--msui-space-1);
   padding-inline-start: calc(var(--msui-form-level, 0) * var(--msui-form-indent));
   color: var(--msui-text-muted);
   white-space: nowrap;
-}
-
-/* A label's own text: fades at its end when the column's cap cuts it (reset.css, msui-fade-overflow). */
-.labelText {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* The value column: a 20px control centered in the 24px row (styles §4); what trails it (a button) a unit after. */
@@ -525,7 +511,7 @@
 
 /* A label's cap in a form under 280 px: 40% of it, not the grid's half, so the value column beside it keeps 120 px down
    to the stacked form's 220 (0.6 × 220 - the 12 gap) and a slider keeps its track (styles §5, the narrow form). A
-   max-width clamps the label's contribution to the `fit-content` column; its text fades past it. */
+   max-width clamps the label's contribution to the `fit-content` column; its text is cut past it. */
 @container (width < 280px) {
   .label {
     max-width: 40cqi;

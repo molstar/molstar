@@ -18,14 +18,6 @@ export const classes = {
 
 defineStyles('forms/params/help.module.css', `@layer msui.components {
 .msui-params-help-text {
-  white-space: nowrap;
-  min-width: 0;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
-
   &[data-help] {
     text-decoration: underline dotted color-mix(in oklab, currentColor, transparent 45%);
     text-underline-offset: 3px;

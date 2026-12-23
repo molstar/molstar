@@ -4,27 +4,186 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* Cut text (styles §10): one line, cut at its end by an ellipsis; a middle cut draws its cut (`data-cut`) over its whole
-   text, which stays its box's width, a reader's words and the tip's (shown while it overflows its box). */
+/* Cut text (styles §10): one line that fits its box or is cut in it. `:where`: the class of the part that uses it wins. */
 .cut {
   position: relative;
+  /* a box of its own scroll, which the end cut reads */
+  overflow: hidden;
+}
+
+:where(.cut) {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  /* the ground: the browser's cut, for a host's own content and wherever the words are not drawn */
+  text-overflow: ellipsis;
+}
 
-  &[data-cut] {
+.cut[hidden] {
+  display: none;
+}
+
+/* The end cut, laid over that ground. The text stands whole on one line, which gives the box its width; while it
+   overflows, its own scroll timeline is active and the same words are drawn in its place wrapped, in a box one line high:
+   the first line, ending where `cutWords` lets it with the "…" the browser draws there. So the place is found by layout
+   itself, for the font there is, and text that fits is drawn as any other. Only what draws the words takes the ink of
+   the text under them: where a browser lacks a part of it, or a page stops its animations, the text shows, cut by the
+   browser. Its ink, not its opacity: a selection and a word found in the page show under the words drawn. */
+@keyframes msui-cut {
+  from,
+  to {
+    --msui-cut: block;
+    --msui-cut-shown: visible;
+    --msui-cut-ink: transparent;
+    --msui-cut-shadow: none;
+    --msui-cut-forced: 0;
+    --msui-cut-box: inline-block;
     text-overflow: clip;
   }
+}
 
-  &[data-cut]::before {
+.cut[data-words] {
+  hyphenate-character: "…";
+
+  &::after {
+    content: attr(data-words);
+    content: attr(data-words) / "";
+    position: absolute;
+    inset: 0;
+    display: var(--msui-cut, none);
+    padding: inherit;
+    overflow: clip;
+    text-decoration: inherit;
+    white-space: normal;
+    word-break: normal;
+    hyphens: manual;
+  }
+
+  & > .whole {
+    color: var(--msui-cut-ink, inherit);
+    text-shadow: var(--msui-cut-shadow, inherit);
+    /* (a box of its own takes no underline of the text's host: the words drawn have it) */
+    display: var(--msui-cut-box, inline);
+
+    /* forced colors give a transparent text its ink back */
+    @media (forced-colors: active) {
+      opacity: var(--msui-cut-forced, 1);
+    }
+  }
+
+  @supports (animation-timeline: scroll()) and (hyphenate-character: "…") and (content: "…" / "") {
+    animation-name: msui-cut;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self inline);
+  }
+
+  /* No scroll timelines: drawn wrapped always, the same where it fits. As wide as its text, up to the box: so a text that
+     fits is aligned by its host. */
+  @supports (not (animation-timeline: scroll())) and (hyphenate-character: "…") and (content: "…" / "") {
+    --msui-cut: block;
+    --msui-cut-shown: visible;
+    --msui-cut-ink: transparent;
+    --msui-cut-shadow: none;
+    --msui-cut-forced: 0;
+    text-overflow: clip;
+
+    &::after {
+      position: static;
+      display: inline-block;
+      max-width: 100%;
+      height: 1lh;
+      padding: 0;
+      /* (no side of it cuts a last letter's edge: the box around it does) */
+      overflow: visible clip;
+      vertical-align: top;
+    }
+
+    & > .whole {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+    }
+  }
+}
+
+/* What trails a name (`CutLine`): as wide as its widest word at least, else on the line below, out of sight whole. Its
+   text fills the box, cut by the browser on its own ground and aligned as the box is; a hidden copy on one line is what
+   overflows. */
+.cut[data-trails] {
+  flex: 1 1 min-content;
+
+  &::after {
+    position: relative;
+    inset: auto;
+    padding: 0;
+    display: block;
+    height: 1lh;
+    visibility: var(--msui-cut-shown, hidden);
+  }
+
+  &::before {
+    content: attr(data-words);
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: 0;
+    visibility: hidden;
+  }
+
+  & > .whole {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* A name and what trails it: a line that wraps in a box one line high, so what does not fit after the name goes below
+   it whole, out of sight, and the name is cut only once it is alone. */
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: baseline;
+  gap: 1lh var(--msui-space-1);
+  height: 1lh;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+:where(.line) > * {
+  flex: none;
+}
+
+:where(.line) > .cut:where(:not([data-trails])) {
+  flex: 0 1 auto;
+}
+
+/* A word of text cut after a few lines (`wholeWords`): left out whole or not at all. Its line under it is its text's. */
+.word {
+  display: inline-block;
+  max-width: 100%;
+  text-decoration: inherit;
+}
+
+/* The middle cut: measured (`cutMiddle`), drawn over the whole text, which stays its box's width. */
+.cut[data-cut] {
+  text-overflow: clip;
+
+  &::before {
+    content: attr(data-cut);
     content: attr(data-cut) / "";
     position: absolute;
     inset-inline-start: 0;
   }
-}
 
-.cut[data-cut] > .whole {
-  opacity: 0;
+  & > .whole {
+    color: transparent;
+    text-shadow: none;
+
+    @media (forced-colors: active) {
+      opacity: 0;
+    }
+  }
 }

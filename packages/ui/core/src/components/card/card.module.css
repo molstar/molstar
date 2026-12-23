@@ -32,16 +32,9 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
-  white-space: nowrap;
   font-size: var(--msui-text-sm);
   font-weight: var(--msui-weight-title);
   line-height: var(--msui-leading-sm);
-  /* A long title fades (styles §2). */
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
 }
 
 /* Its size and its room's place are declared on them, not only given as a fallback: a card in a view over the content is

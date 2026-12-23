@@ -38,10 +38,11 @@ const AllCases = [
   { name: 'button', entry: 'button.ts', target: 71_000 },
   // the same, its press an action (action §1) and no source: what reads one that names a command is an interface
   { name: 'button with an action', entry: 'action.ts', target: 71_000 },
-  // 117.4 kB: the set of icons with it
-  { name: 'tree', entry: 'tree.ts', target: 125_000 },
-  // 95.3 kB, half of it the set of icons and the DOM runtime: no shell, no commands (popover §1)
-  { name: 'tip, popover, menu', entry: 'floating.ts', target: 102_000 },
+  // 127.0 kB: the set of icons with it, the rows' cut text (3.5: its sheet and where a line may end)
+  { name: 'tree', entry: 'tree.ts', target: 128_000 },
+  // 114.0 kB, of it the scroll area whole (6.5, the popover's and the menu's; the tip has none) and the cut text (3.5);
+  // half of it the set of icons and the DOM runtime: no shell, no commands (popover §1)
+  { name: 'tip, popover, menu', entry: 'floating.ts', target: 114_000 },
   // 91.6 kB, all the layer's own and the reactive core: no params library (commands §2.7), which alone is about 90 kB
   { name: 'commands alone', entry: 'commands.ts', target: 98_000 },
   // 318.4 kB: core's params with what they import (vectors, colors, assets: about 90 kB) and every control
@@ -52,10 +53,10 @@ const AllCases = [
   // (manager and `arguments`, 3.8), fields (0.7), the search's tiers (0.8),
   // and above 240 for a task's wait in the status and the log's entry read whole (1.5)
   { name: 'headless models', entry: 'models.ts', target: 250_000 },
-  // 262.6 kB, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
-  { name: 'shell view', entry: 'shell-view.ts', target: 278_000, lazy: true },
-  // 209.7 kB: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
-  { name: 'stage view', entry: 'stage-view.ts', target: 218_000 },
+  // 283.7 kB, the scroll area and the cut text with it, without the drag: its chunk (`dock-session.tsx`) loads by the first press (shell §3.10), listed apart
+  { name: 'shell view', entry: 'shell-view.ts', target: 285_000, lazy: true },
+  // 223.3 kB, the scroll area and the cut text with it: the stage and its chrome, its subject always loaded; what floats follows its anchor (4)
+  { name: 'stage view', entry: 'stage-view.ts', target: 226_000 },
 ];
 
 const Cases = only ? AllCases.filter((c) => c.entry === only) : AllCases;

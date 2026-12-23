@@ -260,13 +260,12 @@
 .below {
   flex: none;
   max-height: calc(var(--msui-menu-most) / 2);
-  overflow-y: auto;
   /* Its line is on the row above it (a 1px shadow, not a border): where that row is the head's own line (nothing
      between them, as for a command opened directly), the two lines are one. Positioned, so it paints over what is above. */
   position: relative;
   box-shadow: 0 -1px 0 var(--msui-line);
 
-  &:empty {
+  &:not(:has(.belowContent > *)) {
     display: none;
   }
 }

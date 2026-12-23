@@ -16,7 +16,6 @@ export const classes = {
   'reason': 'msui-action-footer-reason',
   'reset': 'msui-action-footer-reset',
   'secondary': 'msui-action-footer-secondary',
-  'secondaryLabel': 'msui-action-footer-secondaryLabel',
   'spin': 'msui-action-footer-spin',
 } as const;
 
@@ -65,16 +64,9 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
 }
 
 .msui-action-footer-info {
-  min-width: 0;
   color: var(--msui-text-subtle);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  mask-image: linear-gradient(to right, #000 calc(100% - var(--msui-fade)), transparent);
   flex: 1;
-  animation-name: msui-fade-overflow;
-  animation-fill-mode: both;
-  animation-timeline: scroll(self inline);
-  overflow: hidden;
 }
 
 .msui-action-footer-reset + .msui-action-footer-info {
@@ -135,12 +127,6 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
       text-decoration: underline;
     }
   }
-}
-
-.msui-action-footer-secondaryLabel {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
 }
 
 .msui-action-footer-footer:not(:has(.msui-action-footer-info)) .msui-action-footer-secondary {

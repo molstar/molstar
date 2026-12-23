@@ -24,9 +24,10 @@ import {
 import { held } from '../../state.js';
 import { Icon } from '../icon/icon.js';
 import { classes } from './_generated/expandable.module.css.js';
+import { CutLine, CutText } from '../cut-text/cut-text.js';
 
 export interface ExpandableProps {
-  /** The header's text (one line: it fades past its width). */
+  /** The header's text (one line, cut where it is longer: styles §10). */
   title: Child;
   /**
    * Whether it is open. A `State` is set when the header is pressed (the host keeps it, e.g. to remember it); a plain
@@ -62,8 +63,8 @@ export interface ExpandableProps {
   eager?: boolean;
   class?: string;
   /**
-   * The title never cuts: the trailing text takes the room that is left and ends in an ellipsis (a title that names the
-   * panel, a description after it).
+   * A title that names the panel, a description after it (`trailing`): a unit further apart than a title and its count
+   * (styles §5, a header's description).
    */
   fixedTitle?: boolean;
 }
@@ -150,6 +151,11 @@ export function Expandable(props: ExpandableProps) {
     props.onToggle?.(next);
   };
 
+  // concise: the chevron right after the title, what trails after both, a line of its own
+  const concise = props.variant === 'concise';
+  const chevron = <Icon name="chevron-down" class={classes.chevron} />;
+  const trailing =
+    props.trailing != null ? <CutText text={props.trailing} part trails class={classes.trailing} /> : null;
   const root = (
     <section
       class={props.class ? `${classes.expandable} ${props.class}` : classes.expandable}
@@ -165,15 +171,15 @@ export function Expandable(props: ExpandableProps) {
           ref={(el: HTMLElement) => (header = el)}
           onClick={toggle}
         >
-          <span class={classes.title} data-tip-overflow="">
-            {props.title}
-          </span>
-          {props.trailing != null ? (
-            <span class={classes.trailing} data-tip-overflow="">
-              {props.trailing}
-            </span>
-          ) : null}
-          <Icon name="chevron-down" class={classes.chevron} />
+          {concise ? <CutText text={props.title} /> : null}
+          {concise ? chevron : null}
+          {concise && !trailing ? null : (
+            <CutLine class={concise ? classes.after : classes.words}>
+              {concise ? null : <CutText text={props.title} part />}
+              {trailing}
+            </CutLine>
+          )}
+          {concise ? null : chevron}
         </button>
       </div>
       <div

@@ -217,7 +217,7 @@ describe('the top-right column and the bottom row', () => {
     expect(px(upper, 'bottom')).toBe(20 + 8 + 48 + 8);
     const column = rule('.msui-stage-topRight');
     expect(column).toMatch(/max-height: 100%/);
-    expect(column).toMatch(/overflow-y: auto/);
+    expect(root.querySelector('.msui-stage-topRight')!.getAttribute('data-axis')).toBe('y');
   });
 
   it('the bottom row stays down: the corner’s toolbar keeps its place as a row slot and a notice show and go', () => {
@@ -303,7 +303,7 @@ describe('the slots one line each', () => {
     // the corner and the top-right column never cut
     for (const item of ['corner', 'top-right']) expect(line(slotOf(root, item)), item).toBe(false);
     // the lead shares its line with the top-right column
-    expect(slotOf(root, 'lead').parentElement).toBe(slotOf(root, 'top-right').parentElement);
+    expect(slotOf(root, 'lead').parentElement).toBe(root.querySelector('.msui-stage-topRight')!.parentElement);
   });
 
   it('a line never wraps: its items clip with an ellipsis, the first yielding first; the corner never yields', () => {
@@ -322,7 +322,7 @@ describe('the slots one line each', () => {
     // the top-right column scrolls in its column, never cut, and the lead yields to it
     const topRight = rule('.msui-stage-topRight');
     expect(topRight).toMatch(/flex: none/);
-    expect(topRight).toMatch(/overflow-y: auto/);
+    expect(topRight).toMatch(/max-height: 100%/);
     expect(rule('.msui-stage-lead')).toMatch(/flex: 0 (1 )?auto/);
   });
 

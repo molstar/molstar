@@ -8,21 +8,7 @@
 
 import { defineStyles } from '../registry.js';
 
-defineStyles('styles/reset.css', `@property --msui-fade {
-  syntax: "<length>";
-  inherits: false;
-  initial-value: 0;
-}
-
-@supports (animation-timeline: scroll()) {
-  @keyframes msui-fade-overflow {
-    from, to {
-      --msui-fade: 20px;
-    }
-  }
-}
-
-@property --msui-fade-top {
+defineStyles('styles/reset.css', `@property --msui-fade-top {
   syntax: "<length>";
   inherits: false;
   initial-value: 0;

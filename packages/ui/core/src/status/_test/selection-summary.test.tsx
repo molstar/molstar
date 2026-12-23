@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { CutSlack, cutMiddle } from '../../components/cut-text/cut-text.js';
+import { CutSlack, cutMiddle } from '../../components/cut-text/cut-middle.js';
 import { type Child, flush, render } from '../../dom/index.js';
 import { measureText } from '../../styles/measure.js';
 import { classes } from '../_generated/selection-bar.module.css.js';

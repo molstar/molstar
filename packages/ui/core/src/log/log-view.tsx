@@ -10,6 +10,7 @@ import { derive, State } from '@molstar/core/reactive';
 import { Button } from '../components/button/button.js';
 import { Icon, type IconName } from '../components/icon/icon.js';
 import { type MenuItem, openMenu } from '../components/context-menu/context-menu.js';
+import { writeCutText } from '../components/cut-text/cut.js';
 import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
@@ -142,7 +143,7 @@ export interface LogViewProps {
  * A log (log §3): the filters as icons for what a person looks for (All, Errors, Warnings, Info, each with its count; a
  * status line opens it at `LogProblems`, the warnings and errors toggled), the rest in a More filters menu (Success,
  * Debug; Messages and one per source), each named in its tooltip, a choice told to `onFilter` (the app keeps it); a text
- * filter (Escape empties it) over a recycled list of one-line rows (a kind icon, the text fading where cut, the detail,
+ * filter (Escape empties it) over a recycled list of one-line rows (a kind icon, the text cut after a word, the detail,
  * source and time as its description, the whole in the row's side tooltip). A press on a row, or Enter, reads its entry
  * whole under the list. Newest last, kept at the bottom while entries come unless scrolled up, focused or read. `role="log"` but not live: a status line speaks. It fills its parent (a flex column).
  */
@@ -480,8 +481,6 @@ function logRow(
   wholeId: string,
   onRead: (entry: LogEntry) => void,
 ): LogRow {
-  const label = new State('');
-  const description = new State('');
   const countText = document.createTextNode('');
   const count = (<span class={classes.count} hidden />) as HTMLElement;
   count.append(countText);
@@ -512,8 +511,8 @@ function logRow(
     <ViewRow
       class={classes.row}
       icon={icon}
-      label={label}
-      description={description}
+      label=""
+      description=""
       data-kind="info"
       trailing={
         <>
@@ -523,9 +522,11 @@ function logRow(
       }
     />
   ) as HTMLElement;
+  // written as the row is shown another entry: no state and no watch each
+  const [label, description] = el.querySelectorAll<HTMLElement>('[data-tip-part]');
   const open = (<button type="button" class={classes.open} tabIndex={-1} />) as HTMLElement;
   el.prepend(open);
-  setAttr(el.querySelector('[data-tip-part]')!.parentElement!, 'aria-hidden', 'true');
+  setAttr(label.parentElement!, 'aria-hidden', 'true');
   // a press anywhere on the row but on its action; the button's own (Enter, Space) comes here too
   on<MouseEvent>(el, 'click', (e) => {
     const button = (e.target as Element).closest('button');
@@ -548,12 +549,13 @@ function logRow(
       away = !e;
       if (!e || e === shown) return;
       shown = e;
+      const words = l.description(e);
       setAttr(el, 'data-kind', e.kind);
       setAttr(el, 'data-log-entry', String(e.id));
       setAttr(
         open,
         'aria-label',
-        [e.text, l.description(e), (e.count ?? 1) > 1 ? l.countTip(e.count!) : ''].filter((x) => !!x).join('. '),
+        [e.text, words, (e.count ?? 1) > 1 ? l.countTip(e.count!) : ''].filter((x) => !!x).join('. '),
       );
       let next = icons.get(e.kind);
       if (!next) icons.set(e.kind, (next = Icon({ name: LogKindIcons[e.kind], class: classes.kind })));
@@ -561,8 +563,8 @@ function logRow(
         icon.replaceWith(next);
         icon = next;
       }
-      label.set(e.text);
-      description.set(l.description(e));
+      writeCutText(label, e.text);
+      writeCutText(description, words, true);
       const n = e.count ?? 1;
       setAttr(count, 'hidden', n < 2);
       if (n > 1) {

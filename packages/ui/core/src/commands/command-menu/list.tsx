@@ -32,6 +32,8 @@ import {
 } from '../../dom/index.js';
 import { state } from '../../state.js';
 import { Icon } from '../../components/icon/icon.js';
+import { CutText } from '../../components/cut-text/cut-text.js';
+import { writeCutText } from '../../components/cut-text/cut.js';
 import { ScrollArea } from '../../components/scroll-area/scroll-area.js';
 import { keepRows } from '../../components/virtual-list/virtual-list.js';
 import { classes } from './_generated/command-menu.module.css.js';
@@ -626,10 +628,10 @@ function AskRow(props: {
         <span class={classes.askSlot}>
           <Icon name="sparkles" />
         </span>
-        <span class={classes.askText}>{props.labels.askSetup}</span>
+        <CutText text={props.labels.askSetup} class={classes.askText} />
       </button>
     );
-  const words = document.createTextNode('');
+  const words = (<CutText text="" class={classes.askText} />) as HTMLElement;
   const keys = document.createTextNode('');
   const el = (
     <button type="button" class={classes.ask} onClick={() => props.onAsk()}>
@@ -637,7 +639,7 @@ function AskRow(props: {
         <Icon name="sparkles" />
       </span>
       <span class={classes.askLabel}>{props.labels.ask}</span>
-      <span class={classes.askText}>{words}</span>
+      {words}
       <kbd class={classes.askKeys}>{keys}</kbd>
     </button>
   ) as HTMLElement;
@@ -645,7 +647,7 @@ function AskRow(props: {
     const t = props.text.value;
     const u = props.unmatched.value;
     setAttr(el, 'data-default', u);
-    writeText(words, t ? `“${t}”` : props.labels.askWhat);
+    writeCutText(words, t ? `“${t}”` : props.labels.askWhat);
     writeText(keys, u ? '↵' : formatChord({ key: 'Enter', mod: true }));
   });
   return el;
