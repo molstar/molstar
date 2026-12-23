@@ -19,10 +19,9 @@ const LongWord = 24;
  */
 export function wholeWords(text: MaybeReactive<string>): HTMLElement {
   const el = document.createElement('span');
-  const now = held<string>(text, '');
-  watch([now], () => {
+  const write = (text: string) => {
     const parts: (string | Node)[] = [];
-    for (const run of now.value.split(/(\s+)/u)) {
+    for (const run of text.split(/(\s+)/u)) {
       if (!run) continue;
       if (!run.trim()) parts.push(run);
       else
@@ -37,6 +36,12 @@ export function wholeWords(text: MaybeReactive<string>): HTMLElement {
         }
     }
     el.replaceChildren(...parts);
-  });
+  };
+  // plain words, as a message's: written once, nothing followed
+  if (typeof text === 'string') write(text);
+  else {
+    const now = held<string>(text, '');
+    watch([now], () => write(now.value));
+  }
   return el;
 }

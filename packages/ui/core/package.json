@@ -139,6 +139,11 @@
       "types": "./lib/components/crop/crop.d.ts",
       "import": "./lib/components/crop/crop.js"
     },
+    "./components/cut-text/cut-middle": {
+      "molstar-src": "./src/components/cut-text/cut-middle.tsx",
+      "types": "./lib/components/cut-text/cut-middle.d.ts",
+      "import": "./lib/components/cut-text/cut-middle.js"
+    },
     "./components/cut-text/cut-text": {
       "molstar-src": "./src/components/cut-text/cut-text.tsx",
       "types": "./lib/components/cut-text/cut-text.d.ts",
