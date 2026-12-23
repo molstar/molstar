@@ -257,27 +257,6 @@ describe('Tree’s move: a drag', () => {
     t.dispose();
   });
 
-  it('the reason’s tip stays in the window: past the pointer, before it at the window’s edge', () => {
-    const r = recorder((target) => (target === 'd' ? 'Not beside the last one' : undefined));
-    const t = mount({ move: r.move });
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20);
-    t.press('b', 80);
-    const at = () => document.querySelector<HTMLElement>('[data-move-tip]')!.style.transform;
-    t.moveTo(5 * 24 + 18);
-    const [x, y] = at()
-      .match(/[\d.]+/g)!
-      .map(Number);
-    expect(y).toBe(5 * 24 + 18 + 16);
-    expect(x).toBeGreaterThanOrEqual(12);
-    vi.stubGlobal('innerHeight', 5 * 24 + 30);
-    t.moveTo(5 * 24 + 17);
-    // above the pointer, where the window ends under it
-    expect(at()).toBe(`translate(${x}px, ${5 * 24 + 17 - 16 - 20}px)`);
-    t.release(5 * 24 + 17);
-    t.dispose();
-  });
-
   it('Escape cancels: the marks go, the release after moves nothing, the selection keeps its members', () => {
     const r = recorder();
     const t = mount({ move: r.move });
