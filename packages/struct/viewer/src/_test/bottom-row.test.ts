@@ -50,11 +50,16 @@ describe('the bottom row stays down over the scale bar', () => {
   const frame = () => {
     while (frames.length) frames.shift()!();
   };
+  let drawn: () => any;
   beforeAll(async () => {
     vi.spyOn(DomHost, 'requestAnimationFrame').mockImplementation((fn) => (frames.push(() => fn(0)), 0));
     plugin = await defaultPlugin();
     await load1cbs(plugin);
-    await plugin.attachCanvas(standInCanvasHost([380, 400]).host);
+    const canvas = standInCanvasHost([380, 400]);
+    // what the canvas draws: under the plugin's own props, which never say a raise
+    const own = Object.getOwnPropertyDescriptor(canvas.canvas3d, 'props')!.get!;
+    drawn = () => own.call(canvas.canvas3d).camera.helper;
+    await plugin.attachCanvas(canvas.host);
     m = await mountViewer(plugin);
   });
   afterAll(async () => {
@@ -103,7 +108,7 @@ describe('the bottom row stays down over the scale bar', () => {
     stays('the notice shown over the scale bar');
     // both are drawn above the notice, which lies over the axes' corner too; the status stands beside the axes
     const up = () => {
-      const helper = plugin.host.engine.canvas3d!.props.camera.helper as any;
+      const helper = drawn();
       return [helper.axes.params.locationOffsetY, helper.scale.params.locationOffsetY];
     };
     expect(up()).toEqual([0, 0]);
