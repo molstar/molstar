@@ -54,5 +54,8 @@
   the cause is named, and the legend is there on every load, or never by a rule (SEQDOM).
 - On the base too: a volume loaded alone shows "No structure is loaded.": `frame-on-load` runs `camera.frame`, which refuses. Done
   when: a volume is framed, or nothing is run and nothing said (FIX).
+- **The maintainer's words**, on the base too: the measure bar over the canvas, "the spacing in the toolbar is off: the nested buttons
+  look weird": a well with its own pad inside a padded pill, uneven left and right. Done when: the modes and Done are one row of
+  equal buttons on one surface with one pad, in Struct\*'s pictures too (TOOLS).
 
 ## Questions for the next gate
