@@ -5,7 +5,8 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { Vec3 } from '@molstar/core/math/linear-algebra';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { VolumeInstances } from '@molstar/engine/state/transforms/volume/ops';
 import { Grid } from '@molstar/model/model/volume/grid';
 import type { CameraState } from '../../camera/index.js';
 import type { LoadEvent, LoadResult } from '../../../load/types.js';
@@ -84,6 +85,39 @@ describe('data.load-volume', () => {
     expect(Vec3.distance(Vec3.create(...camera.position), sphere.center)).toBeGreaterThan(sphere.radius);
     // orienting is by a structure's axes
     expect(p.commands.describe('camera.orient')).toMatchObject({ available: false });
+  });
+
+  it('a map moved, or drawn at several places, is framed where it is drawn', async () => {
+    const r = await load();
+    await p.settle();
+    const { engine } = p.host;
+    const own = Grid.getBoundingSphere(engine.state.data.cells.get(volumeOf(r))!.obj!.data.grid);
+    const at = (x: number) => Vec3.add(Vec3(), own.center, Vec3.create(x, 0, 0));
+    const framed = async () => {
+      await value(p.commands.run('camera.frame', {}));
+      return Vec3.create(...(await value<CameraState>(p.commands.run('camera.snapshot'))).target);
+    };
+    const shift = (x: number) => Mat4.fromTranslation(Mat4(), Vec3.create(x, 0, 0));
+    await value(p.commands.run('volume.transform', { ref: volumeOf(r), matrix: shift(100) }));
+    expect(Vec3.distance(await framed(), at(100))).toBeLessThan(1e-3);
+    // and the moved one at two places: the middle of both
+    const moved = [...engine.state.data.cells.values()].find((c) =>
+      /volume-transform$/.test(c.transform.transformer.id),
+    )!;
+    const data = (x: number) => ({
+      transform: { name: 'matrix' as const, params: { data: shift(x), transpose: false } },
+    });
+    await engine
+      .build()
+      .to(moved.transform.ref)
+      .apply(VolumeInstances, {
+        mode: 'transforms',
+        transforms: [{ transform: data(0).transform }, { transform: data(60).transform }],
+      })
+      .commit();
+    await p.settle();
+    // (30 from either; the one sphere around several is the engine's approximation)
+    expect(Vec3.distance(await framed(), at(130))).toBeLessThan(6);
   });
 
   it('a map opened by any load goes through it: its level, absolute when asked', async () => {

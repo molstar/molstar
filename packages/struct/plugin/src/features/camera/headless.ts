@@ -37,10 +37,14 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
     spheres.push(cell.obj.data.boundary.sphere);
   }
   if (spheres.length) return spheres;
-  for (const cell of cells.values()) {
-    if (!PluginStateObject.Volume.Data.is(cell.obj)) continue;
-    // one made of another (its custom properties' cell) is the same map
-    if (PluginStateObject.Volume.Data.is(cells.get(cell.transform.parent)?.obj)) continue;
+  // a map moved or drawn at several places is a decorator's on the one read, as its custom properties are: the last of
+  // each chain is what is drawn
+  const decorated = new Set<string>();
+  for (const { transform, obj } of cells.values())
+    if (transform.transformer.definition.isDecorator && PluginStateObject.Volume.Data.is(obj))
+      decorated.add(transform.parent);
+  for (const [ref, cell] of cells) {
+    if (!PluginStateObject.Volume.Data.is(cell.obj) || decorated.has(ref)) continue;
     const { grid, instances } = cell.obj.data;
     const sphere = Grid.getBoundingSphere(grid);
     for (const { transform } of instances) spheres.push(Sphere3D.transform(Sphere3D(), sphere, transform));
