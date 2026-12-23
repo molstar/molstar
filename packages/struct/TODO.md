@@ -183,3 +183,14 @@
 - **The screen-effects extension in Struct\***: its effects and shader backgrounds are not in Struct\*'s Canvas settings
   (a generic effects section composed from the extension, and two app dependencies); origin/master's changelog says
   Struct\* shows shader backgrounds, not true on this line. For Struct\*'s authors (`@molstar/ui`'s slice-6, Gate 0).
+- **Reset layout takes the sequence strip away** though a structure is loaded (it is put there as one loads). Done when
+  a reset leaves the layout a load gives.
+- **`camera.frame` with no canvas aims at the old place** of a structure moved by a decorator (`frameSpheres` skips a
+  structure made of another; a volume's is right). Done when the last of a chain is framed, by a test.
+- **Commands that load their code inside their own run** (`lazyChunk`: data loads, volume, particles, MolViewSpec) do
+  not look at the signal while it loads, as `lazyRuns`' do. Done when a cancel in that time changes nothing, by a test.
+- **Own actions that are no commands**: Measure's bar, Illumination, the pane toggles: no key, not in the command menu.
+- **The axes and the scale line raised by wrapping the canvas's props** (`features/canvas/helper-raise.ts`) until the
+  canvas takes such an inset itself (`@molstar/graphics`').
+- **A built-in keyword asked again on a million atoms takes 16 ms**, its bound 0.5 (`selection/_test/scale.test.ts`, the
+  heavy lane): a lookup, or the bound says what it costs.

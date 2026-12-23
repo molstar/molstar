@@ -38,6 +38,9 @@ menu, the breadcrumb, key contexts and the Escape ladder, the shared field chord
 ([its record](records/slice-6/2026-12-07-canaries-and-the-open-questions.md)); `slice-7` closed 2026-12-11
 ([its record](records/slice-7/2026-12-11-what-a-dense-app-composes.md)).
 
+The library is independent since the workspace's `independent-ui` ([its record](../workspace/records/independent-ui/2026-12-23-an-independent-library.md)):
+its parts are taken alone, by the rules of [design/independent.md](design/independent.md).
+
 ## Next
 
 `slice-8`'s last gate: the author's end review (its look in the stories and the struct viewer).
