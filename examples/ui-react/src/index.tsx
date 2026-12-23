@@ -72,7 +72,6 @@ function AlbumPage({ onClose }: { onClose(): void }) {
             else next.delete(row);
             album.open.set(next);
           },
-          onPick: (row, e) => void (album.isAlbum(row) || album.selection.fromPointer(e as MouseEvent, row)),
           selection: album.selection,
           render: (row) => ({ icon: 'image', label: row }),
           'aria-label': 'Photos',

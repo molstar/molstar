@@ -35,8 +35,8 @@ export interface ListSelectionOptions<K> {
   /** A click's selection of one, when the app's differs (it picks a parent, it flies to it); else `set([key])`. */
   selectOne?: (key: K) => void;
   /**
-   * A row that cannot be selected now (a list's `aria-disabled` row): a range and Mod+A pass over it, never taking it
-   * (selection §1). None by default.
+   * A row that cannot be selected now (a list's `aria-disabled` row, a heading among the rows): a press on it does
+   * nothing, a range and Mod+A pass over it (selection §1). None by default.
    */
   disabled?: (key: K) => boolean;
   /**
@@ -127,8 +127,9 @@ export class ListSelection<K> {
     this.#port.set(keys);
   }
 
-  /** Selects `key` alone (or the app's `selectOne`); the anchor. */
+  /** Selects `key` alone (or the app's `selectOne`); the anchor. Nothing on a disabled row. */
   click(key: K): void {
+    if (this.#disabled?.(key)) return;
     this.#anchor = key;
     if (this.#selectOne) {
       this.#own([key]);
@@ -136,8 +137,9 @@ export class ListSelection<K> {
     } else this.#set([key]);
   }
 
-  /** Adds `key`, or removes it when a member; the anchor. */
+  /** Adds `key`, or removes it when a member; the anchor. Nothing on a disabled row. */
   toggle(key: K): void {
+    if (this.#disabled?.(key)) return;
     this.#anchor = key;
     const now = this.#port.value.value;
     const keys: K[] = [];
@@ -148,7 +150,8 @@ export class ListSelection<K> {
 
   /**
    * The shown rows from the anchor to `key`, in the rows' order, the anchor kept: one `set`. No anchor, or one the
-   * filter hides or a change from outside forgot, makes it a click; a `key` not shown changes nothing (selection §1).
+   * filter hides or a change from outside forgot, makes it a click; a `key` not shown changes nothing, nor does a range
+   * of disabled rows alone (selection §1).
    */
   extend(key: K): void {
     this.#extend(key);
@@ -165,12 +168,11 @@ export class ListSelection<K> {
     const anchor = this.anchor;
     const a = anchor === undefined ? -1 : rows.indexOf(anchor);
     if (a < 0) {
-      // no anchor: a click, never on a disabled row
-      if (!this.#disabled?.(key)) this.click(key);
+      this.click(key);
       return -1;
     }
     const keys = a <= b ? this.#take(rows, a, b) : this.#take(rows, b, a);
-    this.#set(keys);
+    if (keys.length) this.#set(keys);
     return keys.length;
   }
 
@@ -192,7 +194,10 @@ export class ListSelection<K> {
     if (end) this.#say(count);
   }
 
-  /** The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). */
+  /**
+   * The shown rows, in their order: a copy (the app may keep what it is given; the rows are the list's). None but
+   * disabled rows: nothing changes.
+   */
   all(): void {
     this.#all();
   }
@@ -200,7 +205,7 @@ export class ListSelection<K> {
   #all(): number {
     const rows = this.#rows();
     const keys = this.#take(rows, 0, rows.length - 1);
-    this.#set(keys);
+    if (keys.length || !rows.length) this.#set(keys);
     return keys.length;
   }
 
@@ -214,11 +219,11 @@ export class ListSelection<K> {
 
   /**
    * A press on the row of `key` to its call (selection §1): Shift extends, the platform's Mod toggles, else a click.
-   * Not taken (false): a button other than the primary, and any press with ⌃ on a Mac, whatever else is held (macOS
-   * opens the context menu on it).
+   * Not taken (false): a button other than the primary, any press with ⌃ on a Mac, whatever else is held (macOS opens
+   * the context menu on it), and any press on a disabled row.
    */
   fromPointer(e: PointerLike, key: K, mac = isMac()): boolean {
-    if ((e.button ?? 0) !== 0 || (mac && e.ctrlKey)) return false;
+    if ((e.button ?? 0) !== 0 || (mac && e.ctrlKey) || this.#disabled?.(key)) return false;
     if (e.shiftKey) this.extend(key);
     else if (mac ? e.metaKey : e.ctrlKey) this.toggle(key);
     else this.click(key);
