@@ -16,7 +16,6 @@ import {
   type ParticleHierarchyRef,
   type ParticleListRef,
 } from './hierarchy-state.js';
-import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 
 export class ParticleHierarchyManager extends PluginComponent {
   private state = {
@@ -113,7 +112,9 @@ export class ParticleHierarchyManager extends PluginComponent {
     }
   }
 
-  addRepresentation(ref: ParticleListRef, type: string) {
+  /** The transform is fetched here: a plugin without particles does not carry it */
+  async addRepresentation(ref: ParticleListRef, type: string) {
+    const { ParticlesRepresentation3D } = await import('@molstar/engine/state/transforms/particles/representation');
     const update = this.dataState
       .build()
       .to(ref.cell)

@@ -23,7 +23,7 @@ import { fillIdentityTransform } from '@molstar/core/math/linear-algebra/3d/tran
 import { GridPositions, type Positions } from '@molstar/core/math/geometry/grid-positions';
 import type { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
 import { type ParticlePages, type ParticlePagesChange, type ParticleSlot, ParticleSlots } from './particle-slots.js';
-import { ParticleNesting } from './particle-nesting.js';
+import type { ParticleNesting } from './particle-nesting.js';
 import type { DeferredPage, DeferredRead } from './particle-page-cache.js';
 
 /**
@@ -1572,6 +1572,30 @@ export namespace Particle {
     index: number;
   }
 
+  let nestingCode: typeof ParticleNesting | undefined;
+  /**
+   * `particle-nesting.ts` gives its code as it loads: a list without templates never needs it, so a program with none
+   * does not carry it (`model.md §Nested lists`). What makes a nested or deferred list imports it.
+   */
+  export function provideNesting(nesting: typeof ParticleNesting) {
+    nestingCode = nesting;
+  }
+  function getNesting(): typeof ParticleNesting {
+    if (!nestingCode) {
+      throw new Error(
+        "A particle list with templates needs '@molstar/model/model/particles/particle-nesting' imported",
+      );
+    }
+    return nestingCode;
+  }
+
+  /** Whether some target of `list` is a template (`ParticleNesting`) */
+  export function hasTemplates(list: ParticleList): boolean {
+    if (!list.targetMapping) return false;
+    for (const target of list.targetMapping.values()) if (target.kind === 'particles') return true;
+    return false;
+  }
+
   export function Location(particles?: ParticleList, index = 0): Location {
     return { kind: 'particle-location', particles: particles!, index };
   }
@@ -1619,7 +1643,7 @@ export namespace Particle {
     return (
       a.particles === b.particles &&
       OrderedSet.areEqual(a.indices, b.indices) &&
-      ParticleNesting.arePartialEqual(a.partial, b.partial)
+      (a.partial === b.partial || getNesting().arePartialEqual(a.partial, b.partial))
     );
   }
   export function isLociEmpty(loci: Loci) {
@@ -1627,9 +1651,7 @@ export namespace Particle {
   }
   /** its instances: a list with templates' expanded (a copy held whole its template's count) */
   export function lociSize(loci: Loci) {
-    return ParticleNesting.hasTemplates(loci.particles)
-      ? ParticleNesting.getLociSize(loci)
-      : OrderedSet.size(loci.indices);
+    return hasTemplates(loci.particles) ? getNesting().getLociSize(loci) : OrderedSet.size(loci.indices);
   }
   /**
    * Remap a loci to a new `ParticleList`; indices outside the new range are dropped (a slot list's gaps too: a
@@ -1637,7 +1659,7 @@ export namespace Particle {
    */
   export function remapLoci(loci: Loci, particles: ParticleList): Loci {
     if (loci.particles === particles) return loci;
-    if (loci.partial || ParticleNesting.hasTemplates(particles)) return ParticleNesting.remapLoci(loci, particles);
+    if (loci.partial || hasTemplates(particles)) return getNesting().remapLoci(loci, particles);
     const { count } = particles;
     if (count === 0) return Loci(particles, OrderedSet.Empty);
     const filtered: number[] = [];
@@ -1660,8 +1682,8 @@ export namespace Particle {
     const { coordinates, radii } = particles;
     if (isLociEmpty(loci)) {
       return boundingSphere ? Sphere3D.setZero(boundingSphere) : Sphere3D();
-    } else if (ParticleNesting.hasTemplates(particles)) {
-      return ParticleNesting.getLociBoundingSphere(loci, boundingSphere);
+    } else if (hasTemplates(particles)) {
+      return getNesting().getLociBoundingSphere(loci, boundingSphere);
     } else if (lociSize(loci) === ParticleSlots.getLiveCount(particles)) {
       // all of them: the cached boundary (a slot list's of its pages', each cached on its list)
       const sphere = getBoundary(particles).sphere;
@@ -1700,7 +1722,7 @@ export namespace Particle {
       return boundingSphere ? Sphere3D.copy(boundingSphere, sphere) : sphere;
     } else if (getDeferred(particles)) {
       // its particles not read (a pack opened by range): by its tiles' boxes
-      return ParticleNesting.getDeferredBoundingSphere(particles, indices, boundingSphere);
+      return getNesting().getDeferredBoundingSphere(particles, indices, boundingSphere);
     }
     const boundaryHelper = getBoundaryHelper(OrderedSet.size(indices));
     boundaryHelper.reset();
@@ -1729,7 +1751,7 @@ export namespace Particle {
   }
 
   export function getLabel(loci: Loci): string {
-    if (ParticleNesting.hasTemplates(loci.particles)) return ParticleNesting.getLociLabel(loci);
+    if (hasTemplates(loci.particles)) return getNesting().getLociLabel(loci);
     const size = OrderedSet.size(loci.indices);
     if (size === 0) return 'None';
     if (size === 1) {
