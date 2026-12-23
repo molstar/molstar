@@ -44,18 +44,24 @@ The lean one by package, minified: graphics 1,579, core 511, model 491, struct 3
 
 To repeat: `node packages/struct/_measure/sizes.mjs --only plugin-minimal.ts --without '<regular expression>'`.
 
-## The rule: declared at the start, loaded at the first use
+## The rule: a composition takes a part, or its lazy loader
 
-The maintainer, 2026-12-23: "add "lazy loaders" for features, so they still show in the UI, but load on demand". A part leaves a small
-declaration in the start: its id, title, icon, settings and defaults, and what says whether it can run. The UI shows it as any other; its
-code loads when it is first turned on, drawn or opened. Nothing is left out of a composition, so nothing is missing from the UI.
+The maintainer, 2026-12-23: "add "lazy loaders" for features, so they still show in the UI, but load on demand"; "the lazy loaders
+themselves should be "opt in" though".
 
-In place: color and size themes (`features/look/engine-themes.ts`), particles, volumes and MolViewSpec (`lazyChunk`), a command's run
-(`lazyRuns`), extensions (`LazyStructExtension`). Not in place: anything the canvas draws with. The engine's lists of effects and passes
+- A composition names each part one of two ways: the part, its code in the start, or its lazy loader. One it names neither way is not
+  there. Nothing is lazy unless the composition says so, and no part turns lazy by itself.
+- A lazy loader is a small declaration: the part's id, title, icon, settings and defaults, and what says whether it can run. The UI shows
+  it as it shows the part; the code loads when it is first turned on, drawn or opened. Loaded, it is the part: same ids, same settings,
+  same sessions.
+- The two have entries of their own, so a bundle carries only what it names: a loader never imports its part but by `import()`.
+
+In place, by the part's own choice and not the composition's: color and size themes (`features/look/engine-themes.ts`), particles, volumes and MolViewSpec (`lazyChunk`), a command's run
+(`lazyRuns`). In place as the rule says: extensions (`LazyStructExtension`). Not in place: anything the canvas draws with. The engine's lists of effects and passes
 tell of a change (`canvas3dEffects`, `canvas3dPasses`), so one can join after the canvas is made; the effects' settings are in a file of
 their own (`canvas3d/effects/params.ts`), their code is not needed to show them.
 
-What each such part has to answer:
+What each lazy loader has to answer:
 
 - **Opening**: a session, a link, an undo or a preset that names it loads it first, then draws; no frame without it is taken for done.
 - **Export**: an image waits for what its settings name.
@@ -65,12 +71,12 @@ What each such part has to answer:
 
 ## Steps
 
-1. **The optional passes and effects load at the first use** (up to 111 kB out of the start). Struct\*'s own to do: `features/canvas`
+1. **The optional passes and effects: a part, or a lazy loader** (up to 111 kB out of the start of who takes the loader). Struct\*'s own to do: `features/canvas`
    registers `DefaultPasses` and `DefaultEffects` in every composition, and `features/export/plan.ts` names `DefaultCanvasEffects`,
    where it could read what is registered.
 2. **One backend can be built, then only the browser's is loaded** (105 to 152 kB). The build's alias of `gl/backends/default` works for
    the plugin; the viewer's `dom-canvas-host.ts` imports all three lists. Making a context waits already.
-3. **What is drawn, by the same rule**: surfaces made on the GPU, particles, merged and paged drawing, volumes, labels: loaded when the
+3. **What is drawn, by the same rule**: surfaces made on the GPU, particles, merged and paged drawing, volumes, labels: a loader's code comes when the
    first such object is made. The engine's context and the renderer name each today. Each its own change, the largest first, its saving
    measured before and after.
 4. **`immutable` gone** (19 kB) from core's state tree and the four other places. Is it part of a published v5 API: to look at first.
@@ -80,6 +86,9 @@ What each such part has to answer:
 
 ## Open questions
 
+- Which form each shipped composition takes: by the rule the default keeps the parts; whether the minimal takes the loaders or neither,
+  and whether the Struct\* app takes loaders.
+- Whether what is lazy today by its own choice (themes, particles, volumes) gets a form in the start too.
 - The target, and what it counts: gzip or brotli, the minimal or the default composition.
 - Whether 3 is worth its work if 5 is done.
 - 2, 3 and 5 change `@molstar/graphics` and the engine: agreed with those who work on them.

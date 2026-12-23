@@ -167,12 +167,12 @@
   rendered, so an image over WebP's 16,383 px a side is refused after its render, not by the plan
   (`features/export/plan.ts`, `pastFormat`).
 - **The minimal plugin loads every canvas pass and effect**, and is too big: 1,375 kB gzipped, 1,092 of it the engine
-  (2026-12-23; `packages/struct/_measure/sizes.mjs --without`). Each part declares itself at the start (id, title,
-  settings), shows in the UI, and loads its code at the first use, as the color themes, particles and volumes do. First
-  the passes and effects (`features/canvas` registers them in every composition, `features/export/plan.ts` names
-  `DefaultCanvasEffects`): 1,264. Then one graphics backend (`dom-canvas-host.ts` brings both): 1,109 with it. Then,
-  with the engine and graphics, what is drawn, or all of the graphics after the start (about 600). Done when the start
-  loads only what the first picture needs.
+  (2026-12-23; `packages/struct/_measure/sizes.mjs --without`). A composition takes a part, or opts in to its lazy
+  loader: a declaration (id, title, settings) that shows in the UI and loads the code at the first use, as a lazy
+  extension does. First the passes and effects (`features/canvas` registers them in every composition,
+  `features/export/plan.ts` names `DefaultCanvasEffects`): 1,264. Then one graphics backend (`dom-canvas-host.ts` brings
+  both): 1,109 with it. Then, with the engine and graphics, what is drawn, or all of the graphics after the start (about
+  600). Done when a composition that takes the loaders starts with only what the first picture needs.
 - **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
   (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
   color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
