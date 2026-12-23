@@ -6,9 +6,7 @@
 import { sameShallow } from '@molstar/core/util/object';
 import { type CSSProperties, createElement, type ReactElement, type ReactNode, useRef, useState } from 'react';
 import type { Component } from '../dom/index.js';
-import { render } from '../dom/render.js';
-import '../styles/base.js';
-import { adoptStyles, releaseStyles, type StyleRoot } from '../styles/registry.js';
+import { renderRoot } from '../styles/root.js';
 import { useClasses, useCommit } from './host.js';
 
 type Props = Readonly<Record<string, unknown>>;
@@ -113,25 +111,7 @@ function mount(host: HTMLElement, part: Component<any>, latest: { readonly curre
         ? (...args: unknown[]) => (latest.current[key] as ((...args: unknown[]) => unknown) | undefined)?.(...args)
         : props[key];
   }
-  const root = host.getRootNode() as StyleRoot;
-  adoptStyles(root);
-  // As a `UiElement` (styles §9): a root of the UI unless it is in one.
-  host.classList.toggle('msui-root', !host.parentElement?.closest('.msui-root'));
-  let remove: () => void;
-  try {
-    remove = render(() => part(given), host);
-  } catch (e) {
-    releaseStyles(root);
-    throw e;
-  }
-  return {
-    part,
-    props,
-    dispose: () => {
-      remove();
-      releaseStyles(root);
-    },
-  };
+  return { part, props, dispose: renderRoot(() => part(given), host) };
 }
 
 /** The props whose value is another: two functions are the same (the last is called), inline records by their values. */
