@@ -107,6 +107,9 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
   the menu's code loads; the list ends at a whole row, inside its stage
 - Status: `taskWaitMs`, `onTask` and `showTask`: a task shown after a while, its pill leads to its row; the log's
   entries are read whole (`LogModel.read`), arrow keys go between rows; Escape gives the focus back
+- Text that does not fit ends after a whole word, then "…", and what trails a name goes first (`CutText`, `CutLine`,
+  `CutMiddle`, `wholeWords`); the whole is shown by hover, keyboard focus or a held press
+- `ScrollArea`: everything that scrolls has one bar, never over text, right to left too
 - `FloatingCard`: a card with a title, Fold and Close over any content, without the shell
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape

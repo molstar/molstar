@@ -29,6 +29,7 @@
 | ACTION | 2026-12-23 | 1 to 5 ✓; one shape for seven; kB min: a button with a command 68.0; a menu opens in 2.4 ms (2.3); source +1,729 −1,354 | 7, none blocks: a missing command drew an empty button, a late icon never came, a slow command pressed twice ran twice; fixed | 8, none blocks: Undo could take back a load, or cost a half-filled form; a file taken for another; three tests too weak; fixed, read by the orchestrator | own actions that are no commands yet: Measure, Illumination, show-controls, pane toggles (Struct\*'s) |
 | FLOAT | 2026-12-23 | 1 to 4 ✓; one rule for seven; no box read while nothing moves; a menu built in 3.0 ms (2.4), drawn in 17 (17); 131 cases in Chrome | 8, two block: a second tap on "…" gave two menus; Seq\*'s legend's menu closed by itself; fixed | 7, none blocks: a right press gave two menus, a detached row's menu in the corner, a pen's late click; fixed, read by the orchestrator | the browser's own 200 % zoom and a real pen not tried; `StepCard`, Seq\*'s keys panel and the drag's tip place themselves (SEQDOM) |
 | FIND | 2026-12-23 | 1 to 5 ✓; one box; find's 7.6 kB load when a menu with sources opens; by keys alone at 1440 and 390 px | 8, none blocks: a count for a text no source had answered, a failure said as nothing found, focus lost from a cleared entry; fixed, and 3 more by the lane | none a second time: read by the orchestrator | Struct\* has no source of its own to find in |
+| TEXT | 2026-12-23 | 1 to 6 ✓; cut by styles alone; log 4.65 to 5.08 ms, a tree of 100,000 rows 4.07 to 4.16; Chrome, Firefox 163, Safari 27 | 11, none blocks: text gone where alt text in `content` is unknown, two tips for one hold; and by the orchestrator, Safari cut nothing (`word-break: keep-all`) | 4: tips gone after an edit by keys, Latin before Hangul, the focus's own scroll, right to left; fixed | Seq\*'s open legend keeps the browser's bar |
 
 ## Open items
 
@@ -36,7 +37,6 @@
   lane is compared with the base's failures, so ours are told from those.
 
 - Seen on the base's pictures, each for the lane named; done when its after picture is right:
-  - **failure**: a text band's bar covers the last letter (TEXT).
   - **failure**: tab labels run together at 390 px (SHELL); the selection bar covers the scale bar (TOOLS).
   - **failure**: the fold button lies over the end of Struct\*'s band, where the ruler ends (SHELL).
   - **failure**: Seq\*'s canvas stays light in blue and contrast; Struct\*'s band and toolbar keep a blue accent in contrast
@@ -52,5 +52,7 @@
 - **failure**, on the base too: the genome ring's story at 420 px usually has no legend, now and then it has (0 of 4 loads over ten
   seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
   the cause is named, and the legend is there on every load, or never by a rule (SEQDOM).
+- On the base too: a volume loaded alone shows "No structure is loaded.": `frame-on-load` runs `camera.frame`, which refuses. Done
+  when: a volume is framed, or nothing is run and nothing said (FIX).
 
 ## Questions for the next gate
