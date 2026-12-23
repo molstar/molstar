@@ -19,6 +19,9 @@ own UI and for an agent alike.
   it), behaviors (what it does on its own) and settings. `DefaultStructPluginSpec()` lists every built-in feature (the
   scene, selection, focus, the look, snapshots, the sequence band, volumes, measurements, …);
   `MinimalStructPluginSpec()` only what loading and drawing a structure needs.
+- **Canvas parts**: the shadow, the outline, multi-sampling and what else the canvas can draw with. A composition names
+  each as the part, its code in the start, or as its lazy loader, which shows in the settings and loads at the first
+  use: `FullStructPluginSpec(Canvas.with({ parts: [OcclusionPart, LazyShadow] }))`. One it does not name is not there.
 - **Extensions**: features from other packages, eager or lazy
   ([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
 - **Config**, a patch over the defaults, and **overrides** by id: take a feature, a command or a behavior out, or change
@@ -41,6 +44,7 @@ plugin.models.scene.roots.subscribe((roots) => console.log(roots.map((r) => r.la
 ```
 
 Specs: `packages/struct/plugin/_spec/architecture.md › Composition › Built-in features`,
+`packages/struct/plugin/_spec/events-and-canvas.md › Canvas › Parts`,
 `packages/struct/plugin/_spec/architecture.md › Lifecycle`, `packages/struct/plugin/_spec/commands.md › Ports`.
 
 ## Commands and their results

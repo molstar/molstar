@@ -2,8 +2,12 @@
 
 ## Status
 
-- **Proposed**, wanted by the maintainer (2026-12-23: "i think it's too big and we should address that"; optional particles, surfaces
-  and the like "makes sense"). No target is agreed; 800 to 900 kB was asked about. Nothing is built.
+- **In progress**, wanted by the maintainer (2026-12-23: "i think it's too big and we should address that"; optional particles, surfaces
+  and the like "makes sense"). No target is agreed; 800 to 900 kB was asked about.
+- **Step 1 is built** (branch `claude/struct-plugin-parts`; the canvas's Parts section of Struct\*'s plugin spec): minimal 1,375 → 1,265,
+  every feature with loaders 1,435 (default, every part in the start, as before: 1,541), the Struct\* app's start 1,856 → 1,819.
+  The compositions: the minimal takes neither, the default every part, the app the parts its first picture draws with and loaders for
+  those off by default.
 
 ## Measured
 
@@ -57,7 +61,7 @@ themselves should be "opt in" though".
 - The two have entries of their own, so a bundle carries only what it names: a loader never imports its part but by `import()`.
 
 In place, by the part's own choice and not the composition's: color and size themes (`features/look/engine-themes.ts`), particles, volumes and MolViewSpec (`lazyChunk`), a command's run
-(`lazyRuns`). In place as the rule says: extensions (`LazyStructExtension`). Not in place: anything the canvas draws with. The engine's lists of effects and passes
+(`lazyRuns`). In place as the rule says: extensions (`LazyStructExtension`). The canvas's effects and passes (step 1). The engine's lists of effects and passes
 tell of a change (`canvas3dEffects`, `canvas3dPasses`), so one can join after the canvas is made; the effects' settings are in a file of
 their own (`canvas3d/effects/params.ts`), their code is not needed to show them.
 
@@ -65,15 +69,15 @@ What each lazy loader has to answer:
 
 - **Opening**: a session, a link, an undo or a preset that names it loads it first, then draws; no frame without it is taken for done.
 - **Export**: an image waits for what its settings name.
-- **Loading and failing**: the setting shows it is loading; failed, it says so and goes back, and a second try loads again.
+- **Loading and failing**: the setting shows it is loading; failed, it says so and keeps what was asked for (a session must not lose it to
+  a lost connection), and a second try loads again.
 - **On by default**: such a part loads at once after the start, so it helps the first response, not the total. Which are, is listed first.
 - **One file**: a build without split code carries all of it; it must work there too.
 
 ## Steps
 
-1. **The optional passes and effects: a part, or a lazy loader** (up to 111 kB out of the start of who takes the loader). Struct\*'s own to do: `features/canvas`
-   registers `DefaultPasses` and `DefaultEffects` in every composition, and `features/export/plan.ts` names `DefaultCanvasEffects`,
-   where it could read what is registered.
+1. **The optional passes and effects: a part, or a lazy loader** (up to 111 kB out of the start of who takes the loader). Built. Of the
+   111, antialiasing is 46 (SMAA's tables) and on by default: with it from the start an app saves about 36.
 2. **One backend can be built, then only the browser's is loaded** (105 to 152 kB). The build's alias of `gl/backends/default` works for
    the plugin; the viewer's `dom-canvas-host.ts` imports all three lists. Making a context waits already.
 3. **What is drawn, by the same rule**: surfaces made on the GPU, particles, merged and paged drawing, volumes, labels: a loader's code comes when the
@@ -86,8 +90,6 @@ What each lazy loader has to answer:
 
 ## Open questions
 
-- Which form each shipped composition takes: by the rule the default keeps the parts; whether the minimal takes the loaders or neither,
-  and whether the Struct\* app takes loaders.
 - Whether what is lazy today by its own choice (themes, particles, volumes) gets a form in the start too.
 - The target, and what it counts: gzip or brotli, the minimal or the default composition.
 - Whether 3 is worth its work if 5 is done.
