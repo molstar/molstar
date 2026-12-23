@@ -195,6 +195,6 @@ function bindCardWidth(el: HTMLElement, shell: ShellModel, def: ShellViewDef, co
 /** The layers' part drawn (shell §2.2): the card over the right column, the page over the main area, the modal over all. */
 export const layersView: PartView = {
   dock: ({ shell, bodies }) => <CardHost shell={shell} bodies={bodies} />,
-  main: ({ shell, bodies }) => <PageHost shell={shell} bodies={bodies} />,
+  cover: ({ shell, bodies }) => <PageHost shell={shell} bodies={bodies} />,
   over: ({ shell, bodies }) => <ModalHost shell={shell} bodies={bodies} />,
 };

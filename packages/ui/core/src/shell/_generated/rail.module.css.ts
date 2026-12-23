@@ -10,22 +10,12 @@ import { defineStyles } from '../../styles/registry.js';
 
 export const classes = {
   'caption': 'msui-shell-rail-caption',
-  'corner': 'msui-shell-rail-corner',
   'foot': 'msui-shell-rail-foot',
   'rail': 'msui-shell-rail-rail',
   'section': 'msui-shell-rail-section',
 } as const;
 
 defineStyles('shell/rail.module.css', `@layer msui.components {
-.msui-shell-rail-corner {
-  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
-  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
-  z-index: 1;
-  gap: var(--msui-space-1);
-  display: flex;
-  position: absolute;
-}
-
 .msui-shell-rail-rail {
   width: var(--msui-shell-rail);
   min-height: 0;

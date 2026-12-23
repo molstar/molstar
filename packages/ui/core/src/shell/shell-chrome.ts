@@ -9,7 +9,7 @@ import type { ShellMode } from './shell-types.js';
 
 /**
  * The frame's chrome (shell §2, §3.9), a collaborator of `ShellModel`: expanded and fullscreen; the shell's width, the
- * main area's size and the mode (compact only with its part, `compact.ts`).
+ * main area's size and the mode (compact only where a part draws it, `PartView.compact`).
  */
 export class ShellChrome {
   readonly widthState = new State(0);

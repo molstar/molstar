@@ -34,6 +34,7 @@ import { FreeRect, type GroupShows } from './free-rect.js';
 import { paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
+import { frameShows } from './view-helpers.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { reordered, ViewRegistry } from './view-registry.js';
@@ -230,7 +231,7 @@ export class ShellModel {
       options.mode ?? 'auto',
       options.compactWidth ?? 720,
       labels.fullscreenUnavailable,
-      parts.has('compact'),
+      parts.list().some((p) => !!p.view?.compact),
     );
     this.source = options.source;
     this.labels = labels;
@@ -803,7 +804,10 @@ export class ShellModel {
       const refused = this.#acts.closeRefusal(ref, person ? 'person' : 'app');
       const title = this.paneTitle(ref).value;
       if (!refused) this.#act(options, () => this.#moves.close(ref));
-      if (!refused && person) this.#acts.say(this.labels.hiddenMessage(title));
+      if (!refused && person) {
+        const alone = this.#chrome.modeState.value !== 'compact' && !frameShows(this, this.#layout.value);
+        this.#acts.say(this.labels.hiddenMessage(title, alone));
+      }
       return refused;
     });
   }

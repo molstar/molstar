@@ -34,6 +34,7 @@ import { DockTree } from './dock-tree.js';
 import { Region } from './region-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
+import { PutBack } from './put-back-view.js';
 import { BottomHandle, FoldedEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
@@ -275,10 +276,20 @@ export function ShellView(props: ShellViewProps) {
       </>
     ) as Node,
   );
-  // Over the main area, in it in every mode: the parts', then the folded bottom group's button (the desktop's).
+  // Over the main area, in it in every mode, in the order Tab and F6 take: the parts' (windows), the folded bottom
+  // group's button (the desktop's), what covers them (a maximized pane, a page), the corner.
   mainArea.append(
-    slot(host, views, 'main'),
-    (<Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>) as Node,
+    (
+      <>
+        {slot(host, views, 'main')}
+        <Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>
+        {slot(host, views, 'cover')}
+        <div class={classes.corner}>
+          <PutBack shell={shell} />
+          {slot(host, views, 'corner')}
+        </div>
+      </>
+    ) as Node,
   );
   return root;
 }

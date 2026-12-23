@@ -353,16 +353,14 @@ export function MaximizedHost(props: { shell: ShellModel; bodies: ViewBodies }) 
  */
 export const windowsView: PartView = {
   main: ({ shell, bodies }) => (
-    <>
-      <Show when={derive(shell.mode, (m) => m !== 'compact')}>
-        {() =>
-          activity(
-            derive(shell.page, (p) => !p),
-            () => <WindowsLayer shell={shell} bodies={bodies} />,
-          )
-        }
-      </Show>
-      <MaximizedHost shell={shell} bodies={bodies} />
-    </>
+    <Show when={derive(shell.mode, (m) => m !== 'compact')}>
+      {() =>
+        activity(
+          derive(shell.page, (p) => !p),
+          () => <WindowsLayer shell={shell} bodies={bodies} />,
+        )
+      }
+    </Show>
   ),
+  cover: ({ shell, bodies }) => <MaximizedHost shell={shell} bodies={bodies} />,
 };

@@ -58,8 +58,9 @@ keeps its state (a canvas is not rebuilt).
   nothing: absent, the simpler). The layout menu (Float, Dock, Split below, …) is a right-click or Shift+F10 on the
   header (and on a tab or a rail button); a ⋯ button for it only with `ShellView`'s `viewMenu`. Why: closing is what a
   header's button is for; moving a view is rarer. The person's ✕ or Remove from layout (`close` by the person) says
-  "<title> hidden. Put back from ⋯" (`hiddenMessage`) in the polite status (`ShellModel.said`, said by the announcer,
-  dom §7); the app's close is silent. Why: nothing else says a hidden view is not lost.
+  "<title> hidden. Put back from ⋯", or "from the eye button" when no frame shows (`hiddenMessage`), in the polite
+  status (`ShellModel.said`, said by the announcer, dom §7); the app's close is silent. Why: nothing else says a hidden
+  view is not lost.
 - **The header's order** (a docked view's): the title (or tabs), its `kind`, the view's own actions, ⋯ (the layout menu:
   Fold, Move to ›, Float, Dock right, Remove from layout, Reset location, Layouts ›, Reset layout, Put back ›), then at
   the outer end ✕ and the **fold button** (the group's: it folds the column to its edge or into the rail, a lower group
@@ -117,12 +118,12 @@ keeps its state (a canvas is not rebuilt).
   a visible control in every layout. Every frame's ⋯ and pane menu end with **Put back ›** (`putBackMenu`), its submenu
   every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) only while a view is hidden
   and no frame shows whose ⋯ could put it back (a group open: not folded, its column not folded or gone with the rail, a
-  view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no rail
-  column, or `layout.rail` false), the main area's top-right corner has it on the same condition (`MainCorner`, before
-  the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of them folds to its
-  edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10 too) is
-  the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its top
-  overlay.
+  view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no such
+  part, no rail column, or `layout.rail` false), the main area's top-right corner has it on the same condition
+  (`PutBack`, the core's, before the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a
+  column of them folds to its edge, and with only the content left no frame shows a ⋯: a view hidden there would be
+  lost. A tab's (Shift+F10 too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in
+  the main area and its top overlay.
 - **The rail's toggle** (`railToggle` prop, default on): a Hide button (`railHideIcon`: Lucide's `panel-right-close`, a
   panel closing toward the rail's side, the shell's end edge; `panel-left-close` where the shell's direction is
   right-to-left (`isRtl`, read once the rail is in the document), the rail then on the left; the rail menu's Hide the

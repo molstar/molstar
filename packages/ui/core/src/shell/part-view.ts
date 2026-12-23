@@ -35,14 +35,19 @@ export interface PartView {
   // In the main area, in every mode
   /** Over the content and its panes, under the app's chrome (`ShellViewProps.over`). */
   readonly content?: PartSlot;
-  /** Over the app's chrome. */
+  /** Over the app's chrome (windows), under the folded bottom group's button. */
   readonly main?: PartSlot;
+  /** Over all of that, covering it (a maximized pane, a page). */
+  readonly cover?: PartSlot;
+  /** In its top corner that no docked part covers, over the covers, after Put back (the rail's toggle). */
+  readonly corner?: PartSlot;
   // In the desktop layout
   /** In the docked tree's box, over its columns. */
   readonly dock?: PartSlot;
   /** Beside the docked tree, at the shell's end edge. */
   readonly beside?: PartSlot;
-  /** In place of the desktop layout while the mode is `compact`: it holds the main area. The first part's that has it. */
+  /** In place of the desktop layout while the mode is `compact`: it holds the main area. The first part's that has it;
+   * without any the shell stays in its desktop mode at every width. */
   readonly compact?: PartSlot;
   /** Over the whole shell. */
   readonly over?: PartSlot;

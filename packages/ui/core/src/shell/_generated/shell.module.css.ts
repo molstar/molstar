@@ -12,6 +12,7 @@ export const classes = {
   'acrossBar': 'msui-shell-acrossBar',
   'badge': 'msui-shell-badge',
   'bottomHandle': 'msui-shell-bottomHandle',
+  'corner': 'msui-shell-corner',
   'dock': 'msui-shell-dock',
   'edge': 'msui-shell-edge',
   'edgeButton': 'msui-shell-edgeButton',
@@ -512,6 +513,15 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
   background: var(--msui-surface-raised);
   box-shadow: var(--msui-float);
+  display: flex;
+  position: absolute;
+}
+
+.msui-shell-corner {
+  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
+  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
+  z-index: 1;
+  gap: var(--msui-space-1);
   display: flex;
   position: absolute;
 }

@@ -56,13 +56,14 @@ export class DockFolds {
   /** The parts read from the boxes (at the drag's start, and after each change). */
   read(boxes: DockBoxes): void {
     const l = this.#shell.layout.value;
-    const rail = railGroup(l);
+    // (without the rail its group is as any other: folded to its header, or to the right edge's strip)
+    const rail = this.#shell.hasPart('rail') ? railGroup(l) : undefined;
     this.#folded = [];
     // A folded header (a lower group of an edge container, a group the person folded to its header).
     for (const g of boxes.groups) if (g.id !== rail?.id && isFolded(l, g.id)) this.#folded.push(g);
     // The rail's group folded: the rail itself is where it unfolds.
     if (rail?.fold && boxes.rail) this.#folded.push({ id: rail.id, box: boxes.rail.box });
-    // The left edge strip's groups, the bottom's button.
+    // The edge strips' groups, the bottom's button.
     if (boxes.folds) for (const f of boxes.folds) if (isFolded(l, f.id)) this.#folded.push(f);
     for (const o of this.#opened) o.box = this.#region(boxes, o);
   }

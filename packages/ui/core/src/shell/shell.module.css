@@ -552,6 +552,17 @@
   box-shadow: var(--msui-float);
 }
 
+/* The main area's top right corner no docked part covers (`--msui-shell-free-*`): Put back, then what the parts put
+   there (the rail's toggle). */
+.corner {
+  position: absolute;
+  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
+  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
+  z-index: 1;
+  display: flex;
+  gap: var(--msui-space-1);
+}
+
 /* A view's badge (shell §2, badges): a pill in the accent at its button's top right, taking no pointer. */
 .badge {
   position: absolute;
