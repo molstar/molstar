@@ -4,11 +4,17 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { viewIdOf } from './shell-types.js';
+import { columnFolded, isFolded } from './folds.js';
 import {
+  allGroups,
   type GroupNode,
+  homeOf,
+  inRegion,
   type LayoutIndex,
   type LayoutNode,
   layoutIndex,
+  railGroup,
   type Rect,
   type ShellLayout,
   type ViewRef,
@@ -42,8 +48,9 @@ export function shownViews(shell: ShellModel, g: GroupNode | undefined): ViewRef
 }
 
 /** Whether a group has a view that shows (no list made: asked per node while the tree's state is written). */
-export function hasShown(shell: ShellModel, g: GroupNode): boolean {
-  for (const v of g.views) if (shell.shows(v)) return true;
+export function hasShown(shell: ShellModel, g: GroupNode, l: ShellLayout = shell.layout.value): boolean {
+  for (const v of g.views)
+    if (shell.view(v) && !shell.absent.value.has(viewIdOf(v)) && !l.hidden.includes(v)) return true;
   return false;
 }
 
@@ -105,10 +112,27 @@ export function isRemovable(shell: ShellModel, ref: ViewRef | undefined): boolea
 
 /** A group's views closed by the person's ✕ (a window's, a pane's): one act, one undo step (docking L2). */
 export function closeViews(shell: ShellModel, views: readonly ViewRef[]): void {
-  const commit = shell.layoutStep();
-  try {
-    for (const v of views) shell.close(v, { by: 'person' });
-  } finally {
-    commit();
-  }
+  const by = { by: 'person' } as const;
+  shell.act(by, () => {
+    for (const v of views) shell.close(v, by);
+  });
+}
+
+/**
+ * Whether a frame shows whose ⋯ could put a hidden view back (shell §3.1): a group that is open (not folded, its column
+ * not folded or gone with the rail) with a view that shows; a canvas alone in a pane (no header) is none.
+ */
+export function frameShows(shell: ShellModel, l: ShellLayout): boolean {
+  const open = (g: GroupNode) => !g.fold && hasShown(shell, g);
+  const gone = (g: GroupNode) => {
+    const home = homeOf(l, g.id);
+    if (home === 'right' && shell.hasPart('rail') && (!l.rail || !railGroup(l))) return true;
+    return isFolded(l, g.id) || ((home === 'left' || home === 'right') && columnFolded(l, home, open));
+  };
+  return allGroups(l).some((g) => {
+    if (gone(g)) return false;
+    const shown = shownViews(shell, g);
+    if (shown.length === 0) return false;
+    return !(shown.length === 1 && shell.view(shown[0])?.canvas && inRegion(l, g.id));
+  });
 }

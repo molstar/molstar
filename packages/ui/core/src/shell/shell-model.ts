@@ -7,12 +7,13 @@
 import type { ActionSource } from '../components/action/action.js';
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import {
+  isRefusal,
   findView,
-  type GroupNode,
   inRegion,
   layoutIndex,
   type DockTarget,
   type MoveRules,
+  noPart,
   type Refusal,
   type Rect,
   raiseWindow,
@@ -23,21 +24,28 @@ import {
   type ViewRef,
 } from './layout.js';
 
-import { foldGroup, isFolded, restGroup, toggleFold, unfoldGroup, wakeGroup } from './folds.js';
+import { foldGroup, isFolded, restGroup, unfoldGroup, wakeGroup } from './folds.js';
 import { giveWay } from './give-way.js';
+import { Holds } from './holds.js';
+import { LayoutChanges } from './layout-changes.js';
 import { defaultLayoutOf, LayoutStore } from './layout-store.js';
 import { PaneState } from './pane-state.js';
-import { FreeRect } from './free-rect.js';
-import { fitWindows } from './region-sizes.js';
+import { FreeRect, type GroupShows } from './free-rect.js';
+import { paneNodeIn } from './region-sizes.js';
 import { RegionSizing } from './region-sizing.js';
 import { ShellChrome } from './shell-chrome.js';
-import { ShellRegion } from './shell-region.js';
+import { frameShows } from './view-helpers.js';
 import { DefaultShellLabels, type ShellLabels } from './shell-labels.js';
 import { type PlacementHost, placeMissing, placementOf } from './view-placement.js';
 import { reordered, ViewRegistry } from './view-registry.js';
+import { ShellHolds } from './shell-holds.js';
 import { ShellMoves } from './shell-moves.js';
-import { type PlaceResult, type StagePlacement, StagePlacements } from './placements.js';
-import { BandCap, ShellBands } from './bands.js';
+import type { PlaceResult, StagePlacement, StagePlacements } from './placements.js';
+import type { BandsModel, ShellBands } from './bands.js';
+import type { LayersModel, ShellLayers } from './layers.js';
+import { LayoutAside } from './layout-aside.js';
+import { type ShellPart, ShellParts } from './shell-part.js';
+import type { WindowsModel } from './windows.js';
 import { ChangedViews } from './changed-views.js';
 import { PersonActs } from './person-acts.js';
 import { ViewState } from './view-state.js';
@@ -46,11 +54,20 @@ import {
   type ActOptions,
   type Docking,
   type GridShape,
+  type HoldOptions,
   type Insets,
-  isLayerHome,
   keyOf,
+  type LayoutBy,
+  type LayoutChange,
+  type LayoutHold,
   type NamedLayout,
+  type OpenLayer,
+  type PaneInsets,
+  type PanePort,
+  type PaneStatus,
   type RailItem,
+  ruledByPerson,
+  type ShellMode,
   type ShellOptions,
   type ShellSection,
   type ShellViewDef,
@@ -66,8 +83,12 @@ export {
   type BandHeader,
   type BandOptions,
   type Docking,
+  type HoldOptions,
   type Insets,
   keyOf,
+  type LayoutBy,
+  type LayoutChange,
+  type LayoutHold,
   type NamedLayout,
   type OpenLayer,
   type PaneInsets,
@@ -117,6 +138,9 @@ const sameInsets = (a: ContentInsets, b: ContentInsets) =>
   a.bottomLeft === b.bottomLeft &&
   a.bottomRight === b.bottomRight;
 
+/** No layer open: a shell without the part. */
+const NoLayer = new State<OpenLayer | undefined>(undefined).asReadonly;
+
 /** A number for each model (`ShellModel.uid`: ids of its elements unique on a page with several shells). */
 let nextShellId = 1;
 
@@ -125,7 +149,7 @@ let nextShellId = 1;
  * saves and restores), what is open in the layers over it, the mode. Operations are named for what a person does; each
  * is one change of the layout.
  */
-export class ShellModel extends ShellRegion {
+export class ShellModel {
   /** What is registered (`view-registry.ts`): the views and which are absent are read here. */
   readonly #registry: ViewRegistry;
   readonly #views: State<ReadonlyMap<string, ShellViewDef>>;
@@ -137,12 +161,13 @@ export class ShellModel extends ShellRegion {
   readonly #moves: ShellMoves;
   /** The person's acts (`person-acts.ts`): the chosen views, the lock, the rules, the layout's undo. */
   readonly #acts: PersonActs;
-  /** The views placed on the stage (shell §2.1, `placements.ts`): `over`, the last placements, the motion. */
-  readonly placements: StagePlacements;
-  /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. */
-  readonly bands: ShellBands;
-  /** The cap per edge (shell §2.1, A cap per edge; `bands.ts`): every write capped; `place` says what it folded. */
-  readonly #cap: BandCap;
+  /** Who changes the layout and who is told (`layout-changes.ts`), what holds have of it (`holds.ts`, `shell-holds.ts`). */
+  readonly #changes: LayoutChanges;
+  readonly #holds = new Holds();
+  readonly #held: ShellHolds;
+  /** What the shell has beyond its core (shell §2.2, `shell-part.ts`), and what a layout has of a part it has not. */
+  readonly #parts: ShellParts;
+  readonly #aside: LayoutAside;
   /** The views changed out of sight (shell §3.2, `changed-views.ts`): `markChanged`'s, cleared when they show. */
   readonly changedViews: ChangedViews;
   /** A view's own state (`view-state.ts`): its subject and section focus. */
@@ -156,8 +181,6 @@ export class ShellModel extends ShellRegion {
   readonly #sizing: RegionSizing;
   readonly #hiddenViews: ReadonlyState<readonly ViewRef[]>;
   readonly #railShown: ReadonlyState<boolean>;
-  /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
-  readonly #lastRects = new Map<ViewRef, Rect>();
   /** The shell's words (shell §6): the app's (`ShellOptions.labels`) over `DefaultShellLabels`, merged once. */
   readonly labels: ShellLabels;
   /** What reads the rail's items that name a command (`ShellOptions.source`). */
@@ -175,6 +198,10 @@ export class ShellModel extends ShellRegion {
   readonly free: ReadonlyState<Rect>;
   /** What the docked parts cover of each edge of the main area: `free`'s distance from them. */
   readonly freeInsets: ReadonlyState<Insets>;
+  /** What the docked parts alone cover of them: what lies along the content (a band) is not in it. */
+  readonly dockedInsets: ReadonlyState<Insets>;
+  /** What `partDraws` reads. */
+  readonly drawnByParts: readonly ReadonlyState<unknown>[];
   /** The content's share of the free rectangle (shell §2.1): `free` less the panes placed beside the content. */
   readonly contentRect: ReadonlyState<Rect>;
   // The content share's insets (shell §2.1)
@@ -198,46 +225,41 @@ export class ShellModel extends ShellRegion {
 
   constructor(options: ShellOptions = {}) {
     const labels: ShellLabels = Object.freeze({ ...DefaultShellLabels, ...options.labels });
-    // the chrome first: the base reads it (`ShellPresentation`); its lookup of a view is this model's, once made
-    let self: ShellModel | undefined;
-    const view = (id: string) => self?.view(id);
-    const chrome = new ShellChrome(
+    const parts = new ShellParts(options.parts);
+    this.#parts = parts;
+    this.#chrome = new ShellChrome(
       options.mode ?? 'auto',
       options.compactWidth ?? 720,
       labels.fullscreenUnavailable,
-      view,
+      parts.list().some((p) => !!p.view?.compact),
     );
-    // the main area's panes and sizes (`shell-region.ts`): the base's operations over the parts made below
-    super(chrome, {
-      panes: () => self!.#panes,
-      sizing: () => self!.#sizing,
-      moves: () => self!.#moves,
-      layout: () => self!.#layout.value,
-      act: (options, fn, locks) => self!.#act(options, fn, locks),
-    });
     this.source = options.source;
-    self = this;
-    this.#chrome = chrome;
     this.labels = labels;
-    this.folds = { bottomFold: options.bottomFold ?? 'rail' };
-    this.dropOutside = options.dropOutside ?? 'float';
+    this.#aside = new LayoutAside((id) => parts.has(id));
+    this.folds = { bottomFold: parts.has('rail') ? (options.bottomFold ?? 'rail') : 'handle' };
+    this.dropOutside = parts.has('windows') ? (options.dropOutside ?? 'float') : 'cancel';
     this.docking = options.docking ?? 'beside';
     this.focusOnPress = options.focusOnPress ?? this.docking === 'over';
     this.#registry = new ViewRegistry({
-      place: (defs) => this.#setLayout(placeMissing(this.#placement, this.#layout.value, defs)),
-      dropLayers: (removed) => this.#chrome.dropViews(removed),
+      place: (defs) =>
+        this.#as('app', () => {
+          const l = this.#layout.value;
+          this.#setLayout(this.#aside.closed(placeMissing(this.#placement, l, defs), l));
+        }),
       // contributions by state (shell §2): an order that changes moves the view's tabs only
-      reorder: (id) => this.#setLayout(reordered(this.#layout.value, id, (r) => this.view(r))),
+      reorder: (id) => this.#as('app', () => this.#setLayout(reordered(this.#layout.value, id, (r) => this.view(r)))),
     });
     this.#views = this.#registry.views;
     this.#absent = this.#registry.absent;
     this.#placement = placementOf(
       (id) => this.view(id),
       options,
+      { home: (id) => parts.home(id), hasPart: (id) => parts.has(id) },
       () => this.free.value,
     );
-    this.#layout = new State(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts));
+    this.#layout = new State(this.#aside.take(validateLayout(options.layout) ?? defaultLayoutOf(options.layouts)));
     if (this.#chrome.modeOptionState.value === 'embedded') this.#layout.set(setRail(this.#layout.value, false));
+    this.#changes = new LayoutChanges(this.#layout, () => this.unheld);
     // A new list only when it changes (every layout write makes a new array).
     this.#hiddenViews = derive(
       this.#layout,
@@ -249,9 +271,12 @@ export class ShellModel extends ShellRegion {
       layout: this.#layout,
       area: this.#chrome.areaState,
       width: this.#chrome.widthState,
+      holds: this.#holds,
       groupShows: this.#groupShows,
+      rail: parts.has('rail'),
       setLayout: (l) => this.#setLayout(l),
-      personAct: () => this.#acts?.inStep ?? false,
+      write: (op, fitted) => void this.#write(op, undefined, fitted),
+      personAct: () => (this.#acts?.inStep ?? false) && !this.#holding,
       desktop: () => this.#chrome.modeState.value === 'desktop',
       unmaximize: () => this.#maximized.set(undefined),
       gridArea: () => this.#docked.value,
@@ -264,15 +289,37 @@ export class ShellModel extends ShellRegion {
       groupShows: this.#groupShows,
       view: (id) => this.view(id),
       mainTitle: this.labels.mainTitle,
-      setLayout: (l) => this.#setLayout(l),
-      float: (pane) => this.float(pane),
+      write: (op, reveal) => this.#write(op, reveal),
+      float: (pane) => void this.float(pane),
       close: (pane) => this.close(pane),
     });
     this.#maximized = this.#panes.maximizedState;
-    const f = new FreeRect(options, this.#layout, this.#chrome, this.#registry, this.#groupShows, this.#maximized);
+    // the parts are made with the free rectangle: between what is docked, where they lie, and what they leave of it
+    const f = new FreeRect(
+      { docking: options.docking, rail: parts.has('rail') },
+      this.#layout,
+      this.#chrome,
+      this.#registry,
+      this.#groupShows,
+      this.#maximized,
+      ({ docked, dockedInsets }) =>
+        parts.start({
+          shell: this,
+          options,
+          edit: (o, op) => this.#edit(o, op),
+          docked,
+          dockedInsets,
+          groupShows: this.#groupShows,
+          forget: (ref) => {
+            this.#panes.forget(ref);
+            this.#viewState.forget(ref);
+          },
+        }),
+    );
     ({ free: this.free, contentRect: this.contentRect, insets: this.freeInsets } = f);
     this.#docked = f.docked;
-    this.#panes.setBandsOver(derive(f.geometry, (g) => g.over));
+    this.dockedInsets = f.dockedInsets;
+    this.#panes.setBandsOver(derive(f.parts, (g) => g.over));
     this.stageInsets = derive(
       [f.contentBoxInsets, this.#panes.insets('content')],
       (b, covers): ContentInsets => ({
@@ -297,13 +344,16 @@ export class ShellModel extends ShellRegion {
         placement: this.#placement,
         views: () => [...this.#views.value.values()],
         view: (id) => this.view(id),
-        lastRects: this.#lastRects,
+        aside: this.#aside,
+        holds: this.#holds,
         setLayout: (l, reveal) => this.#setLayout(l, reveal),
+        write: (op, reveal) => this.#write(op, reveal),
+        setWhole: (l) => this.#hold(this.#sizing.fitted(this.#holds.over(l))),
         move: (ref, target, rules) => this.#moves.move(ref, target, rules),
         dock: (ref, rules) => this.#moves.dock(ref, undefined, rules),
         clearSteps: () => this.#acts.clear(),
         forgetSession: () => {
-          this.#lastRects.clear();
+          this.#windows()?.forget();
           this.#moves.clearOver();
           this.#maximized.set(undefined);
         },
@@ -313,26 +363,31 @@ export class ShellModel extends ShellRegion {
       options.layout ? undefined : options.layouts?.[0]?.id,
     );
     // an undone value is placed as a restore places it (a view registered since keeps its place), the steps kept
-    const persisted = () => this.#sizing.persisted(this.#layout.value);
     this.#acts = new PersonActs(
       {
         layout: this.#layout,
         moves: (r) => this.view(r)?.moves,
         removable: (r) => this.view(r)?.removable !== false,
-        persisted,
-        apply: this.#store.apply,
+        persisted: this.#store.kept,
+        hasPart: (id) => parts.has(id),
+        held: () => this.#holds.claimed(),
+        taken: () => this.#holds.taken,
+        unheld: () => this.unheld,
+        apply: (l, held) => {
+          this.#holds.recall(held);
+          this.#store.apply(l);
+        },
         edited: () => this.#store.edited(),
       },
       options,
     );
     this.#moves = new ShellMoves({
       layout: this.#layout,
-      setLayout: (l, reveal) => this.#setLayout(l, reveal),
+      write: (op, reveal) => this.#write(op, reveal),
+      unheld: () => this.unheld,
       view: (id) => this.view(id),
       placement: this.#placement,
-      area: this.#chrome.areaState,
-      mode: this.#chrome.modeState,
-      lastRects: this.#lastRects,
+      windows: () => this.#windows(),
       shows: (ref) => this.shows(ref),
       showPanes: () => {
         if (this.#chrome.expandedState.value) this.#chrome.expandedState.set(false);
@@ -340,28 +395,71 @@ export class ShellModel extends ShellRegion {
       },
     });
     giveWay(this.#layout, this.#absent, (l) => this.#setLayout(l)); // a conditional view gives way (`give-way.ts`)
-    this.placements = new StagePlacements(this, (ref) => {
-      this.#panes.forget(ref);
-      this.#viewState.forget(ref);
-    });
-    this.bands = new ShellBands(this, f, (o, op) => this.#fold(o, op), options.band);
-    // a cap per edge (shell §2.1): the starting layout capped too
-    this.#cap = new BandCap(this, this.bands.maxOpen, (o, op) => this.#fold(o, op));
+    // the starting layout as the parts leave it (a cap per edge: shell §2.1)
     this.#setLayout(this.#layout.value);
-    const layered = (ref: ViewRef) => this.#chrome.layered(ref) || this.placements.holds(ref);
+    const drawn = (this.drawnByParts = parts.drawn());
+    this.#held = new ShellHolds({
+      layout: this.#layout,
+      holds: this.#holds,
+      changes: this.#changes,
+      sizing: this.#sizing,
+      write: (l) => this.#hold(l),
+      fit: (l) => parts.fit(this.#aside.without(l)),
+      here: (ref) =>
+        !!this.view(ref) &&
+        !this.#absent.value.has(viewIdOf(ref)) &&
+        (parts.draws(ref) || (!!findView(this.#layout.value, ref) && !this.#layout.value.hidden.includes(ref))),
+      sources: [this.#views, this.#absent, ...drawn],
+    });
     this.changedViews = new ChangedViews({
       known: (ref) => !!this.view(ref),
-      here: (ref) => !!this.view(ref) && (!!findView(this.#layout.value, ref) || layered(ref)),
-      sources: [
-        this.#layout,
-        this.#views,
-        this.card,
-        this.page,
-        this.modal,
-        this.placements.over,
-        this.placements.inPlace,
-      ],
+      here: (ref) => !!this.view(ref) && (!!findView(this.#layout.value, ref) || parts.draws(ref)),
+      sources: [this.#layout, this.#views, ...drawn],
     });
+  }
+
+  /** Whether the shell has a part (shell §2.2): `windows`, `bands`, `layers`, `placements`, `rail`, `compact`, `dragging`, an app's own. */
+  hasPart(id: string): boolean {
+    return this.#parts.has(id);
+  }
+
+  /** The shell's parts, in the order given (shell §2.2). */
+  get parts(): readonly ShellPart[] {
+    return this.#parts.list();
+  }
+
+  /** Whether a part draws `ref` outside the layout (a card, over the content, an app's own part); `drawnByParts` is what it reads. */
+  partDraws(ref: ViewRef): boolean {
+    return this.#parts.draws(ref);
+  }
+
+  /** What a part offers (`PartModel.api`), or none: it offers nothing, or is not there. */
+  part<T>(id: string): T | undefined {
+    return this.#parts.model(id)?.api as T | undefined;
+  }
+
+  #need<T>(id: string): T {
+    const api = this.part<T>(id);
+    if (!api) throw new Error(`The shell has no part "${id}" (ShellOptions.parts): ask hasPart first.`);
+    return api;
+  }
+
+  /** The views placed on the stage (shell §2.1, `placements.ts`): `over`, the last placements, the motion. Its part's (§2.2). */
+  get placements(): StagePlacements {
+    return this.#need('placements');
+  }
+
+  /** The bands along the content's edges (shell §2.1, Bands; `bands.ts`): their mode, order, size and fold. Its part's (§2.2). */
+  get bands(): ShellBands {
+    return this.#need('bands');
+  }
+
+  get #layers(): ShellLayers | undefined {
+    return this.#parts.model<LayersModel>('layers')?.api;
+  }
+
+  #windows(): WindowsModel | undefined {
+    return this.#parts.model<WindowsModel>('windows');
   }
 
   /** What the shell says in the polite status (a view hidden by the person; a new object each time, so a repeat is heard). */
@@ -386,13 +484,27 @@ export class ShellModel extends ShellRegion {
 
   /** Runs `fn` under the rules of who does it (`ActOptions`): the person's is one undo step; `locks`: refused while locked. */
   #act<T>(options: ActOptions | undefined, fn: (rules: MoveRules) => T, locks = false): T | undefined {
-    if (locks && options?.by === 'person' && this.#acts.locked.value) return undefined;
-    return this.#acts.act(options?.by ?? 'app', fn);
+    const person = ruledByPerson(options);
+    if (locks && person && this.#acts.locked.value) return undefined;
+    return this.#as(options?.by ?? 'app', () => this.#acts.act(person ? 'person' : 'app', fn));
+  }
+
+  /**
+   * Several operations as one act (each says who does it too): one change told, one undo step when the person's. A
+   * gesture over time is `layoutStep`.
+   */
+  act(options: ActOptions, fn: () => void): void {
+    this.#act(options, fn);
+  }
+
+  /** Runs `fn` as an act of `by`'s: what it changes is told once, at its end (`onChange`). */
+  #as<T>(by: LayoutBy, fn: () => T): T {
+    return this.#changes.as(by, fn);
   }
 
   /** Takes the person's last layout step back (docking L2, Undo); false when there is none or the layout is locked. */
-  undoLayout(): boolean {
-    return this.#acts.undo();
+  undoLayout(options?: ActOptions): boolean {
+    return this.#as(options?.by ?? 'app', () => this.#acts.undo());
   }
 
   /** Whether there is a layout step to take back (`layoutUndoDepth` kept; a `restore` clears them). */
@@ -463,20 +575,84 @@ export class ShellModel extends ShellRegion {
     return this.#layout.asReadonly;
   }
 
-  /** Every layout write (shell §2, §2.1): the windows fitted; what refers to the layout follows it in the same batch. */
-  #setLayout(layout: ShellLayout, reveal?: ViewRef): void {
+  /**
+   * Tells `fn` every change of the layout, once an act, with who did it (shell §2, Who did it): after the act, whatever
+   * it wrote on its way. Returns the removal.
+   */
+  onChange(fn: (change: LayoutChange) => void): () => void {
+    return this.#changes.on(fn);
+  }
+
+  /**
+   * Changes the layout for a while (shell §2, Holds): `change` is a function of the layout value (`layout.ts`,
+   * `folds.ts`). Released, by its handle or with its owner, it gives back what it changed but what someone else changed
+   * since; never saved, no undo step. Several last at once and are released in any order; one of a name that is held
+   * already takes its place.
+   */
+  hold(name: string, change: (layout: ShellLayout) => ShellLayout, options?: HoldOptions): LayoutHold {
+    return this.#held.hold(name, change, options);
+  }
+
+  /** The layout without what holds changed of it: what is saved. The layout itself when nothing is held. */
+  get unheld(): ShellLayout {
+    return this.#holds.given(this.#layout.value);
+  }
+
+  /** A write of what the holds made (their own change, a layout put under them): no part of it is taken from them. */
+  #holding = false;
+  #hold(layout: ShellLayout): void {
+    const outer = this.#holding;
+    this.#holding = true;
+    try {
+      this.#setLayout(layout);
+    } finally {
+      this.#holding = outer;
+    }
+  }
+
+  /**
+   * Writes an operation (`LayoutWrite`), the one way every operation of the shell's is written. What holds changed of
+   * the layout may be as it asks already: it is asked of what they give back too (shell §2, Holds: `Holds.under`).
+   */
+  #write(op: (l: ShellLayout) => ShellLayout | Refusal, reveal?: ViewRef, fitted?: ShellLayout): Refusal | undefined {
+    const l = this.#layout.value;
+    const next = op(l);
+    const refused = isRefusal(next) ? next : undefined;
+    if (refused && refused.refused !== 'unchanged') return refused;
+    if (this.#holds.active) this.#underHolds(l, op);
+    if (refused) return refused;
+    this.#setLayout(fitted ?? (next as ShellLayout), reveal, next as ShellLayout);
+    return undefined;
+  }
+
+  /** Apart from `#write`: a write with nothing held makes no function for it (a drag's frames). */
+  #underHolds(l: ShellLayout, op: (l: ShellLayout) => ShellLayout | Refusal): void {
+    this.#holds.under(l, (x) => {
+      const under = op(x);
+      return isRefusal(under) ? x : under;
+    });
+  }
+
+  /**
+   * Every layout write (shell §2, §2.1): fitted by the parts; what refers to the layout follows it in the same batch.
+   * `asked`: the layout as its writer asked for it, before what gave way to it (a held part that gave way stays held).
+   */
+  #setLayout(layout: ShellLayout, reveal?: ViewRef, asked = layout): void {
+    // the shell's own, outside any act: what shows fitted
+    if (this.#changes && this.#changes.by === undefined)
+      return this.#as('fit', () => this.#setLayout(layout, reveal, asked));
     const prev = this.#layout.value;
-    const area = this.#chrome.areaState.value;
-    // a cap per edge (shell §2.1): kept by every write (the bands are made after the first writes)
-    const capped = this.#cap ? this.#cap.capped(layout) : layout;
-    const next = this.#sizing.clampRegion(fitWindows(capped, area, (r) => this.view(r)?.minSize));
+    // as the parts leave it (a cap per edge, the windows inside the main area: shell §2.2)
+    const fitted = this.#parts.fit(this.#aside.without(layout));
+    if (!this.#holding) this.#holds.follow(prev, asked === layout ? fitted : asked, this.#changes.by !== 'fit');
+    const next = this.#sizing.clampRegion(fitted);
     if (next === prev) return;
     batch(() => {
       this.#layout.set(next);
       this.#panes.follow(prev, next, reveal);
       const ix = layoutIndex(next);
       for (const ref of layoutIndex(prev).views.keys()) {
-        if (ix.views.has(ref) || this.#chrome.layered(ref) || this.placements.holds(ref)) continue;
+        if (ix.views.has(ref) || this.#parts.draws(ref)) continue;
         this.#panes.forget(ref);
         this.#viewState.forget(ref);
       }
@@ -485,12 +661,12 @@ export class ShellModel extends ShellRegion {
 
   /** The layout as a value to keep (shell §2, Persistence; `LayoutStore.save`): the app stores it. */
   save(): ShellLayout {
-    return this.placements.saved(this.#store.save());
+    return this.#parts.saved(this.#store.save());
   }
 
   /** A stored layout back (validated: another version or a wrong shape is ignored); returns whether it was taken. */
   restore(value: unknown): boolean {
-    return this.#store.restore(value);
+    return this.#as('restore', () => this.#store.restore(value));
   }
 
   /** The arrangements the app offers by name (`ShellOptions.layouts`); the first is the default. */
@@ -539,15 +715,16 @@ export class ShellModel extends ShellRegion {
       batch(() => {
         if ('subject' in options) this.#viewState.subjectOf(ref).set(options.subject);
         if (options.section !== undefined) this.#viewState.focusOf(ref).set(options.section);
-        if (!options.target && isLayerHome(def.home)) {
-          this.#chrome.open(ref, def, options.anchor);
+        const home = options.target ? undefined : this.#parts.home(def.home);
+        if (home?.open) {
+          home.open(ref, def, options);
           return;
         }
         // Opening a docked view (or a window) leaves Expand: what it opens must show.
         if (this.#chrome.expandedState.value) this.#chrome.expandedState.set(false);
-        // Opening a docked view leaves a card (it shows in the card's place).
-        if (this.#chrome.cardState.value && !options.target) this.#chrome.cardState.set(undefined);
-        this.#setLayout(this.#moves.shown(ref, def, options, rules), ref);
+        // Opening a docked view leaves what a part has over it (a card: it shows in the card's place).
+        if (!options.target) this.#parts.shown(ref);
+        this.#moves.show(ref, def, options, rules);
         this.#lastShow.set({ ref });
       }),
     );
@@ -567,43 +744,45 @@ export class ShellModel extends ShellRegion {
     const l = this.#layout.value;
     const place = findView(l, ref);
     if (place?.group.active === ref && !place.group.fold && !place.window && !inRegion(l, place.group.id)) {
-      this.#fold(options, (l) => foldGroup(l, place.group.id));
+      this.#edit(options, (l) => foldGroup(l, place.group.id));
       return;
     }
     // a press that unfolds is the person's act, a step as every unfold (the edge's, the rail's); one that only shows a
     // view in an open group is none (an instance as itself)
     const unfolds = !!place && !place.window && isFolded(l, place.group.id);
-    this.show(viewIdOf(ref), { key: keyOf(ref), ...(unfolds ? options : undefined) });
+    this.show(viewIdOf(ref), { key: keyOf(ref), ...options, ...(!unfolds && ({ under: 'app' } as const)) });
   }
 
   /** A write of a pure layout operation (folds, `folds.ts`; bands) through the one write; who acts is the caller's. */
-  #fold(options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout): void {
-    this.#act(options, () => this.#setLayout(op(this.#layout.value)));
+  #edit(options: ActOptions | undefined, op: (l: ShellLayout) => ShellLayout): void {
+    this.#act(options, () => this.#write(op));
   }
 
   /** The person's fold of a group, from open only (its edge, the rail, its header or its button shows). */
   fold(group: string, options?: ActOptions): void {
-    this.#fold(options, (l) => foldGroup(l, group));
+    this.#edit(options, (l) => foldGroup(l, group));
   }
 
   /** Unfolds a group whoever folded it (its column too when it is under a folded one), showing `ref` in it. */
   unfold(group: string, ref?: ViewRef, options?: ActOptions): void {
-    this.#fold(options, (l) => unfoldGroup(l, group, ref));
+    this.#edit(options, (l) => unfoldGroup(l, group, ref));
   }
 
   /** Folds a group, or unfolds it (`fold`, `unfold`). */
   toggleFold(group: string, options?: ActOptions): void {
-    this.#fold(options, (l) => toggleFold(l, group));
+    // one or the other, by what shows
+    if (isFolded(this.#layout.value, group)) this.unfold(group, undefined, options);
+    else this.fold(group, options);
   }
 
   /** The part's own fold: it has nothing to show (an open group rests; `wake` unfolds it). */
-  rest(group: string): void {
-    this.#fold(undefined, (l) => restGroup(l, group));
+  rest(group: string, options?: ActOptions): void {
+    this.#edit(options, (l) => restGroup(l, group));
   }
 
   /** The part's content came back: a group it rested unfolds; one the person folded stays folded. */
   wake(group: string): void {
-    this.#fold(undefined, (l) => wakeGroup(l, group));
+    this.#edit(undefined, (l) => wakeGroup(l, group));
   }
 
   /** An action needs this view: back if hidden, its group (and column) unfolded whoever folded it, active; raised. */
@@ -619,22 +798,16 @@ export class ShellModel extends ShellRegion {
    */
   close(ref: ViewRef, options?: ActOptions): Refusal | undefined {
     return batch(() => {
-      if (this.#chrome.closeLayer(ref)) return undefined;
-      // placed with a docked home (shell §2.1, A docked home): closed, it goes home, as `off` does
-      const p = this.placements;
-      if (
-        p.homeBound(ref) &&
-        !p.holds(ref) &&
-        p.placementOf(ref) !== 'off' &&
-        !p.refusal(ref, 'home', undefined, options?.by ?? 'app')
-      ) {
-        this.place(ref, 'home', undefined, options);
-        return undefined;
-      }
-      const refused = this.#acts.closeRefusal(ref, options?.by);
+      // a layer's view, one placed with a docked home (shell §2.1): its part closes it
+      if (this.#parts.close(ref, options)) return undefined;
+      const person = ruledByPerson(options);
+      const refused = this.#acts.closeRefusal(ref, person ? 'person' : 'app');
       const title = this.paneTitle(ref).value;
       if (!refused) this.#act(options, () => this.#moves.close(ref));
-      if (!refused && options?.by === 'person') this.#acts.say(this.labels.hiddenMessage(title));
+      if (!refused && person) {
+        const alone = this.#chrome.modeState.value !== 'compact' && !frameShows(this, this.#layout.value);
+        this.#acts.say(this.labels.hiddenMessage(title, alone));
+      }
       return refused;
     });
   }
@@ -652,9 +825,9 @@ export class ShellModel extends ShellRegion {
     return this.#act(options, (rules) => this.#moves.moveGroup(group, target, rules));
   }
 
-  /** Pops a view out into a window of its own (at its last place this session, beside `anchorRect`, or cascaded). */
-  float(ref: ViewRef, anchorRect?: Rect, options?: ActOptions): void {
-    this.#act(options, (rules) => this.#moves.float(ref, anchorRect, rules));
+  /** Pops a view out into a window of its own (at its last place this session, beside `anchorRect`, or cascaded); why not. */
+  float(ref: ViewRef, anchorRect?: Rect, options?: ActOptions): Refusal | undefined {
+    return this.#act(options, (rules) => this.#moves.float(ref, anchorRect, rules));
   }
 
   /** A view docked (from a window or the region): into `into` (a group's id; `RightGroup`), default its home. */
@@ -668,7 +841,221 @@ export class ShellModel extends ShellRegion {
   }
 
   // ---------------------------------------------------------------------------------------------------------------
+  // What is open over the layout (shell §3.6), the frame and its sizes (§3.7, §3.9)
+
+  get card(): ReadonlyState<OpenLayer | undefined> {
+    return this.#layers?.card ?? NoLayer;
+  }
+
+  get page(): ReadonlyState<OpenLayer | undefined> {
+    return this.#layers?.page ?? NoLayer;
+  }
+
+  get modal(): ReadonlyState<OpenLayer | undefined> {
+    return this.#layers?.modal ?? NoLayer;
+  }
+
+  /** Where a card's Back goes: the first card in its chain still registered; none hides Back (shell §3.6). */
+  backTarget(open: OpenLayer | undefined): OpenLayer | undefined {
+    return this.#layers?.backTarget(open);
+  }
+
+  /** The card's Back (shell §3.6): the card it came from opens again in its place; false when it came from none. */
+  back(): boolean {
+    return this.#layers?.back() ?? false;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Expand and Fullscreen (shell §3.9)
+
+  /** Expanded (shell §3.9): the shell's chrome away, the main area takes the shell; not saved, left by a docked show. */
+  get expanded(): ReadonlyState<boolean> {
+    return this.#chrome.expandedState.asReadonly;
+  }
+
+  /** Expands (`true`), steps back (`false`), or toggles (no argument). */
+  toggleExpanded(on = !this.#chrome.expandedState.value): void {
+    this.#chrome.expandedState.set(on);
+  }
+
+  /** Whether the shell is fullscreen now (the view writes back what the browser did, its own Esc included). */
+  get fullscreen(): ReadonlyState<boolean> {
+    return this.#chrome.fullscreen;
+  }
+
+  /** What was asked of fullscreen (the view does it, then writes the result); undefined: nothing pending. */
+  get fullscreenRequest(): ReadonlyState<boolean | undefined> {
+    return this.#chrome.fullscreenRequest;
+  }
+
+  /** Whether fullscreen can be asked for here, or why not (an iframe that forbids it; headless: no screen). */
+  get fullscreenAvailable(): ReadonlyState<true | string> {
+    return this.#chrome.fullscreenAvailable;
+  }
+
+  /** Asks for fullscreen (or out of it); nothing where it is not available. */
+  requestFullscreen(on?: boolean): void {
+    this.#chrome.requestFullscreen(on);
+  }
+
+  /** The view's: what the browser did (and the request is done). */
+  setFullscreen(on: boolean): void {
+    this.#chrome.setFullscreen(on);
+  }
+
+  /** The view's: whether fullscreen can be asked for, or why not. */
+  setFullscreenAvailable(available: true | string): void {
+    this.#chrome.setFullscreenAvailable(available);
+  }
+
+  get area(): ReadonlyState<{ width: number; height: number }> {
+    return this.#chrome.areaState.asReadonly;
+  }
+
+  /** The shell's own measured width (px; 0 while unmeasured, headless). */
+  get width(): ReadonlyState<number> {
+    return this.#chrome.widthState.asReadonly;
+  }
+
+  get mode(): ReadonlyState<ShellMode> {
+    return this.#chrome.modeState;
+  }
+
+  /** The mode asked for (`ShellOptions.mode`, then `setModeOption`): `auto` follows the width. */
+  get modeOption(): ReadonlyState<'auto' | ShellMode> {
+    return this.#chrome.modeOptionState.asReadonly;
+  }
+
+  /** The mode from now on (shell §3.7): `auto` (by the width), `desktop` or `compact`, as a person picks it. Not saved. */
+  setModeOption(mode: 'auto' | ShellMode): void {
+    this.#chrome.modeOptionState.set(mode);
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
   // The main area's region (shell §2.1)
+
+  /** The main area's panes as a grid (shell §2.1): equal cells, `columns` defaulting to the square root of the panes. */
+  arrangeGrid(columns?: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.arrangeGrid(columns), true);
+  }
+
+  /** The pane shown alone in the main area (its id: `content` or a view's ref; shell §2.1); undefined: every pane. */
+  get maximized(): ReadonlyState<string | undefined> {
+    return this.#panes.maximizedState.asReadonly;
+  }
+
+  /** Shows a pane alone, or every pane (`PaneState.maximize`); no undo step (a view under a tab is shown for it). */
+  maximize(pane: string | undefined, options?: ActOptions): void {
+    this.#act({ ...options, under: 'app' }, () => this.#panes.maximize(pane));
+  }
+
+  toggleMaximize(pane: string, options?: ActOptions): void {
+    this.#act({ ...options, under: 'app' }, () => this.#panes.toggleMaximize(pane));
+  }
+
+  /** The pane of the region a person or an agent last worked in: `content` or a view's ref (shell §2.1). */
+  get activePane(): ReadonlyState<string> {
+    return this.#panes.activeState.asReadonly;
+  }
+
+  setActivePane(pane: string): void {
+    this.#panes.setActive(pane);
+  }
+
+  /** A pane's status (shell §2.1; `PaneState.status`). */
+  paneStatus(pane: string): ReadonlyState<PaneStatus> {
+    return this.#panes.status(pane);
+  }
+
+  /** A pane's port (shell §2.1; `PaneState.port`). */
+  panePort(pane: string): PanePort {
+    return this.#panes.port(pane);
+  }
+
+  /** A pane's own title (`PaneState.setTitle`). Returns the undo. */
+  setPaneTitle(pane: string, title: string | ReadonlyState<string>): () => void {
+    return this.#panes.setTitle(pane, title);
+  }
+
+  /** A pane's title: its own (`setPaneTitle`), else its view's (the app's content: "Main"). */
+  paneTitle(pane: string): ReadonlyState<string> {
+    return this.#panes.title(pane);
+  }
+
+  /** What of a pane's bottom edge the shell's chrome covers (`PaneState.insets`). */
+  paneInsets(pane: string): ReadonlyState<PaneInsets> {
+    return this.#panes.insets(pane);
+  }
+
+  /** The widths of the shell's chrome over the main area's bottom corners (`ShellView`'s `over`): the view's input. */
+  setOverChrome(chrome: PaneInsets): void {
+    this.#panes.setOverChrome(chrome);
+  }
+
+  /** The pane the pointer is over (`content`, a view's ref), or none: the view's input. */
+  setPaneHovered(pane: string | undefined): void {
+    this.#panes.setHovered(pane);
+  }
+
+  /** The pane the focus is in, or none: the view's input. */
+  setPaneFocused(pane: string | undefined): void {
+    this.#panes.setFocused(pane);
+  }
+
+  /** The region node a pane is in (`content`, or the group of a view's ref), if it is in the region. */
+  paneNode(pane: string): string | undefined {
+    return paneNodeIn(this.#layout.value, pane);
+  }
+
+  /** A docked view into a new group under its own (Split below). */
+  splitBelow(ref: ViewRef, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.splitBelow(ref, rules));
+  }
+
+  /** A docked view into the group above or below its own in its column. */
+  moveInColumn(ref: ViewRef, dir: -1 | 1, options?: ActOptions): void {
+    this.#act(options, (rules) => this.#moves.moveInColumn(ref, dir, rules));
+  }
+
+  /**
+   * Fits a docked node to its content (a splitter's double-click, shell §3.3): a view of it that fits itself (`setFitter`)
+   * does it; else the node takes `measured` (`fitSize`), clamped as a resize. Whether either did.
+   */
+  fit(nodeId: string, measured?: number, options?: ActOptions): boolean {
+    return !!this.#act(options, () => this.#sizing.fit(nodeId, measured), true);
+  }
+
+  /** How a view fits its node to its content (`fit`): true when it did. Returns the removal. */
+  setFitter(ref: ViewRef, fit: () => boolean): () => void {
+    return this.#sizing.setFitter(ref, fit);
+  }
+
+  /**
+   * A docked node's size: at least `MinGroupSize`, at most what leaves the main area `MinMainSize` (the shell's width
+   * known); a pane of the main area's region at least `MinPaneSize`, at most what leaves the content its least size
+   * (`clampRegion`, the main area's size known).
+   */
+  resize(nodeId: string, size: number, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.resize(nodeId, size), true);
+  }
+
+  /**
+   * A pane's length across its side the person keeps (shell §2.1, A pane as long as its content), px, at least
+   * `MinAcrossSize` and at most the side's; `undefined` fits it to its content again. One undo step for the person.
+   */
+  resizeAcross(groupId: string, px: number | undefined, options?: ActOptions): void {
+    this.#act(options, () => this.#sizing.resizeAcross(groupId, px), true);
+  }
+
+  /** `auto`'s mode follows this (the shell's own width, px). */
+  setWidth(width: number): void {
+    this.#sizing.setWidth(width);
+  }
+
+  /** The main area's size: windows open and stay inside it (`fitWindows`), the region's panes give way. */
+  setArea(width: number, height: number): void {
+    this.#sizing.setArea(width, height);
+  }
 
   /**
    * `ref` beside a node of the main area's region (`of`: the app's content, a region group's id, or a view's ref: its
@@ -684,23 +1071,29 @@ export class ShellModel extends ShellRegion {
    * back in its tab (A docked home).
    */
   place(ref: ViewRef, placement: StagePlacement | 'home', side?: StageSide, options?: ActOptions): PlaceResult {
+    const p = this.part<StagePlacements>('placements');
+    if (!p) return this.#noPlacements();
+    const go = () => this.#act(options, (rules) => p.place(ref, placement, side, rules))!;
     // the bands the edge's cap folded to make room said (shell §2.1, A cap per edge)
-    const [r, folded] = this.#cap.collectFolds(
-      () => this.#act(options, (rules) => this.placements.place(ref, placement, side, rules))!,
-    );
+    const [r, folded] = this.#parts.model<BandsModel>('bands')?.collectFolds(go) ?? [go(), []];
     return r.ok && folded.length ? { ...r, folded } : r;
   }
 
+  #noPlacements(): PlaceResult {
+    return { ok: false, reason: this.labels.noPart('placements'), refusal: noPart('placements') };
+  }
+
   /** Whether a group has a view that shows (registered, not flagged off, not hidden): a pane that shows. */
-  readonly #groupShows = (g: GroupNode): boolean => hasShown(this, g);
+  readonly #groupShows: GroupShows = (g, l) => hasShown(this, g, l);
 
   /** A window's rectangle: at least its views' least size, inside the main area (`fitWindows`); the person's not while locked. */
   setWindowRect(groupId: string, rect: Rect, options?: ActOptions): void {
-    this.#act(options, () => this.#setLayout(setWindowRect(this.#layout.value, groupId, rect)), true);
+    this.#act(options, () => this.#write((l) => setWindowRect(l, groupId, rect)), true);
   }
 
-  raise(groupId: string): void {
-    this.#setLayout(raiseWindow(this.#layout.value, groupId));
+  /** A window on top of the others; no undo step, whoever's. */
+  raise(groupId: string, options?: ActOptions): void {
+    this.#as(options?.by ?? 'app', () => this.#write((l) => raiseWindow(l, groupId)));
   }
 
   /** Marks `ref` changed out of sight (shell §3.2): a dot on its rail button and tab until it shows; none while it shows. */
@@ -713,9 +1106,11 @@ export class ShellModel extends ShellRegion {
     return this.#hiddenViews;
   }
 
-  /** Shows or hides the rail (and the docked column with it). */
-  toggleRail(shown = !this.#layout.value.rail, options?: ActOptions): void {
-    this.#act(options, () => this.#setLayout(setRail(this.#layout.value, shown)));
+  /** Shows or hides the rail (and the docked column with it); why not in a shell without it (the column always shows). */
+  toggleRail(shown = !this.#layout.value.rail, options?: ActOptions): Refusal | undefined {
+    if (!this.hasPart('rail')) return noPart('rail');
+    this.#edit(options, (l) => setRail(l, shown));
+    return undefined;
   }
 
   get railShown(): ReadonlyState<boolean> {
@@ -746,8 +1141,10 @@ export class ShellModel extends ShellRegion {
    * the content), nothing changes.
    */
   grid(refs: readonly ViewRef[], shape: GridShape, options?: ActOptions): PlaceResult {
+    const p = this.part<StagePlacements>('placements');
+    if (!p) return this.#noPlacements();
     return this.#act(options, (rules) =>
-      this.placements.grid(refs, shape, rules, (columns, order) => this.#sizing.arrangeGrid(columns, order)),
+      p.grid(refs, shape, rules, (columns, order) => this.#sizing.arrangeGrid(columns, order)),
     )!;
   }
 

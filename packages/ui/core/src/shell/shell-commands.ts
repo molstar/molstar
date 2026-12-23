@@ -11,6 +11,7 @@ import { findView, mainNode, placedViews, type Refusal } from './layout.js';
 import { movePlaces, moveToPending, moveToReady, moveToZone } from './move-to.js';
 import { keyOf, type ShellModel, viewIdOf } from './shell-model.js';
 import { placementLabel, PlacementRows } from './placement-items.js';
+import { refusalWords } from './shell-labels.js';
 import { isLayerHome } from './shell-types.js';
 
 const select = (defaultValue: string, options: readonly FieldOption[]): SelectField => ({
@@ -18,6 +19,14 @@ const select = (defaultValue: string, options: readonly FieldOption[]): SelectFi
   defaultValue,
   options,
 });
+
+/** The part a command is of. */
+const PartOf: Readonly<Record<string, string | undefined>> = {
+  'view.back': 'layers',
+  'view.toggle-rail': 'rail',
+  'view.move': 'dragging',
+  'view.place': 'placements',
+};
 
 /**
  * The shell's own commands (shell §3.9, headless §0.1): what its controls do, so the command menu, a key and an agent
@@ -44,14 +53,7 @@ export function shellCommands<Ctx = unknown>(
   const lockedFor = (options: CommandRunOptions | undefined) => by(options) === 'person' && shell.locked.value;
   // What a refused layout operation says (a refusal's reason in the shell's words), and that nothing changed.
   const refused = (r: Refusal, title: string, nothing: string): CommandResult => ({
-    message:
-      r.refused === 'layoutLocked'
-        ? t.layoutLocked
-        : r.refused === 'cannotMove'
-          ? t.cannotMove(title)
-          : r.refused === 'cannotRemove'
-            ? t.cannotRemove(title)
-            : nothing,
+    message: refusalWords(t, r, title) ?? nothing,
     changed: false,
   });
   const titleOf = (ref: string) => shell.view(ref)?.title ?? ref;
@@ -68,7 +70,7 @@ export function shellCommands<Ctx = unknown>(
       .filter((d) => !isLayerHome(d.home) && (d.instances ?? 'single') === 'single')
       .map((d) => d.id);
   const rowOf = (args: Readonly<Record<string, unknown>>) => PlacementRows.find((r) => r.id === args.placement);
-  return [
+  const commands: CommandDefinition<Ctx>[] = [
     {
       // Back in a card (shell §3.6): a command, so a host binds its key through the keymap (none by default).
       id: 'view.back',
@@ -114,8 +116,8 @@ export function shellCommands<Ctx = unknown>(
       category,
       icon: 'chevrons-right',
       on: () => shell.railShown,
-      run: () => {
-        shell.toggleRail();
+      run: (_args, _ctx, _signal, options) => {
+        shell.toggleRail(undefined, { by: by(options), under: 'app' });
         return { message: shell.railShown.value ? t.viewsShownMessage : t.viewsHiddenMessage };
       },
     },
@@ -128,8 +130,8 @@ export function shellCommands<Ctx = unknown>(
       // Only with several panes (shell §2.1), or the active pane in a window.
       when: panes,
       on: () => maximized,
-      run: () => {
-        shell.toggleMaximize(shell.activePane.value);
+      run: (_args, _ctx, _signal, options) => {
+        shell.toggleMaximize(shell.activePane.value, { by: by(options) });
         return { message: shell.maximized.value ? t.maximizedMessage : t.allPanesMessage };
       },
     },
@@ -195,8 +197,10 @@ export function shellCommands<Ctx = unknown>(
       alias: ['undo layout', 'undo move'],
       shortcut: { key: 'z', mod: true, alt: true },
       when: () => (shell.locked.value ? t.layoutLocked : shell.canUndoLayout.value ? true : t.nothingToUndo),
-      run: () =>
-        shell.undoLayout() ? { message: t.layoutUndoneMessage } : { message: t.nothingToUndo, changed: false },
+      run: (_args, _ctx, _signal, options) =>
+        shell.undoLayout({ by: by(options) })
+          ? { message: t.layoutUndoneMessage }
+          : { message: t.nothingToUndo, changed: false },
     },
     {
       id: 'view.reset-layout',
@@ -332,4 +336,6 @@ export function shellCommands<Ctx = unknown>(
       },
     },
   ];
+  // what the shell is without has no command (shell §2.2)
+  return commands.filter((c) => !PartOf[c.id] || shell.hasPart(PartOf[c.id]!));
 }

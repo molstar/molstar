@@ -96,12 +96,13 @@ part (`Row`, with `ChoiceRow` and `FactRow`), with a test handle, `hidden` and a
 ### The shell is a core with parts
 
 - **The core** is the layout as a value, the docked tree, the main area and the frame. **Parts**: `bands`, `windows`,
-  `layers` (card, page, modal), `placements`, `rail`, `compact`, `dragging`. A part is a value `{ model?, view?, labels? }` given
+  `layers` (card, page, modal), `placements`, `rail`, `compact`, `dragging`. A part is a value `{ id, model?, view? }` given
   to `ShellModel` (`parts: [...]`) and drawn by `ShellView`; one not given is not loaded, and an operation that needs it
   is refused with that reason. `standardParts()` in its own entry gives them all.
 - **Holds**: `shell.hold(name, change)` changes the layout for a while; `release()` gives back what it changed except what
   the person moved since. It is never saved. The crowded rule, a mode and a focus are holds.
-- **Who did it**: every change of the layout says its `by` (`person`, `app`, `hold:<name>`, `restore`), to `onChange`.
+- **Who did it**: every change of the layout says its `by` (`person`, `app`, `hold:<name>`, `restore`, `fit`: the
+  shell fitting what shows), to `onChange`, once an act.
 - **The main area is a frame**: strips lie around all its panes; `shell.paneRects` gives each pane's rectangle; `layer` draws
   over the whole of it.
 - **A view's place is remembered** in the layout (floating or docked, its rectangle, a hidden strip's size), and a reset
@@ -160,6 +161,8 @@ Written by the lanes that build it.
 | The form over values held elsewhere, as those options | params › 5. A form over values held elsewhere |
 | The focus's return, the app's | status › 1. The model |
 | The side a selection's menu opens on, the app's | status › 2. The views |
+| Holds | shell/model › 2. The model |
+| Who did it | shell/model › 2. The model |
 | A pane's menu, given | shell/model › 2.1 The main area's region |
 | Help's scope names, the app's | commands › 6.6 Help and changing keys |
 | History's origins, the app's | history › 4. The view |

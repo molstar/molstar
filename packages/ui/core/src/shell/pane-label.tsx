@@ -51,13 +51,13 @@ export function PaneLabel(props: PaneLabelProps) {
                   id: 'restore',
                   label: t.showEveryPane,
                   icon: 'minimize-2' as const,
-                  run: () => shell.toggleMaximize(pane),
+                  run: () => shell.toggleMaximize(pane, { by: 'person' }),
                 }
               : {
                   id: 'maximize',
                   label: t.maximize,
                   icon: 'maximize-2' as const,
-                  run: () => shell.toggleMaximize(pane),
+                  run: () => shell.toggleMaximize(pane, { by: 'person' }),
                 },
           ];
     return [...own, ...panes.map((r, i) => (i === 0 && own.length ? { ...r, separated: true } : r))];
@@ -68,7 +68,7 @@ export function PaneLabel(props: PaneLabelProps) {
       data-tip={derive(filled, (f) => (f ? t.showEveryPane : t.maximizePaneTitle))}
       // beside the button: on it the first click opens the menu, whose row is the keyboard's path
       onDblClick={(e: MouseEvent) => {
-        if (!(e.target as Element).closest('button')) shell.toggleMaximize(pane);
+        if (!(e.target as Element).closest('button')) shell.toggleMaximize(pane, { by: 'person' });
       }}
     >
       <Button

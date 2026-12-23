@@ -11,11 +11,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { domView, ViewScope } from '../../dom/index.js';
 import { ShellModel, type ShellViewContext } from '../shell-model.js';
 import { lazyView, viewContext } from '../view-frame.js';
+import { standardParts } from '../standard-parts.js';
 
 // A lazy view (shell §2, Lazy views): loaded on its first show; a failed load is one line with a Retry.
 
 const body = domView<ShellViewContext>(() => <p data-testid="loaded">Loaded</p>);
-const ctxOf = () => viewContext(new ShellModel(), 'plot', 'docked');
+const ctxOf = () => viewContext(new ShellModel({ parts: standardParts() }), 'plot', 'docked');
 const settle = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };

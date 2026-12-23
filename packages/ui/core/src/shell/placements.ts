@@ -8,7 +8,7 @@
 // own operations: `beside` a split beside the content, `replace` the maximize of the view's pane, `over` the view over
 // the content (a session state of the model, like the maximize: never a place in the layout, never a drop target),
 // `band` a band along an edge (shell §2.1, Bands: `side` its edge), `off` its close. DOM-free; the view draws the `over`
-// view, the dim and the motion (`region-view.tsx`).
+// view, the dim and the motion (`placements-view.tsx`).
 
 import { batch, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { EscapeRung } from '../commands/escape.js';
@@ -24,31 +24,38 @@ import {
   mainNode,
   type MoveRules,
   moveRefusal,
+  noPart,
   type Refusal,
   type ShellLayout,
   type Side,
   type ViewRef,
 } from './layout.js';
+import { refusalWords } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
+import type { PartHost, PartModel } from './shell-part.js';
 import {
   DefaultBandEdges,
   type GridShape,
+  type ActOptions,
   isDockedHome,
   keyOf,
   regionSizeOf,
+  ruledByPerson,
   type StagePlacement,
   viewIdOf,
 } from './shell-types.js';
+import { offEdge, reasonNow } from './view-placement.js';
 
 export type { StagePlacement, ViewPlacements } from './shell-types.js';
 
 /**
  * What `place` did: moved (`changed`) or already so, or refused with the reason in the app's words; `folded`, the bands
- * the edge's cap folded to make room (shell §2.1, A cap per edge).
+ * the edge's cap folded to make room (shell §2.1, A cap per edge); `refusal`, why for code, where a rule of the layout or
+ * a missing part refused it.
  */
 export type PlaceResult =
   | { readonly ok: true; readonly changed: boolean; readonly folded?: readonly ViewRef[] }
-  | { readonly ok: false; readonly reason: string };
+  | { readonly ok: false; readonly reason: string; readonly refusal?: Refusal };
 
 /** How a placement change moves the placed view (styles §7.1): a cut, a fade, a slide, or nothing. */
 export type PlacementMotion = 'cut' | 'fade' | 'slide' | 'none';
@@ -76,7 +83,7 @@ export const BesideShare = 0.4;
 /**
  * The motion between two placements (shell §2.1, styles §7.1): to or from `off` a cut, into or out of `over` a fade,
  * between `beside` and `replace` (or `beside` on another side) a slide. Under reduced motion the view makes a slide a
- * fade (`region-view.tsx`).
+ * fade (`placements-view.tsx`).
  */
 export function motionOf(from: Placed, to: Placed): PlacementMotion {
   const sided = to.placement === 'beside' || to.placement === 'band';
@@ -113,15 +120,6 @@ export function overRung(shell: ShellModel): EscapeRung {
     active: () => !!shell.placements.over.value || !!shell.placements.inPlace.value,
     run: () => shell.placements.escape(),
   };
-}
-
-/** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
-function reasonNow(r: unknown): string | undefined {
-  if (typeof r === 'string') return r || undefined;
-  if (!r || typeof r !== 'object') return undefined;
-  const state = 'asReadonly' in r ? (r as { asReadonly: unknown }).asReadonly : r;
-  const v = state && typeof state === 'object' && 'value' in state ? (state as { value: unknown }).value : undefined;
-  return typeof v === 'string' && v ? v : undefined;
 }
 
 function holdsGroup(n: LayoutNode, id: string): boolean {
@@ -336,6 +334,7 @@ export class StagePlacements {
     const s = this.#shell;
     const def = s.view(ref);
     if (!def) return s.labels.noSuchView;
+    if (placement === 'band' && !s.hasPart('bands')) return s.labels.noPart('bands');
     // its tab (shell §2.1, A docked home): a docked group's, under the rules of any move
     if (placement === 'home' && !this.#homeOf(ref)) return s.labels.noSuchPlace;
     const own = placement === 'home' ? undefined : reasonNow(def.placements?.refuse?.[placement]);
@@ -346,9 +345,8 @@ export class StagePlacements {
     }
     // a band at an edge it may not lie at: the view's own words, else the shell's (shell §2.1, Bands)
     const edge = side ?? this.firstEdge(ref);
-    if (placement === 'band' && !(def.placements?.edges ?? DefaultBandEdges).includes(edge)) {
-      return reasonNow(def.placements?.offEdge) ?? s.labels.notAtEdge(def.title, edge);
-    }
+    const off = placement === 'band' ? offEdge(def, edge, s.labels) : undefined;
+    if (off) return off;
     const title = s.paneTitle(ref).value;
     if (placement === 'off') {
       const away = this.placementOf(ref);
@@ -372,6 +370,10 @@ export class StagePlacements {
       return no ? { ok: false, reason: no } : this.#home(ref, by);
     }
     if (placement === 'off' && this.homeBound(ref) && !this.refusal(ref, 'home', side, by)) return this.#home(ref, by);
+    if (placement === 'band' && !s.hasPart('bands')) {
+      const refusal = noPart('bands');
+      return { ok: false, reason: this.#reason(refusal, ref), refusal };
+    }
     // a refusal changes nothing (shell §2.1, Refusals)
     const reason = this.refusal(ref, placement, side, by);
     if (reason) return { ok: false, reason };
@@ -385,7 +387,15 @@ export class StagePlacements {
         : placement === 'band'
           ? { placement, side: side ?? this.firstEdge(ref) }
           : { placement };
-    if (motionOf(before, to) === 'none') return { ok: true, changed: false };
+    if (motionOf(before, to) === 'none') {
+      // as a hold put it: what the hold gives back is as asked too (shell §2, Holds)
+      if (s.unheld !== s.layout.value) {
+        if (placement === 'off') s.close(ref, { by });
+        else if (placement === 'beside') this.#beside(ref, to.side!, by);
+        else if (placement === 'band') s.move(ref, { kind: 'band', edge: to.side! }, { by });
+      }
+      return { ok: true, changed: false };
+    }
     const refused = batch(() => {
       switch (placement) {
         case 'off': {
@@ -472,7 +482,7 @@ export class StagePlacements {
         }
       }
     });
-    if (refused) return { ok: false, reason: this.#reason(refused, ref) };
+    if (refused) return { ok: false, reason: this.#reason(refused, ref), refusal: refused };
     const after = this.placed(ref);
     if (after.placement !== 'off') this.#last.set(ref, after);
     this.#moved.set({ ref, from: before, to: after, motion: motionOf(before, after) });
@@ -625,6 +635,18 @@ export class StagePlacements {
   }
 
   /**
+   * A view placed with a docked home closed (shell §2.1, A docked home): it goes home, as `off` does; whether it did (not
+   * over the content nor in its place, off already, or home refused: a plain close).
+   */
+  closeHome(ref: ViewRef, options: ActOptions | undefined): boolean {
+    const by = ruledByPerson(options) ? 'person' : 'app';
+    if (!this.homeBound(ref) || this.holds(ref) || this.placementOf(ref) === 'off') return false;
+    if (this.refusal(ref, 'home', undefined, by)) return false;
+    this.#shell.place(ref, 'home', undefined, options);
+    return true;
+  }
+
+  /**
    * Escape's rung (shell §4): the view over the content, else the one in its place keeping its chrome, placed off (the
    * person's); whether it ran.
    */
@@ -695,18 +717,23 @@ export class StagePlacements {
 
   #reason(r: Refusal, ref: ViewRef): string {
     const t = this.#shell.labels;
-    const title = this.#shell.paneTitle(r.ref ?? ref).value;
-    switch (r.refused) {
-      case 'layoutLocked':
-        return t.layoutLocked;
-      case 'cannotMove':
-        return t.cannotMove(title);
-      case 'standsAlone':
-        return t.standsAlone(title);
-      case 'cannotRemove':
-        return t.cannotRemove(title);
-      default:
-        return t.noSuchPlace;
-    }
+    return refusalWords(t, r, this.#shell.paneTitle(r.ref ?? ref).value) ?? t.noSuchPlace;
   }
+}
+
+/** The placements' model as the shell has it (`placementsModel`). */
+export interface PlacementsModel extends PartModel {
+  readonly api: StagePlacements;
+}
+
+/** The placements' part's model (shell §2.2): `ShellModel.placements`, `place`, `grid`. */
+export function placementsModel({ shell, forget }: PartHost): PlacementsModel {
+  const api = new StagePlacements(shell, forget);
+  return {
+    api,
+    saved: (l) => api.saved(l),
+    draws: (ref) => api.holds(ref),
+    drawn: [api.over, api.inPlace],
+    close: (ref, options) => api.closeHome(ref, options),
+  };
 }

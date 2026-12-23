@@ -13,6 +13,7 @@ import { domView, render } from '../../dom/index.js';
 import { SectionList } from '../section-list.js';
 import { ShellModel, type ShellSection } from '../shell-model.js';
 import { viewContext } from '../view-frame.js';
+import { standardParts } from '../standard-parts.js';
 
 // Sections that count (shell §2, Sections that count): one empty line when every shown section says 0.
 
@@ -25,7 +26,7 @@ const section = (id: string, extra: Partial<ShellSection> = {}): ShellSection =>
 });
 
 const mount = (sections: ShellSection[], empty?: string) => {
-  const shell = new ShellModel();
+  const shell = new ShellModel({ parts: standardParts() });
   shell.registerSections(sections);
   const host = document.createElement('div');
   document.body.append(host);

@@ -41,12 +41,10 @@ export function reordered(l: ShellLayout, id: string, view: (ref: ViewRef) => Sh
   return next;
 }
 
-/** What the registry does to the model: a view's place when it registers, the layers a view leaves. */
+/** What the registry does to the model: a view's place when it registers, its tabs' when its order changes. */
 export interface ViewRegistryHost {
   /** Views registered: those with a docked home the layout has not are placed there (hidden, when on demand). */
   place(defs: readonly ShellViewDef[]): void;
-  /** Views unregistered: what showed any of them in a layer goes. */
-  dropLayers(removed: ReadonlySet<string>): void;
   // contributions by state (shell §2, Contributions by state)
   /** A view's `order` changed: its tabs move among their groups' views, nothing else. */
   reorder(id: string): void;
@@ -117,9 +115,8 @@ export class ViewRegistry {
           this.#setAbsent(d.id, true);
         }
         if (!removed.size) return;
+        // Its place stays in the layout (a view that registers again lands there); a part that drew it follows the views.
         this.views.set(next);
-        // Its place stays in the layout (a view that registers again lands there); what showed it in a layer goes.
-        this.#host.dropLayers(removed);
       });
   }
 

@@ -191,6 +191,39 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   clamped), the steps kept. It is value undo: the whole layout goes back to the step's, so an app's own write made after
   the step (a move, a view placed) goes back with it. Why: a drop in the wrong place is one key back, without the app's
   document undo (a layout is not the document); values, not inverse operations, so a step never fails to apply.
+- **Who did it** (`onChange(fn)`, `layout-changes.ts`): every change of the layout is told with its `by`: `person`,
+  `app` (an operation that says no one), `hold:<name>` (as the hold begins and as it lets go), `restore`, `fit` (the
+  shell fitting what shows: its width or the main area's size, a view that shows on a condition). One change an act, at
+  its end, `previous` the layout before it: an act's steps on the way are never told, and one inside another is the
+  outer one's (`act(options, fn)`: several operations as one, a window's views closed). A change only of what is kept (a
+  view closed that a hold hides) is told too, `layout` the same value: a reader that stores the layout writes it. A
+  listener that writes is told after every listener heard the change before. Every way in says it: a control, a key, a
+  command (its `origin`), a drag (each of its writes; the undo step at its end), a press that raises a window.
+  `ActOptions.under: 'app'`: the person's act through the app's own control is said as theirs under the app's rules (no
+  lock, no chosen views, no undo step). Why: a panel closed by the person is remembered and one a tour hid is not; a
+  reader of the bare layout cannot tell them, nor a move's steps from a close.
+- **Holds** (`hold(name, change, { owner, signal })`, `holds.ts`, `shell-holds.ts`): the layout changed for a while.
+  `change` is a function of the layout value; `release()` gives back what it changed but what someone else, the person
+  or the app, changed since. A layout is read as **parts** (the rail; a view's place, and whether it is hidden; a
+  group's open view, fold and length; a docked size; a band's mode and fold; a window's rectangle): a hold claims the
+  parts it changed, each with the value it wants; under them lies what each is without any hold. So several last at once
+  and let go in any order, a part two want staying while either lasts; a part someone else writes is no hold's from then
+  on (opened and closed again by the person, it stays closed). A shell's own fit takes nothing. **An operation that
+  finds the layout as it asks because of a hold** (a view closed that it hides, a group folded that it folded) is asked
+  of the layout without holds as well, in the one write every operation passes (`LayoutWrite`: a function of the layout
+  it is given), so it stays as asked once the hold lets go. Views moved: the structure untouched since, it comes back
+  whole; else each view goes back beside what was next to it. A fold a hold makes is the shell's (`by: 'shell'`); a part
+  that rests or wakes under it is so once the hold lets go.
+  - **Its end**: `release`, its `owner` (a view) closed, hidden or gone, its `signal` aborted, or another hold of its
+    name (in one change). An owner that is not there, and a `change` that throws, hold nothing.
+  - **Never kept**: `save` (a window's kept rectangle too), the keeper and the undo steps have the layout without holds
+    (`unheld`, one value while nothing of it changes), and a hold is no undo step. A `restore` or an undo is put under
+    what is held, the sizes fitted to the shell after; the person's act that took a part from a hold is a step, and its
+    undo holds the part again. A whole layout chosen (`applyLayout`, `resetLayout`) is written as it is: every hold lets
+    go of what it had.
+  - Why: a mode, a tour or a focus that hides panels has one way back, which never undoes what the person did meanwhile.
+    Why parts, not the layout before: a layout put back whole loses the person's changes, and two holds could end in one
+    order only.
 - **Close** (`close`, the one way out; the menus' Hide is it; docking L2's one close rule): a layer's view leaves its
   layer; a placed view is hidden where it is, its place kept: in any group (the rail's too: ✕ never folds), an edge
   container, the region, a window; a group holding only hidden views stays (a hidden place: its node draws nothing, a
@@ -263,10 +296,10 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   choice. **The keeper** (`keepLayout(shell, store, { debounceMs, onError, timers })`, `keep.ts`): the app's `store` is
   a port (`read()` synchronous, `write(value)` may return a promise); the keeper restores from it once (a value that is
   no layout, or a read that throws, leaves the shell's own), then writes `shell.save()` `debounceMs` (150) after the
-  last layout write; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A failed write
-  goes to `onError` and the next layout write tries again. Why: every app wrote the same debounce around `save`; where
-  the value lives stays the app's. The debounce waits on `timers` when given (a host's clock or a test's), else the
-  global ones: a host that runs its other waits on its own clock keeps the layout's write on it too.
+  last change that is no hold's; `pending`, `flush()` (writes what waits now), `dispose()` (what waits is dropped). A
+  failed write goes to `onError` and the next layout write tries again. Why: every app wrote the same debounce around
+  `save`; where the value lives stays the app's. The debounce waits on `timers` when given (a host's clock or a test's),
+  else the global ones: a host that runs its other waits on its own clock keeps the layout's write on it too.
 - **Named layouts** (`ShellOptions.layouts: { id, label, layout }[]`, `ShellModel.layouts`,
   `applyLayout(id, options?)`): the app's own arrangements; the shell knows ids, labels and values only. The first is
   the default (what the shell starts from without `layout`, and what the resets return to; none: the shell's own).
@@ -548,15 +581,22 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   band's height, a definite one (over or pushing alike), growing with a taller content (it scrolls with its padding).
   Why: a content of `height: 100%` (a bar standing upright) drew at no height.
 - **Little chrome**: no frame header (its body the view's, `ViewPlacement` `band`); at its end (the right end across,
-  the bottom end upright, offset by the view's `band.end` px so it lines up with the view's content) its fold
+  the bottom end upright, `band.end` px in so it lines up with the view's content), past its inner edge, its fold
   (`foldBand`) and, while its menu has rows, its menu (⋯, `layoutMenu`): no title (the tips name the band), no box (each
   button its own see-through ground, the canvas's colour at 60 %), shown while the pointer is over the band or the focus
-  is in it (`data-shown`), in the tab order. Why no title and no Fold row: the band reads as content; a label and a menu
-  repeating the button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or the
-  menu key with the focus in it): Unfold (a folded band's button only); Over the content or Pushing it (a choice,
-  `bandOver`, `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge
-  (not for the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout
-  rows only where the person may move it.
+  is in it (`data-shown`), in the tab order. They wait, 800 ms at most (`BandChromeLingerMs`), for a pointer that left
+  the band across its inner edge within 96 px of them, only while it comes nearer (and for a finger): the way to them
+  may lead over the content, and a press there must never land on a button the pointer did not go to. **Where another
+  band lies past the inner edge at its end** (a stack at one edge, a corner), they have room of their own at the band's
+  end instead (`chromeInside`), the content that much shorter: over no band's content, theirs or the other's. The folded
+  bands' stack at that corner lies 20 px further in, past them (`stackShift`): neither covers the other. Why past the
+  edge: on the band it covered what the content ends with (a ruler's last label), and room kept for it would take the
+  band's width for good. Why no title and no Fold row: the band reads as content; a label and a menu repeating the
+  button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or the menu key with
+  the focus in it): Unfold (a folded band's button only); Over the content or Pushing it (a choice, `bandOver`,
+  `bandPush`); Move to › its other edges (`bandEdge`, a refused one greyed with its reason); Nearer the edge (not for
+  the nearest, `bands.nearest`); Hide (a view the person may remove: hidden in place); Put back ›. The layout rows only
+  where the person may move it.
 - **Folded, it takes no room** (`bands.fold(ref, folded)`, a visibility act: the person's while locked too, one undo
   step): the content gets its height (or width) back, the free rectangle is not inset by it, and its 24 px icon button
   (the view's `icon`, its title the tip, `unfoldBand` its name; a press unfolds it, its menu on a right-click or
@@ -566,7 +606,7 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   order. Never gone: a folded band always has its button (past `max`, behind "N more"); folded with the focus in its
   body, the focus goes to that button once drawn (the app's place too), else to the "N more" it is behind, else (no
   stack: a pane maximized over the content) the main area (dom §7). With `band.foldTo: 'app'` the shell draws no stack:
-  the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right column, so the buttons
+  the app places `FoldedBands` (exported from `parts/bands`), say first in its stage's top-right column, so the buttons
   never lie over that column.
 - **A cap per edge** (`ShellOptions.band.maxOpen`: the most bands open at each edge, a value or a `ReadonlyState`
   followed; default none): opening one more at an edge that shows its cap folds the band there opened first, by the
@@ -698,3 +738,49 @@ into the other):
   lined up, one with a short column is not. A group that does not show keeps a place after the grid's lines (no room;
   the grid is then not lined up).
 - **A drag** moves a view beside the content, onto a pane's edge or into its tabs (§3.10), as the layout menu does.
+
+### 2.2 The core and its parts
+
+A shell is a core and the parts it is given (`ShellOptions.parts`): `new ShellModel({ parts: [windows(), rail()] })`, or
+`standardParts()` for all of them. The core is the layout value and its operations, the docked tree, the main area with
+its region, folds, holds, who changed what, the store and the undo. The parts: `windows` (§2, Window geometry), `bands`
+and `placements` (§2.1), `layers` (§3.6), `rail` (§3.2), `compact` (§3.7), `dragging` (§3.10). None is given by default.
+Why: an app with two docked panels should not load, nor have in its menus, windows and cards; and what a part needs of
+the shell is said once, for the shell's own and an app's alike.
+
+- **A part is a value** (`ShellPart`: `id`, `model(host)`). Its model (`PartModel`) has what the shell asks of every
+  part, each optional: `fit`, the layout as it leaves it at every write (a window inside the main area, a cap per edge);
+  `saved`, the layout as it is kept; `insets`, what it takes of the content's edges (several parts' added up); `homes`,
+  the view homes that are its own, placed in the layout or opened outside it; for views it draws outside the layout,
+  `draws` with `drawn`, `close` and `shown`; `api`, its own operations. No member is for one part. Why: a hook only
+  windows need is windows' code in the core under another name.
+- **What a part is given** (`PartHost`): the shell, its options, `edit` (an operation as an act of who does it), the
+  rectangle no docked part covers. It is made with the shell: it reads and follows states then, and writes later.
+- **What it draws** (`view`, `PartView`): the shell has named places and each part fills those it needs, in the parts'
+  order: `content` (over the panes, under the app's chrome), `main` (over it), `cover` (over that and the folded bottom
+  group's button: a maximized pane, a page) and `corner` (its top corner, after Put back) in the main area, in this
+  order in the DOM (Tab's and F6's); `dock` (over the docked tree's columns) and `beside` (at the tree's end edge) in
+  the desktop layout; `compact`, in place of the desktop layout in that mode; `over`, over the whole shell. A place is a
+  function of what a part draws with (`PartViewHost`: the shell, its elements, the views' bodies, `ShellView`'s props),
+  called once each time the place is made, in its scope. `escape` is what Escape ends of it (§4). `ShellView` names no
+  part. Why: a part not given is then not loaded, its sheet with it, and an app's own is drawn as the shell's are.
+- **A part shows a view** by `KeptFrame` with the host's `bodies` (§3.1): its body is kept while the part draws it
+  (`draws`), as it moves to a window or the dock and back.
+- **One an id**: a later part of an id takes the place of the one before, so an app replaces one of the shell's.
+- **Asking**: `hasPart(id)`; `part(id)`, its `api`, or none. `shell.bands` and `shell.placements` are for code whose
+  shell has them: without the part they throw, naming it. The layers' states (`card`, `page`, `modal`) are empty
+  instead.
+- **What a missing part would do is refused** as a value, `{ refused: 'noPart', part }`, before the lock and the view's
+  own rules, whoever asks: a move to a window or a band, `float`, `toggleRail`, `place`, `grid`. Its words (`noPart`:
+  "This app has no windows") are said only to a person who asked by name; a menu leaves the row out, a drag has no such
+  zone, and no command is made. A hold's own change that makes a window or a band has it taken out.
+- **A home that is a missing part's** (`float`, `card`, `band` …): the view still waits to be shown, then opens in the
+  right group.
+- **Without `rail`** the right column always shows, and folds to an edge as the left does (`FoldedEdge`, §3.3), its head
+  rested alone to its header; no width is kept for a rail. Without a part that draws `compact` (whatever its id) the
+  mode is `desktop` at every width.
+- **A stored layout that has a missing part's** (windows, bands, the rail hidden) loses nothing (`LayoutAside`): that is
+  kept aside as it was and is in what is saved. A view that was there counts as closed: hidden at its docked home, so it
+  is where hidden views are listed, or not placed when its home waits for `show`. Opened, it goes to its home among what
+  there is, and its stored place is no more; closed again, it is back there. Why: one app's layout opened in a smaller
+  one and back must not cost the person's windows, and a view they had must be findable.

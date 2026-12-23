@@ -429,7 +429,7 @@ export function tiesOf(rules, { all = [], outermost = [], children = new Map() }
 export const Apart = [
   {
     place: '.msui-stage-marks',
-    sheets: ['shell/shell', 'commands/command-menu/command-menu'],
+    sheets: ['shell/shell', 'shell/bands', 'commands/command-menu/command-menu'],
     why: "a stage's marks are drawings; the shell and the command menu are around a stage, never in its marks",
   },
   {

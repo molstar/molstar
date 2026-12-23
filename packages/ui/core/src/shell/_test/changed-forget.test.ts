@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { domView } from '../../dom/index.js';
 import { ShellModel, type ShellViewDef, viewRef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const def = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -25,7 +26,7 @@ afterEach(() => {
 
 describe('a changed view’s mark, forgotten with its view (shell §3.2)', () => {
   it('unregistered: forgotten; registered again, not marked', () => {
-    const shell = new ShellModel();
+    const shell = new ShellModel({ parts: standardParts() });
     shell.registerViews([def('layers')]);
     const undo = shell.registerViews([def('notes')]);
     shell.markChanged('notes');
@@ -37,7 +38,7 @@ describe('a changed view’s mark, forgotten with its view (shell §3.2)', () =>
   });
 
   it('an instance closed (out of the layout): forgotten; shown again, not marked from before', () => {
-    const shell = new ShellModel();
+    const shell = new ShellModel({ parts: standardParts() });
     shell.registerViews([def('details', { home: 'float', instances: 'many' })]);
     shell.show('details', { key: 'a' });
     const ref = viewRef('details', 'a');
@@ -50,7 +51,7 @@ describe('a changed view’s mark, forgotten with its view (shell §3.2)', () =>
   });
 
   it('an unknown ref is not marked, and warned', () => {
-    const shell = new ShellModel();
+    const shell = new ShellModel({ parts: standardParts() });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     shell.markChanged('nowhere');
     expect(shell.changedViews.changed.value.size).toBe(0);

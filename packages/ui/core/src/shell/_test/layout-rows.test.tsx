@@ -15,6 +15,7 @@ import { paneMenu, railMenu, viewMenu } from '../view-menu.js';
 import { mountDocked } from './dock-geometry.js';
 import { type Mounted, probeView } from './fixture.js';
 import { submenuRows } from '../../components/context-menu/context-menu.js';
+import { standardParts } from '../standard-parts.js';
 
 // ⋯'s layout rows (shell D2, D11): the order, each row the person's operation, gated by what the person may arrange.
 
@@ -29,7 +30,7 @@ afterEach(() => {
 
 // the arrangements an app would offer: the shell's own default, and Notes at the left edge
 const arrange = (fn?: (s: ShellModel) => void) => {
-  const s = new ShellModel({ moves: 'all' });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all' });
   const views = ['files', 'properties', 'notes', 'outline'];
   s.registerViews(views.map((id) => probeView(id, id === 'files' || id === 'properties' ? { home: 'left' } : {}).def));
   s.show('files');

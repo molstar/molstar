@@ -5,47 +5,44 @@
  */
 
 import {
-  clampRect,
   DefaultBottomSize,
   DefaultColumnSize,
-  DefaultWindowSize,
   findGroup,
   findView,
   type Home,
   moveToEdge,
   moveView,
   RightGroup,
-  type Rect,
   type ShellLayout,
   type Side,
   setFold,
   setGroupState,
   setHidden,
-  stacked,
   type ViewRef,
-  placeWindow,
-  freeCorner,
 } from './layout.js';
 import {
   DefaultBandEdges,
   isLayerHome,
   isShownHome,
-  type ShellMode,
   type ShellOptions,
   type ShellViewDef,
   regionSizeOf,
   UnmeasuredArea,
-  type WindowCorners,
+  type ShowOptions,
 } from './shell-types.js';
+import type { PartHome } from './shell-part.js';
 import { orderOf } from './view-registry.js';
+import type { ShellLabels } from './shell-labels.js';
 
 /** What placing a view reads of the model: the view registry and the edge containers' sizes. */
 export interface PlacementHost {
   view(id: string): ShellViewDef | undefined;
   /** An edge container's size when it is made (px; `ShellOptions.sizes`). */
   readonly sizes: Readonly<Record<Home, number>>;
-  /** Where a window with no kept place opens (`ShellOptions.windowCorners`). */
-  readonly corners?: WindowCorners;
+  /** What a part does with a view of its home (`PartModel.homes`); none: a docked home, or its part is not there. */
+  home(home: string | undefined): PartHome | undefined;
+  /** Whether the shell has a part (`ShellModel.hasPart`). */
+  hasPart(id: string): boolean;
   /** The free rectangle now: a stage view's share is of it (shell §2.1, A placed view's size by side). */
   readonly free?: () => { readonly width: number; readonly height: number };
 }
@@ -54,36 +51,31 @@ export interface PlacementHost {
 export function placementOf(
   view: PlacementHost['view'],
   options: ShellOptions,
+  parts: Pick<PlacementHost, 'home' | 'hasPart'>,
   free?: PlacementHost['free'],
 ): PlacementHost {
   const sizes = options.sizes;
   return {
+    ...parts,
     view,
     sizes: {
       left: sizes?.left ?? DefaultColumnSize,
       right: sizes?.right ?? DefaultColumnSize,
       bottom: sizes?.bottom ?? DefaultBottomSize,
     },
-    corners: options.windowCorners,
     free,
   };
 }
 
 const isHome = (home: string): home is Home => home === 'left' || home === 'right' || home === 'bottom';
 
-/** What a new window's rectangle reads of the model. */
-export interface WindowHost {
-  readonly area: { readonly width: number; readonly height: number };
-  readonly lastRects: ReadonlyMap<ViewRef, Rect>;
-  readonly mode: ShellMode;
-  readonly layout: ShellLayout;
-}
-
 /** Every single view with a docked home that the layout does not have, placed at its home by its order. */
 export function placeMissing(host: PlacementHost, layout: ShellLayout, defs: readonly ShellViewDef[]): ShellLayout {
   let l = layout;
   for (const d of defs) {
     if ((d.instances ?? 'single') !== 'single' || isLayerHome(d.home) || isShownHome(d.home)) continue;
+    // a part's own home: shown when it is asked for
+    if (host.home(d.home)) continue;
     if (findView(l, d.id)) continue;
     l = placeAtHome(host, l, d.id, d, false);
     if (d.onDemand) l = setHidden(l, d.id, true);
@@ -92,8 +84,8 @@ export function placeMissing(host: PlacementHost, layout: ShellLayout, defs: rea
 }
 
 /**
- * `ref` into a docked group (`into`, default its def's home: a group, else the right group; a `stage` or `band` home is
- * the main area's region), at its order; a group that is not there is made: `left`, `right` and `bottom` at their side
+ * `ref` into a docked group (`into`, default its def's home: a group, else the right group; a `stage` home is the main
+ * area's region, a part's home what the part does), at its order; a group that is not there is made: `left`, `right` and `bottom` at their side
  * of the shell (shell §2, homes), any other beside the main area, on its right.
  */
 export function placeAtHome(
@@ -103,9 +95,12 @@ export function placeAtHome(
   def: ShellViewDef,
   activate: boolean,
   into?: string,
+  options: ShowOptions = {},
 ): ShellLayout {
-  if (into === undefined && (def.home === 'stage' || def.home === 'band')) {
-    return placeInStage(host, layout, ref, def);
+  if (into === undefined) {
+    const own = host.home(def.home);
+    if (own?.place) return own.place(layout, ref, def, options);
+    if (def.home === 'stage') return placeInStage(host, layout, ref, def);
   }
   const home = into ?? (def.home && !isLayerHome(def.home) && !isShownHome(def.home) ? def.home : RightGroup);
   const place = findGroup(layout, home);
@@ -137,9 +132,8 @@ export function placeAtHome(
   return l;
 }
 
-/** A view with a home in the main area's region, placed there (shell §2.1): beside the content, or a band at its first edge. */
+/** A view with a home in the main area's region, placed there (shell §2.1): beside the content. */
 function placeInStage(host: PlacementHost, layout: ShellLayout, ref: ViewRef, def: ShellViewDef): ShellLayout {
-  if (def.home === 'band') return moveView(layout, ref, { kind: 'band', edge: bandEdge(def) });
   const side = def.region?.side ?? 'right';
   const size = regionSizeOf(def.region?.size, side, host.free?.() ?? UnmeasuredArea);
   return moveView(layout, ref, { kind: 'region', side, size });
@@ -150,31 +144,17 @@ export function bandEdge(def: ShellViewDef): Side {
   return (def.placements?.edges ?? DefaultBandEdges)[0] ?? 'top';
 }
 
-/**
- * A new window's rectangle (shell §2, window geometry): its last this session, else beside `anchorRect`, else
- * cascaded; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
- */
-export function newWindowRect(
-  host: WindowHost,
-  ref: ViewRef,
-  def: ShellViewDef,
-  anchorRect?: Rect,
-  corners?: WindowCorners,
-): Rect {
-  const area = host.area.width ? host.area : UnmeasuredArea;
-  const last = def.remember === false ? undefined : (host.lastRects.get(ref) ?? host.layout.places?.[ref]);
-  if (last) return clampRect(last, area);
-  const size = def.size ?? DefaultWindowSize;
-  const k = host.mode === 'embedded' ? 0.8 : 1;
-  const min = def.minSize;
-  const scaled = {
-    width: Math.max(Math.round(size.width * k), min?.width ?? 0),
-    height: Math.max(Math.round(size.height * k), min?.height ?? 0),
-  };
-  const existing = stacked(host.layout).map((w) => w.rect);
-  if (corners && !anchorRect) {
-    const free = freeCorner(area, scaled, [...corners.occupied(), ...existing], corners);
-    if (free) return free;
-  }
-  return placeWindow(scaled, area, existing, anchorRect);
+/** A reason as it is now: a plain value, or a state's (or a state holder's) value; a bare stream reads as none. */
+export function reasonNow(r: unknown): string | undefined {
+  if (typeof r === 'string') return r || undefined;
+  if (!r || typeof r !== 'object') return undefined;
+  const state = 'asReadonly' in r ? (r as { asReadonly: unknown }).asReadonly : r;
+  const v = state && typeof state === 'object' && 'value' in state ? (state as { value: unknown }).value : undefined;
+  return typeof v === 'string' && v ? v : undefined;
+}
+
+/** Why `def`'s view may not lie at `edge` as a band (shell §2.1, Bands): its own words, else the shell's; none: it may. */
+export function offEdge(def: ShellViewDef, edge: Side, t: ShellLabels): string | undefined {
+  if ((def.placements?.edges ?? DefaultBandEdges).includes(edge)) return undefined;
+  return reasonNow(def.placements?.offEdge) ?? t.notAtEdge(def.title, edge);
 }

@@ -18,6 +18,7 @@ import { DockOverlay, type DockOverlayParts } from '../dock-overlay.js';
 import { type DockBoxes, dockTargets } from '../dock-targets.js';
 import { findView, type Rect, railGroup } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const R = (x: number, y: number, width: number, height: number): Rect => ({ x, y, width, height });
 
@@ -66,7 +67,7 @@ const el = (): HTMLElement =>
   }) as unknown as HTMLElement;
 
 it('frame in over', ({ task }) => {
-  const shell = new ShellModel({ moves: 'all', docking: 'over' });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all', docking: 'over' });
   shell.setArea(1000, 600);
   const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
     id,
@@ -124,7 +125,7 @@ it('frame in over', ({ task }) => {
 
 /** A shell in `over`, its left column open: what a splitter drag resizes. */
 function overShell(readFree: boolean, band?: 'plain' | 'instance') {
-  const shell = new ShellModel({ docking: 'over', sizes: { left: 240 } });
+  const shell = new ShellModel({ parts: standardParts(), docking: 'over', sizes: { left: 240 } });
   shell.setArea(1000, 600);
   const render = { mount: () => () => {} } as unknown as ShellViewDef['render'];
   shell.registerViews([{ id: 'files', title: 'files', icon: 'file', home: 'left', render }]);

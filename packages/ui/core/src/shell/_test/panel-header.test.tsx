@@ -34,7 +34,7 @@ describe('the panel header beside the rail (shell §3.1)', () => {
       expect(rule).toContain('--msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row))');
     }
     // the rail pads by the same inset and its item is the same row: the item's centre is inset + row / 2
-    expect(block(shell, '.msui-shell-rail')).toContain('padding: var(--msui-surface-pad)');
+    expect(block(css('rail.module.css.ts'), '.msui-shell-rail-rail')).toContain('padding: var(--msui-surface-pad)');
     expect(block(shell, '.msui-shell-railButton')).toContain('height: var(--msui-shell-button)');
   });
 

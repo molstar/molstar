@@ -45,28 +45,13 @@ export class ViewBodies {
     /** What the shell's frames show (its props): the ⋯ button, the rail's Hide; the shell's main area. */
     readonly ui: { readonly menuButton: boolean; readonly railToggle: boolean; readonly main: HTMLElement },
   ) {
-    // A view that leaves the layout and every layer, or is unregistered: its body goes. Followed by what is placed,
-    // registered and layered (compared, not keyed by a string: not every layout write, a drag's sizes, sweeps).
+    // A view that leaves the layout and every part, or is unregistered: its body goes. Followed by what is placed,
+    // registered and drawn by a part (compared, not keyed by a string: not every layout write, a drag's sizes, sweeps).
     effect(
       derive(
-        [
-          shell.layout,
-          shell.views,
-          shell.card,
-          shell.page,
-          shell.modal,
-          shell.placements.over,
-          shell.placements.inPlace,
-        ],
-        (l, v, c, p, m, o, i) => ({ l, v, c: c?.ref, p: p?.ref, m: m?.ref, o, i }),
-        (a, b) =>
-          a.v === b.v &&
-          a.c === b.c &&
-          a.p === b.p &&
-          a.m === b.m &&
-          a.o === b.o &&
-          a.i === b.i &&
-          samePlaced(a.l, b.l),
+        [shell.layout, shell.views, ...shell.drawnByParts],
+        (l, v, ...drawn) => ({ l, v, drawn }),
+        (a, b) => a.v === b.v && a.drawn.every((d, i) => d === b.drawn[i]) && samePlaced(a.l, b.l),
       ),
       () => this.#sweep(),
     );
@@ -144,14 +129,12 @@ export class ViewBodies {
     if (this.#gone(ref)) this.#drop(ref);
   }
 
-  /** Whether `ref` left the layout, every layer and the `over` placement, or is no longer registered (or anew). */
+  /** Whether `ref` left the layout and every part that drew it, or is no longer registered (or anew). */
   #gone(ref: ViewRef): boolean {
     const b = this.#bodies.get(ref);
     if (b && this.shell.view(ref) !== b.def) return true;
-    const layered = [this.shell.card.value, this.shell.page.value, this.shell.modal.value].some((x) => x?.ref === ref);
-    // over the content or in its place (shell §2.1, Placements): in no place of the layout, its body kept
-    if (layered || this.shell.placements.holds(ref)) return false;
-    return !findView(this.shell.layout.value, ref);
+    // drawn outside the layout by a part (shell §2.2: a card, over the content): in no place of it, its body kept
+    return !this.shell.partDraws(ref) && !findView(this.shell.layout.value, ref);
   }
 
   #drop(ref: ViewRef): void {

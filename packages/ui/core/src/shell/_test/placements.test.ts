@@ -16,6 +16,7 @@ import { BesideShare, motionOf, sideOf } from '../placements.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
 import { placementViews } from '../_stories/placements.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -27,7 +28,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files at the left (200 px); Chart and Notes in the right column (220 px); Plot a stage view (placed at show). */
 function shell(options: ShellOptions = {}, area = true) {
-  const s = new ShellModel({ moves: 'all', sizes: { left: 200, right: 220 }, ...options });
+  const s = new ShellModel({ parts: standardParts(), moves: 'all', sizes: { left: 200, right: 220 }, ...options });
   if (area) s.setArea(1000, 600);
   s.registerViews([
     view('files', { home: 'left' }),
@@ -153,7 +154,7 @@ describe('place: replace, over, off', () => {
     expect(s.placements.over.value).toBeUndefined();
     // the app's own call places it
     expect(s.place('chart', 'beside', 'left').ok).toBe(true);
-    const t = new ShellModel({ moves: 'all' });
+    const t = new ShellModel({ parts: standardParts(), moves: 'all' });
     t.registerViews([view('fixed', { moves: { region: false } })]);
     expect(t.place('fixed', 'over')).toEqual({ ok: false, reason: t.labels.cannotMove('Fixed') });
     expect(t.place('fixed', 'beside')).toEqual({ ok: false, reason: t.labels.cannotMove('Fixed') });
@@ -196,7 +197,7 @@ describe('refusals', () => {
   /** Properties refuses beside (too wide); Chart sits only at the right or the bottom; Notes refuses over by a state. */
   function refusing() {
     const busy = new State<string | undefined>(undefined);
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.setArea(1000, 600);
     s.registerViews([
       view('properties', { placements: { refuse: { beside: 'Properties is too wide to sit beside the content' } } }),
@@ -283,7 +284,7 @@ describe('refusals', () => {
 describe('review fixes', () => {
   it('a view flagged off while over the content is no longer over', () => {
     const shown = new State(true);
-    const s = new ShellModel({ moves: 'all' });
+    const s = new ShellModel({ parts: standardParts(), moves: 'all' });
     s.registerViews([view('chart', { home: 'stage', visible: shown })]);
     s.place('chart', 'over');
     shown.set(false);
@@ -369,7 +370,7 @@ describe('review fixes', () => {
 
 describe('where a press puts a view (`pressTarget`, shell §2.1)', () => {
   it('a view refusing beside (the story’s Properties) goes over; its last placement refused now, to the first it allows', () => {
-    const s = new ShellModel({ docking: 'over', moves: 'all', sizes: { left: 180 } });
+    const s = new ShellModel({ parts: standardParts(), docking: 'over', moves: 'all', sizes: { left: 180 } });
     s.setArea(1440, 900);
     s.registerViews(placementViews);
     expect(s.placements.pressTarget('properties')).toEqual({ placement: 'over' });

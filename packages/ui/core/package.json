@@ -435,6 +435,11 @@
       "types": "./lib/shell/section-list.d.ts",
       "import": "./lib/shell/section-list.js"
     },
+    "./shell/kept-frame": {
+      "molstar-src": "./src/shell/kept-frame.tsx",
+      "types": "./lib/shell/kept-frame.d.ts",
+      "import": "./lib/shell/kept-frame.js"
+    },
     "./shell/shell-view": {
       "molstar-src": "./src/shell/shell-view.tsx",
       "types": "./lib/shell/shell-view.d.ts",
@@ -616,8 +621,10 @@
     "./shell/folds-view": null,
     "./shell/free-rect": null,
     "./shell/give-way": null,
-    "./shell/layer-hosts": null,
+    "./shell/layers-view": null,
     "./shell/pane-across-bar": null,
+    "./shell/placements-view": null,
+    "./shell/put-back-view": null,
     "./shell/rail-view": null,
     "./shell/region-view": null,
     "./shell/windows-view": null,

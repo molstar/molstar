@@ -8,15 +8,17 @@
 
 import { derive, State } from '@molstar/core/reactive';
 import { openMenu } from '../components/context-menu/context-menu.js';
+import { CutText } from '../components/cut-text/cut-text.js';
 import { Icon } from '../components/icon/icon.js';
 import { effect, For, Show } from '../dom/index.js';
-import { classes } from './_generated/shell.module.css.js';
+import { classes } from './_generated/compact.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
-import { focusOnceDrawn, KeptFrame } from './layer-hosts.js';
+import { focusOnceDrawn, KeptFrame } from './kept-frame.js';
 import { isFolded } from './folds.js';
 import { isRemovable, shownViews, activeOf } from './view-helpers.js';
+import type { PartView } from './part-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -81,10 +83,14 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   });
   const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));
   let moreButton!: HTMLElement;
-  const bar = derive(all, (refs) => ({
-    buttons: refs.filter((r) => shell.view(r)?.compactBar),
-    more: refs.filter((r) => !shell.view(r)?.compactBar),
-  }));
+  const bar = derive([all, shell.width], (refs, width) => {
+    const own = refs.filter((r) => shell.view(r)?.compactBar);
+    // as many as have a touch target's width each, shared by their labels; the last of them under More with the rest
+    const room = width > 0 ? Math.floor((width - BarPad) / BarButton) : own.length + 1;
+    const n = own.length + (own.length < refs.length ? 1 : 0) <= room ? own.length : Math.max(0, room - 1);
+    const buttons = own.slice(0, n);
+    return { buttons, more: refs.filter((r) => !buttons.includes(r)) };
+  });
   const moreMarked = shell.changedViews.anyMarked(derive(bar, (b) => b.more));
   let root!: HTMLElement;
   const toToggle = focusOnceDrawn(shell.railShown, () =>
@@ -100,7 +106,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
         data-tip-edge=""
         hidden={derive(shell.railShown, (r) => !r)}
       >
-        <div class={classes.sheetContent} hidden={derive(key, (k) => !k)}>
+        <div class={classes.content} hidden={derive(key, (k) => !k)}>
           <Show when={key}>
             {() => {
               const s = shown.value!;
@@ -129,8 +135,8 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
             }}
           </Show>
         </div>
-        <div class={classes.sheetBar}>
-          <div class={classes.sheetTabs} role="tablist" aria-label={shell.labels.compactBar} data-msui-region="">
+        <div class={classes.bar}>
+          <div class={classes.tabs} role="tablist" aria-label={shell.labels.compactBar} data-msui-region="">
             <For each={derive(bar, (b) => b.buttons)} by={(r) => r}>
               {(ref) => {
                 const def = shell.view(ref)!;
@@ -138,7 +144,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   <button
                     type="button"
                     role="tab"
-                    class={classes.sheetButton}
+                    class={classes.button}
                     // changed out of sight (shell §3.2): the mark on it, read in its name; its text alone otherwise
                     {...changedProps(shell, ref, def.title, true)}
                     aria-selected={derive(shown, (s) => String(s?.kind !== 'card' && s?.ref === ref))}
@@ -146,12 +152,12 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                       // The one the sheet shows again: it closes; another (also one picked before its group folded):
                       // it shows.
                       if (shown.value?.ref === ref && shown.value.kind !== 'card') return picked.set(undefined);
-                      shell.show(viewIdOf(ref), { key: keyOf(ref) });
+                      shell.show(viewIdOf(ref), { key: keyOf(ref), by: 'person', under: 'app' });
                       picked.set(ref);
                     }}
                   >
                     <Icon name={def.icon} />
-                    <span>{def.title}</span>
+                    <CutText class={classes.label} text={def.title} part="none" />
                   </button>
                 );
               }}
@@ -161,7 +167,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
             {() => (
               <button
                 type="button"
-                class={classes.sheetButton}
+                class={classes.button}
                 {...changedProps(shell, moreMarked, shell.labels.more, true)}
                 aria-haspopup="menu"
                 ref={(el: HTMLElement) => (moreButton = el)}
@@ -175,7 +181,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                         label: changedName(shell, ref, def.title),
                         icon: def.icon,
                         run: () => {
-                          shell.show(viewIdOf(ref), { key: keyOf(ref) });
+                          shell.show(viewIdOf(ref), { key: keyOf(ref), by: 'person', under: 'app' });
                           picked.set(ref);
                         },
                       };
@@ -184,7 +190,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                 }}
               >
                 <Icon name="ellipsis" />
-                <span>{shell.labels.more}</span>
+                <CutText class={classes.label} text={shell.labels.more} part="none" />
               </button>
             )}
           </Show>
@@ -193,3 +199,12 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
     </div>
   );
 }
+
+/** The bar's width a button (a touch target) and its side padding, both sides (px; `compact.module.css`). */
+const BarButton = 44;
+const BarPad = 8;
+
+/** The compact part drawn (shell §2.2). */
+export const compactView: PartView = {
+  compact: ({ shell, bodies, main }) => <Compact shell={shell} bodies={bodies} main={main} />,
+};

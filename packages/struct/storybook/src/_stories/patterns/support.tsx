@@ -17,6 +17,7 @@ import { UiElement } from '@molstar/ui/elements/ui-element';
 import { ShellModel, type ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { ViewFrame } from '@molstar/ui/shell/view-frame';
 import { Docked as SharedDocked } from '../support/docked.js';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 class PatternRoot extends UiElement<() => Child> {
   static readonly tag = 'struct-pattern-root';
@@ -66,7 +67,7 @@ export function View(props: {
   closable?: boolean;
   view: () => Child;
 }) {
-  const shell = new ShellModel();
+  const shell = new ShellModel({ parts: standardParts() });
   const id = `struct-pattern-view-${next++}`;
   const def: ShellViewDef = {
     id,

@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { findView, railGroup, viewOpen } from '../layout.js';
 import { ShellModel, type ShellViewDef } from '../shell-model.js';
 import { railMenu } from '../view-menu.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -20,7 +21,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 });
 
 function shell() {
-  const s = new ShellModel();
+  const s = new ShellModel({ parts: standardParts() });
   s.setArea(1000, 700);
   s.registerViews([
     view('home', { order: 0, place: 'head' }),

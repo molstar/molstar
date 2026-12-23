@@ -25,6 +25,7 @@ import { ViewEmpty, ViewError, ViewFooter, ViewHeading, ViewStack, ViewToolbar }
 import { ViewFrame } from '../view-frame.js';
 import { ViewRow } from '../../components/view/row.js';
 import { viewMenu } from '../view-menu.js';
+import { standardParts } from '../standard-parts.js';
 
 /**
  * The view frame on its own (shell foundations, styles §8): the header and the body every view is shown in, at a
@@ -258,7 +259,7 @@ function Framed(props: { view: () => Child; options?: FrameOptions }) {
   const o = props.options ?? {};
   const placement = o.placement ?? 'docked';
   // its ⋯ shows the layout rows: the view movable (docking L1)
-  const shell = new ShellModel({ moves: 'all' });
+  const shell = new ShellModel({ parts: standardParts(), moves: 'all' });
   const id = `story-view-${next++}`;
   const def: ShellViewDef = {
     id,

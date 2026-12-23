@@ -39,7 +39,7 @@ import { bottomGroup, homeOf, splitsOutside, withEdge } from './layout-edges.js'
  * come back as they were is handed to `fn` as it is (the same object): an operation that changes one node rebuilds only
  * the path to it.
  */
-function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): LayoutNode | undefined {
+export function mapTree(n: LayoutNode, fn: (n: LayoutNode) => LayoutNode | undefined): LayoutNode | undefined {
   if (n.kind === 'split') {
     let children: LayoutNode[] | undefined;
     for (let i = 0; i < n.children.length; i++) {
@@ -459,6 +459,7 @@ export function columnOf(layout: ShellLayout, groupId: string): SplitNode | unde
 }
 
 export function setHidden(layout: ShellLayout, ref: ViewRef, hidden: boolean): ShellLayout {
+  if (layout.hidden.includes(ref) === hidden) return layout;
   const list = layout.hidden.filter((v) => v !== ref);
   return normalize({ ...layout, hidden: hidden ? [...list, ref] : list });
 }

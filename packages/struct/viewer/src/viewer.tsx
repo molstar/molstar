@@ -20,7 +20,8 @@ import '@molstar/ui/styles/base';
 import { followChangedViews } from './changed-marks.js';
 import { BandMaxShare, viewOpen } from '@molstar/ui/shell/layout';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '@molstar/ui/shell/shell-model';
-import { FoldedBands, ShellView } from '@molstar/ui/shell/shell-view';
+import { FoldedBands } from '@molstar/ui/shell/parts/bands';
+import { ShellView } from '@molstar/ui/shell/shell-view';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import { focusBack } from '@molstar/ui/status/focus';
@@ -79,6 +80,7 @@ import { hostsPromptChrome } from './hosts-prompt.js';
 import { scenePickedCell } from './views/scene/scene-picked.js';
 import { followLogFilter } from './views/history/history-tab.js';
 import { type ViewerXr, withXr, XrPort } from './xr.js';
+import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 /** What a host gives `createStructViewer` beside the spec. */
 export interface StructViewerOptions {
@@ -186,7 +188,7 @@ export async function createStructViewer(
       foldTo: 'app' as const,
       maxShare: places.tops.length ? Math.min(...places.tops.map((t) => t.maxShare ?? BandMaxShare)) : BandMaxShare,
     };
-    const shell = new ShellModel({ mode, compactWidth, band, source: plugin.commands });
+    const shell = new ShellModel({ parts: standardParts(), mode, compactWidth, band, source: plugin.commands });
     const stage = new StageModel({
       empty: plugin.models.scene.roots.value.length === 0,
       mark: spec.splash !== false,
@@ -309,8 +311,7 @@ export async function createStructViewer(
     const paneList = panes.open.subscribe((l) => openPanes.set(l));
     undo.push(() => paneList.unsubscribe());
     // what the shell shows, followed (a derived constant would never tell: each state on its own)
-    const paneSync = shell.layout.subscribe(() => panes.sync());
-    undo.push(() => paneSync.unsubscribe());
+    undo.push(shell.onChange(() => panes.sync()));
     // a tab's `when`, made once and guarded: one that throws leaves the tab out (viewer › Places)
     const tabWhen = new Map(
       places.tabs.map((t) => [t.id, placeState(plugin, t.id, t.when && (() => t.when!(viewer)))]),
@@ -447,10 +448,10 @@ export async function createStructViewer(
         shell,
         xr,
         resolve: (name) => partIdsOf(name, ids()),
-        open: (id, section, context) =>
+        open: (id, section, context, act) =>
           panes.isPane(id)
-            ? panes.show(id)
-            : shell.show(id, { ...(section ? { section } : {}), ...(context ? { subject: context } : {}) }),
+            ? panes.show(id, act)
+            : shell.show(id, { ...act, ...(section ? { section } : {}), ...(context ? { subject: context } : {}) }),
         scenePicked: () => scenePickedCell(viewer),
         async resolveNode(what) {
           // the state commands' one rule (plugin › Tools › State tree): a ref, or a selector that matches one node
@@ -465,10 +466,10 @@ export async function createStructViewer(
             );
           return (r.value as { ref: string }).ref;
         },
-        close: (id) => (panes.isPane(id) ? panes.close(id) : shell.close(id)),
+        close: (id, act) => (panes.isPane(id) ? panes.close(id, act) : void shell.close(id, act)),
         isPane: (id) => panes.isPane(id),
-        popOut: (id) => panes.popOut(id),
-        dock: (id) => panes.dock(id),
+        popOut: (id, act) => panes.popOut(id, act),
+        dock: (id, act) => panes.dock(id, act),
         forgetPlaces: (before) => keeper.forget(before),
         legendsOn,
         async legends(show) {

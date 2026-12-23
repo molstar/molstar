@@ -12,6 +12,7 @@ import { listen } from '@molstar/core/reactive';
 import { EdgeWidth, NoFreeInsets } from '../free-rect.js';
 import { findView, RailWidth, railGroup } from '../layout.js';
 import { ShellModel, type ShellOptions, type ShellViewDef, UnmeasuredArea } from '../shell-model.js';
+import { standardParts } from '../standard-parts.js';
 
 const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
   id,
@@ -23,7 +24,7 @@ const view = (id: string, extra: Partial<ShellViewDef> = {}): ShellViewDef => ({
 
 /** Files at the left, Properties and Outline at the right, Notes below: 200, 220 and 120 px. */
 function shell(options: ShellOptions = {}, area = true) {
-  const s = new ShellModel({ sizes: { left: 200, right: 220, bottom: 120 }, ...options });
+  const s = new ShellModel({ parts: standardParts(), sizes: { left: 200, right: 220, bottom: 120 }, ...options });
   if (area) s.setArea(1000, 600);
   s.registerViews([
     view('files', { home: 'left' }),
