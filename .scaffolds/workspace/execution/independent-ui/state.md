@@ -12,10 +12,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 ## In progress
 
 - TEXT, `upstream/text`, `.claude/worktrees/iui-text`: the second half (item 3, tips, the other lanes' cut text).
+- SHELL, `upstream/shell`, `.claude/worktrees/iui-shell`: items 1 and 2 now, 3 after TEXT; then its review, then the second half.
 
 ## Next
 
-1. TEXT merged; then SHELL.
+1. TEXT merged; then the rest of SHELL, then TOOLS.
 
 ## Blocked
 
