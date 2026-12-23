@@ -436,7 +436,6 @@ function BandEnd(props: {
       >
         <Button
           variant="ghost"
-          size="sm"
           icon={<Icon name="ellipsis" />}
           title={derive(title, (x) => t.layoutMenu(x))}
           onClick={(e: MouseEvent) => {
@@ -450,7 +449,6 @@ function BandEnd(props: {
           {(e) => (
             <Button
               variant="ghost"
-              size="sm"
               icon={<Icon name={foldIconOf(e)} />}
               title={derive(title, (x) => t.foldBand(x))}
               onClick={() => shell.bands.fold(ref, true, P)}
@@ -515,7 +513,6 @@ function BandHead(props: {
             >
               <Button
                 variant="ghost"
-                size="sm"
                 icon={<Icon name={EdgeIcons[e]} />}
                 title={t.bandsAt(e)}
                 onClick={(ev: MouseEvent) => {
@@ -526,7 +523,6 @@ function BandHead(props: {
             <span data-band-fold="header">
               <Button
                 variant="ghost"
-                size="sm"
                 icon={<Icon name={foldIconOf(e)} />}
                 title={derive([title, folded], (x, f) => (f ? t.unfoldBand(x) : t.foldBand(x)))}
                 aria-expanded={derive(folded, (f) => !f)}
@@ -537,7 +533,6 @@ function BandHead(props: {
               <span data-band-close="">
                 <Button
                   variant="ghost"
-                  size="sm"
                   icon={<Icon name="x" />}
                   title={derive(title, (x) => t.close(x))}
                   onClick={(ev: MouseEvent) => close(ev.currentTarget as Element)}

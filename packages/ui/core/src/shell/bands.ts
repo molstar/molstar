@@ -64,7 +64,7 @@ export interface BandBox {
 export const BandHeaderSize = 28;
 
 /** What a band's fold and menu take at most (px): two 20 px buttons and their gap along the band, one across. */
-const Chrome = { along: 44, across: 20 };
+const Chrome = { along: 52, across: 24 };
 
 /** The corner of the content a band's fold and menu lie at, past its inner edge at its end (right across, bottom upright). */
 const ChromeCorner: Record<Side, ContentCorner> = {

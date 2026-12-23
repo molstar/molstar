@@ -608,7 +608,7 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   may lead over the content, and a press there must never land on a button the pointer did not go to. **Where another
   band lies past the inner edge at its end** (a stack at one edge, a corner), they have room of their own at the band's
   end instead (`chromeInside`), the content that much shorter: over no band's content, theirs or the other's. The folded
-  bands' stack at that corner lies 20 px further in, past them (`stackShift`): neither covers the other. Why past the
+  bands' stack at that corner lies 24 px further in, past them (`stackShift`): neither covers the other. Why past the
   edge: on the band it covered what the content ends with (a ruler's last label), and room kept for it would take the
   band's width for good. Why no title and no Fold row: the band reads as content; a label and a menu repeating the
   button beside it are noise. Its menu (`bandMenu`, on ⋯, a right-click anywhere on it, Shift+F10 or the menu key with

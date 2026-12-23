@@ -597,12 +597,21 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 
   &:has( > [data-badge]) {
-    min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch + var(--msui-shell-badge));
+    min-width: calc(var(--msui-icon-sm) +
+      2 *
+      var(--msui-space-2) +
+      3ch +
+      var(--msui-space-1) +
+      var(--msui-shell-badge));
+
+    &:before {
+      display: none;
+    }
   }
 
   & > [data-badge] {
-    top: var(--msui-space-1);
-    right: var(--msui-space-1);
+    flex: none;
+    position: static;
   }
 
   &[aria-selected="true"] {

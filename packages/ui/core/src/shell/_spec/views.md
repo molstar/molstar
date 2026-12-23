@@ -102,12 +102,12 @@ keeps its state (a canvas is not rebuilt).
   header stands: its rail button and its tab, the left edge's folded button, the compact bar's button, the fold button
   of its group folded to its header (a single view has no tab), and a button that stands for several views when any of
   them is marked (the folded bottom's, the rail's and the compact bar's More, whose menu rows read it too); until the
-  view shows; a view showing is never marked. Read in the button's name (`labels.changed`: "Notes, changed"); a badge
-  drawn over it. Whether a view shows is its body's activity (`ViewBodies`: in a frame that is shown and not paused), so
-  a shell with no views drawn marks and never clears. A mark goes with its view: unregistered, or out of the layout and
-  every layer (an instance closed), it is forgotten, so the view shown again is not marked from before; a ref that is
-  not there is not marked (an unknown one warned). Why: a badge counts what the app counts; the mark only says "look
-  here", and goes once looked at.
+  view shows; a view showing is never marked. Read in the button's name (`labels.changed`: "Notes, changed"); a badge is
+  drawn in its place. Whether a view shows is its body's activity (`ViewBodies`: in a frame that is shown and not
+  paused), so a shell with no views drawn marks and never clears. A mark goes with its view: unregistered, or out of the
+  layout and every layer (an instance closed), it is forgotten, so the view shown again is not marked from before; a ref
+  that is not there is not marked (an unknown one warned). Why: a badge counts what the app counts; the mark only says
+  "look here", and goes once looked at.
 - **The foot's bottom button**: with `ShellOptions.bottomFold` `rail` (default), the folded bottom group's one button
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden
@@ -147,8 +147,8 @@ keeps its state (a canvas is not rebuilt).
   header), its title otherwise. **Tabs give way, ✕ does not**: a tab is whole while the strip has the room; in a narrow
   one the tabs shrink, each label cut (styles §10) down to its icon and a few letters, so the header's ✕ and menu stay
   whole and no tab is cut against them; a shortened label is `data-tip-overflow` (its whole text in the tooltip), and a
-  badge sits inside its tab's end with its room in the tab's least width. Why: a strip that scrolled under the ✕ cut a
-  title mid-letter.
+  badge stands beside the name, whole, with its room in the tab's least width. Why: a strip that scrolled under the ✕
+  cut a title mid-letter; a count over the name's end was read as a part of it.
 - **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece): an edge container
   folded whole draws none of its groups in the tree. **The right column** folds into the rail (§3.2). **The left
   column**, and the right one in a shell without a rail (§2.2), folds to its edge (`FoldedEdge`): a strip

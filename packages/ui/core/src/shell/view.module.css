@@ -26,7 +26,7 @@
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
 }
 
-/* The header: the title on the inset, what trails it ending on the trailing column (styles §8.2: a sm button's icon
+/* The header: the title on the inset, what trails it ending on the trailing column (styles §8.2: a button's icon
    ends where a section's chevron and a field's chevron do). 32 high, or a rail button tall beside the rail
    (`data-head="rail"`), so the content starts where the rail's first button ends. */
 .header {
