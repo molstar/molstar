@@ -12,7 +12,6 @@ export const classes = {
   'acrossBar': 'msui-shell-acrossBar',
   'badge': 'msui-shell-badge',
   'bottomHandle': 'msui-shell-bottomHandle',
-  'compact': 'msui-shell-compact',
   'dock': 'msui-shell-dock',
   'edge': 'msui-shell-edge',
   'edgeButton': 'msui-shell-edgeButton',
@@ -32,11 +31,6 @@ export const classes = {
   'regionGround': 'msui-shell-regionGround',
   'regionSlot': 'msui-shell-regionSlot',
   'regionTree': 'msui-shell-regionTree',
-  'sheet': 'msui-shell-sheet',
-  'sheetBar': 'msui-shell-sheetBar',
-  'sheetButton': 'msui-shell-sheetButton',
-  'sheetContent': 'msui-shell-sheetContent',
-  'sheetTabs': 'msui-shell-sheetTabs',
   'shell': 'msui-shell-shell',
   'split': 'msui-shell-split',
   'splitter': 'msui-shell-splitter',
@@ -608,72 +602,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   height: auto;
   position: fixed;
   inset: 0;
-}
-
-.msui-shell-compact {
-  flex-direction: column;
-  flex: auto;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-}
-
-.msui-shell-sheet {
-  background: var(--msui-surface);
-  min-height: 0;
-  box-shadow: inset 0 1px 0 var(--msui-shell-line);
-  flex-direction: column;
-  flex: 0 0 min(45cqh, 420px);
-  display: flex;
-
-  &[data-open="false"] {
-    flex-basis: auto;
-  }
-}
-
-.msui-shell-sheetContent {
-  flex: auto;
-  min-height: 0;
-  display: flex;
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.msui-shell-sheetBar {
-  --msui-icon-size: var(--msui-icon);
-  height: calc(11 * var(--msui-unit));
-  padding-inline: var(--msui-surface-pad);
-  box-shadow: inset 0 1px 0 var(--msui-shell-line);
-  flex: none;
-  align-items: stretch;
-  display: flex;
-}
-
-.msui-shell-sheetTabs {
-  display: contents;
-}
-
-.msui-shell-sheetButton {
-  min-width: 0;
-  color: var(--msui-text-muted);
-  font-size: var(--msui-text-xs);
-  line-height: var(--msui-leading-xs);
-  flex-direction: column;
-  flex: 1 1 0;
-  justify-content: center;
-  align-items: center;
-  gap: 0;
-  display: flex;
-
-  &[aria-expanded="true"] {
-    color: var(--msui-text);
-  }
-
-  &[aria-selected="true"] {
-    color: var(--msui-accent);
-  }
 }
 
 [data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {

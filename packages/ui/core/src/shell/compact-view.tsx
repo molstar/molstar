@@ -10,13 +10,14 @@ import { derive, State } from '@molstar/core/reactive';
 import { openMenu } from '../components/context-menu/context-menu.js';
 import { Icon } from '../components/icon/icon.js';
 import { effect, For, Show } from '../dom/index.js';
-import { classes } from './_generated/shell.module.css.js';
+import { classes } from './_generated/compact.module.css.js';
 import { findView, inRegion, layoutIndex, type ShellLayout, stacked, type ViewRef } from './layout.js';
 import { type ShellModel, keyOf, viewIdOf } from './shell-model.js';
 import { changedName, changedProps } from './badge.js';
 import { focusOnceDrawn, KeptFrame } from './kept-frame.js';
 import { isFolded } from './folds.js';
 import { isRemovable, shownViews, activeOf } from './view-helpers.js';
+import type { PartView } from './part-view.js';
 import { ViewBodies } from './view-bodies.js';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -100,7 +101,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
         data-tip-edge=""
         hidden={derive(shell.railShown, (r) => !r)}
       >
-        <div class={classes.sheetContent} hidden={derive(key, (k) => !k)}>
+        <div class={classes.content} hidden={derive(key, (k) => !k)}>
           <Show when={key}>
             {() => {
               const s = shown.value!;
@@ -129,8 +130,8 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
             }}
           </Show>
         </div>
-        <div class={classes.sheetBar}>
-          <div class={classes.sheetTabs} role="tablist" aria-label={shell.labels.compactBar} data-msui-region="">
+        <div class={classes.bar}>
+          <div class={classes.tabs} role="tablist" aria-label={shell.labels.compactBar} data-msui-region="">
             <For each={derive(bar, (b) => b.buttons)} by={(r) => r}>
               {(ref) => {
                 const def = shell.view(ref)!;
@@ -138,7 +139,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
                   <button
                     type="button"
                     role="tab"
-                    class={classes.sheetButton}
+                    class={classes.button}
                     // changed out of sight (shell §3.2): the mark on it, read in its name; its text alone otherwise
                     {...changedProps(shell, ref, def.title, true)}
                     aria-selected={derive(shown, (s) => String(s?.kind !== 'card' && s?.ref === ref))}
@@ -161,7 +162,7 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
             {() => (
               <button
                 type="button"
-                class={classes.sheetButton}
+                class={classes.button}
                 {...changedProps(shell, moreMarked, shell.labels.more, true)}
                 aria-haspopup="menu"
                 ref={(el: HTMLElement) => (moreButton = el)}
@@ -193,3 +194,8 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
     </div>
   );
 }
+
+/** The compact part drawn (shell §2.2). */
+export const compactView: PartView = {
+  compact: ({ shell, bodies, main }) => <Compact shell={shell} bodies={bodies} main={main} />,
+};

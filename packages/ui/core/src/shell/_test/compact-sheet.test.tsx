@@ -12,7 +12,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { flush } from '../../dom/index.js';
-import { classes } from '../_generated/shell.module.css.js';
+import { classes } from '../_generated/compact.module.css.js';
 import { findView } from '../layout.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
@@ -34,7 +34,7 @@ const inSheet = () => {
   return sheet.querySelector<HTMLElement>('[data-msui-view]')?.getAttribute('data-msui-view') ?? undefined;
 };
 const barButton = (title: string) =>
-  [...m!.root.querySelectorAll<HTMLElement>(`.${classes.sheetButton}`)].find((b) => b.textContent === title)!;
+  [...m!.root.querySelectorAll<HTMLElement>(`.${classes.button}`)].find((b) => b.textContent === title)!;
 
 describe('the compact sheet (shell §3.7)', () => {
   it('a show picks a view already active in an open group', () => {

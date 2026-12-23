@@ -34,7 +34,6 @@ import { DockTree } from './dock-tree.js';
 import { Region } from './region-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
-import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
@@ -345,7 +344,6 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
 
 /** What the parts not yet drawn by themselves draw, by id. */
 const rest: Readonly<Record<string, PartView>> = {
-  compact: { compact: ({ shell, bodies, main }) => <Compact shell={shell} bodies={bodies} main={main} /> },
   dragging: { beside: ({ shell }) => <DockDrag shell={shell} /> },
 };
 
