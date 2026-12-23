@@ -13,6 +13,8 @@
   /* the surface, not raised: a control in it is a step above it, as in a panel */
   background: var(--msui-surface);
   box-shadow: var(--msui-edge), var(--msui-shadow-float);
+  /* in a layer that lets the pointer through (a card's room, the windows') */
+  pointer-events: auto;
 }
 
 /* A card's header, and a view's: the title on the text column, its buttons at the end. */
@@ -109,7 +111,6 @@
     flex: none;
     max-width: 100%;
     max-height: 100%;
-    pointer-events: auto;
   }
 
   &[data-at="center"] {

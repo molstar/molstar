@@ -945,7 +945,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 .msui-shell-window {
-  pointer-events: auto;
   flex-direction: column;
   display: flex;
   position: absolute;

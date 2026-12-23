@@ -27,6 +27,7 @@ defineStyles('components/card/card.module.css', `@layer msui.components {
   min-width: 0;
   min-height: 0;
   box-shadow: var(--msui-edge), var(--msui-shadow-float);
+  pointer-events: auto;
 }
 
 .msui-card-header {
@@ -113,7 +114,6 @@ defineStyles('components/card/card.module.css', `@layer msui.components {
   container-type: size;
 
   & > .msui-card-surface {
-    pointer-events: auto;
     flex: none;
     max-width: 100%;
     max-height: 100%;

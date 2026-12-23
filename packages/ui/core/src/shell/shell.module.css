@@ -1003,7 +1003,6 @@
   position: absolute;
   display: flex;
   flex-direction: column;
-  pointer-events: auto;
   overflow: hidden;
 
   & header {
