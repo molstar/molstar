@@ -11,13 +11,12 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## In progress
 
-- FLOAT, `upstream/float`, `.claude/worktrees/iui-float`: second review's fixes under way; then read by the orchestrator and merged.
 - FIND, `upstream/find`, `.claude/worktrees/iui-find`: items 3 to 5 done at `9bb632927`; 1 and 2 after FLOAT, then its review.
 - TEXT, `upstream/text`, `.claude/worktrees/iui-text`: items 1 and 2 done at `0c8dfe252`; 3, the tips and FLOAT's and FIND's cut text after them.
 
 ## Next
 
-1. FLOAT merged; the rest of FIND and TEXT; then SHELL.
+1. FIND and TEXT merged; then SHELL.
 
 ## Blocked
 
