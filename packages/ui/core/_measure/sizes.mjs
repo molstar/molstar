@@ -32,6 +32,8 @@ const AllCases = [
   { name: 'one icon', entry: 'icon.ts', target: 3_000 },
   // 3.5 kB: a picture's sizes, print and formats, a crop's box: no DOM, nothing of core but a clamp
   { name: 'picture, no DOM', entry: 'picture.ts', target: 3_850 },
+  // 45.2 kB: the DOM runtime and the reactive core are most of it, the field's edit and the crop 6.4
+  { name: 'crop', entry: 'crop.ts', target: 49_000 },
   // 63.8 kB: the set of icons (a name can be any) and the DOM runtime are most of it
   { name: 'button', entry: 'button.ts', target: 68_000 },
   // 117.4 kB: the set of icons with it

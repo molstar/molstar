@@ -1,0 +1,106 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The picture's own box: what is drawn over it is placed in fractions of it, and nothing leaves it. A drag selects
+   nothing (the page's selection would tint the picture) and is no scroll. */
+.crop {
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+
+  /* inside the picture: its host may clip what is around it */
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* The box: a dashed line, what is outside it dimmed. */
+.box {
+  position: absolute;
+  border: 1px dashed var(--msui-text);
+  box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--msui-bg), transparent 45%);
+  cursor: move;
+}
+
+/* A handle: a square inside the box, so it is never past the picture; what takes the press reaches out of the box
+   around it, 24px a side, and leaves the box's inside to a move. */
+.handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--msui-space-2);
+  height: var(--msui-space-2);
+  border: 1px solid var(--msui-text);
+  background: var(--msui-surface);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--msui-space-2));
+  }
+
+  &[data-crop-handle*="n"] {
+    top: 0;
+
+    &::after {
+      top: calc(-1 * var(--msui-space-4));
+      bottom: 0;
+    }
+  }
+
+  &[data-crop-handle*="s"] {
+    bottom: 0;
+
+    &::after {
+      top: 0;
+      bottom: calc(-1 * var(--msui-space-4));
+    }
+  }
+
+  &[data-crop-handle*="w"] {
+    left: 0;
+
+    &::after {
+      left: calc(-1 * var(--msui-space-4));
+      right: 0;
+    }
+  }
+
+  &[data-crop-handle*="e"] {
+    right: 0;
+
+    &::after {
+      left: 0;
+      right: calc(-1 * var(--msui-space-4));
+    }
+  }
+
+  &[data-crop-handle="n"],
+  &[data-crop-handle="s"] {
+    left: calc(50% - var(--msui-space-2) / 2);
+    cursor: ns-resize;
+  }
+
+  &[data-crop-handle="e"],
+  &[data-crop-handle="w"] {
+    top: calc(50% - var(--msui-space-2) / 2);
+    cursor: ew-resize;
+  }
+
+  &[data-crop-handle="ne"],
+  &[data-crop-handle="sw"] {
+    cursor: nesw-resize;
+  }
+
+  &[data-crop-handle="nw"],
+  &[data-crop-handle="se"] {
+    cursor: nwse-resize;
+  }
+}

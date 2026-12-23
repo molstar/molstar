@@ -252,4 +252,5 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
 | C26 a form row that wraps | field › 1. A row › A row that wraps |
 | C28 a tree filtered | tree › 1. The tree › A tree filtered |
 | C29 a picture's size, format and crop | picture › 1. Its size |
+| C29 the crop | crop › 1. The crop |
 | C27 menus under a scaled root | styles › 10. Shared patterns › Menus under a scaled root |
