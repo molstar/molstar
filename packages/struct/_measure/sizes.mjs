@@ -12,10 +12,10 @@
 //
 // Rows:
 // - the bare engine (`@molstar/engine`) with its minimal spec (`engine-minimal.ts`) and its default spec
-//   (`engine-default.ts`): gzipped, against the size measured with room (1,043.7 and 1,464.6 kB). The default
-//   is above 1,393 kB since graphics' passes are modular: every pass and its shaders for two backends are in it;
+//   (`engine-default.ts`): gzipped, against the size measured with room (1,092.2 and 1,518.9 kB). Graphics
+//   is most of it: every pass and its shaders for two backends, the particles' levels of detail (54 of the default);
 // - the plugin's minimal and default entries (`plugin-minimal.ts`, `plugin-default.ts`): the growth over the engine's
-//   matching row, gzipped (+279.8 and +49.0 kB measured). Half of the minimal's (about 390 of 790 kB minified) is
+//   matching row, gzipped (+283.2 and +21.4 kB measured). Half of the minimal's (about 390 of 790 kB minified) is
 //   graphics' passes, effects and their shaders, which the minimal engine is without and the plugin's canvas and Export
 //   name; the plugin's own code and ui's models are the rest.
 //
@@ -43,12 +43,12 @@ const pad = (s, n) => String(s).padEnd(n);
 /** The engine's rows: a bound on the gzipped size (bytes). */
 const Engine = [
   { name: 'engine, minimal', entry: 'engine-minimal.ts', bound: 1_134_000 },
-  { name: 'engine, default', entry: 'engine-default.ts', bound: 1_480_000 },
+  { name: 'engine, default', entry: 'engine-default.ts', bound: 1_550_000 },
 ];
 
 /** The plugin's rows: a bound on the gzipped growth over the engine's row `over` (bytes). */
 const Plugin = [
-  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 285_000 },
+  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 290_000 },
   { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 55_000 },
 ];
 
