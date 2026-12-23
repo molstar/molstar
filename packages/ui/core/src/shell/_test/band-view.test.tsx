@@ -492,8 +492,8 @@ describe('folded, no room', () => {
     m.shell.move('bar', { kind: 'band', edge: 'top' });
     m.shell.bands.fold('bar', true);
     flush();
-    // the track open at the top, its buttons 24 px under it at the right
-    expect(stack(m).style.top).toBe(`${60 + 24 + 8}px`);
+    // the track open at the top, its buttons 20 px under it at the right
+    expect(stack(m).style.top).toBe(`${60 + 20 + 8}px`);
     expect(stack(m).style.right).toBe('8px');
     m.shell.bands.fold('track', true);
     flush();

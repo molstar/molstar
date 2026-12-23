@@ -110,4 +110,23 @@ describe('the compact sheet (shell §3.7)', () => {
       expect(getComputedStyle(label).overflow).toBe('hidden');
     }
   });
+
+  it('its bar holds as many buttons as have a touch target each, in their order; the rest are under More', () => {
+    const many = Array.from({ length: 12 }, (_, i) => probeView(`view${i}`, { order: i, compactBar: true }));
+    m = mountShell(many, { mode: 'compact' });
+    const names = () => [...m!.root.querySelectorAll<HTMLElement>(`.${classes.button}`)].map((b) => b.textContent);
+    m.shell.setWidth(390);
+    flush();
+    // 382 px between its sides: 8 of 44, the last More
+    expect(names()).toEqual(['View0', 'View1', 'View2', 'View3', 'View4', 'View5', 'View6', 'More']);
+    barButton('More').click();
+    flush();
+    const rows = [...document.querySelectorAll('[role="menuitem"]')].map((r) => r.textContent?.trim());
+    expect(rows).toEqual(['View7', 'View8', 'View9', 'View10', 'View11']);
+    // all of them with room, without a More
+    m.shell.setWidth(600);
+    flush();
+    expect(names().length).toBe(12);
+    expect(names()).not.toContain('More');
+  });
 });

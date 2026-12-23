@@ -83,10 +83,14 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
   });
   const key = derive(shown, (s) => (s ? `${s.kind}:${s.ref}` : ''));
   let moreButton!: HTMLElement;
-  const bar = derive(all, (refs) => ({
-    buttons: refs.filter((r) => shell.view(r)?.compactBar),
-    more: refs.filter((r) => !shell.view(r)?.compactBar),
-  }));
+  const bar = derive([all, shell.width], (refs, width) => {
+    const own = refs.filter((r) => shell.view(r)?.compactBar);
+    // no button narrower than a touch target: the last of them under More with the rest
+    const room = width > 0 ? Math.floor((width - BarPad) / BarButton) : own.length + 1;
+    const n = own.length + (own.length < refs.length ? 1 : 0) <= room ? own.length : Math.max(0, room - 1);
+    const buttons = own.slice(0, n);
+    return { buttons, more: refs.filter((r) => !buttons.includes(r)) };
+  });
   const moreMarked = shell.changedViews.anyMarked(derive(bar, (b) => b.more));
   let root!: HTMLElement;
   const toToggle = focusOnceDrawn(shell.railShown, () =>
@@ -195,6 +199,10 @@ export function Compact(props: { shell: ShellModel; bodies: ViewBodies; main: HT
     </div>
   );
 }
+
+/** The bar's least button (a touch target) and its side padding, both sides (px; `compact.module.css`). */
+const BarButton = 44;
+const BarPad = 8;
 
 /** The compact part drawn (shell §2.2). */
 export const compactView: PartView = {

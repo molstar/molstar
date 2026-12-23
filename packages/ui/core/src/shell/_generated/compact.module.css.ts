@@ -65,7 +65,7 @@ defineStyles('shell/compact.module.css', `@layer msui.components {
 }
 
 .msui-shell-compact-button {
-  min-width: 0;
+  min-width: calc(11 * var(--msui-unit));
   padding-inline: calc(var(--msui-unit) / 2);
   color: var(--msui-text-muted);
   font-size: var(--msui-text-xs);

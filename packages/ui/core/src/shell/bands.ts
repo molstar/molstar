@@ -63,8 +63,8 @@ export interface BandBox {
 /** A band's header line (px; shell §2.1, A band's header): its folded form too. */
 export const BandHeaderSize = 28;
 
-/** What a band's fold and menu take at most (px): two 24 px buttons and their gap along the band, one across. */
-const Chrome = { along: 52, across: 24 };
+/** What a band's fold and menu take at most (px): two 20 px buttons and their gap along the band, one across. */
+const Chrome = { along: 44, across: 20 };
 
 /** The corner of the content a band's fold and menu lie at, past its inner edge at its end (right across, bottom upright). */
 const ChromeCorner: Record<Side, ContentCorner> = {
