@@ -1,0 +1,18 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The drag's sources while a long press can start a drag (`data-msui-drags` on the shell: desktop, not locked; here, not
+   in `dock.module.css`, the drag's chunk's, which loads after the press): the browser takes no pan or zoom from a rail button, a folded
+   edge's button, a frame's header or a view's handle, so a held touch stays the drag's. A tab only pans along its strip (`pan-x`), so a scrolling tab strip still scrolls under a swipe before
+   the long press; once the drag started, it takes the touch's moves (`touchmove`, not passive). */
+[data-msui-drags]
+:is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {
+  touch-action: none;
+}
+
+[data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
+  touch-action: pan-x;
+}

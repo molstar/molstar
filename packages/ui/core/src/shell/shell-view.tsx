@@ -34,7 +34,6 @@ import { DockTree } from './dock-tree.js';
 import { Region } from './region-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
-import { DockDrag } from './dock-drag.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
@@ -148,7 +147,7 @@ export function ShellView(props: ShellViewProps) {
   mainArea.append(Region({ shell, bodies, content: mainContent, mark: paneMark }));
   // What the shell's parts put in each of its places (shell §2.2), in their order.
   const host: PartViewHost = { shell, root, main: mainArea, content: mainContent, bodies, props };
-  const views = partViews(shell);
+  const views = shell.parts.flatMap((p) => p.view ?? []);
   mainArea.append(slot(host, views, 'content'));
   if (props.over) {
     const status = (<div class={classes.overStatus}>{props.over.status?.() ?? null}</div>) as HTMLElement;
@@ -190,10 +189,6 @@ export function ShellView(props: ShellViewProps) {
   // menus open on the press, a release on a row runs it (context-menu §3)
   installMenuPress(root);
   watch([shell.mode], () => setAttr(root, 'data-mode', shell.mode.value));
-  // Where a long press can start a drag (shell §3.10: the desktop layout, not locked): its sources take no pan.
-  watch([shell.mode, shell.locked], () =>
-    setAttr(root, 'data-msui-drags', shell.mode.value !== 'compact' && !shell.locked.value),
-  );
   // Expand (shell §3.9): the main area alone; with `fill: 'page'`, the shell over the page.
   watch([shell.expanded], () => {
     setAttr(root, 'data-expanded', shell.expanded.value);
@@ -341,13 +336,6 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
     </>
   );
 }
-
-/** What the parts not yet drawn by themselves draw, by id. */
-const rest: Readonly<Record<string, PartView>> = {
-  dragging: { beside: ({ shell }) => <DockDrag shell={shell} /> },
-};
-
-const partViews = (shell: ShellModel) => shell.parts.flatMap((p) => p.view ?? rest[p.id] ?? []);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // F6

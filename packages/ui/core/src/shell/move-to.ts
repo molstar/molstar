@@ -14,7 +14,6 @@ import type { MenuItem, MenuPlace } from '../components/context-menu/menu-level.
 import type { DockZone } from './dock-targets.js';
 import { findGroup, findView, type ViewRef } from './layout.js';
 import type { ShellModel } from './shell-model.js';
-import type { ShellPart } from './shell-part.js';
 import { refusalWords } from './shell-labels.js';
 import { PlacementRows, placementRows } from './placement-items.js';
 
@@ -277,12 +276,4 @@ export function moveToMenu(shell: ShellModel, ref: ViewRef): MenuItem | undefine
   const window = offered.find((z) => z.target.kind === 'float');
   if (window) items.push({ ...row(window, n++), separated: !content.length && !stage.length });
   return items.length ? { id: 'move-to', label: t.moveTo, icon: 'move-3d', items } : undefined;
-}
-
-/**
- * Dragging a view to another place, and its menu form Move to (shell §3.10) as a part (shell §2.2). Without it a view moves
- * by its menu's own rows and the app's calls.
- */
-export function dragging(): ShellPart {
-  return { id: 'dragging' };
 }

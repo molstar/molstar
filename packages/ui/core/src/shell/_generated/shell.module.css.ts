@@ -603,13 +603,5 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   position: fixed;
   inset: 0;
 }
-
-[data-msui-drags] :is([data-rail-button][data-ref], [data-edge-button], [data-msui-view] > header, [data-msui-view-handle]) {
-  touch-action: none;
-}
-
-[data-msui-drags] [role="tablist"] > [role="tab"][data-ref]:not([data-rail-button]) {
-  touch-action: pan-x;
-}
 }
 `);

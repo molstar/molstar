@@ -7,6 +7,7 @@
  */
 
 import { State } from '@molstar/core/reactive';
+import './_generated/dragging.module.css.js';
 import {
   announce,
   DomHost,
@@ -19,12 +20,15 @@ import {
   onCleanup,
   requireScope,
   runInScope,
+  setAttr,
+  watch,
 } from '../dom/index.js';
 import type { DockSession } from './dock-session.js';
 import { dockLoader } from './dock-load.js';
 import { type DockSource, dockSource, viewsOf } from './dock-source.js';
 import { type ViewRef } from './layout.js';
 import { moveToArrived, registerMoveTo } from './move-to.js';
+import type { PartView } from './part-view.js';
 import type { PlacementMove } from './placements.js';
 import type { ShellModel } from './shell-model.js';
 
@@ -422,3 +426,15 @@ const noop = () => {};
 
 /** What a shell without placements moves on its stage. */
 const NothingMoved = new State<PlacementMove | undefined>(undefined).asReadonly;
+
+/**
+ * The dragging part drawn (shell §2.2): every move of a view as one drag onto a target, the overlay and its one
+ * listener; the shell marked while a long press can start one (the desktop layout, not locked): its sources take no pan.
+ */
+export const draggingView: PartView = {
+  beside: ({ shell, root }) => {
+    watch([shell.locked], () => setAttr(root, 'data-msui-drags', !shell.locked.value));
+    onCleanup(() => setAttr(root, 'data-msui-drags', false));
+    return <DockDrag shell={shell} />;
+  },
+};
