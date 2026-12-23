@@ -11,12 +11,11 @@ orchestrator. The base's pictures are `before-a`: with animations allowed, since
 
 ## In progress
 
-- SEQCMD, `upstream/seqcmd`, `.claude/worktrees/iui-tools`: beside FIX.
 - FIX, `upstream/fix`, `.claude/worktrees/iui-shell`: the faults known now; NOVICE's failures after it.
 
 ## Next
 
-1. FIX and SEQCMD reviewed and merged; then NOVICE, SLIM, the close.
+1. FIX merged; then NOVICE, SLIM, the close.
 
 ## Blocked
 
@@ -34,3 +33,6 @@ floated, moved, closed, opened, docked, undone, reset, a distance measured, 390 
 
 Stage 5, so far: SEQDOM's merge checks of ui, struct, seq pass; Seq\* used by mouse and keys on one story: hover card, selection, menu,
 Escape, a range dragged, zoom, the keys panel.
+
+SEQCMD: Seq\* keeps its own commands and keys. Gzipped, default and minimal viewer: 604.0 and 439.0 kB; with `CommandManager` 3.97 and
+5.40 % more; with `keys` and `keymap` 0.53 and 0.70 % more for fewer than 100 lines gone.

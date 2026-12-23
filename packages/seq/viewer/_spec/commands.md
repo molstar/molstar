@@ -16,6 +16,10 @@ selection's gestures and the cursor's moves are session state; the cursor's focu
 session state, and so are `search.next`, `search.previous` and `search.go` (the current hit is its channel; the reveal a
 step runs is a jump of the view's history of its own, as `clades.reveal`'s); `search.save` is a patch.
 
+The viewer runs its commands and matches its keys itself, not by `@molstar/ui`'s `CommandManager` and `Keymap`. Why: the
+manager makes a viewer of its own 4 to 5 % heavier, gzipped, and the keymap saves fewer than 100 lines, since a loose
+Shift and the keys a layout shifts stay the viewer's.
+
 - **Tested as the table says** (`_test/changes.test.ts`): every command of the default viewer, run with the default
   spec's history, changes exactly what its kind names (a patch: the revision and one history step; a preview: the
   preview; session; navigate; `none`: nothing), and undo restores the spec alone: the session, the viewports and the

@@ -378,8 +378,7 @@ extension kinds.
 - Rings in the viewer: the matrix cells of a ring section and a block as binding tests; a drag-select longer than half
   the ring selects the other side (the shorter arc is taken: the drag's swept direction would say which); a reversed
   ring's arcs (`selection.ts` reads an arc on a forward axis only, `dir === 1`).
-- Touch pinch (two pointers); the `@molstar/ui` keymap and command manager, replacing the shortcut match scoped to the
-  container; `ParamDefinition`s for the config items.
+- Touch pinch (two pointers); `ParamDefinition`s for the config items.
 - An allocation tier for the viewer (`test:perf`: the Canvas2D draw, `store.overlay`, `_viewport`, `hover.set`, the
   bindings' resolve); an allocation check by hand of the canvas draw and hover loops.
 - Browser measurements: canvas frame times (draw included) and first paint; the Gene by region story rechecked in a

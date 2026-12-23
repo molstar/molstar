@@ -117,6 +117,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
   entries are read whole (`LogModel.read`), arrow keys go between rows; Escape gives the focus back
 - Text that does not fit ends after a whole word, then "…", and what trails a name goes first (`CutText`, `CutLine`,
   `CutMiddle`, `wholeWords`); the whole is shown by hover, keyboard focus or a held press
+- A combination of keys reads left to right in right-to-left pages: key help, menus, captions, tips
 - `ScrollArea`: everything that scrolls has one bar, never over text, right to left too
 - `ShellOptions.parts`: a shell loads and draws only the parts it takes (`standardParts()` for all) or an app's own
   (`ShellPart`, with its view and styles); what a missing part would do is refused with that reason, and a stored layout
