@@ -522,6 +522,7 @@ export class SeqViewer extends ReactiveModel {
         issues: this.spec.boundsIssues.value,
       });
     this.view.show(options.view);
+    this.legends.forget();
     // a new document: the view's history was the old one's (an edit of the same spec keeps it)
     this.view.clearHistory();
     await this._syncing;
@@ -574,7 +575,9 @@ export class SeqViewer extends ReactiveModel {
       await this._syncing;
     }
     await this._syncing;
-    for (const h of this.behaviors.values() as Iterable<BehaviorHandle | undefined>) await h?.loaded?.();
+    // a chunk that failed to load is its behavior's (asked for again when next needed): the view settles without it
+    for (const h of this.behaviors.values() as Iterable<BehaviorHandle | undefined>)
+      await h?.loaded?.().catch(() => undefined);
     // the navigators' chunks (a square's) a view shows
     await this._rails.loaded()?.catch(() => undefined);
     const until = DomHost.now() + timeoutMs;

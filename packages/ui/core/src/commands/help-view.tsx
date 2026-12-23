@@ -13,6 +13,7 @@ import { Select } from '../components/select/select.js';
 import { announce, type Child, For, follow, requireScope, Show, timeout } from '../dom/index.js';
 import { ViewEmpty, ViewHeading, ViewStack } from '../components/view/blocks.js';
 import { classes } from './_generated/help-view.module.css.js';
+import { BindingGroup, BindingTable, KeyCaps, waysOf } from './bindings-view.js';
 import { chordFromEvent, chordId, chordKeys, type KeyChord } from '../keys/keys.js';
 import type { InputBinding, InputBindingGroup, InputBindingTable, KeyArea, KeysModel } from './keys-model.js';
 import type { CommandDefinition } from './types.js';
@@ -106,7 +107,7 @@ const defaultGlobalKeys = (l: HelpLabels): readonly InputBinding[] => [
 ];
 
 /** What the search reads of a binding: its action and its inputs. */
-const bindingText = (b: InputBinding) => `${b.action} ${b.input.join(' ')} ${(b.or ?? []).join(' ')}`;
+const bindingText = (b: InputBinding) => [b.action, ...waysOf(b).flatMap((w) => [...w.input, w.on ?? ''])].join(' ');
 
 /** A group the search narrows: whole when its title takes the search, else its bindings that do. */
 function narrowGroup(model: KeysModel<any>, g: InputBindingGroup): InputBindingGroup | undefined {
@@ -203,7 +204,7 @@ export function HelpView(props: {
             <div>
               {list.conflicts.map((x) => (
                 <p class={classes.conflict}>
-                  <Keys input={chordKeys(x.chord)} />
+                  <KeyCaps input={chordKeys(x.chord)} />
                   {l.conflict(
                     x.commands.map((c) => c.title),
                     x.context ? contexts.contextTitle(x.context) : x.scope === 'global' ? undefined : x.scope,
@@ -212,7 +213,7 @@ export function HelpView(props: {
               ))}
               {list.shadows.map((x) => (
                 <p class={`${classes.conflict} ${classes.or}`} data-help-shadow="">
-                  <Keys input={chordKeys(x.chord)} />
+                  <KeyCaps input={chordKeys(x.chord)} />
                   {l.shadow(
                     x.runs.title,
                     x.context ? l.inContext(contexts.contextTitle(x.context)) : (l.scope(x.scope) ?? x.scope),
@@ -239,12 +240,12 @@ export function HelpView(props: {
       </Show>
       {props.intro ? <div hidden={derive(intro, (i) => !i)}>{props.intro()}</div> : null}
       <For each={tables} by={(t) => t}>
-        {(t) => <Table table={t} input={l.input} />}
+        {(t) => <BindingTable table={t} input={l.input} />}
       </For>
       <For each={groups} by={(g) => g}>
-        {(group) => <Group title={group.title} bindings={group.bindings} or={l.or} />}
+        {(group) => <BindingGroup title={group.title} bindings={group.bindings} or={l.or} />}
       </For>
-      <Show when={everywhere}>{(g) => <Group title={g.title} bindings={g.bindings} or={l.or} />}</Show>
+      <Show when={everywhere}>{(g) => <BindingGroup title={g.title} bindings={g.bindings} or={l.or} />}</Show>
       <Show when={shownContexts}>
         {(list) => (
           <section class={classes.group} aria-label={l.contexts}>
@@ -366,7 +367,7 @@ function CommandKeys(props: {
                     {named ? (
                       <>
                         {' '}
-                        <Keys input={chordKeys(x.chord)} />
+                        <KeyCaps input={chordKeys(x.chord)} />
                       </>
                     ) : null}
                   </span>
@@ -436,7 +437,7 @@ function ChordList(props: { chords: readonly KeyChord[]; or: string }) {
       {props.chords.map((k, i) => (
         <>
           {i > 0 ? <span class={classes.or}>{props.or}</span> : null}
-          <Keys input={chordKeys(k)} />
+          <KeyCaps input={chordKeys(k)} />
         </>
       ))}
     </>
@@ -473,70 +474,4 @@ function Recorder(props: { model: KeysModel<any>; command: CommandDefinition<any
   // After whatever opened it settles its own focus (a closing choice gives it back to its button).
   timeout(() => el.isConnected && el.focus(), 0);
   return el;
-}
-
-function Group(props: { title: string; bindings: readonly InputBinding[]; or: string }) {
-  return (
-    <section class={classes.group} aria-label={props.title}>
-      <ViewHeading>{props.title}</ViewHeading>
-      <dl class={classes.list}>
-        {props.bindings.map((b) => (
-          <div class={`msui-row msui-row-plain ${classes.row}`}>
-            <dt class={classes.action}>{b.action}</dt>
-            <dd class={classes.input}>
-              <Keys input={b.input} />
-              {b.or ? (
-                <>
-                  <span class={classes.or}>{props.or}</span>
-                  <Keys input={b.or} />
-                </>
-              ) : null}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-/** Bindings by mode: the input, then what it does in each mode (a dash for nothing). */
-function Table(props: { table: InputBindingTable; input: string }) {
-  const t = props.table;
-  return (
-    <section class={classes.group} aria-label={t.title}>
-      <ViewHeading>{t.title}</ViewHeading>
-      <table class={classes.table}>
-        <thead>
-          <tr>
-            <th scope="col">{props.input}</th>
-            {t.modes.map((m) => (
-              <th scope="col">{m}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {t.rows.map((r) => (
-            <tr>
-              <th scope="row">
-                <Keys input={r.input} />
-              </th>
-              {r.actions.map((a) => (
-                <td class={a ? undefined : classes.or}>{a ?? '–'}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  );
-}
-
-function Keys(props: { input: readonly string[] }) {
-  return (
-    <kbd class={classes.keys}>
-      {props.input.map((k) => (
-        <kbd class={classes.key}>{k}</kbd>
-      ))}
-    </kbd>
-  );
 }

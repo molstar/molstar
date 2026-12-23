@@ -51,7 +51,7 @@
   one CI has not run it. Done when: the pull request's WebGPU job is read; its message says so.
 - **failure**, on the base too: the genome ring's story at 420 px usually has no legend, now and then it has (0 of 4 loads over ten
   seconds, 1 of 4 pictures); it never comes later, a resize does not bring it. So `seq-ring-small` differs by chance. Done when:
-  the cause is named, and the legend is there on every load, or never by a rule (SEQDOM).
+  the cause is named, and the legend is there on every load, or never by a rule (done, SEQDOM: every load).
 - On the base too: a volume loaded alone shows "No structure is loaded.": `frame-on-load` runs `camera.frame`, which refuses. Done
   when: a volume is framed, or nothing is run and nothing said (FIX).
 - **The maintainer's words**, on the base too: the measure bar over the canvas, "the spacing in the toolbar is off: the nested buttons
@@ -62,6 +62,8 @@
   since graphics is not owned here. Done when: the canvas takes such an inset itself (graphics' TODO, named in the message).
 - **polish**: right to left with docking `over`, the docked columns mirror but the free rectangle does not; Struct\*'s strip with a
   pane at its right shows 32 px of its hairline there. Done when: both are right in a picture (FIX).
+- On the base too: Struct\*'s Reset layout takes the sequence strip away though a structure is loaded (it is put there as one loads).
+  Not this work's: into Struct\*'s TODO at FINALIZE. Done when: a reset leaves the layout a load gives.
 - The shell's heads stay off `ItemLine` (decided: their few buttons never yield, so it is no less code).
 
 ## Questions for the next gate

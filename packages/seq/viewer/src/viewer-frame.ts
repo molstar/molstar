@@ -223,8 +223,15 @@ export class ViewerFrame {
       if (!this.clock.restDue) this.clock.changed();
       this._wanter?.want(frame.wants);
       this.issues.set(frame.layout.issues);
-      // legends on settle only (a pan's frames derive none), compared structurally
-      if (input.settled) viewer.legends.update(frame.layout, viewer.view.resolved.value);
+      // legends at each still frame (a pan's frames derive none), compared structurally; one of the values in view waits
+      // for its own layers' data, never for another's (_spec/commands.md "Legends")
+      if (this.clock.quiet)
+        viewer.legends.update(
+          frame.layout,
+          viewer.view.resolved.value,
+          // read again: this very layout may have asked for tiles
+          store.store.settled.value ? undefined : this._coming(frame.wants),
+        );
       store.holdShown(frame.layout.shown);
     }
     this._frame = frame;
@@ -269,5 +276,17 @@ export class ViewerFrame {
     // the settled picture is drawn: it rests now, once
     this.clock.drawn();
     return frame;
+  }
+  /** The layers whose data in view are still coming: a source not open yet, a tile asked and not answered. */
+  private _coming(wants: Frame['wants']): ReadonlySet<string> {
+    const { store } = this.viewer.store;
+    const out = new Set<string>();
+    for (const w of wants) {
+      if (w.layer === undefined || out.has(w.layer) || (w.priority ?? 'view') !== 'view') continue;
+      const open = store.coverage(w.source) !== undefined;
+      if (open ? store.keysOf(w).some((k) => store.get(k)?.status === 'pending') : !store.unopened(w.source))
+        out.add(w.layer);
+    }
+    return out;
   }
 }

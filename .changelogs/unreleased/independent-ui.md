@@ -43,6 +43,9 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
 - A sequence that came from a source is said by its name, in what is read aloud, on cards and in exports, not by its id
 - A header's menu is titled with what it is about
 - A whole number on a ribbon's card is shown whole
+- The keys panel lists keys and gestures as caps in the shared card; a header's buttons take Home and End and keep the
+  focus as they are redrawn; a legend's layers menu has a title
+- Legends come at once and wait for no other layer's slow source; the hover card stays under an open menu
 
 ## Struct\*
 
@@ -136,6 +139,7 @@ Code that caught the throw of `parseCryoEtDataPortalNdjson` checks the result's 
   (`onDrawnRaise`)
 - A tool's bar over the canvas (`ToolChip`) is one row of equal buttons; a segmented strip can stand without its well
   (`bare`)
+- `BindingGroups` lists keys and gestures by what they do
 - `FloatingCard`: a card with a title, Fold and Close over any content, without the shell
 - An action footer's second action works while the first is busy
 - Screen readers get the right names of shortcuts with plus and Escape

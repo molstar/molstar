@@ -64,6 +64,10 @@ defineStyles('components/card/card.module.css', `@layer msui.components {
     height: auto;
   }
 
+  &:focus-visible {
+    outline: none;
+  }
+
   & > .msui-card-header button[aria-expanded="true"]:not(:hover, :active) {
     background: none;
   }

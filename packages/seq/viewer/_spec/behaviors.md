@@ -450,18 +450,22 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   a weak map: 0 B a held hover, the storybook's `allele-card.quick.ts`). A behavior's part over the canvas is
   `BehaviorHandle.attach(container, viewer)` (`viewer-spec.ts`): `mountCanvas` calls it for every behavior that has one,
   and the function it returns takes the part away.
-- `keysPanel` (`KeysPanelProvider`, in the default spec): `help.keys` (`?` in `view.keys`; the toolbar's button) opens a
-  `@molstar/ui` surface over the canvas's corner listing what the view answers to, `describeKeys(viewer)` (`keys.ts`,
-  DOM-free, so a host draws its own): generated from the viewer's commands with their keys (`view.keys`, else the
-  shortcut, as the input reads them) and from the binding table's gestures, grouped (move, zoom, select, edit, view), an
-  entry a command or a method once with every key and gesture that runs it; `help.keys` again or Esc closes it (on the
-  canvas a running drag's Esc cancels the drag first; then an open panel's Esc closes it and does nothing else). Open or
-  closed is the reader's (`none`: nothing in the models changes). Non-modal: opened, it takes the focus (its Close
-  button); closed, it gives the focus back to what opened it (the canvas, a toolbar's button), else to the canvas; the
-  focus may leave it (no trap). Its events are its own: no pointer event or key in it reaches the canvas (an arrow moves
-  no cursor, Enter on Close runs no command), and Esc on it closes it wherever the focus came from. Its DOM is a lazy
-  chunk (`keys-panel-dom.ts`) asked for at the first open (`loaded`, which `settle` waits for). Why: a reader opens it
-  rarely, and the default viewer's size has no room for what it does not draw.
+- `keysPanel` (`KeysPanelProvider`, in the default spec): `help.keys` (`?` in `view.keys`; the toolbar's button) opens
+  `@molstar/ui`'s card (`FloatingCard`: its head, fold, Close and scroll area) in the canvas's corner, with the
+  library's list of bindings (`BindingGroups`) of what the view answers to: `keyBindings(viewer)`, the library's form of
+  `describeKeys(viewer)` (`keys.ts`, DOM-free, so a host draws its own). Generated from the viewer's commands with their
+  keys (`view.keys`, else the shortcut, as the input reads them) and from the binding table's gestures, grouped (move,
+  zoom, select, edit, view), an entry a command or a method once with every key and gesture that runs it (`ways`: a
+  gesture on several targets once, with all of them, "on data, an item"; one that works anywhere says no place).
+  `help.keys` again or Esc closes it (on the canvas a running drag's Esc cancels the drag first; then an open panel's
+  Esc closes it and does nothing else). Open or closed is the reader's (`none`: nothing in the models changes).
+  Non-modal: opened, the card itself takes the focus (none of its buttons: no tip opens with it, and Enter closes
+  nothing, as a layer of the shell); closed, it gives the focus back to what opened it (the canvas, a toolbar's button),
+  else to the canvas; the focus may leave it (no trap). No pointer event or key in it reaches the canvas (an overlay's
+  event is not the view's, above), and Esc on it closes it wherever the focus came from. Its height is the page's (420
+  px, 80 % of the window), not the canvas's, which may be two rows high. Its DOM is a lazy chunk (`keys-panel-dom.ts`)
+  asked for at the first open (`loaded`, which `settle` waits for). Why: a reader opens it rarely, and the default
+  viewer's size has no room for what it does not draw.
 - `linkedPairs` (`LinkedPairsProvider`, in the default spec, removed to opt out; `linked-pairs.ts`): on a hovered or
   selected range element (a feature, a CDR), the pairs with an end in its extent, on every pairs layer of the view
   (`layers`: those named by address, all when absent), written to its own highlight channel (`linked-pairs`, element

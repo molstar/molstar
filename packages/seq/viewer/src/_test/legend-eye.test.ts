@@ -269,6 +269,9 @@ describe('a legend over several layers', () => {
       if (!m) throw new Error('no menu yet');
       return m;
     });
+    // titled with what it is about, as the track header's menus are
+    expect(menu.getAttribute('aria-label')).toBe('Layers of Pair');
+    expect(menu.querySelector('[role="presentation"] [data-words]')!.textContent).toBe('Layers of Pair');
     const rows = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
     expect(rows.map((r) => [r.textContent?.trim(), r.getAttribute('aria-checked')])).toEqual([
       ['a', 'true'],

@@ -31,6 +31,11 @@
       "types": "./lib/components/icon/_generated/lucide/*.d.ts",
       "import": "./lib/components/icon/_generated/lucide/*.js"
     },
+    "./commands/bindings-view": {
+      "molstar-src": "./src/commands/bindings-view.tsx",
+      "types": "./lib/commands/bindings-view.d.ts",
+      "import": "./lib/commands/bindings-view.js"
+    },
     "./commands/command-menu/choices": {
       "molstar-src": "./src/commands/command-menu/choices.tsx",
       "types": "./lib/commands/command-menu/choices.d.ts",

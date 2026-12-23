@@ -36,13 +36,14 @@ Stage 4: the parts that carry others
 
 Stage 5: Seq\*
 - [x] **SEQOWN** (normal) item 17: ring labels, names said by name, a menu's title
-- [ ] **SEQDOM** (normal) item 18: keys panel, hover card, badge; the legend if measured as fast
+- [x] **SEQDOM** (normal) item 18: keys panel, hover card, badge; the legend if measured as fast
 - [ ] **SEQCMD** (normal) item 19: the command layer, by its measured weight
 
 The end
 - [x] **BRIDGE** (small) the React bridge's example built in CI: `examples/ui-react`
 - [ ] **NOVICE** one pass: a third app from the entries and specs alone
 - [ ] **FIX** its failures, and the last review's
+- [ ] **SLIM** the app's start no heavier than the base's; code and tests nobody needs gone
 - [ ] pictures and measures after, each difference named under "Seen"
 - [ ] specs, designs, status files, the changelog entry true
 - [ ] the close check in ui, core, seq, struct; the workspace's own checks
