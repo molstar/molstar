@@ -67,9 +67,11 @@ describe.skipIf(!WebGPU.module)('a list switched to another representation', { t
 
   beforeAll(async () => {
     const spec = DefaultPluginSpec();
+    // its own context: a test counts the surfaces held to none, which files before may leave some of
     plugin = await createWebGPUPlugin(
       { ...spec, registry: [...(spec.registry ?? []), ...ParticlesRegistry] },
       { width: Size, height: Size },
+      { own: true },
     );
     await plugin.init();
     const { device } = plugin.canvas3d!.graphics as unknown as { device: GPUDevice };

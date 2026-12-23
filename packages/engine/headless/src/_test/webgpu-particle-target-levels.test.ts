@@ -672,12 +672,12 @@ const KeptGrids = GaussianSurfaceTargetGpuLevelGrids.indexOf(8) + 1;
 /**
  * The list with targets drawn as `type` by each of `getCases`' options (with `base`): a structure (`isPacked`: a pack's
  * sites) off the page store, a pack's sites on it. From afar every copy drawn, near one the surface made on the CPU at its one grid (`coarse`: a grid too
- * coarse for the target, its octahedron near too), all let go at the end
+ * coarse for the target, its octahedron near too; `reference`: the CPU's by other options), all let go at the end
  */
 async function drawOverOptions(
   type: string,
   base: object,
-  getCases: (graphics: GraphicsContext) => { structure: object; type: string; coarse?: boolean }[],
+  getCases: (graphics: GraphicsContext) => { structure: object; type: string; coarse?: boolean; reference?: object }[],
   isPacked = false,
 ) {
   const { plugin, errors, draw, list, usePack } = await createScene(Part);
@@ -734,8 +734,10 @@ async function drawOverOptions(
     const cases = getCases(graphics as GraphicsContext);
     // the surface near: the CPU's at its one grid
     const expected: number[] = [];
-    for (const { structure, coarse } of cases) {
-      const cpu = coarse ? undefined : await drawCase({ ...structure, tryUseGpu: false, lodTolerance: 0 }, {}, 0);
+    for (const { structure, coarse, reference } of cases) {
+      const cpu = coarse
+        ? undefined
+        : await drawCase({ ...(reference ?? structure), tryUseGpu: false, lodTolerance: 0 }, {}, 0);
       expected.push(cpu ? getDark(cpu.settled!) : 0);
     }
     if (isPacked) await usePack();
@@ -905,10 +907,11 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
     120_000,
   );
 
-  it(
-    'draws every copy of blob surface targets over the range of their options, on the GPU where it can',
+  // in parts, a test each: a sweep whole is minutes on a software renderer (CI's), past a test's time there
+  it.each([0, 1, 2, 3])(
+    'draws every copy of blob surface targets over the range of their options, on the GPU where it can (part %i of 4)',
     { tags: ['medium'] },
-    async () => {
+    async (part) => {
       const method = (name: string, params: object) => ({ blobMethod: { name, params } });
       const sh = (degree: number, regularization: number) => ({
         blobShape: { name: 'sphericalHarmonics', params: { degree, regularization } },
@@ -929,27 +932,29 @@ describe.skipIf(!WebGPU.module)("a particle target's blob surface with levels of
           { structure: { quality: 'lowest' }, type: gpu, coarse: true },
           { structure: { quality: 'highest' }, type: gpu },
           { structure: { lodTolerance: 8 }, type: gpu },
-        ];
+        ].filter((_, i) => i % 4 === part);
       });
     },
     240_000,
   );
 
-  it(
-    'draws every copy of molecular surface targets over the range of their options, on the GPU',
+  it.each([0, 1, 2])(
+    'draws every copy of molecular surface targets over the range of their options, on the GPU (part %i of 3)',
     { tags: ['medium'] },
-    async () => {
+    async (part) => {
       const type = 'texture-mesh';
-      const getCases = () => [
-        { structure: { probeRadius: 0 }, type },
-        { structure: { probeRadius: 10 }, type },
-        { structure: { resolution: 0.5 }, type },
-        { structure: { resolution: 4 }, type, coarse: true },
-        { structure: { quality: 'lowest' }, type, coarse: true },
-        { structure: { quality: 'highest' }, type },
-        { structure: { lodTolerance: 0 }, type },
-        { structure: { lodTolerance: 8 }, type },
-      ];
+      const getCases = () =>
+        [
+          { structure: { probeRadius: 0 }, type },
+          { structure: { probeRadius: 10 }, type },
+          { structure: { resolution: 0.5 }, type },
+          { structure: { resolution: 4 }, type, coarse: true },
+          { structure: { quality: 'lowest' }, type, coarse: true },
+          // the CPU's at 0.1 Å takes a software renderer minutes to draw
+          { structure: { quality: 'highest' }, type, reference: { resolution: 0.5 } },
+          { structure: { lodTolerance: 0 }, type },
+          { structure: { lodTolerance: 8 }, type },
+        ].filter((_, i) => i % 3 === part);
       await drawOverOptions('molecular-surface', {}, getCases, true);
     },
     240_000,
