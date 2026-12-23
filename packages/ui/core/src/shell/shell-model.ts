@@ -272,6 +272,7 @@ export class ShellModel {
       width: this.#chrome.widthState,
       holds: this.#holds,
       groupShows: this.#groupShows,
+      rail: parts.has('rail'),
       setLayout: (l) => this.#setLayout(l),
       write: (op, fitted) => void this.#write(op, undefined, fitted),
       personAct: () => (this.#acts?.inStep ?? false) && !this.#holding,
@@ -294,7 +295,7 @@ export class ShellModel {
     this.#maximized = this.#panes.maximizedState;
     // the parts are made with the free rectangle: between what is docked, where they lie, and what they leave of it
     const f = new FreeRect(
-      options,
+      { docking: options.docking, rail: parts.has('rail') },
       this.#layout,
       this.#chrome,
       this.#registry,

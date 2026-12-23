@@ -768,8 +768,8 @@ the shell is said once, for the shell's own and an app's alike.
   zone, and no command is made. A hold's own change that makes a window or a band has it taken out.
 - **A home that is a missing part's** (`float`, `card`, `band` …): the view still waits to be shown, then opens in the
   right group.
-- **Without `rail`** the right column always shows, and folds to an edge as the left does. Without `compact` the mode is
-  `desktop` at every width.
+- **Without `rail`** the right column always shows, and folds to an edge as the left does (`FoldedEdge`, §3.3), its head
+  rested alone to its header; no width is kept for a rail. Without `compact` the mode is `desktop` at every width.
 - **A stored layout that has a missing part's** (windows, bands, the rail hidden) loses nothing (`LayoutAside`): that is
   kept aside as it was and is in what is saved. A view that was there counts as closed: hidden at its docked home, so it
   is where hidden views are listed, or not placed when its home waits for `show`. Opened, it goes to its home among what

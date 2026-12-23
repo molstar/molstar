@@ -1,3 +1,6 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
@@ -5,11 +8,14 @@
  */
 
 import { derive, State } from '@molstar/core/reactive';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { domView, flush, render, Show } from '../dom/index.js';
+import { KeptFrame } from '../shell/kept-frame.js';
 import { findView, setHidden, type ViewRef } from '../shell/layout.js';
 import { NoPartInsets } from '../shell/part-insets.js';
 import { ShellModel, type ShellViewDef } from '../shell/shell-model.js';
 import type { ShellPart } from '../shell/shell-part.js';
+import { ShellView } from '../shell/shell-view.js';
 import { standardParts } from '../shell/standard-parts.js';
 
 // A part an app writes (shell §2.2), as it would: outside the shell's folder, by its public files alone. A drawer: one view
@@ -43,15 +49,33 @@ function drawer(height = 200): ShellPart {
         saved: (l) => (open.value && findView(l, open.value) ? setHidden(l, open.value, true) : l),
       };
     },
+    view: {
+      main: ({ shell, bodies }) => (
+        <Show when={shell.part<Drawer>('drawer')!.open}>
+          {(ref) => (
+            <div data-drawer="" style={`position: absolute; inset: auto 0 0; height: ${height}px`}>
+              <KeptFrame shell={shell} bodies={bodies} ref={ref} placement="stage" onClose={() => shell.close(ref)} />
+            </div>
+          )}
+        </Show>
+      ),
+      escape: (shell) => {
+        const { open } = shell.part<Drawer>('drawer')!;
+        return { id: 'drawer', active: () => !!open.value, run: () => shell.close(open.value!, { by: 'person' }) };
+      },
+    },
   };
 }
+
+let cleanup = () => {};
+afterEach(() => cleanup());
 
 const view = (id: string, home?: string): ShellViewDef => ({
   id,
   title: id,
   icon: 'file',
   home,
-  render: undefined as never,
+  render: domView(() => <input aria-label={id} />),
 });
 
 describe.each([
@@ -89,5 +113,32 @@ describe.each([
     s.show('notes');
     expect(open.value).toBeUndefined();
     expect(h.active).toBe(false);
+  });
+
+  it('is drawn by the shell, its view’s body kept as it docks; Escape ends it', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    const { s, open } = make();
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = render(() => <ShellView shell={s} main={() => 'content'} />, root);
+    cleanup = () => (dispose(), root.remove());
+    s.show('console');
+    flush();
+    const input = root.querySelector<HTMLInputElement>('[data-drawer] input')!;
+    input.value = 'typed';
+    s.dock('console');
+    open.set(undefined);
+    flush();
+    expect(root.querySelector('[data-drawer]')).toBeNull();
+    expect(root.querySelector('[data-group] input[aria-label="console"]')).toBe(input);
+    s.close('console');
+    s.show('console');
+    flush();
+    const again = root.querySelector<HTMLInputElement>('[data-drawer] input')!;
+    again.focus();
+    again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    flush();
+    expect(open.value).toBeUndefined();
+    expect(document.activeElement).toBe(root.querySelector('[data-msui-shell-main]'));
   });
 });

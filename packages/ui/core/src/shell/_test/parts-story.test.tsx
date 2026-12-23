@@ -27,6 +27,8 @@ function mount(parts: readonly ShellPart[]) {
       [...root.querySelectorAll('button')].find((b) => b.textContent!.trim() === name)!.click();
       flush();
     },
+    /** The windows and strips drawn. */
+    drawn: () => [root.querySelectorAll('[data-window]').length, root.querySelectorAll('[data-edge]').length],
     where: () => [...root.querySelectorAll('[data-where]')].map((e) => e.textContent!.trim()),
     said: () => root.querySelector('[data-said]')!.textContent!.trim(),
   };
@@ -48,6 +50,7 @@ describe('the Parts stories (shell §2.2)', () => {
     ]);
     m.press('Undo');
     expect(m.where()[0]).toBe('Files: docked at the left');
+    expect(m.drawn()).toEqual([0, 0]);
   });
 
   it('the core and windows: Notes pops out, Guide opens in a window', () => {
@@ -56,6 +59,7 @@ describe('the Parts stories (shell §2.2)', () => {
     m.press('Show Guide');
     expect(m.said()).toBe('');
     expect(m.where().slice(1)).toEqual(['Notes: in a window', 'Guide: in a window']);
+    expect(m.drawn()[0]).toBe(2);
     m.press('Undo');
     expect(m.where()[2]).toBe('Guide: closed');
   });

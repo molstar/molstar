@@ -33,6 +33,8 @@ export interface RegionSizingHost {
   /** What holds changed of the layout: the crowded rule's among them (shell §2, Holds). */
   readonly holds: Holds;
   readonly groupShows: GroupShows;
+  /** Whether the shell has the rail (shell §2.2): without it the right column folds to an edge strip. */
+  readonly rail: boolean;
   /** The model's one layout write, of what the shell fits. */
   setLayout(layout: ShellLayout): void;
   /** The model's write of an operation (`LayoutWrite`); `fitted`: what it makes of the layout shown, with what gave way to it. */
@@ -74,12 +76,12 @@ export class RegionSizing {
 
   constructor(host: RegionSizingHost) {
     this.#host = host;
-    this.#crowded = new CrowdedRule(host.holds);
+    this.#crowded = new CrowdedRule(host.holds, host.rail);
   }
 
   /** The docked sizes kept within the shell's width (`clampSizes`). */
   clampSizes(l: ShellLayout): ShellLayout {
-    return clampSizes(l, this.#host.width.value, this.#wanted, this.#host.groupShows);
+    return clampSizes(l, this.#host.width.value, this.#wanted, this.#host.groupShows, this.#host.rail);
   }
 
   /**

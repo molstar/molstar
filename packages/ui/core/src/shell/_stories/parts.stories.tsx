@@ -18,11 +18,12 @@ import type { Refusal } from '../move-rules.js';
 import { refusalWords } from '../shell-labels.js';
 import { ShellModel, type ShellViewContext, type ShellViewDef } from '../shell-model.js';
 import type { ShellPart } from '../shell-part.js';
+import { ShellView } from '../shell-view.js';
 import { windows } from '../parts/windows.js';
 
 /**
- * A shell of the parts an app takes (shell §2.2), as its model: where each view is, and what an operation of a part that
- * is not there answers.
+ * A shell of the parts an app takes (shell §2.2): what is not given is neither drawn nor loaded, and what it would do is
+ * answered in words.
  */
 const meta: Meta = { title: 'Shell/Parts', excludeStories: ['PartsDemo'], parameters: { layout: 'fullscreen' } };
 export default meta;
@@ -49,7 +50,6 @@ function whereIs(s: ShellModel, ref: string): string {
 
 export function PartsDemo(props: { parts: readonly ShellPart[]; setup?: (s: ShellModel) => void }) {
   const shell = new ShellModel({ parts: props.parts });
-  shell.setArea(900, 600);
   shell.registerViews([
     view('files', 'Files', 'left'),
     view('notes', 'Notes', 'right'),
@@ -61,6 +61,15 @@ export function PartsDemo(props: { parts: readonly ShellPart[]; setup?: (s: Shel
     const no = fn();
     said.set(no ? (refusalWords(shell.labels, no, 'Notes') ?? '') : '');
   };
+  const where = (
+    <ul>
+      {[...shell.views.value.values()].map((d) => (
+        <li data-where={d.id}>
+          {d.title}: {derive(shell.layout, () => whereIs(shell, d.id))}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <div style={page}>
       <Note>The same views and the same buttons, whatever the shell has.</Note>
@@ -81,21 +90,20 @@ export function PartsDemo(props: { parts: readonly ShellPart[]; setup?: (s: Shel
           Undo
         </Button>
       </div>
-      <ul>
-        {[...shell.views.value.values()].map((d) => (
-          <li data-where={d.id}>
-            {d.title}: {derive(shell.layout, () => whereIs(shell, d.id))}
-          </li>
-        ))}
-      </ul>
       <p data-said="" role="status">
         {said}
       </p>
+      <div style="height: 440px; border: 1px solid var(--msui-line);">
+        <ShellView shell={shell} main={() => <div style="padding: 12px 24px;">{where}</div>} />
+      </div>
     </div>
   );
 }
 
-/** The core alone: docked views; Guide, whose home is a window, opens at the right; a window is refused in words. */
+/**
+ * The core alone: docked views at both sides, each column folded to its edge; Guide, whose home is a window, opens at the
+ * right; a window is refused in words.
+ */
 export const CoreAlone: StoryObj = { render: () => story(() => <PartsDemo parts={[]} />) };
 
 /** The core and windows: Notes pops out, Guide opens in a window. */

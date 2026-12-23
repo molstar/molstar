@@ -8,7 +8,18 @@ import { describe, expect, it } from 'vitest';
 import { bands } from '../parts/bands.js';
 import { compact } from '../parts/compact.js';
 import { foldPlace } from '../folds.js';
-import { bandOf, findView, moveView, RightGroup, type ShellLayout, type ViewRef } from '../layout.js';
+import { EdgeWidth } from '../free-rect.js';
+import {
+  allGroups,
+  bandOf,
+  findView,
+  MinGroupSize,
+  MinMainSize,
+  moveView,
+  RightGroup,
+  type ShellLayout,
+  type ViewRef,
+} from '../layout.js';
 import { layers } from '../parts/layers.js';
 import { placementRows } from '../placement-items.js';
 import { placements } from '../parts/placements.js';
@@ -90,6 +101,27 @@ describe('a shell of the core alone (shell §2.2)', () => {
     expect(() => s.bands).toThrow('"bands"');
     expect(() => s.placements).toThrow('"placements"');
     expect(s.part('bands')).toBeUndefined();
+  });
+});
+
+describe('without the rail', () => {
+  it('the right column folds to an edge strip, and nothing is kept for a rail', () => {
+    const s = shell([], { docking: 'over', sizes: { left: 200, right: 220 } });
+    s.show('notes');
+    expect(s.freeInsets.value).toMatchObject({ left: 200, right: 220 });
+    s.fold(findView(s.layout.value, 'notes')!.group.id);
+    expect(s.freeInsets.value).toMatchObject({ left: 200, right: EdgeWidth });
+  });
+
+  it('two columns side by side stay open to the width they take: a rail’s 40 px more is not asked', () => {
+    const folded = (parts: readonly ShellPart[]) => {
+      const s = shell(parts, { sizes: { left: MinGroupSize, right: MinGroupSize } });
+      s.show('notes');
+      s.setWidth(2 * MinGroupSize + MinMainSize);
+      return [...allGroups(s.layout.value)].some((g) => g.fold);
+    };
+    expect(folded([])).toBe(false);
+    expect(folded([rail()])).toBe(true);
   });
 });
 

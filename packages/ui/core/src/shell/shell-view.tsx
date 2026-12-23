@@ -34,7 +34,7 @@ import { DockTree } from './dock-tree.js';
 import { Region } from './region-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
-import { BottomHandle, LeftEdge } from './folds-view.js';
+import { BottomHandle, FoldedEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import type { PartView, PartViewHost } from './part-view.js';
@@ -326,12 +326,13 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
   return (
     <>
       {over?.ground ?? null}
-      <LeftEdge shell={shell} expanded={shell.expanded} />
+      <FoldedEdge shell={shell} home="left" />
       {/* The parts' place in the dock beside the tree (which is replaced at each layout change). */}
       <div class={classes.dock}>
         {tree}
         {slot(host, views, 'dock')}
       </div>
+      {shell.hasPart('rail') ? null : <FoldedEdge shell={shell} home="right" />}
       {slot(host, views, 'beside')}
     </>
   );

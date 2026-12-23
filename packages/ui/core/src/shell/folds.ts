@@ -9,6 +9,7 @@
 
 import type { IconName } from '../components/icon/icon.js';
 import { type FoldPlace, foldPlace, foldsContainer } from './fold-place.js';
+import { hasEdge } from './free-rect.js';
 import { edgeNodes } from './layout-edges.js';
 import { findGroup } from './layout-index.js';
 import { selectView, setFold } from './layout-ops.js';
@@ -37,14 +38,16 @@ export function isFolded(layout: ShellLayout, groupId: string): boolean {
 
 /**
  * Folded to its 32 px header in its column (shell §3.3): a lower group folded on its own, or the left column's head its
- * part rested (alone: the column open under it). The right column's head rested alone draws nothing (the rail is its
- * strip).
+ * part rested (alone: the column open under it), the right one's too without a `rail`. With it, the right column's head
+ * rested alone draws nothing (the rail is its strip).
  */
-export function foldedToHeader(layout: ShellLayout, groupId: string): boolean {
+export function foldedToHeader(layout: ShellLayout, groupId: string, rail: boolean): boolean {
   const g = findGroup(layout, groupId)?.group;
   const place = g?.fold && foldPlace(layout, groupId);
   if (!place) return false;
-  return place.kind === 'header' || (place.kind === 'edge' && place.home === 'left' && !foldsContainer(g, 'left'));
+  return (
+    place.kind === 'header' || (place.kind === 'edge' && hasEdge(place.home, rail) && !foldsContainer(g, place.home))
+  );
 }
 
 /**

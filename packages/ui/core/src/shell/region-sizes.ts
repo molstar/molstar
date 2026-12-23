@@ -162,9 +162,10 @@ export function clampSizes(
   width: number,
   wanted: Map<string, number>,
   groupShows: GroupShows,
+  rail = true,
 ): ShellLayout {
   if (!width || l.root.kind !== 'split' || l.root.dir !== 'row') return l;
-  const room = width - (l.rail ? RailWidth : 0) - MinMainSize;
+  const room = width - (rail && l.rail ? RailWidth : 0) - MinMainSize;
   const sizedOf = (n: ShellLayout) => {
     const out: (GroupNode | SplitNode)[] = [];
     eachColumn(n, groupShows, (c, side, takes) => {

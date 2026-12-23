@@ -485,7 +485,7 @@
   }
 }
 
-/* The left column folded to its edge (shell §3.3): a strip of its views' icon buttons, its groups a hairline apart; a
+/* A side column folded to its edge (shell §3.3): a strip of its views' icon buttons, its groups a hairline apart; a
    press on its own part unfolds it. */
 .edge {
   display: flex;
@@ -498,6 +498,10 @@
   background: var(--msui-surface);
   box-shadow: inset -1px 0 0 var(--msui-shell-line);
   cursor: pointer;
+
+  &[data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-shell-line);
+  }
 }
 
 .edgeGroup {

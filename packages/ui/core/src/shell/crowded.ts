@@ -11,7 +11,7 @@
 
 import { edgeHead, foldPlace } from './fold-place.js';
 import { foldGroup, isFolded } from './folds.js';
-import { anyShown, containerShows, EdgeWidth, type GroupShows } from './free-rect.js';
+import { anyShown, containerShows, EdgeWidth, type GroupShows, hasEdge } from './free-rect.js';
 import type { Held, Holds } from './holds.js';
 import {
   type LayoutNode,
@@ -40,13 +40,14 @@ function holdsMain(n: LayoutNode): boolean {
 /**
  * Each column beside the main area (the children of the row splits on the path from the root to it, not the one
  * holding it), with its side column (the root row's first and last) and what it takes: a side column that draws its
- * size, a folded left column its edge, a column of only hidden views nothing; any other column its size while a view
+ * size, one folded whole its edge strip (`hasEdge`: the left, the right without a `rail`), a column of only hidden views nothing; any other column its size while a view
  * of it shows (as the free rectangle reads them, `free-rect.ts`).
  */
 export function eachColumn(
   l: ShellLayout,
   groupShows: GroupShows,
   visit: (node: LayoutNode, side: SideColumn | undefined, takes: ColumnTakes) => void,
+  rail = true,
 ): void {
   const root = l.root;
   let n: LayoutNode = root;
@@ -60,7 +61,7 @@ export function eachColumn(
         const c = n.children[i];
         const side = n === root ? (i === 0 ? 'left' : i === last ? 'right' : undefined) : undefined;
         if (side ? containerShows(l, c, side, groupShows) : anyShown(c, groupShows, l)) visit(c, side, 'size');
-        else visit(c, side, side === 'left' && anyShown(c, groupShows, l) ? 'edge' : 'none');
+        else visit(c, side, hasEdge(side, rail) && anyShown(c, groupShows, l) ? 'edge' : 'none');
       }
     }
     n = n.children[at];
@@ -76,12 +77,17 @@ function leastOf(n: LayoutNode): number {
 }
 
 /** The least width the columns beside the main area and the rail take of the shell's (px). */
-export function leastWidth(l: ShellLayout, groupShows: GroupShows): number {
-  let w = l.rail ? RailWidth : 0;
-  eachColumn(l, groupShows, (c, _, takes) => {
-    if (takes === 'size') w += leastOf(c);
-    else if (takes === 'edge') w += EdgeWidth;
-  });
+export function leastWidth(l: ShellLayout, groupShows: GroupShows, rail = true): number {
+  let w = rail && l.rail ? RailWidth : 0;
+  eachColumn(
+    l,
+    groupShows,
+    (c, _, takes) => {
+      if (takes === 'size') w += leastOf(c);
+      else if (takes === 'edge') w += EdgeWidth;
+    },
+    rail,
+  );
   return w;
 }
 
@@ -114,11 +120,14 @@ export class CrowdedRule {
   /** The open side columns, the one opened last at the end. */
   readonly #opened: SideColumn[] = [];
   readonly #holds: Holds;
+  /** Whether the shell has the rail: without it the right column folds to an edge strip. */
+  readonly #rail: boolean;
   /** The rule's hold of each side column it folded, by the column's head. */
   readonly #held: Readonly<Record<SideColumn, Held>>;
 
-  constructor(holds: Holds) {
+  constructor(holds: Holds, rail = true) {
     this.#holds = holds;
+    this.#rail = rail;
     this.#held = { left: holds.begin('crowded'), right: holds.begin('crowded') };
   }
 
@@ -164,16 +173,17 @@ export class CrowdedRule {
         l = this.#holds.letGo(held, l);
         continue;
       }
-      if (!(width > 0) || width - leastWidth(setFold(l, head.id, undefined), groupShows) < MinMainSize) continue;
+      if (!(width > 0) || width - leastWidth(setFold(l, head.id, undefined), groupShows, this.#rail) < MinMainSize)
+        continue;
       l = this.#holds.letGo(held, l);
       // another hold may keep it folded
       if (!isFolded(l, head.id)) this.#opened.push(side);
     }
-    if (!(width > 0) || width - leastWidth(l, groupShows) >= MinMainSize) {
+    if (!(width > 0) || width - leastWidth(l, groupShows, this.#rail) >= MinMainSize) {
       return { layout: l, changed: l !== next || (before >= 0 && before !== open) };
     }
     let tried = 0;
-    while (width - leastWidth(l, groupShows) < MinMainSize) {
+    while (width - leastWidth(l, groupShows, this.#rail) < MinMainSize) {
       const side = this.#pick(l, fresh, tried, groupShows);
       if (!side) break;
       tried |= Bit[side];

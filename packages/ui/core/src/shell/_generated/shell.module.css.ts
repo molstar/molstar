@@ -466,6 +466,10 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   flex: none;
   align-items: center;
   display: flex;
+
+  &[data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-shell-line);
+  }
 }
 
 .msui-shell-edgeGroup {

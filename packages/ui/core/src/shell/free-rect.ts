@@ -43,11 +43,12 @@ export type GroupShows = (g: GroupNode, l?: ShellLayout) => boolean;
  * What the parts docked over the main area cover of each of its edges in `over` (shell §2.1): along the path from the
  * tree's root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside the
  * main area); a left column folded whole as its edge strip, the bottom group folded as nothing (its button is the
- * rail's, or a handle over the main area), the rail at the right (the right column's fold). What shows is what the
+ * rail's, or a handle over the main area), the rail at the right (the right column's fold; without it, `rail`, its edge
+ * strip, as the left's). What shows is what the
  * docked tree draws (`dock-tree.tsx`'s `nodeShows`), `groupShows` the model's (a group with a view that shows). Read
  * from the tree's places, nothing made but the result: a splitter drag writes the layout every frame.
  */
-export function overInsets(l: ShellLayout, groupShows: GroupShows): Insets {
+export function overInsets(l: ShellLayout, groupShows: GroupShows, rail = true): Insets {
   let top = 0;
   let right = 0;
   let bottom = 0;
@@ -69,7 +70,10 @@ export function overInsets(l: ShellLayout, groupShows: GroupShows): Insets {
       if (n === root && rootRow) home = i === 0 ? 'left' : i === last ? 'right' : undefined;
       else if (n === middle && !row && i === last) home = 'bottom';
       if (!(home ? containerShows(l, c, home, groupShows) : anyShown(c, groupShows, l))) {
-        if (home === 'left' && anyShown(c, groupShows, l)) left += EdgeWidth;
+        if (hasEdge(home, rail) && anyShown(c, groupShows, l)) {
+          if (home === 'left') left += EdgeWidth;
+          else right += EdgeWidth;
+        }
         continue;
       }
       const size = (c as GroupNode).size ?? DefaultGroupSize;
@@ -81,8 +85,13 @@ export function overInsets(l: ShellLayout, groupShows: GroupShows): Insets {
     }
     n = n.children[at];
   }
-  if (l.rail && rootRow && headOf(root.children[root.children.length - 1], 'right')) right += RailWidth;
+  if (rail && l.rail && rootRow && headOf(root.children[root.children.length - 1], 'right')) right += RailWidth;
   return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
+}
+
+/** Whether an edge container folded whole draws a strip of its views' buttons (shell §3.3): the left's, the right's without a rail. */
+export function hasEdge(home: Home | undefined, rail: boolean): boolean {
+  return home === 'left' || (home === 'right' && !rail);
 }
 
 /** The child of a split that holds the main area, or -1. */
@@ -225,11 +234,11 @@ export class FreeRect {
   readonly contentBoxInsets: ReadonlyState<Insets>;
 
   /**
-   * `options`: where the main area ends (`docking`, default `beside`). `along`: starts the parts, given where they lie,
+   * `options`: where the main area ends (`docking`, default `beside`), whether there is a `rail` (default yes). `along`: starts the parts, given where they lie,
    * and returns what each takes of the content's edges.
    */
   constructor(
-    options: { readonly docking?: Docking },
+    options: { readonly docking?: Docking; readonly rail?: boolean },
     layout: ReadonlyState<ShellLayout>,
     chrome: FreeSources,
     registry: {
@@ -246,7 +255,7 @@ export class FreeRect {
       docking === 'over'
         ? derive(
             [layout, registry.views, registry.absent, away],
-            (l, _v, _a, a) => (a ? NoFreeInsets : overInsets(l, groupShows)),
+            (l, _v, _a, a) => (a ? NoFreeInsets : overInsets(l, groupShows, options.rail)),
             sameInsets,
           )
         : new State(NoFreeInsets).asReadonly;

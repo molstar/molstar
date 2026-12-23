@@ -172,7 +172,7 @@ export function DockTree(o: DockTreeOptions): HTMLElement {
       const show = shows(n) && !away(n);
       if (el) {
         showNode(el, n, show);
-        setAttr(el, 'data-folded', n.kind === 'group' && foldedToHeader(l, n.id));
+        setAttr(el, 'data-folded', n.kind === 'group' && foldedToHeader(l, n.id, shell.hasPart('rail')));
         setAttr(el, 'data-flex', flex);
         setAttr(el, 'data-at', at ?? false);
         setAttr(el, 'data-toward', (n.kind === 'group' && toward) || false);
@@ -291,11 +291,12 @@ export function nodeShows(
     if (!l.rail && ix.rightGroups.has(n.id)) return false;
     // What a folded group draws (shell §3.3): an edge container folded whole draws none of its groups here (the right
     // column folds into the rail, the left to its strip, the bottom group to one button); a lower group folded on its
-    // own draws its header; a head rested alone (§2, Folds) its header at the left, nothing at the right (the rail).
+    // own draws its header; a head rested alone (§2, Folds) its header at the left, nothing at the right (the rail; without it, its
+    // header too).
     const place = foldPlace(l, n.id);
     if (!place) return true;
     if (foldsContainer(place.head, place.home)) return false;
-    if (place.head.id === n.id && n.fold && place.home === 'right') return false;
+    if (place.head.id === n.id && n.fold && place.home === 'right' && shell.hasPart('rail')) return false;
     return place.home === 'bottom' || !columnFolded(l, place.home, (g) => !g.fold && hasShown(shell, g));
   }
   for (const c of n.children) if (shows(c)) return true;
@@ -549,11 +550,12 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   const { shell, id, bodies } = props;
   const node = groupNode(shell, (l) => findGroup(l, id)?.group);
   const isRail = derive(shell.layout, (l) => railGroup(l)?.id === id);
+  const hasRail = shell.hasPart('rail');
   // where it folds to (shell §3.3): its fold button's icon points there
   const folds = derive(shell.layout, (l) => {
     const place = foldPlace(l, id);
     // folded to its header: the button unfolds it
-    return foldedToHeader(l, id) ? 'chevron-up' : foldIcon(place);
+    return foldedToHeader(l, id, hasRail) ? 'chevron-up' : foldIcon(place);
   });
   const state = derive(
     [node, isRail, folds, shell.absent, shell.views, shell.hiddenViews],
@@ -564,7 +566,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
   // Its body shows unless the group itself is folded to its header (shell §3.3, as `data-folded`); a group folded whole
   // (to its edge, into the rail), or under a folded column, keeps its body shown while its node slides out, and the
   // hidden node pauses it.
-  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldedToHeader(l, id)));
+  const open = derive([node, shell.layout], (g, l) => !(g?.fold && foldedToHeader(l, id, hasRail)));
   // The frame is made anew when what its header shows changes (a fold's icon, the tabs): the focus that was in it goes
   // to the new header (dom §7): to its fold button when it was on the old one (the press that folded or unfolded it),
   // else to its selected tab, else its fold button.
@@ -648,7 +650,7 @@ export function GroupView(props: { shell: ShellModel; id: string; bodies: ViewBo
 function toFoldedButton(group: HTMLElement, shell: ShellModel, id: string, ref: ViewRef): void {
   const l = shell.layout.value;
   const place = foldPlace(l, id);
-  if (!isFolded(l, id) || !place || place.kind === 'header' || foldedToHeader(l, id)) return;
+  if (!isFolded(l, id) || !place || place.kind === 'header' || foldedToHeader(l, id, shell.hasPart('rail'))) return;
   flush();
   const root = group.closest('[data-msui-shell]');
   if (!root) return;

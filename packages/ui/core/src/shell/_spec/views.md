@@ -149,22 +149,23 @@ keeps its state (a canvas is not rebuilt).
   title mid-letter.
 - **What a folded group draws: as little as it can, never twice** (the main area is the centrepiece): an edge container
   folded whole draws none of its groups in the tree. **The right column** folds into the rail (§3.2). **The left
-  column** folds to its edge (`LeftEdge`): a strip `--msui-shell-edge` (28) wide at the shell's left, a vertical
-  `toolbar` of its views' 24 px icon buttons (its lower groups' views too, a hairline between groups), each with its
-  badge and its title as the tip; a press on a button unfolds the column on that view, on the strip's own part unfolds
-  it. **The bottom group** folds to one button (`BottomFoldButton`): its icon (`panel-bottom`, or its one view's), the
-  sum of its views' badges, their titles in its tip and name ("Output · Notes, 4"); a press unfolds it on the view it
-  showed last; where: `bottomFold` `rail` (the rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`:
-  a tab at the main area's bottom edge, 8 px in from the group's start, raised as the stage's pills); the main area at
-  full height. **A head its part rested alone** (§2, Folds: the column open under it): the left column's shows its 32 px
-  header at the column's top, as a lower group folded on its own; the right column's draws nothing in the column (the
-  rail is its strip: its views keep their buttons there, none selected; a press on one unfolds it); the lower groups
-  take the column's height, the column's width unchanged. **A lower group** folded on its own shows its 32 px header
-  inside its column (its tabs, ✕ and its unfold button); a press on the header's own part unfolds it; its body is hidden
-  and paused by its frame's kept part (`Kept`, dom §1; made when the group first unfolds, if it started folded), and the
-  focus in the group as it folds or unfolds goes to the new header's fold button (the press's), else its selected tab
-  (dom §7). Desktop only (compact has the sheet). Why: a strip beside the rail repeated its buttons, a band across the
-  main area took its room (gate 0b, the authors).
+  column**, and the right one in a shell without a rail (§2.2), folds to its edge (`FoldedEdge`): a strip
+  `--msui-shell-edge` (28) wide at the shell's edge, a vertical `toolbar` of its views' 24 px icon buttons (its lower
+  groups' views too, a hairline between groups), each with its badge and its title as the tip; a press on a button
+  unfolds the column on that view, on the strip's own part unfolds it. **The bottom group** folds to one button
+  (`BottomFoldButton`): its icon (`panel-bottom`, or its one view's), the sum of its views' badges, their titles in its
+  tip and name ("Output · Notes, 4"); a press unfolds it on the view it showed last; where: `bottomFold` `rail` (the
+  rail's foot; the handle when no rail shows) or `handle` (`BottomHandle`: a tab at the main area's bottom edge, 8 px in
+  from the group's start, raised as the stage's pills); the main area at full height. **A head its part rested alone**
+  (§2, Folds: the column open under it): the left column's shows its 32 px header at the column's top, as a lower group
+  folded on its own; the right column's draws nothing in the column (the rail is its strip: its views keep their buttons
+  there, none selected; a press on one unfolds it); the lower groups take the column's height, the column's width
+  unchanged. **A lower group** folded on its own shows its 32 px header inside its column (its tabs, ✕ and its unfold
+  button); a press on the header's own part unfolds it; its body is hidden and paused by its frame's kept part (`Kept`,
+  dom §1; made when the group first unfolds, if it started folded), and the focus in the group as it folds or unfolds
+  goes to the new header's fold button (the press's), else its selected tab (dom §7). Desktop only (compact has the
+  sheet). Why: a strip beside the rail repeated its buttons, a band across the main area took its room (gate 0b, the
+  authors).
 - **A kept body goes back to the frame it was taken from** (`ViewBodies`): a frame in a paused group (folded) does not
   follow the layout, so a pane can take the view's body meanwhile; when that pane lets go, the body returns to the frame
   still there (a mark holds its place). Why: a view moved back into a folded group after a restore showed its header
