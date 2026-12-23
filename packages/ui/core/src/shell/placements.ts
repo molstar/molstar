@@ -8,7 +8,7 @@
 // own operations: `beside` a split beside the content, `replace` the maximize of the view's pane, `over` the view over
 // the content (a session state of the model, like the maximize: never a place in the layout, never a drop target),
 // `band` a band along an edge (shell §2.1, Bands: `side` its edge), `off` its close. DOM-free; the view draws the `over`
-// view, the dim and the motion (`region-view.tsx`).
+// view, the dim and the motion (`placements-view.tsx`).
 
 import { batch, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { EscapeRung } from '../commands/escape.js';
@@ -83,7 +83,7 @@ export const BesideShare = 0.4;
 /**
  * The motion between two placements (shell §2.1, styles §7.1): to or from `off` a cut, into or out of `over` a fade,
  * between `beside` and `replace` (or `beside` on another side) a slide. Under reduced motion the view makes a slide a
- * fade (`region-view.tsx`).
+ * fade (`placements-view.tsx`).
  */
 export function motionOf(from: Placed, to: Placed): PlacementMotion {
   const sided = to.placement === 'beside' || to.placement === 'band';
