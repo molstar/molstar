@@ -195,7 +195,7 @@ describe('a press on an action that names a command', () => {
     let release!: () => void;
     const loaded = new Promise<void>((r) => (release = r));
     // one that says what it takes, one that does not (§4.2.1)
-    const stubs = lazyRuns(
+    const stubs = lazyRuns<CommandDefinition<{ busy: boolean }>, void>(
       ['says', 'silent'].map(
         (id): CommandDefinition<{ busy: boolean }> => ({
           id,
