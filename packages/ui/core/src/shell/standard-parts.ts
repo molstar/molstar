@@ -8,7 +8,7 @@ import { bands } from './parts/bands.js';
 import { compact } from './compact.js';
 import { layers } from './parts/layers.js';
 import { dragging } from './move-to.js';
-import { placements } from './placements.js';
+import { placements } from './parts/placements.js';
 import { rail } from './rail.js';
 import type { ShellPart } from './shell-part.js';
 import { windows } from './parts/windows.js';

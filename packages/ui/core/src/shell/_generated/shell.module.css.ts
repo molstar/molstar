@@ -19,7 +19,6 @@ export const classes = {
   'edgeGroup': 'msui-shell-edgeGroup',
   'ground': 'msui-shell-ground',
   'group': 'msui-shell-group',
-  'inPlaceView': 'msui-shell-inPlaceView',
   'layout': 'msui-shell-layout',
   'main': 'msui-shell-main',
   'mainContent': 'msui-shell-mainContent',
@@ -28,7 +27,6 @@ export const classes = {
   'over': 'msui-shell-over',
   'overCorner': 'msui-shell-overCorner',
   'overStatus': 'msui-shell-overStatus',
-  'overSurface': 'msui-shell-overSurface',
   'rail': 'msui-shell-rail',
   'railButton': 'msui-shell-railButton',
   'railCaption': 'msui-shell-railCaption',
@@ -263,29 +261,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   &[data-dimmed] {
     opacity: var(--msui-stage-over-dim, .6);
   }
-}
-
-.msui-shell-overSurface {
-  width: var(--msui-card-w, 100%);
-  height: var(--msui-card-h, 100%);
-  flex-direction: column;
-  display: flex;
-  overflow: hidden;
-}
-
-.msui-shell-inPlaceView {
-  left: var(--msui-over-x, 0px);
-  top: var(--msui-over-y, 0px);
-  width: var(--msui-over-w, 100%);
-  height: var(--msui-over-h, 100%);
-  z-index: 0;
-  background: var(--msui-stage-color, var(--msui-surface));
-  pointer-events: auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  position: absolute;
 }
 
 .msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {

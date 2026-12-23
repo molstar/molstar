@@ -32,7 +32,7 @@ import {
 } from './layout.js';
 import { refusalWords } from './shell-labels.js';
 import type { ShellModel } from './shell-model.js';
-import type { PartModel, ShellPart } from './shell-part.js';
+import type { PartHost, PartModel } from './shell-part.js';
 import {
   DefaultBandEdges,
   type GridShape,
@@ -721,24 +721,19 @@ export class StagePlacements {
   }
 }
 
-/** The placements' model as the shell has it (`placements`). */
+/** The placements' model as the shell has it (`placementsModel`). */
 export interface PlacementsModel extends PartModel {
   readonly api: StagePlacements;
 }
 
-/** Views placed on the stage (shell §2.1, Placements) as a part (shell §2.2): `ShellModel.placements`, `place`, `grid`. */
-export function placements(): ShellPart {
+/** The placements' part's model (shell §2.2): `ShellModel.placements`, `place`, `grid`. */
+export function placementsModel({ shell, forget }: PartHost): PlacementsModel {
+  const api = new StagePlacements(shell, forget);
   return {
-    id: 'placements',
-    model({ shell, forget }): PlacementsModel {
-      const api = new StagePlacements(shell, forget);
-      return {
-        api,
-        saved: (l) => api.saved(l),
-        draws: (ref) => api.holds(ref),
-        drawn: [api.over, api.inPlace],
-        close: (ref, options) => api.closeHome(ref, options),
-      };
-    },
+    api,
+    saved: (l) => api.saved(l),
+    draws: (ref) => api.holds(ref),
+    drawn: [api.over, api.inPlace],
+    close: (ref, options) => api.closeHome(ref, options),
   };
 }

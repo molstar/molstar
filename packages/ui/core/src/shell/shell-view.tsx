@@ -31,18 +31,16 @@ import { classes } from './_generated/shell.module.css.js';
 import { layoutIndex, railGroup } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
-import { followPlacements, Region, OverHost } from './region-view.js';
+import { Region } from './region-view.js';
 import { MainCorner, Rail } from './rail-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
 import { Compact } from './compact-view.js';
 import { DockDrag } from './dock-drag.js';
-import { handleMenus } from './handle-menu.js';
 import { BottomHandle, LeftEdge } from './folds-view.js';
 import { focusOnPress, followFree, overMain } from './docking-view.js';
 import { ViewBodies } from './view-bodies.js';
 import type { PartView, PartViewHost } from './part-view.js';
-import { overRung } from './placements.js';
 import { escapeLadder } from '../commands/escape.js';
 
 import type { CornerPart } from '../components/corner-stack/corner-stack.js';
@@ -348,14 +346,6 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
 
 /** What the parts not yet drawn by themselves draw, by id. */
 const rest: Readonly<Record<string, PartView>> = {
-  placements: {
-    content: ({ shell, bodies, main, content }) => {
-      followPlacements(shell, main, content);
-      return <OverHost shell={shell} bodies={bodies} />;
-    },
-    over: ({ shell, root }) => (handleMenus(shell, root), null),
-    escape: overRung,
-  },
   rail: {
     main: ({ shell, props }) => (
       <MainCorner

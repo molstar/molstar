@@ -53,7 +53,8 @@ sections (`shell §2`). The code is the truth for how.
 | `pane-label.tsx`                      | `PaneLabel`: a pane's label over its stage (§2.1)                                                                                                                         |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                                                       |
 | `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4); the part `dragging()`                                               |
-| `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements); the part `placements()`                                       |
+| `placements.ts`                       | `StagePlacements`, `motionOf`, `sideOf`, `overRung`: views placed on the stage, `place` (§2.1, Placements); `placementsModel`                                             |
+| `placements-view.tsx`                 | `OverHost`, `followPlacements`: the views over the content and in its place, their motion (§2.1, Placements): `placementsView`, with `placements.module.css`              |
 | `placement-items.ts`                  | `PlacementRows`, `placementLabel`, `placementRows`: the placements as menu rows (§2.1, Placements)                                                                        |
 | `view-handle.ts`                      | `viewHandle`, `ViewHandleAttr`: an element the app draws as a view's handle (§2.1, A view's handle)                                                                       |
 | `handle-menu.ts`                      | `handleMenus`: a handle's press opens its view's places, in every layout (§2.1, A view's handle)                                                                          |
@@ -67,7 +68,7 @@ sections (`shell §2`). The code is the truth for how.
 | `kept-frame.tsx`                      | `KeptFrame`, `focusOnceDrawn`: a frame with a view's kept body (§3.1, on `Kept`)                                                                                          |
 | `view-helpers.ts`                     | the shown views of a group, the `same*` comparers, `holds`, `anchorIn` (§3)                                                                                               |
 | `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                                                                      |
-| `region-view.tsx`                     | `Region`, `OverHost`, `followPlacements`: the main area's region, the placed views (§2.1)                                                                                 |
+| `region-view.tsx`                     | `Region`: the main area's region (§2.1)                                                                                                                                   |
 | `pane-inputs.ts`                      | `paneInputs`: a pane's hover and focus outside the region (§2.1)                                                                                                          |
 | `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                                                 |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                                                 |

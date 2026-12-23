@@ -11,7 +11,7 @@ import { foldPlace } from '../folds.js';
 import { bandOf, findView, moveView, RightGroup, type ShellLayout, type ViewRef } from '../layout.js';
 import { layers } from '../parts/layers.js';
 import { placementRows } from '../placement-items.js';
-import { placements } from '../placements.js';
+import { placements } from '../parts/placements.js';
 import { rail } from '../rail.js';
 import { shellCommands } from '../shell-commands.js';
 import { ShellModel, type ShellOptions, type ShellViewDef } from '../shell-model.js';
