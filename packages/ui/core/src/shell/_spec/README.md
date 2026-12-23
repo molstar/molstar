@@ -49,7 +49,7 @@ sections (`shell §2`). The code is the truth for how.
 | `pane-state.ts`                       | `PaneState`: a pane's status, port, title and insets; active, hovered, focused, maximized (§2.1)                                                                          |
 | `shell-chrome.ts`                     | `ShellChrome`: expanded, fullscreen, the width, the area, the mode (§3.7, §3.9)                                                                                           |
 | `view-state.ts`                       | `ViewState`: a view's subject and section focus (§2)                                                                                                                      |
-| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`, `railHideIcon`: the rail's order, steps, More and Hide icon (§3.2); the part `rail()`                                              |
+| `rail.ts`                             | `RailSteps`, `railEntries`, `fitRail`, `railHideIcon`: the rail's order, steps, More and Hide icon (§3.2)                                                                 |
 | `pane-label.tsx`                      | `PaneLabel`: a pane's label over its stage (§2.1)                                                                                                                         |
 | `view-menu.ts`                        | `viewMenu`, `paneMenu`, `railMenu`: the layout menus (§2, §2.1, §3)                                                                                                       |
 | `move-to.ts`                          | `moveToMenu`, `movePlaces`, `moveToZone`, `MoveToHost`: Move to ›, from the drag's zones (§3.10, §4); the part `dragging()`                                               |
@@ -70,7 +70,7 @@ sections (`shell §2`). The code is the truth for how.
 | `dock-tree.tsx`                       | `DockTree`, `Splitter`, `GroupView`, `PaneGroupView`, `Tabs`: the trees (§2.1, §3.3)                                                                                      |
 | `region-view.tsx`                     | `Region`: the main area's region (§2.1)                                                                                                                                   |
 | `pane-inputs.ts`                      | `paneInputs`: a pane's hover and focus outside the region (§2.1)                                                                                                          |
-| `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2)                                                                                                                                 |
+| `rail-view.tsx`                       | `Rail`, `MainCorner`, `RailToggle` (§3.2): `railView`, with `rail.module.css`                                                                                             |
 | `folds-view.tsx`                      | `LeftEdge`, `BottomFoldButton`, `BottomHandle`: what a folded edge container draws (§3.3)                                                                                 |
 | `badge.tsx`                           | `Badge`, `badgedName`: a view's badge and its name read with it (§2, §3.2); `changedProps`, `changedName` (§3.2)                                                          |
 | `changed-views.ts`                    | `ChangedViews`: the views changed out of sight, `markChanged`'s (§3.2)                                                                                                    |

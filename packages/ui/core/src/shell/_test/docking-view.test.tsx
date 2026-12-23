@@ -19,7 +19,7 @@ import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
 import { type Mounted, mountShell, probeView } from './fixture.js';
 
-const css = ['shell', 'windows', 'layers']
+const css = ['shell', 'windows', 'layers', 'rail']
   .map((s) => readFileSync(path.resolve(import.meta.dirname, '..', '_generated', `${s}.module.css.ts`), 'utf8'))
   .join('\n');
 
@@ -125,8 +125,9 @@ describe('docking over', () => {
     expect(block('.msui-shell-mainSlot')).toContain('pointer-events: none');
     expect(block('.msui-shell-ground')).toContain('pointer-events: auto');
     // the rail beside the tree, raised over the ground (it is positioned, after the ground)
-    expect(m.q(`${layout} > .msui-shell-rail`)).not.toBeNull();
-    expect(over).toMatch(/& > \.msui-shell-edge, & > \.msui-shell-rail \{\s*position: relative;/);
+    expect(m.q(`${layout} > .msui-shell-rail-rail`)).not.toBeNull();
+    expect(over).toMatch(/& > \.msui-shell-edge \{\s*position: relative;/);
+    expect(block('.msui-shell-rail-rail')).toContain('position: relative');
   });
 
   it('the windows rise over the parts; the content’s own layers stay under them; the main area’s chrome in the free rectangle', () => {

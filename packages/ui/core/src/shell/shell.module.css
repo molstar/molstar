@@ -43,17 +43,15 @@
   min-height: 0;
 }
 
-/* The rail's steps by the shell's height (kept equal to `RailSteps` in rail.ts by its test). */
+/* The rail button's steps by the shell's height, a docked view's header with it (kept equal to `RailSteps` in rail.ts by its test). */
 @container shell (max-height: 619px) {
-  .rail,
-  .dock {
+  .layout {
     --msui-shell-button: calc(7 * var(--msui-unit)); /* 28 */
   }
 }
 
 @container shell (max-height: 519px) {
-  .rail,
-  .dock {
+  .layout {
     --msui-shell-button: calc(6 * var(--msui-unit)); /* 24 */
   }
 }
@@ -164,8 +162,7 @@
     }
   }
 
-  & > .edge,
-  & > .rail {
+  & > .edge {
     position: relative;
   }
 
@@ -178,11 +175,6 @@
 
     & > .over {
       inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
-    }
-
-    & > .railToggle {
-      top: calc(var(--msui-shell-free-top, 0px) + var(--msui-surface-pad));
-      right: calc(var(--msui-shell-free-right, 0px) + var(--msui-surface-pad));
     }
 
     & > .bottomHandle {
@@ -320,16 +312,6 @@
   flex: none;
 }
 
-/* The rail's toggle (the app's mark): the main area's top right corner, a rail button. */
-.railToggle {
-  position: absolute;
-  top: var(--msui-surface-pad);
-  right: var(--msui-surface-pad);
-  z-index: 1;
-  display: flex;
-  gap: var(--msui-space-1);
-}
-
 /* A docked group: a surface beside the main area, a hairline on the main area's side (`data-toward` on its node: where
    the main area is; its left where there is none). */
 .group {
@@ -460,60 +442,6 @@
   }
 }
 
-/* The rail: a column of buttons at the shell's right edge, full height; sections a hairline apart. */
-.rail {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  align-items: stretch;
-  width: var(--msui-shell-rail);
-  min-height: 0;
-  padding: var(--msui-surface-pad);
-  background: var(--msui-surface);
-  box-shadow: inset 1px 0 0 var(--msui-shell-line);
-}
-
-.railSection {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-
-  /* A hairline between sections, a unit short of the rail's edges. */
-  & + & {
-    margin-top: var(--msui-space-1);
-    padding-top: var(--msui-space-1);
-
-    &::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      left: var(--msui-space-1);
-      right: var(--msui-space-1);
-      height: 1px;
-      background: var(--msui-shell-line);
-    }
-  }
-}
-
-/* In the foot, space alone: More, the foot's views and the tools read as one group. */
-.railFoot > .railSection + .railSection {
-  margin-top: 0;
-  padding-top: 0;
-
-  &::before {
-    content: none;
-  }
-}
-
-/* The foot (More, the foot's views, the tools) sits at the bottom, its sections a hairline apart. */
-.railFoot {
-  display: flex;
-  flex-direction: column;
-  margin-top: auto;
-  padding-top: var(--msui-space-1);
-}
-
 /* A rail button: as tall as the step, the rail's width less its padding, its 16px icon centered (it names an object, styles §4.1); the open view's button
    is its background only. */
 .railButton {
@@ -550,21 +478,6 @@
 
   &[data-captioned] {
     height: calc(var(--msui-shell-button) + var(--msui-shell-caption));
-  }
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.railCaption {
-  color: var(--msui-text-subtle);
-  font-size: var(--msui-text-xs);
-  line-height: var(--msui-shell-caption);
-
-  /* a key (`⌘K`) drawn as a hint, no text of the button's: its name is its action's, the key its shortcut (styles §10) */
-  &[data-key-hint]::before {
-    content: attr(data-key-hint);
   }
 
   &[hidden] {

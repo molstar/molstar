@@ -27,12 +27,7 @@ export const classes = {
   'over': 'msui-shell-over',
   'overCorner': 'msui-shell-overCorner',
   'overStatus': 'msui-shell-overStatus',
-  'rail': 'msui-shell-rail',
   'railButton': 'msui-shell-railButton',
-  'railCaption': 'msui-shell-railCaption',
-  'railFoot': 'msui-shell-railFoot',
-  'railSection': 'msui-shell-railSection',
-  'railToggle': 'msui-shell-railToggle',
   'region': 'msui-shell-region',
   'regionGround': 'msui-shell-regionGround',
   'regionSlot': 'msui-shell-regionSlot',
@@ -83,13 +78,13 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 }
 
 @container shell (height <= 619px) {
-  .msui-shell-rail, .msui-shell-dock {
+  .msui-shell-layout {
     --msui-shell-button: calc(7 * var(--msui-unit));
   }
 }
 
 @container shell (height <= 519px) {
-  .msui-shell-rail, .msui-shell-dock {
+  .msui-shell-layout {
     --msui-shell-button: calc(6 * var(--msui-unit));
   }
 }
@@ -182,7 +177,7 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
     }
   }
 
-  & > .msui-shell-edge, & > .msui-shell-rail {
+  & > .msui-shell-edge {
     position: relative;
   }
 
@@ -195,11 +190,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
     & > .msui-shell-over {
       inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
-    }
-
-    & > .msui-shell-railToggle {
-      top: calc(var(--msui-shell-free-top, 0px) + var(--msui-surface-pad));
-      right: calc(var(--msui-shell-free-right, 0px) + var(--msui-surface-pad));
     }
 
     & > .msui-shell-bottomHandle {
@@ -321,15 +311,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   flex: none;
 }
 
-.msui-shell-railToggle {
-  top: var(--msui-surface-pad);
-  right: var(--msui-surface-pad);
-  z-index: 1;
-  gap: var(--msui-space-1);
-  display: flex;
-  position: absolute;
-}
-
 .msui-shell-group {
   --msui-hairline: inset 1px 0 0 var(--msui-shell-line);
   --msui-hairline-above: inset 0 0 0 0 transparent;
@@ -446,56 +427,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
   }
 }
 
-.msui-shell-rail {
-  width: var(--msui-shell-rail);
-  min-height: 0;
-  padding: var(--msui-surface-pad);
-  background: var(--msui-surface);
-  box-shadow: inset 1px 0 0 var(--msui-shell-line);
-  flex-direction: column;
-  flex: none;
-  align-items: stretch;
-  display: flex;
-}
-
-.msui-shell-railSection {
-  flex-direction: column;
-  gap: 0;
-  display: flex;
-  position: relative;
-
-  & + & {
-    margin-top: var(--msui-space-1);
-    padding-top: var(--msui-space-1);
-
-    &:before {
-      content: "";
-      top: 0;
-      left: var(--msui-space-1);
-      right: var(--msui-space-1);
-      background: var(--msui-shell-line);
-      height: 1px;
-      position: absolute;
-    }
-  }
-}
-
-.msui-shell-railFoot > .msui-shell-railSection + .msui-shell-railSection {
-  margin-top: 0;
-  padding-top: 0;
-
-  &:before {
-    content: none;
-  }
-}
-
-.msui-shell-railFoot {
-  padding-top: var(--msui-space-1);
-  flex-direction: column;
-  margin-top: auto;
-  display: flex;
-}
-
 .msui-shell-railButton {
   --msui-icon-size: var(--msui-icon);
   width: 100%;
@@ -523,20 +454,6 @@ defineStyles('shell/shell.module.css', `@layer msui.components {
 
   &[data-captioned] {
     height: calc(var(--msui-shell-button) + var(--msui-shell-caption));
-  }
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.msui-shell-railCaption {
-  color: var(--msui-text-subtle);
-  font-size: var(--msui-text-xs);
-  line-height: var(--msui-shell-caption);
-
-  &[data-key-hint]:before {
-    content: attr(data-key-hint);
   }
 
   &[hidden] {

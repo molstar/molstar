@@ -28,11 +28,10 @@ import {
   watch,
 } from '../dom/index.js';
 import { classes } from './_generated/shell.module.css.js';
-import { layoutIndex, railGroup } from './layout.js';
+import { layoutIndex } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
 import { Region } from './region-view.js';
-import { MainCorner, Rail } from './rail-view.js';
 import { type Busy, BusyOverlay } from '../components/busy/busy.js';
 import { FileDrop } from '../components/file-drop/file-drop.js';
 import { Compact } from './compact-view.js';
@@ -346,27 +345,6 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
 
 /** What the parts not yet drawn by themselves draw, by id. */
 const rest: Readonly<Record<string, PartView>> = {
-  rail: {
-    main: ({ shell, props }) => (
-      <MainCorner
-        shell={shell}
-        compact={derive(shell.mode, (m) => m === 'compact')}
-        railToggle={props.railToggle !== false}
-        icon={props.railToggleIcon}
-      />
-    ),
-    beside: ({ shell, bodies }) => (
-      <Show
-        when={derive(
-          [shell.layout, shell.absent, shell.views, shell.expanded],
-          (l, _a, _v, e) => !!railGroup(l) && l.rail && !e,
-        )}
-        reveal="side"
-      >
-        {() => <Rail shell={shell} hideable={bodies.ui.railToggle} />}
-      </Show>
-    ),
-  },
   compact: { compact: ({ shell, bodies, main }) => <Compact shell={shell} bodies={bodies} main={main} /> },
   dragging: { beside: ({ shell }) => <DockDrag shell={shell} /> },
 };
