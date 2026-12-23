@@ -27,6 +27,7 @@ import {
   setAttr,
   watch,
 } from '../dom/index.js';
+import { isRtl } from '../dom/focus.js';
 import { classes } from './_generated/shell.module.css.js';
 import { layoutIndex } from './layout.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
@@ -168,7 +169,16 @@ export function ShellView(props: ShellViewProps) {
     observeResize(status, measure);
     observeResize(corner, measure);
   }
-  observeResize(mainArea, () => shell.setArea(mainArea.clientWidth, mainArea.clientHeight));
+  // In `over` the docked parts lie mirrored over it in a right-to-left page: its direction is read with its size, and as
+  // the page's changes (which moves no size).
+  const over = shell.docking === 'over';
+  const measureArea = () => shell.setArea(mainArea.clientWidth, mainArea.clientHeight, over && isRtl(mainArea));
+  observeResize(mainArea, measureArea);
+  if (over && typeof MutationObserver !== 'undefined') {
+    const direction = new MutationObserver(measureArea);
+    direction.observe(root.ownerDocument.documentElement, { attributeFilter: ['dir'], subtree: true });
+    onCleanup(() => direction.disconnect());
+  }
   followFree(shell, mainArea);
   focusOnPress(shell, mainArea, mainContent);
   // Under a page, the app's main view takes no pointer or focus (the page covers it).

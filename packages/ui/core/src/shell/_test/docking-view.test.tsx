@@ -17,7 +17,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush } from '../../dom/index.js';
 import type { ShellOptions } from '../shell-model.js';
-import { type Mounted, mountShell, probeView } from './fixture.js';
+import { type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
 const css = ['shell', 'windows', 'layers', 'rail']
   .map((s) => readFileSync(path.resolve(import.meta.dirname, '..', '_generated', `${s}.module.css.ts`), 'utf8'))
@@ -108,6 +108,21 @@ describe('docking over', () => {
     m.shell.unfold('left');
     flush();
     expect(at('left')).toBe('200px');
+  });
+
+  it('right to left, its insets are on the sides the docked columns lie', async () => {
+    const observer = stubResizeObserver();
+    const m = mount({ docking: 'over' });
+    shellRoot(m).dir = 'rtl';
+    observer.resize(m.main(), { width: 1000, height: 600 });
+    flush();
+    const at = (side: string) => m.main().style.getPropertyValue(`--msui-shell-free-${side}`);
+    expect([at('top'), at('right'), at('bottom'), at('left')]).toEqual(['0px', '200px', '120px', '260px']);
+    expect(m.shell.free.value).toEqual({ x: 260, y: 0, width: 540, height: 480 });
+    // the page's direction changed, its size not
+    shellRoot(m).dir = 'ltr';
+    await Promise.resolve();
+    expect(m.shell.free.value).toEqual({ x: 200, y: 0, width: 540, height: 480 });
   });
 
   it('the docked tree takes no pointer except its parts; the edge and the rail take it', () => {

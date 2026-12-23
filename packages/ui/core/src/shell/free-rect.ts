@@ -47,11 +47,11 @@ export type GroupShows = (g: GroupNode, l?: ShellLayout) => boolean;
  * tree's root to the main area, each sibling that shows at its size (a column, the bottom group, a group beside the
  * main area); a left column folded whole as its edge strip, the bottom group folded as nothing (its button is the
  * rail's, or a handle over the main area), the rail at the right (the right column's fold; without it, `rail`, its edge
- * strip, as the left's). What shows is what the
- * docked tree draws (`dock-tree.tsx`'s `nodeShows`), `groupShows` the model's (a group with a view that shows). Read
+ * strip, as the left's). `rtl`: the docked tree lies mirrored (a right-to-left page), so the left column covers the right
+ * edge. What shows is what the docked tree draws (`dock-tree.tsx`'s `nodeShows`), `groupShows` the model's (a group with a view that shows). Read
  * from the tree's places, nothing made but the result: a splitter drag writes the layout every frame.
  */
-export function overInsets(l: ShellLayout, groupShows: GroupShows, rail = true): Insets {
+export function overInsets(l: ShellLayout, groupShows: GroupShows, rail = true, rtl = false): Insets {
   let top = 0;
   let right = 0;
   let bottom = 0;
@@ -89,7 +89,8 @@ export function overInsets(l: ShellLayout, groupShows: GroupShows, rail = true):
     n = n.children[at];
   }
   if (rail && l.rail && rootRow && headOf(root.children[root.children.length - 1], 'right')) right += RailWidth;
-  return top || right || bottom || left ? { top, right, bottom, left } : NoFreeInsets;
+  if (!(top || right || bottom || left)) return NoFreeInsets;
+  return rtl ? { top, right: left, bottom, left: right } : { top, right, bottom, left };
 }
 
 /** Whether an edge container folded whole draws a strip of its views' buttons (shell §3.3): the left's, the right's without a rail. */
@@ -208,6 +209,7 @@ export function contentRectOf(free: Rect, insets: Insets): Rect {
 /** What the free rectangle reads of the model's chrome (`ShellChrome`) and registry (`ViewRegistry`). */
 export interface FreeSources {
   readonly areaState: ReadonlyState<Area>;
+  readonly rtlState: ReadonlyState<boolean>;
   readonly expandedState: ReadonlyState<boolean>;
   readonly modeState: ReadonlyState<ShellMode>;
 }
@@ -263,8 +265,8 @@ export class FreeRect {
     this.dockedInsets =
       docking === 'over'
         ? derive(
-            [layout, registry.views, registry.absent, away],
-            (l, _v, _a, a) => (a ? NoFreeInsets : overInsets(l, groupShows, options.rail)),
+            [layout, registry.views, registry.absent, away, chrome.rtlState],
+            (l, _v, _a, a, rtl) => (a ? NoFreeInsets : overInsets(l, groupShows, options.rail, rtl)),
             sameInsets,
           )
         : new State(NoFreeInsets).asReadonly;
