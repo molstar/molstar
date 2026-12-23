@@ -99,30 +99,31 @@ step runs is a jump of the view's history of its own, as `clades.reveal`'s); `se
 
 ## Legends
 
-`legends.ts`: `LegendModel`, derived when the view settles (never per frame: `viewLegends` over the settled layout,
-merged; until the view first settles, at each still frame laid out, so a source slow to answer holds back no other
-layer's legend, and one of 600 tiles did for its whole load), the entry under the hover (`updateHover`: a mark's value),
-and the reader's substitution (`cvdSafe`, from `theme.cvdSafe`, part of the frame's key).
-`legendRows(viewer, { of, omit, maxItems })` is what a view of them shows (a size entry's `size` is the channel's value
-in the layer's own units; the part draws circles by ratio to the row's largest; titles by `legendTitle`) (`of` an
-address or a list, then `omit` removes those; `selectLegends` is the one rule): a row a legend, its entries with
-accessible names (`<title>: <value>`), the entries past `maxItems` counted (the model holds every entry,
-`viewLegends(layout, Infinity)`; a ranges layer's hashed palette lists the values of its drawn marks, never of the items
-only read: "values in view" is true). **A legend's "+n" opens** (`LegendModel.open`, `setOpen(legendId, on)`): the
-session's state per legend (`legendId`: channel, scale, first layer, so it survives a redraw and a pan that changes the
-values, never in the spec), a `row.open` and `more` 0 while open. The part draws it a `<button aria-expanded>` ("Show n
-more", then "Show fewer"; Enter and Space click it, never select an entry) and an open group wraps and scrolls past a
-maximum height (14em; the browser's own bar, in 12px kept free of text: the part loads no UI runtime, which a
-`ScrollArea` needs, but for its eyes) and builds at most `OpenCap` (200) rows, the rest counted inside the box
-(`row.beyond`); closed, rows are built for the first `maxItems` only. The button's accessible name starts with its
-visible text ("+28, show 28 more"). Bands and variants list drawn values as ranges does. **A legend states its domain**:
-a continuous legend (a ramp, steps) over an open domain notes "in view" (`row.note`, shown after its title in both
-forms, as the export's band writes "(in view)"), its ends the domain the view settled on (the label "0 to 25", the name
-"Score: 0 to 25, in view"), derived again when a pan or zoom settles; a closed one states its own ends and no note; a
-palette's domain is its own, never the y domain beside it. A categorical legend says which values it lists: a palette
+`legends.ts`: `LegendModel`, derived at each still frame laid out (never at a pan's: `viewLegends` over the layout,
+merged), the entry under the hover (`updateHover`: a mark's value), and the reader's substitution (`cvdSafe`, from
+`theme.cvdSafe`, part of the frame's key). `legendRows(viewer, { of, omit, maxItems })` is what a view of them shows (a
+size entry's `size` is the channel's value in the layer's own units; the part draws circles by ratio to the row's
+largest; titles by `legendTitle`) (`of` an address or a list, then `omit` removes those; `selectLegends` is the one
+rule): a row a legend, its entries with accessible names (`<title>: <value>`), the entries past `maxItems` counted (the
+model holds every entry, `viewLegends(layout, Infinity)`; a ranges layer's hashed palette lists the values of its drawn
+marks, never of the items only read: "values in view" is true). **A legend's "+n" opens** (`LegendModel.open`,
+`setOpen(legendId, on)`): the session's state per legend (`legendId`: channel, scale, first layer, so it survives a
+redraw and a pan that changes the values, never in the spec), a `row.open` and `more` 0 while open. The part draws it a
+`<button aria-expanded>` ("Show n more", then "Show fewer"; Enter and Space click it, never select an entry) and an open
+group wraps and scrolls past a maximum height (14em; the browser's own bar, in 12px kept free of text: the part loads no
+UI runtime, which a `ScrollArea` needs, but for its eyes) and builds at most `OpenCap` (200) rows, the rest counted
+inside the box (`row.beyond`); closed, rows are built for the first `maxItems` only. The button's accessible name starts
+with its visible text ("+28, show 28 more"). Bands and variants list drawn values as ranges does. **A legend states its
+domain**: a continuous legend (a ramp, steps) over an open domain notes "in view" (`row.note`, shown after its title in
+both forms, as the export's band writes "(in view)"), its ends the domain the view settled on (the label "0 to 25", the
+name "Score: 0 to 25, in view"), derived again when a pan or zoom settles; a closed one states its own ends and no note;
+a palette's domain is its own, never the y domain beside it. A categorical legend says which values it lists: a palette
 listing its values keys all of them (`source: vocabulary`, no note), one listing none keys what was painted (`painted`,
-"values in view"). Why derived on settle: a legend that changes during a pan reads as noise, and its cost stays off the
-frame.
+"values in view"). Why derived at rest: a legend that changes during a pan reads as noise, and its cost stays off the
+frame. **While data come**, a legend known without them (a listed palette, a closed domain) shows at once; one of the
+values in view (an open domain, painted values, the letters drawn) waits for its own layers' tiles in view, meanwhile as
+it last was, or not there yet; no layer waits for another's source. Why: a source of 600 tiles, or one that never
+answers, held back every legend, and one derived a tile at a time grew under the reader's eyes.
 
 - **The legend behavior's commands** (`behaviors/theming.ts`, patches unless said): `layer.channel` (a channel's value
   or form set or unset, on one layer or several in one patch; on one layer's color its choices are a select param,

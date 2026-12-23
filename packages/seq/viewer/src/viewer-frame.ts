@@ -33,8 +33,6 @@ export class ViewerFrame {
   private _renderer: Renderer | undefined;
   private _frame: Frame | undefined;
   /** The backend draws the base passes again on the next frame (a new backend, a token table). */
-  /** The view has settled once (its first legends are derived without waiting for that). */
-  private _settled = false;
   private _baseDirty = true;
   private readonly _rendererFor: unknown[] = [];
   private _wanter: { want(w: readonly any[]): void; dispose(): void } | undefined;
@@ -225,11 +223,15 @@ export class ViewerFrame {
       if (!this.clock.restDue) this.clock.changed();
       this._wanter?.want(frame.wants);
       this.issues.set(frame.layout.issues);
-      // legends on settle only (a pan's frames derive none), compared structurally; until the view first settles, at each
-      // still frame too: a source that answers late, or never, holds back no other layer's (_spec/commands.md "Legends")
-      if (input.settled || (this.clock.quiet && !this._settled))
-        viewer.legends.update(frame.layout, viewer.view.resolved.value);
-      this._settled ||= input.settled;
+      // legends at each still frame (a pan's frames derive none), compared structurally; one of the values in view waits
+      // for its own layers' data, never for another's (_spec/commands.md "Legends")
+      if (this.clock.quiet)
+        viewer.legends.update(
+          frame.layout,
+          viewer.view.resolved.value,
+          // read again: this very layout may have asked for tiles
+          store.store.settled.value ? undefined : this._coming(frame.wants),
+        );
       store.holdShown(frame.layout.shown);
     }
     this._frame = frame;
@@ -274,5 +276,17 @@ export class ViewerFrame {
     // the settled picture is drawn: it rests now, once
     this.clock.drawn();
     return frame;
+  }
+  /** The layers whose data in view are still coming: a source not open yet, a tile asked and not answered. */
+  private _coming(wants: Frame['wants']): ReadonlySet<string> {
+    const { store } = this.viewer.store;
+    const out = new Set<string>();
+    for (const w of wants) {
+      if (w.layer === undefined || out.has(w.layer) || (w.priority ?? 'view') !== 'view') continue;
+      const open = store.coverage(w.source) !== undefined;
+      if (open ? store.keysOf(w).some((k) => store.get(k)?.status === 'pending') : !store.unopened(w.source))
+        out.add(w.layer);
+    }
+    return out;
   }
 }
