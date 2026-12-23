@@ -229,7 +229,9 @@ More, `compactBar: false`; always shown; named "PyMOL / VMD console": "Console" 
   `ConsoleDefaults.maxEntries` (500, a `ConsoleModelOptions` override); past it the oldest go and a muted first line
   says how many ("… N earlier entries cleared", until Clear). A run's end sets its entry's own `result` state, so it
   copies no transcript; a push copies at most the cap. Why: a long session's transcript stays bounded, its updates
-  cheap. (The plugin's config has no extension areas, so the default is the extension's.)
+  cheap. A command here and a completion's name are code, so cut by the browser at any character, not after a word (ui's
+  styles §10): the tip has them whole. The transcript and the card scroll in a `ScrollArea`. (The plugin's config has no
+  extension areas, so the default is the extension's.)
 - The composer (`ViewToolbar` with a field of two to eight lines, then it scrolls; the field is the same node as it
   grows, so the focus stays): the files given with it as chips until Enter; Run, greyed with its reason (empty, or the
   line does not read). The live line, one row: the keys while the field is empty, else "Enter will …" or the first

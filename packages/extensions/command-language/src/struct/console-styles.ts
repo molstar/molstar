@@ -16,6 +16,8 @@ export const classes = {
   spacer: 'mscl-console-spacer',
   picker: 'mscl-console-picker',
   output: 'mscl-console-output',
+  entries: 'mscl-console-entries',
+  cardContent: 'mscl-console-card-content',
   empty: 'mscl-console-empty',
   examplesTitle: 'mscl-console-examples-title',
   examples: 'mscl-console-examples',
@@ -61,8 +63,8 @@ defineStyles(
 .mscl-console-tab, .mscl-console { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 .mscl-console { position: relative; }
 .mscl-console-spacer { flex: 1; }
-.mscl-console-output {
-  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
+.mscl-console-output { flex: 1; min-height: 0; }
+.mscl-console-entries {
   display: flex; flex-direction: column; gap: var(--msui-space-2); padding-block: var(--msui-space-2);
 }
 .mscl-console-empty { display: grid; gap: var(--msui-space-1); }
@@ -95,10 +97,10 @@ defineStyles(
 .mscl-console-hint { color: var(--msui-text-muted); }
 .mscl-console-composer { position: relative; display: grid; gap: var(--msui-space-1); padding-block: var(--msui-space-1); }
 .mscl-console-card {
-  position: absolute; inset-inline: var(--msui-inner); bottom: 100%; z-index: 1; max-height: 50vh; overflow-y: auto;
-  display: grid; gap: var(--msui-space-1); padding: var(--msui-space-2);
+  position: absolute; inset-inline: var(--msui-inner); bottom: 100%; z-index: 1; max-height: 50vh;
   border-radius: var(--msui-radius-md); background: var(--msui-surface-raised); box-shadow: var(--msui-shadow-float);
 }
+.mscl-console-card-content { display: grid; gap: var(--msui-space-1); padding: var(--msui-space-2); }
 .mscl-console-usage { font-family: var(--msui-font-mono); font-size: var(--msui-text-sm); overflow-wrap: anywhere; }
 .mscl-console-summary { color: var(--msui-text-muted); font-size: var(--msui-text-xs); }
 .mscl-console-completions { display: grid; }
