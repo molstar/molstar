@@ -230,11 +230,11 @@ describe('a band’s header', () => {
 });
 
 describe('over a dark stage', () => {
-  const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'), 'utf8');
+  const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'), 'utf8');
   it('a band with a header keeps the surface’s tone and ink, over the content or pushing it', () => {
-    const at = css.indexOf('.msui-shell-band[data-header],');
+    const at = css.indexOf('.msui-shell-bands-band[data-header],');
     const rule = css.slice(at, css.indexOf('}', at));
-    expect(rule).toContain('.msui-shell-band[data-header][data-mode="push"]');
+    expect(rule).toContain('.msui-shell-bands-band[data-header][data-mode="push"]');
     expect(rule).toContain('--msui-band-ground: var(--msui-surface)');
     expect(rule).toContain('color: var(--msui-text)');
   });

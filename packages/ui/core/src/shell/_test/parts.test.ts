@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { bands } from '../bands.js';
+import { bands } from '../parts/bands.js';
 import { compact } from '../compact.js';
 import { foldPlace } from '../folds.js';
 import { bandOf, findView, moveView, RightGroup, type ShellLayout, type ViewRef } from '../layout.js';

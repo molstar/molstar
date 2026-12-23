@@ -32,7 +32,7 @@ import {
 import { contentRectOf, NoFreeInsets, regionInsets, sameInsets, sameRect } from './free-rect.js';
 import { insetRect, NoInsets, type PartInsets } from './part-insets.js';
 import type { ShellModel } from './shell-model.js';
-import type { PartHost, PartModel, ShellPart } from './shell-part.js';
+import type { PartHost, PartModel } from './shell-part.js';
 import { bandEdge } from './view-placement.js';
 import {
   type ActOptions,
@@ -526,28 +526,23 @@ const CapEdges = ['top', 'bottom', 'left', 'right'] as const;
 
 const NoneOver: readonly number[] = Object.freeze([]);
 
-/** The bands' model as the shell has it (`bands`): the public `ShellBands`, and what `place` says of the cap. */
+/** The bands' model as the shell has it (`bandsModel`): the public `ShellBands`, and what `place` says of the cap. */
 export interface BandsModel extends PartModel {
   readonly api: ShellBands;
   /** Runs `fn`, returning what it returns and the bands the cap folded meanwhile (`BandCap.collectFolds`). */
   collectFolds<T>(fn: () => T): [T, readonly ViewRef[]];
 }
 
-/** The bands along the content's edges (shell §2.1, Bands) as a part (shell §2.2): `ShellModel.bands`, the home `band`. */
-export function bands(): ShellPart {
+/** The bands' part's model (shell §2.2): `ShellModel.bands`, the home `band`. */
+export function bandsModel(host: PartHost): BandsModel {
+  const api = new ShellBands(host, host.options.band);
+  const cap = new BandCap(host.shell, api.maxOpen, host.edit);
   return {
-    id: 'bands',
-    model(host): BandsModel {
-      const api = new ShellBands(host, host.options.band);
-      const cap = new BandCap(host.shell, api.maxOpen, host.edit);
-      return {
-        api,
-        // a cap per edge (shell §2.1): kept by every write
-        fit: (l) => cap.capped(l),
-        insets: api.geometry,
-        homes: { band: { place: (l, ref, def) => moveView(l, ref, { kind: 'band', edge: bandEdge(def) }) } },
-        collectFolds: (fn) => cap.collectFolds(fn),
-      };
-    },
+    api,
+    // a cap per edge (shell §2.1): kept by every write
+    fit: (l) => cap.capped(l),
+    insets: api.geometry,
+    homes: { band: { place: (l, ref, def) => moveView(l, ref, { kind: 'band', edge: bandEdge(def) }) } },
+    collectFolds: (fn) => cap.collectFolds(fn),
   };
 }

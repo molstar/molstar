@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { bands } from './bands.js';
+import { bands } from './parts/bands.js';
 import { compact } from './compact.js';
 import { layers } from './layers.js';
 import { dragging } from './move-to.js';

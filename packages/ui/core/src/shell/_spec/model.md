@@ -599,7 +599,7 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   order. Never gone: a folded band always has its button (past `max`, behind "N more"); folded with the focus in its
   body, the focus goes to that button once drawn (the app's place too), else to the "N more" it is behind, else (no
   stack: a pane maximized over the content) the main area (dom §7). With `band.foldTo: 'app'` the shell draws no stack:
-  the app places `FoldedBands` (exported from `shell-view`), say first in its stage's top-right column, so the buttons
+  the app places `FoldedBands` (exported from `parts/bands`), say first in its stage's top-right column, so the buttons
   never lie over that column.
 - **A cap per edge** (`ShellOptions.band.maxOpen`: the most bands open at each edge, a value or a `ReadonlyState`
   followed; default none): opening one more at an edge that shows its cap folds the band there opened first, by the

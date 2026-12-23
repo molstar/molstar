@@ -25,7 +25,7 @@ import {
   setStyle,
   watch,
 } from '../dom/index.js';
-import { classes } from './_generated/shell.module.css.js';
+import { classes } from './_generated/bands.module.css.js';
 import { type MenuItem, type MenuAt, openMenu } from '../components/context-menu/context-menu.js';
 import { Button } from '../components/button/button.js';
 import { CutLine, CutText } from '../components/cut-text/cut-text.js';
@@ -40,6 +40,7 @@ import { bandOf, bandsOf, type Side, type ViewRef } from './layout.js';
 import { focusOnceDrawn, KeptFrame } from './kept-frame.js';
 import type { ShellModel } from './shell-model.js';
 import { offEdge } from './view-placement.js';
+import type { PartView } from './part-view.js';
 import type { ViewBodies } from './view-bodies.js';
 
 const sameRefs = (a: readonly ViewRef[], b: readonly ViewRef[]) =>
@@ -66,7 +67,7 @@ export function BandsLayer(props: {
 }) {
   const { shell } = props;
   return (
-    <div class={classes.bands} data-msui-bands="">
+    <div class={classes.layer} data-msui-bands="">
       <For each={shownBands(shell)} by={(ref) => ref}>
         {(ref) => <Band shell={shell} bodies={props.bodies} ref={ref} />}
       </For>
@@ -130,7 +131,7 @@ function FoldStack(props: { shell: ShellModel; parts?: readonly CornerPart[] | R
   if (corner === 'app') return null;
   const parts = foldedParts(shell, props.parts);
   const el = (
-    <div class={classes.bandStack} data-band-stack="" data-corner={corner}>
+    <div class={classes.stack} data-band-stack="" data-corner={corner}>
       <CornerStack parts={parts} corner={corner} />
     </div>
   ) as HTMLElement;
@@ -172,7 +173,7 @@ function FoldedBand(props: { shell: ShellModel; ref: ViewRef }) {
         icon={<Icon name={def?.icon ?? 'panel-top'} />}
         title={title}
         aria-label={derive(title, (t) => shell.labels.unfoldBand(t))}
-        class={classes.bandButton}
+        class={classes.button}
         onClick={() => shell.bands.fold(ref, false, P)}
       />
     </span>
@@ -210,8 +211,8 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
       {header ? <BandHead shell={shell} ref={ref} header={header} box={box} /> : null}
       {/* across the content it scrolls down, on a side across; at its end the wheel goes on to the page */}
       <ScrollArea
-        class={classes.bandBody}
-        contentClass={classes.bandContent}
+        class={classes.body}
+        contentClass={classes.content}
         axis={derive(box, (b) => (b && !across(b.edge) ? 'x' : 'y'))}
         chain
         gutter
@@ -239,7 +240,7 @@ function Band(props: { shell: ShellModel; bodies: ViewBodies; ref: ViewRef }) {
         />
       </ScrollArea>
       <Show when={derive(mode, (m) => m === 'over')}>
-        {() => <div class={classes.bandFade} data-band-fade="" aria-hidden="true" />}
+        {() => <div class={classes.fade} data-band-fade="" aria-hidden="true" />}
       </Show>
       {/* folded to its header line: no resize bar (its kept size stays) */}
       <BandResize shell={shell} ref={ref} box={derive(box, (b) => (b?.folded ? undefined : b))} />
@@ -418,7 +419,7 @@ function BandEnd(props: {
   // ⋯ only while its menu has rows (Fold is the button beside it, never in the menu)
   const hasMenu = derive([shell.layout, shell.views, shell.absent], () => bandMenu(shell, ref).length > 0);
   const el = (
-    <div class={classes.bandEnd} data-band-end="">
+    <div class={classes.end} data-band-end="">
       <span
         data-band-menu=""
         hidden={derive(hasMenu, (m) => !m)}
@@ -488,10 +489,10 @@ function BandHead(props: {
     shell.close(ref, P);
   };
   return (
-    <div class={classes.bandHeader} data-band-header="">
+    <div class={classes.header} data-band-header="">
       <Icon name={def?.icon ?? 'panel-top'} />
       {/* its words go before its name is cut */}
-      <CutLine class={classes.bandWords}>
+      <CutLine class={classes.words}>
         <CutText text={title} part />
         {header.subtitle === undefined ? null : <CutText text={header.subtitle} trails part data-band-subtitle="" />}
       </CutLine>
@@ -630,7 +631,7 @@ function BandResize(props: { shell: ShellModel; ref: ViewRef; box: ReadonlyState
   const t = shell.labels;
   const el = (
     <div
-      class={classes.bandResize}
+      class={classes.resize}
       data-band-resize=""
       role="separator"
       tabIndex={0}
@@ -746,3 +747,11 @@ function pushFromMain(g: BandGeometry, area: { width: number; height: number }) 
   }
   return { top, right, bottom, left };
 }
+
+/** The bands' part drawn (shell §2.2): over the content, whose box ends where the pushing ones begin. */
+export const bandsView: PartView = {
+  content: ({ shell, bodies, main, props }) => {
+    followBands(shell, main);
+    return <BandsLayer shell={shell} bodies={bodies} parts={props.bandCorner} />;
+  },
+};

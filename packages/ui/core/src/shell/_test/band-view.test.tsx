@@ -20,7 +20,7 @@ import { StageModel } from '../../stage/stage-model.js';
 import { pointer, stubPointerCapture } from '../../testing/gestures.js';
 import { applyGeneratedSheet } from '../../testing/sheet.js';
 import { bandMenu } from '../band-view.js';
-import { FoldedBands } from '../shell-view.js';
+import { FoldedBands } from '../parts/bands.js';
 import type { ShellOptions } from '../shell-model.js';
 import { key, type Mounted, mountShell, probeView, stubResizeObserver } from './fixture.js';
 
@@ -48,7 +48,8 @@ function mountBands(options: ShellOptions = {}): Mounted {
 const band = (m: Mounted, ref: string) => m.q<HTMLElement>(`[data-band="${ref}"]`)!;
 const px = (el: HTMLElement, p: 'left' | 'top' | 'width' | 'height') => Number.parseFloat(el.style[p]);
 
-const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'), 'utf8');
+const css = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'), 'utf8');
+const shellCss = readFileSync(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'), 'utf8');
 const rule = (selector: string) => {
   const at = css.indexOf(`${selector} {`);
   return at < 0 ? '' : css.slice(at, css.indexOf('\n}', at));
@@ -71,10 +72,12 @@ describe('bands drawn', () => {
     const track = band(m, 'track');
     expect(track.dataset.mode).toBe('over');
     expect(track.querySelector('[data-band-fade]')).not.toBeNull();
-    expect(rule('.msui-shell-bandFade')).toContain('pointer-events: none');
-    expect(rule('.msui-shell-bands')).toContain('pointer-events: none');
-    expect(rule('.msui-shell-band')).toContain('pointer-events: auto');
-    expect(rule('.msui-shell-band')).toContain('color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%');
+    expect(rule('.msui-shell-bands-fade')).toContain('pointer-events: none');
+    expect(rule('.msui-shell-bands-layer')).toContain('pointer-events: none');
+    expect(rule('.msui-shell-bands-band')).toContain('pointer-events: auto');
+    expect(rule('.msui-shell-bands-band')).toContain(
+      'color-mix(in srgb, var(--msui-stage-color, var(--msui-surface)) 70%',
+    );
     // nothing pushed: the region fills the main area
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('0px');
   });
@@ -87,7 +90,7 @@ describe('bands drawn', () => {
     expect(track.dataset.mode).toBe('push');
     expect(track.querySelector('[data-band-fade]')).toBeNull();
     // its hairline on its inner edge: a top band's under it
-    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/shell.module.css.ts'));
+    const remove = applyGeneratedSheet(path.resolve(import.meta.dirname, '..', '_generated/bands.module.css.ts'));
     try {
       expect(getComputedStyle(track).getPropertyValue('box-shadow')).toMatch(/^inset 0 -1px 0\b/);
     } finally {
@@ -95,7 +98,7 @@ describe('bands drawn', () => {
     }
     expect(m.main().style.getPropertyValue('--msui-shell-push-top')).toBe('60px');
     // the content's own box inset, not the panes beside it
-    expect(css).toMatch(/\.msui-shell-mainContent \{[^}]*margin: var\(--msui-shell-push-top, 0\)/);
+    expect(shellCss).toMatch(/\.msui-shell-mainContent \{[^}]*margin: var\(--msui-shell-push-top, 0\)/);
   });
 
   it('keeps the body as the band moves to another edge; hidden, it is gone and the region whole', () => {
@@ -315,7 +318,7 @@ describe('little chrome', () => {
     expect(band(m, 'ruled').style.getPropertyValue('--msui-band-end-y')).toBe('6px');
     expect(band(m, 'track').style.getPropertyValue('--msui-band-end-x')).toBe('0px');
     expect(
-      rule('[data-edge="top"] > .msui-shell-bandEnd,\n  [data-edge="bottom"] > .msui-shell-bandEnd') || css,
+      rule('[data-edge="top"] > .msui-shell-bands-end,\n  [data-edge="bottom"] > .msui-shell-bands-end') || css,
     ).toMatch(/top: var\(--msui-band-end-y, 0px\);\s*right: var\(--msui-band-end-x, 0px\)/);
   });
 
@@ -385,7 +388,7 @@ describe('folded, no room', () => {
     const f = m.shell.free.value;
     expect(stack(m).style.top).toBe(`${f.y + 8}px`);
     expect(stack(m).style.right).toBe(`${800 - (f.x + f.width) + 8}px`);
-    expect(css).toMatch(/\.msui-shell-bandStack \{[^}]*z-index: 3/);
+    expect(css).toMatch(/\.msui-shell-bands-stack \{[^}]*z-index: 3/);
     // the bar folds into the same stack, after the track; its width given back
     band(m, 'bar').querySelector<HTMLElement>('[data-band-fold] button')!.click();
     flush();

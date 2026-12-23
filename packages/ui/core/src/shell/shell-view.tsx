@@ -45,10 +45,7 @@ import { ViewBodies } from './view-bodies.js';
 import type { PartView, PartViewHost } from './part-view.js';
 import { overRung } from './placements.js';
 import { escapeLadder } from '../commands/escape.js';
-import { BandsLayer, followBands } from './band-view.js';
 
-// the folded bands' buttons where the app places them (`band.foldTo: 'app'`; shell §2.1, Bands)
-export { FoldedBands } from './band-view.js';
 import type { CornerPart } from '../components/corner-stack/corner-stack.js';
 
 export interface ShellViewProps {
@@ -352,12 +349,6 @@ function Desktop(props: { host: PartViewHost; views: readonly PartView[] }) {
 
 /** What the parts not yet drawn by themselves draw, by id. */
 const rest: Readonly<Record<string, PartView>> = {
-  bands: {
-    content: ({ shell, bodies, main, props }) => {
-      followBands(shell, main);
-      return <BandsLayer shell={shell} bodies={bodies} parts={props.bandCorner} />;
-    },
-  },
   layers: {
     main: ({ shell, bodies }) => <PageHost shell={shell} bodies={bodies} />,
     over: ({ shell, bodies }) => <ModalHost shell={shell} bodies={bodies} />,
