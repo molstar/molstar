@@ -5,8 +5,7 @@
  */
 
 // Windows (shell §2, Window geometry): views in windows over the main area, as a part (shell §2.2). A window is a value
-// of the layout (`ShellLayout.windows`); here is where one opens, that it stays inside the main area, and the rectangle
-// a view had. DOM-free; the view draws them (`windows-view.tsx`).
+// of the layout (`ShellLayout.windows`); here is where one opens and that it stays inside the main area. DOM-free; the view draws them (`windows-view.tsx`).
 
 import {
   clampRect,
@@ -29,7 +28,8 @@ type Area = { readonly width: number; readonly height: number };
 /** What a new window's rectangle reads of the model. */
 export interface WindowHost {
   readonly area: { readonly width: number; readonly height: number };
-  readonly lastRects: ReadonlyMap<ViewRef, Rect>;
+  /** The free rectangle: a new window's corners are its. */
+  readonly free: Rect;
   readonly mode: ShellMode;
   readonly layout: ShellLayout;
 }
@@ -62,8 +62,8 @@ export function fitWindows(
 }
 
 /**
- * A new window's rectangle (shell §2, window geometry): its last this session, else beside `anchorRect`, else
- * cascaded; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
+ * A new window's rectangle (shell §2, window geometry): the one it was left at (`places`), else beside `anchorRect`, else
+ * at a free corner of the free rectangle when the app says what is taken (`corners`), else cascaded; embedded at 0.8 of its size; at least its `minSize` (`fitWindows` keeps it so).
  */
 export function newWindowRect(
   host: WindowHost,
@@ -73,7 +73,8 @@ export function newWindowRect(
   corners?: WindowCorners,
 ): Rect {
   const area = host.area.width ? host.area : UnmeasuredArea;
-  const last = def.remember === false ? undefined : (host.lastRects.get(ref) ?? host.layout.places?.[ref]);
+  const last =
+    findView(host.layout, ref)?.window?.rect ?? (def.remember === false ? undefined : host.layout.places?.[ref]?.rect);
   if (last) return clampRect(last, area);
   const size = def.size ?? DefaultWindowSize;
   const k = host.mode === 'embedded' ? 0.8 : 1;
@@ -82,9 +83,16 @@ export function newWindowRect(
     width: Math.max(Math.round(size.width * k), min?.width ?? 0),
     height: Math.max(Math.round(size.height * k), min?.height ?? 0),
   };
-  const existing = stacked(host.layout).map((w) => w.rect);
+  // a window whose views are all hidden is not there to be seen
+  const { hidden } = host.layout;
+  const existing = stacked(host.layout)
+    .filter((w) => w.group.views.some((v) => !hidden.includes(v)))
+    .map((w) => w.rect);
   if (corners && !anchorRect) {
-    const free = freeCorner(area, scaled, [...corners.occupied(), ...existing], corners);
+    const free = freeCorner(area, scaled, [...corners.occupied(), ...existing], {
+      inset: corners.inset,
+      within: host.free,
+    });
     if (free) return free;
   }
   return placeWindow(scaled, area, existing, anchorRect);
@@ -92,45 +100,25 @@ export function newWindowRect(
 
 /** The windows' model as the shell has it (`windowsModel`). */
 export interface WindowsModel extends PartModel {
-  /** Where a view popped out opens in `l` (`newWindowRect`: at a free corner when the app gives them). */
+  /** Where a view popped out opens in `l` (`newWindowRect`). */
   rect(l: ShellLayout, ref: ViewRef, def: ShellViewDef, anchorRect?: Rect): Rect;
-  /** A view leaves its window: the rectangle it has in `l` kept for its next. */
-  keep(ref: ViewRef, l: ShellLayout): void;
-  /** The rectangles kept this session forgotten (a reset). */
-  forget(): void;
 }
 
 /** The windows' part's model (shell §2.2): `float`, the home `float`. */
 export function windowsModel({ shell, options }: PartHost): WindowsModel {
-  /** Each view's last window rectangle this session (a window closed and opened again comes back there). */
-  const last = new Map<ViewRef, Rect>();
-  const host = (layout: ShellLayout): WindowHost => ({
-    area: shell.area.value,
-    lastRects: last,
-    mode: shell.mode.value,
-    layout,
-  });
+  const rect = (layout: ShellLayout, ref: ViewRef, def: ShellViewDef, anchorRect?: Rect) =>
+    newWindowRect(
+      { area: shell.area.value, free: shell.free.value, mode: shell.mode.value, layout },
+      ref,
+      def,
+      anchorRect,
+      options.windowCorners,
+    );
   return {
     fit: (l) => fitWindows(l, shell.area.value, (r) => shell.view(r)?.minSize),
     homes: {
-      float: {
-        place: (l, ref, def, o) =>
-          moveView(l, ref, { kind: 'float', rect: newWindowRect(host(l), ref, def, o.anchorRect) }),
-      },
+      float: { place: (l, ref, def, o) => moveView(l, ref, { kind: 'float', rect: rect(l, ref, def, o.anchorRect) }) },
     },
-    // the window rectangles of the views that remember (`places`): the open windows' and the session's last ones
-    saved(l) {
-      const places: Record<ViewRef, Rect> = { ...l.places };
-      for (const [ref, rect] of last) if (shell.view(ref)?.remember !== false) places[ref] = rect;
-      for (const w of l.windows) for (const ref of w.group.views) places[ref] = w.rect;
-      for (const ref of Object.keys(places)) if (shell.view(ref)?.remember === false) delete places[ref];
-      return Object.keys(places).length ? { ...l, places } : l;
-    },
-    rect: (l, ref, def, anchorRect) => newWindowRect(host(l), ref, def, anchorRect, options.windowCorners),
-    keep(ref, l) {
-      const w = findView(l, ref)?.window;
-      if (w) last.set(ref, w.rect);
-    },
-    forget: () => last.clear(),
+    rect,
   };
 }

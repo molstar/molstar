@@ -114,11 +114,18 @@ export interface ShellLayout {
   readonly rail: boolean;
   /** The next id for a split or a group the layout makes. */
   readonly seq: number;
-  /**
-   * A view's last window rectangle (relative to the main area), kept with a saved layout (shell §2, Window geometry):
-   * `save()` fills it, a window opens there. A view that does not `remember` has none.
-   */
-  readonly places?: Readonly<Record<ViewRef, Rect>>;
+  /** Where views were left (shell §2, A place kept). A view that does not `remember` has none. */
+  readonly places?: Readonly<Record<ViewRef, KeptPlace>>;
+}
+
+/** Where a view was left (`ShellLayout.places`): what it opens at again. */
+export interface KeptPlace {
+  /** In a window, or docked; none: it was in neither by choice. */
+  readonly floating?: boolean;
+  /** Its last window's rectangle, relative to the main area. */
+  readonly rect?: Rect;
+  /** The size kept of the band it left (px across its edge); none: it fitted its content. */
+  readonly size?: number;
 }
 
 /** The right group's id: the default home of a view. */

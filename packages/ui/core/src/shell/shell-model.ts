@@ -361,7 +361,6 @@ export class ShellModel {
         dock: (ref, rules) => this.#moves.dock(ref, undefined, rules),
         clearSteps: () => this.#acts.clear(),
         forgetSession: () => {
-          this.#windows()?.forget();
           this.#moves.clearOver();
           this.#maximized.set(undefined);
         },

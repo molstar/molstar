@@ -134,7 +134,7 @@ describe('each part alone', () => {
     const rect = s.layout.value.windows[0].rect;
     expect(rect.x).toBeLessThan(1000);
     s.dock('notes');
-    expect(s.save().places).toEqual({ notes: rect });
+    expect(s.save().places).toEqual({ notes: { floating: false, rect } });
     s.show('guide');
     expect(findView(s.layout.value, 'guide')!.window).toBeDefined();
   });

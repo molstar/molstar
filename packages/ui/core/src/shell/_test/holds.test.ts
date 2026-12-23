@@ -279,7 +279,10 @@ describe('a hold ends with its owner', () => {
     expect(h.active).toBe(false);
     expect(value(s).hidden).toEqual([]);
     s.show('guide');
-    expect(json({ ...value(s), seq: 0 }).length).toBe(json({ ...JSON.parse(before), seq: 0 }).length);
+    // the window it left is remembered (`places`), nothing else is more
+    const { places, ...now } = value(s);
+    expect(Object.keys(places ?? {})).toEqual(['guide']);
+    expect(json({ ...now, seq: 0 }).length).toBe(json({ ...JSON.parse(before), seq: 0 }).length);
     const off = s.registerViews([view('tip', { home: 'card' })]);
     s.show('tip');
     h = s.hold('tour', (l) => setHidden(l, 'log', true), { owner: 'tip' });
@@ -497,7 +500,7 @@ describe('a hold and the sizes', () => {
       s.setWindowRect(groupOf(s, 'guide'), rect);
       s.hold('tour', (l) => setWindowRect(l, findView(l, 'guide')!.group.id, { ...rect, x: 200, width: 500 }));
       act(s);
-      expect(s.save().places?.guide).toEqual(rect);
+      expect(s.save().places?.guide?.rect).toEqual(rect);
     }
   });
 

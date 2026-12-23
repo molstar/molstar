@@ -308,12 +308,13 @@ drawing. Why: one view collecting other owners' rows needs one empty line, not o
   tries again. Why: every app wrote the same debounce around `save`. The layout is a preference of the person, not part of
   what they view: the port is the app's preference storage, never a saved session or snapshot of the content. Why: a
   shared session opens in the receiver's own layout.
-- **A window's place is kept** (`ShellLayout.places?: Record<ref, Rect>`): a view's last window rectangle, saved with
-  the layout (not only for this visit, shell › 2 Window geometry), unless `remember` is false. **A free corner**
-  (`freeCorner(area, size, occupied, { inset, top })`, `layout.ts`): the first corner, top right then top left, bottom
-  left, bottom right, that no occupied corner takes, under a top inset (a band). Window placement with no kept place
-  uses it when the app gives `occupied` (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is
-  dropped and the layout kept: a window's place is secondary to the layout.
+- **A view's place is kept** (`ShellLayout.places?: Record<ref, KeptPlace>`, `{ floating?, rect?, size? }`): where a view
+  was left (in a window or docked, its last window rectangle, the size kept of a band it left), part of the layout, unless
+  `remember` is false: a reset forgets it, the reset's undo brings it back. **A free corner**
+  (`freeCorner(area, size, occupied, { inset, within })`, `layout.ts`): the first corner, top right then top left, bottom
+  left, bottom right, that nothing takes, of the free rectangle. Window placement with no kept place uses it when the app
+  says what is taken (`ShellOptions.windowCorners`). A bad entry in a stored layout's `places` is dropped and the layout
+  kept: a view's place is secondary to the layout.
 - **A conditional view gives way to the one before**: when the active view of a group becomes absent (`visible` false),
   the group shows the view it showed before it that is still there (a short history per group, kept for the session),
   else its first; a folded group stays folded.

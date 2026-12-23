@@ -582,7 +582,11 @@ export function bandsModel(host: PartHost): BandsModel {
     // a cap per edge (shell §2.1): kept by every write
     fit: (l) => cap.capped(l),
     insets: api.geometry,
-    homes: { band: { place: (l, ref, def) => moveView(l, ref, { kind: 'band', edge: bandEdge(def) }) } },
+    homes: {
+      band: {
+        place: (l, ref, def) => moveView(l, ref, { kind: 'band', edge: bandEdge(def), size: l.places?.[ref]?.size }),
+      },
+    },
     collectFolds: (fn) => cap.collectFolds(fn),
   };
 }

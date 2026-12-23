@@ -543,7 +543,7 @@ describe('legends over the canvas (viewer › Looks)', () => {
     const occupied = topRightOccupied(plugin);
     const area = { width: 1000, height: 800 };
     const box = { width: 420, height: 480 };
-    // the top right taken: a point just inside it (the viewer's `PanePlaces`)
+    // the top right taken: a point just inside it (as the shell's corners are)
     const topRight = { x: 1000 - 12 - 1, y: 12, width: 1, height: 1 };
     expect(freeCorner(area, box, [], { inset: 12 })?.x).toBe(1000 - 12 - 420);
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });

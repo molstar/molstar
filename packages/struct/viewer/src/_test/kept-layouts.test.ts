@@ -14,7 +14,7 @@ import { resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defaultPlugin, load1cbs } from './fixture.js';
-import { Arrangements, keep, type KeptLayout, open } from './kept-layouts.js';
+import { Arrangements, asNow, keep, type KeptLayout, open, shown } from './kept-layouts.js';
 
 const recorded = JSON.parse(readFileSync(resolve(import.meta.dirname, 'kept-layouts.json'), 'utf8')) as Record<
   string,
@@ -36,11 +36,18 @@ describe('a kept layout', () => {
   });
 
   it.each(Object.keys(Arrangements))('%s: opens at every width and is kept again as it was', async (name) => {
-    const { kept, ...was } = recorded[name];
-    expect(await open(plugin, kept)).toEqual(was);
+    const { kept, opened, saved } = recorded[name];
+    const now = await open(plugin, kept);
+    expect(shown(now.opened)).toEqual(shown(opened));
+    expect(now.saved).toEqual(asNow(saved));
+    // and what is stored now is kept again as it is (`seq`: the band shown takes the next id each time)
+    const again = (await open(plugin, now.saved)).saved as { shell: { seq: number } };
+    expect({ shell: { ...again.shell, seq: 0 } }).toEqual({
+      shell: { ...(now.saved as typeof again).shell, seq: 0 },
+    });
   });
 
   it.each(Object.keys(Arrangements))('%s: the same acts keep the same value', async (name) => {
-    expect(await keep(plugin, name)).toEqual(recorded[name].kept);
+    expect(await keep(plugin, name)).toEqual(asNow(recorded[name].kept));
   });
 });

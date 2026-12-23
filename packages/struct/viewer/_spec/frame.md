@@ -110,13 +110,12 @@ are `config.<area>.<item>` (plugin › Configuration).
   `view.next-theme`, `view.legends` (show, hide, toggle; kept in the settings' `layout.legends` over
   `viewerSpec.legends.show`); effect `view`, never a step). `view.back`, `view.reset-layout` and `view.undo-layout`
   (mod+alt+Z, no other command's key) are the shell's own (`shellCommands`, ui shell §3.9: their titles, icons and
-  rules; a person's reset one step of the shell's layout undo, the panes' kept places forgotten with it once it ran,
-  back with its undo); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no `on`. They are
-  the page's: the viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless
-  plugin has none. A view is named by its part id or its last segment (`scene`); an unknown one fails
-  `struct.viewer.unknown-view`, one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail,
-  a key and ours do the same. A run by the person (`origin`) is said to the shell as theirs, under the viewer's rules
-  (no undo step).
+  rules; a person's reset one step of the shell's layout undo, where each view was left forgotten with it, back with its
+  undo); `view.expand` and `view.fullscreen` stay the viewer's while the shell's take no `on`. They are the page's: the
+  viewer mounts them on its plugin as the `viewer` extension and removes them with itself, so a headless plugin has
+  none. A view is named by its part id or its last segment (`scene`); an unknown one fails `struct.viewer.unknown-view`,
+  one several parts end in `struct.viewer.ambiguous-view` naming them. Why: a host's rail, a key and ours do the same. A
+  run by the person (`origin`) is said to the shell as theirs, under the viewer's rules (no undo step).
 - **Stage panes** (`stage-pane` parts, `panes.ts`, F-SHELL-17): docked in the panel (on-demand, above) or a window over
   the canvas, kept inside the stage when moved, resized or the stage shrinks (the shell's windows, EC-359); the bottom
   sheet when compact (never a third column). Their chrome (the title bar's buttons, the strip of names) is a chunk
@@ -128,15 +127,16 @@ are `config.<area>.<item>` (plugin › Configuration).
   (ui shell §2, Who did it), so a move's steps are no close; a pane a hold hides is still open. A pane's marks are
   `highlight.mark`s owned by its id: cleared (`highlight.unmark { owner }`) when it leaves the open list (closed, its
   `when` false, none showing), kept while another pane's tab shows (EC-226). `viewer.panes` is the open list (a pane's
-  toolbar button is pressed while its id is in it). `view.open` opens one where the person left it (the kept place:
-  floating stays floating), else at `stagePane.open`; `view.pop-out` floats it at its kept box, else in the stage's
-  first free top corner below the bands over the canvas (`stage-top`, their heights now: `PanePlaces`' `top`),
-  `stagePane.floating` (420 × 480, 12 px in), drawn over every stage chrome (the shell's windows are over its region's
-  dividers: a band's never crosses a pane, ui shell §3.4); `view.dock` puts it back; `view.close` closes it. The title
-  bar: Pop out (docked; its ✕ goes back to the panel it was opened over), Dock (floating). One open pane shows its title
-  only; two or more their names over the body as a `Segmented` while they fit, else a Plot select (ui's styles §5,
-  `segmentedFits`; never a second tab strip), switching keeps the others open, the list emptied when none shows. Not a
-  pane: `struct.viewer.not-a-pane`. `view.reset-layout` forgets every kept place.
+  toolbar button is pressed while its id is in it). `view.open` opens one where the person left it (the shell's: ui
+  shell §2, A place kept; floating stays floating), else at `stagePane.open` (its `home`: the panel or a window);
+  `view.pop-out` floats it at its last box, else in the canvas's first free corner below the bands over it, one the
+  legends or another window show in taken (the shell's `windowCorners`), `stagePane.floating` (420 × 480, 12 px in),
+  drawn over every stage chrome (the shell's windows are over its region's dividers: a band's never crosses a pane, ui
+  shell §3.4); `view.dock` puts it back; `view.close` closes it. The title bar: Pop out (docked; its ✕ goes back to the
+  panel it was opened over), Dock (floating). One open pane shows its title only; two or more their names over the body
+  as a `Segmented` while they fit, else a Plot select (ui's styles §5, `segmentedFits`; never a second tab strip),
+  switching keeps the others open, the list emptied when none shows. Not a pane: `struct.viewer.not-a-pane`.
+  `view.reset-layout` forgets every kept place.
 - **A conditional tab** (`rail-tab` with `when`): on the rail while it holds; when it turns false while open, the tab
   shown before it opens (the shell's giving way, ui shell §2 Visible flags; EC-209); its place in a kept layout stays
   (EC-202).
@@ -146,14 +146,15 @@ are `config.<area>.<item>` (plugin › Configuration).
 - **The rail's corner** (`rail-item` parts): an item with `corner` is the rail's last button in the shell's bottom-right
   corner, kept when the rail runs short: the command menu's place (`core.rail.commands`, Command menu); other items sit
   under the foot (the Theme item's place).
-- **The kept layout** (`PanePlaces`): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
-  plugin's `layout` store (`layoutStore`): the shell's `save()` and each pane's place (docked or floating, its box),
-  written by `settings.set` the keeper's 150 ms after the last layout write, on `StructViewerOptions.timers`; read back
-  at creation (restored before the parts register, so they land where the person left them). Embedded keeps nothing
-  (F-SHELL-10). Never in a session or a snapshot. `viewer.settle()` (after the plugin's) and `dispose()` write what
-  waits: no write runs later from its timer, inside another test or after the viewer. Why: the debounce's timer
-  outliving a settle put a `settings.set` into other tests' recorded runs on a slow machine. A new floating pane's
-  corner is the shell's `freeCorner` (ui shell §2, Window geometry), what shows in a corner taking it.
+- **The kept layout** (`layoutStore`): the shell's keeper (`keepLayout`, ui shell §2 Persistence) over a port on the
+  plugin's `layout` store: the shell's `save()`, where each pane and band was left in it (`places`), written by
+  `settings.set` the keeper's 150 ms after the last layout change, on `StructViewerOptions.timers`; read back at
+  creation (restored before the parts register, so they land where the person left them). A store that has the panes'
+  places and the bands' sizes beside the shell's layout (`panes`, `bands`) reads them into its `places`; the next write
+  leaves them out. Embedded keeps nothing (F-SHELL-10). Never in a session or a snapshot. `viewer.settle()` (after the
+  plugin's) and `dispose()` write what waits: no write runs later from its timer, inside another test or after the
+  viewer. Why: the debounce's timer outliving a settle put a `settings.set` into other tests' recorded runs on a slow
+  machine.
 - **Changed marks** (`changed-marks.ts`, `followChangedViews`; ui shell §3.2): three tabs change out of sight and say so
   on their button with the shell's mark (`markChanged`): **History** when the Log gets a warning or an error (or one
   written again: its count), **Snapshots** when a step appears that was not there (a command, a load; not while the
@@ -343,18 +344,18 @@ sequence tracks: `sequenceTracks`, plugin › Sequence), and `scene-other-row` (
   inner edge): it takes its own room and the canvas ends below it, so the camera's framing never goes under it (the
   author: "before it took normal space ... in this case it should be taking space"; `over` lay on the canvas and a
   structure's default zoom went behind it); the stage keeps its chrome below it (the content pane's insets), and a
-  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits under
-  its right end, the part's `endInset` in (the sequence band's 8 px, in line with the tracks: Seq*'s frame inset); shown while its
-  `shown(viewer)` holds and closed otherwise (out of the layout; `remember: false`, so a kept layout never brings back a
-  band that should not show, and its view unmounts with its brush); its size the shell's band's (ui shell §2.1, Bands):
-  what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it changes, as the band
-  comes back and over any other measure told to the shell, its own observer's: the part's wins), at most `band.maxShare`
-  of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4: past it the band
-  scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge) kept in the plugin's
-  `layout` store (`bands.<id>`, written 400 ms after it changes: `bands.ts`) and shown again at it (a band hidden and
-  shown again, a reload). A double-click on its resize bar fits it again (the shell's `bands.fit`), the kept size
-  forgotten in the store too. Why its content's height: a fixed one cut the band's tracks (the orchestrator's look at
-  1TQN: the ruler and a sliver of the residues); why a share: many tracks never take the canvas.
+  folded band's button heads the stage's top-right column (`band.foldTo: 'app'`, `FoldedBands`); its fold sits under its
+  right end, the part's `endInset` in (the sequence band's 8 px, in line with the tracks: Seq*'s frame inset); shown
+  while its `shown(viewer)` holds and closed otherwise (out of the layout: on demand, so a kept layout never brings back
+  a band that should not show, and its view unmounts with its brush); its size the shell's band's (ui shell §2.1,
+  Bands): what its content wants (`contentHeight`, told as the band's content, `bands.setContent`, as it changes, as the
+  band comes back and over any other measure told to the shell, its own observer's: the part's wins), at most
+  `band.maxShare` of the main area (the least its parts' `maxShare`, the shell's one for every band, default 0.4: past
+  it the band scrolls), else `heightPx` (its `region.size`); a size the person keeps (a drag on its inner edge)
+  remembered by the shell (`places`) and shown again at it (a band hidden and shown again, a reload). A double-click on
+  its resize bar fits it again (the shell's `bands.fit`), the kept size forgotten. Why its content's height: a fixed one
+  cut the band's tracks (the orchestrator's look at 1TQN: the ruler and a sliver of the residues); why a share: many
+  tracks never take the canvas.
 
 ## Command menu
 

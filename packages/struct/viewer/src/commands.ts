@@ -15,7 +15,6 @@ import {
   codedError,
   type StructCommand,
   type StructCommandContext,
-  type StructCommandReturn,
   type StructExtension,
 } from '@molstar/struct-plugin';
 import { railGroup, type ShellLayout } from '@molstar/ui/shell/layout';
@@ -94,11 +93,6 @@ export interface ViewCommandHost {
   isPane(id: string): boolean;
   popOut(id: string, act?: ActOptions): void;
   dock(id: string, act?: ActOptions): void;
-  /**
-   * The panes' kept places forgotten (a reset of the layout: each opens at the spec's place again), back while the
-   * layout returns to `before` (the reset undone) before any other change.
-   */
-  forgetPlaces(before: ShellLayout): void;
   nextTheme(): Promise<ThemeName>;
   /** Whether the legends show now. */
   readonly legendsOn: ReadonlyState<boolean>;
@@ -157,18 +151,16 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
   };
   const cmd = <P extends object>(c: StructCommand<P>) => c as unknown as StructCommand;
   // the shell's own commands where they are the viewer's (ui shell §3.9): its titles, icons, keys and rules, in the
-  // viewer's category, `view` runs; `around` wraps its run (the viewer's part of it)
+  // viewer's category, `view` runs
   const shared = new Map(shellCommands<StructCommandContext>(shell).map((c) => [c.id, c]));
-  type ShellRun = () => Promise<StructCommandReturn<unknown>>;
-  const fromShell = (id: string, around?: (run: ShellRun) => Promise<StructCommandReturn<unknown>>): StructCommand => {
+  const fromShell = (id: string): StructCommand => {
     const { view: _, dryRun: __, effect: ___, run, ...c } = shared.get(id)!;
     return {
       ...c,
       category: Category,
       effect: 'view',
       async run(args, ctx, signal, options) {
-        const once: ShellRun = async () => run(args as Readonly<Record<string, unknown>>, ctx, signal, options);
-        return around ? around(once) : once();
+        return run(args as Readonly<Record<string, unknown>>, ctx, signal, options);
       },
     };
   };
@@ -302,16 +294,10 @@ function viewCommands(host: ViewCommandHost): StructCommand[] {
         return {};
       },
     }),
-    // the shell's default, undoable by the shell's layout undo; the panes' kept places forgotten with it, once the shell
-    // reset (not refused: locked, unchanged), and back with its undo
+    // the shell's default, undoable by the shell's layout undo (where each view was left forgotten and back with it)
     // the person's last layout step back (a reset, a move): the shell's, its key mod+alt+Z
     fromShell('view.undo-layout'),
-    fromShell('view.reset-layout', async (reset) => {
-      const before = shell.unheld;
-      const r = await reset();
-      if (r.changed) host.forgetPlaces(before);
-      return r;
-    }),
+    fromShell('view.reset-layout'),
     cmd<{ on?: boolean }>({
       id: 'view.show-tabs',
       title: t.toggleRailTitle,

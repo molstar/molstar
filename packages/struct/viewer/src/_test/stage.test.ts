@@ -475,7 +475,8 @@ describe('the stage and its chrome', () => {
     timers.runAll();
     await plugin.settle();
     const kept = () =>
-      (plugin.models.settings.group('layout').value as { panes?: Record<string, { floating: boolean }> }).panes;
+      (plugin.models.settings.group('layout').value as { shell?: { places?: Record<string, { floating: boolean }> } })
+        .shell?.places;
     expect(kept()?.['ext.pane.pae']).toMatchObject({ floating: true, rect: { x: 100, y: 40 } });
     expect((await run('view.dock', { pane: 'pae' })).ok).toBe(true);
     await microtasks();
@@ -551,6 +552,7 @@ describe('the stage and its chrome', () => {
     await run('view.pop-out', { pane: 'ext.pane.a' });
     expect(win('ext.pane.a')).toMatchObject({ x: inset, y: inset });
     // narrower than the box and its insets: the left and the right coincide, still the top row
+    await run('view.close', { pane: 'ext.pane.a' });
     shell.setArea(430, 700);
     await run('view.open', { view: 'ext.pane.b' });
     await run('view.pop-out', { pane: 'ext.pane.b' });

@@ -236,8 +236,8 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   (`person-acts.ts`). A view moved by the person has its new place as its home: its place in the layout is it. An
   instance, and a view whose home places it at `show` (`float`, `stage`, `band`), leave the layout (shown again, at
   their home: the app placed them); a `band` view in its band is hidden there instead (its edge, mode and kept size kept
-  for Put back; with `remember: false` it leaves); an on-demand view keeps its rule (below). Why: a view closed in one
-  place came back and in another was lost for good.
+  for Put back; on demand or with `remember: false` it leaves); any other on-demand view keeps its rule (below). Why: a
+  view closed in one place came back and in another was lost for good.
 - **Every layout write** (`#setLayout`, one place) keeps what refers to the layout true in the same batch: the windows
   fitted (each at least its views' `minSize`, inside the main area); the maximize and the active pane (§2.1); what was
   kept for a ref that left the layout and every layer goes (its port's states, its own title, its subject and section
@@ -268,24 +268,30 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   shown over again while that one shows there (`#over`, kept for the session), else folds. The rail's menu offers no
   Show for it. Why: a panel opened from another (Settings over a plot, a note's editor over a list of notes) docked as a
   card layer could not be resized, hid the panel under it, and closed when another panel opened.
-- **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle this session
-  (`remember` not false), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it),
-  else cascaded from the main area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its
-  `minSize`. Every layout write fits every window (`#fitWindows`): at least its views' `minSize`, then clamped
-  (`clampRect`): no larger than the main area and inside it (the area wins over `minSize`). Before the main area is
-  measured (headless), windows are placed in `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable
-  however the shell shrinks. `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px
-  in (a plot floated at the stage's top right), clamped the same; the app keeps a person's box per pane if it wants it
-  (§5). **A place kept** (`ShellLayout.places`: ref → `Rect`, relative to the main area): `save()` writes each view's
-  last rectangle (the open windows', the session's last ones) unless its `remember` is false; a stored layout's places
-  are read back like the session's last rectangles (`newWindowRect`: this session's, else the layout's, else below), and
-  a reset forgets them. A layout holds `places` only once a window was placed. A stored entry that is no rectangle is
-  dropped (the layout and the other entries are kept). **A free corner**
-  (`freeCorner(area, size, occupied, { inset, top })`): the first corner of the main area, top right, top left, bottom
-  left, bottom right, that no rectangle of `occupied` overlaps, the top corners under `top` px (a band) and `inset` px
-  in (default `WindowMargin`); undefined when all four are taken. `ShellOptions.windowCorners` (`occupied()`, `inset`,
-  `top`) makes a new window with no kept place and no anchor use it, else it cascades. Why: an app with parts over its
-  content opened windows under them.
+- **Window geometry** (`layout-geometry.ts`, `view-placement.ts`): a new window opens at its last rectangle (A place
+  kept, below), else beside `anchorRect` (to its left, top level with it, 8 px apart; without room, below it), else
+  cascaded from the main area's top-left (16 px in, 24 px a step); embedded, at 0.8 of its size; at least its `minSize`.
+  Every layout write fits every window (`#fitWindows`): at least its views' `minSize`, then clamped (`clampRect`): no
+  larger than the main area and inside it (the area wins over `minSize`). Before the main area is measured (headless),
+  windows are placed in `UnmeasuredArea` (1200 × 800). Why: a window's header stays reachable however the shell shrinks.
+  `cornerRect(area, size, corner, inset)` places one at a corner of the main area, `inset` px in (a plot floated at the
+  stage's top right), clamped the same. **A free corner** (`freeCorner(area, size, occupied, { inset, within })`): the
+  first corner of `within` (default the whole main area), top right, top left, bottom left, bottom right, that nothing
+  in `occupied` takes (a corner by name, a rectangle it would overlap), `inset` px in (default `WindowMargin`);
+  undefined when all four are taken. `ShellOptions.windowCorners` (`occupied()`, `inset`) makes a new window with no
+  kept place and no anchor use the corners of the free rectangle (§2.1: below the bands, beside the docked parts in
+  `over`), the open windows taking theirs, else it cascades. Why: an app with parts over its content opened windows
+  under them.
+- **A place kept** (`ShellLayout.places`: ref → `KeptPlace` `{ floating?, rect?, size? }`; `view-places.ts`): where a
+  view was left, part of the layout. Written by the move or the close that takes it from a window (its rectangle,
+  `floating`), docks it (`floating: false`, its rectangle kept) or takes it out of a band (the size kept of it; a fitted
+  band none), and by `save()` for the open windows' views and the on-demand ones it leaves out; never what a hold made
+  of it, never for a view whose `remember` is false. Read as a view opens: any window at its rectangle; a band shown at
+  its home at its size; **an on-demand view where it was left**, in a window or docked, whatever its home. A reset
+  forgets it and the reset's undo brings it back, as a part of the layout. A layout holds `places` only once there is
+  something to keep. A stored entry of a wrong shape is dropped (the layout and the other entries are kept); a rectangle
+  alone reads as `{ rect }`. Why: every app with plots kept where each was beside the layout, and had to follow resets
+  and undos to keep the two together.
 - **Persistence**: the app stores the layout; the shell never touches storage. `save()` hands the value out (views with
   `remember: false` taken out, so they open at their home and default size each session); `restore(value)` takes one
   back: validated field by field (`validateLayout`: another version, or any field of a wrong shape or missing, is
@@ -310,9 +316,9 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   every app's and undoable.
 - **Reset** (`resetLayout(options?)`, in `layout-store.ts`): the default layout, every registered view at its place in
   it (those it lacks at their homes, late ones included), nothing hidden but the on-demand views, no windows, the rail
-  shown, the session's last window rectangles forgotten. The person's is one undo step (never a clear of the steps),
-  refused while locked (`layoutLocked`) and when nothing would change (`unchanged`). Reset and restore also drop a grid
-  asked for before the main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
+  shown, the places kept forgotten. The person's is one undo step (never a clear of the steps), refused while locked
+  (`layoutLocked`) and when nothing would change (`unchanged`). Reset and restore also drop a grid asked for before the
+  main area was measured, and what was kept for refs they leave out (subjects, focus, ports).
 - **Reset location** (`resetLocation(ref, options?)`, `atHome(ref)`): one view back at its place in the default layout,
   shown (unhidden, its group open and active, the column it is under unfolded, as `show`), the rest kept: into its group
   there when that group is in the layout, else to its def's `home` (`dock`). `atHome` is true when it is shown in that
@@ -508,13 +514,13 @@ work needs the rest live.
   person works with.
 
 - **A grid over the free rectangle** (`arrangeGrid`, `grid(refs, shape)`): the cells are even over the region's box,
-  what the docked parts and the pushing bands leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')`
-  (columns × rows) places the content and `refs` as the cells in one call and one undo step, the content first, then
-  `refs` in their order; every view of the panes beside the content not among them is closed (its background tabs too).
-  Refused with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`:
-  `gridViews`), a view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or
-  `removable: false` for the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main
-  area came out unequal under `over`.
+  what the docked parts and the pushing bands leave (not the main area); `grid(refs, '2x1' | '1x2' | '2x2')` (columns ×
+  rows) places the content and `refs` as the cells in one call and one undo step, the content first, then `refs` in
+  their order; every view of the panes beside the content not among them is closed (its background tabs too). Refused
+  with its reason, nothing changed: a count of `refs` the shape does not take (one, or three for `2x2`: `gridViews`), a
+  view refusing `beside`, a view it would close that may not be closed (its own `off` reason, or `removable: false` for
+  the person). Each cell a stage of its own, composed by the app. Why: a 2 × 2 made over the main area came out unequal
+  under `over`.
 
 **A view's handle** (`viewHandle(el, ref)`, `view-handle.ts`, or `data-msui-view-handle="<ref>"` on an element the app
 draws: a grip in a body, a chip on the line): a press on it moved past the slop starts the shell's drag of that view
@@ -555,10 +561,11 @@ part of the stage rather than a panel beside it (a track over a canvas, a ruler,
   move (`DockTarget` `{ kind: 'band', edge, size? }`, checked as a move into the region). A view says where it may lie
   (`placements.edges`, default `DefaultBandEdges`: the top and the bottom) and refuses the rest with its reason
   (`placements.offEdge`, else `notAtEdge`); a refusal changes nothing. `home: 'band'` places it at its first edge at
-  `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view with
-  `remember: false` leaves the layout instead). Why: the person's Hide must not lose a band for good. Placed `over`, it
-  stays hidden in its band; placed `replace`, it leaves for a pane and its band is kept: placed `off` it goes back there
-  (hidden), laid at that edge again its mode and kept size come back.
+  `show`. Closed or `off`, it is hidden in place; Put back returns it to its edge, its mode and kept size (a view on
+  demand leaves the layout instead, its kept size remembered; one with `remember: false`, nothing of it). Why: the
+  person's Hide must not lose a band for good. Placed `over`, it stays hidden in its band; placed `replace`, it leaves
+  for a pane and its band is kept: placed `off` it goes back there (hidden), laid at that edge again its mode and kept
+  size come back.
 - **The order**: bands at one edge stack in the list's order, the first nearest the edge; a band moved to another edge
   goes last there (its mode kept, its kept size kept along the same axis); `bands.nearer(ref)` moves it one step nearer,
   past a band of its own mode only (pushing bands lie nearer the edge than those over the content, whatever the order),

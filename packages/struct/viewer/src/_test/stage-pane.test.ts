@@ -225,6 +225,8 @@ describe('the stage pane', () => {
     await run('view.pop-out', { pane: 'dist' });
     const at = (id: string) => shell.layout.value.windows.find((w) => w.group.views.includes(id))!.rect;
     expect(at('ext.pane.dist').y).toBe(cap + inset);
+    // its corner free again for the next
+    shell.close('ext.pane.dist');
     // folded: it takes no room
     shell.bands.fold('core.top.sequence', true);
     await run('view.open', { view: 'pae' });
@@ -260,14 +262,39 @@ describe('the stage pane', () => {
     shell.setWindowRect(win()!.group.id, { x: 100, y: 120, width: 420, height: 480 });
     await m.close();
     close = undefined;
-    const kept = plugin.models.settings.group('layout').value as { shell?: unknown; panes?: Record<string, unknown> };
-    expect(kept.shell).toBeDefined();
-    expect(kept.panes?.['ext.pane.pae']).toEqual({ floating: true, rect: { x: 100, y: 120, width: 420, height: 480 } });
+    const kept = plugin.models.settings.group('layout').value as { shell?: { places?: Record<string, unknown> } };
+    expect(kept.shell?.places?.['ext.pane.pae']).toEqual({
+      floating: true,
+      rect: { x: 100, y: 120, width: 420, height: 480 },
+    });
     const n = await mount([pane('ext.pane.pae', 'PAE')]);
     expect(n.viewer.shell.hiddenViews.value).toContain('core.tab.snapshots');
     await run('view.open', { view: 'pae' });
     const again = n.viewer.shell.layout.value.windows.find((w) => w.group.views.includes('ext.pane.pae'));
     expect(again?.rect).toEqual({ x: 100, y: 120, width: 420, height: 480 });
+  });
+
+  it('`stagePane.open` floating: a pane opens in a window, docked again once the person docked it', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE')], { stagePane: { open: 'floating' } });
+    const at = () => findView(m.viewer.shell.layout.value, 'ext.pane.pae');
+    await run('view.open', { view: 'pae' });
+    expect(at()?.window).toBeDefined();
+    await run('view.dock', { pane: 'pae' });
+    await run('view.close', { pane: 'pae' });
+    await run('view.open', { view: 'pae' });
+    expect(at()?.window).toBeUndefined();
+    expect(viewOpen(m.viewer.shell.layout.value, 'ext.pane.pae')).toBe(true);
+  });
+
+  it('a second floating pane takes another corner, not the first one’s', async () => {
+    const m = await mount([pane('ext.pane.pae', 'PAE'), pane('ext.pane.dist', 'Distances')]);
+    m.viewer.shell.setArea(1200, 1200);
+    for (const view of ['pae', 'dist']) {
+      await run('view.open', { view });
+      await run('view.pop-out', { pane: view });
+    }
+    const [a, b] = m.viewer.shell.layout.value.windows.map((w) => w.rect);
+    expect([a.x, a.y]).not.toEqual([b.x, b.y]);
   });
 
   it('compact: the pane in the sheet over the canvas, never a third column', async () => {

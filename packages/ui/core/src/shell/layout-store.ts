@@ -30,6 +30,7 @@ import type { HeldClaims, Holds } from './holds.js';
 import type { RegionSizing } from './region-sizing.js';
 import type { LayoutWrite } from './shell-moves.js';
 import { type PlacementHost, placeMissing } from './view-placement.js';
+import { remembered } from './view-places.js';
 import { isLayerHome, isShownHome, type NamedLayout, type ShellViewDef } from './shell-types.js';
 
 /** What the layout's store reads of the model and does to it. */
@@ -55,7 +56,7 @@ export interface LayoutStoreHost {
   clearSteps(): void;
   /** What a stored layout has of a part the shell is without (shell §2.2). */
   readonly aside: LayoutAside;
-  /** What the session kept of the layout it leaves (window rectangles, an on-demand view's over, a maximize). */
+  /** What the session kept of the layout it leaves (an on-demand view's over, a maximize). */
   forgetSession(): void;
   /** Embedded keeps its rail hidden (the host page drives it). */
   embedded(): boolean;
@@ -103,8 +104,9 @@ export class LayoutStore {
   readonly kept = (): ShellLayout => kept(this.#host);
 
   /**
-   * The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out; what
-   * the shell has no part for as it was stored (`LayoutAside`). The parts add theirs (`PartModel.saved`).
+   * The layout as a value to keep: the person's sizes; views not to be remembered or on demand left out, where these and
+   * the windows' views are remembered (`places`); what the shell has no part for as it was stored (`LayoutAside`). The
+   * parts add theirs (`PartModel.saved`).
    */
   save(): ShellLayout {
     const h = this.#host;
@@ -112,7 +114,9 @@ export class LayoutStore {
     for (const ref of allGroups(l).flatMap((g) => g.views)) {
       // an on-demand view is not opened by a restore (it opens when asked): left out, placed at its home hidden
       const def = h.view(ref);
+      const at = l;
       if (def?.remember === false || def?.onDemand) l = removeView(l, ref);
+      if (def?.remember !== false) l = remembered(l, ref, at);
     }
     return l;
   }
