@@ -165,9 +165,9 @@ export function Preview(props: { model: ExportImageModel; image: ReadonlyState<s
           ready={derive(model.previewImage, (img) => !!img)}
           style={size}
           data={{ 'export-preview': '' }}
+          over={<Show when={model.encoded}>{(c) => <div data-export-encoded="" style={cropStyle(c)} />}</Show>}
         >
           <Show when={props.image}>{(src) => <img src={src} alt="" draggable={false} />}</Show>
-          <Show when={model.encoded}>{(c) => <div data-export-encoded="" style={cropStyle(c)} />}</Show>
         </Crop>
       </div>
       <div data-export-crop-controls="" role="toolbar" aria-label="Crop">

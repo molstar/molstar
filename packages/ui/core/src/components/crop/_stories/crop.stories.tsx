@@ -10,7 +10,7 @@ import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { derive } from '@molstar/core/reactive';
 import { story } from '../../../_stories/support.js';
 import { type CropBox, cropPixels, WholeBox } from '../../../picture/crop-box.js';
-import { DefaultPrintSize, NamedSizes, printPixels } from '../../../picture/size.js';
+import { NamedSizes, printPixels } from '../../../picture/size.js';
 import { state } from '../../../state.js';
 import { ChoiceRow } from '../../field/choice-row.js';
 import { FactList, FactRow } from '../../field/fact-row.js';
@@ -34,7 +34,11 @@ function Hills() {
 
 const Sizes = [
   ...NamedSizes,
-  { id: 'print', label: 'Print, 180 × 120 mm at 300 DPI', ...printPixels(DefaultPrintSize) },
+  {
+    id: 'print',
+    label: 'Print, 150 × 100 mm at 300 DPI',
+    ...printPixels({ width: 150, height: 100, unit: 'mm', dpi: 300 }),
+  },
 ] as const;
 
 /**

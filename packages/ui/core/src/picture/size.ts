@@ -34,37 +34,41 @@ export const CanvasMaxSide = 32767;
 /** What a print size is typed and shown in. */
 export type PrintUnit = 'mm' | 'in';
 
-/** A picture's size on paper: millimetres, whatever unit it is shown in, at `dpi` dots an inch. */
+/** A picture's size on paper, in the unit it is typed in, at `dpi` dots an inch. */
 export interface PrintSize {
   readonly width: number;
   readonly height: number;
+  readonly unit: PrintUnit;
   readonly dpi: number;
 }
-
-/** A figure two columns wide, at what a journal prints. */
-export const DefaultPrintSize: PrintSize = { width: 180, height: 120, dpi: 300 };
 
 /** What a print size's fields take: a side in the unit shown, the dots an inch. */
 export const PrintLimits = { side: { min: 1, max: 2000 }, dpi: { min: 36, max: 2400 } } as const;
 
 const MmPerInch = 25.4;
 
-/** A length typed in `unit`, in millimetres. */
-export const toMm = (length: number, unit: PrintUnit): number => (unit === 'in' ? length * MmPerInch : length);
+/** A print size in `unit`: the same paper, exact (rounded only where shown, `shownPrint`). */
+export function printIn(print: PrintSize, unit: PrintUnit): PrintSize {
+  if (print.unit === unit) return print;
+  const k = unit === 'in' ? 1 / MmPerInch : MmPerInch;
+  return { ...print, unit, width: print.width * k, height: print.height * k };
+}
 
-/** Millimetres as `unit` shows them: mm to a tenth, inches to a hundredth. The exact length is the one to keep. */
-export function shownLength(mm: number, unit: PrintUnit): number {
-  return unit === 'in' ? Math.round((mm / MmPerInch) * 100) / 100 : Math.round(mm * 10) / 10;
+/** A print size as a form shows it: mm to a tenth, inches to a hundredth. The exact one is the one to keep. */
+export function shownPrint(print: PrintSize): PrintSize {
+  const steps = print.unit === 'in' ? 100 : 10;
+  const round = (v: number) => Math.round(v * steps) / steps;
+  return { ...print, width: round(print.width), height: round(print.height) };
 }
 
 /** A length's pixels at `dpi`. */
 export const lengthPixels = (length: number, unit: PrintUnit, dpi: number): number =>
-  Math.round(unit === 'in' ? length * dpi : (length * dpi) / MmPerInch);
+  Math.round(length * (unit === 'in' ? dpi : dpi / MmPerInch));
 
 /** A print size's pixels. */
 export const printPixels = (p: PrintSize): PictureSize => ({
-  width: lengthPixels(p.width, 'mm', p.dpi),
-  height: lengthPixels(p.height, 'mm', p.dpi),
+  width: lengthPixels(p.width, p.unit, p.dpi),
+  height: lengthPixels(p.height, p.unit, p.dpi),
 });
 
 /** What a size may be. */
@@ -90,8 +94,7 @@ export function sizeProblem(size: PictureSize, bounds: SizeBounds): SizeProblem 
 /** The most dots an inch (whole) a print this large can have in `bounds`: what to say when it has too many. */
 export function mostDpi(print: PrintSize, bounds: SizeBounds): number {
   const { maxSide = Number.POSITIVE_INFINITY, maxPixels = Number.POSITIVE_INFINITY } = bounds;
-  const w = print.width / MmPerInch;
-  const h = print.height / MmPerInch;
+  const { width: w, height: h } = printIn(print, 'in');
   let dpi = Math.floor(Math.min(maxSide / w, maxSide / h, Math.sqrt(maxPixels / (w * h))));
   if (!Number.isFinite(dpi)) return print.dpi;
   // the sides are whole pixels: rounded up, the last dot may be one too many

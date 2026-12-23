@@ -6,6 +6,8 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  type CropBox,
+  CropHandles,
   clampCrop,
   cropMin,
   cropPixels,
@@ -20,14 +22,13 @@ import {
 import { PictureFormats, pictureFormat } from '../format.js';
 import {
   CanvasMaxSide,
-  DefaultPrintSize,
   lengthPixels,
   mostDpi,
   NamedSizes,
   printPixels,
-  shownLength,
+  printIn,
+  shownPrint,
   sizeProblem,
-  toMm,
 } from '../size.js';
 
 const close = (a: object, b: Record<string, number>) => {
@@ -44,15 +45,27 @@ describe('a picture’s size (picture §1)', () => {
     ]);
   });
 
-  it('a print size is kept in mm: shown and typed in either unit, its pixels at its dots an inch', () => {
-    expect(printPixels(DefaultPrintSize)).toEqual({ width: 2126, height: 1417 });
-    expect(shownLength(180, 'in')).toBe(7.09);
-    expect(shownLength(180.04, 'mm')).toBe(180);
-    expect(toMm(1, 'in')).toBe(25.4);
-    expect(toMm(120, 'mm')).toBe(120);
-    // typed in inches: exact at half pixels too, no trip through mm
-    expect(lengthPixels(7.5, 'in', 300)).toBe(2250);
+  it('a print size: its pixels at its dots an inch, the same paper in the other unit, rounded only where shown', () => {
+    const a = { width: 180, height: 120, unit: 'mm', dpi: 300 } as const;
+    expect(printPixels(a)).toEqual({ width: 2126, height: 1417 });
+    const b = printIn(a, 'in');
+    expect(b.unit).toBe('in');
+    expect(b.width).toBeCloseTo(180 / 25.4, 12);
+    expect(printPixels(b)).toEqual({ width: 2126, height: 1417 });
+    expect(shownPrint(b)).toEqual({ width: 7.09, height: 4.72, unit: 'in', dpi: 300 });
+    expect(shownPrint({ ...a, width: 180.04 }).width).toBe(180);
+    expect(printIn(a, 'mm')).toBe(a);
     expect(lengthPixels(20, 'mm', 254)).toBe(200);
+  });
+
+  it('inches are pixels by one multiplication, no trip through mm: every hundredth of one, at the dots in use', () => {
+    for (const dpi of [72, 75, 96, 100, 150, 300, 600])
+      for (let n = 100; n <= 2000; n++) {
+        const side = n / 100;
+        const { width } = printPixels({ width: side, height: 1, unit: 'in', dpi });
+        if (width !== Math.round(side * dpi)) expect(width, `${side} in at ${dpi}`).toBe(Math.round(side * dpi));
+      }
+    expect(printPixels({ width: 1.5, height: 1, unit: 'in', dpi: 75 }).width).toBe(113);
   });
 
   it('what is wrong with a size: the smallest side is the caller’s; the largest and the pixels only where given', () => {
@@ -66,7 +79,7 @@ describe('a picture’s size (picture §1)', () => {
   });
 
   it('the most dots an inch a print can have: within the bounds, one more is past them', () => {
-    const print = { width: 1000, height: 1000, dpi: 600 };
+    const print = { width: 1000, height: 1000, unit: 'mm', dpi: 600 } as const;
     for (const bounds of [
       { minSide: 1, maxPixels: 16384 * 16384 },
       { minSide: 1, maxSide: 16383 },
@@ -77,6 +90,8 @@ describe('a picture’s size (picture §1)', () => {
       expect(sizeProblem(printPixels({ ...print, dpi: dpi + 1 }), bounds)).toBeDefined();
     }
     expect(mostDpi(print, { minSide: 1 })).toBe(600);
+    // inches as inches
+    expect(mostDpi({ width: 10, height: 10, unit: 'in', dpi: 600 }, { minSide: 1, maxSide: 1000 })).toBe(100);
   });
 });
 
@@ -137,6 +152,40 @@ describe('a crop (picture §3)', () => {
     expect(croppedTo(box)).toBe(box);
     expect(sameCrop(box, { ...box, x: box.x + 1e-12 })).toBe(true);
     expect(sameCrop(box, undefined)).toBe(false);
+  });
+
+  it('never off the picture nor under its smallest side: every handle, over boxes that fit neither, near and far', () => {
+    const at = [0, 0.02, 0.5, 0.93, 0.98, 1];
+    const sides = [0.01, 0.05, 0.5, 1];
+    const steps = [-3, -0.4, -0.02, 0, 0.02, 0.4, 3];
+    const bad: string[] = [];
+    const check = (b: CropBox, what: string) => {
+      const e = 1e-12;
+      const ok =
+        b.x >= 0 &&
+        b.y >= 0 &&
+        b.x + b.width <= 1 + e &&
+        b.y + b.height <= 1 + e &&
+        b.width >= 0.1 - e &&
+        b.height >= 0.1 - e;
+      if (!ok) bad.push(`${what}: ${JSON.stringify(b)}`);
+    };
+    for (const x of at)
+      for (const width of sides) {
+        const from = { x, y: 1 - x, width, height: width };
+        for (const h of [...CropHandles, 'move'] as const)
+          for (const dx of steps)
+            for (const dy of steps) check(dragCrop(from, h, dx, dy, min), `${x} ${width} ${h} ${dx} ${dy}`);
+        for (const y of [-1, ...at, 2]) check(drawCrop({ x, y }, { x: width, y: x }, min), `draw ${x} ${y}`);
+        for (const px of [0, 5, 5000])
+          check(clampCrop(growCrop(from, px, { width: 100, height: 50 }), min), `grow ${x} ${width} ${px}`);
+        const grown = growCrop(from, 5, { width: 100, height: 50 });
+        expect(grown.x + grown.width).toBeLessThanOrEqual(1 + 1e-12);
+        expect(Math.min(grown.width, grown.height)).toBeGreaterThan(0);
+      }
+    expect(bad).toEqual([]);
+    // a picture with no size: the whole of it, a number
+    expect(cropMin(0, { width: 0, height: 0 })).toEqual({ x: 1, y: 1 });
   });
 
   it('grown by pixels inside the picture; in its pixels, whole; as a place over it', () => {

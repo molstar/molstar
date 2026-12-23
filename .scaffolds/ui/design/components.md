@@ -143,8 +143,8 @@ Each is one pattern in `@molstar/ui`, fixed here once and taken by every view (s
   at that root's scale: the wrapper takes the root's scale (its box's width over its layout width), the menu's own
   sizes and offsets in the root's pixels. Why: an app shown scaled to fit a frame had its menus on their anchors but
   at the page's size, larger than the app around them.
-- **C29. A picture an app makes** (`picture/`, DOM-free; `Crop`, `components/crop/`): its sizes by name, a print size kept
-  in mm at its dots an inch, what each format can hold, and a crop as fractions, apart from any view; the crop over any
+- **C29. A picture an app makes** (`picture/`, DOM-free; `Crop`, `components/crop/`): its sizes by name, a print size in
+  its unit at its dots an inch, what each format can hold, and a crop as fractions, apart from any view; the crop over any
   picture as a part of its own, by mouse, touch and keys, one edit a drag. The smallest side, the name of the app's own
   size and what it can encode are the app's. Why apart from the parts: a headless host plans a picture too.
 

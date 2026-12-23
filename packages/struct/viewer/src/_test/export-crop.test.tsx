@@ -221,6 +221,63 @@ describe('the crop resizes by its edges and corners, moves by a drag inside (vie
     flush();
   });
 
+  it('an image refused for its size is cropped by its own pixels: a thin box keeps its sides', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.setAutoCrop(false);
+    m.form.set('resolution', 'custom');
+    m.form.set('width', 20_000);
+    m.form.set('height', 1000);
+    m.form.set('format', 'webp');
+    // too wide for a WebP: what a crop cures
+    expect(m.output.value).toMatch(/WebP holds at most/);
+    expect(m.frame.value).toMatchObject({ width: 20_000, height: 1000 });
+    const thin = { x: 0.1, y: 0.4, width: 0.01, height: 0.04 };
+    m.setCrop(dragCrop(thin, 'move', 0.001, 0));
+    expect(m.crop.value!.width).toBeCloseTo(0.01, 10);
+    expect(m.crop.value!.height).toBeCloseTo(0.04, 10);
+    expect(m.output.value).toBe('200 × 40 px · WebP');
+    // past the pixels in all
+    m.setCrop(undefined);
+    m.form.set('format', 'png');
+    m.form.set('width', 32_000);
+    m.form.set('height', 32_000);
+    expect(m.reason.value).toMatch(/past the bound/);
+    expect(m.frame.value).toMatchObject({ width: 32_000, height: 32_000 });
+    m.dispose();
+  });
+
+  it('Auto-crop stays on through what changes nothing; Delete turns it off, its box shown or not yet', async () => {
+    const m = new ExportImageModel(plugin, ports);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const dispose = render(() => <Preview model={m} image={new State<string | undefined>(undefined)} />, host);
+    m.previewImage.set({ data: new Uint8Array(16), width: 2, height: 2, transparent: false });
+    flush();
+    const surface = host.querySelector<HTMLElement>('[data-export-preview]')!;
+    surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const go = (...at: [string, number][]) => {
+      for (const [type, x] of at) {
+        const buttons = type === 'pointerup' ? 0 : 1;
+        surface.dispatchEvent(
+          new MouseEvent(type, { clientX: x, clientY: x, buttons, bubbles: true, cancelable: true }),
+        );
+        flushFrame();
+      }
+    };
+    go(['pointerdown', 80], ['pointermove', 82], ['pointerup', 82]);
+    expect(m.request.value.crop).toBe('auto');
+    go(['pointerdown', 80], ['pointermove', 95], ['pointermove', 81], ['pointerup', 81]);
+    expect(m.request.value.crop).toBe('auto');
+    expect(m.box.value).toBeUndefined();
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    flush();
+    expect(m.autoCrop.value).toBe(false);
+    expect(m.request.value.crop).toBeUndefined();
+    dispose();
+    host.remove();
+    m.dispose();
+  });
+
   it('Escape in a drag gives back what was there: Auto-crop on again, or the drawn box', async () => {
     const { surface, crop } = await preview();
     const m = new ExportImageModel(plugin, ports);

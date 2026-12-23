@@ -22,15 +22,16 @@ import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
 import { clampCrop, type CropBox, cropMin, croppedTo, growCrop, sameCrop } from '@molstar/ui/picture/crop-box';
 import { type PictureFormatId, PictureFormats, pictureFormat } from '@molstar/ui/picture/format';
+import { type PictureSize, type PrintSize, type PrintUnit, printIn, shownPrint } from '@molstar/ui/picture/size';
 import {
-  DefaultPrintSize,
-  type PictureSize,
-  type PrintSize,
-  type PrintUnit,
-  shownLength,
-  toMm,
-} from '@molstar/ui/picture/size';
-import { FrameKeys, ImageParams, type ImageValues, imageParams, pickParams, type Resolution } from './image-options.js';
+  FigureSize,
+  FrameKeys,
+  ImageParams,
+  type ImageValues,
+  imageParams,
+  pickParams,
+  type Resolution,
+} from './image-options.js';
 
 /** What the view lends the models: saving a file, copying an image or text. */
 export interface ExportPorts {
@@ -106,9 +107,8 @@ export class ExportImageModel {
   readonly mode = new State<string>('image');
   readonly resolution = new State<Resolution>('viewport');
   readonly custom = new State({ width: 1920, height: 1080 });
-  /** The print size, mm whatever unit it is shown in (`unit`): a switch of the unit changes no paper. */
-  readonly print = new State<PrintSize>(DefaultPrintSize);
-  readonly unit = new State<PrintUnit>('mm');
+  /** The print size as typed, exact; a switch of its unit converts it (`setUnit`). */
+  readonly print = new State<PrintSize>(FigureSize);
   readonly format = new State<PictureFormatId>('png');
   readonly quality = new State(0.9);
   /** JPEG HDR's headroom (v5's 4). */
@@ -239,7 +239,7 @@ export class ExportImageModel {
           v.resolution === 'custom'
             ? { ...v.custom, unit: 'px' }
             : v.resolution === 'print'
-              ? { width: v.print.width, height: v.print.height, unit: 'mm', dpi: v.print.dpi }
+              ? { ...v.print }
               : v.resolution;
         const overlays = {
           ...(v.axes ? { axes: true } : {}),
@@ -331,7 +331,12 @@ export class ExportImageModel {
       },
     );
     this.box = derive([this.crop, this.autoCrop, this.autoBox], () => this.shownCrop());
-    this.frame = derive(this.plan, (p) => (isPlan(p) ? p : { width: 100, height: 100 }));
+    // an image refused has the size it was refused at: a crop is often what cures it
+    this.frame = derive([this.plan, this.request, this.previewImage], (p, request, image) => {
+      if (isPlan(p)) return p;
+      const asked = exp.frameSize(request);
+      return asked ?? (image ? { width: image.width, height: image.height } : { width: 0, height: 0 });
+    });
     this.reason = derive([this.plan, this.#blocked], (p, blocked) => ('refused' in p ? p.refused : blocked));
     this.output = derive([this.plan, this.format, this.autoCrop, this.request], (p, f, auto, request) => {
       if (!isPlan(p)) return p.refused;
@@ -496,16 +501,14 @@ export class ExportImageModel {
     for (const s of this.#subs.splice(0)) s.unsubscribe();
   }
 
-  /** The unit the print size is shown and typed in: the numbers converted, the paper the same. */
+  /**
+   * The print size's unit: the numbers converted, the paper the same. The exact size is held (`print`), the form shows
+   * it rounded: switching back and forth keeps the pixels.
+   */
   setUnit(unit: PrintUnit) {
-    this.unit.set(unit);
-    const { width, height } = this.print.value;
-    this.form.load({
-      ...this.form.values.value,
-      unit,
-      printWidth: shownLength(width, unit),
-      printHeight: shownLength(height, unit),
-    });
+    this.print.set(printIn(this.print.value, unit));
+    const { width, height } = shownPrint(this.print.value);
+    this.form.load({ ...this.form.values.value, unit, printWidth: width, printHeight: height });
   }
 
   #fromForm(v: ImageValues, changed: string) {
@@ -517,8 +520,9 @@ export class ExportImageModel {
     // the exact size kept unless the person typed a side (the form's numbers are rounded)
     const was = this.print.value;
     this.print.set({
-      width: changed === 'printWidth' ? toMm(v.printWidth, v.unit) : was.width,
-      height: changed === 'printHeight' ? toMm(v.printHeight, v.unit) : was.height,
+      width: changed === 'printWidth' ? v.printWidth : was.width,
+      height: changed === 'printHeight' ? v.printHeight : was.height,
+      unit: v.unit,
       dpi: v.dpi,
     });
     this.format.set(v.format);

@@ -10,7 +10,7 @@
 // and keys, one edit a drag or a held key (field §3). The box's rules are `picture/crop-box`'s.
 
 import { derive } from '@molstar/core/reactive';
-import { announce, type Child, type MaybeReactive, Show } from '../../dom/index.js';
+import { announce, type Child, type MaybeReactive, observeResize, onCleanup, Show } from '../../dom/index.js';
 import {
   clampCrop,
   type CropBox,
@@ -26,10 +26,11 @@ import {
   WholeBox,
 } from '../../picture/crop-box.js';
 import type { PictureSize } from '../../picture/size.js';
-import { held } from '../../state.js';
+import { held, state } from '../../state.js';
 import type { FieldGesture } from '../field/field-binding.js';
-import { editDrag, endKey, fieldEdit } from '../field/field-edit.js';
+import { type EditPoint, editDrag, endKey, fieldEdit } from '../field/field-edit.js';
 import { classes } from './_generated/crop.module.css.js';
+import { pictureIn, pictureRect } from './picture-rect.js';
 
 /** What the crop says to a reader. */
 export interface CropLabels {
@@ -63,8 +64,10 @@ export interface CropProps {
   style?: MaybeReactive<string>;
   /** The app's handles on it (`data-*`). */
   data?: Readonly<Record<string, string>>;
-  /** The picture (an image, a canvas, a drawing), and what else lies on it, under the box (`cropStyle`). */
-  children: Child;
+  /** The picture: an image, a canvas, a video or a drawing, in whatever lays it out. None of these: all of the part. */
+  children?: Child;
+  /** What else lies on the picture, under the box, placed in fractions of it (`cropStyle`). */
+  over?: Child;
 }
 
 /** The pixels a key moves by, an axis. */
@@ -97,34 +100,90 @@ export function Crop(props: CropProps) {
   const ready = held(props.ready, true);
   const labels = { ...DefaultCropLabels, ...props.labels };
   const min = () => cropMin(props.minSide ?? 1, size.value);
+  const { gesture } = props;
+  let before: CropBox | undefined;
   const edit = fieldEdit<CropBox | undefined>({
     value: () => value.value,
     set: (box) => props.onChange(box),
     equals: sameCrop,
-    ...(props.gesture ? { gesture: props.gesture } : {}),
+    ...(gesture
+      ? {
+          gesture: {
+            begin: () => {
+              before = value.value;
+              gesture.begin();
+            },
+            // the box where it was (a click, a drag out and back): no edit, so the host's own state comes back too
+            commit: () => (sameCrop(edit.value(), before) ? gesture.cancel() : gesture.commit()),
+            cancel: () => gesture.cancel(),
+          },
+        }
+      : {}),
   });
-  const set = (box: CropBox | undefined) => void edit.change(croppedTo(box));
+  // a box that did not move tells nothing, the whole picture's too (told, it would be none)
+  const set = (box: CropBox) => void (sameCrop(box, edit.value()) || edit.change(croppedTo(box)));
+
+  // ---- Where the picture is in the part: the box is laid over that, and a press is a place on it ----
+  const place = state('');
+  const measured = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    const p = pictureRect(el, pictureIn(el));
+    const within = {
+      x: (p.left - r.left) / (r.width || 1),
+      y: (p.top - r.top) / (r.height || 1),
+      width: p.width / (r.width || 1),
+      height: p.height / (r.height || 1),
+    };
+    if (r.width && r.height) place.set(cropStyle(within));
+    return within;
+  };
+  const followPicture = (el: HTMLElement) => {
+    let picture: Element | null = null;
+    const sizes = observeResize(el, () => void measured(el));
+    const follow = () => {
+      const now = pictureIn(el);
+      if (now !== picture) {
+        if (picture) sizes?.unobserve(picture);
+        if (now) sizes?.observe(now);
+        picture = now;
+      }
+      measured(el);
+    };
+    // another picture of the same size on the page may lie otherwise in it (`object-fit`)
+    el.addEventListener('load', follow, true);
+    if (typeof MutationObserver === 'undefined') return;
+    const observer = new MutationObserver(follow);
+    observer.observe(el, { childList: true, subtree: true });
+    onCleanup(() => observer.disconnect());
+  };
 
   const draggable = (el: HTMLElement) => {
-    // `editDrag` measures y from the bottom, a box from the top
+    followPicture(el);
+    // `editDrag` measures over the part and y from the bottom, a box over the picture and from the top
+    const on = (at: EditPoint) => {
+      const p = measured(el);
+      return { x: (at.x - p.x) / (p.width || 1), y: (1 - at.y - p.y) / (p.height || 1) };
+    };
     editDrag<Grip>(el, edit, {
       start: (e, at) => {
+        const from = edit.value();
+        const { x, y } = on(at);
+        const pressed = (e.target as Element | null)?.closest?.<HTMLElement>('[data-crop-handle]')?.dataset.cropHandle;
+        // beside the picture
+        if (!pressed && (x < 0 || x > 1 || y < 0 || y > 1)) return undefined;
         // the press takes no selection and starts no native drag; the focus is moved here
         e.preventDefault();
         el.focus({ preventScroll: true });
-        const from = edit.value();
-        const x = at.x;
-        const y = 1 - at.y;
-        const pressed = (e.target as Element | null)?.closest?.<HTMLElement>('[data-crop-handle]')?.dataset.cropHandle;
         const inside = from && x >= from.x && x <= from.x + from.width && y >= from.y && y <= from.y + from.height;
         return { from, x, y, handle: (pressed as CropHandle | undefined) ?? (inside ? 'move' : undefined) };
       },
       move: ({ from, handle, x, y }, at) => {
-        const to = { x: at.x, y: 1 - at.y };
-        if (from && handle) return set(dragCrop(from, handle, to.x - x, to.y - y, min()));
-        const r = el.getBoundingClientRect();
-        const drawn = Math.hypot((to.x - x) * r.width, (to.y - y) * r.height) >= DrawSlop;
-        set(drawn ? drawCrop({ x, y }, to, min()) : from);
+        const to = on(at);
+        const r = pictureRect(el, pictureIn(el));
+        const gone = Math.hypot((to.x - x) * r.width, (to.y - y) * r.height);
+        // back where it was pressed: the box there was, as it was
+        if (from && handle ? !gone : gone < DrawSlop) return void edit.change(from);
+        set(from && handle ? dragCrop(from, handle, to.x - x, to.y - y, min()) : drawCrop({ x, y }, to, min()));
       },
     });
   };
@@ -140,11 +199,13 @@ export function Crop(props: CropProps) {
     if (e.ctrlKey || e.metaKey) return;
     const el = e.currentTarget as HTMLElement;
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      if (edit.by === 'pointer' || !edit.value()) return;
+      if (edit.by === 'pointer') return;
       e.preventDefault();
       // an arrow still down (or its keyup lost) has done its step
       edit.end('commit');
-      set(undefined);
+      if (edit.value()) edit.change(undefined);
+      // no box to clear, but a host that follows its content is told that none is wanted; no step of an undo
+      else props.onChange(undefined);
       say(el);
       return;
     }
@@ -154,11 +215,13 @@ export function Crop(props: CropProps) {
     e.preventDefault();
     if (edit.by === 'pointer') return;
     const box = edit.value();
-    if (!box && !e.altKey) return;
+    const { width, height } = size.value;
+    // a picture with no size has no pixel to step by
+    if ((!box && !e.altKey) || !(width > 0 && height > 0)) return;
     edit.begin('key');
     const step = e.shiftKey ? 10 : 1;
-    const dx = (arrow[0] * step) / size.value.width;
-    const dy = (arrow[1] * step) / size.value.height;
+    const dx = (arrow[0] * step) / width;
+    const dy = (arrow[1] * step) / height;
     set(dragCrop(clampCrop(box ?? WholeBox, min()), e.altKey ? 'se' : 'move', dx, dy, min()));
     stepped = true;
   };
@@ -172,7 +235,7 @@ export function Crop(props: CropProps) {
   // the box's elements stay through a drag: a press is on one of them
   const boxed = derive(value, (box) => !!box);
   let last = '';
-  const place = derive(value, (box) => (last = box ? cropStyle(box) : last));
+  const boxPlace = derive(value, (box) => (last = box ? cropStyle(box) : last));
   const data = Object.fromEntries(Object.entries(props.data ?? {}).map(([k, v]) => [`data-${k}`, v]));
   return (
     <div
@@ -189,15 +252,18 @@ export function Crop(props: CropProps) {
       onBlur={onKeyEnd}
     >
       {props.children}
-      <Show when={boxed}>
-        {() => (
-          <div data-crop-box="" class={classes.box} style={place}>
-            {CropHandles.map((h) => (
-              <span data-crop-handle={h} class={classes.handle} />
-            ))}
-          </div>
-        )}
-      </Show>
+      <div data-crop-frame="" class={classes.frame} style={place}>
+        {props.over}
+        <Show when={boxed}>
+          {() => (
+            <div data-crop-box="" class={classes.box} style={boxPlace}>
+              {CropHandles.map((h) => (
+                <span data-crop-handle={h} class={classes.handle} />
+              ))}
+            </div>
+          )}
+        </Show>
+      </div>
     </div>
   );
 }

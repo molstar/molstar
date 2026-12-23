@@ -11,6 +11,7 @@ import { defineStyles } from '../../../styles/registry.js';
 export const classes = {
   'box': 'msui-crop-box',
   'crop': 'msui-crop-crop',
+  'frame': 'msui-crop-frame',
   'handle': 'msui-crop-handle',
 } as const;
 
@@ -22,18 +23,29 @@ defineStyles('components/crop/crop.module.css', `@layer msui.components {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
   position: relative;
-  overflow: hidden;
 
   &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible > .msui-crop-frame {
     outline: 2px solid var(--msui-focus);
     outline-offset: -2px;
   }
+}
+
+.msui-crop-frame {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 
 .msui-crop-box {
   border: 1px dashed var(--msui-text);
   box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--msui-bg), transparent 45%);
   cursor: move;
+  pointer-events: auto;
   position: absolute;
 }
 

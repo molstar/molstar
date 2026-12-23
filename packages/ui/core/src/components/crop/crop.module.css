@@ -4,22 +4,34 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* The picture's own box: what is drawn over it is placed in fractions of it, and nothing leaves it. A drag selects
-   nothing (the page's selection would tint the picture) and is no scroll. */
+/* What holds the picture, however it lies in it. A drag selects nothing (the page's selection would tint the picture)
+   and is no scroll. */
 .crop {
   position: relative;
-  overflow: hidden;
   cursor: crosshair;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 
-  /* inside the picture: its host may clip what is around it */
   &:focus-visible {
+    outline: none;
+  }
+
+  /* inside the picture: its host may clip what is around it */
+  &:focus-visible > .frame {
     outline: 2px solid var(--msui-focus);
     outline-offset: -2px;
   }
+}
+
+/* The picture's own place (measured; until then all of the part): what is drawn over it is placed in fractions of it,
+   and nothing leaves it. */
+.frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 /* The box: a dashed line, what is outside it dimmed. */
@@ -28,6 +40,7 @@
   border: 1px dashed var(--msui-text);
   box-shadow: 0 0 0 100vmax color-mix(in oklab, var(--msui-bg), transparent 45%);
   cursor: move;
+  pointer-events: auto;
 }
 
 /* A handle: a square inside the box, so it is never past the picture; what takes the press reaches out of the box

@@ -16,7 +16,7 @@ import { chainReach, illuminationReach } from '@molstar/graphics/canvas3d/effect
 import { IlluminationParams } from '@molstar/graphics/canvas3d/passes/params';
 import { ImageTiles, type TileView } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { pictureFormat } from '@molstar/ui/picture/format';
-import { CanvasMaxSide, lengthPixels, mostDpi, sizeProblem, toMm } from '@molstar/ui/picture/size';
+import { CanvasMaxSide, lengthPixels, mostDpi, type PictureSize, sizeProblem } from '@molstar/ui/picture/size';
 import type { CanvasConfig, ImageSizeName } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
 
@@ -146,10 +146,16 @@ function framePixels(req: ImageRequest, env: PlanEnv): { w: number; h: number; m
     h: lengthPixels(s.height, unit, dpi),
     maxDpi: () =>
       mostDpi(
-        { width: toMm(s.width, unit), height: toMm(s.height, unit), dpi },
+        { width: s.width, height: s.height, unit, dpi },
         { minSide: env.config.export.crop.minPx, maxPixels: env.config.export.image.maxPixels },
       ),
   };
+}
+
+/** The frame a request asks for, pixels, whether or not it can be made; none for no size at all. */
+export function frameSize(req: ImageRequest, env: PlanEnv): PictureSize | undefined {
+  const { w, h } = framePixels(req, env);
+  return w > 0 && h > 0 && Number.isFinite(w * h) ? { width: w, height: h } : undefined;
 }
 
 const refusal = (code: string, message: string, field: string, data: object): CommandRefusal => ({

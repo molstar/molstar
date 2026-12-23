@@ -61,7 +61,8 @@ describe('the image’s options (viewer › Export › Image)', () => {
     // switching the unit converts the numbers: the same paper
     m.form.set('unit', 'in');
     expect(m.form.values.value).toMatchObject({ unit: 'in', printWidth: 7.09, printHeight: 4.72 });
-    expect(m.request.value.size).toEqual({ width: 180, height: 120, unit: 'mm', dpi: 300 });
+    expect(m.request.value.size).toMatchObject({ unit: 'in' });
+    expect((m.request.value.size as { width: number }).width).toBeCloseTo(180 / 25.4, 10);
     m.setCrop({ x: 0.5, y: 0, width: 0.5, height: 1 });
     expect(m.request.value.crop).toEqual({ x: 0.5, y: 0, width: 0.5, height: 1 });
     expect(m.output.value).toBe('1063 × 1417 px · PNG');
@@ -90,8 +91,24 @@ describe('the image’s options (viewer › Export › Image)', () => {
     // in the unit shown
     m.form.set('unit', 'in');
     m.form.set('printHeight', 2);
-    expect(m.request.value.size).toMatchObject({ width: 100, height: 50.8, unit: 'mm' });
+    expect(m.request.value.size).toMatchObject({ height: 2, unit: 'in' });
+    expect((m.request.value.size as { width: number }).width).toBeCloseTo(100 / 25.4, 10);
     expect(m.form.values.value).toMatchObject({ printWidth: 3.94, printHeight: 2 });
+  });
+
+  it('inches typed are the pixels they say: side × DPI, rounded once', () => {
+    const m = new ExportImageModel(plugin, ports);
+    m.autoCrop.set(false);
+    m.form.set('resolution', 'print');
+    m.form.set('unit', 'in');
+    m.form.set('printHeight', 2);
+    for (const dpi of [75, 100, 150, 300])
+      for (const side of [1.5, 2.5, 3.1, 4.7, 5.5, 7.5]) {
+        m.form.set('dpi', dpi);
+        m.form.set('printWidth', side);
+        expect(m.output.value, `${side} in at ${dpi}`).toBe(`${Math.round(side * dpi)} × ${2 * dpi} px · PNG`);
+      }
+    m.dispose();
   });
 
   it('Format, quality, Transparent, Axes, Scale, Legend, Name: what reaches export.image', () => {

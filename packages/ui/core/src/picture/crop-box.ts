@@ -31,8 +31,8 @@ const NoMin: CropMin = { x: 0, y: 0 };
 
 /** `side` pixels of a picture as the smallest box (the whole of a side smaller than that). */
 export const cropMin = (side: number, size: PictureSize): CropMin => ({
-  x: Math.min(1, side / size.width),
-  y: Math.min(1, side / size.height),
+  x: size.width > side ? side / size.width : 1,
+  y: size.height > side ? side / size.height : 1,
 });
 
 /** Whether two boxes are the same, but for `eps` of the picture. */
@@ -78,7 +78,8 @@ export function dragCrop(box: CropBox, handle: CropHandle, dx: number, dy: numbe
     y = Math.min(bottom - min.y, Math.max(0, box.y + dy));
     height = bottom - y;
   } else if (handle.includes('s')) height = Math.max(min.y, Math.min(1 - box.y, box.height + dy));
-  return { x, y, width, height };
+  // a box that had no room for `min` on that side: shifted inside
+  return clampCrop({ x, y, width, height }, min);
 }
 
 /**
@@ -103,6 +104,7 @@ export function drawCrop(
 
 /** A box with `margin` pixels more on each side, inside the picture. */
 export function growCrop(box: CropBox, margin: number, size: PictureSize): CropBox {
+  box = clampCrop(box);
   const x = Math.max(0, box.x - margin / size.width);
   const y = Math.max(0, box.y - margin / size.height);
   return {

@@ -12,10 +12,10 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type PictureFormatId, PictureFormats, pictureFormat } from '@molstar/ui/picture/format';
 import {
   CanvasMaxSide,
-  DefaultPrintSize,
   NamedSizes,
   type NamedSizeId,
   PrintLimits,
+  type PrintSize,
   type PrintUnit,
 } from '@molstar/ui/picture/size';
 
@@ -26,6 +26,9 @@ export const Resolutions: readonly (readonly [Resolution, string])[] = [
   ['custom', 'Custom'],
   ['print', 'Print'],
 ];
+
+/** A figure two columns wide, at what a journal prints. */
+export const FigureSize: PrintSize = { width: 180, height: 120, unit: 'mm', dpi: 300 };
 
 /** Where a custom size tiles (`ExportPlan.tiles`, the summary's tile count) */
 const TiledNote =
@@ -52,12 +55,12 @@ export function imageParams(formats: readonly PictureFormatId[] = PictureFormats
       { label: 'Height (px)', description: TiledNote, hideIf: (v: any) => v.resolution !== 'custom' },
     ),
     printWidth: PD.Numeric(
-      DefaultPrintSize.width,
+      FigureSize.width,
       { ...PrintLimits.side, step: 0.1 },
       { label: 'Width', hideIf: (v: any) => v.resolution !== 'print' },
     ),
     printHeight: PD.Numeric(
-      DefaultPrintSize.height,
+      FigureSize.height,
       { ...PrintLimits.side, step: 0.1 },
       { label: 'Height', hideIf: (v: any) => v.resolution !== 'print' },
     ),
@@ -70,7 +73,7 @@ export function imageParams(formats: readonly PictureFormatId[] = PictureFormats
       { label: 'Unit', hideIf: (v: any) => v.resolution !== 'print' },
     ),
     dpi: PD.Numeric(
-      DefaultPrintSize.dpi,
+      FigureSize.dpi,
       { ...PrintLimits.dpi, step: 1 },
       { label: 'DPI', hideIf: (v: any) => v.resolution !== 'print' },
     ),
