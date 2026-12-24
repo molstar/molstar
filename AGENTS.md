@@ -139,7 +139,9 @@ can hold its tests.
   `webgpu` by name (`import('webgpu')`, `require.resolve('webgpu')`): the config finds the mode's files by that, so a
   test that gets a device another way is skipped in every job. Locally: `pnpm test:native -- webgpu`. They follow the
   lanes as any test: a fresh device compiles its pipelines (a third of a second for a cartoon), so a test of several
-  scenarios or images is medium and its file keeps a quick representative. The visual smoke tests
+  scenarios or images is medium and its file keeps a quick representative. The shards are by file, so a file over about
+  two minutes there is split. A test's Dawn instance comes from `WebGPU.module` (one a process, never collected:
+  `test-harness` `_spec` §9), never from the `webgpu` package itself. The visual smoke tests
   (`pnpm test:visual --tags smoke`, WebGPU against WebGL2) nightly, by hand and on a PR labelled `visual tests`
   (`visual-tests.yml`).
 - **Not lanes**: the packages' opt-in tiers on the shared harness (`test-harness/`), by hand at checkpoints and never in
