@@ -14,6 +14,7 @@ measurement moves on a new Node is measured again before it changes.
 | `scaling.ts`                | the scaling tier (§5)                                                         |
 | `timing.ts`                 | wall-clock bounds over the lanes (§6)                                         |
 | `heap.ts`                   | the heap tier: growth guards, `leak`, `controlCaught` (§7)                    |
+| `webgpu.ts`                 | Dawn's Node.js bindings, one instance a process (§9)                          |
 
 ## 1. Reading allocation
 
@@ -95,3 +96,10 @@ measurement moves on a new Node is measured again before it changes.
   move the budget.
 - A negative ("never happens") has no condition: await something positive that comes after it (the work settled), then
   assert.
+
+## 9. WebGPU
+
+- **`keepWebGPUInstances(module)`** (`@molstar/test-harness/webgpu`) wraps the `webgpu` module for every test that uses
+  it: `create` gives one instance per list of options, held to the end of the process. Why: Dawn frees an instance once
+  what `create` gave is collected, though a device of it may still have work pending (a device destroyed under its
+  probes' reads); the process then crashes or hangs, whichever test is running at that collection.

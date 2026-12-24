@@ -11,6 +11,7 @@
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import type { ExternalModules } from '@molstar/engine-headless/screenshot';
+import { keepWebGPUInstances } from '@molstar/test-harness/webgpu';
 import { afterAll } from 'vitest';
 import { imageCases, peaks, seams, timings } from './image-cases.js';
 
@@ -29,6 +30,7 @@ const WebGPU: { module?: WebGPUModule; skipReason?: string } = await (async () =
   } catch {
     return { skipReason: 'the optional package "webgpu" is not installed (pnpm native:install -- --webgpu)' };
   }
+  module = keepWebGPUInstances(module);
   if (!(await module.create([]).requestAdapter())) return { skipReason: 'no WebGPU adapter' };
   return { module };
 })();
