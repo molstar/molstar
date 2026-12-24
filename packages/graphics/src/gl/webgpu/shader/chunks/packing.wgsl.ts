@@ -48,8 +48,9 @@ fn unpackRGToUnitInterval(enc: vec2<f32>) -> f32 {
 const SsaoDepthMax = 16777215.0;
 
 // the window depth (reversed: the near plane at 1) from which a pixel is what the near plane clips: the interiors are
-// drawn 1e-7 / radius off it (the sphere impostors)
-const SsaoNearClipDepth = 1.0 - 1e-6;
+// drawn 1e-7 / radius off it (the sphere impostors), 2e-7 / radius (the cylinder ones): a radius from 0.02 on. A
+// surface is that near only within 1e-5 of the near plane's distance of it
+const SsaoNearClipDepth = 1.0 - 1e-5;
 
 // the texel's depth of a surface at \`viewZ\`, the near plane's with \`nearClip\`
 fn packSsaoViewZ(viewZ: f32, near: f32, far: f32, nearClip: bool) -> vec3<f32> {

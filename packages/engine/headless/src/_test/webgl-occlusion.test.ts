@@ -35,48 +35,54 @@ async function createScene(source: string, format: 'mmcif' | 'pdb', color: Color
     width: Size,
     height: Size,
   });
-  await plugin.init();
-  const data = await plugin.builders.data.rawData({ data: source, label: 'structure' });
-  const trajectory = await plugin.builders.structure.parseTrajectory(data, format);
-  const model = await plugin.builders.structure.createModel(trajectory);
-  const structure = await plugin.builders.structure.createStructure(model);
-  await plugin.builders.structure.representation.addRepresentation(structure, {
-    type: 'spacefill',
-    color: 'uniform',
-    colorParams: { value: color },
-    typeParams: {
-      ignoreLight: true,
-      sizeFactor,
-      interior: {
-        color: Color(0xff0000),
-        colorStrength: 1,
-        substance: { metalness: 0, roughness: 1, bumpiness: 0 },
-        substanceStrength: 1,
-      },
-    },
-  });
-  const canvas = plugin.canvas3d!;
-  const { postprocessing } = canvas.props;
-  const setOcclusion = (on: boolean) =>
-    canvas.setProps({
-      camera: { ...canvas.props.camera, mode: 'perspective' },
-      // the fog follows the far plane
-      cameraFog: { name: 'off', params: {} },
-      renderer: { ...canvas.props.renderer, backgroundColor: Color(0x000000) },
-      postprocessing: {
-        ...postprocessing,
-        enabled: true,
-        occlusion: on ? { name: 'on', params: PD.getDefaultValues(SsaoParams) } : { name: 'off', params: {} },
-        antialiasing: { name: 'off', params: {} },
+  // disposed here where the scene fails
+  try {
+    await plugin.init();
+    const data = await plugin.builders.data.rawData({ data: source, label: 'structure' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, format);
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    await plugin.builders.structure.representation.addRepresentation(structure, {
+      type: 'spacefill',
+      color: 'uniform',
+      colorParams: { value: color },
+      typeParams: {
+        ignoreLight: true,
+        sizeFactor,
+        interior: {
+          color: Color(0xff0000),
+          colorStrength: 1,
+          substance: { metalness: 0, roughness: 1, bumpiness: 0 },
+          substanceStrength: 1,
+        },
       },
     });
-  setOcclusion(true);
-  const pass = plugin.renderer.imagePass;
-  pass.setProps({ multiSample: { ...pass.props.multiSample, mode: 'off' } });
-  const image = async () => Uint8ClampedArray.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
-  // the first image settles the camera
-  await image();
-  return { plugin, canvas, image, setOcclusion };
+    const canvas = plugin.canvas3d!;
+    const { postprocessing } = canvas.props;
+    const setOcclusion = (on: boolean) =>
+      canvas.setProps({
+        camera: { ...canvas.props.camera, mode: 'perspective' },
+        // the fog follows the far plane
+        cameraFog: { name: 'off', params: {} },
+        renderer: { ...canvas.props.renderer, backgroundColor: Color(0x000000) },
+        postprocessing: {
+          ...postprocessing,
+          enabled: true,
+          occlusion: on ? { name: 'on', params: PD.getDefaultValues(SsaoParams) } : { name: 'off', params: {} },
+          antialiasing: { name: 'off', params: {} },
+        },
+      });
+    setOcclusion(true);
+    const pass = plugin.renderer.imagePass;
+    pass.setProps({ multiSample: { ...pass.props.multiSample, mode: 'off' } });
+    const image = async () => Uint8ClampedArray.from((await plugin.getImageRaw({ width: Size, height: Size })).data);
+    // the first image settles the camera
+    await image();
+    return { plugin, canvas, image, setOcclusion };
+  } catch (e) {
+    plugin.dispose();
+    throw e;
+  }
 }
 
 // the occlusion's shaders are written twice (GLSL, WGSL): what the WebGPU tests hold of them, of the WebGL ones

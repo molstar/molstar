@@ -22,74 +22,80 @@ const Size = 128;
 
 /**
  * A structure as white spacefill without light on black (a pixel's red is how much the occlusion leaves of it), atoms
- * `sizeFactor` times their radius: `frames` draws and returns the last frame, `setOcclusion` the occlusion (off without
+ * `sizeFactor` times their radius: `frames` draws and returns the last frame, `setOcclusion` the occlusion (off with 0
  * `samples`), the multi-sampling (off without `sampleLevel`, each sample its own occlusion) and its resolution
  */
 async function createScene(source: string, format: 'mmcif' | 'pdb', sizeFactor: number) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
-  // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
-  if (typeof ImageData === 'undefined') {
-    vi.stubGlobal(
-      'ImageData',
-      class {
-        constructor(
-          readonly data: Uint8ClampedArray,
-          readonly width: number,
-          readonly height: number,
-        ) {}
-      },
-    );
-  }
-  await plugin.init();
-  const data = await plugin.builders.data.rawData({ data: source, label: 'structure' });
-  const trajectory = await plugin.builders.structure.parseTrajectory(data, format);
-  const model = await plugin.builders.structure.createModel(trajectory);
-  const structure = await plugin.builders.structure.createStructure(model);
-  await plugin.builders.structure.representation.addRepresentation(structure, {
-    type: 'spacefill',
-    color: 'uniform',
-    colorParams: { value: Color(0xffffff) },
-    typeParams: { ignoreLight: true, sizeFactor },
-  });
-  const canvas = plugin.canvas3d!;
-  const { postprocessing } = canvas.props;
-  const setOcclusion = (samples: number, sampleLevel?: number, resolutionScale = 0.5) =>
-    canvas.setProps({
-      multiSample: {
-        ...canvas.props.multiSample,
-        mode: sampleLevel === undefined ? 'off' : 'on',
-        sampleLevel: sampleLevel ?? 0,
-        reuseOcclusion: false,
-      },
-      camera: { ...canvas.props.camera, mode: 'perspective' },
-      cameraFog: { name: 'off', params: {} },
-      renderer: { ...canvas.props.renderer, backgroundColor: Color(0x000000) },
-      postprocessing: {
-        ...postprocessing,
-        enabled: true,
-        occlusion:
-          samples > 0
-            ? { name: 'on', params: { ...PD.getDefaultValues(SsaoParams), samples, resolutionScale } }
-            : { name: 'off', params: {} },
-        antialiasing: { name: 'off', params: {} },
-      },
-    });
-  setOcclusion(32);
-  canvas.handleResize();
-  const graphics = canvas.graphics as WebGPUContext;
-  let time = now();
-  // the pipelines of the first frames compile in the background: the last of `count` read
-  const frames = async (count: number) => {
-    for (let i = 0; i < count; ++i) {
-      canvas.commit(true);
-      canvas.requestDraw();
-      canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
-      await graphics.resources.pending.whenReady();
+  // disposed here where the scene fails: the next test's plugin needs the device
+  try {
+    // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
+    if (typeof ImageData === 'undefined') {
+      vi.stubGlobal(
+        'ImageData',
+        class {
+          constructor(
+            readonly data: Uint8ClampedArray,
+            readonly width: number,
+            readonly height: number,
+          ) {}
+        },
+      );
     }
-    return Uint8ClampedArray.from((await graphics.readDrawingBuffer()).data);
-  };
-  await frames(1);
-  return { plugin, canvas, frames, setOcclusion };
+    await plugin.init();
+    const data = await plugin.builders.data.rawData({ data: source, label: 'structure' });
+    const trajectory = await plugin.builders.structure.parseTrajectory(data, format);
+    const model = await plugin.builders.structure.createModel(trajectory);
+    const structure = await plugin.builders.structure.createStructure(model);
+    await plugin.builders.structure.representation.addRepresentation(structure, {
+      type: 'spacefill',
+      color: 'uniform',
+      colorParams: { value: Color(0xffffff) },
+      typeParams: { ignoreLight: true, sizeFactor },
+    });
+    const canvas = plugin.canvas3d!;
+    const { postprocessing } = canvas.props;
+    const setOcclusion = (samples: number, sampleLevel?: number, resolutionScale = 0.5) =>
+      canvas.setProps({
+        multiSample: {
+          ...canvas.props.multiSample,
+          mode: sampleLevel === undefined ? 'off' : 'on',
+          sampleLevel: sampleLevel ?? 0,
+          reuseOcclusion: false,
+        },
+        camera: { ...canvas.props.camera, mode: 'perspective' },
+        cameraFog: { name: 'off', params: {} },
+        renderer: { ...canvas.props.renderer, backgroundColor: Color(0x000000) },
+        postprocessing: {
+          ...postprocessing,
+          enabled: true,
+          occlusion:
+            samples > 0
+              ? { name: 'on', params: { ...PD.getDefaultValues(SsaoParams), samples, resolutionScale } }
+              : { name: 'off', params: {} },
+          antialiasing: { name: 'off', params: {} },
+        },
+      });
+    setOcclusion(32);
+    canvas.handleResize();
+    const graphics = canvas.graphics as WebGPUContext;
+    let time = now();
+    // the pipelines of the first frames compile in the background: the last of `count` read
+    const frames = async (count: number) => {
+      for (let i = 0; i < count; ++i) {
+        canvas.commit(true);
+        canvas.requestDraw();
+        canvas.tick((time += 1000) as now.Timestamp, { isSynchronous: true });
+        await graphics.resources.pending.whenReady();
+      }
+      return Uint8ClampedArray.from((await graphics.readDrawingBuffer()).data);
+    };
+    await frames(1);
+    return { plugin, canvas, frames, setOcclusion };
+  } catch (e) {
+    plugin.dispose();
+    throw e;
+  }
 }
 
 describe.skipIf(!WebGPU.module)('occlusion samples on WebGPU', () => {
@@ -134,7 +140,7 @@ describe.skipIf(!WebGPU.module)('occlusion samples on WebGPU', () => {
   });
 
   // multi-sampling's samples that draw their own occlusion have a kernel each (`SsaoPass.kernel`): 16 samples of 32 are
-  // as 256 samples each, where with one kernel they keep a frame's noise (a mean of 2.9 off)
+  // as 256 samples each, where with one kernel they keep a frame's noise (a mean of 2.6 off, 1.2 with a kernel each)
   it('accumulates the kernels of multi-sampling', { tags: ['medium'] }, async () => {
     const file = path.resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif');
     const { plugin, canvas, frames, setOcclusion } = await createScene(fs.readFileSync(file, 'utf8'), 'mmcif', 1);

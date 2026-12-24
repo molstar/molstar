@@ -235,7 +235,22 @@ describe('getLevelsInReach', () => {
           const b = project(x + radius * d[0], y + radius * d[1], z + radius * d[2]);
           most = Math.max(most, levelOf(Math.hypot(a[0] - b[0], a[1] - b[1])));
         }
-        expect(most).toBeLessThanOrEqual(reach);
+        // the worst one: a pixel in the frame's corner at the near plane, its sample a radius off, in any direction
+        const corner = [1 + projection[8], 1 + projection[9]].map((v, k) => (v * near) / projection[k === 0 ? 0 : 5]);
+        for (let i = 0; i < 2000; ++i) {
+          const polar = Math.acos(1 - (2 * (i + 0.5)) / 2000);
+          const azimuth = i * 2.399963;
+          const d = [Math.sin(polar) * Math.cos(azimuth), Math.sin(polar) * Math.sin(azimuth), Math.cos(polar)];
+          const sz = near + radius * d[2];
+          if (sz <= 0) continue;
+          const a = project(corner[0], corner[1], near);
+          const b = project(corner[0] + radius * d[0], corner[1] + radius * d[1], sz);
+          most = Math.max(most, levelOf(Math.hypot(a[0] - b[0], a[1] - b[1])));
+        }
+        // (of the 10 there are: the kernel at the camera needs more)
+        expect(Math.min(most, 10)).toBeLessThanOrEqual(reach);
+        // and the bound no more than a level past the worst one, where not all of them
+        if (reach < 10) expect(most).toBeGreaterThanOrEqual(reach - 1);
       }
     }
   });

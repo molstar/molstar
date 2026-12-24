@@ -428,7 +428,8 @@ describe.skipIf(!WebGPU.module)('a tiled image equals the whole frame (WebGPU)',
   const Band = 120;
   const auto = { name: 'auto', params: {} } as const;
   const off = { name: 'off', params: {} } as const;
-  // `most`: the pixels off by more than 8 levels with the band on (what reaches past it; without: 733, 25466, 13, 103);
+  // `most`: the pixels off by more than 8 levels with the band on (what reaches past it; without: 733, 25466, 13, 103; the
+  // occlusion's with it: 1);
   // depth of field a few: a software adapter (CI's) draws one pixel of its blur otherwise
   const Edges = [
     { name: 'occlusion', postprocessing: on('occlusion'), most: 20 },

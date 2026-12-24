@@ -194,7 +194,7 @@ export function getLevelsInReach(
     const ty = (1 + Math.abs(projection[9])) / Math.abs(projection[5]);
     texels = (focal * radius * Math.sqrt(1 + tx * tx + ty * ty)) / (near - radius);
   }
-  // a margin for the sample's shift to a texel's center and rounding
+  // a margin for rounding
   texels = texels * 1.05 + 2;
   if (!(texels > 2 * SsaoLevelTexels)) return 0;
   return Math.min(count, Math.floor(Math.log2(texels / SsaoLevelTexels)));
@@ -318,10 +318,10 @@ export class SsaoPass {
     }
   }
 
-  /** the levels of a pass of `gw` × `gh` texels (fractional at the far edges), their rectangles in the atlases */
   /** the levels the samples can read (`getLevelsInReach`): the ones built and the shader's last */
   private levelsInReach = MaxDepthLevels;
 
+  /** the levels of a pass of `gw` × `gh` texels (fractional at the far edges), their rectangles in the atlases */
   private updateLevels(gw: number, gh: number) {
     this.levels.setSize(gw, gh);
     this.levelsTransparent.setSize(gw, gh);
