@@ -2,7 +2,7 @@
 
 `@molstar/graphics` is Mol\*'s drawing layer, specified in `packages/graphics/_spec/` (today its README and
 `effects.md`). This scaffold is partial and new: its designs describe the areas the first works touch, as they stand on
-`master`. `slice-1` closed (the page store's leak), `slice-9` closed (levels of detail), `slice-10` closed (a copy's visual effects); `slice-2` to `slice-5` built, reviewed and merged on the integration branch,
+`master`. `slice-1` closed (the page store's leak), `slice-9` closed (levels of detail), `slice-10` closed (a copy's visual effects), `slice-13` closed (ambient occlusion without artefacts); `slice-2` to `slice-5` built, reviewed and merged on the integration branch,
 each at its last gate: the author's end review. Each starts at its Gate 0, where the author answers the plan's
 questions (the public API ones among them).
 
@@ -15,13 +15,14 @@ questions (the public API ones among them).
 | the page store's leak | a store disposes what it drops; its object's state its own; the raster's debug report (`slice-1`) | `_spec/particle-store.md`, section 3, `_spec/sphere-raster.md`, section 2 |
 | levels of detail | each stage at its own distance: strides by dimension, a boundary spread by copy, bands and fades, far levels inside each kind's own objects (an octahedron of a surface's or cartoon's target), GPU geometry resident off the store, switches without a missing copy, coarse surfaces of sparse targets kept (`slice-9`) | `_spec/levels-of-detail.md`, `_spec/particle-store.md`, `_spec/sphere-raster.md`; open items in `packages/graphics/TODO.md` |
 | a copy's visual effects | a list's representations as layers handing over by distance, faded by the copy; the page store with the cost and features of a list drawn off it (`slice-10`) | `_spec/levels-of-detail.md`, sections 1 and 9, `_spec/particle-store.md`, `_spec/canvas.md`; open items in `packages/graphics/TODO.md` |
+| ambient occlusion | no contour at the near plane, the packed texel's view z at 24 bits, a flat surface not occluding itself, the normal from adjacent pixels, only the depth levels in reach built, a kernel a multi-sample (`slice-13`) | `_spec/effects.md`, section 3; open items in `packages/graphics/TODO.md` |
 | designs | the page store and its paged object, the sphere-raster pass, marking, text, the trackball, interaction picks: each as it stands | [design/README.md](design/README.md) |
 
 ## Covered and not covered
 
 Covered: the areas above. Not covered yet, each to join when a work builds in it: the GL layer as a whole (contexts,
 resources, the WebGL and WebGPU backends beyond the shaders named), the renderer and the scene, the other passes
-(draw, post-processing, effects), geometries other than text, the representations other than particles,
+(draw, post-processing and effects but for ambient occlusion's rules, `_spec/effects.md` section 3: no design yet), geometries other than text, the representations other than particles,
 `packages/graphics/_spec/` beyond `effects.md` (the spec files the designs name are written by the lanes that build
 them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the root table's alone).
 

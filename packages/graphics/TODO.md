@@ -72,6 +72,24 @@
 - A density grid is misplaced where the camera has a scale (XR).
 - `auto` GPU culling of 500 to 850 targets just over 50,000 copies, and of structures of 500 units on: not measured.
 
+## Ambient occlusion
+
+- The cap of a mesh's solid interior is drawn 1e-4 of the near plane's distance behind it, past `SsaoNearClipDepth`: it
+  takes occlusion.
+- A far plane at 1,000,000 Å: some 40 values of a 128² frame still differ from a near range's by more than 8 of 255
+  (`webgpu-occlusion-near-contour`'s bound: 200). Not traced.
+- The kernel's tangent is built from a dither direction in the screen plane: a normal parallel to it divides by zero.
+  Not seen drawn.
+- A sample clamped to the view is read far from where it is; its depth is then taken along the tangent plane over that
+  distance (a slope up to 8).
+- The comparison's base bias (0.025) is in scene units, not scaled by the camera's scale.
+- The GLSL and WGSL shaders are alike by hand: each backend's tests hold their behaviour, none compares their images.
+- The kernel vectors' table grows by the order sample counts are first asked in, shared by a test worker's files: a
+  noise figure differs slightly between a file run alone and in the lane (`webgpu-occlusion-samples`: 1.2 against a
+  bound of 1.8, 10.6 against 12.5). A kernel of a multi-sample allocates its samples each time.
+- `webgpu-occlusion-near-contour`: three tests of one scene drawn once (13 frames, 4 images) in the quick lane; a WebGPU
+  test of several images is medium by the lanes' rule.
+
 ## Surfaces
 
 - Caps (`solidInterior`) off the store take about 20 ms a frame close to a pack's Gaussian surface, none on it: not

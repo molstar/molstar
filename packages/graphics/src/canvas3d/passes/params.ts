@@ -270,9 +270,11 @@ export const SsaoParams = {
   ),
   bias: PD.Numeric(0.8, { min: 0, max: 3, step: 0.1 }),
   // not master's `blurKernelSize` (taps of the occlusion's texels): a size of the image (graphics spec, effects.md §1)
+  // the range the blur can use: its `MaxBlurReach` texels are 0.03 of the height of a 2160 pixel frame at half the
+  // resolution, 0.06 of a 1080 pixel one; a wider range leaves the slider a few steps of use
   blurReach: PD.Numeric(
     0.013,
-    { min: 0, max: 0.1, step: 0.001 },
+    { min: 0, max: 0.05, step: 0.0005 },
     {
       description:
         'How far the blur of the occlusion reaches, in heights of the image (0.013: about 14 pixels at 1080 pixels); ' +
