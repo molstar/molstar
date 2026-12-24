@@ -2,10 +2,12 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { keepWebGPUInstances } from '@molstar/test-harness/webgpu';
 import type { ExternalModules } from '../screenshot.js';
 
 export type WebGPUModule = NonNullable<ExternalModules['webgpu']>;
@@ -26,12 +28,13 @@ async function importWebGPU(): Promise<WebGPUModule> {
 
 /**
  * The `webgpu` module with a usable adapter, or why there is none: tests skip with the reason
- * (`describe.skipIf(!WebGPU.module)`), so that they show as skipped instead of passing
+ * (`describe.skipIf(!WebGPU.module)`), so that they show as skipped instead of passing. Its `create` gives the process'
+ * one instance: a collected one crashes the process (`keepWebGPUInstances`)
  */
 export const WebGPU: { module?: WebGPUModule; skipReason?: string } = await (async () => {
   let module: WebGPUModule;
   try {
-    module = await importWebGPU();
+    module = keepWebGPUInstances(await importWebGPU());
   } catch {
     return { skipReason: 'the optional package "webgpu" is not installed (pnpm native:install -- --webgpu)' };
   }
