@@ -252,8 +252,12 @@ multi-sampling).
 - **A failure** (`struct.canvas.part-failed`) is in the log and at the setting, which keeps what was asked for: a
   session saved meanwhile says what the person set. Turned off and on, or asked for by an image, it is fetched again; an
   image that needs it fails with the code.
-- **The compositions**: the minimal has none, the default every part from the start (`AllCanvasParts`),
-  `FullStructPluginSpec(canvas)` (`spec-full`) every feature with the canvas given.
+- **The compositions**: the minimal has the antialiasing and the multi-sampling from the start, the default every part
+  (`AllCanvasParts`), `FullStructPluginSpec(canvas)` (`spec-full`) every feature with the canvas given. Why the
+  minimal's two: jagged edges read as a fault, not as a plainer picture; they are 50 kB gzipped, SMAA's tables most of
+  it.
+- **The package says `sideEffects: false`**: the root exports the minimal spec, and a bundle that composes another drops
+  that spec with its two parts. So no module of the plugin is imported for its effect alone (tested).
 - **A host that lists its canvas's own** effects or passes (viewer › Ports › Canvas host) draws with those: the
   composition's parts are not joined to them.
 

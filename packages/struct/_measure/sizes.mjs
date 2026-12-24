@@ -18,10 +18,10 @@
 //   (`engine-default.ts`): gzipped, against the size measured with room (794.1 and 1,239.9 kB). Graphics
 //   is most of it: every pass and its shaders in both languages, the particles' levels of detail (54 of the default);
 // - the plugin's minimal and default entries (`plugin-minimal.ts`, `plugin-default.ts`): the growth over the engine's
-//   matching row, gzipped (+169.1 and +269.0 kB measured; the default plugin has both graphics backends in its start,
-//   the engine fetches its own). The minimal composition names no canvas part (no effect, no
-//   optional pass), as the minimal engine;
-// - every feature with the canvas's parts as lazy loaders (`plugin-lazy.ts`): 110.0 kB under the default engine, which has
+//   matching row, gzipped (+218.8 and +270.6 kB measured; the default plugin has both graphics backends in its start,
+//   the engine fetches its own). The minimal composition names two canvas parts, antialiasing and
+//   multi-sampling (50 kB); the minimal engine none;
+// - every feature with the canvas's parts as lazy loaders (`plugin-lazy.ts`): 111.0 kB under the default engine, which has
 //   them all in its start.
 //
 // The entries sit outside any package, so `@molstar/*` is resolved from a package that depends on the engine
@@ -54,7 +54,7 @@ const Engine = [
 
 /** The plugin's rows: a bound on the gzipped growth over the engine's row `over` (bytes). */
 const Plugin = [
-  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 185_000 },
+  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 235_000 },
   { name: 'plugin, lazy parts', entry: 'plugin-lazy.ts', over: 'engine-default.ts', growth: -95_000 },
   { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 290_000 },
 ];

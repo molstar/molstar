@@ -111,14 +111,24 @@ describe('the two forms', () => {
     expect(JSON.stringify(drawn().order)).toBe(JSON.stringify(here.order));
   });
 
-  it('neither: the minimal composition draws with none and shows none', async () => {
+  it('neither: the canvas draws with none and shows none', async () => {
+    await attach(await composed([]));
+    await q!.settle();
+    expect(drawn()).toMatchObject({ effects: [], passes: [] });
+  });
+
+  it('the minimal composition smooths the edges, its code in the start, and has no other', async () => {
     q = (await testStructPlugin({
       features: MinimalStructPluginSpec().features,
       replace: true,
     })) as StructPluginInternals;
-    await attach(q);
+    // here before any view asks for it
+    expect(q.host.engine.canvas3dEffects.has('antialiasing')).toBe(true);
+    const { props } = await attach(q);
     await q.settle();
-    expect(drawn()).toMatchObject({ effects: [], passes: [] });
+    expect(drawn()).toMatchObject({ effects: ['antialiasing'], passes: ['multiSample'] });
+    expect(props.postprocessing.antialiasing.name).not.toBe('off');
+    expect(props.multiSample.mode).not.toBe('off');
   });
 });
 
@@ -341,6 +351,16 @@ describe('an image', () => {
 });
 
 describe('a part’s code', () => {
+  it('no module is imported for its effect alone: the package says it has none (`sideEffects`)', () => {
+    const src = join(import.meta.dirname, '../../..');
+    const { sideEffects } = JSON.parse(readFileSync(join(src, '../package.json'), 'utf8'));
+    expect(sideEffects).toBe(false);
+    const found = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => /\.tsx?$/.test(f) && !f.includes('_test'))
+      .filter((f) => /^import '/m.test(readFileSync(join(src, f), 'utf8')));
+    expect(found).toEqual([]);
+  });
+
   it('is named by its own module alone: any other import of it would put it in every start', () => {
     const src = join(import.meta.dirname, '../../..');
     const files = (dir: string): string[] =>

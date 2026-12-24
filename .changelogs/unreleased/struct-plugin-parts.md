@@ -7,7 +7,7 @@
 - A composition lists the graphics backends its canvas may draw with, in the order tried: `Canvas.with({ backends })`,
   one or both, each in the start or lazy. The default spec has both in the start; where none is listed both are lazy and
   a page fetches the one it draws with. The settings offer what is listed
-- The minimal plugin: 1,375 → 963 kB gzipped
+- The minimal plugin: 1,375 → 1,013 kB gzipped. Of the canvas's parts it has antialiasing and multi-sampling
 - The Struct\* app fetches one graphics backend, and the effects that are off by default when they are first turned on
   (its start: 1,522 kB gzipped); a setting says while its code loads, and when it could not be loaded
 - The app keeps its settings (the graphics backend, the layout, the keys, …) in the browser between visits, unless

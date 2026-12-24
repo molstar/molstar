@@ -166,10 +166,11 @@
 - **Auto-crop past what a format holds fails only as it is encoded**: the cropped size is known once the frame is
   rendered, so an image over WebP's 16,383 px a side is refused after its render, not by the plan
   (`features/export/plan.ts`, `pastFormat`).
-- **The minimal plugin is big**: 963 kB gzipped, 794 of it the engine (2026-12-23;
-  `packages/struct/_measure/sizes.mjs --without`). What is left is named by the renderer or the representations
-  (`@molstar/graphics`): surfaces made on the GPU, merged and paged drawing, volumes, labels. As parts or lazy loaders,
-  as the canvas's are (plugin › Canvas › Parts), or all of the graphics after the start (about 600).
+- **The minimal plugin is big**: 1,013 kB gzipped, 794 of it the engine (2026-12-24;
+  `packages/struct/_measure/sizes.mjs --without`). Antialiasing's tables (SMAA's) are 46. What else is left is named by
+  the renderer or the representations (`@molstar/graphics`): surfaces made on the GPU, merged and paged drawing,
+  volumes, labels. As parts or lazy loaders, as the canvas's are (plugin › Canvas › Parts), or all of the graphics after
+  the start (about 600).
 - **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
   (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
   color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
