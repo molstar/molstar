@@ -475,8 +475,9 @@ The design:
      and transform from its parameters; in the count read once a workgroup (the table is atomic there: its loads by
      every invocation took 13.9 of the frame's 26 ms on the GPU, then 0.7); the counts reset by a kernel
      (`mc-arena-reset-segments`), the allocation one invocation over the units in turn (`mc-arena-allocate-segments`:
-     their pages from one free stack; not a workgroup per unit, which would race on it; 1 ms for 1000), the tails a
-     workgroup row a unit (`mc-arena-tail-segments`).
+     their pages from one free stack; not a workgroup per unit, which would race on it; 1 ms for 1000; the
+     stack's size in a private variable from unit to unit: through the buffer, Metal's compiler read it stale), the
+     tails a workgroup row a unit (`mc-arena-tail-segments`).
    - **Draw arguments and counts**: the allocation writes per unit a record (its table's header, its first index);
      its draw arguments copied from it (the drawn count and the first index: the instance count is the render
      item's, written once), the records, the arena's free count and the field's records read back in one map.

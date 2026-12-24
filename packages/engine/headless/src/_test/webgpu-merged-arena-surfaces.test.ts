@@ -44,7 +44,9 @@ import {
   getVertexArenas,
   getVertexArenaStats,
   readArenaVertices,
+  type VertexArena,
 } from '@molstar/graphics/gl/compute/marching-cubes/arena';
+import { IsosurfaceTableHeader } from '@molstar/graphics/gl/compute/marching-cubes/page-size';
 import { SegmentTexels } from '@molstar/graphics/gl/renderable/schema';
 import { Scene } from '@molstar/graphics/gl/scene';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
@@ -231,6 +233,39 @@ async function loadMixedChains(plugin: HeadlessPluginContext) {
   const model = await plugin.builders.structure.createModel(trajectory);
   const cell = await plugin.builders.structure.createStructure(model);
   return cell.obj!.data as Structure;
+}
+
+/**
+ * Three chains of 600, 120 and 300 atoms in two frames, their surfaces all of small pages (one arena): in the second
+ * the largest chain drawn together (fewer pages: its surplus returned) and the others spread (more pages)
+ */
+async function loadUnevenChains(plugin: HeadlessPluginContext) {
+  const frame = (first: number, others: number) => [
+    ...globulePdb(600, 'A', 0, first),
+    ...globulePdb(120, 'B', 40, others),
+    ...globulePdb(300, 'C', 80, others),
+  ];
+  const lines = ['MODEL        1', ...frame(1.2, 1), 'ENDMDL', 'MODEL        2', ...frame(0.6, 1.2), 'ENDMDL'];
+  const data = await plugin.builders.data.rawData({ data: `${lines.join('\n')}\nEND\n`, label: 'uneven chains' });
+  const trajectory = await plugin.builders.structure.parseTrajectory(data, 'pdb');
+  const model = await plugin.builders.structure.createModel(trajectory);
+  const cell = await plugin.builders.structure.createStructure(model);
+  const first = cell.obj!.data as Structure;
+  const next = trajectory.obj!.data.getFrameAtIndex(1);
+  return { first, second: first.remapModel(Task.is(next) ? await next.run() : next) };
+}
+
+/** The vertex pages of each of `members` (its page table's), and the free ones of `arena` (its free stack's) */
+async function readPages(members: readonly any[], arena: VertexArena) {
+  const pages: number[][] = [];
+  for (const { values } of members) {
+    const table = values.sIsoTable.ref.value as StorageBuffer;
+    const base = values.uIsoTableBase.ref.value as number;
+    const count = new Uint32Array(await table.readAsync(base * 4, IsosurfaceTableHeader * 4))[1];
+    pages.push(Array.from(new Uint32Array(await table.readAsync((base + IsosurfaceTableHeader) * 4, count * 4))));
+  }
+  const stack = new Uint32Array(await arena.free.readAsync());
+  return { pages, free: Array.from(stack.subarray(1, stack[0] + 1)) };
 }
 
 /** `count` chains of 300 atoms in a row, 30 Å apart: each a GPU surface of small pages */
@@ -1144,6 +1179,45 @@ describe.skipIf(!WebGPU.module)('surfaces in the vertex arena merged', () => {
     },
     60_000,
   );
+
+  it("gives each unit of a batch pages of its own: units of different sizes, one's surplus taken by the next", async () => {
+    // a context of its own: its arena's pages all these surfaces' or free
+    const plugin = await createPlugin();
+    try {
+      const graphics = plugin.canvas3d!.graphics as GraphicsContext;
+      const { first, second } = await loadUnevenChains(plugin);
+      const repr = await surfaceRepr(plugin, first, 'merged');
+      const counts: number[][] = [];
+      for (const structure of [first, second]) {
+        if (structure === second) {
+          await repr.createOrUpdate({}, second).run();
+          await graphics.resources.pending.whenReady();
+        }
+        expect(repr.renderObjects).toHaveLength(1);
+        const members = getMergedMembers(repr.renderObjects[0] as any);
+        expect(members).toHaveLength(3);
+        const arenas = getVertexArenas(graphics.compute!);
+        expect(arenas).toHaveLength(1);
+        const { pages, free } = await readPages(members, arenas[0]);
+        // every page of one surface or free, once: none of two surfaces (one's vertices over the other's), none lost
+        const all = [...pages.flat(), ...free].sort((a, b) => a - b);
+        expect(all).toEqual(Array.from({ length: arenas[0].pageCount }, (_, i) => i));
+        counts.push(pages.map((p) => p.length));
+      }
+      // units of several pages each, of different sizes; the largest's fewer in the second frame, the others' more
+      expect(new Set(counts[0]).size).toBe(3);
+      expect(Math.min(...counts[0])).toBeGreaterThan(1);
+      const largest = counts[0].indexOf(Math.max(...counts[0]));
+      for (let i = 0; i < 3; ++i) {
+        if (i === largest) expect(counts[1][i]).toBeLessThan(counts[0][i]);
+        else expect(counts[1][i]).toBeGreaterThan(counts[0][i]);
+      }
+      repr.destroy();
+      expect(graphics.takeErrors?.() ?? []).toEqual([]);
+    } finally {
+      plugin.dispose();
+    }
+  });
 
   it('draw the units of one arena merged as each unit alone: each segment from its page table', {
     tags: ['medium'],
