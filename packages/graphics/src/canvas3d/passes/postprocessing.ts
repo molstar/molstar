@@ -357,6 +357,12 @@ export class PostprocessingPass {
    */
   screenScale = 1;
 
+  /**
+   * the kernel the occlusion samples with (`SsaoPass.kernel`), 0 a frame's own: multi-sampling's samples that draw
+   * their own occlusion take one each
+   */
+  occlusionKernel = 0;
+
   private occlusionOffset: [x: number, y: number] = [0, 0];
   /** whether the occlusion drawn is reused, shifted (`setOcclusionOffset`): multi-sampling's samples after the first */
   get reusesOcclusion() {

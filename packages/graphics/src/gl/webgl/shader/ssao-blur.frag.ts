@@ -15,21 +15,7 @@ precision highp int;
 
 ${common}
 
-// the packed depth is linear and reversed (see the SSAO pass)
-float getViewZ(const in float depth) {
-    return depth * (uFar - uNear) - uFar;
-}
-
-// the background (far plane) at 0, packed as (0, 0); the near plane at 1, which
-// packUnitIntervalToRG stores as (0, 1) in the uint8 target and unpacks to 255/256, never 1.0, so the packed bytes
-// are tested
-bool isBackgroundPacked(const in vec2 packedDepth) {
-    return packedDepth.x == 0.0 && packedDepth.y == 0.0;
-}
-
-bool isNearClipPacked(const in vec2 packedDepth) {
-    return packedDepth.x == 0.0 && packedDepth.y == 1.0;
-}
+// the texels packed as the SSAO pass writes them (the common chunk's packed SSAO texel)
 
 bool outsideBounds(const in vec2 p) {
     return p.x < uBounds.x || p.y < uBounds.y || p.x > uBounds.z || p.y > uBounds.w;
@@ -48,21 +34,20 @@ void main(void) {
     vec2 coords = gl_FragCoord.xy / uTexSize;
 
     vec4 selfSsaoDepth = texture2D(tSsaoDepth, coords);
-    vec2 packedDepth = selfSsaoDepth.zw;
+    vec3 packedDepth = selfSsaoDepth.yzw;
 
     if (outsideBounds(coords)) {
-        gl_FragColor = vec4(packUnitIntervalToRG(1.0), packedDepth);
+        gl_FragColor = vec4(1.0, packedDepth);
         return;
     }
 
-    float selfDepth = unpackRGToUnitInterval(packedDepth);
-    // (if background and if second pass) or if near clip
-    if ((isBackgroundPacked(packedDepth) && uBlurDirectionY != 0.0) || isNearClipPacked(packedDepth)) {
-        gl_FragColor = vec4(packUnitIntervalToRG(1.0), packedDepth);
+    // the background and what the near plane clips: not occluded, and no tap of another texel
+    if (isSsaoBackground(packedDepth) || isSsaoNearClip(packedDepth)) {
+        gl_FragColor = vec4(1.0, packedDepth);
         return;
     }
 
-    float selfViewZ = getViewZ(selfDepth);
+    float selfViewZ = unpackSsaoViewZ(packedDepth, uNear, uFar);
     float pixelSize = getPixelSize(selfViewZ);
 
     vec2 offset = vec2(uBlurDirectionX, uBlurDirectionY) / uTexSize;
@@ -88,24 +73,23 @@ void main(void) {
 
         vec4 sampleSsaoDepth = texture2D(tSsaoDepth, sampleCoords);
 
-        float sampleDepth = unpackRGToUnitInterval(sampleSsaoDepth.zw);
-        if (isBackgroundPacked(sampleSsaoDepth.zw) || isNearClipPacked(sampleSsaoDepth.zw)) {
+        if (isSsaoBackground(sampleSsaoDepth.yzw) || isSsaoNearClip(sampleSsaoDepth.yzw)) {
             continue;
         }
 
-        float sampleViewZ = getViewZ(sampleDepth);
+        float sampleViewZ = unpackSsaoViewZ(sampleSsaoDepth.yzw, uNear, uFar);
         // the bias grows with the tap's distance on sloped surfaces (\`uBlurDepthSlope\`, multi-scale)
         if (abs(selfViewZ - sampleViewZ) >= max(uBlurDepthBias, uBlurDepthSlope * abs(float(i)) * pixelSize)) {
             continue;
         }
 
         float kernel = exp(-float(i * i) * invTwoSigmaSq);
-        float sampleValue = unpackRGToUnitInterval(sampleSsaoDepth.xy);
+        float sampleValue = sampleSsaoDepth.x;
 
         sum += kernel * sampleValue;
         kernelSum += kernel;
     }
-    // no sample within the depth bias (a background pixel of the first pass): the pixel unblurred
-    gl_FragColor = kernelSum == 0.0 ? selfSsaoDepth : vec4(packUnitIntervalToRG(sum / kernelSum), packedDepth);
+    // no sample within the depth bias: the pixel unblurred
+    gl_FragColor = kernelSum == 0.0 ? selfSsaoDepth : vec4(sum / kernelSum, packedDepth);
 }
 `;

@@ -49,7 +49,7 @@ same thing (package rules, tests, headers, changelog) the root wins.
    merge runs the quick lane of what its changes reach and their consumers, a gate as the manifest's "Gates run what
    their stage reached" says, the whole workspace's at the close; a lane's edit loop runs its folders.
 5. What must be drawn to be shown is shown on WebGPU (Dawn, the `WebGPU tests (Dawn)` job) or the native GL backend
-   (`pnpm test:native`), in the fewest cases; everything else in the quick lane, a time as `itWithin`.
+   (`pnpm test:native`), on both where its shader is written for both, in the fewest cases; everything else in the quick lane, a time as `itWithin`.
 6. Before calling work done, run the checks yourself, the repository's and these; a report is not proof.
 
 Everything in `.scaffolds/graphics/` is agent context: never auto-formatted, and machine-invariant (no local paths).
