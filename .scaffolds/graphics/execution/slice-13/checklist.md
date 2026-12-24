@@ -18,5 +18,5 @@
 - [x] A resolution that follows the view: cut (the author)
 - [x] Samples past the viewport: stay clamped (the author)
 - [x] The independent review's findings verified, fixed or listed (`39f7efabd`)
-- [ ] GATE: last
-- [ ] FINALIZE: the open items to `packages/graphics/TODO.md`; what the code follows into `_spec/effects.md`; the record; `state.md`'s closing line
+- [x] GATE: last (the author: "write the spec section in effects.md and finalize")
+- [x] FINALIZE: the open items to `packages/graphics/TODO.md`; what the code follows into `_spec/effects.md`; the record; `state.md`'s closing line (`d783c41c5`)

@@ -54,9 +54,9 @@ spacefill of the repository's example structure at 3072², the best of 4 runs of
 
 ## Questions for the next gate
 
-0. The near plane's test file: its three tests share one scene drawn once, in the quick lane. Recommended: leave it,
+0. (Not answered at the gate: carried to the package's TODO.) The near plane's test file: its three tests share one scene drawn once, in the quick lane. Recommended: leave it,
    since splitting it draws the scene on a second device for the medium tests and the file costs about a second; or
    tag all three medium and let the samples file's flat surface be the quick representative. Goes to: the last gate.
-1. The rules the code now follows (the packed texel's layout and markers, the tangent plane, the levels in reach, a
+1. (Answered: the author, "write the spec section in effects.md and finalize"; `_spec/effects.md`, section 3.) The rules the code now follows (the packed texel's layout and markers, the tangent plane, the levels in reach, a
    kernel a multi-sample) are in comments and tests only. Recommended: a section of `packages/graphics/_spec/effects.md`
    at Finalize, since a later change of either shader has nothing else to follow. Goes to: Finalize.
