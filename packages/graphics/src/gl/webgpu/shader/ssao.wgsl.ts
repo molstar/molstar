@@ -26,8 +26,9 @@ fn load_${name}(rect: vec4<f32>, t: vec2<f32>) -> vec4<f32> {
 }
 
 /**
- * Screen space ambient occlusion (StarCraft II AO, Filion and McNaughton 2008) into packed occlusion (rg) and depth
- * (ba); the transparent depths are read by the variants that include transparency.
+ * Screen space ambient occlusion (StarCraft II AO, Filion and McNaughton 2008) into a packed SSAO texel (occlusion in
+ * r, the view z in gba: the packing chunk's); the transparent depths are read by the variants that include
+ * transparency.
  */
 export const ssao_wgsl = (d: DefineLookup) => /* wgsl */ `
 ${packing_wgsl}
@@ -257,7 +258,9 @@ fn viewPos(coords: vec2<f32>, depth: f32) -> vec3<f32> {
 
 // adapted from https://gist.github.com/bgolus/a07ed65602c009d5e2f753826e8078a0
 fn viewNormalAtPixelPositionAccurate(vpos: vec2<f32>, transparentFlag: i32) -> vec3<f32> {
-    let texel = 1.0 / uObject.uTexSize;
+    // the neighbours are pixels of the full depth, not texels of the pass: at half its resolution a texel away is two
+    // pixels, the one between skipped
+    let texel = invDepthSize;
     let dx = vec2<f32>(texel.x, 0.0);
     // up, as in the GLSL program (uv has a top-left origin)
     let dy = vec2<f32>(0.0, -texel.y);
@@ -292,8 +295,16 @@ fn viewNormalAtPixelPositionAccurate(vpos: vec2<f32>, transparentFlag: i32) -> v
     let u = viewSpacePos_u - viewSpacePos_c;
 
     // current pixel's depth difference from slope of offset depth samples (non-linear depth values)
-    let he = abs((2.0 * H.xy - H.zw) - c);
-    let ve = abs((2.0 * V.xy - V.zw) - c);
+    // a side whose neighbour is no surface (the background, or what the near plane clips: its depth the plane's) is the
+    // last choice, of two such the same one: their difference is not a slope, and which is the smaller changes with
+    // the far plane (the background's depth is 0 whatever it is)
+    let clip = vec2<f32>(SsaoNearClipDepth);
+    let none = vec2<f32>(4.0);
+    // (one two pixels away that is no surface: not extrapolated from, the pixel's own depth in its place)
+    let hFar = select(H.zw, vec2<f32>(c), (H.zw == vec2<f32>(0.0)) | (H.zw >= clip));
+    let vFar = select(V.zw, vec2<f32>(c), (V.zw == vec2<f32>(0.0)) | (V.zw >= clip));
+    let he = select(abs((2.0 * H.xy - hFar) - c), none, (H.xy == vec2<f32>(0.0)) | (H.xy >= clip));
+    let ve = select(abs((2.0 * V.xy - vFar) - c), none, (V.xy == vec2<f32>(0.0)) | (V.xy >= clip));
 
     // horizontal and vertical diff with the smallest depth difference from slopes
     let hDeriv = select(r, l, he.x < he.y);

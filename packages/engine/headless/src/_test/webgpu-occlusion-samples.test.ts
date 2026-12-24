@@ -23,7 +23,7 @@ const Size = 128;
 /**
  * A structure as white spacefill without light on black (a pixel's red is how much the occlusion leaves of it), atoms
  * `sizeFactor` times their radius: `frames` draws and returns the last frame, `setOcclusion` the occlusion (off without
- * `samples`) and the multi-sampling (off without `sampleLevel`, each sample its own occlusion)
+ * `samples`), the multi-sampling (off without `sampleLevel`, each sample its own occlusion) and its resolution
  */
 async function createScene(source: string, format: 'mmcif' | 'pdb', sizeFactor: number) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
@@ -53,7 +53,7 @@ async function createScene(source: string, format: 'mmcif' | 'pdb', sizeFactor: 
   });
   const canvas = plugin.canvas3d!;
   const { postprocessing } = canvas.props;
-  const setOcclusion = (samples: number, sampleLevel?: number) =>
+  const setOcclusion = (samples: number, sampleLevel?: number, resolutionScale = 0.5) =>
     canvas.setProps({
       multiSample: {
         ...canvas.props.multiSample,
@@ -69,7 +69,7 @@ async function createScene(source: string, format: 'mmcif' | 'pdb', sizeFactor: 
         enabled: true,
         occlusion:
           samples > 0
-            ? { name: 'on', params: { ...PD.getDefaultValues(SsaoParams), samples } }
+            ? { name: 'on', params: { ...PD.getDefaultValues(SsaoParams), samples, resolutionScale } }
             : { name: 'off', params: {} },
         antialiasing: { name: 'off', params: {} },
       },
@@ -162,6 +162,40 @@ describe.skipIf(!WebGPU.module)('occlusion samples on WebGPU', () => {
       }
       expect(surface).toBeGreaterThan(1000);
       expect(sum / surface).toBeLessThan(1.8);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  // the normal is of a pixel and its neighbours in the full depth: at half the resolution a texel of the pass away is
+  // two pixels, the normals of small features off (a mean of 14.4 off the full resolution's, 10.6 with the adjacent ones)
+  it('takes the normal from adjacent pixels at half the resolution', { tags: ['medium'] }, async () => {
+    const file = path.resolve(import.meta.dirname, '../../../../../data/examples/1cbs_updated.cif');
+    const { plugin, canvas, frames, setOcclusion } = await createScene(fs.readFileSync(file, 'utf8'), 'mmcif', 1);
+    try {
+      const { center } = canvas.boundingSphere;
+      canvas.camera.setState(
+        {
+          target: Vec3.clone(center),
+          position: Vec3.add(Vec3(), center, Vec3.create(0, 0, 60)),
+          up: Vec3.create(0, 1, 0),
+        },
+        0,
+      );
+      canvas.camera.setFixedClip({ near: 35, far: 100 });
+      setOcclusion(256, undefined, 1);
+      const reference = await frames(3);
+      setOcclusion(256, undefined, 0.5);
+      const half = await frames(3);
+      let surface = 0;
+      let sum = 0;
+      for (let i = 0; i < reference.length; i += 4) {
+        if (reference[i] < 8) continue;
+        ++surface;
+        sum += Math.abs(half[i] - reference[i]);
+      }
+      expect(surface).toBeGreaterThan(1000);
+      expect(sum / surface).toBeLessThan(12.5);
     } finally {
       plugin.dispose();
     }

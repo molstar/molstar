@@ -239,6 +239,8 @@ vec3 readSampleDepth(const in vec2 coords, const in int level) {
 
 // adapted from https://gist.github.com/bgolus/a07ed65602c009d5e2f753826e8078a0
 vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transparentFlag) {
+    // the neighbours are pixels of the full depth (\`invDepthSize\`), not texels of the pass: at half its resolution a
+    // texel away is two pixels, the one between skipped
     // current pixel's depth
     float c = getDepth(vpos, transparentFlag);
 
@@ -247,25 +249,25 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
 
     // get depth values at 1 & 2 pixels offsets from current along the horizontal axis
     vec4 H = vec4(
-        getDepth(vpos + vec2(-1.0, 0.0) / uTexSize, transparentFlag),
-        getDepth(vpos + vec2( 1.0, 0.0) / uTexSize, transparentFlag),
-        getDepth(vpos + vec2(-2.0, 0.0) / uTexSize, transparentFlag),
-        getDepth(vpos + vec2( 2.0, 0.0) / uTexSize, transparentFlag)
+        getDepth(vpos + vec2(-1.0, 0.0) * invDepthSize, transparentFlag),
+        getDepth(vpos + vec2( 1.0, 0.0) * invDepthSize, transparentFlag),
+        getDepth(vpos + vec2(-2.0, 0.0) * invDepthSize, transparentFlag),
+        getDepth(vpos + vec2( 2.0, 0.0) * invDepthSize, transparentFlag)
     );
 
     // get depth values at 1 & 2 pixels offsets from current along the vertical axis
     vec4 V = vec4(
-        getDepth(vpos + vec2(0.0,-1.0) / uTexSize, transparentFlag),
-        getDepth(vpos + vec2(0.0, 1.0) / uTexSize, transparentFlag),
-        getDepth(vpos + vec2(0.0,-2.0) / uTexSize, transparentFlag),
-        getDepth(vpos + vec2(0.0, 2.0) / uTexSize, transparentFlag)
+        getDepth(vpos + vec2(0.0,-1.0) * invDepthSize, transparentFlag),
+        getDepth(vpos + vec2(0.0, 1.0) * invDepthSize, transparentFlag),
+        getDepth(vpos + vec2(0.0,-2.0) * invDepthSize, transparentFlag),
+        getDepth(vpos + vec2(0.0, 2.0) * invDepthSize, transparentFlag)
     );
 
     // get view space position at 1 pixel offsets in each major direction
-    vec3 viewSpacePos_l = screenSpaceToViewSpace(vec3(vpos + vec2(-1.0, 0.0) / uTexSize, H.x), uInvProjection);
-    vec3 viewSpacePos_r = screenSpaceToViewSpace(vec3(vpos + vec2( 1.0, 0.0) / uTexSize, H.y), uInvProjection);
-    vec3 viewSpacePos_d = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0,-1.0) / uTexSize, V.x), uInvProjection);
-    vec3 viewSpacePos_u = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0, 1.0) / uTexSize, V.y), uInvProjection);
+    vec3 viewSpacePos_l = screenSpaceToViewSpace(vec3(vpos + vec2(-1.0, 0.0) * invDepthSize, H.x), uInvProjection);
+    vec3 viewSpacePos_r = screenSpaceToViewSpace(vec3(vpos + vec2( 1.0, 0.0) * invDepthSize, H.y), uInvProjection);
+    vec3 viewSpacePos_d = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0,-1.0) * invDepthSize, V.x), uInvProjection);
+    vec3 viewSpacePos_u = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0, 1.0) * invDepthSize, V.y), uInvProjection);
 
     // get the difference between the current and each offset position
     vec3 l = viewSpacePos_c - viewSpacePos_l;
@@ -276,8 +278,16 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
     // current pixel's depth difference from slope of offset depth samples
     // differs from original article because we're using non-linear depth values
     // see article's comments
-    vec2 he = abs((2.0 * H.xy - H.zw) - c);
-    vec2 ve = abs((2.0 * V.xy - V.zw) - c);
+    // a side whose neighbour is no surface (the background, or what the near plane clips: its depth the plane's) is the
+    // last choice, of two such the same one: their difference is not a slope, and which is the smaller changes with
+    // the far plane (the background's depth is 0 whatever it is)
+    vec2 hNone = max(vec2(equal(H.xy, vec2(0.0))), step(vec2(SsaoNearClipDepth), H.xy));
+    vec2 vNone = max(vec2(equal(V.xy, vec2(0.0))), step(vec2(SsaoNearClipDepth), V.xy));
+    // (one two pixels away that is no surface: not extrapolated from, the pixel's own depth in its place)
+    vec2 hFar = mix(H.zw, vec2(c), max(vec2(equal(H.zw, vec2(0.0))), step(vec2(SsaoNearClipDepth), H.zw)));
+    vec2 vFar = mix(V.zw, vec2(c), max(vec2(equal(V.zw, vec2(0.0))), step(vec2(SsaoNearClipDepth), V.zw)));
+    vec2 he = mix(abs((2.0 * H.xy - hFar) - c), vec2(4.0), hNone);
+    vec2 ve = mix(abs((2.0 * V.xy - vFar) - c), vec2(4.0), vNone);
 
     // pick horizontal and vertical diff with the smallest depth difference from slopes
     vec3 hDeriv = he.x < he.y ? l : r;
