@@ -41,8 +41,8 @@ void main(void) {
         return;
     }
 
-    // (if background and if second pass) or if near clip
-    if ((isSsaoBackground(packedDepth) && uBlurDirectionY != 0.0) || isSsaoNearClip(packedDepth)) {
+    // the background and what the near plane clips: not occluded, and no tap of another texel
+    if (isSsaoBackground(packedDepth) || isSsaoNearClip(packedDepth)) {
         gl_FragColor = vec4(1.0, packedDepth);
         return;
     }
@@ -89,7 +89,7 @@ void main(void) {
         sum += kernel * sampleValue;
         kernelSum += kernel;
     }
-    // no sample within the depth bias (a background pixel of the first pass): the pixel unblurred
+    // no sample within the depth bias: the pixel unblurred
     gl_FragColor = kernelSum == 0.0 ? selfSsaoDepth : vec4(sum / kernelSum, packedDepth);
 }
 `;

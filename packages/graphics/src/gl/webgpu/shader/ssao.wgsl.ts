@@ -237,6 +237,13 @@ fn viewPos(coords: vec2<f32>, depth: f32) -> vec3<f32> {
     return screenSpaceToViewSpace(vec3<f32>(coords, depth), uObject.uInvProjection);
 }
 
+// the z of \`viewPos\`: the inverse projection's rows of z and w alone (a sample needs no more)
+fn viewPosZ(coords: vec2<f32>, depth: f32) -> f32 {
+    let p = vec3<f32>(coords.x * 2.0 - 1.0, 1.0 - coords.y * 2.0, depth);
+    let m = uObject.uInvProjection;
+    return (m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]) / (m[0][3] * p.x + m[1][3] * p.y + m[2][3] * p.z + m[3][3]);
+}
+
 // adapted from https://gist.github.com/bgolus/a07ed65602c009d5e2f753826e8078a0
 fn viewNormalAtPixelPositionAccurate(vpos: vec2<f32>, transparentFlag: i32) -> vec3<f32> {
     let texel = 1.0 / uObject.uTexSize;
@@ -247,17 +254,6 @@ fn viewNormalAtPixelPositionAccurate(vpos: vec2<f32>, transparentFlag: i32) -> v
     // current pixel's depth and view space position
     let c = getDepth(vpos, transparentFlag);
     let viewSpacePos_c = viewPos(vpos, c);
-
-    // view space positions at 1 pixel offsets in each major direction
-    let viewSpacePos_l = viewPos(vpos - dx, getDepth(vpos - dx, transparentFlag));
-    let viewSpacePos_r = viewPos(vpos + dx, getDepth(vpos + dx, transparentFlag));
-    let viewSpacePos_d = viewPos(vpos - dy, getDepth(vpos - dy, transparentFlag));
-    let viewSpacePos_u = viewPos(vpos + dy, getDepth(vpos + dy, transparentFlag));
-
-    let l = viewSpacePos_c - viewSpacePos_l;
-    let r = viewSpacePos_r - viewSpacePos_c;
-    let d = viewSpacePos_c - viewSpacePos_d;
-    let u = viewSpacePos_u - viewSpacePos_c;
 
     // depth values at 1 & 2 pixels offsets from current along the horizontal and vertical axes
     let H = vec4<f32>(
@@ -272,6 +268,17 @@ fn viewNormalAtPixelPositionAccurate(vpos: vec2<f32>, transparentFlag: i32) -> v
         getDepth(vpos - 2.0 * dy, transparentFlag),
         getDepth(vpos + 2.0 * dy, transparentFlag)
     );
+
+    // view space positions at 1 pixel offsets in each major direction
+    let viewSpacePos_l = viewPos(vpos - dx, H.x);
+    let viewSpacePos_r = viewPos(vpos + dx, H.y);
+    let viewSpacePos_d = viewPos(vpos - dy, V.x);
+    let viewSpacePos_u = viewPos(vpos + dy, V.y);
+
+    let l = viewSpacePos_c - viewSpacePos_l;
+    let r = viewSpacePos_r - viewSpacePos_c;
+    let d = viewSpacePos_c - viewSpacePos_d;
+    let u = viewSpacePos_u - viewSpacePos_c;
 
     // current pixel's depth difference from slope of offset depth samples (non-linear depth values)
     let he = abs((2.0 * H.xy - H.zw) - c);
@@ -304,7 +311,7 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
     #endif
             let sampleDepth = getSampleDepth(coords, selfCoords);
             if (!isBackground(sampleDepth)) {
-                let sampleViewZ = viewPos(coords, sampleDepth).z;
+                let sampleViewZ = viewPosZ(coords, sampleDepth);
                 sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - sampleViewZ)) * bias;
             }
     #if defined(dIllumination)
@@ -313,7 +320,7 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
     #if defined(dIncludeTransparent)
         let sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(coords, selfCoords);
         if (!isBackground(sampleDepthWithAlpha.x)) {
-            let sampleViewZWithAlpha = viewPos(coords, sampleDepthWithAlpha.x).z;
+            let sampleViewZWithAlpha = viewPosZ(coords, sampleDepthWithAlpha.x);
             sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - sampleViewZWithAlpha)) * bias * sampleDepthWithAlpha.y);
         }
     #endif

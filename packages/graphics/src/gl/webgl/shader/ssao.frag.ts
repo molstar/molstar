@@ -222,18 +222,6 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
     // get current pixel's view space position
     vec3 viewSpacePos_c = screenSpaceToViewSpace(vec3(vpos, c), uInvProjection);
 
-    // get view space position at 1 pixel offsets in each major direction
-    vec3 viewSpacePos_l = screenSpaceToViewSpace(vec3(vpos + vec2(-1.0, 0.0) / uTexSize, getDepth(vpos + vec2(-1.0, 0.0) / uTexSize, transparentFlag)), uInvProjection);
-    vec3 viewSpacePos_r = screenSpaceToViewSpace(vec3(vpos + vec2( 1.0, 0.0) / uTexSize, getDepth(vpos + vec2( 1.0, 0.0) / uTexSize, transparentFlag)), uInvProjection);
-    vec3 viewSpacePos_d = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0,-1.0) / uTexSize, getDepth(vpos + vec2( 0.0,-1.0) / uTexSize, transparentFlag)), uInvProjection);
-    vec3 viewSpacePos_u = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0, 1.0) / uTexSize, getDepth(vpos + vec2( 0.0, 1.0) / uTexSize, transparentFlag)), uInvProjection);
-
-    // get the difference between the current and each offset position
-    vec3 l = viewSpacePos_c - viewSpacePos_l;
-    vec3 r = viewSpacePos_r - viewSpacePos_c;
-    vec3 d = viewSpacePos_c - viewSpacePos_d;
-    vec3 u = viewSpacePos_u - viewSpacePos_c;
-
     // get depth values at 1 & 2 pixels offsets from current along the horizontal axis
     vec4 H = vec4(
         getDepth(vpos + vec2(-1.0, 0.0) / uTexSize, transparentFlag),
@@ -250,6 +238,18 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
         getDepth(vpos + vec2(0.0, 2.0) / uTexSize, transparentFlag)
     );
 
+    // get view space position at 1 pixel offsets in each major direction
+    vec3 viewSpacePos_l = screenSpaceToViewSpace(vec3(vpos + vec2(-1.0, 0.0) / uTexSize, H.x), uInvProjection);
+    vec3 viewSpacePos_r = screenSpaceToViewSpace(vec3(vpos + vec2( 1.0, 0.0) / uTexSize, H.y), uInvProjection);
+    vec3 viewSpacePos_d = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0,-1.0) / uTexSize, V.x), uInvProjection);
+    vec3 viewSpacePos_u = screenSpaceToViewSpace(vec3(vpos + vec2( 0.0, 1.0) / uTexSize, V.y), uInvProjection);
+
+    // get the difference between the current and each offset position
+    vec3 l = viewSpacePos_c - viewSpacePos_l;
+    vec3 r = viewSpacePos_r - viewSpacePos_c;
+    vec3 d = viewSpacePos_c - viewSpacePos_d;
+    vec3 u = viewSpacePos_u - viewSpacePos_c;
+
     // current pixel's depth difference from slope of offset depth samples
     // differs from original article because we're using non-linear depth values
     // see article's comments
@@ -264,6 +264,13 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
     vec3 viewNormal = normalize(cross(hDeriv, vDeriv));
 
     return viewNormal;
+}
+
+// the z of \`screenSpaceToViewSpace\`: the inverse projection's rows of z and w alone (a sample needs no more)
+float getViewZ(const in vec2 coords, const in float depth) {
+    vec3 p = vec3(coords * 2.0 - 1.0, depthToClipZ(depth));
+    mat4 m = uInvProjection;
+    return (m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]) / (m[0][3] * p.x + m[1][3] * p.y + m[2][3] * p.z + m[3][3]);
 }
 
 float getPixelSize(const in vec2 coords, const in float depth) {
@@ -328,7 +335,7 @@ void main(void) {
                 #endif
                         float sampleDepth = getSampleDepth(offset.xy, selfCoords);
                         if (!isBackground(sampleDepth)) {
-                            float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
+                            float sampleViewZ = getViewZ(offset.xy, sampleDepth);
                             sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZ));
                         }
                 #ifdef dIllumination
@@ -337,7 +344,7 @@ void main(void) {
                 #if defined(dIncludeTransparent)
                     vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords);
                     if (!isBackground(sampleDepthWithAlpha.x))  {
-                        float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
+                        float sampleViewZWithAlpha = getViewZ(offset.xy, sampleDepthWithAlpha.x);
                         sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
                     }
                 #endif
@@ -363,7 +370,7 @@ void main(void) {
             #endif
                     float sampleDepth = getSampleDepth(offset.xy, selfCoords);
                     if (!isBackground(sampleDepth)) {
-                        float sampleViewZ = screenSpaceToViewSpace(vec3(offset.xy, sampleDepth), uInvProjection).z;
+                        float sampleViewZ = getViewZ(offset.xy, sampleDepth);
                         sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZ));
                     }
             #ifdef dIllumination
@@ -372,7 +379,7 @@ void main(void) {
             #if defined(dIncludeTransparent)
                 vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords);
                 if (!isBackground(sampleDepthWithAlpha.x)) {
-                    float sampleViewZWithAlpha = screenSpaceToViewSpace(vec3(offset.xy, sampleDepthWithAlpha.x), uInvProjection).z;
+                    float sampleViewZWithAlpha = getViewZ(offset.xy, sampleDepthWithAlpha.x);
                     sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
                 }
             #endif

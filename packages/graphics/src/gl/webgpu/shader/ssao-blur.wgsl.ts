@@ -39,8 +39,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         return vec4<f32>(1.0, packedDepth);
     }
 
-    // (if background and if second pass) or if near clip
-    if ((isSsaoBackground(packedDepth) && uObject.uBlurDirectionY != 0.0) || isSsaoNearClip(packedDepth)) {
+    // the background and what the near plane clips: not occluded, and no tap of another texel
+    if (isSsaoBackground(packedDepth) || isSsaoNearClip(packedDepth)) {
         return vec4<f32>(1.0, packedDepth);
     }
 
@@ -85,7 +85,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         sum += kernel * sampleValue;
         kernelSum += kernel;
     }
-    // no sample within the depth bias (a background pixel of the first pass): the pixel unblurred
+    // no sample within the depth bias: the pixel unblurred
     if (kernelSum == 0.0) {
         return selfSsaoDepth;
     }
