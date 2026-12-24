@@ -8,8 +8,8 @@
 // loading area's (`data.load-*`), added beside these entries.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { Mmcif } from '@molstar/plugin/state/formats/trajectory/mmcif';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import { Mmcif } from '@molstar/engine/state/formats/trajectory/mmcif';
 import { optional } from '../../models/scene-edit.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature } from '../../spec.js';
 

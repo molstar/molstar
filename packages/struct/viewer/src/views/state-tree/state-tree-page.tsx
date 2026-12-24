@@ -14,25 +14,21 @@
 // state is `StateTreePageModel`'s; every action a command. A chunk of its own (`state-tree-view.ts`).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { ParamsEditors, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { selectionOfOne, Tree, type TreeRowView } from '@molstar/ui/components/tree/tree';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewSplit } from '@molstar/ui/shell/view-split';
-import {
-  PinnedHeader,
-  RowMore,
-  ViewEmpty,
-  ViewError,
-  ViewRow,
-  ViewStack,
-  ViewToolbar,
-} from '@molstar/ui/shell/view-frame';
+import { ViewSplit } from '@molstar/ui/components/view/view-split';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty, ViewError, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { StateNode } from '@molstar/struct-plugin/default';
 import type { StructViewContext } from '../../spec.js';
@@ -126,25 +122,10 @@ function Mark(props: { icon: IconName; tip: string | ReadonlyState<string>; fail
   );
 }
 
-/** Opens a cell's "…" (or the root's Add) at a point, read as it opens. */
-function openMenu(
-  model: StateTreePageModel,
-  ref: string,
-  anchor: HTMLElement,
-  at?: { x: number; y: number },
-  button?: boolean,
-) {
-  const r = anchor.getBoundingClientRect();
+/** Opens a cell's "…" (or the root's Add), its rows read first; none where its page closed meanwhile (`openMenu`). */
+function openCellMenu(model: StateTreePageModel, ref: string, anchor: HTMLElement, at: MenuAt) {
   void model.menu(ref).then((items) => {
-    if (!items.length || !anchor.isConnected) return;
-    openContextMenu(
-      anchor.closest<HTMLElement>('.msui-root') ?? document.body,
-      at ?? { x: r.left, y: r.bottom },
-      items,
-      undefined,
-      // from its "…": the button is its anchor (read after the press: a second press closes it, ui's installMenuPress)
-      button ? { anchor } : undefined,
-    );
+    if (items.length) openMenu(at, items, { from: anchor });
   });
 }
 
@@ -152,7 +133,7 @@ function MoreButton(props: { model: StateTreePageModel; ref: string; label: Read
   return (
     <RowMore
       label={derive(props.label, (l) => `More for ${l}`)}
-      open={(el) => openMenu(props.model, props.ref, el, undefined, true)}
+      open={(el, at) => openCellMenu(props.model, props.ref, el, at)}
     />
   );
 }
@@ -235,7 +216,7 @@ function CellTree(props: { model: StateTreePageModel }) {
           onPick={(r) => model.pick(r.ref)}
           // Space shows or hides the cell, as its eye
           onShowHide={(r) => void model.toggleVisible(r.ref)}
-          onMenu={(r, at, anchor) => openMenu(model, r.ref, anchor, at)}
+          onMenu={(r, at, anchor) => openCellMenu(model, r.ref, anchor, at)}
           aria-label="State tree"
           edge
           render={(r) => rowView(model, r)}
@@ -301,15 +282,16 @@ function ParamsWell(props: {
             trailing={derive(draft.dirty, (d) => (d.length ? `${d.length} changed` : ''))}
             footer={() => (
               <ActionFooter
-                label="Update"
-                disabled={derive([draft.dirty, failed], (d, f) => !d.length || f)}
-                reason={derive([draft.dirty, failed], (d, f) =>
-                  f ? 'It failed: Retry it, or remove it' : d.length ? undefined : 'Nothing changed',
-                )}
+                action={{
+                  label: 'Update',
+                  reason: derive([draft.dirty, failed], (d, f) =>
+                    f ? 'It failed: Retry it, or remove it' : d.length ? undefined : 'Nothing changed',
+                  ),
+                  run: () => void draft.update(),
+                }}
                 busy={draft.busy}
                 info={info}
                 onReset={() => void draft.reset()}
-                onApply={() => void draft.update()}
               />
             )}
           >
@@ -326,6 +308,7 @@ function ParamsWell(props: {
                 <ParamsForm
                   form={form}
                   editors={editors}
+                  legend={LegendView}
                   describe={(path, param) => {
                     // a representation's choice: an extension's editor claims its params by its provider
                     const kind = Providers[path];
@@ -441,6 +424,7 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
                 title="Cancel"
                 aria-label="Cancel"
                 icon={<Icon name="x" />}
+                reason={adding.held}
                 onClick={() => model.cancelAdding()}
               />
             }
@@ -457,18 +441,17 @@ function AddingView(props: { model: StateTreePageModel; adding: ApplyDraft }) {
               open
               footer={() => (
                 <ActionFooter
-                  label={adding.kind === 'action' ? 'Apply' : 'Add'}
+                  action={{ label: adding.kind === 'action' ? 'Apply' : 'Add', run: () => void model.applyAdding() }}
                   busy={adding.busy}
                   onReset={() => form.reset()}
-                  secondary={{ label: 'Cancel', onClick: () => model.cancelAdding() }}
-                  onApply={() => void model.applyAdding()}
+                  secondary={{ label: 'Cancel', reason: adding.held, run: () => model.cancelAdding() }}
                 />
               )}
             >
               {() =>
                 Object.keys(form.params).length ? (
                   <div style="display: grid;" data-state-tree-form="">
-                    <ParamsForm form={form} />
+                    <ParamsForm form={form} legend={LegendView} />
                   </div>
                 ) : (
                   <ViewRow label="No parameters" description="It takes none." />

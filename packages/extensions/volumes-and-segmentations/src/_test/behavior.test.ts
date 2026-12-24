@@ -5,8 +5,8 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { LoadVolseg, Volseg } from '@molstar/volumes-and-segmentations-extension';
 
 const actionCount = (plugin: PluginContext) => {

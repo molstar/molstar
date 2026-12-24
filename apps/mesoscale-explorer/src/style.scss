@@ -1,6 +1,6 @@
 @use 'sass:color';
 
-@use 'pkg:@molstar/plugin-ui/skin/base/_colors.scss' with (
+@use 'pkg:@molstar/plugin-ui-v5/skin/base/_colors.scss' with (
   $default-background: #2d3e50,
   $font-color: #edf1f2,
   $hover-font-color: #3b9ad9,
@@ -20,8 +20,8 @@
   $color-adjust-sign: -1
 );
 
-@use 'pkg:@molstar/plugin-ui/skin/base/base.scss';
-@use 'pkg:@molstar/plugin-ui/skin/base/_vars.scss' as *;
+@use 'pkg:@molstar/plugin-ui-v5/skin/base/base.scss';
+@use 'pkg:@molstar/plugin-ui-v5/skin/base/_vars.scss' as *;
 
 a {
   color: $font-color;

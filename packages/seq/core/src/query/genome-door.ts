@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genome forms' door (_spec/README.md "Queries", Forms): `sequence`, `locus` and `block` are loaded the first time
+// The genome forms' door (_spec/themes-and-queries.md "Queries", Forms): `sequence`, `locus` and `block` are loaded the first time
 // a query names one (or a spec holds an assembly: resolve's genome chunk loads them with it). Until they land the form
 // waits (incomplete, so its address is `waiting`), never unknown.
 

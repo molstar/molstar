@@ -19,7 +19,7 @@ import { endsIn, type PairsPrep } from './pairs-lay.js';
 import type { PairsReadOptions } from './pairs-reader.js';
 import { Gather, withData } from './pairs-region.js';
 
-// Held pairs by the pairs level (_spec/README.md "Render", The pairs layer: held pairs past the gate): a held table
+// Held pairs by the pairs level (_spec/render-bridges.md "Render", The pairs layer: held pairs past the gate): a held table
 // (inline pairs, a small generated genome's links, inline links over an assembly on its blocks) whose pairs the arcs
 // reach (`inView`) pass `pairs.maxArcs` is binned as the store's summaries bin a level-1 source's pairs: levels
 // `summaries.factor` apart up to the longest system, each from the one below, only those that halve the rows below

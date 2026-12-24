@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The hover card (_spec/README.md "Behaviors", hoverCard; "Ports", Hover card) and the keys panel: the card's content
+// The hover card (_spec/behaviors.md "Behaviors", hoverCard; "Ports", Hover card) and the keys panel: the card's content
 // is the announcer's description of the place (a letter in its numberings, an item, a value, a grid cell, a pair, a
 // row, a block's copy), headless on the HoverModel; its place is beside the pointer, never over the hovered box and
 // inside the view; it shows on rest and hides on a drag, on Esc and on leave; a rectangle dragged on a grid shows its
@@ -14,7 +14,7 @@
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import type { Hit as RenderHit } from '@molstar/seq-core/render';
 import { DomHost } from '@molstar/ui/dom';
-import { formatChord } from '@molstar/ui/commands/keys';
+import { formatChord } from '@molstar/ui/keys/keys';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Announcer } from '../announcer.js';
 import { parseChord } from '../bindings.js';
@@ -23,7 +23,7 @@ import { viewerItem } from '../config.js';
 import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { Describer } from '../describe.js';
 import { type CardBox, type HoverCard, type HoverCardPlace, placeCard } from '../hover-card.js';
-import { describeKeys } from '../keys.js';
+import { describeKeys, keyBindings } from '../keys.js';
 import { HoverCardProvider } from '../behaviors/hover-card.js';
 import { KeysPanelProvider } from '../behaviors/keys-panel.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
@@ -710,7 +710,7 @@ describe('the hover card’s place and its life', () => {
     v.input.down(...at(2, 2));
     v.input.move(...at(3, 3));
     v.input.move(...at(5, 4));
-    // a drag's moves land on the next frame (_spec/README.md "SelectionModel and HighlightModel", Drags)
+    // a drag's moves land on the next frame (_spec/models.md "SelectionModel and HighlightModel", Drags)
     frames.flush();
     frames.timers.fire();
     const shown = v.behavior(HoverCardProvider)!.shown.value;
@@ -767,6 +767,9 @@ describe('the hover card’s place and its life', () => {
     v.input.move(...letterPoint(v, 12));
     clock += 500;
     frames.timers.fire();
+    // its DOM a lazy chunk, asked for at the first card (a pointer onto the canvas asks before)
+    expect(target.querySelector('.seq-hover-card')).toBeNull();
+    await v.behavior(HoverCardProvider)!.loaded();
     const el = target.querySelector<HTMLElement>('.seq-hover-card')!;
     expect(el.classList.contains('msui-surface')).toBe(true);
     expect(el.getAttribute('aria-hidden')).toBe('true');
@@ -812,6 +815,21 @@ describe('the keys panel', () => {
     expect(v.config.view.keys['rows.zoom-in']).toEqual([']']);
   });
 
+  it('says each gesture once as caps, with all it works on', async () => {
+    const v = await make(cardSpec());
+    const entries = describeKeys(v, true).flatMap((g) => g.entries);
+    const pan = entries.find((e) => e.action === 'pan')!;
+    expect(pan.ways).toContainEqual({ input: ['Drag'], on: 'on an axis, empty space, a track’s label' });
+    expect(pan.ways).toContainEqual({ input: ['Space', 'Drag'] });
+    expect(entries.find((e) => e.action === 'drag-add')!.ways).toEqual([
+      { input: ['⌘', 'Drag'], on: 'on data, an item' },
+    ]);
+    // the library's list: a method that is no key is there too
+    const listed = keyBindings(v, true).flatMap((g) => g.bindings);
+    expect(listed).toHaveLength(entries.length);
+    expect(listed.find((b) => b.action === 'Pan')).toMatchObject({ input: pan.ways[0].input, or: pan.ways.slice(1) });
+  });
+
   it('opens with ?, draws the list, and closes with Esc', async () => {
     vi.stubGlobal('ResizeObserver', undefined);
     const target = document.createElement('div');
@@ -821,50 +839,55 @@ describe('the keys panel', () => {
     expect(target.querySelector('.seq-keys-panel')).toBeNull();
     expect(v.input.key({ key: '?', shiftKey: true })).toBe(true);
     await v.settle();
-    const panel = target.querySelector<HTMLElement>('.seq-keys-panel')!;
-    expect(panel.style.display).toBe('');
-    expect(panel.getAttribute('aria-label')).toBe('Keys and gestures');
-    expect(panel.textContent).toContain('Zoom in');
+    const panel = target.querySelector<HTMLElement>('.seq-keys-panel [data-msui-card]')!;
+    expect(document.getElementById(panel.getAttribute('aria-labelledby')!)!.textContent).toBe('Keys and gestures');
+    const row = (action: string) =>
+      [...panel.querySelectorAll('dt')].find((t) => t.textContent === action)!.nextElementSibling!;
+    expect([...row('Zoom in').querySelectorAll('kbd kbd')].map((k) => k.textContent)).toEqual(['=', '+']);
+    // what is no key is said too
+    expect(row('Pan').textContent).toContain('Dragon an axis');
     // Esc closes it, and nothing else (a selection stays)
     v.addresses.select('/data/h/(range :from 1 :to 4)');
     expect(v.input.key({ key: 'Escape' })).toBe(true);
-    expect(panel.style.display).toBe('none');
+    expect(target.querySelector('.seq-keys-panel')).toBeNull();
     expect(v.selection.value.value.location.parts.length).toBeGreaterThan(0);
   });
-  it('keeps its keys: Enter on Close closes it, arrows move no cursor; the focus comes back to what opened it', async () => {
+  it('keeps its keys: its Close closes it, arrows move no cursor; the focus comes back to what opened it', async () => {
     vi.stubGlobal('ResizeObserver', undefined);
     const target = document.createElement('div');
     document.body.append(target);
     const v = await make(cardSpec(), { target });
     const container = target.querySelector<HTMLElement>('[role="application"]')!;
     const key = (el: Element, k: string) =>
-      el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-    // opened from the canvas: its Close button takes the focus (once its DOM landed)
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, composed: true }));
+    const panel = () => target.querySelector<HTMLElement>('.seq-keys-panel');
+    const closeOf = () => panel()!.querySelector<HTMLElement>('button[aria-label="Close"]')!;
+    const cardOf = () => panel()!.querySelector<HTMLElement>('[data-msui-card]')!;
+    // opened from the canvas: the card takes the focus (once its DOM landed), none of its buttons: no tip opens with it
     container.focus();
     key(container, '?');
     await v.settle();
-    const panel = target.querySelector<HTMLElement>('.seq-keys-panel')!;
-    expect(panel.style.display).toBe('');
-    const close = panel.querySelector('button')!;
-    expect(document.activeElement).toBe(close);
+    expect(document.activeElement).toBe(cardOf());
     // an arrow in the panel stays there: the cursor does not move
-    key(close, 'ArrowRight');
+    key(closeOf(), 'ArrowRight');
     expect(v.selection.cursor.value).toBeUndefined();
-    // Enter on Close closes it; the focus is the canvas's again
-    key(close, 'Enter');
-    expect(panel.style.display).toBe('none');
+    // Close closes it; the focus is the canvas's again
+    closeOf().click();
+    expect(panel()).toBeNull();
     expect(document.activeElement).toBe(container);
     // opened from another control (a toolbar's button): Esc on the panel closes it and gives that control the focus
     const button = document.createElement('button');
     document.body.append(button);
     button.focus();
     await v.execute('help.keys', {});
-    // drawn again as it opens: its Close button is a new one
-    const again = panel.querySelector('button')!;
-    expect(document.activeElement).toBe(again);
-    key(again, 'Escape');
-    expect(panel.style.display).toBe('none');
+    expect(document.activeElement).toBe(cardOf());
+    key(cardOf(), 'Escape');
+    expect(panel()).toBeNull();
     expect(document.activeElement).toBe(button);
+    // retired while it is open: nothing of it is left
+    await v.execute('help.keys', {});
+    v.retire();
+    expect(panel()).toBeNull();
   });
 
   it('the pointer onto the panel leaves the view: its hover cleared (overlays own their events)', async () => {

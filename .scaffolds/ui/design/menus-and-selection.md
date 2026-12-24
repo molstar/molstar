@@ -25,7 +25,8 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
 
 - **`ContextMenus`** (`components/context-menu/routes.ts`, DOM-free model plus its view): the app declares
   `kindOf(target): string`, and routes per kind, each `{ rows(target): readonly MenuRow[]; more?(target) }`; a row is
-  a command row (`commandItem`, commands › 7: its title, icon, key and `when` reason) or a choice (a submenu). Several
+  an action (action › 1; one that names a command says its title, icon, key and `when` reason, commands › 7) or a choice
+  (a submenu). Several
   contributors add rows to a kind by name (`after?: rowId`), merged in registration order. The menu shows at most
   `MenuMostRows` (9) rows, the rest under a separated **More…**. Why: a menu is read at a glance; past nine it is
   searched, and the command menu is for that.
@@ -44,7 +45,7 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
 
 ### M2. One selection grammar in every list
 
-- **`ListSelection<K>`** (`selection/list-selection.ts`, DOM-free): bound to a selection the app owns through a port
+- **`ListSelection<K>`** (`components/selection/list-selection.ts`, DOM-free): bound to a selection the app owns through a port
   (`{ value: ReadonlyState<ReadonlySet<K>>; set(keys: readonly K[]): void; clear(): void }`), over the rows as shown
   (`rows: () => readonly K[]`, the filter's hits); its own state is only the anchor. `click(key)` sets the anchor and
   selects it alone (or the app's `selectOne`); `toggle(key)` (Mod) sets the anchor and toggles; `extend(key)` (Shift)
@@ -59,7 +60,7 @@ declares the kinds, the rows, the levels and the words; `@molstar/ui` gives the 
   field's keys are never taken.
 - **`Tree` and the lists take it**: `Tree`'s `selected` (one key) is replaced by `selection?: ListSelection<string>`
   (`aria-multiselectable`, `aria-selected` per row, each member lit); one key is a selection of one, its callers in
-  Struct\* moved in the same change. `VirtualList`, the grouped list (components C4) and `OptionList` where it is multi take it
+  Struct\* moved in the same change. `VirtualList` and `OptionList` where it is multi take it
   too.
 - **How a selection is drawn** (styles › 8.5's picked row, for many): every member row takes the selected fill
   (`aria-selected`) and nothing else: no box, no accent edge, no border of its own; members next to each other read as
@@ -81,27 +82,23 @@ count (`count: ReadonlyState<number>`, `label: ReadonlyState<string>`), a press 
 `clear`; for a set of several kinds, a **Narrow to** button per kind with its count (`kinds?: ReadonlyState<{ id;
 label; count }[]>`, `narrow(id)`); then the app's first actions (`actions?`, command rows with reasons) and ⋯ for the
 selection's menu (M1). One line; short of room, its actions drop their words first (icon only, the label kept as
-the accessible name and tip), then its words cut (shell D6): the words carry the count. `StatusChip` stays for one
-item.
+the accessible name and tip), then its words cut (shell D6): the words carry the count.
 
 ### M4. Find in the command menu
 
-A **find source** (`FindSource { id; title; prefix?; search(query, signal): Promise<FindGroup> | FindGroup }`,
-registered with the command menu, commands › 5): a find mode opened by its prefix or a command shows the query in a box
-of its own above the list (the query, its parse error or hint under it, the app's), and the answers under captions,
-one per source or per group a source returns, each with its count and a **Show all** row past `FindMostRows` (8). A
+A **find source** (`FindSource { id; title; prefix?; listed?; search(query, signal): Promise<FindGroup> | FindGroup }`,
+registered with the command menu, commands › 5.6): `listed`, it answers what is typed in the command list too, under the
+commands' matches, as it comes; a find mode, opened by its prefix, a command or the app (a state), shows the answers
+alone, the query in the menu's one box (its parse error or hint under it, the app's), under captions, one per source or per group a source returns, each with its count and a **Show all** row past `FindMostRows` (8). A
 row picks (`pick(answer)`, the app's: select it, fly to it) or opens its menu (M1). Searching is the app's; the menu
 debounces it on the frame (commands › 5.1's filter), cancels the one before through `signal`, and says "Searching…" in
 the polite status. Why: a thing is found by its name or a query, and the answers of several sources read best grouped.
 
 ### M5. A pick along a path, and a breadcrumb
 
-- **`PickPath<L>`** (`selection/pick-path.ts`, DOM-free): a pick is a path from the root (`steps: readonly { level: L;
-  id; label }[]`) and the step it lands on (`at`); the app gives the levels in order and, optionally, a level by a
-  measure (`auto(metric) → L`, its thresholds the app's). `widen()` and `narrow()` move `at` along the path with no
-  second click; with no pick, they set the level the next click lands on. An unknown starting level is refused, an
-  `auto` result outside the levels ignored (the level kept); an integer `at` is clamped into the path, a non-integer
-  refused. The model never owns the selection: the app writes it from `at` through its own command.
+- **A pick is a path from the root** (`steps: readonly PickStep<L>[]`, `{ level; id; label }`, `components/selection/pick-path.ts`)
+  and the step it is at (`at`). The app holds it: it moves `at` wider or narrower with no second click and writes its
+  selection from the step through its own command; the library's menus and breadcrumb read it.
 - **`Breadcrumb`** (`components/breadcrumb/`): a `nav` of the path's steps, each a button (the app's `go(step)`), the
   last the current page (`aria-current`), cut from the middle with an ellipsis menu when it does not fit, the full
   label on hover.
@@ -143,10 +140,10 @@ legend entry and the canvas; nine rows and More…; widen and narrow; the select
 
 - **Amends** context-menu (› 4 routes and kinds, › 5 the title row's steps), tree › 1 (selection, hover), commands › 5
   (find sources), status (the selection bar), styles › 10 (the list's keys: Mod+A, Escape).
-- **Parts added**: `ContextMenus`, `installMenuRoutes`, `ListSelection`, `PickPath`, `SelectionBar`, `Breadcrumb`,
+- **Parts added**: `ContextMenus`, `installMenuRoutes`, `ListSelection`, `PickStep`, `SelectionBar`, `Breadcrumb`,
   find sources; a new `selection/` folder with its `_spec`.
 - **Struct\*'s viewer**: its atom and canvas menus become routes of two kinds; its rows' Shift and Mod picks go through
-  `ListSelection`; its lists light set members. Seq\*'s context menu keeps `openContextMenu` (unchanged).
+  `ListSelection`; its lists light set members. Seq\*'s context menu keeps `openMenu`.
 - **Edge cases**: a row removed while selected leaves the selection (the app's port decides); an anchor filtered out
   makes the next Shift act as a click; a menu closing after another opened does not clear the other (a token).
 - **Performance**: `extend` over 100k rows is one `set` call, no per-row state; a hover written only on change

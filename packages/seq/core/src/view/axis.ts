@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An axis's offsets and positions (_spec/README.md "Resolved view", Axis): the positions shown are pieces `[start,
+// An axis's offsets and positions (_spec/resolve.md "Resolved view", Axis): the positions shown are pieces `[start,
 // end, …]` (start below end) in display order, laid end to end as display units; on a reversed axis the last piece is
 // first and a piece `[s, e)` at offset `o` shows the continuous position `e − (u − o)` at offset `u` (EC-32), forward
 // `s + (u − o)`. A break is where two pieces leave positions hidden between them: zero units wide. Lookups are a binary

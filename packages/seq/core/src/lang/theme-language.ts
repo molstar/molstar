@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The theme sublanguage, `seq.theme` (_spec/README.md "Themes", Forms), described as SeqViewSpec is: the forms a
+// The theme sublanguage, `seq.theme` (_spec/themes-and-queries.md "Themes", Forms), described as SeqViewSpec is: the forms a
 // channel slot holds, their palettes and rules' clauses. Its nodes sit in slots (a layer's channels, a scale's
 // palette) and have no ids: a slot's body is replaced whole. What the description cannot say (a color in a size, a
 // comparison across types, nesting past `themeDepth`) is the language's checks (`seq.lang.theme.*`).
@@ -178,13 +178,18 @@ export const ThemeLanguage = defineLanguage({
     },
     direct: { doc: 'The field holds colors.', parents: [], ids: 'forbidden' },
     binned: {
-      doc: 'Bins: `edges` (n + 1, closed below, the last closed) and `colors` (n), or `bins` n over the domain.',
+      doc: 'Bins: `edges` (n + 1, closed below, the last closed; or closed above, the first closed) and `colors` (n), or `bins` n over the domain.',
       parents: [],
       ids: 'forbidden',
       params: {
         edges: { type: 'list', of: { type: 'number' }, 'min-length': 2, doc: 'The edges, ascending.' },
         colors: { ...colors, doc: 'A color a bin, or a named list.' },
         bins: { type: 'integer', min: 1, doc: 'Bins over the domain, evenly through the scale.' },
+        closed: {
+          type: 'string',
+          enum: ['below', 'above'],
+          doc: 'Which end of a bin holds its edge: `below` (when absent: an inner edge’s value in the bin above it) or `above` (in the bin below it).',
+        },
         under: { type: 'string', doc: 'Below the first edge.' },
         over: { type: 'string', doc: 'Above the last edge.' },
         mid: { type: 'number', doc: 'A diverging center.' },

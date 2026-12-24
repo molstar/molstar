@@ -89,7 +89,7 @@ v5's other calls are the plugin's API as it is: `loadStructureFromData` and `loa
 and `loadFiles`; `structureInteractivity` is `selection.set`, `highlight.*` and `focus.set`; `subscribe` is
 `plugin.events` and the models; `handleResize` is not needed (the canvas follows its element).
 
-Specs: `packages/struct/viewer/_spec/README.md › Hosts › Embedding`.
+Specs: `packages/struct/viewer/_spec/panels.md › Hosts › Embedding`.
 
 ## The custom element: `<struct-viewer>`
 
@@ -113,7 +113,7 @@ Specs: `packages/struct/viewer/_spec/README.md › Hosts › Embedding`.
 The app defines it over its own composition (`defineElement()`); its `embedded.html` puts two viewers and an element on
 one page.
 
-Specs: `packages/struct/viewer/_spec/README.md › Hosts › The custom element`.
+Specs: `packages/struct/viewer/_spec/panels.md › Hosts › The custom element`.
 
 ## The app's URL
 
@@ -138,8 +138,8 @@ reader does not know, or a value it cannot read, is one warning in the log, neve
 
 The full table, with each parameter's v5 name and what it runs, is the spec's.
 
-Specs: `packages/struct/viewer/_spec/README.md › Hosts › Parameters`,
-`packages/struct/viewer/_spec/README.md › The app`.
+Specs: `packages/struct/viewer/_spec/panels.md › Hosts › Parameters`,
+`packages/struct/viewer/_spec/panels.md › The app`.
 
 ## Sizing, several viewers, and disposal
 
@@ -151,8 +151,8 @@ Specs: `packages/struct/viewer/_spec/README.md › Hosts › Parameters`,
 - **Disposal** (`dispose()`, twice is once) removes the viewer's listeners on the window and the document, its root, its
   canvas and loop, then disposes the plugin: runs are refused after it. Disposing one viewer leaves the others working.
 
-Specs: `packages/struct/viewer/_spec/README.md › Hosts › Embedding`,
-`packages/struct/plugin/_spec/README.md › Persistence › Stores`.
+Specs: `packages/struct/viewer/_spec/panels.md › Hosts › Embedding`,
+`packages/struct/plugin/_spec/security.md › Persistence › Stores`.
 
 ## Your own UI
 
@@ -161,4 +161,4 @@ its own UI over `plugin.models` and `plugin.commands`; the command menu's model 
 `@molstar/struct-plugin/commands/menu`), for any UI to draw. Or keep the viewer and change its composition: the order
 lists, the overrides and the places ([Extending](?path=/docs/struct-viewer-docs-extending--docs)).
 
-Specs: `packages/struct/viewer/_spec/README.md › Composition`.
+Specs: `packages/struct/viewer/_spec/frame.md › Composition`.

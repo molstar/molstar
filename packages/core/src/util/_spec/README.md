@@ -43,3 +43,15 @@ file records the rules the code relies on, each with its reason.
   bindings a plain wheel does (the trackball's zoom binds no modifier, and bindings match exactly). Why a flag, not the
   event's `ctrlKey` in `modifiers`: that would make a pinch match no zoom binding. A Control key pressed while the page
   had no focus reads as a pinch. Tests: `input-observer.test.ts` (quick, jsdom).
+
+## Keys held and let go
+
+- **A key heard pressed is heard let go wherever it is let go** (`InputObserver.keyUp`, `util/input/input-observer.ts`):
+  the observer keeps the keys its `keyDown` reported, by `code`; a keyup for a held `code` reaches `keyUp` from any
+  target and wherever the pointer is (its `key` as the keyup says: Shift may have changed it), and lets the key go. A
+  keyup for a key not held keeps the keydown's rule (on the body or the element, the pointer inside). The window's blur
+  emits a `keyUp` for every held key (the `key` it was pressed as, no modifiers, the last position, `preventDefault` a
+  no-op) and lets them go. Why: a reader moves while a key is down (the trackball's keys) and stops on its keyup; a key
+  pressed on the page and let go in a field that took the focus meanwhile (a search box a shortcut opened, its first
+  letters typed at once), or while the window had no focus, would leave the move running, and no reader can tell after
+  the fact which keys the observer holds. Tests: `input-observer.test.ts` (quick, jsdom).

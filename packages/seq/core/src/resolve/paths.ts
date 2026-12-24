@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Paths between systems (_spec/README.md "Resolve", Paths): maps composed without expanding, at most one codon step,
+// Paths between systems (_spec/resolve.md "Resolve", Paths): maps composed without expanding, at most one codon step,
 // the shortest unambiguous one, and what a path answers: the image of ranges, of a boundary, an element's status.
 // A codon step is a scale: a residue `k` is the triplet `3k, 3k + 1, 3k + 2` of fine places, so every map on the
 // protein's side is scaled by 3 and the whole path is one linear map of fine places.
@@ -272,7 +272,7 @@ export function compareRanks(a: readonly number[], b: readonly number[]): number
  * The shortest unambiguous path (EC-19 to EC-25): candidates by counted length, unit steps free; at most one codon
  * step; a candidate that pairs nothing is dropped first; equal compositions count once; of those that differ, the
  * one ranked highest by its maps' priorities sorted weakest first and compared in turn (`pathRank`, `compareRanks`)
- * is taken, and a tie is ambiguous (_spec/README.md "Resolve",
+ * is taken, and a tie is ambiguous (_spec/resolve.md "Resolve",
  * Paths). Rank orders candidates of one length only, so a priority
  * never makes a longer path beat a shorter one. The copy rule is part of the search: no path climbs from a unit to its
  * molecule and down to another unit of it, so a longer legal path beats a shorter illegal one.

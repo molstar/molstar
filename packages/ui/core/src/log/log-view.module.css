@@ -1,0 +1,189 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A log (log §3): fills its parent (a flex column): the filters, then the entries, a virtual list that scrolls on its
+   own (styles §8.4: a view that virtualizes fills the body). */
+.log {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--msui-space-2);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The filters as icons, then the text filter: one row (a `ViewToolbar`). */
+.filters {
+  flex: none;
+  /* Strips wrap (styles): on a narrow panel the sources and the text filter take the next line. */
+  flex-wrap: wrap;
+}
+
+.kinds {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+}
+
+.search.msui-text-input-input {
+  flex: 1 1 8rem;
+  min-width: 8rem;
+}
+
+.entries {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* A row (`ViewRow`): the kind's color on its icon; a debug entry muted. */
+.row {
+  position: relative;
+  isolation: isolate;
+
+  &:hover {
+    background: var(--msui-control-hover);
+  }
+
+  &[data-reading] {
+    background: var(--msui-control-active);
+  }
+
+  &[data-kind="error"] .kind {
+    color: var(--msui-danger);
+  }
+
+  &[data-kind="warning"] .kind {
+    color: var(--msui-warning);
+  }
+
+  &[data-kind="success"] .kind {
+    color: var(--msui-success);
+  }
+
+  &[data-kind="debug"] {
+    color: var(--msui-text-muted);
+  }
+}
+
+.kind {
+  color: var(--msui-text-subtle);
+}
+
+/* What opens the entry whole: the row's box, under its text (so the text keeps its tip), the ring inside it. */
+.open {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+/* What trails keeps clear of the details before it. */
+.count,
+.action {
+  margin-inline-start: var(--msui-space-2);
+}
+
+/* An entry read whole (log §3), under the list: its text and detail wrap and can be selected; at most half the log,
+   then it scrolls. */
+.wholeBox {
+  flex: none;
+  max-height: 50%;
+  border-top: 1px solid var(--msui-line);
+}
+
+.whole {
+  padding: var(--msui-space-1) var(--msui-inner) var(--msui-space-2);
+  user-select: text;
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
+  &[data-kind="error"] .kind {
+    color: var(--msui-danger);
+  }
+
+  &[data-kind="warning"] .kind {
+    color: var(--msui-warning);
+  }
+
+  &[data-kind="success"] .kind {
+    color: var(--msui-success);
+  }
+
+  & p {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+.wholeHead {
+  --msui-icon-size: var(--msui-icon);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--msui-icon-gap);
+
+  & > .kind {
+    flex: none;
+    margin-top: var(--msui-space-1);
+  }
+}
+
+.wholeText {
+  flex: 1;
+  min-width: 0;
+  padding-block: calc((var(--msui-row) - 1lh) / 2);
+}
+
+.wholeDetail,
+.wholeFacts {
+  color: var(--msui-text-muted);
+}
+
+.wholeFacts {
+  font-size: var(--msui-text-xs);
+}
+
+.wholeAction {
+  margin-top: var(--msui-space-2);
+}
+
+/* A repeated entry's count (log §3): a quiet badge before its action. */
+.count {
+  flex: none;
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A kind's count beside its icon (log §3): quiet, tabular; empty at none. */
+.tally {
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+
+  &:empty {
+    display: none;
+  }
+}
+
+/* The More filters popover: the other kinds, then the sources, each group a column of labelled toggles. */
+.more {
+  display: flex;
+  flex-direction: column;
+  gap: var(--msui-space-2);
+}

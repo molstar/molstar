@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A unit's unobserved positions (_spec/README.md "Render", Configuration: `letters.unobserved`): drawn as the others by
+// A unit's unobserved positions (_spec/render.md "Render", Configuration: `letters.unobserved`): drawn as the others by
 // default; with `missing` their cells in `seq-missing`, the letters kept, the observed ones in their scheme's colors.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

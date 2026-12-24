@@ -5,12 +5,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section folded to one line in the viewer (_spec/README.md "Behaviors", Groups: a section's fold): session state in
+// A section folded to one line in the viewer (_spec/behaviors.md "Behaviors", Groups: a section's fold): session state in
 // the section's viewport, `folded` the opening state and a patch of it resetting the session's; `section.fold` a
 // hand's move (no step, nothing to undo) kept by the next jump's step; the chevron's press (the browser's pointerdown,
 // pointerup, click) and Enter on the section's line open it, the section menu's Fold folds it; the lit item the hover's.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';
+import { GroupsHooks } from '@molstar/seq-core/render/groups-hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HeadersBehavior } from '../behaviors/headers.js';
 import { RecordingContext } from '../canvas/_test/recording.js';
@@ -25,8 +26,8 @@ const Letters = 'MEEPQSDPSVEPPLSQETFSDLWKLLPENNVLSPLPSQAMDDLMLSPDDIEQWF';
 const First = '/views/v/first';
 const Second = '/views/v/second';
 
-/** Two sections of one protein, each its letters and domains; the second opens folded. */
-function spec() {
+/** Two sections of one protein, each its letters and domains; the second opens folded (unless `open`). */
+function spec(open = false) {
   const b = createSeqSpec({ title: 'folds' });
   const p = b.data.sequence('p', { alphabet: 'protein', letters: Letters, name: 'Alpha' });
   const domains = b.data.ranges('domains', {
@@ -36,7 +37,7 @@ function spec() {
   b.views.view('v', (v) => {
     for (const [id, folded] of [
       ['first', false],
-      ['second', true],
+      ['second', !open],
     ] as const) {
       const s = v.section(id, { of: p, ...(folded ? { folded } : {}) });
       s.track('letters', {}, (t) => t.layer('l', { type: 'letters' }));
@@ -69,7 +70,7 @@ afterEach(() => {
   document.body.textContent = '';
 });
 
-async function mount() {
+async function mount(open = false) {
   const target = document.createElement('div');
   document.body.appendChild(target);
   const base = DefaultSeqViewerSpec();
@@ -84,7 +85,7 @@ async function mount() {
     target,
   );
   viewers.push(v);
-  await v.load(spec());
+  await v.load(spec(open));
   await v.settle();
   frames.flush();
   const container = target.querySelector<HTMLElement>('[role="application"]')!;
@@ -158,6 +159,32 @@ describe('a section folded to one line in the viewer', () => {
     expect((v.spec.history as UiHistory).stack.steps.value.length).toBe(0);
     expect(await v.execute('section.fold', { section: First, folded: true })).toBe('Already so');
     expect(v.notice.value.text).toBe('section Alpha, folded');
+  });
+
+  it('`setSectionFolded` on a spec that loaded no groups chunk loads it and draws the line when it lands', async () => {
+    // as a spec with no group and no `folded` leaves it: the chunk not loaded (restored after)
+    const kept = { ...GroupsHooks };
+    for (const k of Object.keys(GroupsHooks) as (keyof typeof GroupsHooks)[]) delete GroupsHooks[k];
+    try {
+      const { v } = await mount(true);
+      expect(sectionOf(v, First).line).toBeUndefined();
+      expect(v.view.setSectionFolded(First, true)).toBe(true);
+      // asked again while it loads: already so
+      expect(v.view.setSectionFolded(First, true)).toBe(false);
+      await vi.waitFor(() => expect(v.view.isSectionFolded(First)).toBe(true));
+      await settle(v);
+      expect(sectionOf(v, First).line?.name).toBe('Alpha');
+      expect(sectionOf(v, First).height).toBe(24);
+      // opened while it loads: the later call wins
+      for (const k of Object.keys(GroupsHooks) as (keyof typeof GroupsHooks)[]) delete GroupsHooks[k];
+      expect(v.view.setSectionFolded(Second, true)).toBe(true);
+      v.view.setSectionFolded(Second, false);
+      await settle(v);
+      await new Promise((r) => setTimeout(r, 0));
+      expect(v.view.isSectionFolded(Second)).toBe(false);
+    } finally {
+      Object.assign(GroupsHooks, kept);
+    }
   });
 
   it('a jump’s step keeps the folds: back restores them with the window; a patch of `folded` resets the session’s', async () => {

@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2023 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  *
  * Example command-line application generating images of PDB structures
  * Build: pnpm build:lib
@@ -12,19 +13,19 @@
 import { ArgumentParser } from 'argparse';
 import fs from 'fs';
 import path from 'path';
-import { loadNativeModule } from '@molstar/plugin-headless/native';
+import { loadNativeModule } from '@molstar/engine-headless/native';
 import pngjs from 'pngjs';
 import jpegjs from 'jpeg-js';
 
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
-import { ModelFromTrajectory, StructureFromModel } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { type ExternalModules, STYLIZED_POSTPROCESSING } from '@molstar/plugin-headless/screenshot';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
+import { ModelFromTrajectory, StructureFromModel } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { StructureComponent } from '@molstar/engine/state/transforms/structure/selection';
+import { TrajectoryFromMmCif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { type ExternalModules, STYLIZED_POSTPROCESSING } from '@molstar/engine-headless/screenshot';
 import { setFSModule } from '@molstar/core/util/data-source';
 
 setFSModule(fs);

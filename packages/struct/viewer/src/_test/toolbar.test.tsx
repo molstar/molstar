@@ -7,13 +7,15 @@
  */
 
 import type { ReadonlyState } from '@molstar/core/reactive';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
+import { DefaultStructViewerSpec, type StructViewer, type ToolbarPart, toolbarGroups } from '../index.js';
+import { actionKeys } from '@molstar/ui/components/action/action';
 import { flush } from '@molstar/ui/dom';
 import { collapsedRows } from '@molstar/ui/stage/toolbar';
-import { defaultPlugin, key, load1cbs, manualTimers, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, manualTimers, mountViewer, nowOf } from './fixture.js';
 
 // The canvas toolbar (viewer › Stage › The toolbar): minimal: Clear focus while something is focused, Interact | Select
 // with the level beside it, Reset camera, Expand, then View options; the picking level's menu with its All instances
@@ -32,10 +34,12 @@ afterAll(async () => {
   await plugin.dispose();
 });
 
+/** An action's key as a tip shows it now. */
+const shown = (a: MenuItem) => actionKeys(nowOf(plugin, a))?.shown;
 const part = (id: string) => viewer.spec.places.find((p) => p.id === id) as ToolbarPart;
 const menuOf = (id: string) => {
   const m = part(id).menu!(viewer);
-  return (Array.isArray(m) ? m : (m as ReadonlyState<readonly ToolbarMenuRow[]>).value) as readonly ToolbarMenuRow[];
+  return (Array.isArray(m) ? m : (m as ReadonlyState<readonly MenuItem[]>).value) as readonly MenuItem[];
 };
 
 describe('the picking level', () => {
@@ -45,10 +49,10 @@ describe('the picking level', () => {
     expect(instances.map((r) => r.label)).toEqual(['Atom', 'Residue', 'Chain']);
     expect(instances[0].heading).toBe('All instances');
     expect(rows.indexOf(instances[0])).toBe(rows.length - 3);
-    instances[2].run!();
+    nowOf(plugin, instances[2]).run!();
     await plugin.settle();
     expect(plugin.models.selection.granularity.value).toBe('chain-instances');
-    expect(instances[2].pressed!.value).toBe(true);
+    expect(nowOf(plugin, instances[2]).on).toBe(true);
   });
 
   it('each instance level has its own icon, and the badge beside Select shows it', async () => {
@@ -57,7 +61,10 @@ describe('the picking level', () => {
     expect(new Set(icons).size).toBe(icons.length);
     const badge = (part('core.toolbar.mode') as { badge: (v: StructViewer) => ReadonlyState<unknown> }).badge(viewer);
     for (const level of ['chain', 'chain-instances'] as const) {
-      rows.find((r) => r.id === level)!.run!();
+      nowOf(
+        plugin,
+        rows.find((r) => r.id === level),
+      ).run!();
       await plugin.settle();
       expect(badge.value).toBe(rows.find((r) => r.id === level)!.icon);
     }
@@ -69,11 +76,50 @@ describe('Reset camera', () => {
   it("its menu: Reset, Orient, Reset axes (v5's viewport camera controls), each its command", async () => {
     const rows = menuOf('core.toolbar.camera');
     expect(rows.map((r) => r.id)).toEqual(['reset', 'orient', 'reset-axes']);
-    const run = vi.spyOn(viewer, 'run');
-    rows[2].run!();
+    const press = vi.spyOn(plugin.commands, 'press');
+    nowOf(plugin, rows[2]).run!();
     await plugin.settle();
-    expect(run).toHaveBeenCalledWith('camera.reset-axes');
-    run.mockRestore();
+    expect(press).toHaveBeenCalledWith('camera.reset-axes', undefined);
+    press.mockRestore();
+  });
+});
+
+describe('a button pressed while something runs (ui: commands §7)', () => {
+  it('waits its turn, runs in order, and pressed twice runs once', async () => {
+    const id = 'structure.apply-style';
+    const style = (label: string, values: object): ToolbarPart => ({
+      place: 'canvas-toolbar',
+      id: `test.${label}`,
+      group: 'test',
+      label,
+      icon: 'eye',
+      command: id,
+      values: values as never,
+    });
+    const own = await defaultPlugin();
+    const spec = DefaultStructViewerSpec();
+    const places = [...spec.places, style('Stylized', { style: 'stylized' }), style('Default', { style: 'default' })];
+    const m = await mountViewer(own, { ...spec, places }, { timers: manualTimers() });
+    await load1cbs(own);
+    let end!: () => void;
+    own.commands.register([
+      { id: 'test.slow', title: 'Slow', category: 'Test', run: () => new Promise<object>((r) => (end = () => r({}))) },
+    ]);
+    const said: unknown[] = [];
+    own.commands.outcomes.subscribe((o) => said.push('message' in o ? o.message : o.kind));
+    const press = (label: string) => m.el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+    own.commands.press('test.slow');
+    press('Stylized');
+    press('Default');
+    press('Stylized');
+    expect(own.commands.runs.value.map((r) => r.command.id)).toEqual(['test.slow', id, id]);
+    expect(said).toEqual([`${own.commands.get(id)!.title} is still running.`]);
+    end();
+    await own.settle();
+    await vi.waitFor(() => expect(said.slice(1)).toEqual(['done', 'done', 'done']));
+    expect(own.commands.recents.value[0]).toBe(id);
+    await m.close();
+    await own.dispose();
   });
 });
 
@@ -94,18 +140,18 @@ describe('the pill, minimal', () => {
     ]);
     // Expand on the pill: one click, no menu (Fullscreen and the modes are the view menu's Layout group)
     const expand = g[2].items[1];
-    expect(expand.title).toBe('Expand the viewport');
+    expect(expand.label).toBe('Expand the viewport');
     expect(expand.menu).toBeUndefined();
     // More says what it holds: the view's options, by its icon and its name (its menu has no heading: the button says it)
     const moreButton = g.at(-1)!.items[0];
-    expect([moreButton.icon, moreButton.title, g.at(-1)!.label]).toEqual([
+    expect([moreButton.icon, moreButton.label, g.at(-1)!.label]).toEqual([
       'monitor-cog',
       'View options',
       'View options',
     ]);
-    const more = (moreButton.menu as ReadonlyState<readonly ToolbarMenuRow[]>).value;
+    const more = (moreButton.menu as ReadonlyState<readonly MenuItem[]>).value;
     // XR is not offered here (no browser session): not shown
-    expect(more.map((r) => r.label)).toEqual([
+    expect(more.map((r) => nowOf(plugin, r).label)).toEqual([
       'Spin',
       'Measure',
       'Illumination',
@@ -129,34 +175,100 @@ describe('the pill, minimal', () => {
       'layout',
       'layout',
     ]);
-    expect(more.map((r) => r.keys)).toEqual([
+    expect(more.map((r) => shown(r))).toEqual([
       undefined,
       'M',
       undefined,
       undefined,
-      'mod+E',
+      expect.stringMatching(/^(⌘E|Ctrl\+E)$/),
       ...Array(4).fill(undefined),
     ]);
     // toggles keep their check; a button with a menu is a submenu of its rows
-    expect(more[0].pressed).toBeDefined();
+    expect(nowOf(plugin, more[0]).on).toBe(false);
     // Measure holds its kinds (CLIPPING's menu), each the tool on in that kind
     expect(more[1].items?.map((r) => r.label)).toEqual(['Distance', 'Angle', 'Dihedral', 'Label']);
   });
 
+  it('a row’s key is its command’s as the keymap has it: changed, it shows changed; taken away, none', async () => {
+    const keys = (id: string) => {
+      const more = toolbarGroups(
+        viewer,
+        viewer.spec.places.filter((p): p is ToolbarPart => p.place === 'canvas-toolbar'),
+      ).find((g) => g.id === 'more')!.items[0].menu!;
+      return (more as ReadonlyState<readonly MenuItem[]>).value.filter((r) => r.id === id).map(shown)[0];
+    };
+    const remap = (to: readonly string[] | null | undefined) =>
+      plugin.commands.run('behavior.update', remapUpdate({ 'measurement.tool': to }));
+    expect(keys('core.toolbar.measure')).toBe('M');
+    await remap(['x']);
+    expect(keys('core.toolbar.measure')).toBe('X');
+    await remap(null);
+    expect(keys('core.toolbar.measure')).toBeUndefined();
+    await remap(undefined);
+    expect(keys('core.toolbar.measure')).toBe('M');
+  });
+
   it('Interact and Select are a switch: each sets its mode, one pressed at a time; the level badge beside Select', async () => {
     const [interact, select] = groups().find((g) => g.id === 'mode')!.items;
-    select.run!(document.body);
+    nowOf(plugin, select).run!();
     await plugin.settle();
     expect(plugin.models.selection.mode.value).toBe('select');
-    expect([interact.pressed!.value, select.pressed!.value]).toEqual([false, true]);
+    expect([nowOf(plugin, interact).on, nowOf(plugin, select).on]).toEqual([false, true]);
     // pressed again: stays (a switch, not a toggle)
-    select.run!(document.body);
+    nowOf(plugin, select).run!();
     await plugin.settle();
     expect(plugin.models.selection.mode.value).toBe('select');
-    interact.run!(document.body);
+    nowOf(plugin, interact).run!();
     await plugin.settle();
-    expect([interact.pressed!.value, select.pressed!.value]).toEqual([true, false]);
+    expect([nowOf(plugin, interact).on, nowOf(plugin, select).on]).toEqual([true, false]);
     expect(select.badge).toBeDefined();
+  });
+});
+
+describe('a key edited in Help is right in every tip', () => {
+  const remap = (to: Record<string, readonly string[] | null | undefined>) =>
+    plugin.commands.run('behavior.update', remapUpdate(to));
+  const settle = async () => {
+    await plugin.settle();
+    flush();
+  };
+  /** What says each key: the pill's buttons, the status line's Undo, the rail's command menu, the canvas menu. */
+  const Keyed: Record<string, () => Element | null | undefined> = {
+    'focus.escape': () => viewer.root.querySelector('button[aria-label="Clear focus"]'),
+    'camera.reset': () => viewer.root.querySelector('[data-toolbar-button][aria-label="Reset the camera"]'),
+    'view.expand': () => viewer.root.querySelector('[data-toolbar-button][aria-label="Expand the viewport"]'),
+    'history.undo': () => [...viewer.root.querySelectorAll('[role="status"] ~ * button, button')].find(isUndo),
+    'view.open-commands': () => viewer.root.querySelector('nav button[aria-label="Search commands"]'),
+  };
+  const isUndo = (b: Element) => b.textContent === 'Undo' && b.hasAttribute('aria-keyshortcuts');
+
+  it('and one taken away is gone from it', async () => {
+    await load1cbs(plugin);
+    await settle();
+    const ids = Object.keys(Keyed);
+    const keys = () => ids.map((id) => Keyed[id]()?.getAttribute('aria-keyshortcuts') ?? null);
+    const before = keys();
+    expect(before[0]).toBe('Escape');
+    expect(before[3]).toMatch(/^(Meta|Control)\+Z$/);
+    await remap(Object.fromEntries(ids.map((id, i) => [id, [`alt+${i + 1}`]])));
+    await settle();
+    expect(keys()).toEqual(ids.map((_, i) => `Alt+${i + 1}`));
+    // the tip says it too, where one shows (a button with a menu shows its menu)
+    expect(Keyed['focus.escape']()!.getAttribute('data-tip')).toMatch(/^Clear focus \((Alt\+|⌥)1\)$/);
+    expect(Keyed['view.expand']()!.getAttribute('data-tip')).toMatch(/\((Alt\+|⌥)3\)$/);
+    await remap(Object.fromEntries(ids.map((id) => [id, null])));
+    await settle();
+    expect(keys()).toEqual(ids.map(() => null));
+    expect(Keyed['focus.escape']()!.getAttribute('data-tip')).toBe('Clear focus');
+    await remap(Object.fromEntries(ids.map((id) => [id, undefined])));
+    await settle();
+    expect(keys()).toEqual(before);
+    // greyed with why while no view draws (no engine here), asked again as views come and go
+    expect(Keyed['camera.reset']()!.getAttribute('aria-description')).toBe('No view is attached');
+    for (const id of ['camera.reset', 'camera.orient', 'camera.reset-axes', 'camera.back'])
+      expect(plugin.commands.get(id)!.whenChanged?.value, id).toEqual([]);
+    await plugin.commands.run('history.undo');
+    await settle();
   });
 });
 
@@ -170,7 +282,7 @@ describe('Clear focus and Escape', () => {
     await plugin.settle();
     flush();
   };
-  const clearFocus = () => viewer.root.querySelector<HTMLButtonElement>('button[aria-label="Clear focus (Esc)"]')!;
+  const clearFocus = () => viewer.root.querySelector<HTMLButtonElement>('button[aria-label="Clear focus"]')!;
   const focused = () => plugin.models.focus.current.value !== undefined;
   const selected = () => plugin.models.selection.summary.value.count.atoms;
   const escape = async (target: EventTarget = viewer.root) => {
@@ -179,7 +291,7 @@ describe('Clear focus and Escape', () => {
     return e;
   };
 
-  it('Clear focus shows only while something is focused, says its key, and runs focus.clear', async () => {
+  it('Clear focus shows only while something is focused, says its key, and clears it', async () => {
     expect(clearFocus()).not.toBeNull();
     expect(clearFocus().hidden).toBe(true);
     await viewer.run('focus.set', { target: 'ligand' });
@@ -211,7 +323,7 @@ describe('Clear focus and Escape', () => {
     expect(rows.find((r) => r.id === 'core.toolbar.more')?.label).toBe('View options');
     // Expand is one click there too
     expect(rows.find((r) => r.id === 'core.toolbar.expand')?.items).toBeUndefined();
-    rows[0].run!();
+    nowOf(plugin, rows[0]).run!();
     await settle();
     expect(focused()).toBe(false);
     // nothing focused: no Clear focus row

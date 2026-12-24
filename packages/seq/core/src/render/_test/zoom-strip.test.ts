@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The zoom strip (_spec/README.md "Render", Navigators, The zoom strip): a region a sliver of its chromosome is drawn as
+// The zoom strip (_spec/render-layout.md "Render", Navigators, The zoom strip): a region a sliver of its chromosome is drawn as
 // a mark on the context and a zoom strip under it over the region alone. Across a cyclic origin (the shorter arc, the
 // strip's viewport past the origin); a `heightPx` small or 0; the gap a finger's; several bound sections (one on the
 // navigator's own axis, two far apart); a side part; a strip's axis and tracks as the context; the mark centred

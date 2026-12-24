@@ -12,10 +12,10 @@
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { SbNcbrCommandIds as Ids } from './types.js';
 
@@ -64,7 +64,7 @@ export const TunnelsSection = domView<StructViewContext>(({ ctx }) => {
     <ViewStack>
       <div data-sb-ncbr-tunnels="">
         <ParamsForm form={form} />
-        <ActionFooter label="Load Tunnels" busy={busy} onApply={() => void load()} />
+        <ActionFooter action={{ label: 'Load Tunnels', run: () => void load() }} busy={busy} />
       </div>
     </ViewStack>
   );

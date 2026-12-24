@@ -47,13 +47,13 @@ import { noteReachable } from './ranges-reach.js';
 import { rangesContent } from './ranges-content.js';
 import { connect, connectorAt, startConnectors } from './ranges-connector.js';
 import { RangesDraws, growWave, WaveStep } from './ranges-draw.js';
-import { densityStrip } from './ranges-density.js';
+import { densityStrip, themedStrip } from './ranges-density.js';
 import { themeItems } from './ranges-theme.js';
 
 export { addToStrip, paintStrip, resetStrip, type StripBuffers } from './ranges-density.js';
 export { LineStyles, type RangesLay, type RangesPrep, ThinStripShare } from './ranges-lay.js';
 
-// The `ranges` layer type (_spec/README.md "Render", Layer types): items in sticky lanes. Each item is carried onto
+// The `ranges` layer type (_spec/render-layer-types.md "Render", Layer types): items in sticky lanes. Each item is carried onto
 // the section along the layer's path (a domain on its gene: a piece an exon) and drawn as a squircle where it is big
 // enough, square below, with square ends where the view or a piece's edge cuts it (the frame rule). Below a device
 // pixel a position, the marks of a lane merge into one bar a run; at the density step the layer is one heat strip, a
@@ -124,7 +124,7 @@ function anchorOf(axis: AxisTransform, a: number, s: number, e: number): number 
 }
 
 /**
- * The band's lanes (_spec/README.md "Render", Track heights): in a band tall enough, lanes of `laneHeight` below its
+ * The band's lanes (_spec/render-tracks.md "Render", Track heights): in a band tall enough, lanes of `laneHeight` below its
  * padding, the track's label lane above them when its content says labels go beside, the block of them centred in the
  * band by the lanes the whole data needs (so a pan never moves them), the marks in those lanes only (a band taller than
  * its content draws none below them). A band too short for its lanes (a track's own height, a text line's underline, a
@@ -357,10 +357,21 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
     if (lay.mode === 'density') lay.arrow = 0;
     if (lay.style === 4) growWave(2 * Math.ceil(box.width / WaveStep + 8));
 
+    lay.themed = false;
     if (lay.mode === 'density') {
       lay.densityY = box.y;
       lay.densityH = box.height;
-      densityStrip(lay, src, axis, densities, tokens, false, box.height < config.laneHeight ? ThinStripShare : 1);
+      // a dense layer of coloured items alone (no source's bins, which hold no colour; not the items past a band's
+      // lanes, whose strip counts what does not fit): the strip in its theme's colours
+      lay.themed =
+        dense &&
+        config.ranges.density === 'theme' &&
+        !densities.length &&
+        lay.color !== undefined &&
+        lay.color.constant === undefined &&
+        themedStrip(lay, src, axis);
+      if (!lay.themed)
+        densityStrip(lay, src, axis, densities, tokens, false, box.height < config.laneHeight ? ThinStripShare : 1);
       return lay;
     }
     if (row) {
@@ -410,7 +421,7 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
             if (!(axis.scut & Cut.left) && (axis.dir === -1 ? atHi : atLo)) round |= Round.left;
             if (!(axis.scut & Cut.right) && (axis.dir === -1 ? atLo : atHi)) round |= Round.right;
             // at least a device pixel, inside the strip's axis: a mark at its end widens leftward, never past it into
-            // the gap after a block, where no point hits it (_spec/README.md "Render", Emphasis, The hover contract)
+            // the gap after a block, where no point hits it (_spec/render.md "Render", Emphasis, The hover contract)
             const end = axis.x0 + axis.width;
             const x0 = Math.min(axis.snap(axis.sx0), Math.max(axis.x0, end - px));
             const j = nextMark(lay);
@@ -452,7 +463,7 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
     for (let j = 0; j < lay.m; j++)
       if (lay.mround[j])
         lay.mradius[j] = squircleRadius(lay.mx1[j] - lay.mx0[j], h, lay.radius.ratio, lay.radius.max, lay.radius.min);
-    // the hit marks: an item's own marks, also inside a run merged with others (_spec/README.md "Render", Lanes and Hits)
+    // the hit marks: an item's own marks, also inside a run merged with others (_spec/render-bridges.md "Render", Lanes and Hits)
     if (merged) {
       const s = lay.merge;
       for (let k = 0; k < lay.hn; k++)
@@ -537,9 +548,15 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
   used: itemsUsed,
 
   legend(lay, options) {
-    // the density strip is a count, not a theme: its key is the strip itself
-    if (lay.mode === 'density') return [];
+    // the count strip is a count, not a theme: its key is the strip itself; a themed strip keys its colour, the values
+    // painted those of the items drawn (a column's majority or mean reads them all)
+    if (lay.mode === 'density' && !lay.themed) return [];
     const painted = new Set<string>();
+    if (lay.themed && lay.color?.legend?.kind === 'palette')
+      for (let j = 0; j < lay.items; j++) {
+        const v = lay.painted[j];
+        if (v !== undefined) painted.add(v);
+      }
     // the values of the items drawn (their hit marks: inside a merged run too), never those only read: a legend of
     // "values in view" lists no more than the view holds
     if (lay.color?.legend?.kind === 'palette')

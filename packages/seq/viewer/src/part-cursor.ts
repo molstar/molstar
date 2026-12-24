@@ -6,7 +6,7 @@
 
 import type { WindowPart } from '@molstar/seq-core/render';
 
-// The cursor over a window's part (_spec/README.md "Composition", Navigators): the canvas's rails and the navigators
+// The cursor over a window's part (_spec/composition.md "Composition", Navigators): the canvas's rails and the navigators
 // read it, so it is here, not with the navigators (a viewer that lists none draws rails).
 
 export type PartCursor =

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The viewer's configuration items of the first slice (_spec/README.md "Configuration"): one default object of the
+// The viewer's configuration items of the first slice (_spec/commands.md "Configuration"): one default object of the
 // shape the models read. Where a behavior could go more than one way, it is an item here with the recommended default.
 
 import { configItem, type SeqConfigItem } from '@molstar/seq-core/context';
@@ -117,7 +117,7 @@ export interface ViewerConfig {
     readonly onResize: 'keep-zoom' | 'keep-range';
   };
   /**
-   * The rows' zoom (_spec/README.md "Configuration", Rows; core's _spec Rows, The rows rail): the least and the most px a
+   * The rows' zoom (_spec/commands.md "Configuration", Rows; core's _spec Rows, The rows rail): the least and the most px a
    * row (`minPx` 1/64, `maxPx` 40: the rows' zoom keys and the rows rail's grips stop there), and whether the rows zoom at
    * all (`enabled`, true; false: the rows rail is a pan-only bar, no grips, the zoom keys inert, the wheel and the rail's
    * body still scroll). A source's own floor (a lazy alignment serving no row levels: a device pixel a row, below which
@@ -140,7 +140,7 @@ export interface ViewerConfig {
     readonly cyclicArc: 'wrap' | 'hull';
   };
   /**
-   * Navigators (_spec/README.md "Configuration", Navigators): the default navigator of every linear section (`rail`, a
+   * Navigators (_spec/commands.md "Configuration", Navigators): the default navigator of every linear section (`rail`, a
    * ruler rail; `none`), what a drag from outside a window does (`sweep` a new window and zoom to it; `pan`: centre
    * there, then pan), when a drag pushes a step back (`far`: farther than one window width; `never`, `always`), what a
    * double-click does (`toggle-fit`: fit, or fitted, zoom so the window is `zoomPx` navigator px wide; `fit`, `none`),
@@ -322,7 +322,7 @@ export interface ViewerConfig {
    */
   readonly story: StoryConfig;
   /**
-   * Search (_spec/README.md "Search"; the `search` behavior's): the matcher a run takes (`degenerate`, IUPAC; `exact`,
+   * Search (_spec/models.md "Search"; the `search` behavior's): the matcher a run takes (`degenerate`, IUPAC; `exact`,
    * `regex`, a registered `<id>:<name>`), its strands (`both`), and its bounds, each refused with its code before the
    * work it sizes: a pattern's letters (1,000), a regular expression's characters, positions and nesting (256, 128, 64), a regex
    * hit's length (1,000), the letters a run reads (2^25), its word steps (2^28), the hits held (10,000: counted past

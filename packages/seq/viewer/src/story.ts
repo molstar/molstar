@@ -6,7 +6,7 @@
 
 import { createStoryCache, frameRoot, frameView, plan, sample, stateOf, stepPatchOf } from '@molstar/seq-core/story';
 
-// The viewer's story part (_spec/README.md "Composition", Stories and Motion): the core's story steps and transition
+// The viewer's story part (_spec/composition.md "Composition", Stories and Motion): the core's story steps and transition
 // plans, listed by the spec (`story`), so a viewer that lists none bundles none of them: its jumps are cuts and it
 // enters no story step (`seq.viewer.step.none`).
 

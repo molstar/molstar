@@ -11,11 +11,12 @@
 import type { ReadonlyState } from '@molstar/core/reactive';
 import type { CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import type { PassRegistry, PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { KeyChord } from '@molstar/ui/keys/keys';
 import type { IconRef } from '@molstar/ui/components/icon/icon';
-import type { ParamEditor, ParamEditorKey } from '@molstar/ui/components/params/params-editors';
+import type { ParamEditor, ParamEditorKey } from '@molstar/ui/forms/params/params-editors';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { ToolbarMenuRow } from '@molstar/ui/components/toolbar/toolbar';
+import type { Live } from '@molstar/ui/components/action/action';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import type { HoverPlacement } from '@molstar/ui/stage/stage-model';
@@ -26,11 +27,8 @@ import type { StructViewerLegendsSpec } from './views/looks/stage-looks.js';
 import type { StructViewerMenuSpec } from './views/menu/menu-model.js';
 import type { SelectionPanelOptions } from './views/selection/selection-model.js';
 import type { StructViewer } from './viewer.js';
+import type { ThemeName } from '@molstar/ui/styles/theme';
 import { DefaultParts } from './views.js';
-
-/** The UI's themes (F-THEME-1): `@molstar/ui`'s tokens, `auto` the system's light or dark. */
-export type UiTheme = 'light' | 'dark' | 'blue' | 'contrast' | 'auto';
-export const UiThemes: readonly UiTheme[] = ['auto', 'light', 'dark', 'blue', 'contrast'];
 
 /** What a view of the viewer gets: the shell's context, the plugin, the viewer. */
 export interface StructViewContext extends ShellViewContext {
@@ -128,35 +126,40 @@ export interface StageTopPart extends PartBase {
    * is one for every band: the least the parts give): past it, it scrolls.
    */
   readonly maxShare?: number;
-  /** Px from the band's top right to its fold and menu, lining them up with its content (ui shell §2.1, Bands). */
-  readonly endInset?: { readonly x?: number; readonly y?: number };
+  /** Px from the band's right end to its fold and menu under it, lining them up with its content (ui shell §2.1, Bands). */
+  readonly endInset?: number;
 }
 
-/** A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` under More. */
+/**
+ * A button of the canvas toolbar (F-CANVAS-1): its `group` a block of the pill, `where: 'more'` a row under More. It is
+ * an action (ui's action §1), under the part's `label` and `icon`: the `command` it names, whose key, state and reason it
+ * shows, or, with `run` or `pane`, one of its own.
+ */
 export interface ToolbarPart extends PartBase {
   readonly place: 'canvas-toolbar';
   readonly group: string;
   readonly where?: 'pill' | 'more';
+  /** The command a press runs as the person, with `values`; absent from the plugin, the part is not shown. */
+  readonly command?: string;
+  readonly values?: Readonly<Record<string, unknown>>;
+  menu?(viewer: StructViewer): Live<readonly MenuItem[]>;
+  /** What a press does in place of a command (a toggle by what is on now), its state `on`, its key `keys`. */
   run?(viewer: StructViewer, anchor: HTMLElement): void;
-  menu?(viewer: StructViewer): readonly ToolbarMenuRow[] | ReadonlyState<readonly ToolbarMenuRow[]>;
-  pressed?(viewer: StructViewer): ReadonlyState<boolean>;
+  on?(viewer: StructViewer): ReadonlyState<boolean>;
+  keys?(viewer: StructViewer): Live<string | KeyChord | undefined>;
+  /** A command it needs and does not name: absent from the plugin, the part is not shown. */
+  readonly needs?: string;
   /**
    * The stage pane it toggles (the pane's id): pressed while the pane is open and on screen (a docked pane covered by
    * another panel of its group is open on the rail, not shown: the button is not pressed), a press shows the pane
-   * (`command` when given, else `view.open`) or, shown, closes it. `run` and `pressed` override.
+   * (`command` when given, else `view.open`) or, shown, closes it.
    */
   readonly pane?: string;
   /** Its words by state, for a row under More that says what it does now (Show controls, Hide controls), not a check. */
   labelOf?(viewer: StructViewer): ReadonlyState<string>;
-  /** Shown while this holds (default: while its command is composed, `command`). */
+  /** Shown while this holds (default: always). */
   visible?(viewer: StructViewer): boolean | ReadonlyState<boolean>;
-  /** Greyed while this holds, a string its reason (Fullscreen where the page does not allow it); followed as it changes. */
-  disabled?(viewer: StructViewer): ReadonlyState<boolean | string>;
   badge?(viewer: StructViewer): ReadonlyState<IconRef | undefined>;
-  /** The command it runs: absent from the plugin, the button is not shown. */
-  readonly command?: string;
-  /** Its key (`M`, `mod+E`): the view menu's key hint at the row's end (ui's `keyHint`), never in the label. */
-  readonly shortcut?: string;
 }
 
 /**
@@ -166,10 +169,13 @@ export interface ToolbarPart extends PartBase {
 export interface RailItemPart extends PartBase {
   readonly place: 'rail-item';
   readonly corner?: boolean;
-  /** A short text under the icon (a key: `⌘K`). */
+  /** The command a press runs as the person, its key under the icon; or `run`. */
+  readonly command?: string;
+  readonly values?: Readonly<Record<string, unknown>>;
+  /** A short text under the icon, in place of the key. */
   readonly caption?: string;
-  run?(viewer: StructViewer, anchor: Element): void;
-  menu?(viewer: StructViewer): readonly ContextMenuItem[];
+  run?(viewer: StructViewer, anchor: HTMLElement): void;
+  menu?(viewer: StructViewer): readonly MenuItem[];
 }
 
 /** A corner of the stage a canvas overlay sits in. */
@@ -403,8 +409,8 @@ export interface StructViewerLayoutSpec {
 
 /**
  * What the page's canvas draws (viewer › Ports › Canvas host): its effects (`Canvas3DOptions.effects`) and its
- * context's optional passes (`Canvas3DContext.Attribs.passes`); one left out is the built-in set (`DefaultCanvasEffects`,
- * `DefaultPasses`). Settings shows only the rows of what it draws (viewer › Looks › Canvas settings, What the canvas
+ * context's optional passes (`Canvas3DContext.Attribs.passes`); one left out is the plugin's (its canvas
+ * parts, plugin › Canvas › Parts). Settings shows only the rows of what it draws (viewer › Looks › Canvas settings, What the canvas
  * draws).
  */
 export interface StructViewerCanvasSpec {
@@ -415,12 +421,12 @@ export interface StructViewerCanvasSpec {
 export interface StructViewerSpec {
   readonly layout?: StructViewerLayoutSpec;
   /**
-   * What the canvas draws: its effects and optional passes; left out (the default spec), the full sets, composed by the
-   * canvas host (`domCanvasHost`), so a module reading the spec never loads the effects' code.
+   * What the canvas draws: its effects and optional passes; left out (the default spec), what the plugin's composition
+   * names (its canvas parts).
    */
   readonly canvas?: StructViewerCanvasSpec;
   /** The UI's theme until the person picks one (kept in the `layout` store); default `auto`. */
-  readonly theme?: UiTheme;
+  readonly theme?: ThemeName;
   /**
    * The canvas's background follows the theme's light or dark unless the person set one (viewer › Themes): the
    * plugin's `look.behavior.background-follows-ui` turned on as the host's layer at creation, so the person's switch in

@@ -1,5 +1,5 @@
-import { PluginConfigItem } from '@molstar/plugin/config';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginConfigItem } from '@molstar/engine/config';
+import { PluginContext } from '@molstar/engine/context';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 
 export namespace TunnelsData {

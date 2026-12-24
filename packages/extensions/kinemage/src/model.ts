@@ -17,11 +17,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { KinemageData } from '@molstar/kinemage-extension/prop';
 import { StateTransformer, StateBuilder } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
-import type { PluginDragAndDropEntry } from '@molstar/plugin/state/manager/drag-and-drop';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { RawData } from '@molstar/plugin/state/transforms/data/fetch';
+import type { PluginDragAndDropEntry } from '@molstar/engine/state/manager/drag-and-drop';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { RawData } from '@molstar/engine/state/transforms/data/fetch';
 import {
   shapePointsFromKin,
   shapeLinesFromKin,
@@ -29,10 +29,10 @@ import {
   shapeSpheresFromKin,
 } from '@molstar/kinemage-extension/kin';
 import type { Kinemage } from '@molstar/kinemage-extension/reader/schema';
-import { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { getPluginBoundingSphere } from '@molstar/plugin/state/manager/focus-camera/focus-object';
+import { PluginCommands } from '@molstar/engine/commands';
+import { getPluginBoundingSphere } from '@molstar/engine/state/manager/focus-camera/focus-object';
 import { StateObjectSelector } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
 

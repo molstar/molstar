@@ -1,9 +1,14 @@
 {
   "name": "@molstar/plugin-state-server",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* plugin-state-server",
+  "description": "Server that stores and serves Mol* plugin states for the Viewer's state sharing",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "servers/plugin-state"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,24 +36,32 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/common-server": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@types/argparse": "catalog:",
+    "@types/compression": "catalog:",
+    "@types/cors": "catalog:",
+    "@types/express": "catalog:",
     "argparse": "catalog:",
-    "express": "catalog:",
     "compression": "catalog:",
     "cors": "catalog:",
-    "tslib": "catalog:",
-    "@types/argparse": "catalog:",
-    "@types/express": "catalog:",
-    "@types/cors": "catalog:",
-    "@types/compression": "catalog:",
-    "@molstar/common-server": "workspace:*",
-    "@molstar/core": "workspace:*"
+    "express": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "plugin-state": "./bin/plugin-state.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

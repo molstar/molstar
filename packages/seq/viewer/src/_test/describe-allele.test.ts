@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A variant allele's card words (_spec/README.md "Behaviors", hoverCard, A variant allele's card): the record's ID,
+// A variant allele's card words (_spec/behaviors.md "Behaviors", hoverCard, A variant allele's card): the record's ID,
 // QUAL and FILTER, INFO fields bounded in number ("+k more") and in length (an ellipsis), core's fixed fields never
 // listed as INFO, and a hover held over one reading it once.
 

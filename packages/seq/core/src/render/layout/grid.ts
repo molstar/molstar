@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The grid layout (_spec/README.md "Render", The grid layout): a section of two axes, one strip, the plot, whose
+// The grid layout (_spec/render-tracks.md "Render", The grid layout): a section of two axes, one strip, the plot, whose
 // transform is x and which carries a second transform `strip.y` down its frame (read by a layer as `ctx.axisY`). Its
 // tracks' bands overlay the plot (later tracks over earlier, the last one's layers hit first). Its x is the data box
 // (the view's x); its height is the data box's width over `aspect` (1: square), capped by the view's room below it
@@ -49,7 +49,7 @@ export class GridPlacement extends StripPlacement {
   yRow: BlockRow | null = null;
   /** Each y block's transform down the plot (made once a place, reused by every x block's strips). */
   readonly yAxes: (AxisTransform | undefined)[] = [];
-  /** The plot's top and height on the page: its well's less the padding (_spec/README.md "Render", Tracks layout). */
+  /** The plot's top and height on the page: its well's less the padding (_spec/render-tracks.md "Render", Tracks layout). */
   plotTop = 0;
   plotHeight = 0;
   /** The padding above and below the plot inside its well. */
@@ -120,7 +120,7 @@ function blockRow(
 }
 
 /**
- * A grid over a section of blocks (_spec/README.md "Render", The grid layout): a strip a pair of blocks in view, x's
+ * A grid over a section of blocks (_spec/render-tracks.md "Render", The grid layout): a strip a pair of blocks in view, x's
  * block across and y's down, each laid as a row of blocks over its window (y follows x: the same window down the
  * plot's height), the pair's cell its bands' box.
  */

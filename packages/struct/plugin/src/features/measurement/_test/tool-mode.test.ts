@@ -125,6 +125,39 @@ describe('tool mode', () => {
     expect(p.models.focus.current.value).toBeUndefined();
   });
 
+  it('another kind starts again with the tool on throughout, the picks dropped', async () => {
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
+    await clickAtom();
+    expect(p.models.measureTool.value?.picks).toHaveLength(1);
+    const seen: unknown[] = [];
+    const sub = p.models.tool.subscribe((t) => seen.push(t?.args.kind));
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
+    sub.unsubscribe();
+    expect(seen).not.toContain(undefined);
+    expect(seen.at(-1)).toBe('angle');
+    expect(p.models.measureTool.value).toMatchObject({ kind: 'angle', picks: [] });
+  });
+
+  it('another kind stopped before it starts leaves no tool on and no picks', async () => {
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'distance' } });
+    await clickAtom();
+    expect(p.models.measureTool.value?.picks).toHaveLength(1);
+    const stop = new AbortController();
+    const sub = p.models.tool.subscribe((t) => {
+      if (t?.args.kind === 'angle') stop.abort();
+    });
+    const r = await p.plugin.commands.run(
+      'tool.set',
+      { tool: 'measure', args: { kind: 'angle' } },
+      { signal: stop.signal },
+    );
+    sub.unsubscribe();
+    await p.settle();
+    expect(r.ok).toBe(false);
+    expect(p.models.tool.value).toBeUndefined();
+    expect(p.models.measureTool.value).toBeUndefined();
+  });
+
   it('Escape releases the canvas: the picks dropped, the bindings act again', async () => {
     await p.run('tool.set', { tool: 'measure' });
     await clickAtom();
@@ -215,12 +248,23 @@ describe('tool mode', () => {
     expect((await p.run('tool.clear')).changed).toBe(false);
   });
 
-  it('none named: the last tool with its last kind (the M key); on already as asked, nothing changes', async () => {
+  it('none named: the last tool with its last kind; on already as asked, nothing changes', async () => {
     await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
     await p.run('tool.clear');
     await p.run('tool.set', {});
     expect(p.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
     expect((await p.run('tool.set', {})).changed).toBe(false);
+  });
+
+  it('`measurement.tool` (M) turns the measure tool on at its last kind, whatever tool was on last', async () => {
+    const key = (k: string) => p.plugin.commands.handleKey({ key: k, code: `Key${k.toUpperCase()}` } as KeyboardEvent);
+    await p.run('tool.set', { tool: 'measure', args: { kind: 'angle' } });
+    await p.run('tool.set', { tool: 'host-marker' });
+    await p.run('tool.clear');
+    expect(key('m')).toBe(true);
+    await p.settle();
+    expect(p.models.tool.value).toMatchObject({ id: 'measure', args: { kind: 'angle' } });
+    expect((await p.run('measurement.tool')).changed).toBe(false);
   });
 
   it('`measurement.cancel` from elsewhere turns the measure tool off', async () => {

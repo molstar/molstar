@@ -51,6 +51,17 @@ provider gives a value a reader set.
 - Volumes: CCP4/MRC, DSN6, DX, cube, density server, segmentation, structure factors and MTZ (through
   `shared/reflections.ts`). Each gives a `Volume` with one identity instance. CCP4 header stats are trusted unless they
   are all zero or NaN.
+- A density server's block is read to plain data first: `getDensityServerGrid` gives the samples' dimensions along a, b
+  and c, the values and the axes they run along (fastest first), the cell, the fractional box and whether it repeats;
+  `volumeFromDensityServerData` is written on it. Why: a consumer that draws or samples a block itself needs no
+  `Volume`, and the reordering of the axes is written once.
+- A volume server is addressed here (`formats/volume/volume-server.ts`): its header's type (`VolumeServerHeader`) and
+  the URLs of a map's header, its whole cell and a Cartesian box in it, at a detail level. Why here: they are of a box
+  in a cell, beside the reading of what the server answers, and no plugin is needed to ask; the plugin's streaming uses
+  them and re-exports the type. The sampling a detail level is answered at is the server's choice, read from the answer:
+  its header does not say it.
+- A CryoET Data Portal record is taken by its `type`, every type named (`assertUnreachable`): an oriented point with its
+  rotation, a point and an instance point with none. Why: a type the reader gains must not read as another.
 - Particles: Artiatomi, Dynamo, RELION STAR, CryoET Data Portal NDJSON, Simularium (a lazy `ParticleTrajectory`), mmCIF
   assemblies (`createParticleListFromMmcifAssembly`), particle packs (`pack.ts`).
 - A particle pack holds what a `ParticleList` and its `sites` targets use, nothing else: positions, and rotations and
@@ -89,6 +100,10 @@ provider gives a value a reader set.
     bytes (WebGPU's copy alignment), then the JSON of the small tables and the blocks' directory: raw little-endian
     arrays, no encoding, so they are views of the file (a compressed block cannot be viewed; transport compression is
     the server's). The JSON after the blocks: their offsets known when it is written.
+  - A target's sites written in a spatial order (`ParticleSites.inSpatialOrder`: Morton order of a fine grid over their
+    box, each chain's among its own), as the mmCIF reader orders them at load where asked (`spatialOrder`, off by
+    default: its cost at load). Why: a level of detail keeps every stride-th site, and a pack's sites are read as views,
+    no order made at load (graphics' `levels-of-detail.md` §7).
   - The reader's list holds the targets, entities, compartments and radii as runs (`ParticleValues`), a value a target,
     and no keys.
   - A target's bounds (`bounds`, optional in its row: its positions' box and largest distance from its center, rounded
@@ -168,6 +183,9 @@ provider gives a value a reader set.
     of all sites without chains; `ParticleSitesQuantized.extremes`): a chain's box, its boundary's, decoded as the sites
     are with no pass over them (the yeast cell's 20 M sites: 113 ms at load); computed where absent. An optional field
     as the bounds are.
+  - A target's sites' dimension (`dimension`, optional in its `sites`: `ParticleSites.dimension`, its layout's, what its
+    levels' strides are by): estimated as written, where absent as the spheres load, which waits for it with thousands
+    of targets. An optional field as the extremes are.
 - A list's per-particle values (`ParticleList.targets`, `entities`, `compartments`, `radii`) are `ParticleValues`: an
   array, or runs (a value a run of consecutive particles). Why: a list sorted by target holds a target's values once,
   not a particle (the yeast cell: 0.63 GB). Readers take either: `ParticleValues.get` for a particle (a binary search,

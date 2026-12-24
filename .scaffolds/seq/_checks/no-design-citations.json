@@ -1,7 +1,7 @@
 {
-  "why": "Seq*'s packages and command-line packages are held to their own documents; packages/seq/AGENTS.md is the one pointer to the scaffold.",
-  "code": "^(packages/|cli/)",
-  "own": "^(packages/seq/|cli/seqx)",
+  "why": "Seq*'s packages and command-line packages are held to their own documents; packages/seq/AGENTS.md is the one pointer to the scaffold. The other packages' files are their own scaffolds' to check.",
+  "code": "^(packages/seq/|cli/seq-)",
+  "own": "^(packages/seq/|cli/seq-)",
   "pointers": [
     "packages/seq/AGENTS.md"
   ],

@@ -6,7 +6,7 @@
 
 import { adler, crc } from '@molstar/core/util/zip/checksum';
 
-// A PNG of RGBA pixels, synchronous and without a DOM (_spec/README.md "Render", Backends: the SVG's images): the
+// A PNG of RGBA pixels, synchronous and without a DOM (_spec/render-rows.md "Render", Backends: the SVG's images): the
 // rows filtered `none`, the zlib stream in stored blocks. Why stored: the SVG is written synchronously, core's deflate
 // is asynchronous, and an image tile is at most 256 × 256 (256 KB raw).
 

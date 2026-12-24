@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A ring's block labels never overlap (_spec/README.md "Render", Rings, Labels): at the fit of GRCh38's 23 and 24
+// A ring's block labels never overlap (_spec/render-layout.md "Render", Rings, Labels): at the fit of GRCh38's 23 and 24
 // chromosomes and of a draft with 2,976 contigs in runs, at several widths, no two drawn labels' boxes intersect, in
 // the canvas's draw lists and the SVG alike; a label dropped for room keeps its block's name in the hit.
 

@@ -13,7 +13,7 @@ import { GenbankRuntime } from '../genbank.js';
 import { memoryAssets } from './bed-fixtures.js';
 import { generated } from './genbank-fixtures.js';
 
-// The GenBank runtime's time (_spec/README.md "Data", GenBank): 10,000 features opened (parsed, their locations read,
+// The GenBank runtime's time (_spec/data-formats.md "Data", GenBank): 10,000 features opened (parsed, their locations read,
 // held by sequence, the name index built) under 100 ms (its quick representative, 1,000 features and no clock, in
 // `genbank.test.ts`); a file of 50 lines of a million spaces each and a quote never closed under 200 ms.
 

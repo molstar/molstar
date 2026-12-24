@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Locations onto units and back (_spec/README.md "Structures", Translation) on a 2OCJ-shaped structure: the copy rule
+// Locations onto units and back (_spec/store.md "Structures", Translation) on a 2OCJ-shaped structure: the copy rule
 // (EC-25), a molecule reaching every unit of it (EC-48), copies (EC-65), unobserved positions cut (EC-118), a molecule
 // unit whole or on its atoms, the size gate (EC-167) monotone in its bounds, the order of bindings and units
 // irrelevant, `via` and `priority` choosing between two maps of one pair; both round trips as properties.

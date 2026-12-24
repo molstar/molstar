@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Pairs and grids resolved (_spec/README.md "Resolve", Pairs and grids; "Resolved view", Grids): held whole on their two
+// Pairs and grids resolved (_spec/resolve.md "Resolve", Pairs and grids; "Resolved view", Grids): held whole on their two
 // systems, a grid of the wrong size dropped with the count it expected, a grid section's y and what it follows.
 
 import { describe, expect, it } from 'vitest';

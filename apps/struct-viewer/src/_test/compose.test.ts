@@ -4,6 +4,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { readFileSync } from 'node:fs';
@@ -66,6 +67,7 @@ describe('the app', () => {
         'map-provider': 'rcsb',
         'pixel-scale': '1.5',
         'pick-scale': '0.5',
+        'pick-padding': '2',
         transparency: 'blended',
         'graphics-backend': 'webgl2',
         'allow-major-performance-caveat': '0',
@@ -90,6 +92,7 @@ describe('the app', () => {
       volumeStreamingServer: 'https://maps.rcsb.org',
       pixelScale: 1.5,
       pickScale: 0.5,
+      pickPadding: 2,
       transparency: 'blended',
       graphicsBackend: 'webgl2',
       allowMajorPerformanceCaveat: false,
@@ -110,14 +113,14 @@ describe('the app', () => {
     const both = readUrlOptions('?mvs-url=a&mvs-data=b');
     expect(both.loads).toEqual([]);
     expect(both.problems).toEqual(['mvs-url and mvs-data: give one; neither is loaded']);
-    const bad = readUrlOptions('?pixel-scale=x&transparency=glass&pick-padding=2&nope=1&nope=2&assembly=1');
+    const bad = readUrlOptions('?pixel-scale=x&transparency=glass&pick-padding=20&nope=1&nope=2&assembly=1');
     expect(bad.options).toEqual({});
     expect(bad.unknown).toEqual(['nope']);
     expect(bad.problems).toEqual([
       "pixel-scale: 'x' is not a number from 0.1 to 2",
+      "pick-padding: '20' is not a number from 0 to 10",
       "transparency: 'glass' is not one of blended, wboit, dpoit",
       'assembly and all-models modify a load; none given',
-      "pick-padding: not applied (the engine's pick padding is no device setting here)",
     ]);
     // `assembly` and `all-models` modify the structure loads
     expect(readUrlOptions('?pdb=1cbs&assembly=2&all-models=1').loads).toEqual([
@@ -176,7 +179,9 @@ describe('the app', () => {
     expect(appPluginSpec().config).toMatchObject({ security: { host: 'app' } });
     // the canvas's background follows the UI theme: the viewer spec's default (viewer › Themes)
     expect(appViewerSpec(readUrlOptions('')).backgroundFollowsTheme).toBe(true);
-    expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer' });
+    expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer', storage: expect.anything() });
+    // an embedded viewer keeps nothing, so several sit on one page
+    expect(Object.keys(appPorts({ embedded: true })).sort()).toEqual(['clock', 'media']);
     expect(appViewerSpec(readUrlOptions('')).layout?.mode).toBe('auto');
     expect(appViewerSpec(readUrlOptions('?embedded=1')).layout?.mode).toBe('embedded');
   });

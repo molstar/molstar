@@ -10,7 +10,7 @@ import type { ResolvedView } from '@molstar/seq-core/view';
 import type { ViewModel } from '@molstar/seq-viewer/models';
 import type { ViewerMotion } from './viewer-motion.js';
 
-// The viewports a frame reads (_spec/README.md "Composition"): the renderer's window and every leading section's
+// The viewports a frame reads (_spec/composition.md "Composition"): the renderer's window and every leading section's
 // viewport with its bands, as the motion's frame slot shows them (`ViewerMotion.shownViewport`), kept while equal so
 // the frame's key holds and a frame makes none.
 
@@ -112,7 +112,7 @@ export class ViewerViewports {
   }
 
   /**
-   * A section's bands as a frame reads them (_spec/README.md "ViewModel", Bands): the ViewModel's (a rows band's scroll,
+   * A section's bands as a frame reads them (_spec/models.md "ViewModel", Bands): the ViewModel's (a rows band's scroll,
    * row zoom and folds, session state), a shown story frame's `bandTop` and `rowScale` merged over them, the session's
    * folds kept. Kept while both are the same objects, so the frame's key holds.
    */

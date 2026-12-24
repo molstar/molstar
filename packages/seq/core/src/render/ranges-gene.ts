@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import type { RangesList } from '@molstar/seq-core/data';
+import { CategoryColumn } from '@molstar/core/repr/tree';
+import type { FieldColumn, RangesList } from '@molstar/seq-core/data';
 import type { AxisTransform } from './axis.js';
 import { grown } from './draw-lists.js';
 import { type LayerSource, toSection } from './layer-data.js';
 import { mappedPieces, type RangesLay } from './ranges-lay.js';
 
-// The ranges layer's gene line (`line: 'gene'`; _spec/README.md "Render", Layer types, The gene line): an item's rows
+// The ranges layer's gene line (`line: 'gene'`; _spec/render-layer-types.md "Render", Layer types, The gene line): an item's rows
 // are its pieces (a transcript's exons, a BED12's blocks) in one lane, laid by the item's whole extent (`itemStart`,
 // `itemEnd`, else the hull of its rows in view); each piece a box, full height between `thick_start` and `thick_end`
 // (the CDS) and thin outside (the UTRs), all full when the item has no thick part (NaN) and all thin when it is empty
@@ -22,7 +22,7 @@ import { mappedPieces, type RangesLay } from './ranges-lay.js';
 // width before each item), and a label whose room runs past the band's left edge is not drawn. An item the data marks
 // canonical (a `canonical` field with a value: GFF3's and GTF's `Ensembl_canonical`, `MANE_Select`) is packed first,
 // so it takes the first lane its extent leaves free, and its label is bold; none marked, the order and the labels are
-// as ever (_spec/README.md "Render", Layer types, The gene line: the viewer never guesses a canonical transcript).
+// as ever (_spec/render-layer-types.md "Render", Layer types, The gene line: the viewer never guesses a canonical transcript).
 
 /** The gap between a gene model's label and its extent, CSS px. */
 export const LabelGap = 4;
@@ -51,10 +51,10 @@ export interface GeneScratch {
   readonly groups: Map<string | number, number>;
   /** The last table's columns (rows of one table share its fields). */
   fields: RangesList['fields'] | undefined;
-  ts: Column | undefined;
-  te: Column | undefined;
-  strand: Column | undefined;
-  canon: Column | undefined;
+  ts: FieldColumn | undefined;
+  te: FieldColumn | undefined;
+  strand: FieldColumn | undefined;
+  canon: FieldColumn | undefined;
 }
 
 const BoldFonts = new Map<string, string>();
@@ -206,7 +206,7 @@ export function geneLabelAt(lay: RangesLay, x: number, y: number): number {
   return -1;
 }
 
-function numberAt(c: Column | undefined, i: number): number {
+function numberAt(c: FieldColumn | undefined, i: number): number {
   if (!c || c instanceof CategoryColumn) return Number.NaN;
   return (c as ArrayLike<number>)[i];
 }

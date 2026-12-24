@@ -18,7 +18,7 @@ import { pngDataUrl } from './png.js';
 import { squirclePath } from './squircle.js';
 import { DefaultFonts, type FontStacks } from './tokens.js';
 
-// The SVG backend (_spec/README.md "Render", Backends): draw lists as an SVG string, no DOM. Passes are groups in
+// The SVG backend (_spec/render-rows.md "Render", Backends): draw lists as an SVG string, no DOM. Passes are groups in
 // order; a clip is a group with a clip path; squircles are the core's curve as a path; an image is an `<image>` of its
 // pixels as a PNG data URL; a text past its max width fades through a gradient mask.
 // Every string from data or a spec is escaped (security: labels from data never become markup).

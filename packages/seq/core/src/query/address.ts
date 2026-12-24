@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Addressing (_spec/README.md "Addressing"): an address resolved to what it names (spec nodes, nodes data makes,
+// Addressing (_spec/themes-and-queries.md "Addressing"): an address resolved to what it names (spec nodes, nodes data makes,
 // elements, a Location) through the query forms, its user-defined refs followed first; and back, from what is named to
 // its shortest stable address (a ref if one names exactly it, else ids and forms). Bounded by a limit and a depth (more
 // matches is an issue, never a truncation) and a ref chain's depth; an address that no longer names anything is
@@ -41,7 +41,7 @@ import type { QueryModel } from './model.js';
 import { DefaultNumbering, findNumbering } from './numbering.js';
 import type { QueryResult } from './result.js';
 
-/** The bounds of a resolution (_spec/README.md "Addressing", Configuration). */
+/** The bounds of a resolution (_spec/themes-and-queries.md "Addressing", Configuration). */
 export interface AddressBounds {
   /** At most this many nodes or elements: more is `repr.tree.address.limit_exceeded`, never a truncation. */
   readonly limit: number;
@@ -232,7 +232,7 @@ function isEmptyResult(r: QueryResult): boolean {
 }
 
 /**
- * What an address names (_spec/README.md "Addressing", Resolving): its leading ref followed (a chain, a set member by
+ * What an address names (_spec/themes-and-queries.md "Addressing", Resolving): its leading ref followed (a chain, a set member by
  * member), the refs nested in its forms followed, then the query forms over `model`. A set's members must give one
  * type of result, together. An empty result is `waiting` when a node data makes is not held or data is not loaded,
  * else `missing`, with an issue naming the address and, through `places`, the refs it was reached by.
@@ -401,7 +401,7 @@ export function locationOfResult(root: Node, model: QueryModel, result: QueryRes
 
 // ---- and back: the address of what is named ----
 
-/** What an address is printed from: the preference order of its forms (_spec/README.md "Addressing", Back). */
+/** What an address is printed from: the preference order of its forms (_spec/themes-and-queries.md "Addressing", Back). */
 export type AddressForm = 'ref' | 'ids';
 
 export interface AddressForOptions extends ResolveAddressOptions {
@@ -449,9 +449,11 @@ export function refResults(
   return refs;
 }
 
-/** A label as a form value: an integer label is a number, any other a string (quoted when it must be). */
+/** A label or a numbering's name as a form value: whole digits an integer, exact; any other a string (quoted if need be). */
 function labelValue(label: string): Value {
-  return /^(0|-?[1-9]\d*)$/.test(label) ? Number(label) : label;
+  if (!/^(0|-?[1-9]\d*)$/.test(label)) return label;
+  const n = Number(label);
+  return Number.isSafeInteger(n) ? n : BigInt(label);
 }
 
 /**
@@ -541,7 +543,7 @@ function idsAddress(model: QueryModel, target: QueryResult, numbering: string): 
 }
 
 /**
- * The shortest stable address of what is named (_spec/README.md "Addressing", Back): by `prefer`, a ref of the spec
+ * The shortest stable address of what is named (_spec/themes-and-queries.md "Addressing", Back): by `prefer`, a ref of the spec
  * that names exactly it (`/refs/dbd`), else its ids and forms (labels in `numbering`; one that does not read back to
  * the same result falls back to `ordinal`, which always does). Undefined when nothing names it (an empty result).
  */

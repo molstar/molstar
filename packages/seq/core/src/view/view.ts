@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The resolved view (_spec/README.md "Resolved view"): tier 1, over the static model only. Views, sections (an axis:
+// The resolved view (_spec/resolve.md "Resolved view"): tier 1, over the static model only. Views, sections (an axis:
 // a system and its range), tracks, layers with their params, themes as values, each layer's fallback chain and its
 // data as an address or a query with the static path from the data's system to its section's. Follow links resolved
 // to their paths, directions and scales, and every path between the view's sections precomposed. No data, no dynamic
@@ -35,6 +35,7 @@ import {
   viaList,
   withTooltips,
 } from '@molstar/seq-core/resolve';
+import { isIntegerOperand } from '@molstar/seq-core/theme/ids';
 import { viaUnusedIssue } from '@molstar/seq-core/resolve/maps-via';
 import { wholePieces } from './axis.js';
 import {
@@ -57,7 +58,7 @@ import type { LiftData } from './lift.js';
 import { type MemberAxis, memberAxis } from './members.js';
 import type { ResolvedTooltip } from './tooltips.js';
 
-/** The six shapes a layer reads (an extension's type reads one of them: _spec/README.md "Context", Extensions). */
+/** The six shapes a layer reads (an extension's type reads one of them: _spec/context.md "Context", Extensions). */
 export type LayerShape = 'letters' | 'ranges' | 'values' | 'cells' | 'pairs' | 'grid' | 'matrix';
 type Shape = LayerShape;
 
@@ -94,7 +95,7 @@ export const LayerTypes: Readonly<Record<string, LayerType & { readonly fallback
 };
 
 /**
- * The layer kinds a reader knows (_spec/README.md "Resolved view", Layer kinds): the built-ins' (`LayerTypes`) and its
+ * The layer kinds a reader knows (_spec/resolve.md "Resolved view", Layer kinds): the built-ins' (`LayerTypes`) and its
  * composition's extensions' types, each its shape and fallback, and the extensions composed by id with how each reads a version
  * (what the spec's `extensions` is read against). A composition makes one (`SeqContext.kinds`); resolving without one
  * reads the built-ins'.
@@ -169,7 +170,7 @@ export interface LayerData {
   readonly length?: number;
   /**
    * A query's form after its annotation (`<annotation>/(except :of (item :consequence missense))`): the filter its rows
-   * pass, read row by row by the layers (_spec/README.md "Themes", Filters): the user's, a trailing `(except …)` or any
+   * pass, read row by row by the layers (_spec/themes-and-queries.md "Themes", Filters): the user's, a trailing `(except …)` or any
    * lone form but an item form; counted ("n filtered").
    */
   readonly filter?: Node;
@@ -186,7 +187,7 @@ export interface LayerData {
 
 export interface ResolvedLayer {
   /**
-   * Its track's address and its id: every layer of a valid spec has one (_spec/README.md, Language), so undefined only
+   * Its track's address and its id: every layer of a valid spec has one (_spec/language.md, Language), so undefined only
    * on a tree read without the language's checks; `index` is its place in its track.
    */
   readonly address?: string;
@@ -206,7 +207,7 @@ export interface ResolvedLayer {
    */
   readonly params: Readonly<Record<string, Value>>;
   /**
-   * Its channels' theme forms as written (_spec/README.md "Resolved view"; "Themes"): a slot's body is read by the
+   * Its channels' theme forms as written (_spec/resolve.md "Resolved view"; "Themes"): a slot's body is read by the
    * render's channels, renderer-independent (another reader evaluates it with `@molstar/seq-core/theme`).
    */
   readonly theme: Readonly<Partial<Record<(typeof ThemeChannelNames)[number], Value>>>;
@@ -227,8 +228,8 @@ export interface TrackTemplate {
   readonly depth: number;
   /** `key`, or a param of the nodes; descending with a leading `-`. */
   readonly order: string;
-  /** Params a node must have, each the value given (compared as written). */
-  readonly filter: Readonly<Record<string, string>>;
+  /** Params a node must have, each the value given (compared as written, an integer by its digits). */
+  readonly filter: Readonly<Record<string, string | number | bigint>>;
 }
 
 export interface ResolvedTrack {
@@ -236,12 +237,12 @@ export interface ResolvedTrack {
   readonly label: string;
   /** Its height as written: px, or `content` (its content with no `track.maxPx` cap; Track heights). */
   readonly height?: number | 'content';
-  /** Px inside its well above and below its data, as written (_spec/README.md "Render", Tracks layout). */
+  /** Px inside its well above and below its data, as written (_spec/render-tracks.md "Render", Tracks layout). */
   readonly padding?: { readonly top: number; readonly bottom: number };
   /** Its layers; a template's layers without data are not placed here: each instance places them on its node. */
   readonly layers: readonly ResolvedLayer[];
   readonly template?: TrackTemplate;
-  /** The address of the group it sits in (_spec/README.md "Resolved view", Groups); absent for a section's own. */
+  /** The address of the group it sits in (_spec/resolve.md "Resolved view", Groups); absent for a section's own. */
   readonly group?: string;
   /** Its group's address when it is the group's authored `summary`: drawn only while the group is folded (EC-103). */
   readonly summaryOf?: string;
@@ -250,7 +251,7 @@ export interface ResolvedTrack {
 export interface ResolvedSection {
   readonly address: string;
   /**
-   * Its axis; with blocks (_spec/README.md "Resolved view", Blocks) their display units in order: on one system in a
+   * Its axis; with blocks (_spec/resolve.md "Resolved view", Blocks) their display units in order: on one system in a
    * row, the blocks' pieces end to end (the breaks between them); else units `[0, total)` on no system (its
    * `system` the section's address, `pieces: 'blocks'`), each block's own axis in `blocks`.
    */
@@ -262,7 +263,7 @@ export interface ResolvedSection {
   /**
    * Its layout's params as written (text: `group`, `numbers`, `group_labels`, `align`, `max_width`, `height`; rings:
    * `rotation`, `labels`, `center`, `height`; blocks: `arrange`, `copies`; tracks and rings: `heights`, the track sizing;
-   * tracks and text: `folded`), and the
+   * tracks and text: `folded`, `summary`), and the
    * extensions' namespaced keys (`rondo:bundle`), carried for the extension that reads them.
    */
   readonly params: Readonly<Record<string, Value>>;
@@ -273,18 +274,18 @@ export interface ResolvedSection {
   /** A section of assemblies: the blocks past `maxAssemblyBlocks`, drawn as one closing run (absent when none). */
   readonly more?: number;
   /**
-   * The categorical domains of the built-in fields (_spec/README.md "Themes", Built-in fields; EC-218, EC-191): `block`
+   * The categorical domains of the built-in fields (_spec/themes-and-queries.md "Themes", Built-in fields; EC-218, EC-191): `block`
    * its blocks' labels in order, `system` its blocks' systems' names, over assemblies their names in each assembly's
    * `order` before any `include` (a sequence one hue on every section of its assembly).
    */
   readonly domains?: { readonly block: readonly string[]; readonly system: readonly string[] };
-  /** A grid section's second axis (_spec/README.md "Resolved view", Grids): down the plot. */
+  /** A grid section's second axis (_spec/resolve.md "Resolved view", Grids): down the plot. */
   readonly y?: GridAxis;
   /** A grid section's x when it is categorical (`of` a rows system, EC-35): its members' order (`member_order`). */
   readonly members?: MemberAxis;
   /**
    * The maps its `via` names (sorted; absent when none): its follow, its `direction: { along }`, its layers' data and
-   * what is projected onto it take `model.path(from, to, via)` (_spec/README.md "Resolved view", Via).
+   * what is projected onto it take `model.path(from, to, via)` (_spec/resolve.md "Resolved view", Via).
    */
   readonly via?: readonly string[];
   /**
@@ -313,7 +314,7 @@ export interface GridAxis {
 }
 
 /**
- * A block of a section (_spec/README.md "Resolved view", Blocks): its own axis (system, range, direction), where its
+ * A block of a section (_spec/resolve.md "Resolved view", Blocks): its own axis (system, range, direction), where its
  * display units start in the section's, its label, the blocks it stands for (merged copies, `×N`), and each track's
  * layers resolved onto its system (a path a block: a layer whose data reaches it is placed there).
  */
@@ -348,13 +349,13 @@ export interface ResolvedBlock {
   readonly name?: string;
 }
 
-/** A block's form (_spec/README.md "Resolved view", Blocks). */
+/** A block's form (_spec/resolve.md "Resolved view", Blocks). */
 export type BlockForm = 'whole' | 'residues' | 'atoms';
 
 /** A y block's layers: none (its section's tracks are drawn by the x blocks' strips). */
 const NoBlockLayers: readonly (readonly ResolvedLayer[])[] = [];
 
-/** The params a section's layout reads (_spec/README.md "Resolved view"). */
+/** The params a section's layout reads (_spec/resolve.md "Resolved view"). */
 const LayoutParams = [
   'group',
   'numbers',
@@ -370,6 +371,7 @@ const LayoutParams = [
   'aspect',
   'heights',
   'folded',
+  'summary',
 ] as const;
 
 /**
@@ -388,7 +390,7 @@ export interface ViewLink {
 export const ThemeChannelNames = ['color', 'ink', 'size', 'opacity', 'line', 'arrow', 'shape'] as const;
 
 /**
- * A navigator of the view (_spec/README.md "Resolved view", Navigators): its params as written with their defaults,
+ * A navigator of the view (_spec/resolve.md "Resolved view", Navigators): its params as written with their defaults,
  * the sections it binds (those the view has, in order; `missing` those it names that the view lacks), the system it
  * draws and the static path from each bound section's system to it.
  */
@@ -415,7 +417,7 @@ export interface ResolvedNavigator {
   /** The path from each bound section's system to `system`, by section; absent where none joins them. */
   readonly paths: Readonly<Record<string, Path>>;
   /**
-   * A navigator over blocks (_spec/README.md "Resolved view", Navigators): its picture a section of blocks, the bound
+   * A navigator over blocks (_spec/resolve.md "Resolved view", Navigators): its picture a section of blocks, the bound
    * section's own (no `system`: its `of`, `include` and block children) or of the assemblies `system` names (one or a
    * list: `assemblies`). Its windows are carried by `{ system, position }` through the places of each block (identity
    * in units where the block lists are equal), never along `paths` (each such section's path is its own identity).
@@ -443,13 +445,13 @@ export interface ResolvedView {
   /** Its navigators in spec order, hidden ones included. */
   readonly navigators: readonly ResolvedNavigator[];
   /**
-   * Its bridges in spec order (_spec/README.md "Resolved view", Bridges), hidden ones and those not placed included;
+   * Its bridges in spec order (_spec/resolve.md "Resolved view", Bridges), hidden ones and those not placed included;
    * absent when it has none (or the bridge pass is not composed).
    */
   readonly bridges?: readonly ResolvedBridge[];
   /** Its sections and bridges in the order written (what the layout stacks), beside `bridges`. */
   readonly stack?: readonly StackEntry[];
-  /** Its tooltips, `views`' then its own, in spec order (_spec/README.md "Resolved view", Tooltips); absent: none. */
+  /** Its tooltips, `views`' then its own, in spec order (_spec/resolve.md "Resolved view", Tooltips); absent: none. */
   readonly tooltips?: readonly ResolvedTooltip[];
   readonly issues: readonly Issue[];
 }
@@ -457,7 +459,7 @@ export interface ResolvedView {
 /**
  * The view's bridge pass (`bridges.ts`), set where a composition draws bridges (render's pairs type registers its load,
  * `withViewKind`): a model of a spec with a bridge waits for it. A view resolved without it has no bridges, its sides
- * stacked as a reader without bridges draws them (_spec/README.md "Resolved view", Bridges).
+ * stacked as a reader without bridges draws them (_spec/resolve.md "Resolved view", Bridges).
  * @internal
  */
 export const BridgePass: { resolve?: typeof import('./bridges.js').resolveBridges } = {};
@@ -476,7 +478,7 @@ withTooltips(() =>
 
 /**
  * A bridge in a view of a composition that registers none (the pairs layer type listed without `registerBridges`):
- * said, never stacked silently (_spec/README.md "Resolved view", Bridges).
+ * said, never stacked silently (_spec/resolve.md "Resolved view", Bridges).
  */
 function unregisteredBridge(view: Node, address: string, report: Report): undefined {
   const b = view.children?.find((c) => c.kind === 'bridge');
@@ -578,7 +580,7 @@ interface Kinds {
 }
 
 /**
- * The spec's `extensions` against the reader's (_spec/README.md "Resolved view", Layer kinds): one the reader has at an
+ * The spec's `extensions` against the reader's (_spec/resolve.md "Resolved view", Layer kinds): one the reader has at an
  * older major (0.x: minor) is outdated, its types drawn as their fallbacks; at an older minor of the same major they are
  * drawn and that is said (`seq.view.extension.version`, info). Each extension reads the version itself (`reads`).
  */
@@ -655,14 +657,14 @@ function build(model: StaticModel, view: Node, address: string, layerKinds: Laye
     const lead = leader === undefined ? undefined : byAddress.get(leader);
     const grid = (param(s, 'layout') ?? viewLayout) === 'grid';
     if (grid && first) {
-      // a grid over blocks takes its leader's: it has none of its own (_spec/README.md "Resolved view", A grid over blocks)
+      // a grid over blocks takes its leader's: it has none of its own (_spec/resolve.md "Resolved view", A grid over blocks)
       report('seq.view.section.system', 'A grid section has no blocks of its own: it follows a section of blocks', at);
       systemOf.set(at, '');
       continue;
     }
     if (grid && param(s, 'of') === undefined && leader !== undefined && lead && blocksAt(leader).length) {
       // the leader's blocks in a row (the plot's axes are their units): not a stack, not a ring; a second section of
-      // blocks named by `follow_y` the same (_spec/README.md "Resolved view", A grid over blocks)
+      // blocks named by `follow_y` the same (_spec/resolve.md "Resolved view", A grid over blocks)
       const yLeader = exactAddress(param(s, 'follow_y'));
       const yLead = yLeader === undefined ? undefined : byAddress.get(yLeader);
       const yBlocks = yLead && yLeader !== leader && blocksAt(yLeader!).length > 0;
@@ -776,7 +778,7 @@ function build(model: StaticModel, view: Node, address: string, layerKinds: Laye
     for (const { node: t, address: ta, group } of tracksOf(s, at)) {
       // a hidden track (or a hidden group's) is kept in the spec and left out of the view: its row collapses
       if (param(t, 'hidden') === true || (group && param(group.node, 'hidden') === true)) continue;
-      // a group's authored summary track: drawn only while the group is folded (_spec/README.md "Resolved view", Groups)
+      // a group's authored summary track: drawn only while the group is folded (_spec/resolve.md "Resolved view", Groups)
       const summaryOf = group && groupSummary(group.node) === t.id ? group.address : undefined;
       if (group) {
         const g = trackGroups.get(group.address) ?? { node: group.node, count: 0 };
@@ -935,7 +937,7 @@ function build(model: StaticModel, view: Node, address: string, layerKinds: Laye
     navigators: navigatorsOf(model, view, address, sections, report, layerKinds),
     // its tooltips (Tooltips): `views`' and its own, references and templates (none: absent)
     ...tooltipsOf(model.spec, address),
-    // its bridges and the stack, where the view has a bridge and the pass is composed (_spec/README.md "Resolved
+    // its bridges and the stack, where the view has a bridge and the pass is composed (_spec/resolve.md "Resolved
     // view", Bridges)
     ...(BridgePass.resolve
       ? BridgePass.resolve({ view, address, sections, model, kinds, layer: layerOf }, issues)
@@ -1133,7 +1135,7 @@ function followOf(leader: string, leaderAxis: Axis, path: Path): Follow {
 }
 
 /**
- * A section's direction (_spec/README.md "Resolved view", Axis): its `direction` as written, `follow` for a follower
+ * A section's direction (_spec/resolve.md "Resolved view", Axis): its `direction` as written, `follow` for a follower
  * and `genomic` otherwise when absent, never read off its layers. `follow` is the leader's direction times the follow
  * path's; `along` the direction of the path from that system (or a map's own) to the section's. A path both ways takes
  * the direction of most of its length (`seq.view.direction.mixed`); one that cannot be resolved is `genomic`
@@ -1320,9 +1322,10 @@ function templateOf(v: Value | undefined): TrackTemplate | undefined {
   const r = v as Record<string, Value>;
   const source = exactAddress(r.source);
   if (source === undefined || typeof r.node_kind !== 'string') return undefined;
-  const filter: Record<string, string> = {};
+  const filter: Record<string, string | number | bigint> = {};
   if (r.filter && typeof r.filter === 'object' && !Array.isArray(r.filter))
-    for (const [k, x] of Object.entries(r.filter as Record<string, Value>)) if (typeof x === 'string') filter[k] = x;
+    for (const [k, x] of Object.entries(r.filter as Record<string, Value>))
+      if (typeof x === 'string' || isIntegerOperand(x)) filter[k] = x;
   return {
     source,
     kind: r.node_kind,
@@ -1346,7 +1349,7 @@ function layerOf(
   const type = String(param(l, 'type'));
   const address = l.id === undefined ? undefined : `${track}/${l.id}`;
   const at = address ?? `${track}`;
-  // its chain (_spec/README.md "Resolved view", Layer kinds): its type, its `fallback` (an extension's type without
+  // its chain (_spec/resolve.md "Resolved view", Layer kinds): its type, its `fallback` (an extension's type without
   // one: none), then the built-ins' chain from there; the first this reader knows is what it is placed as
   const types = kinds.types;
   const ns = type.includes(':') ? type.slice(0, type.indexOf(':')) : undefined;
@@ -1388,7 +1391,7 @@ function layerOf(
     return { ...base, placed: false };
 
   const value = layerData(model.spec, param(l, 'data'));
-  // a segments map read as pairs (_spec/README.md "Resolved view", Bridges): a run a pair, `a` its `from` range
+  // a segments map read as pairs (_spec/resolve.md "Resolved view", Bridges): a run a pair, `a` its `from` range
   const data = dataOf(model, value, drawn!, system);
   if (!data) {
     report('seq.view.layer.data', 'The layer’s data names nothing the static model holds', at);

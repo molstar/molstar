@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // Bundles with a subset of the graphics backends contain no code of the others: builds small entries and the Viewer
@@ -104,14 +105,14 @@ const Cases = [
   {
     name: 'plugin with the default backends (all)',
     contents: `
-      import { PluginContext } from '@molstar/plugin/context';
+      import { PluginContext } from '@molstar/engine/context';
       console.log(PluginContext);`,
     excludes: [],
   },
   {
     name: 'plugin with the default backends aliased to WebGL',
     contents: `
-      import { PluginContext } from '@molstar/plugin/context';
+      import { PluginContext } from '@molstar/engine/context';
       console.log(PluginContext);`,
     alias: getBackendSetAlias('webgl'),
     set: 'webgl',
@@ -120,7 +121,7 @@ const Cases = [
   {
     name: 'plugin with the default backends aliased to WebGPU',
     contents: `
-      import { PluginContext } from '@molstar/plugin/context';
+      import { PluginContext } from '@molstar/engine/context';
       console.log(PluginContext);`,
     alias: getBackendSetAlias('webgpu'),
     set: 'webgpu',

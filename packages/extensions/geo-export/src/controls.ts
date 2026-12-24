@@ -1,14 +1,16 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sukolsak Sakshuwong <sukolsak@stanford.edu>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Box3D } from '@molstar/core/math/geometry';
-import { PluginComponent } from '@molstar/plugin/state/component';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginComponent } from '@molstar/engine/state/component';
+import { PluginContext } from '@molstar/engine/context';
 import { Task } from '@molstar/core/task';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import { StateSelection } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { SetUtils } from '@molstar/core/util/set';
@@ -67,10 +69,9 @@ export class GeometryControls extends PluginComponent {
             throw new Error('Unsupported format.');
         }
 
-        for (let i = 0, il = renderObjects.length; i < il; ++i) {
-          await ctx.update({ message: `Exporting object ${i}/${il}` });
-          await renderObjectExporter.add(renderObjects[i], this.plugin.canvas3d?.graphics!, ctx);
-        }
+        await renderObjectExporter.addAll(renderObjects, this.plugin.canvas3d?.graphics!, ctx, (i, count) =>
+          ctx.update({ message: `Exporting object ${i}/${count}` }),
+        );
 
         const blob = await renderObjectExporter.getBlob(ctx);
         return {

@@ -1,0 +1,494 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { accessibleName } from '../../../testing/axe.js';
+import { showPopovers } from '../../../testing/popovers.js';
+import { flush as flushDom, render, Show } from '../../../dom/index.js';
+import { state } from '../../../state.js';
+import { MenuPopover, OptionList, Select } from '../select.js';
+
+let removePopoverStyle: (() => void) | undefined;
+afterAll(() => removePopoverStyle?.());
+
+beforeAll(() => {
+  removePopoverStyle = showPopovers();
+});
+
+const key = (el: Element, k: string) =>
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true }));
+
+const flush = () => new Promise((r) => setTimeout(r, 0));
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+describe('Select', () => {
+  it('its button is named by its name and the option it shows, followed as it changes (WCAG 2.5.3)', async () => {
+    const value = state('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          aria-label="Letter"
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value={value}
+        />
+      ),
+      container,
+    );
+    flushDom();
+    const button = container.querySelector<HTMLButtonElement>('button')!;
+    expect(button.textContent!.trim()).toBe('Alpha');
+    expect(accessibleName(button)).toBe('Letter Alpha');
+    value.set('b');
+    flushDom();
+    expect(accessibleName(button)).toBe('Letter Beta');
+    // with no name of its own, the option it shows names it
+    container.remove();
+    const bare = document.createElement('div');
+    document.body.append(bare);
+    render(() => <Select options={[['a', 'Alpha']]} value="a" />, bare);
+    flushDom();
+    expect(accessibleName(bare.querySelector('button')!)).toBe('Alpha');
+  });
+
+  it('a disabled option is listed greyed with its reason, and a press on it picks nothing', async () => {
+    const value = state('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          placement="inline"
+          aria-label="Letter"
+          disabled={{ b: 'Needs two' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    flushDom();
+    await flush();
+    const beta = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')][1];
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(beta.getAttribute('data-tip')).toBe('Needs two');
+    beta.click();
+    flushDom();
+    expect(value.value).toBe('a');
+    expect(container.querySelector('[role=listbox]')).not.toBeNull();
+  });
+
+  it('a disabled option: its label its name, its reason its description; the keyboard skips it', async () => {
+    const value = state('b');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          placement="inline"
+          aria-label="Letter"
+          disabled={{ b: 'Needs two', c: 'Needs three' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+            ['c', 'Gamma'],
+            ['d', 'Delta'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    flushDom();
+    await flush();
+    const options = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
+    const [alpha, beta, , delta] = options;
+    const byId = (ids: string | null) =>
+      (ids ?? '')
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent)
+        .join(' ');
+    // The reason shows in the row and is its description; the name is the label alone.
+    expect(byId(beta.getAttribute('aria-labelledby'))).toBe('Beta');
+    expect(byId(beta.getAttribute('aria-describedby'))).toBe('Needs two');
+    expect(beta.textContent).toContain('Needs two');
+    expect(alpha.hasAttribute('aria-describedby')).toBe(false);
+    // The current option is unavailable: the focus goes to the first that is.
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'ArrowDown');
+    expect(document.activeElement).toBe(delta);
+    key(delta, 'ArrowUp');
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'End');
+    expect(document.activeElement).toBe(delta);
+    key(delta, 'Enter');
+    delta.click();
+    expect(value.value).toBe('d');
+  });
+
+  it('a press on a disabled option leaves the focus where it was; the arrows go on from there', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          placement="inline"
+          aria-label="Letter"
+          disabled={{ b: 'Needs two' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+            ['c', 'Gamma'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    await flush();
+    const [alpha, beta, gamma] = [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
+    expect(document.activeElement).toBe(alpha);
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    beta.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    beta.click();
+    expect(document.activeElement).toBe(alpha);
+    key(alpha, 'ArrowDown');
+    expect(document.activeElement).toBe(gamma);
+  });
+
+  it('every option disabled: the list itself takes the focus, and Escape closes it', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          placement="inline"
+          aria-label="Letter"
+          disabled={{ a: 'No', b: 'Neither' }}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    const button = container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!;
+    button.click();
+    await flush();
+    const listbox = container.querySelector<HTMLElement>('[role=listbox]')!;
+    expect(document.activeElement).toBe(listbox);
+    key(listbox, 'ArrowDown');
+    expect(document.activeElement).toBe(listbox);
+    key(listbox, 'Escape');
+    flushDom();
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('the unavailable options follow their state while the list is open', async () => {
+    const disabled = state<Record<string, string> | undefined>(undefined);
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          placement="inline"
+          aria-label="Letter"
+          disabled={disabled}
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value="a"
+        />
+      ),
+      container,
+    );
+    container.querySelector<HTMLButtonElement>('button[aria-haspopup=listbox]')!.click();
+    await flush();
+    const beta = container.querySelectorAll<HTMLButtonElement>('[role=option]')[1];
+    expect(beta.hasAttribute('aria-disabled')).toBe(false);
+    disabled.set({ b: 'Needs two' });
+    flushDom();
+    expect(beta.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(beta.getAttribute('aria-describedby')!)?.textContent).toBe('Needs two');
+    disabled.set(undefined);
+    flushDom();
+    expect(beta.hasAttribute('aria-disabled')).toBe(false);
+    expect(beta.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('inline (`placement="inline"`): expands on the current option, moves with arrows, picks, closes on Escape and outside', async () => {
+    const value = state('b');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          placement="inline"
+          aria-label="Letter"
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+            ['c', 'Gamma'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    const button = container.querySelector('button[aria-haspopup=listbox]') as HTMLButtonElement;
+    expect(button.textContent).toBe('Beta');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    button.click();
+    await flush();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    const options = () => [...container.querySelectorAll('[role=option]')] as HTMLButtonElement[];
+    expect(document.activeElement).toBe(options()[1]);
+    options()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    expect(document.activeElement).toBe(options()[2]);
+    options()[2].click();
+    expect(value.value).toBe('c');
+    expect(button.textContent).toBe('Gamma');
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+
+    button.click();
+    await flush();
+    options()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+
+    button.click();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+  });
+
+  it('opens over its field by default, in the top layer, and the layout keeps its place', async () => {
+    const value = state('b');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <Select
+          aria-label="Letter"
+          options={[
+            ['a', 'Alpha'],
+            ['b', 'Beta'],
+          ]}
+          value={value}
+          onChange={(v) => value.set(v)}
+        />
+      ),
+      container,
+    );
+    const select = container.firstElementChild as HTMLElement;
+    const button = select.querySelector('button') as HTMLButtonElement;
+    button.click();
+    await flush();
+    const floating = select.querySelector<HTMLElement>('[popover]')!;
+    expect(floating.dataset.placement).toBe('over');
+    expect(floating.querySelector('[role=listbox]')).not.toBeNull();
+    // Only the floating layer was added: nothing in the flow under the field.
+    expect([...select.children].filter((c) => c !== button && c !== floating && c.nodeType === 1)).toEqual([]);
+    floating.querySelectorAll<HTMLButtonElement>('[role=option]')[0].click();
+    expect(value.value).toBe('a');
+    expect(select.querySelector('[popover]')).toBeNull();
+  });
+
+  it('takes a plain value', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(() => <Select options={[['x', 'Ex']]} value="x" />, container);
+    expect(container.querySelector('button')?.textContent).toBe('Ex');
+  });
+
+  it('uncontrolled (a plain value or none): a pick shows on the button', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const onChange = vi.fn();
+    render(
+      () => (
+        <Select
+          options={[
+            ['x', 'Ex'],
+            ['y', 'Why'],
+          ]}
+          value="x"
+          onChange={onChange}
+        />
+      ),
+      container,
+    );
+    const button = container.querySelector('button')!;
+    button.click();
+    await flush();
+    container.querySelectorAll<HTMLButtonElement>('[role=option]')[1].click();
+    flushDom();
+    expect(onChange).toHaveBeenCalledWith('y');
+    expect(button.textContent).toBe('Why');
+  });
+
+  it('closed from the list (a pick, Escape, Tab), the focus goes back to its button; its rows are no Tab stops', async () => {
+    for (const placement of ['over', 'below', 'inline'] as const) {
+      const container = document.createElement('div');
+      document.body.append(container);
+      render(
+        () => (
+          <Select
+            placement={placement}
+            options={[
+              ['a', 'Alpha'],
+              ['b', 'Beta'],
+            ]}
+            value="a"
+          />
+        ),
+        container,
+      );
+      const button = container.querySelector<HTMLButtonElement>('[aria-haspopup=listbox]')!;
+      const options = () => [...container.querySelectorAll<HTMLButtonElement>('[role=option]')];
+      button.click();
+      await flush();
+      expect(options().map((o) => o.tabIndex)).toEqual([-1, -1]);
+      expect(document.activeElement).toBe(options()[0]);
+      options()[1].focus();
+      options()[1].click();
+      flushDom();
+      expect(container.querySelector('[role=listbox]')).toBeNull();
+      expect(document.activeElement).toBe(button);
+
+      for (const k of ['Escape', 'Tab']) {
+        button.click();
+        await flush();
+        key(options()[0], k);
+        flushDom();
+        expect(container.querySelector('[role=listbox]')).toBeNull();
+        expect(document.activeElement).toBe(button);
+      }
+      container.remove();
+    }
+  });
+
+  it("a press on another select's open button closes this one's list (no global query for open buttons)", async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const opts = [['a', 'A'] as const];
+    render(
+      () => (
+        <>
+          <Select placement="inline" options={opts} value="a" />
+          <Select placement="inline" options={opts} value="a" />
+        </>
+      ),
+      container,
+    );
+    const [one, two] = container.querySelectorAll<HTMLButtonElement>('[aria-haspopup=listbox]');
+    one.click();
+    await flush();
+    // The other's button, marked open (as a form row's own select would be).
+    two.setAttribute('aria-expanded', 'true');
+    two.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    flushDom();
+    expect(container.querySelector('[role=listbox]')).toBeNull();
+  });
+});
+
+describe('MenuPopover', () => {
+  function mount() {
+    const open = state(true);
+    const onClose = vi.fn(() => open.set(false));
+    const anchor = document.createElement('button');
+    const elsewhere = document.createElement('input');
+    const container = document.createElement('div');
+    document.body.append(anchor, elsewhere, container);
+    render(
+      () => (
+        <Show when={open}>
+          {() => (
+            <MenuPopover anchor={anchor} onClose={onClose} aria-label="Row">
+              <button type="button" role="menuitem">
+                Rename
+              </button>
+            </MenuPopover>
+          )}
+        </Show>
+      ),
+      container,
+    );
+    return { onClose, elsewhere, container };
+  }
+
+  it('takes its own Escape (in it), not one pressed elsewhere on the page; Tab closes it', async () => {
+    const a = mount();
+    await flush();
+    key(a.elsewhere, 'Escape');
+    expect(a.onClose).not.toHaveBeenCalled();
+    key(a.container.querySelector('[role=menuitem]')!, 'Escape');
+    expect(a.onClose).toHaveBeenCalledWith(true);
+
+    document.body.innerHTML = '';
+    const b = mount();
+    await flush();
+    key(b.container.querySelector('[role=menuitem]')!, 'Tab');
+    expect(b.onClose).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('OptionList', () => {
+  it('marks the current option through a keyed selector: a change rewrites the two options it concerns', async () => {
+    const value = state('a');
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      () => (
+        <OptionList
+          options={[
+            ['a', 'A'],
+            ['b', 'B'],
+            ['c', 'C'],
+          ]}
+          value={value}
+          onPick={() => {}}
+          onClose={() => {}}
+        />
+      ),
+      container,
+    );
+    const options = [...container.querySelectorAll('[role=option]')];
+    const selected = () => options.map((o) => o.getAttribute('aria-selected'));
+    expect(selected()).toEqual(['true', 'false', 'false']);
+    const writes = vi.fn();
+    const observer = new MutationObserver((records) => writes(records.map((r) => r.target)));
+    for (const o of options) observer.observe(o, { attributes: true, attributeFilter: ['aria-selected'] });
+    value.set('c');
+    flushDom();
+    expect(selected()).toEqual(['false', 'false', 'true']);
+    await Promise.resolve();
+    expect(new Set(writes.mock.calls.flat(2))).toEqual(new Set([options[0], options[2]]));
+    observer.disconnect();
+  });
+});

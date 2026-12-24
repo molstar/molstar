@@ -5,9 +5,10 @@
  */
 
 import type { TreeRead } from '@molstar/seq-core/data/alignment-readers';
+import { orderValue } from '@molstar/seq-core/theme/ids';
 import type { MeasureEntry, ThemeDatum } from '@molstar/seq-core/theme/index';
 
-// The rows' model (_spec/README.md "Render", The rows layer): what the rows layer and its readers (the viewer's
+// The rows' model (_spec/render-rows.md "Render", The rows layer): what the rows layer and its readers (the viewer's
 // commands, a navigator) compute from an alignment without drawing: its clades (a tree's nodes over its rows), the
 // display rows (an order over the rows, folded clades as one row, pinned rows in a band at the top, hidden rows out),
 // the column measures registered for themes, a clade's summary and the profile. Pure; arrays sized by the row count are
@@ -112,7 +113,7 @@ export function buildClades(tree: TreeRead, leafRow: Int32Array, rows: number): 
   for (let r = 0; r < rows; r++) if (rowLeaf[r] < 0) order[at++] = r;
   const leafLabel = (k: number) => tree.label[tree.leaves[k]] ?? '';
   // a node's id names its clade where it is unique in the tree and not a number (a support value, `((A,B)95,(C,D)95)`,
-  // names no clade): else its first and last leaves (_spec/README.md "Render", The rows layer, Clades)
+  // names no clade): else its first and last leaves (_spec/render-rows.md "Render", The rows layer, Clades)
   const uses = new Map<string, number>();
   for (let n = 0; n < nodes; n++) {
     const l = tree.label[n];
@@ -410,7 +411,7 @@ export function consensus(held: HeldCells, rows: ArrayLike<number>, out: Uint8Ar
   return out;
 }
 
-/** The column measures of a held alignment (_spec/README.md "Render", Column measures), computed once, kept by version. */
+/** The column measures of a held alignment (_spec/render-rows.md "Render", Column measures), computed once, kept by version. */
 export interface ColumnMeasures {
   /** The most frequent letter's share a column (gaps left out of both counts with `gaps: ignore`). */
   readonly share: Float32Array;
@@ -419,7 +420,7 @@ export interface ColumnMeasures {
   /** One value a row: identity to the reference row, else its non-gap share (what a navigator draws, `rowsValue`). */
   readonly rowsValue: Float32Array;
   /**
-   * The per-row measures a row column reads (_spec/README.md "Render", Row columns): each row's residues (`length`,
+   * The per-row measures a row column reads (_spec/render-rows.md "Render", Row columns): each row's residues (`length`,
    * inserts counted), gaps (`gaps`: its `-`, an insert column's `.` none), and identity to the reference row
    * (`identity`: the same residues over the columns where either has one, a gap against a residue a mismatch, gap
    * against gap and an insert on either side left out; NaN without a reference or with no such column).
@@ -623,7 +624,7 @@ export function logoHeights(
   return out;
 }
 
-// ---- row columns (_spec/README.md "Render", The rows layer, Row columns) ----
+// ---- row columns (_spec/render-rows.md "Render", The rows layer, Row columns) ----
 
 /** How a row column draws its value. */
 export type RowColumnAs = 'text' | 'number' | 'bar' | 'chip';
@@ -704,24 +705,29 @@ export function columnsRoom(
 
 /**
  * Values that all read as numbers (a number, or text that parses as a finite one; missing ones `null`) as numbers;
- * undefined when one does not, or none is given. What a row column treats as a number (a `#=GS` TAXID, an untyped
- * table's field), its data's own types unchanged.
+ * undefined when one does not, or none is given, or one is digits past 2^53 - 1 (an id, shown as its text). What a row
+ * column treats as a number (a `#=GS` TAXID, an untyped table's field), its data's own types unchanged.
  */
 export function numericValues(values: readonly (string | number | null)[]): (number | null)[] | undefined {
-  let any = false;
-  for (const v of values) {
-    if (v === null || typeof v === 'number') {
-      if (v !== null) any = true;
-      continue;
-    }
-    if (!NumberText.test(v)) return undefined;
-    any = true;
-  }
-  if (!any) return undefined;
-  return values.map((v) => (v === null ? null : typeof v === 'number' ? v : Number(v)));
+  const out = orderValues(values);
+  return out?.some((v) => typeof v === 'bigint') ? undefined : (out as (number | null)[] | undefined);
 }
 
-const NumberText = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?\s*$/;
+/** Values that all read as numbers as what orders them (`orderValue`: ids past 2^53 - 1 exact, compared with `<`). */
+export function orderValues(
+  values: readonly (string | number | bigint | null)[],
+): (number | bigint | null)[] | undefined {
+  const out: (number | bigint | null)[] = new Array(values.length);
+  let any = false;
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    const x = v === null ? null : orderValue(v);
+    if (x === undefined) return undefined;
+    if (x !== null) any = true;
+    out[i] = x;
+  }
+  return any ? out : undefined;
+}
 
 /**
  * A row column's value as text: a number (`measure` the measure's name it is: `identity` a percent), an integer whole,

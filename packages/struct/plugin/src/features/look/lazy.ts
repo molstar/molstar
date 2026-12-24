@@ -9,8 +9,8 @@
 // registered through the engine's `register`, taken out at disposal. Why: the minimal bundle carries none of them.
 
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 
 type Load = () => Promise<PluginRegistryEntry>;
 
@@ -28,41 +28,41 @@ const repr = (label: string, load: Load): LazyRepresentation => ({ label, load }
  * spacefill), each with v5's entry (its default themes); the extensions' own are theirs. A test holds it to v5's.
  */
 export const LazyRepresentations: Readonly<Record<string, LazyRepresentation>> = {
-  backbone: repr('Backbone', async () => (await import('@molstar/plugin/registry/structure/backbone')).Backbone),
+  backbone: repr('Backbone', async () => (await import('@molstar/engine/registry/structure/backbone')).Backbone),
   'blob-surface': repr(
     'Blob Surface',
-    async () => (await import('@molstar/plugin/registry/structure/blob-surface')).BlobSurface,
+    async () => (await import('@molstar/engine/registry/structure/blob-surface')).BlobSurface,
   ),
   carbohydrate: repr(
     'Carbohydrate',
-    async () => (await import('@molstar/plugin/registry/structure/carbohydrate')).Carbohydrate,
+    async () => (await import('@molstar/engine/registry/structure/carbohydrate')).Carbohydrate,
   ),
-  ellipsoid: repr('Ellipsoid', async () => (await import('@molstar/plugin/registry/structure/ellipsoid')).Ellipsoid),
+  ellipsoid: repr('Ellipsoid', async () => (await import('@molstar/engine/registry/structure/ellipsoid')).Ellipsoid),
   'gaussian-surface': repr(
     'Gaussian Surface',
-    async () => (await import('@molstar/plugin/registry/structure/gaussian-surface')).GaussianSurface,
+    async () => (await import('@molstar/engine/registry/structure/gaussian-surface')).GaussianSurface,
   ),
   'gaussian-volume': repr(
     'Gaussian Volume',
-    async () => (await import('@molstar/plugin/registry/structure/gaussian-volume')).GaussianVolume,
+    async () => (await import('@molstar/engine/registry/structure/gaussian-volume')).GaussianVolume,
   ),
-  label: repr('Label', async () => (await import('@molstar/plugin/registry/structure/label')).Label),
-  line: repr('Line', async () => (await import('@molstar/plugin/registry/structure/line')).Line),
+  label: repr('Label', async () => (await import('@molstar/engine/registry/structure/label')).Label),
+  line: repr('Line', async () => (await import('@molstar/engine/registry/structure/line')).Line),
   'molecular-surface': repr(
     'Molecular Surface',
-    async () => (await import('@molstar/plugin/registry/structure/molecular-surface')).MolecularSurface,
+    async () => (await import('@molstar/engine/registry/structure/molecular-surface')).MolecularSurface,
   ),
   orientation: repr(
     'Orientation',
-    async () => (await import('@molstar/plugin/registry/structure/orientation')).Orientation,
+    async () => (await import('@molstar/engine/registry/structure/orientation')).Orientation,
   ),
-  plane: repr('Plane', async () => (await import('@molstar/plugin/registry/structure/plane')).Plane),
-  point: repr('Point', async () => (await import('@molstar/plugin/registry/structure/point')).Point),
+  plane: repr('Plane', async () => (await import('@molstar/engine/registry/structure/plane')).Plane),
+  point: repr('Point', async () => (await import('@molstar/engine/registry/structure/point')).Point),
   polyhedron: repr(
     'Polyhedron',
-    async () => (await import('@molstar/plugin/registry/structure/polyhedron')).Polyhedron,
+    async () => (await import('@molstar/engine/registry/structure/polyhedron')).Polyhedron,
   ),
-  putty: repr('Putty', async () => (await import('@molstar/plugin/registry/structure/putty')).Putty),
+  putty: repr('Putty', async () => (await import('@molstar/engine/registry/structure/putty')).Putty),
 };
 
 /** A color theme loaded on first use: what the catalog lists before (its name, label and category). */

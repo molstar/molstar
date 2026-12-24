@@ -7,11 +7,12 @@
  */
 
 import { flush } from '@molstar/ui/dom';
+import { shownInOrder } from '@molstar/ui/testing/virtual-list';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DefaultStructViewerSpec, type StructViewer } from '../index.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { defaultPlugin, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // History in jsdom (viewer › History and Log): the steps over `plugin.models.history`, every control a command.
 
@@ -45,21 +46,8 @@ afterAll(async () => {
   await plugin.dispose();
 });
 
-/** The rows a virtual list shows, in its order (its rows are placed by their transforms). */
-function shown(selector: string): HTMLElement[] {
-  const offset = (e: Element) => {
-    const row = e.closest<HTMLElement>('[style*="translateY"]');
-    const m = row ? /translateY\((-?[\d.]+)px\)/.exec(row.style.transform) : null;
-    return m ? Number.parseFloat(m[1]) : 0;
-  };
-  return [...el.querySelectorAll<HTMLElement>(selector)]
-    .filter((e) => !e.closest('[hidden]'))
-    .map((e, i) => ({ e, i, y: offset(e) }))
-    .sort((a, b) => a.y - b.y || a.i - b.i)
-    .map((x) => x.e);
-}
 const panel = () => el.querySelector<HTMLElement>('[data-history-panel]')!;
-const rows = () => shown('[data-history-panel] [data-state]');
+const rows = () => shownInOrder(el, '[data-history-panel] [data-state]');
 const labels = () => rows().map((r) => r.querySelector('[data-tip-part]')?.textContent);
 const states = () => rows().map((r) => r.getAttribute('data-state'));
 const run = (id: string, args: object) =>
@@ -100,7 +88,7 @@ describe('History (viewer › History and Log)', () => {
     expect(panel()).toBeTruthy();
     expect(el.textContent).not.toContain('Nothing done yet.');
     expect(panel().textContent).toContain('Nothing has happened yet.');
-    expect(button(panel(), 'Undo')?.disabled).toBe(true);
+    expect(button(panel(), 'Undo')?.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('three steps oldest first under Start, the latest current, each with who ran it and its target', async () => {
@@ -179,7 +167,9 @@ describe('History (viewer › History and Log)', () => {
     plugin.models.log.repeat(w.id);
     plugin.models.log.flush();
     await quiet();
-    const row = shown('[data-log-panel] [data-kind]').find((r) => r.textContent?.includes('Skipped 3 residues'))!;
+    const row = shownInOrder(el, '[data-log-panel] [data-kind]').find((r) =>
+      r.textContent?.includes('Skipped 3 residues'),
+    )!;
     expect(row.textContent).toContain('They have no coordinates. · struct.test.skip · data');
     expect(row.textContent).toContain('×2');
     expect(log.querySelector('input[aria-label="Filter the log"]')).toBeTruthy();
@@ -245,7 +235,7 @@ describe('History (viewer › History and Log)', () => {
     await openTab();
     plugin.models.log.flush();
     await quiet();
-    const rows = shown('[data-log-panel] [data-kind="error"]');
+    const rows = shownInOrder(el, '[data-log-panel] [data-kind="error"]');
     const row = rows.filter((r) => r.textContent?.includes('The load failed')).at(-1)!;
     const retry = [...row.querySelectorAll('button')].find((b) => b.textContent === 'Retry')!;
     expect(retry.hidden).toBe(false);
@@ -257,6 +247,42 @@ describe('History (viewer › History and Log)', () => {
     await quiet();
     off();
     expect(loads).toEqual([{ url: 'fixture:missing.cif' }]);
+  });
+});
+
+describe('opened from the status line, History takes the focus (viewer › Stage › Status)', () => {
+  /** A press as a person's: the focus on the button first. */
+  const press = async (b: HTMLElement) => {
+    b.focus();
+    b.click();
+    await quiet();
+    // the frames the entry and the row take the focus in
+    await vi.waitFor(() => expect(panel().contains(document.activeElement)).toBe(true));
+  };
+
+  it('a failure’s Show: its entry whole; Escape goes to its row, the message being gone', async () => {
+    await run('data.load-url', { url: 'fixture:missing.cif' });
+    await press([...el.querySelectorAll('button')].find((b) => b.textContent === 'Show')!);
+    const whole = panel().querySelector('[data-log-whole]')!;
+    expect(document.activeElement).toBe(whole);
+    expect(whole.textContent).toContain('The load failed');
+    key(whole, 'Escape');
+    await quiet();
+    expect(panel().querySelector('[data-log-whole]')).toBeNull();
+    expect(document.activeElement!.closest('[data-log-entry]')!.textContent).toContain('The load failed');
+  });
+
+  it('a running task’s pill: its row, with History open already; Escape gives the focus back to the pill', async () => {
+    viewer.status.putTask({ id: 'long', label: 'A long task' });
+    await openTab();
+    // it shows past its wait
+    await vi.waitFor(() => expect(el.querySelector('[data-task="long"] button')).toBeTruthy());
+    const pill = el.querySelector<HTMLElement>('[data-task="long"] button')!;
+    await press(pill);
+    expect((document.activeElement as HTMLElement).dataset.taskRow).toBe('long');
+    key(document.activeElement!, 'Escape');
+    expect(document.activeElement).toBe(pill);
+    viewer.status.removeTask('long');
   });
 });
 

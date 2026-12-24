@@ -7,7 +7,7 @@
 import { type Location, location } from '@molstar/seq-core/query';
 import { type Axis, axisTotal, cellOffset, elementAt } from '@molstar/seq-core/view';
 
-// The rect of a drag on a grid over blocks (_spec/README.md "Behaviors", A rect over blocks): internal to the select
+// The rect of a drag on a grid over blocks (_spec/behaviors.md "Behaviors", A rect over blocks): internal to the select
 // behavior, not re-exported by the behaviors' entry (its tests import this module).
 
 /** A block a grid over blocks is laid on: its system, its axis and its first display unit (internal: the rect drag's). */

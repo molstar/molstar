@@ -16,15 +16,12 @@ import { ColorThemeCategory } from './categories.js';
 import { fillByLocation, setParticleRgba } from './particle-pages.js';
 import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
 import { ParticleTileView } from '@molstar/model/model/particles/particle-tile-view';
+import { ParticleTiles } from '@molstar/model/model/particles/particle-tiles';
 
 const DefaultList = 'dark-2';
 const DefaultColor = Color(0xcccccc);
 const Description = 'Gives every particle a unique color based on its index in the particle list.';
 
-/**
- * A particle's index and the count it is of: in a view of tiles its index in the whole (its key) of the set's count, so
- * that it keeps its color in views of other tiles; else its index in the list
- */
 /** the interpolated palette's steps a table holds: far finer than a channel's 256 levels over its few colors */
 const LutSize = 65536;
 const lutCache = new Map<string, Color[]>();
@@ -65,9 +62,19 @@ function getRgbaTable(lut: Color[]) {
   return table;
 }
 
+/**
+ * A particle's index and the count it is of: in a view of tiles its index in the whole (its key) of the set's count, so
+ * that it keeps its color in views of other tiles; else its index in the list
+ */
 function getIndexing(particles: ParticleList) {
-  // a slot list: a particle's slot (a tile view's its key), of the slots
-  if (particles.pages) return { count: particles.count, indexOf: (i: number) => i };
+  // a slot list: a particle's slot (a tile view's its key), of the slots; a slot list of a list ordered by tile (the
+  // store's copy of an untiled list, `ParticleTiles.orderByTiles`): the index in the list it was ordered from, so
+  // that it colors as that list does
+  if (particles.pages) {
+    const whole = ParticleTileView.getWholeList(particles);
+    const order = whole && ParticleTiles.getTileOrderOf(whole);
+    return { count: particles.count, indexOf: order ? (i: number) => order[i] : (i: number) => i, order };
+  }
   const view = ParticleTileView.of(particles);
   const keys = particles.keys;
   if (view && keys) return { count: view.set.count, indexOf: (i: number) => keys[i] };
@@ -110,7 +117,7 @@ export function ParticleIndexColorTheme(
 
   const particles = getParticleList(ctx);
   if (particles) {
-    const { count, indexOf } = getIndexing(particles);
+    const { count, indexOf, order } = getIndexing(particles);
     const palette = getPalette(count, props);
     legend = palette.legend;
 
@@ -124,8 +131,9 @@ export function ParticleIndexColorTheme(
     color = (location: Location): Color => {
       if (Particle.isLocation(location)) {
         const { particles: list, index } = location;
-        // a slot list drawn flat (`ParticleSlots.flatten`): a particle's slot its key
-        if (list !== particles && particles.pages && list.keys) return pick(list.keys[index]);
+        // a slot list's page or drawn flat (`ParticleSlots.flatten`): a particle's slot its key (through the order of
+        // a list ordered by tile, `indexOf`)
+        if (list !== particles && particles.pages && list.keys) return pick(indexOf(list.keys[index]));
         return pick(indexOf(index));
       }
 
@@ -142,11 +150,13 @@ export function ParticleIndexColorTheme(
           const words = new Uint32Array(out.buffer, out.byteOffset + offset, list.count);
           const table = getRgbaTable(lut);
           for (let i = 0; i < list.count; ++i) {
-            const k = keys[i];
+            const k = order ? order[keys[i]] : keys[i];
             words[i] = k >= 0 && k < count ? table[(k * scale + 0.5) | 0] : table[LutSize];
           }
         } else {
-          for (let i = 0; i < list.count; ++i) setParticleRgba(out, offset + i * 4, pick(keys[i]));
+          for (let i = 0; i < list.count; ++i) {
+            setParticleRgba(out, offset + i * 4, pick(order ? order[keys[i]] : keys[i]));
+          }
         }
       } else {
         fillByLocation(color, list, out, offset);

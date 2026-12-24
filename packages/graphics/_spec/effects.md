@@ -124,3 +124,48 @@ with an overlap past its part, stitched). Each effect draws a tile as its part o
 Why: an effect that keys anything to the target draws a different image in each tile (seams, a pattern that jumps at a
 tile edge); one whose reach is not known gets an overlap too small, or an image of many more tiles than needed. Stated
 by the effect, it holds for effects outside graphics too.
+
+## 3. Ambient occlusion
+
+Screen-space ambient occlusion (`SsaoPass`, `passes/ssao.ts`; the shaders `ssao` and `ssao-blur`, the packing in the
+common chunks): the pass at a fraction of the frame, a depth-aware blur in two passes, an upsampling by depth where it
+is composed. Occlusion is where a surface is; nothing else takes any, and nothing but the scene decides how much.
+
+- **The packed texel**: occlusion in 8 bits (x), the view z in 24 (yzw: linear from far to near, `packSsaoViewZ`), in an
+  RGBA8 target. Why 24: the blur and the upsampling compare view z by a bias in Å; at 16 bits of near to far the
+  occlusion degraded as the range grew (a far plane at 1,000,000 Å). Why 8 is enough: full visibility unpacks to 1
+  exactly, and the result is rounded three times (the pass, the blur's two), up to 1.5 of 255.
+- **Two depths are no surface, and no surface's depth is theirs**: the background (all bytes 0, `isSsaoBackground`) and
+  what the near plane clips (all bytes 1, `isSsaoNearClip`); a surface's view z is clamped between them. Why: a marker
+  that was also a depth left a contour without occlusion on every surface crossing it. What the plane clips is told by
+  the window depth, not the packed one: from `SsaoNearClipDepth` (1 − 1e-5) on, since the impostors' interiors are drawn
+  1e-7 / radius (spheres) and 2e-7 / radius (cylinders) off the plane, and a surface is that near only within 1e-5 of
+  the plane's distance.
+- **What the near plane clips takes no occlusion**, and neither it nor the background is blurred or blurred from (both
+  blur passes return at once). Why: a cut is not a surface in the scene; the exit also skips most of a frame.
+- **The normal is of the pixel and its adjacent pixels of the full depth**, not of the pass's texels (two pixels apart
+  at half the resolution). Of the two sides an axis, the one whose extrapolation from two pixels away fits the pixel's
+  depth; a pixel two away that is no surface is not extrapolated from, a side whose neighbour is none is the last
+  choice. Why: such a difference is no slope, and which is smaller changed with the far plane.
+- **A sample's depth is taken to the sample along the pixel's tangent plane.** A depth is read at its texel's center, up
+  to half a texel off the sample; on a slope that is nearer by more than the bias once a pixel is about 1 Å, and a flat
+  surface occluded itself. The plane's slope is at most 8 for a read of the full depth, at most 1 (45°) for one of a
+  depth level. Why the lower cap: a level's texel is many pixels, as likely another surface, and steeper the result
+  followed where the level's cells lie (a tile's edge, an image's size).
+- **Only the depth levels in reach are built** (`getLevelsInReach`): a sample is at most the kernel's radius from a
+  surface at the near plane or behind it, so at most `radius · sqrt(1 + t²) / (near − radius)` focal lengths from its
+  pixel (`t`: the tangent of the widest angle off the axis), by `radius` alone with an orthographic projection; all of
+  them for the multi-scale kernel (its radii follow the size on screen) and where the kernel reaches the camera. The
+  shader's last level is the last built (`uLevelCount`). Why: the pyramid was a third of the pass's cost with the
+  structure small in view; a bound too low then reads a finer level, never a stale one. A frame's context builds all of
+  its levels.
+- **A kernel for each multi-sample that draws its own occlusion** (`SsaoPass.kernel`: another slice of the vectors,
+  turned): their noise averages, 16 samples of 32 as 256. Kernel 0 for a frame of its own, for a canvas that reuses its
+  occlusion across samples (`reuseOcclusion`, its default) and under illumination. A kernel is a uniform: no new
+  program.
+- **The sample count is a define.** Why, against section 1's rule for kernels: it does not follow the frame's size, and
+  a loop bound at run time cost 2 to 4% a frame, a new pipeline 40 to 70 ms once a value.
+- **A sample past the viewport reads the border's depth** (clamped), on the canvas; an image has its band (section 2).
+  Why: a band costs pixels every frame, and any other read there is as much a guess.
+- **The shaders are written twice** (GLSL, WGSL) and compute the same: a change is drawn on both, each backend with a
+  test of its own for the near plane and a flat surface (`webgl-occlusion`, `webgpu-occlusion-*`).

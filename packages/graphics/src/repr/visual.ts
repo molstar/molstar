@@ -201,6 +201,15 @@ namespace Visual {
   type MarkedCountValues = { markedCount?: ValueCell<number> };
 
   /**
+   * Whether the layers (overpaint and its kin) go by instance: by the markers' granularity, or by their own where the
+   * object says it (`uLayerInstanceGranularity`, an image's past `MaxLayerEntries`)
+   */
+  export function isLayerByInstance(values: GraphicsRenderObject['values']) {
+    const { uLayerInstanceGranularity } = values as { uLayerInstanceGranularity?: ValueCell<boolean> };
+    return (uLayerInstanceGranularity ?? values.uInstanceGranularity).ref.value;
+  }
+
+  /**
    * Applies `action` to `loci`'s entries of the object's marker layer and updates its aggregates (`markerAverage`,
    * `markerStatus`, `uMarker`); with `markedCount` (`MarkedCountValues`) the average is that count's share, else known
    * from the action where it tells it, else counted over the layer
@@ -436,18 +445,12 @@ namespace Visual {
   ) {
     if (!renderObject) return;
 
-    const {
-      tOverpaint,
-      dOverpaint,
-      uGroupCount,
-      instanceCount,
-      uInstanceGranularity: instanceGranularity,
-    } = renderObject.values;
-    const count = instanceGranularity.ref.value
+    const { tOverpaint, dOverpaint, uGroupCount, instanceCount } = renderObject.values;
+    const count = isLayerByInstance(renderObject.values)
       ? instanceCount.ref.value
       : uGroupCount.ref.value * instanceCount.ref.value;
 
-    const type = instanceGranularity.ref.value ? 'instance' : 'groupInstance';
+    const type = isLayerByInstance(renderObject.values) ? 'instance' : 'groupInstance';
     if (
       clear &&
       overpaint.layers.length > 0 &&
@@ -523,20 +526,13 @@ namespace Visual {
   ) {
     if (!renderObject) return;
 
-    const {
-      tTransparency,
-      transparencyAverage,
-      transparencyMin,
-      dTransparency,
-      uGroupCount,
-      instanceCount,
-      uInstanceGranularity: instanceGranularity,
-    } = renderObject.values;
-    const count = instanceGranularity.ref.value
+    const { tTransparency, transparencyAverage, transparencyMin, dTransparency, uGroupCount, instanceCount } =
+      renderObject.values;
+    const count = isLayerByInstance(renderObject.values)
       ? instanceCount.ref.value
       : uGroupCount.ref.value * instanceCount.ref.value;
 
-    const type = instanceGranularity.ref.value ? 'instance' : 'groupInstance';
+    const type = isLayerByInstance(renderObject.values) ? 'instance' : 'groupInstance';
     if (
       clear &&
       transparency.layers.length > 0 &&
@@ -621,19 +617,12 @@ namespace Visual {
   ) {
     if (!renderObject) return;
 
-    const {
-      tEmissive,
-      emissiveAverage,
-      dEmissive,
-      uGroupCount,
-      instanceCount,
-      uInstanceGranularity: instanceGranularity,
-    } = renderObject.values;
-    const count = instanceGranularity.ref.value
+    const { tEmissive, emissiveAverage, dEmissive, uGroupCount, instanceCount } = renderObject.values;
+    const count = isLayerByInstance(renderObject.values)
       ? instanceCount.ref.value
       : uGroupCount.ref.value * instanceCount.ref.value;
 
-    const type = instanceGranularity.ref.value ? 'instance' : 'groupInstance';
+    const type = isLayerByInstance(renderObject.values) ? 'instance' : 'groupInstance';
     if (
       clear &&
       emissive.layers.length > 0 &&
@@ -710,18 +699,12 @@ namespace Visual {
   ) {
     if (!renderObject) return;
 
-    const {
-      tSubstance,
-      dSubstance,
-      uGroupCount,
-      instanceCount,
-      uInstanceGranularity: instanceGranularity,
-    } = renderObject.values;
-    const count = instanceGranularity.ref.value
+    const { tSubstance, dSubstance, uGroupCount, instanceCount } = renderObject.values;
+    const count = isLayerByInstance(renderObject.values)
       ? instanceCount.ref.value
       : uGroupCount.ref.value * instanceCount.ref.value;
 
-    const type = instanceGranularity.ref.value ? 'instance' : 'groupInstance';
+    const type = isLayerByInstance(renderObject.values) ? 'instance' : 'groupInstance';
     if (
       clear &&
       substance.layers.length > 0 &&
@@ -796,20 +779,14 @@ namespace Visual {
   ) {
     if (!renderObject) return;
 
-    const {
-      tClipping,
-      dClipping,
-      uGroupCount,
-      instanceCount,
-      uInstanceGranularity: instanceGranularity,
-    } = renderObject.values;
-    const count = instanceGranularity.ref.value
+    const { tClipping, dClipping, uGroupCount, instanceCount } = renderObject.values;
+    const count = isLayerByInstance(renderObject.values)
       ? instanceCount.ref.value
       : uGroupCount.ref.value * instanceCount.ref.value;
     const { layers } = clipping;
 
     // as the four layers above: a visual the change does not reach stays clear (perf-audit-2 07/P14)
-    const type = instanceGranularity.ref.value ? 'instance' : 'groupInstance';
+    const type = isLayerByInstance(renderObject.values) ? 'instance' : 'groupInstance';
     if (
       clear &&
       layers.length > 0 &&
@@ -855,20 +832,13 @@ namespace Visual {
   ) {
     if (!renderObject) return;
 
-    const {
-      tWiggle,
-      wiggleAverage,
-      dWiggle,
-      uGroupCount,
-      instanceCount,
-      uInstanceGranularity: instanceGranularity,
-    } = renderObject.values;
-    const count = instanceGranularity.ref.value
+    const { tWiggle, wiggleAverage, dWiggle, uGroupCount, instanceCount } = renderObject.values;
+    const count = isLayerByInstance(renderObject.values)
       ? instanceCount.ref.value
       : uGroupCount.ref.value * instanceCount.ref.value;
 
     // as the four layers above: a visual the change does not reach stays clear (perf-audit-2 07/P14)
-    const type = instanceGranularity.ref.value ? 'instance' : 'groupInstance';
+    const type = isLayerByInstance(renderObject.values) ? 'instance' : 'groupInstance';
     if (
       clear &&
       wiggle.layers.length > 0 &&

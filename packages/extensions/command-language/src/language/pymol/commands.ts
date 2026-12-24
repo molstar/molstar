@@ -4,13 +4,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { MolScriptBuilder as B } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as B } from '@molstar/struct-query-language/language/builder';
 import { fail, note, type Span, warning } from '../diagnostics.js';
 import { PdbIdHint, pdbId } from '../entries.js';
 import type { ColorSpec, CommandBody, LabelPart, Sel } from '../ir.js';
 import type { CommandHelp, Compiled, Compiler, ParamSpec } from '../table.js';
 import { PymolArgs, pymolRep } from './args.js';
-import { compileScript } from '@molstar/query-language/compile';
+import { compileScript } from '@molstar/struct-query-language/compile';
 import { fixedTo } from '../selection.js';
 import { PymolSettings, settingNamed } from './settings.js';
 import type { PymolCall } from './tokenizer.js';

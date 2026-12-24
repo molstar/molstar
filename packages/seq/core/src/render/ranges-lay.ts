@@ -12,7 +12,7 @@ import { LaneIndex, StickyLanes } from './lanes.js';
 import { type GeneScratch, newGeneScratch } from './ranges-gene.js';
 import type { LayoutContext } from './layer-type.js';
 
-// What a ranges layer keeps frame to frame (_spec/README.md "Render", Layer types): its prepared form, its items in
+// What a ranges layer keeps frame to frame (_spec/render-layer-types.md "Render", Layer types): its prepared form, its items in
 // view and their lanes, its marks and hit marks, its label lane's labels, and the scratch its layout writes over.
 
 /**
@@ -153,6 +153,10 @@ export interface RangesLay extends ItemsBase {
    * set only when a legend is derived (on settle, never per frame).
    */
   painted: (string | undefined)[];
+  /** Each item's number the color reads, where it is a `continuous` palette over a field (NaN: none): a themed strip's mean. */
+  values: number[];
+  /** The density strip is in the theme's colours (`themedStrip`), not a count: its legend is the color's. */
+  themed: boolean;
   /** A table's colors by dictionary code (kept, grown). */
   byCode: Uint32Array;
   /** Lane ids by key and occurrence, kept across frames (a layout makes no string an item); cleared when large. */
@@ -162,7 +166,7 @@ export interface RangesLay extends ItemsBase {
   /** The most lanes the layer has shown, its whole data's not known (a tiled source's): what its lanes are centred by. */
   seen: number;
   /**
-   * The band's lanes scroll inside it (_spec/README.md "Render", Track sizing): the lanes past the band, the whole lanes
+   * The band's lanes scroll inside it (_spec/render.md "Render", Track sizing): the lanes past the band, the whole lanes
    * it shows (`room`), the first lane in view in lanes (`top`, fractional) and the most it may be (`scrollMax`: 0 while
    * every lane fits); `laneY` is shifted by it, `laneY0` the unshifted top of the lane block.
    */
@@ -181,7 +185,7 @@ export interface RangesLay extends ItemsBase {
   lwant: Float32Array;
   litem: Int32Array;
   /**
-   * The connectors (`cn` of them; _spec/README.md "Render", Layer types): the hairline between two pieces of one item
+   * The connectors (`cn` of them; _spec/render-layer-types.md "Render", Layer types): the hairline between two pieces of one item
    * with shown positions between them, its x extent clipped to the box, lane and item, with the line's width, ink and
    * alpha as the layout read them (`cwidth`, `cink`, `calpha`: 0 alpha draws none).
    */
@@ -317,6 +321,8 @@ export function newLay(ctx: LayoutContext, prep: RangesPrep): RangesLay {
     fontSize: fontSize(ctx.config.itemFont),
     radius: { ratio: ctx.config.squircleRatio, max: ctx.config.squircleMax, min: ctx.config.squircleMin },
     painted: [],
+    values: [],
+    themed: false,
     byCode: NoU32,
     idCache: new Map(),
     order: NoI32,

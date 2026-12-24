@@ -14,7 +14,7 @@ high-level shape is frozen (slice-0's GATE 1).
 | `@molstar/ui`, `@molstar/core` | the patterns every view uses (forms, rows, sections, the shell's chrome, the layout rules, strips and selects, reordering) | [design/packages.md](design/packages.md) |
 | `@molstar/struct-plugin` | the whole plugin headless: every area's models and commands, behaviors, sessions, MolViewSpec and SeqViewSpec, the extension host, a selection of any kind; minimal +145.9 of +147 kB over the engine | `packages/struct/plugin/_spec/README.md` |
 | `@molstar/struct-viewer` | the shell, the stage and every view (Home, Scene, Selection, Snapshots, Export, History and Log, Settings, Help, the command menu, the sequence band, the state tree, volumes, particles), the places with a stand-in; v5's load and state actions run against v5's builders; the layout check over every story | `packages/struct/viewer/_spec/README.md` |
-| `apps/struct-viewer` | the default composition as an app and a single file; start 4,914,127 of 4,930,000 B | `packages/struct/viewer/_spec/README.md` (The app) |
+| `apps/struct-viewer` | the default composition as an app and a single file; start 4,914,127 of 4,930,000 B | `packages/struct/viewer/_spec/panels.md` (The app) |
 | Storybook | `Viewer/*` stories for every view (every mock retired), the patterns, the design pages | `packages/struct/storybook` (Storybook `Struct*`) |
 
 ## Open

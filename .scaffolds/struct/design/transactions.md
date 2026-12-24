@@ -24,8 +24,8 @@ UI's source of truth: every read model is committed ⊕ pending, so a value show
 - **Undo while one is open** cancels it first, then moves. **A save waits** for the open edits before it queues.
 - **The overlay is the plugin's**: the read models compose committed ⊕ pending; History, saving and agents read the
   committed value by name. The engine reads sends, so a `live: false` edit's canvas is on the committed value until
-  release (§10.2 of the slice's design, as recommended). History shows nothing until commit (§10.3).
-- **The new read models are public** as every `plugin.models.*` (§10.1).
+  release (question 2 of the slice's design, as recommended). History shows nothing until commit (question 3).
+- **The new read models are public** as every `plugin.models.*` (question 1).
 - **A form is its subject's, made once and loaded in place**; nothing that holds a control is keyed or shown by a value
   it edits; `load` leaves a path with an open transaction alone.
 - **A row's control says its phase** (press, live, release, cancel); the checklist is one transaction from open to close.
@@ -50,17 +50,17 @@ UI's source of truth: every read model is committed ⊕ pending, so a value show
 
 | Decision                                 | Where                                                                                   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------- |
-| The manager, keys, live, latest wins     | design-only: in `@molstar/ui`'s commands spec §4.8, a package outside this instance's spec keys |
-| One step per transaction, `endGesture`   | plugin › History › Gestures coalesce                                                    |
-| Validation at commit, settled, Undo      | design-only: in `@molstar/ui`'s commands spec §4.8 and params spec §3                   |
-| A save waits                             | plugin › Stores › A save holds no value half dragged                               |
-| The overlay, keys from identity, committed | plugin › Models › Overlay                                                             |
-| A node's params composed                 | plugin › Scene › Read a node                                                            |
-| The density read model                   | plugin › Streaming › plugin.models.density                                              |
-| A form made once, loaded in place        | design-only: in `@molstar/ui`'s params spec §4                                          |
-| A row's control says its phase           | design-only: in `@molstar/ui`'s params spec §2                                          |
-| Density's rows keyed by identity         | viewer › Density › Rows are keyed by identity                                           |
-| Density's edits are transactions         | viewer › Density › Every channel edit is a transaction                                  |
-| The inspector replaced when the next is read | viewer › Inspector › A pick replaces the inspector                                  |
-| An entity's eye rewrites only what changes | plugin › Visibility › An entity's eye rewrites only what changes                      |
-| A cleared cell ends `ok`                 | design-only: in `@molstar/core`'s state spec, reconcile.md §5                           |
+| The manager, keys, live, latest wins     | design-only: in `@molstar/ui`'s commands spec, section 4.8, a package outside this instance's spec keys |
+| One step per transaction, `endGesture`   | plugin/commands › History › Gestures coalesce                                                    |
+| Validation at commit, settled, Undo      | design-only: in `@molstar/ui`'s commands spec, section 4.8 and params spec, section 3                   |
+| A save waits                             | plugin/security › Stores › A save holds no value half dragged                               |
+| The overlay, keys from identity, committed | plugin/commands › Models › Overlay                                                             |
+| A node's params composed                 | plugin/scene › Scene › Read a node                                                            |
+| The density read model                   | plugin/loading › Streaming › plugin.models.density                                              |
+| A form made once, loaded in place        | design-only: in `@molstar/ui`'s params spec, section 4                                          |
+| A row's control says its phase           | design-only: in `@molstar/ui`'s params spec, section 2                                          |
+| Density's rows keyed by identity         | viewer/scene › Density › Rows are keyed by identity                                           |
+| Density's edits are transactions         | viewer/scene › Density › Every channel edit is a transaction                                  |
+| The inspector replaced when the next is read | viewer/scene › Inspector › A pick replaces the inspector                                  |
+| An entity's eye rewrites only what changes | plugin/scene › Visibility › An entity's eye rewrites only what changes                      |
+| A cleared cell ends `ok`                 | design-only: in `@molstar/core`'s state spec, reconcile.md, section 5                           |

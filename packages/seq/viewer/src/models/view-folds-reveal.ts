@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a reveal reads of the folded groups (_spec/README.md "ViewModel", Groups): loaded through `groups-door.ts` the
+// What a reveal reads of the folded groups (_spec/models.md "ViewModel", Groups): loaded through `groups-door.ts` the
 // first time a spec holds a section with a group, so a viewer that never shows one holds none of it.
 
 import type { ResolvedSection } from '@molstar/seq-core/view';
 import { groupIdOf } from './view-folds.js';
 
 /**
- * The folded groups a reveal opens (_spec/README.md "ViewModel", Groups): the groups of the view's sections whose shown
+ * The folded groups a reveal opens (_spec/models.md "ViewModel", Groups): the groups of the view's sections whose shown
  * tracks alone draw what the data owners make (an item's key: a layer's data, or a form over it); none when a track
  * not folded draws it (the reveal goes there) or nothing does.
  */

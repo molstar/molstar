@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rows rail (_spec/README.md "Input", Navigators, The rows rail): a rows band's default navigator, the ruler rail
+// The rows rail (_spec/behaviors.md "Input", Navigators, The rows rail): a rows band's default navigator, the ruler rail
 // upright at the band's right edge beside its last numbers, headless on a fake clock in the platform's event order: a
 // drag on its window scrolls the rows (`bandTop`), a grip zooms them (`rowScale`) about the other end, `]` and `[` zoom
 // too; a click outside centres the rows; Esc cancels; idle only while every row is shown at the zoom-in limit; drawn

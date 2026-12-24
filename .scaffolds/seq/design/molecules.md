@@ -390,51 +390,51 @@ Rows and columns of ux-foundations section 8; "as an element" means the grammar'
 
 | Decision | Where |
 |---|---|
-| A sequence's sparse `modified`; the letter the parent's; a component over several positions; several at one position (decided 2, 6, 8) | core › A sequence's modified |
-| The standard component per letter in `@molstar/core` (decided 13) | core › The modified index |
-| Drawn: `modified` `mark` by default, `code`, `tint`, `none`; compact, no cell widened (decided 3) | core › Layer types |
-| The mark's size and place (`letters.modifiedMark`) | core › Layer types |
-| Hover: letter, code, name, alternatives | viewer › HoverModel |
-| Names from `compound` nodes, else the host's `componentNames`; no CCD shipped | core › Molecules and units › Compounds |
-| A modification known by name only: a `ranges` item the `modified` property finds (decided 7) | core › Built in |
-| A `molecule` kind beside `sequence` (decided 1); residues, atoms, class, name, identifiers; two systems | core › Molecules and complexes › A `molecule` |
-| Hydrogens refused (EC-64) | core › Molecules and complexes › A `molecule` |
-| Altlocs: the first `label_alt_id`, the others said once | core › Left out, said once |
-| `compounds` container and `compound` nodes | core › Molecules and complexes › Compounds |
-| Identifiers match by string; the host's `identifierResolver` adds equivalents | core › Molecule node forms |
-| Namespaces open words (decided 9) | core › Molecules and complexes › A `molecule` |
-| A `complex` of `unit`s; a unit a system counted from 0 | core › A complex |
-| A unit's `auth` numbering, read by the mmCIF runtime | core › What is read |
-| Entities are molecules; a construct a complex with no structure | core › What is read |
-| A unit instantiates one molecule; a PRD's units carry `group` | core › A complex |
-| Copies derived (EC-65); the copy rule | core › Copies are derived |
-| Annotations on any positions (EC-48) | core › Language › Systems |
-| Bounded by `maxUnits` | core › Molecules and units |
-| Links a `pairs` child of a complex or a molecule; one shape; never maps | core › Language › Molecules and complexes |
-| Ends on per-row units; the `pairs` layer and a `ranges` layer over links | core › A complex's links |
-| Atoms onto residues: a group map at a path's ends; focus projects, follow does not | core › The atoms group map |
+| A sequence's sparse `modified`; the letter the parent's; a component over several positions; several at one position (decided 2, 6, 8) | core/language › A sequence's modified |
+| The standard component per letter in `@molstar/core` (decided 13) | core/resolve › The modified index |
+| Drawn: `modified` `mark` by default, `code`, `tint`, `none`; compact, no cell widened (decided 3) | core/render-layer-types › Layer types |
+| The mark's size and place (`letters.modifiedMark`) | core/render-layer-types › Layer types |
+| Hover: letter, code, name, alternatives | viewer/models › HoverModel |
+| Names from `compound` nodes, else the host's `componentNames`; no CCD shipped | core/resolve › Molecules and units › Compounds |
+| A modification known by name only: a `ranges` item the `modified` property finds (decided 7) | core/themes-and-queries › Built in |
+| A `molecule` kind beside `sequence` (decided 1); residues, atoms, class, name, identifiers; two systems | core/language › Molecules and complexes › A `molecule` |
+| Hydrogens refused (EC-64) | core/language › Molecules and complexes › A `molecule` |
+| Altlocs: the first `label_alt_id`, the others said once | core/data-formats › Left out, said once |
+| `compounds` container and `compound` nodes | core/language › Molecules and complexes › Compounds |
+| Identifiers match by string; the host's `identifierResolver` adds equivalents | core/themes-and-queries › Molecule node forms |
+| Namespaces open words (decided 9) | core/language › Molecules and complexes › A `molecule` |
+| A `complex` of `unit`s; a unit a system counted from 0 | core/language › A complex |
+| A unit's `auth` numbering, read by the mmCIF runtime | core/data-formats › What is read |
+| Entities are molecules; a construct a complex with no structure | core/data-formats › What is read |
+| A unit instantiates one molecule; a PRD's units carry `group` | core/language › A complex |
+| Copies derived (EC-65); the copy rule | core/resolve › Copies are derived |
+| Annotations on any positions (EC-48) | core/language › Language › Systems |
+| Bounded by `maxUnits` | core/resolve › Molecules and units |
+| Links a `pairs` child of a complex or a molecule; one shape; never maps | core/language › Language › Molecules and complexes |
+| Ends on per-row units; the `pairs` layer and a `ranges` layer over links | core/render-bridges › A complex's links |
+| Atoms onto residues: a group map at a path's ends; focus projects, follow does not | core/resolve › The atoms group map |
 | A writer's own group map (`map.method: group`) | design-only: not built (no view needs one) |
-| `block.form`; `whole` by default for a molecule (decided 4) | core › Views of them |
-| A chip: one unit of its section, hit and hover its whole range | core › A chip |
-| A chip's label | core › A section of a complex |
-| A section of a complex: `classes`, water left out (decided 5), overrides of one unit | core › A section of a complex |
-| A section of units on several systems never follows | core › Follow |
-| `links.hover` a behavior, off by default (decided 10) | viewer › Behaviors |
-| The hover carries identifiers; no depiction port | viewer › HoverModel |
-| `block.form` a command in no built-in menu; a host's header entry may name it | viewer › Commands |
-| The query forms | core › Molecule node forms |
-| mmCIF through an opt-in runtime on `@molstar/io`'s reader (decided 12) | core › mmCIF |
-| Its options `assembly`, `water`, `name` | core › mmCIF |
+| `block.form`; `whole` by default for a molecule (decided 4) | core/language › Views of them |
+| A chip: one unit of its section, hit and hover its whole range | core/render-tracks › A chip |
+| A chip's label | core/resolve › A section of a complex |
+| A section of a complex: `classes`, water left out (decided 5), overrides of one unit | core/resolve › A section of a complex |
+| A section of units on several systems never follows | core/render-tracks › Follow |
+| `links.hover` a behavior, off by default (decided 10) | viewer/behaviors › Behaviors |
+| The hover carries identifiers; no depiction port | viewer/models › HoverModel |
+| `block.form` a command in no built-in menu; a host's header entry may name it | viewer/commands › Commands |
+| The query forms | core/themes-and-queries › Molecule node forms |
+| mmCIF through an opt-in runtime on `@molstar/io`'s reader (decided 12) | core/data-formats › mmCIF |
+| Its options `assembly`, `water`, `name` | core/data-formats › mmCIF |
 | A molecule's atoms from a CCD source's `chem_comp_atom` | design-only: not built (atoms from the first unit only) |
-| The `seq` format carries the same nodes | core › The seq format |
-| The language's 0.5.0 additions and checks | core › Versions |
-| Held whole; a source's complex the overlay's | core › Overlay › Molecules and complexes |
-| The resolved model: unit and atoms systems, copy groups, the modified index | core › Molecules and units |
-| The interaction matrix's cells | viewer › Molecules: the interaction matrix's cells |
-| The configuration table: the spec params (`block.form`, `section.classes`, `copies`, `modified`, `code`, `class`) | core › Language › Molecules and complexes |
-| The configuration table: the config items (`letters.modifiedMark`) | core › Render › Configuration |
-| The configuration table: `ResolveConfig.maxUnits` | core › Resolve › Configuration |
-| The one CIF-to-nodes converter (decided 11) | core › Seq io |
+| The `seq` format carries the same nodes | core/data › The seq format |
+| The language's 0.5.0 additions and checks | core/language › Versions |
+| Held whole; a source's complex the overlay's | core/resolve › Overlay › Molecules and complexes |
+| The resolved model: unit and atoms systems, copy groups, the modified index | core/resolve › Molecules and units |
+| The interaction matrix's cells | viewer/behaviors › Molecules: the interaction matrix's cells |
+| The configuration table: the spec params (`block.form`, `section.classes`, `copies`, `modified`, `code`, `class`) | core/language › Language › Molecules and complexes |
+| The configuration table: the config items (`letters.modifiedMark`) | core/render › Render › Configuration |
+| The configuration table: `ResolveConfig.maxUnits` | core/resolve › Resolve › Configuration |
+| The one CIF-to-nodes converter (decided 11) | core/store › Seq io |
 | Structure integration shown on a fake 3D viewer (decided 15); DC's ATP (decided 14) | design-only: history (the fourth slice's scope) |
 | The fourth slice's lanes, the consequences | design-only: a plan |
 

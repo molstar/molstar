@@ -5,7 +5,7 @@
  */
 
 import { ParamDefinition as PDValue, type ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { nameToLabel } from '@molstar/ui/text/labels';
 import { LookEffectIds } from '@molstar/struct-plugin/features/canvas/look';
 import { canvasLookParams, EffectNames, effectName } from '@molstar/struct-plugin/features/canvas/look-params';
 import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
@@ -15,7 +15,10 @@ import { MultiSamplePass } from '@molstar/graphics/canvas3d/passes/multi-sample'
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { type StandInComposition, standInCanvasHost } from '@molstar/struct-plugin/testing-canvas';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
+import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
+import type { CanvasDrawn } from '@molstar/struct-plugin/features/canvas/model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceParamsOf } from '../views/looks/canvas-drawn.js';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
 import { movedOrder } from '../views/looks/effect-order.js';
 import { SettingsViewModel } from '../views/settings/settings-model.js';
@@ -95,6 +98,17 @@ describe('what the canvas composes shows; what it does not is hidden', () => {
     expect(parts).toEqual(expect.arrayContaining(['background', 'lighting', 'fog', 'marking', 'camera', 'clipping']));
     for (const path of [...PassRows, ...EffectRows])
       for (const row of deviceRow(m, path)) expect(row.hidden, path).toBe(true);
+  });
+
+  it('the backend row offers what the composition lists, and is not there with one choice', () => {
+    const row = (backends: CanvasDrawn['backends']) =>
+      deviceParamsOf(
+        { backend: DeviceParams.backend },
+        { effects: [], passes: [], unsupported: {}, displayRange: '', backends },
+      ).backend as PD.Select<string>;
+    expect(row(['auto', 'webgl2', 'webgl1']).options.map(([id]) => id)).toEqual(['auto', 'webgl2', 'webgl1']);
+    expect(row(['auto', 'webgl2', 'webgl1']).isHidden).toBeFalsy();
+    expect(row(['auto', 'webgpu']).isHidden).toBe(true);
   });
 
   it('no canvas: every row shows (nothing known to hide)', async () => {

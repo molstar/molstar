@@ -1,10 +1,11 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { TypedArrayValueType } from '@molstar/io/common/typed-array';
 import { VOLUME_SERVER_VERSION } from './version.js';
 import { LimitsConfig, ServerConfig } from '@molstar/volume-server/config';
 
@@ -146,7 +147,8 @@ export function getSchema() {
             axisOrder: {
               type: 'array',
               items: { type: 'number' },
-              description: 'Axis order from the slowest to fastest moving, same as in CCP4',
+              description:
+                "Axis order from the fastest to slowest moving (0, 1, 2 for a, b, c), as CCP4's MAPC, MAPR, MAPS",
             },
             origin: {
               type: 'array',
@@ -182,7 +184,7 @@ export function getSchema() {
             },
             valueType: {
               type: 'string',
-              enum: ['float32', 'int16', 'int8'],
+              enum: Object.values(TypedArrayValueType),
               description: 'Determines the data type of the values',
             },
             blockSize: {

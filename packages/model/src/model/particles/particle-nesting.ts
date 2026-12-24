@@ -68,9 +68,7 @@ export namespace ParticleNesting {
 
   /** Whether some target of `list` is a template */
   export function hasTemplates(list: ParticleList): boolean {
-    if (!list.targetMapping) return false;
-    for (const target of list.targetMapping.values()) if (target.kind === 'particles') return true;
-    return false;
+    return Particle.hasTemplates(list);
   }
 
   /**
@@ -1353,3 +1351,5 @@ export namespace ParticleNesting {
     return `${size.toLocaleString('en')} particles`;
   }
 }
+
+Particle.provideNesting(ParticleNesting);

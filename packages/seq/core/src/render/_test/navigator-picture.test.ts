@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Navigator pictures (_spec/README.md "Render", Navigators, Pictures): a host's picture registered and drawn as spec
+// Navigator pictures (_spec/render-layout.md "Render", Navigators, Pictures): a host's picture registered and drawn as spec
 // tracks, its window placed and hit as any; its readout; its size; a picture the reader lacks drawn as the axis and
 // said; a picture's track of an extension's layer type drawn as that type where the extension is composed (resolved
 // with the composition's layer kinds); an extension's picture params checked where it is composed, kept where not.
@@ -60,7 +60,7 @@ const Dots: LayerType<object, { key: string }> = {
 const Demo = defineExtension({
   id: 'demo',
   version: '1.0.0',
-  requires: '0.12',
+  requires: '0.14',
   registry: [{ kind: 'layer-type', type: Dots }],
   params: { 'demo:square': { side: { type: 'number', min: 1, doc: 'The side.' } } },
 });

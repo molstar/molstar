@@ -41,16 +41,53 @@ fn unpackRGToUnitInterval(enc: vec2<f32>) -> f32 {
     return dot(enc, vec2<f32>(255.0 / (256.0 * 256.0), 255.0 / 256.0));
 }
 
-/** occlusion factor from a packed SSAO texel, values close to 0.0 are treated as errors (no occlusion) */
+// a packed SSAO texel (8-bit rgba): the occlusion in x, in yzw the pixel's view z as a whole number of 24 bits (y its
+// high byte), linear from the far plane (0) to the near plane (SsaoDepthMax). 0 is the background and SsaoDepthMax
+// what the near plane clips (the interiors drawn at it), a surface has a number between. 16 bits (a step of 1/65536
+// of the range, 1.5 Å of 100000) were coarser than the blur's depth bias in large scenes
+const SsaoDepthMax = 16777215.0;
+
+// the window depth (reversed: the near plane at 1) from which a pixel is what the near plane clips: the interiors are
+// drawn 1e-7 / radius off it (the sphere impostors), 2e-7 / radius (the cylinder ones): a radius from 0.02 on. A
+// surface is that near only within 1e-5 of the near plane's distance of it (effects.md §3)
+const SsaoNearClipDepth = 1.0 - 1e-5;
+
+// the texel's depth of a surface at \`viewZ\`, the near plane's with \`nearClip\`
+fn packSsaoViewZ(viewZ: f32, near: f32, far: f32, nearClip: bool) -> vec3<f32> {
+    if (nearClip) {
+        return vec3<f32>(1.0);
+    }
+    // from the near plane: the difference of small numbers, not far + viewZ (a float's step of far)
+    let steps = (-viewZ - near) / (far - near) * SsaoDepthMax;
+    let n = clamp(SsaoDepthMax - floor(steps + 0.5), 1.0, SsaoDepthMax - 1.0);
+    let high = floor(n / 65536.0);
+    let mid = floor((n - high * 65536.0) / 256.0);
+    return vec3<f32>(high, mid, n - high * 65536.0 - mid * 256.0) / 255.0;
+}
+
+fn unpackSsaoViewZ(packedDepth: vec3<f32>, near: f32, far: f32) -> f32 {
+    let b = floor(packedDepth * 255.0 + 0.5);
+    let steps = SsaoDepthMax - (b.x * 65536.0 + b.y * 256.0 + b.z);
+    return -near - steps / SsaoDepthMax * (far - near);
+}
+
+fn isSsaoBackground(packedDepth: vec3<f32>) -> bool {
+    return all(packedDepth == vec3<f32>(0.0));
+}
+
+fn isSsaoNearClip(packedDepth: vec3<f32>) -> bool {
+    return all(packedDepth == vec3<f32>(1.0));
+}
+
+/** occlusion factor from a packed SSAO texel, 0 is treated as an error (no occlusion) */
 fn unpackSsao(v: vec4<f32>) -> f32 {
-    let ssao = unpackRGToUnitInterval(v.xy);
-    return select(1.0, ssao, ssao > 0.001 && ssao <= 0.999);
+    return select(1.0, v.x, v.x > 0.001);
 }
 
 /** one texel of a packed SSAO target for \`getSsaoUpsampled\`, its occlusion and weight */
 fn ssaoUpsampleTexel(tex: texture_2d<f32>, size: vec2<i32>, texel: vec2<i32>, bilinear: f32, viewZ: f32, near: f32, far: f32) -> vec2<f32> {
     let v = textureLoad(tex, clamp(texel, vec2<i32>(0), size - 1), 0);
-    let texelViewZ = unpackRGToUnitInterval(v.zw) * (far - near) - far;
+    let texelViewZ = unpackSsaoViewZ(v.yzw, near, far);
     let weight = bilinear / (0.001 + abs(texelViewZ - viewZ));
     return vec2<f32>(unpackSsao(v) * weight, weight);
 }

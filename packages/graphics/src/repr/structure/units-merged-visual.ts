@@ -44,9 +44,9 @@ import {
   isMergeableType,
   type MergeableValues,
   type MergeRecord,
-  type MergedWants,
   type MergedType,
 } from '@molstar/graphics/gl/renderable/merged';
+import type { MergedWants } from '@molstar/graphics/gl/renderable/merged-wants';
 import { RenderableState } from '@molstar/graphics/gl/renderable';
 import { type DataArray, releaseGpuData } from '@molstar/graphics/gl/renderable/util';
 import { prepareLayerSampling } from '@molstar/graphics/gl/compute/layer-sampling';
@@ -70,6 +70,7 @@ import type { StructureParams } from './params.js';
 import type { StructureRepresentationState } from './representation.js';
 import { createUnitsTransform, includesUnitKind, type StructureGroup } from './visual/util/common.js';
 import { getGroupLoci } from './visual/util/loci-index.js';
+import { LevelsOnDemandTimes } from '../levels-on-demand.js';
 import {
   applyUnitsLoci,
   setUnitsUpdateState,
@@ -320,6 +321,10 @@ export interface UnitsView {
   readonly levels: LodLevelsValue;
   /** the groups a view draws (their first units' ids), the level of each and its distance from the camera plane */
   tell(unitIds: readonly number[], levels: readonly number[], distances: readonly number[]): void;
+  /** settles once what was told is made and draws, or given up (`MergedWants.whenMade`); none: so already */
+  whenMade?(): Promise<void> | undefined;
+  /** the finer levels let go, made anew as told from then on (`MergedWants.letGoAll`) */
+  letGoAll?(): void;
 }
 
 /** What the loci of a segment are applied by: its group and its location iterator's counts */
@@ -424,9 +429,9 @@ const LetGoSliceMs = 2;
 /**
  * how long before the last time a view told its needs (`MergedWants.want`) a segment was last told needed for its
  * levels to be let go: not what a camera turning back wants again at once, nor a view's that draws no frame (its
- * needs told no more: nothing told since, nothing let go)
+ * needs told no more: nothing told since, nothing let go); the levels made on demand's (`LevelsOnDemandTimes`)
  */
-const LetGoCooldownMs = 1000;
+const getLetGoCooldownMs = () => LevelsOnDemandTimes.letGoCooldownMs;
 /** about a vertex's bytes (a position, a normal, a group) and an index's, here and on the GPU: a budget's unit */
 const VertexBytes = 28;
 const IndexBytes = 4;
@@ -511,11 +516,36 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
   let lastNeeds = 0;
   /** levels to let go a turn later: the last turn's time was up, or the needs were asked again for it */
   let letGoPending = false;
+  /** every finer level (`letGoAll`), whatever the memory */
+  let letGoAllPending = false;
   let needsTimer: ReturnType<typeof setTimeout> | undefined;
   let wantedTimer: ReturnType<typeof setTimeout> | undefined;
   let changed: (() => void) | undefined;
   function scheduleWanted() {
     wantedTimer ??= setTimeout(makeWanted, 0);
+  }
+  /** `whenMade`'s waiters: resolved once no segment is wanted finer and no turn is to come */
+  let madeWaiters: (() => void)[] = [];
+  const isMade = () => wanted.size === 0 && wantedTimer === undefined && !letGoAllPending;
+  function checkMade() {
+    if (madeWaiters.length === 0 || !isMade()) return;
+    const w = madeWaiters;
+    madeWaiters = [];
+    for (const resolve of w) resolve();
+  }
+  /** what the views told so far want made (`MergedWants.whenMade`): its own segments', or its view's (`UnitsView`) */
+  function whenMade(): Promise<void> | undefined {
+    if (view) return view.whenMade?.();
+    if (isMade()) return undefined;
+    return new Promise<void>((resolve) => madeWaiters.push(resolve));
+  }
+  /** the finer levels let go, made anew as the views told from then on want (`MergedWants.letGoAll`) */
+  function letGoAll() {
+    if (view) return view.letGoAll?.();
+    wanted.clear();
+    letGoPending = true;
+    letGoAllPending = true;
+    scheduleWanted();
   }
   /**
    * The wanted segments' geometries made from the level wanted on, nearest first, a slice of a few milliseconds a turn
@@ -524,17 +554,26 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
    */
   function makeWanted() {
     wantedTimer = undefined;
+    try {
+      makeWantedTurn();
+    } finally {
+      checkMade();
+    }
+  }
+  function makeWantedTurn() {
     if (wanted.size === 0 && !letGoPending) return;
     if (updateDepth > 0) return scheduleWanted();
     if (!currentProps || !consistent) {
       letGoPending = false;
+      letGoAllPending = false;
       return wanted.clear();
     }
     const items = [...wanted].filter(([seg, w]) => w.level < seg.finest && byGroup.get(seg.group) === seg);
     wanted.clear();
     items.sort((a, b) => a[1].distance - b[1].distance);
     const ctx: VisualContext = { runtime: SyncRuntimeContext, graphics: currentGraphics };
-    let made = letGo(ctx);
+    // nor one this turn makes (wanted again): let go and made at once
+    let made = letGo(ctx, new Set(items.map(([seg]) => seg)));
     const start = now();
     let i = 0;
     for (const il = items.length; i < il; ++i) {
@@ -573,13 +612,15 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
   const geometryBytes = (g: G) => Geometry.getVertexCount(g) * VertexBytes + Geometry.getDrawCount(g) * IndexBytes;
   /**
    * Over the bytes to keep (`levelsMemory`): the segments' levels finer than a view drew lately made again without
-   * them (the coarsest alone where none drew them since `LetGoCooldownMs` before the last needs told), the longest
+   * them (the coarsest alone where none drew them since `getLetGoCooldownMs` before the last needs told), the longest
    * unused first, till under it or the turn's time is up; how many. What a view draws is kept whatever it takes
    */
-  function letGo(ctx: VisualContext) {
+  function letGo(ctx: VisualContext, making: ReadonlySet<Segment<G>>) {
+    const all = letGoAllPending;
     letGoPending = false;
-    const memory = builder.levelsMemory?.(currentProps!) ?? 0;
-    if (memory <= 0) return 0;
+    letGoAllPending = false;
+    const memory = all ? -1 : (builder.levelsMemory?.(currentProps!) ?? 0);
+    if (memory <= 0 && !all) return 0;
     let held = 0;
     const items: { seg: Segment<G>; level: number }[] = [];
     for (const part of parts) {
@@ -587,8 +628,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
         const first = getFirstFinest(seg.props as PD.Values<P>);
         // of the segments with a finer level than the coarsest: what making them as wanted added
         if (seg.finest < first) held += geometryBytes(seg.geometry);
-        const level = lastNeeds - seg.needTime > LetGoCooldownMs ? first : Math.min(seg.need, first);
-        if (level > seg.finest && !wanted.has(seg)) items.push({ seg, level });
+        const level = all || lastNeeds - seg.needTime > getLetGoCooldownMs() ? first : Math.min(seg.need, first);
+        if (level > seg.finest && (all || !making.has(seg))) items.push({ seg, level });
       }
     }
     if (held <= memory || items.length === 0) return 0;
@@ -619,6 +660,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     }
     // the turn's time up: the others the next turn
     letGoPending = held > memory && count < items.length;
+    letGoAllPending = all && letGoPending;
     return count;
   }
 
@@ -652,7 +694,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       }
       letGoPending = true;
       changed?.();
-    }, LetGoCooldownMs + 50);
+    }, getLetGoCooldownMs() + 50);
   }
 
   /** `seg` dropped: its geometry, and what writes its layers on the GPU (`DataArray.gpu`) */
@@ -903,7 +945,7 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
             if (!seg) continue;
             if (levels[i] > seg.finest) slack = true;
             // the finest a view drew lately: a coarser one told replaces it once that is a while ago
-            if (levels[i] <= seg.need || lastNeeds - seg.needTime > LetGoCooldownMs) {
+            if (levels[i] <= seg.need || lastNeeds - seg.needTime > getLetGoCooldownMs()) {
               seg.need = levels[i];
               seg.needTime = lastNeeds;
             }
@@ -912,6 +954,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
           if (wanted.size > 0 || letGoPending) scheduleWanted();
           if (slack) scheduleNeeds();
         },
+        whenMade,
+        letGoAll,
       },
     };
     parts.push(part);
@@ -1283,6 +1327,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       ctx.graphics,
       false,
     );
+    /** its geometry made again by what changed, not by its levels alone */
+    const remade = updateState.createGeometry;
     // its geometry another by the update (its quality set): from the coarsest level again, the finer ones made as a
     // view wants them, between frames (every chain at the level it held is seconds of an update for a large structure)
     if (updateState.createGeometry && wantedLevel === undefined && first > 0) finest = first;
@@ -1344,6 +1390,10 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
       applied?.();
     };
     if (state.createGeometry) {
+      // its finer levels let go alone: cut off its arrays, the coarser ones kept as they are (not made again)
+      if (coarser && !remade && finest > seg.finest && builder.letGoLevels?.(seg.geometry, finest)) {
+        return Visual.withPreparedGeometry(seg.geometry, utils, theme, ctx.graphics, apply);
+      }
       const geometry = createGeometry(ctx, structureGroup, props, theme, seg.geometry, finest);
       return Visual.withPreparedGeometry(geometry, utils, theme, ctx.graphics, apply);
     }
@@ -1392,6 +1442,8 @@ export function UnitsMergedVisual<G extends Geometry, P extends StructureParams 
     wantedTimer = undefined;
     if (needsTimer !== undefined) clearTimeout(needsTimer);
     needsTimer = undefined;
+    letGoAllPending = false;
+    checkMade();
   }
 
   /**

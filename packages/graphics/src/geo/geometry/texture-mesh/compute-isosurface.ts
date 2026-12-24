@@ -21,6 +21,7 @@ import {
   releaseVertexArenaPages,
   reserveVertexArenaPages,
   trimArenaTriangles,
+  type VertexArena,
   type VertexArenaReservation,
 } from '@molstar/graphics/gl/compute/marching-cubes/arena';
 import {
@@ -297,8 +298,28 @@ export function computeTextureMeshIsosurface(
   boundingSphere: Sphere3D | (() => Sphere3D),
   textureMesh?: TextureMesh,
   estimate?: number | (() => number),
+  /** the arena it is first made in where that has the room (`reserveVertexArenaPages`) */
+  beside?: VertexArena,
 ): Promise<TextureMesh> {
-  return computeArenaIsosurface(TextureMeshArena, graphics, extract, groupCount, boundingSphere, textureMesh, estimate);
+  return computeArenaIsosurface(
+    TextureMeshArena,
+    graphics,
+    extract,
+    groupCount,
+    boundingSphere,
+    textureMesh,
+    estimate,
+    beside,
+  );
+}
+
+/** `computeTextureMeshIsosurface` of surfaces made in the arena `beside` gives as each is made */
+export function textureMeshIsosurfaceBeside(
+  beside: (() => VertexArena | undefined) | undefined,
+): typeof computeTextureMeshIsosurface {
+  if (!beside) return computeTextureMeshIsosurface;
+  return (graphics, extract, groupCount, boundingSphere, textureMesh, estimate) =>
+    computeTextureMeshIsosurface(graphics, extract, groupCount, boundingSphere, textureMesh, estimate, beside());
 }
 
 /**
@@ -339,6 +360,7 @@ async function computeArenaIsosurface<G extends { readonly arena: ArenaSurface }
   boundingSphere: Sphere3D | (() => Sphere3D),
   geometry?: G,
   estimate?: number | (() => number),
+  beside?: VertexArena,
 ): Promise<G> {
   const { compute } = graphics;
   const { primitive } = arena;
@@ -364,7 +386,14 @@ async function computeArenaIsosurface<G extends { readonly arena: ArenaSurface }
   const expectedCount = typeof expected === 'object' ? expected.count : expected;
   const reservation =
     expected !== undefined
-      ? await reserveVertexArenaPages(compute, getIsosurfaceSize(expected, primitive), surface)
+      ? await reserveVertexArenaPages(
+          compute,
+          getIsosurfaceSize(expected, primitive),
+          surface,
+          undefined,
+          false,
+          beside,
+        )
       : undefined;
   const result = await extractReserved(extract, { primitive, surface, estimate: expected, reservation });
   if (!result) throw new Error('isosurface extraction skipped');
@@ -383,6 +412,8 @@ async function computeArenaIsosurface<G extends { readonly arena: ArenaSurface }
   const checked = result.count.then(async (first) => {
     if (!isCurrent()) return;
     let state = first;
+    // till it is extracted again: left so where that fails
+    mesh.arena.incomplete = state.missingPages > 0 || !!state.inputIncomplete;
     let reextracted = false;
     let tooLarge = false;
     for (let i = 0; i < MaxReextractions && (state.missingPages > 0 || state.inputIncomplete); ++i) {
@@ -434,7 +465,8 @@ async function computeArenaIsosurface<G extends { readonly arena: ArenaSurface }
       if (!isCurrent()) return;
       reextracted = true;
     }
-    if (state.missingPages > 0 || state.inputIncomplete) {
+    mesh.arena.incomplete = state.missingPages > 0 || !!state.inputIncomplete;
+    if (mesh.arena.incomplete) {
       reportIncompleteSurface(graphics, state.missingPages * state.pageBytes, tooLarge, state.inputIncomplete);
     }
     const { count, drawn, pages } = state;

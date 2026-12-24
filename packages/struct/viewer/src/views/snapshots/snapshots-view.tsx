@@ -17,10 +17,11 @@
 import { derive, State } from '@molstar/core/reactive';
 import { EasingParamDefinition } from '@molstar/core/math/easing';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
-import { type ContextMenuItem, openContextMenu, openMenuBelow } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Popover } from '@molstar/ui/components/popover/popover';
 import { reorderRows } from '@molstar/ui/components/reorder/drag-to-reorder';
 import { ReorderGrip } from '@molstar/ui/components/reorder/reorder-grip';
@@ -28,16 +29,17 @@ import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { deepActiveElement, domView, flush, For, onCleanup, rovingOptions, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader, RowMore, ViewEmpty, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
 import { keptSplit } from '../kept-split.js';
-import { ViewSplit } from '@molstar/ui/shell/view-split';
+import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { browserPorts } from '../export/browser-ports.js';
 import { readFiles } from '../home/home-model.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
-
-const rootOf = (el: Element) => el.closest<HTMLElement>('.msui-root') ?? document.body;
 
 /**
  * The focus is in `el` (a row and its own controls, the Restore notice: where a closed menu gives it back), or lost on
@@ -135,11 +137,11 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
   const title = (r: SnapshotRow) => r.title || r.key;
   // its "…" and a right-click on it: the same menu
   // (its Remove keeps the focus in the list: `removeRow`)
-  const menu = (el: HTMLElement, at: { x: number; y: number }) =>
-    openContextMenu(
-      rootOf(el),
+  const menu = (el: HTMLElement, at: MenuAt) =>
+    openMenu(
       at,
-      model.rowMenu(key).map((i) => (i.id === 'remove' ? { ...i, run: () => void removeRow(model, key, el) } : i)),
+      model.rowMenu(key, () => void removeRow(model, key, el)),
+      { from: el },
     );
   return (
     <ViewRow
@@ -171,10 +173,10 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           void model.pick(key);
-        } else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+        } else if (isMenuKey(e)) {
           e.preventDefault();
-          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          menu(e.currentTarget as HTMLElement, { x: r.left, y: r.bottom });
+          const el = e.currentTarget as HTMLElement;
+          menu(el, { below: el });
         }
       }}
       trailing={
@@ -200,13 +202,7 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
               void model.retake(key);
             }}
           />
-          <RowMore
-            label={derive(row, (r) => `More for ${title(r)}`)}
-            open={(el) => {
-              const at = el.getBoundingClientRect();
-              menu(el, { x: at.left, y: at.bottom });
-            }}
-          />
+          <RowMore label={derive(row, (r) => `More for ${title(r)}`)} open={menu} />
         </>
       }
     />
@@ -268,7 +264,7 @@ function IncludePopover(props: { model: SnapshotsPanelModel; anchor: HTMLElement
 }
 
 /** More: Save the session (archive or state), Open a session; no state server in this viewer (viewer › Snapshots). */
-function moreMenu(model: SnapshotsPanelModel, pick: () => void): ContextMenuItem[] {
+function moreMenu(model: SnapshotsPanelModel, pick: () => void): MenuItem[] {
   return [
     { id: 'save', label: 'Save session', icon: 'save', run: () => void model.save('archive') },
     { id: 'save-state', label: 'Save state', icon: 'download', run: () => void model.save('tree') },
@@ -361,9 +357,8 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
           onClick={(e: MouseEvent) => {
             e.stopPropagation();
             const button = e.currentTarget as HTMLElement;
-            openMenuBelow(
-              rootOf(button),
-              button,
+            openMenu(
+              { below: button },
               moreMenu(model, () => file.click()),
             );
           }}
@@ -576,7 +571,7 @@ function TransitionForm(props: { model: SnapshotsPanelModel; count: number }) {
 }
 
 /** The transition toolbar's menu: the last frame removed, or the whole transition. */
-function transitionMenu(model: SnapshotsPanelModel): ContextMenuItem[] {
+function transitionMenu(model: SnapshotsPanelModel): MenuItem[] {
   return [
     {
       id: 'remove-frame',
@@ -628,7 +623,7 @@ function TransitionEditor(props: { model: SnapshotsPanelModel }) {
               onClick={(e: MouseEvent) => {
                 e.stopPropagation();
                 const button = e.currentTarget as HTMLElement;
-                openMenuBelow(rootOf(button), button, transitionMenu(model));
+                openMenu({ below: button }, transitionMenu(model));
               }}
             />
           )}

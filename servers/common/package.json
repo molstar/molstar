@@ -1,9 +1,14 @@
 {
   "name": "@molstar/common-server",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* common-server",
+  "description": "Shared helpers for the Mol* servers: file access, id normalisation, cloud storage and Swagger UI",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "servers/common"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,22 +36,22 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "express": "catalog:",
-    "swagger-ui-dist": "catalog:",
-    "@types/node": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
     "@types/express": "catalog:",
-    "@types/swagger-ui-dist": "catalog:",
-    "serve-static": "catalog:",
-    "@types/serve-static": "catalog:",
     "@types/express-serve-static-core": "catalog:",
-    "@molstar/io": "workspace:*",
-    "@molstar/core": "workspace:*"
+    "@types/node": "catalog:",
+    "@types/serve-static": "catalog:",
+    "@types/swagger-ui-dist": "catalog:",
+    "express": "catalog:",
+    "serve-static": "catalog:",
+    "swagger-ui-dist": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "@google-cloud/storage": "^7.14.0"
@@ -55,5 +60,13 @@
     "@google-cloud/storage": {
       "optional": true
     }
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

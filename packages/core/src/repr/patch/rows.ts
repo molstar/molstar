@@ -19,6 +19,7 @@ import {
   type Column,
   columnType,
   isColumn,
+  type IdColumn,
   type NumericColumn,
   own,
   type Value,
@@ -39,7 +40,7 @@ function sameRows(c: Column, rows: Rows, values: Column): boolean {
     for (let i = 0; i < n; i++) if (c.get(rows.rows ? rows.rows[i] : rows.from + i) !== v.get(i)) return false;
     return true;
   }
-  const v = values as NumericColumn;
+  const v = values as NumericColumn | IdColumn;
   for (let i = 0; i < n; i++) if (!Object.is(c[rows.rows ? rows.rows[i] : rows.from + i], v[i])) return false;
   return true;
 }
@@ -114,8 +115,10 @@ function valuesAt(c: Column, rows: Rows): Column {
     return new CategoryColumn(dict, codes);
   }
   if (!rows.rows) return c.slice(rows.from, rows.from + rows.count);
-  const out = new (c.constructor as { new (n: number): NumericColumn })(n);
-  for (let i = 0; i < n; i++) out[i] = c[rows.rows[i]];
+  // one type on both sides: read as numbers, which copies ids as they are
+  const from = c as NumericColumn;
+  const out = new (from.constructor as { new (n: number): NumericColumn })(n);
+  for (let i = 0; i < n; i++) out[i] = from[rows.rows[i]];
   return out;
 }
 
@@ -166,12 +169,14 @@ function write(target: Column, rows: Rows, values: Column, held: Held) {
     }
     return;
   }
+  // one type on both sides, checked by the caller
   const src = values as NumericColumn;
+  const to = target as NumericColumn;
   const float = target instanceof Float32Array || target instanceof Float64Array;
   for (let i = 0; i < n; i++) {
     const v = src[i];
     // one NaN: the canonical one, whatever the written payload
-    target[rows.rows ? rows.rows[i] : rows.from + i] = float && Number.isNaN(v) ? Number.NaN : v;
+    to[rows.rows ? rows.rows[i] : rows.from + i] = float && Number.isNaN(v) ? Number.NaN : v;
   }
 }
 

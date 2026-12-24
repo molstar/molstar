@@ -4,18 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The axis transform (_spec/README.md "Render", Tracks layout): a section's positions to x and back. The positions
+// The axis transform (_spec/render-tracks.md "Render", Tracks layout): a section's positions to x and back. The positions
 // shown are pieces in display order (`[start, end, …]`, start below end, an axis's shape), laid end to end as display
 // units in the axis's direction: on a reversed axis a piece `[s, e)` shows `e − 1 − k` at its offset `k` (EC-32). The
 // viewport is a window of display units drawn across the data box. A break between two pieces is zero units wide. Cell
 // edges snap to the device grid. Lookups are binary searches over the pieces (a reversed axis of 150,000 pieces, EC-33,
-// pans with no scan of them). Groups (_spec/README.md "Render", Section layouts: text) put a gap after every `size`
+// pans with no scan of them). Groups (_spec/render-layout.md "Render", Section layouts: text) put a gap after every `size`
 // display units, counted from the axis's first: a cell skips the gaps, a span bridges them.
 
 import { axisBreaks, monotonic, pieceAtOffset, pieceOffsets, pieceOfPosition } from '@molstar/seq-core/view';
 
 /**
- * A section's viewport (_spec/README.md "Render", Section layouts): `start` and `end` in display units (fractional),
+ * A section's viewport (_spec/render-layout.md "Render", Section layouts): `start` and `end` in display units (fractional),
  * read by the section's layout (tracks: the window; text: `start` the anchor, `end` derived; rings: the window), its
  * vertical scroll `top`, `scale` (text: px a position), and per band its own scroll and row zoom (`bands`, by track
  * address) and a grid's second axis (`y`).
@@ -114,7 +114,7 @@ export class AxisTransform {
   /** The display unit groups are counted from (0; a text line's first unit when a piece edge starts the line). */
   private readonly gorigin: number;
   /**
-   * A categorical axis's members (_spec/README.md "Render", The grid layer: categorical axes): its pieces one a member
+   * A categorical axis's members (_spec/render-bridges.md "Render", The grid layer: categorical axes): its pieces one a member
    * in display order, `rank` each member's piece, so a member's piece is a lookup, and no break is drawn between them.
    */
   // declared, never initialised: a positions axis carries no slot for it (a pan makes dozens of transforms a frame)

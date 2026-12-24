@@ -374,7 +374,7 @@ deleted by the merge that lands the built box. **Precedent**: SnapGene's find ba
     `*.quick.ts`); heavy, 1 Mb under 30 ms (exact, degenerate) and 100 ms (regex), Provisional until measured;
   - **a 10,000-row alignment** of 300 columns (seeded): a motif across ungapped rows, about 3 M letters: quick, 1,000
     rows counted; heavy, 10,000 rows under 150 ms, and a step after the run under 1 frame (the reveal, not a rescan).
-- **Changelog**: an entry file in `.v6/changelogs/` and the `[Unreleased]` line (root `AGENTS.md`).
+- **Changelog**: an entry file in `.changelogs/unreleased/` and the `[Unreleased]` line (root `AGENTS.md`).
 
 ## Tensions
 
@@ -430,26 +430,26 @@ deleted by the merge that lands the built box. **Precedent**: SnapGene's find ba
 
 | Decision | Where |
 |---|---|
-| Kernels sync, a visitor, no allocation a hit | core › Search › Kernels |
-| The matcher port: compile sync, run an observable of batches, cancellation | core › Search › Matchers |
-| `kernelMatcher`: chunks, overlap, batches a prefix of the order | core › Search › Matchers |
-| The built-in matchers: case, stored letters, U as T, degenerate subset matching, gaps skipped, the alphabet check | core › Search › Built-in matchers |
-| The regex language, its refusals, the Glushkov automaton, longest hit a start | core › Search › Regular expressions |
-| Hits: columnar, strands, palindromes once, circles, blocks, overlaps, the order | core › Search › Hits |
+| Kernels sync, a visitor, no allocation a hit | core/context › Search › Kernels |
+| The matcher port: compile sync, run an observable of batches, cancellation | core/context › Search › Matchers |
+| `kernelMatcher`: chunks, overlap, batches a prefix of the order | core/context › Search › Matchers |
+| The built-in matchers: case, stored letters, U as T, degenerate subset matching, gaps skipped, the alphabet check | core/context › Search › Built-in matchers |
+| The regex language, its refusals, the Glushkov automaton, longest hit a start | core/context › Search › Regular expressions |
+| Hits: columnar, strands, palindromes once, circles, blocks, overlaps, the order | core/context › Search › Hits |
 | Through a codon map: projected, not translated | design-only: a non-feature (said in the viewer's Search section's projection line) |
-| The bounds and their codes; counted past the cap | core › Search › Bounds |
-| Regular expressions in search (security.md's row) | core › Search › Regular expressions |
-| The `search-matcher` registry entry | core › Context › Registry entries |
-| `SearchModel`: states, what is searched, `within` | viewer › Search |
-| The commands, their args and kinds | viewer › Commands |
-| From where `next` starts; reveal through the address model | viewer › Search |
-| The two channels, the legend clearing the search | viewer › SelectionModel and HighlightModel |
-| The keys | viewer › Bindings |
-| What is said | viewer › Input › Announcements |
-| A saved set is a ref; refused past the bound or incomplete | viewer › Search |
-| Results follow the spec; stale on new letters | viewer › Search |
-| Letters through the store, pending never empty | viewer › Search |
-| The configuration items (the bounds' defaults are core's Search › Bounds) | viewer › Configuration |
+| The bounds and their codes; counted past the cap | core/context › Search › Bounds |
+| Regular expressions in search (security.md's row) | core/context › Search › Regular expressions |
+| The `search-matcher` registry entry | core/context › Context › Registry entries |
+| `SearchModel`: states, what is searched, `within` | viewer/models › Search |
+| The commands, their args and kinds | viewer/commands › Commands |
+| From where `next` starts; reveal through the address model | viewer/models › Search |
+| The two channels, the legend clearing the search | viewer/models › SelectionModel and HighlightModel |
+| The keys | viewer/behaviors › Bindings |
+| What is said | viewer/behaviors › Input › Announcements |
+| A saved set is a ref; refused past the bound or incomplete | viewer/models › Search |
+| Results follow the spec; stale on new letters | viewer/models › Search |
+| Letters through the store, pending never empty | viewer/models › Search |
+| The configuration items (the bounds' defaults are core's Search › Bounds) | viewer/commands › Configuration |
 | The Storybook box on the public surface | design-only: the stories' host composition, not a package's |
-| The representatives | core › Search › Performance |
+| The representatives | core/context › Search › Performance |
 | Rejected alternatives | design-only: rejected alternatives |

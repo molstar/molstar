@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The values layer's placement (_spec/README.md "Render", Layer types and Configuration): data on the section's own
+// The values layer's placement (_spec/render-layer-types.md "Render", Layer types and Configuration): data on the section's own
 // system placed directly gives the lists the general mapping gives (`values.direct`), over an axis of two pieces (a
 // cyclic section wrapping its origin), a map with gaps (a protein's values on its gene's exons), any view and level;
 // and the level a layer reads is at most `values.coarser` device pixels' positions a bin.

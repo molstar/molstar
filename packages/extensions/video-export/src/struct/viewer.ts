@@ -15,10 +15,11 @@ import type { ExportOutputContext } from '@molstar/struct-viewer';
 import type { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { browserPorts } from '@molstar/struct-viewer/views/export/browser-ports';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
-import { FormGroup, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FormGroup } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { jsx } from '@molstar/ui/dom/jsx-runtime';
-import { ViewEmpty, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { AnimationModel, type AnimationPorts } from './animation-model.js';
 import { VideoExportId } from './types.js';
 
@@ -69,14 +70,11 @@ function body(model: AnimationModel, say: (t: string) => void, frame?: ParamsFor
       }),
       // the saved file on the footer's row: the info line says it, its x clears it, Save again the lesser action
       jsx(ActionFooter, {
-        label: 'Render',
+        action: { label: 'Render', reason: model.reason, run: run(() => model.render()) },
         info: model.info,
-        secondary: { label: 'Save again', onClick: run(() => model.saveAgain()), shown: saved },
+        secondary: { label: 'Save again', run: run(() => model.saveAgain()), shown: saved },
         dismiss: { label: 'Clear the file', onClick: () => model.clear(), shown: saved },
         busy: derive(model.footer, (f) => f.kind === 'rendering'),
-        disabled: derive(model.reason, (r) => r !== undefined),
-        reason: model.reason,
-        onApply: run(() => model.render()),
       }),
     ],
   });

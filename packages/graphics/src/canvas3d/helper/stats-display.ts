@@ -34,7 +34,7 @@ export const StatsDisplayParams = {
     { description: "The text's outline, of its glyphs' size (0: none): readable over what has its color" },
   ),
   outlineColor: PD.Color(ColorNames.white),
-  interval: PD.Numeric(500, { min: 100, max: 5000, step: 100 }, { description: 'Milliseconds between its updates' }),
+  interval: PD.Numeric(250, { min: 50, max: 5000, step: 50 }, { description: 'Milliseconds between its updates' }),
 };
 export type StatsDisplayProps = PD.Values<typeof StatsDisplayParams>;
 
@@ -68,8 +68,19 @@ function getHeapBytes(): number | undefined {
 const ms = (v: number) => (v < 10 ? v.toFixed(2) : v < 100 ? v.toFixed(1) : v.toFixed(0));
 const mib = (bytes: number) => (bytes / MiB).toFixed(bytes < 100 * MiB ? 1 : 0);
 
-/** The display's lines for the frames of an interval and the memory in use */
-export function formatStats(frames: FrameTimes, bytes: ResourceByteCounts, heapBytes: number | undefined) {
+/** Times of an interval (ms): their mean and longest */
+export interface MeanTime {
+  mean: number;
+  max: number;
+}
+
+/** The display's lines for the frames of an interval, the last image's times and the memory in use */
+export function formatStats(
+  frames: FrameTimes,
+  bytes: ResourceByteCounts,
+  heapBytes: number | undefined,
+  image?: MeanTime,
+) {
   const lines: string[] = [];
   if (frames.count > 0) {
     const cpu = `cpu ${ms(frames.cpuSum / frames.count)} ms (max ${ms(frames.cpuMax)})`;
@@ -83,6 +94,7 @@ export function formatStats(frames: FrameTimes, bytes: ResourceByteCounts, heapB
   } else {
     lines.push('- fps', 'cpu - ms');
   }
+  if (image) lines.push(`image ${ms(image.mean)} ms (max ${ms(image.max)})`);
   const geometry = bytes.attribute + bytes.elements;
   const textures = bytes.texture + bytes.cubeTexture + bytes.renderbuffer;
   const other = bytes.storageBuffer + bytes.uniform + bytes.pixelPack;
@@ -95,7 +107,9 @@ export function formatStats(frames: FrameTimes, bytes: ResourceByteCounts, heapB
 /**
  * The stats display (`camera.helper.stats`, for development): text on the screen layer (`ScreenHelper`) with the
  * frames a second, the time between frames and the time a frame takes to draw on the CPU (their mean and longest
- * since the text was last set; not the GPU's time, which no frame waits for), and the memory in use: the GPU
+ * since the text was last set; not the GPU's time, which no frame waits for), the images' times, each from the start of
+ * its first frame until the GPU finished it (`imageFrame`; of an image accumulated over frames, multi-sampling's or
+ * illumination's, its first frame alone; their mean and longest too), and the memory in use: the GPU
  * resources' bytes (`GraphicsResources.getByteCounts`: geometry, textures and targets, the rest) and, where the host
  * tells, the JS heap's.
  *
@@ -110,6 +124,9 @@ export class StatsDisplay {
   private lastFrame = -1;
   private lastSet = -1;
   private shown = '';
+  /** the images' times of the interval, and those shown (the last interval's that had any) */
+  private images = emptyTimes();
+  private image: MeanTime | undefined;
 
   constructor(
     private readonly screen: ScreenHelper,
@@ -128,11 +145,15 @@ export class StatsDisplay {
   setProps(props: StatsDisplay['props'] | undefined) {
     // none: off (props and states from before the display)
     props ??= { name: 'off', params: {} };
+    // the same again (a canvas' props set whole, as a transition's every frame): its frames counted on
+    if (props.name === this.props.name && shallowEqualParams(props.params, this.props.params)) return;
     this.props = props;
     this.label = undefined;
     this.frames = emptyFrames();
     this.lastFrame = this.lastSet = -1;
     this.shown = '';
+    this.images = emptyTimes();
+    this.image = undefined;
     if (props.name !== 'on') {
       this.screen.release(this);
       return;
@@ -165,13 +186,34 @@ export class StatsDisplay {
     this.lastFrame = start;
   }
 
-  /** The text set from the frames since it was last set, where an interval passed: before a frame's passes, at `time` */
+  /**
+   * The first frame of an image drawn, started at `start`: `completed` resolving when the GPU finished it, `clock` the
+   * time (ms). Its time counted then, shown (the interval's mean and longest) when the text is set next (`update`)
+   */
+  imageFrame(start: number, completed: () => Promise<void>, clock: () => number): Promise<void> {
+    if (this.props.name !== 'on') return Promise.resolve();
+    return Promise.resolve()
+      .then(completed)
+      .then(() => {
+        if (this.props.name === 'on') addTime(this.images, clock() - start);
+      });
+  }
+
+  /**
+   * The text set from the frames since it was last set, where an interval passed: before a frame's passes, at `time`
+   * (drawn once over the finished frame, `ScreenHelper.forEachAfterFrame`: also in a frame adding to an accumulated
+   * image)
+   */
   update(time: number) {
     if (this.props.name !== 'on' || !this.label) return;
-    if (this.frames.count === 0 || (this.lastSet >= 0 && time - this.lastSet < this.props.params.interval)) return;
+    const due = this.frames.count > 0 && (this.lastSet < 0 || time - this.lastSet >= this.props.params.interval);
+    if (!due) return;
     this.lastSet = time;
+    // the interval's images: shown until an interval with any
+    if (this.images.count > 0) this.image = meanTime(this.images);
     const lines = this.lines();
     this.frames = emptyFrames();
+    this.images = emptyTimes();
     const shown = lines.join('\n');
     if (shown === this.shown) return;
     this.shown = shown;
@@ -181,18 +223,45 @@ export class StatsDisplay {
 
   private scene() {
     const params = this.props.params as StatsDisplayProps;
-    return this.screen.getScene(this, {
-      anchor: params.location,
-      offsetX: params.locationOffsetX,
-      offsetY: params.locationOffsetY,
-      followRotation: false,
-      inset: Margin,
-    });
+    // once over each finished frame: a change of the text never averaged with an accumulated image's samples
+    return this.screen.getScene(
+      this,
+      {
+        anchor: params.location,
+        offsetX: params.locationOffsetX,
+        offsetY: params.locationOffsetY,
+        followRotation: false,
+        inset: Margin,
+      },
+      true,
+    );
   }
 
   private lines() {
-    return formatStats(this.frames, this.graphics.resources.getByteCounts(), getHeapBytes());
+    return formatStats(this.frames, this.graphics.resources.getByteCounts(), getHeapBytes(), this.image);
   }
+}
+
+function shallowEqualParams(a: object, b: object) {
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  for (const k in x) if (x[k] !== y[k]) return false;
+  for (const k in y) if (!(k in x)) return false;
+  return true;
+}
+
+function emptyTimes() {
+  return { sum: 0, max: 0, count: 0 };
+}
+
+function addTime(t: { sum: number; max: number; count: number }, ms: number) {
+  t.sum += ms;
+  t.count += 1;
+  if (ms > t.max) t.max = ms;
+}
+
+function meanTime(t: { sum: number; max: number; count: number }): MeanTime {
+  return { mean: t.sum / t.count, max: t.max };
 }
 
 function emptyFrames(): FrameTimes {
@@ -202,7 +271,7 @@ function emptyFrames(): FrameTimes {
 /** A line's height, of the font's size */
 const LineSpacing = 1.3;
 /** The lines at most (`formatStats`): the block's height at a bottom anchor */
-const MaxLines = 5;
+const MaxLines = 6;
 
 function textProps(props: StatsDisplayProps) {
   const side = Representation.screenAnchorSides(props.location).x;

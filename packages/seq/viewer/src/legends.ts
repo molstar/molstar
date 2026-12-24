@@ -18,8 +18,8 @@ import type { ResolvedView } from '@molstar/seq-core/view';
 import type { ViewerConfig } from './config.js';
 import { formatValue, type Legend, legendsEqual, legendTitle } from '@molstar/seq-core/theme/index';
 
-// The viewer's legends (_spec/README.md "Legends"): derived from the layout's channels when the view settles, a theme,
-// scale or token table changes, or the hover moves onto another entry; never per frame, compared structurally. The
+// The viewer's legends (_spec/commands.md "Legends"): derived from the layout's channels at each still frame laid out,
+// never at a pan's, compared structurally; one of the values in view waits until its layers' data are there. The
 // reader's color-blind substitution (`theme.cvdSafe`) is state here: the reader's, never the spec's.
 
 /** The entry the hover is on: a legend's key and the value (text) or number the hovered item has. */
@@ -45,6 +45,13 @@ function drawnOf(layout: ViewLayout, layers: readonly string[], f: (lay: RangesL
       }
 }
 
+/** Whether what a legend says follows the marks in view: an open domain, painted values, the letters drawn. */
+const ofView = (l: Legend) =>
+  (l.open && l.entries.kind !== 'swatches') ||
+  l.source === 'painted' ||
+  l.notes.includes('unlisted') ||
+  (l.entries.kind === 'swatches' && l.entries.items.some((i) => i.value === undefined));
+
 /** The items an entry names in view (`LegendModel.entryItems`). */
 export type EntryItems = { readonly elements: Key[]; readonly location: Location };
 
@@ -67,7 +74,7 @@ export class LegendModel extends ReactiveModel {
   );
   /**
    * The legends opened to their full list (`legendId`s): the session's, per legend, kept across redraws and a pan that
-   * keeps the legend; never written in the spec (_spec/README.md "Legends").
+   * keeps the legend; never written in the spec (_spec/commands.md "Legends").
    */
   readonly open: ReadonlyState<ReadonlySet<string>> = this._open.asReadonly;
   /** Legends' derivations done (a test reads that a frame alone does not derive them). */
@@ -96,15 +103,51 @@ export class LegendModel extends ReactiveModel {
     this._cvdSafe.set(on);
   }
 
-  /** The legends of a settled layout, published when they differ; and the entries whose items it draws. */
-  update(layout: ViewLayout, view?: ResolvedView): void {
+  /** A new document: nothing its layers said before is kept while their data come. */
+  forget(): void {
+    this._held = [];
+  }
+
+  /** The legends last derived, those a hidden layer keeps aside: what a layer still loading goes on saying. */
+  private _held: readonly Legend[] = [];
+
+  /**
+   * What the legends say while some layers' data are coming: a legend of the values in view that keys one of them stays
+   * as it was, or is not there yet; one that vanished with its layer's marks stays where it was; the others are as
+   * derived.
+   */
+  private _steady(derived: readonly Legend[], coming: ReadonlySet<string>): readonly Legend[] {
+    const loads = (l: Legend) => l.layers.some((k) => coming.has(k));
+    const was = new Map(this._held.map((l) => [legendId(l), l]));
+    const out = derived.flatMap((l) => {
+      const now = loads(l) && ofView(l) ? was.get(legendId(l)) : l;
+      return now ? [now] : [];
+    });
+    const keyed = (l: Legend) =>
+      out.some((o) => o.channel === l.channel && o.scale === l.scale && o.layers.some((k) => l.layers.includes(k)));
+    this._held.forEach((l, i) => {
+      if (!loads(l) || keyed(l)) return;
+      // after the last of those that were before it
+      const before = this._held.slice(0, i).map(legendId);
+      let at = out.length;
+      while (at > 0 && !before.includes(legendId(out[at - 1]))) at--;
+      out.splice(at, 0, l);
+    });
+    return out;
+  }
+
+  /**
+   * The legends of a still layout, published when they differ; and the entries whose items it draws. `coming`: the layers
+   * whose data in view are still loading (none once settled).
+   */
+  update(layout: ViewLayout, view?: ResolvedView, coming?: ReadonlySet<string>): void {
     this.derived++;
     this._layout = layout;
     this._items.clear();
     // every entry, not the first 12: a part opens a legend in place (`legendRows` caps what it shows)
-    this._legends.set(
-      keepHiddenLegends(layout, view, viewLegends(layout, Number.POSITIVE_INFINITY).legends, this._last, this._names),
-    );
+    const derived = viewLegends(layout, Number.POSITIVE_INFINITY).legends;
+    this._held = coming?.size ? this._steady(derived, coming) : derived;
+    this._legends.set(keepHiddenLegends(layout, view, this._held, this._last, this._names));
     // the entries with items drawn, read once a settled frame (never a frame, never a redraw of the part)
     const drawn = new Set<string>();
     for (const legend of this._legends.value)
@@ -132,7 +175,7 @@ export class LegendModel extends ReactiveModel {
   readonly drawn: ReadonlyState<string> = this._drawn.asReadonly;
 
   /**
-   * The items in view an entry names (_spec/README.md "Legends", both ways): the drawn items of the legend's ranges
+   * The items in view an entry names (_spec/commands.md "Legends", both ways): the drawn items of the legend's ranges
    * layers whose painted value is the entry's (what `updateHover` reads the other way), with their extents on their data's
    * systems; undefined when none is drawn. What the entry's hover lights where its address names no items it holds (a
    * source's rows, a derived table).
@@ -222,7 +265,7 @@ export interface LegendEntryRow {
   readonly value?: string;
   /**
    * The entry names items (`LegendModel.names`): a hover lights them, a click selects them, and the pointer says so; an
-   * entry with no action (a swatch alone) is no target, the default cursor (_spec/README.md "Legends", both ways).
+   * entry with no action (a swatch alone) is no target, the default cursor (_spec/commands.md "Legends", both ways).
    */
   readonly action?: true;
   readonly hovered: boolean;
@@ -269,11 +312,11 @@ export interface LegendRow {
    * has none), in the view's order.
    */
   readonly layers: readonly LegendLayer[];
-  /** Every layer it keys is hidden: the row dimmed, its entries no action (_spec/README.md "Legends"). */
+  /** Every layer it keys is hidden: the row dimmed, its entries no action (_spec/commands.md "Legends"). */
   readonly hidden: boolean;
 }
 
-/** Which legends a part shows (_spec/README.md "Legends"): `of` and `omit` name addresses (a track's, a layer's, a scale's). */
+/** Which legends a part shows (_spec/commands.md "Legends"): `of` and `omit` name addresses (a track's, a layer's, a scale's). */
 export interface LegendSelection {
   /** An address or a list of them: only their legends (every legend when absent). */
   readonly of?: string | readonly string[];

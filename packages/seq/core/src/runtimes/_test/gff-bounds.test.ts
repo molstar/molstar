@@ -12,7 +12,7 @@ import { transcriptTest } from '../gff-assemble.js';
 import { GffCauses } from '../gff-issues.js';
 import { memoryAssets } from './bed-fixtures.js';
 
-// The GFF runtime's fix round (_spec/README.md "Data", GFF3 and GTF): files that overflowed the stack (a `Parent`
+// The GFF runtime's fix round (_spec/data-formats.md "Data", GFF3 and GTF): files that overflowed the stack (a `Parent`
 // chain of 20,000 with children before parents, one transcript of 200,000 exons), an encoded comma in `Parent`, a gene
 // with an mRNA and a direct exon, a GTF gene's label, `features: genes` one model a gene, a chromosome-long feature
 // not making every region read every item, and lines whose separators are counted before they are split.

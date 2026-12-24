@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The values layer's look (_spec/README.md "Render", Layer types, `values`): bars with a gap and rounded free ends from
+// The values layer's look (_spec/render-layer-types.md "Render", Layer types, `values`): bars with a gap and rounded free ends from
 // 4 px a value, a profile below, 10% headroom, a hairline baseline, a missing value a gap; at the edges of the window, on
 // both sides of zero, with a per-value color, and in the line encodings.
 

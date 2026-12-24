@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section's track groups in the tracks layout (_spec/README.md "Render", Track groups): an open group's header line,
+// A section's track groups in the tracks layout (_spec/render-tracks.md "Render", Track groups): an open group's header line,
 // its tracks indented, the wider gaps; a folded group's one row (its summary in each layer kind's form: values strips,
 // the ranges family in one lane), an authored summary shown only while folded (EC-103), `none` the header alone; the
 // header's hit; text drawing every group open; a folded member's layers laid only in their summary form.
@@ -133,7 +133,7 @@ describe('track groups in the tracks layout', () => {
     // open, `lanes: one` on the track: one lane, no labels, the track one lane high
     const spec = groupsSpec();
     const domains = spec.children![1].children![0].children![0].children![1].children![0].children![0];
-    domains.params = { ...domains.params, lanes: 'one' };
+    Object.assign(domains, { params: { ...domains.params, lanes: 'one' } });
     const one = await lay(spec, []);
     const d = lanesOf(one, 'features/domains');
     expect([d.laneCount, d.one]).toEqual([1, true]);
@@ -186,7 +186,7 @@ describe('track groups in the tracks layout', () => {
   it('a text section draws every group open with no header line, said once when some are folded', async () => {
     const spec = groupsSpec();
     const sec = spec.children![1].children![0].children![0];
-    sec.params = { ...sec.params, layout: 'text' };
+    Object.assign(sec, { params: { ...sec.params, layout: 'text' } });
     const s = await settle(spec);
     const l = layoutView({
       model: s.model,

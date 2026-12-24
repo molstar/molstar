@@ -13,7 +13,7 @@ import type { VcfHeader } from './vcf-header.js';
 import type { VcfCauses } from './vcf-issues.js';
 import { fieldInfos, MaxPosition, type VcfSchema, vcfSchema } from './vcf-parse.js';
 
-// What a VCF's whole and region reads share (_spec/README.md "Data", VCF): the runtime's bounds, the schema and the
+// What a VCF's whole and region reads share (_spec/data-formats.md "Data", VCF): the runtime's bounds, the schema and the
 // systems a header gives, and the coverage of them.
 
 /** What the runtime may hold and read, whatever a file says (a file is untrusted input). */

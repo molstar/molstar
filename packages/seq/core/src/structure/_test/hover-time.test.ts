@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The structure translation's representatives (_spec/README.md "Structures", Performance): one 2OCJ hover carried
+// The structure translation's representatives (_spec/store.md "Structures", Performance): one 2OCJ hover carried
 // onto its four units a frame and a selection on every one of 32,768 copies (bounded in the heavy lane: linear in
 // the parts and the units reached, one search a part and molecule; medium unbounded, a quick representative on 4,096), and a hover on an assembly of `maxUnits` units
 // gated to whole units (EC-167, heavy: the scale).

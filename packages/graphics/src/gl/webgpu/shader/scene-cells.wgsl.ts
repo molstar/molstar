@@ -34,7 +34,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroups) g
         return;
     }
     let segment = u32(culledSegment(i).w);
-    let s = segmentData[segment * 3u];
+    let s = segmentData[segment * 4u];
     // the transform's rows (\`affine-rows.ts\`)
     let rows = culledRows(i);
     let r0 = rows[0];

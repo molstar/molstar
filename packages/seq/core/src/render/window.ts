@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The window mark (_spec/README.md "Render", Window): what a ring shows of a linear detail, a navigator's window and a
+// The window mark (_spec/render-layout.md "Render", Window): what a ring shows of a linear detail, a navigator's window and a
 // ruler rail's, drawn in the `window` pass (the first of the emphasis, under the highlights): a ring's by its layout's
 // chrome in a strip's frame, through its warp; a navigator's and a rail's on the page. One geometry and one hit for
 // every window, read from `navigator.window`: its floor (`floorExtent`), its parts (`navigatorPart`: a grip as a tab
@@ -21,7 +21,7 @@ import type { SeqTokens } from './tokens.js';
 type WindowConfig = RenderConfig['navigator']['window'];
 
 /**
- * The zoom strip (_spec/README.md "Render", Navigators, The zoom strip): a reachable span narrower than `minPx` on the
+ * The zoom strip (_spec/render-layout.md "Render", Navigators, The zoom strip): a reachable span narrower than `minPx` on the
  * navigator gets a zoom strip under it, `heightPx` more (its connectors' gap, `ZoomGapPx`, within it). The viewer's
  * `navigator.zoomStrip` sets them; these are the defaults (an export's).
  */
@@ -32,7 +32,7 @@ export const DefaultZoomStrip: {
 } = { minPx: 48, heightPx: 16, overBlocks: 'always' };
 
 /**
- * When a navigator over blocks (a genome) has the zoom strip (_spec/README.md "Render", Navigators): `always`, the
+ * When a navigator over blocks (a genome) has the zoom strip (_spec/render-layout.md "Render", Navigators): `always`, the
  * chromosome the control row under the genome whatever the window's width (the default: a rule a reader can see);
  * `narrow`, only while the window is narrower than `minPx` (with hysteresis: the earlier look, for a host short of
  * height); `never`, one row with a floored window.

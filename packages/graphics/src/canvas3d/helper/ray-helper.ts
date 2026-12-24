@@ -2,6 +2,7 @@
  * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { createRenderBuilder, type PassBuilder } from '../passes/pass-builder.js';
@@ -79,7 +80,7 @@ export class RayHelper {
       renderer.update(camera, scene, frame, false, false);
       renderer.prepareCullView(scene.primitives);
       // and the overlay's and the screen layer's for their cameras of it
-      prepareLayerCulls(renderer, camera, helper, frame);
+      prepareLayerCulls(renderer, camera, helper, frame, true);
     }
     this.pickPass.render(this.renderBuilder, renderer, camera, scene, helper, frame, false);
     // a page store's picks resolved before they are read (`PickPass.resolvePaged`); its kernel compiling, none picked
@@ -100,8 +101,7 @@ export class RayHelper {
     const position = Vec3.create(x, y, z);
     // the overlay's depth is of its own near and far planes (`OverlayCamera`)
     const { overlay } = this.helper;
-    const camera =
-      overlay.isEnabled && overlay.hasObject(pickingId.objectId) ? overlay.getCamera(this.camera) : this.camera;
+    const camera = overlay.hasObject(pickingId.objectId) ? overlay.getCamera(this.camera) : this.camera;
     cameraUnproject(position, position, viewport, camera.inverseProjectionView);
 
     return { id: pickingId, position };
@@ -141,7 +141,7 @@ export class RayHelper {
   private intersectsScene(ray: Ray3D, scale: number): boolean {
     if (this.intersectsSphere(ray, this.scene.boundingSphereVisible, scale)) return true;
     const { overlay } = this.helper;
-    return overlay.isEnabled && this.intersectsSphere(ray, overlay.scene.boundingSphereVisible, scale);
+    return overlay.isPicked && this.intersectsSphere(ray, overlay.scene.boundingSphereVisible, scale);
   }
 
   private intersectsSphere(ray: Ray3D, sphere: Sphere3D, scale: number): boolean {

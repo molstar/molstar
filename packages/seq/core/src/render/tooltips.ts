@@ -16,7 +16,7 @@ import type { ResolvedLayer, ResolvedTooltip, ResolvedView } from '@molstar/seq-
 import { layerSource } from './layer-data.js';
 import type { StoreReader } from './layer-type.js';
 
-// The spec's tooltips at a place (_spec/README.md "Render", Tooltips: `tooltipsAt`): the rows the tooltips of a view
+// The spec's tooltips at a place (_spec/render-rows.md "Render", Tooltips: `tooltipsAt`): the rows the tooltips of a view
 // give a hovered mark, as data (a label, a plain value, the Markdown tree). By data: the hit's item's own row (its data
 // node's or its layer's, looked up by key in the store). By range: every row of a table covering the place (a range by
 // overlap of one position or more, a cell or a pair by either place), in position order; a `ranges` table through the

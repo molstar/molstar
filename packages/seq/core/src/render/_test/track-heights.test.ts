@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The defaults decided from the audit (_spec/README.md "Render", Track heights and Labels): a track fits its content in
+// The defaults decided from the audit (_spec/render-tracks.md "Render", Track heights and Labels): a track fits its content in
 // steps of a lane, tracks of one kind share the tallest, the section's `heights` names the sizing and the host's
 // `trackSizing` port has the last word; labels inside their mark when they fit whole, else in a label lane above the
 // track, else dropped; the label column measured; sections 20 px apart; a colourless layer the next categorical color;

@@ -1,0 +1,636 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// Generated from shell.module.css by scripts/css.mjs; do not edit.
+
+import { defineStyles } from '../../styles/registry.js';
+
+export const classes = {
+  'acrossBar': 'msui-shell-acrossBar',
+  'badge': 'msui-shell-badge',
+  'bottomHandle': 'msui-shell-bottomHandle',
+  'corner': 'msui-shell-corner',
+  'dock': 'msui-shell-dock',
+  'edge': 'msui-shell-edge',
+  'edgeButton': 'msui-shell-edgeButton',
+  'edgeGroup': 'msui-shell-edgeGroup',
+  'ground': 'msui-shell-ground',
+  'group': 'msui-shell-group',
+  'layout': 'msui-shell-layout',
+  'main': 'msui-shell-main',
+  'mainContent': 'msui-shell-mainContent',
+  'mainSlot': 'msui-shell-mainSlot',
+  'node': 'msui-shell-node',
+  'over': 'msui-shell-over',
+  'overCorner': 'msui-shell-overCorner',
+  'overStatus': 'msui-shell-overStatus',
+  'railButton': 'msui-shell-railButton',
+  'region': 'msui-shell-region',
+  'regionGround': 'msui-shell-regionGround',
+  'regionSlot': 'msui-shell-regionSlot',
+  'regionTree': 'msui-shell-regionTree',
+  'shell': 'msui-shell-shell',
+  'split': 'msui-shell-split',
+  'splitter': 'msui-shell-splitter',
+  'tab': 'msui-shell-tab',
+  'tabs': 'msui-shell-tabs',
+  'tree': 'msui-shell-tree',
+} as const;
+
+defineStyles('shell/shell.module.css', `@layer msui.components {
+.msui-shell-shell {
+  --msui-shell-rail: calc(10 * var(--msui-unit));
+  --msui-shell-button: calc(8 * var(--msui-unit));
+  --msui-shell-caption: calc(3 * var(--msui-unit));
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
+  --msui-shell-splitter: calc(2 * var(--msui-unit));
+  --msui-shell-edge: calc(7 * var(--msui-unit));
+  --msui-shell-badge: calc(3.5 * var(--msui-unit));
+  --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
+  background: var(--msui-bg);
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  color: var(--msui-text);
+  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  container: shell / size;
+}
+
+.msui-shell-layout {
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+@container shell (height <= 619px) {
+  .msui-shell-layout {
+    --msui-shell-button: calc(7 * var(--msui-unit));
+  }
+}
+
+@container shell (height <= 519px) {
+  .msui-shell-layout {
+    --msui-shell-button: calc(6 * var(--msui-unit));
+  }
+}
+
+.msui-shell-dock {
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+
+.msui-shell-split {
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+
+  &[data-dir="row"] {
+    flex-direction: row;
+  }
+
+  &[data-dir="column"] {
+    flex-direction: column;
+  }
+}
+
+.msui-shell-node {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+
+  &[data-flex] {
+    flex: 1 1 0;
+  }
+
+  &:not([data-flex]) {
+    flex: 0 0 var(--msui-shell-size);
+  }
+
+  &[data-shown="false"] {
+    display: none;
+  }
+
+  &[data-folded] {
+    flex: none;
+  }
+}
+
+.msui-shell-main {
+  --msui-shell-free-top: 0px;
+  --msui-shell-free-right: 0px;
+  --msui-shell-free-bottom: 0px;
+  --msui-shell-free-left: 0px;
+  background: var(--msui-stage-color, transparent);
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  container: shell-main / size;
+}
+
+.msui-shell-ground {
+  pointer-events: auto;
+  display: flex;
+  position: absolute;
+  inset: 0;
+}
+
+.msui-shell-mainSlot {
+  pointer-events: none;
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.msui-shell-shell[data-docking="over"] > .msui-shell-layout {
+  position: relative;
+
+  & > .msui-shell-dock {
+    pointer-events: none;
+
+    & .msui-shell-group, & .msui-shell-splitter {
+      pointer-events: auto;
+    }
+  }
+
+  & > .msui-shell-edge {
+    position: relative;
+  }
+
+  & > .msui-shell-ground > .msui-shell-main {
+    container-type: normal;
+
+    & > .msui-shell-region {
+      z-index: 0;
+    }
+
+    & > .msui-shell-over {
+      inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
+    }
+
+    & > .msui-shell-bottomHandle {
+      bottom: var(--msui-shell-free-bottom, 0);
+      left: calc(var(--msui-shell-free-left, 0px) + var(--msui-space-2));
+    }
+  }
+}
+
+.msui-shell-tree {
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+
+.msui-shell-region {
+  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
+  position: absolute;
+}
+
+.msui-shell-regionGround {
+  display: flex;
+  position: absolute;
+  inset: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-shell-regionTree {
+  inset: max(0px, var(--msui-shell-free-top, 0px) - var(--msui-shell-push-top, 0px))
+    max(0px, var(--msui-shell-free-right, 0px) - var(--msui-shell-push-right, 0px))
+    max(0px, var(--msui-shell-free-bottom, 0px) - var(--msui-shell-push-bottom, 0px))
+    max(0px, var(--msui-shell-free-left, 0px) - var(--msui-shell-push-left, 0px));
+  pointer-events: none;
+  position: absolute;
+
+  & .msui-shell-group, & .msui-shell-splitter {
+    pointer-events: auto;
+  }
+}
+
+.msui-shell-regionSlot {
+  pointer-events: none;
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.msui-shell-mainContent {
+  flex: auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+
+  &[data-dimmed] {
+    opacity: var(--msui-stage-over-dim, .6);
+  }
+}
+
+.msui-shell-region [data-dir="row"]:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
+.msui-shell-region [data-dir] > .msui-shell-node + .msui-shell-node:before {
+  content: "";
+  z-index: 2;
+  background: var(--msui-shell-line);
+  pointer-events: none;
+  position: absolute;
+}
+
+.msui-shell-region [data-dir="row"] > .msui-shell-node + .msui-shell-node:before {
+  width: 1px;
+  inset: 0 auto 0 0;
+}
+
+.msui-shell-region [data-dir="column"] > .msui-shell-node + .msui-shell-node:before {
+  height: 1px;
+  inset: 0 0 auto;
+}
+
+.msui-shell-region[data-panes] [data-pane]:after {
+  content: "";
+  z-index: 3;
+  background: var(--msui-accent);
+  opacity: 0;
+  pointer-events: none;
+  height: 2px;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.msui-shell-region[data-panes] [data-pane][data-active]:after {
+  opacity: 1;
+}
+
+.msui-shell-over {
+  z-index: 1;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--msui-space-2);
+  padding: var(--msui-space-2);
+  pointer-events: none;
+  display: flex;
+  position: absolute;
+  inset: auto 0 0;
+}
+
+:where(.msui-shell-over) > * > * {
+  pointer-events: auto;
+}
+
+.msui-shell-overStatus {
+  min-width: 0;
+}
+
+.msui-shell-overCorner {
+  flex: none;
+}
+
+.msui-shell-group {
+  --msui-hairline: inset 1px 0 0 var(--msui-shell-line);
+  --msui-hairline-above: inset 0 0 0 0 transparent;
+  background: var(--msui-surface);
+  min-width: 0;
+  min-height: 0;
+  box-shadow: var(--msui-hairline), var(--msui-hairline-above);
+  flex-direction: column;
+  flex: auto;
+  display: flex;
+
+  [data-dir="column"] > .msui-shell-node + .msui-shell-node > & {
+    --msui-hairline-above: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="right"] > & {
+    --msui-hairline: inset -1px 0 0 var(--msui-shell-line);
+  }
+
+  [data-toward="top"] > & {
+    --msui-hairline: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="bottom"] > & {
+    --msui-hairline: inset 0 -1px 0 var(--msui-shell-line);
+  }
+}
+
+.msui-shell-node[data-across="height"] {
+  height: var(--msui-shell-across, auto);
+  align-self: flex-start;
+  max-height: 100%;
+}
+
+.msui-shell-node[data-across="width"] {
+  width: var(--msui-shell-across, auto);
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.msui-shell-acrossBar {
+  z-index: 2;
+  touch-action: none;
+  background: none;
+  display: none;
+  position: absolute;
+}
+
+.msui-shell-node[data-across] > .msui-shell-group {
+  position: relative;
+}
+
+.msui-shell-node[data-across="height"] > .msui-shell-group > .msui-shell-acrossBar:not([hidden]) {
+  left: 0;
+  right: 0;
+  bottom: calc(-.5 * var(--msui-shell-splitter));
+  height: var(--msui-shell-splitter);
+  cursor: row-resize;
+  display: block;
+}
+
+.msui-shell-node[data-across="width"] > .msui-shell-group > .msui-shell-acrossBar:not([hidden]) {
+  top: 0;
+  bottom: 0;
+  right: calc(-.5 * var(--msui-shell-splitter));
+  width: var(--msui-shell-splitter);
+  cursor: col-resize;
+  display: block;
+}
+
+.msui-shell-node:not([data-at]) > .msui-shell-splitter {
+  display: none;
+}
+
+.msui-shell-node[data-at="start"] > .msui-shell-splitter[data-dir="row"] {
+  left: calc(-.5 * var(--msui-shell-splitter));
+}
+
+.msui-shell-node[data-at="end"] > .msui-shell-splitter[data-dir="row"] {
+  right: calc(-.5 * var(--msui-shell-splitter));
+}
+
+.msui-shell-node[data-at="start"] > .msui-shell-splitter[data-dir="column"] {
+  top: calc(-.5 * var(--msui-shell-splitter));
+}
+
+.msui-shell-node[data-at="end"] > .msui-shell-splitter[data-dir="column"] {
+  bottom: calc(-.5 * var(--msui-shell-splitter));
+}
+
+.msui-shell-splitter {
+  z-index: 2;
+  touch-action: none;
+  background: none;
+  position: absolute;
+
+  &[data-dir="row"] {
+    width: var(--msui-shell-splitter);
+    cursor: col-resize;
+    top: 0;
+    bottom: 0;
+  }
+
+  &[data-dir="column"] {
+    height: var(--msui-shell-splitter);
+    cursor: row-resize;
+    left: 0;
+    right: 0;
+  }
+
+  &:hover, &:focus-visible, &[data-dragging], &[data-linked] {
+    background: color-mix(in oklab, var(--msui-accent) 40%, transparent);
+    outline: none;
+  }
+}
+
+.msui-shell-railButton {
+  --msui-icon-size: var(--msui-icon);
+  width: 100%;
+  height: var(--msui-shell-button);
+  border-radius: var(--msui-radius-md);
+  color: var(--msui-text-muted);
+  transition: background-color var(--msui-motion-fast) var(--msui-ease),
+    color var(--msui-motion-fast) var(--msui-ease);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  display: flex;
+  position: relative;
+
+  &:hover:not([data-pressed]), &[aria-expanded="true"] {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+
+  &[aria-selected="true"], &[aria-pressed="true"] {
+    background: var(--msui-control-active);
+    color: var(--msui-text);
+    --msui-text-subtle: var(--msui-text-muted);
+  }
+
+  &[data-captioned] {
+    height: calc(var(--msui-shell-button) + var(--msui-shell-caption));
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.msui-shell-edge {
+  width: var(--msui-shell-edge);
+  min-height: 0;
+  padding-block: var(--msui-surface-pad);
+  background: var(--msui-surface);
+  box-shadow: inset -1px 0 0 var(--msui-shell-line);
+  cursor: pointer;
+  flex-direction: column;
+  flex: none;
+  align-items: center;
+  display: flex;
+
+  &[data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-shell-line);
+  }
+}
+
+.msui-shell-edgeGroup {
+  align-self: stretch;
+  align-items: center;
+  gap: var(--msui-space-1);
+  flex-direction: column;
+  display: flex;
+  position: relative;
+
+  & + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+
+    &:before {
+      content: "";
+      top: 0;
+      left: var(--msui-space-1);
+      right: var(--msui-space-1);
+      background: var(--msui-shell-line);
+      height: 1px;
+      position: absolute;
+    }
+  }
+}
+
+.msui-shell-edgeButton {
+  width: calc(6 * var(--msui-unit));
+  height: calc(6 * var(--msui-unit));
+  cursor: default;
+  position: relative;
+}
+
+.msui-shell-bottomHandle {
+  bottom: 0;
+  left: var(--msui-space-2);
+  z-index: 2;
+  padding: var(--msui-space-1) var(--msui-space-1) 0;
+  border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-float);
+  display: flex;
+  position: absolute;
+}
+
+.msui-shell-corner {
+  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
+  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
+  z-index: 1;
+  gap: var(--msui-space-1);
+  display: flex;
+  position: absolute;
+}
+
+.msui-shell-badge {
+  min-width: var(--msui-shell-badge);
+  height: var(--msui-shell-badge);
+  padding-inline: var(--msui-space-1);
+  border-radius: calc(var(--msui-shell-badge) / 2);
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: var(--msui-shell-badge);
+  text-align: center;
+  pointer-events: none;
+  position: absolute;
+  top: -2px;
+  right: -2px;
+}
+
+.msui-shell-shell [data-changed] {
+  position: relative;
+
+  &:before {
+    content: "";
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+    width: calc(1.5 * var(--msui-unit));
+    aspect-ratio: 1;
+    background: var(--msui-accent);
+    border-radius: 50%;
+    position: absolute;
+  }
+}
+
+@media (forced-colors: active) {
+  .msui-shell-shell [data-changed]:before {
+    forced-color-adjust: none;
+    background: canvastext;
+  }
+}
+
+.msui-shell-tabs {
+  align-items: stretch;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  height: 100%;
+  scrollbar-width: none;
+  flex: 1;
+  margin-inline-start: calc(-1 * var(--msui-inner));
+  display: flex;
+  overflow-x: auto;
+}
+
+.msui-shell-tab {
+  min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch);
+  align-items: center;
+  gap: var(--msui-space-1);
+  padding-inline: var(--msui-space-2);
+  color: var(--msui-text-muted);
+  font-weight: var(--msui-weight-title);
+  white-space: nowrap;
+  cursor: pointer;
+  --msui-icon-size: var(--msui-icon-sm);
+  flex: 0 auto;
+  display: flex;
+  position: relative;
+
+  &:hover {
+    color: var(--msui-text);
+  }
+
+  &:has( > [data-badge]) {
+    min-width: calc(var(--msui-icon-sm) +
+      2 *
+      var(--msui-space-2) +
+      3ch +
+      var(--msui-space-1) +
+      var(--msui-shell-badge));
+
+    &:before {
+      display: none;
+    }
+  }
+
+  & > [data-badge] {
+    flex: none;
+    position: static;
+  }
+
+  &[aria-selected="true"] {
+    color: var(--msui-text);
+    box-shadow: inset 0 -2px 0 var(--msui-accent);
+    flex-shrink: .2;
+  }
+}
+
+.msui-shell-shell[data-fill="page"] {
+  z-index: var(--msui-z-overlay);
+  width: auto;
+  height: auto;
+  position: fixed;
+  inset: 0;
+}
+}
+`);

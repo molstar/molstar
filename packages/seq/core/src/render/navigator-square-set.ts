@@ -6,7 +6,7 @@
 
 import { NoColor, type PassWriter } from './draw-lists.js';
 
-// The square's window over one section of blocks with a switch (_spec/README.md "Render", Navigators, The square, The
+// The square's window over one section of blocks with a switch (_spec/render-layout.md "Render", Navigators, The square, The
 // window as the blocks shown): what the section shows of the lattice, a run on the diagonal (one box, its gestures the
 // viewer's) or scattered (each shown block's diagonal cell and the cross cells between them, outlined cell by cell, no
 // grips). Pure: the viewer's gestures and the export read the same shape.

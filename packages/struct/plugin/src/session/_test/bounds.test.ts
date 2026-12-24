@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import { visitTree } from '@molstar/core/repr/tree';
 import { describe, expect, it } from 'vitest';
 import { DefaultStructPluginConfig } from '../../config.js';
-import { checkJsonText, checkRawSize, checkTree, DefaultSecurityBounds } from '../../security/bounds.js';
+import { checkJsonText, checkRawSize, checkTree } from '../../security/bounds.js';
+import { DefaultSecurityBounds } from '../../security/default-bounds.js';
 import { readSession } from '../io.js';
 import { builtInTransformers } from '../transformers.js';
 
@@ -18,11 +19,11 @@ import { builtInTransformers } from '../transformers.js';
 const repo = new URL('../../../../../../', import.meta.url);
 const Fixtures = [
   'data/examples/mvs/kinase-story.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/exosome.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/features.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/motm1.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/exosome.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/features.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/motm1.mvsj',
 ];
-const V5 = 'packages/plugin/core/src/state/transforms/data/_test/v5-session.molx';
+const V5 = 'packages/engine/core/src/state/transforms/data/_test/v5-session.molx';
 
 function measure(value: unknown) {
   let depth = 0;

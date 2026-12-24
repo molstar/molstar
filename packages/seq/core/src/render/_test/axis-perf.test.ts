@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The axis's performance representative (_spec/README.md "Render", Tracks layout): a pan frame over a reversed axis of
+// The axis's performance representative (_spec/render-tracks.md "Render", Tracks layout): a pan frame over a reversed axis of
 // 150,000 single-position pieces (EC-33) under the pan target (16 ms, a frame's maximum), the best of three; quick
 // without the bound, heavy with it (`itWithin`). Its walks (median, p95, maximum) are the heavy frame-time scenario
 // `reversed, 150,000 pieces`, and its allocation the opt-in tier's.

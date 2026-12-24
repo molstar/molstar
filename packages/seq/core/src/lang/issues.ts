@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `seq.lang.*` codes: what the description cannot express (_spec/README.md, Issues). Each with its severity, what
+// The `seq.lang.*` codes: what the description cannot express (_spec/themes-and-queries.md, Issues). Each with its severity, what
 // it means and the usual next step, as the tree core's catalogs are; a test fails on a code a source uses and the
 // catalog lacks.
 
@@ -31,6 +31,11 @@ export const LangIssues = defineIssues('seq.lang', {
     severity: 'error',
     description: 'A group’s `summary` names no track of the group (a track of another parent, or none)',
     hint: 'Name one of the group’s own tracks by its id, or write `auto` or `none`',
+  },
+  'seq.lang.section.summary': {
+    severity: 'error',
+    description: 'A section’s `summary` names no track of the section (a track of another section, or none)',
+    hint: 'Name one of the section’s tracks by its id (a group’s track by `<group>/<track>`), or write `auto`',
   },
   'seq.lang.version.kind': {
     severity: 'warning',
@@ -413,7 +418,7 @@ export const LangIssues = defineIssues('seq.lang', {
   },
 });
 
-/** The bounds' codes (`bounds.ts`): what a spec sizes, refused before it is read (_spec/README.md, Language, Bounds). */
+/** The bounds' codes (`bounds.ts`): what a spec sizes, refused before it is read (_spec/language.md, Language, Bounds). */
 export const BoundIssues = defineIssues('seq.lang.bound', {
   'seq.lang.bound.size': {
     severity: 'error',

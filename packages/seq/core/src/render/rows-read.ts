@@ -4,26 +4,26 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
-import type { CellsCodes, RangesList } from '@molstar/seq-core/data';
+import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn, CellsCodes, RangesList } from '@molstar/seq-core/data';
 import { RenderIssues } from './issues.js';
 import { type LayerSource, readTiles } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';
 import { type HeldCells, RowMeasureFields } from './rows-model.js';
 import type { RowsLay, RowsPrep } from './rows-lay.js';
 
-// What a rows layer reads of the store (_spec/README.md "Render", The rows layer; Row columns): an alignment held
+// What a rows layer reads of the store (_spec/render-rows.md "Render", The rows layer; Row columns): an alignment held
 // whole (shared by the layers reading it), a lazy one's rows in view, and the records sources' fields joined by row key.
 
 /** A column's value at `i` (`null` missing: a missing category, a NaN). */
-function cellOf(c: Column, i: number): string | number | null {
+function cellOf(c: FieldColumn, i: number): string | number | null {
   if (c instanceof CategoryColumn) return c.get(i);
   const v = (c as ArrayLike<number>)[i];
   return v === undefined || Number.isNaN(v) ? null : v;
 }
 
 /**
- * The fields of a records source whose system is the rows system, joined by row key (_spec/README.md "Render", Row
+ * The fields of a records source whose system is the rows system, joined by row key (_spec/render-rows.md "Render", Row
  * columns): a record's `id` names its row (a held row's label), else its position is the row. Only the fields a column
  * or the order names, and neither an own field nor a measure (those shadow it: said once, as a field two sources
  * have). Kept by the held rows, the prep and the entries' versions (compared in place: nothing made once warm),
@@ -136,7 +136,7 @@ function joinSource(lay: RowsLay, source: string, system: string, length: number
 const Joined = new WeakMap<StoreReader, Map<string, { key: string; held: HeldCells }>>();
 
 /**
- * An alignment held whole (_spec/README.md "Render", The rows layer): every tile of its rows wanted at level 1, joined
+ * An alignment held whole (_spec/render-rows.md "Render", The rows layer): every tile of its rows wanted at level 1, joined
  * once they are all in, kept by the entries' versions and shared by the layers reading it on one store; undefined while
  * some are pending or failed.
  */

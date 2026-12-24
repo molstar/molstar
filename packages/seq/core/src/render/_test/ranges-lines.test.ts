@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Ranges drawn as lines and with arrowheads (_spec/README.md "Render", Layer types; EC-128, EC-232): a style anchored to
+// Ranges drawn as lines and with arrowheads (_spec/render-layer-types.md "Render", Layer types; EC-128, EC-232): a style anchored to
 // the content (the dash phase moves with the data), an invalid style drawn solid and said once, an arrowhead on the piece
 // holding the end it points to and never on a cut end.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The gesture bindings (_spec/README.md "Bindings"): `{ gesture, modifiers, target, action }`, one table per viewer.
+// The gesture bindings (_spec/behaviors.md "Bindings"): `{ gesture, modifiers, target, action }`, one table per viewer.
 // The action names a model method (continuous) or a command (discrete); the hit says the granularity. Pointer gestures
 // only: keys go through `@molstar/ui`'s keymap. Built from a preset and overrides, checked against the actions that
 // exist, conflicts reported when the table is built, never a race at run time.
@@ -200,11 +200,11 @@ export const CladeBindings: readonly GestureBinding[] = [
 
 /**
  * A group of tracks' header (its line, a folded row's label column): a click folds or opens it, the chevron and the
- * label one target, as a tree view's row (_spec/README.md "Bindings").
+ * label one target, as a tree view's row (_spec/behaviors.md "Bindings").
  */
 export const GroupBindings: readonly GestureBinding[] = [
   { gesture: 'click', target: 'group-header', action: 'groups.toggle' },
-  // a folded section's chevron opens it (_spec/README.md "Behaviors", Groups: a section's fold)
+  // a folded section's chevron opens it (_spec/behaviors.md "Behaviors", Groups: a section's fold)
   { gesture: 'click', target: 'section-fold', action: 'section.fold' },
 ];
 
@@ -335,7 +335,7 @@ const Shifted: Readonly<Record<string, string>> = {
 };
 
 /**
- * Pairs of commands whose chords one key event matches (_spec/README.md "Bindings"): a printable chord without Shift
+ * Pairs of commands whose chords one key event matches (_spec/behaviors.md "Bindings"): a printable chord without Shift
  * matches whatever Shift types it, so `+` (Shift+=) and a `Shift+=` chord are one event.
  */
 export function keyConflicts(keys: Readonly<Record<string, readonly string[]>>): Issue[] {
@@ -458,7 +458,7 @@ export function bindingTable(
 
 /**
  * The gestures a binding may scope to a layer type: the discrete ones whose hit is a layer element's, run as a command
- * with it (_spec/README.md "Bindings", Scoped). Hover, drag, wheel and pinch drive model methods over the view, the
+ * with it (_spec/behaviors.md "Bindings", Scoped). Hover, drag, wheel and pinch drive model methods over the view, the
  * buttons the history: scoped there they would never run, so the table refuses them.
  */
 const ScopedGestures: ReadonlySet<string> = new Set(['click', 'double-click']);

@@ -1,0 +1,70 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The steps' list (playback §3, §4): in the card and in the bar's position's popover. */
+.list {
+  display: grid;
+  gap: var(--msui-space-1);
+  /* Wide enough for titles to read, whatever the row above needs. */
+  min-width: 240px;
+  padding: 0 var(--msui-surface-pad) var(--msui-surface-pad);
+}
+
+.listRows {
+  max-height: 216px;
+}
+
+.listRowsContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.listItems {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A step: its number in a slot, its title (fading when cut, styles §2); a list row (styles §4). */
+.listRow {
+  display: grid;
+  grid-template-columns: var(--msui-icon-slot) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--msui-icon-gap);
+  width: 100%;
+  height: var(--msui-row);
+  padding: 0 var(--msui-inner);
+  border: 0;
+  border-radius: var(--msui-radius-md);
+  background: none;
+  color: var(--msui-text-muted);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+
+  &[aria-current] {
+    color: var(--msui-accent);
+  }
+
+  /* The ring inside the row (styles §8.5): outside it, the rows' scroll cuts it to its top and bottom lines. */
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.listIndex {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

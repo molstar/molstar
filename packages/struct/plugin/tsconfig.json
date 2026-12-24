@@ -21,19 +21,19 @@
       "path": "../../model"
     },
     {
-      "path": "../../mvs/runtime"
+      "path": "../mvs/runtime"
     },
     {
-      "path": "../../plugin/core"
+      "path": "../../engine/core"
     },
     {
-      "path": "../../plugin/headless"
+      "path": "../../engine/headless"
     },
     {
       "path": "../../seq/viewer"
     },
     {
-      "path": "../../ui"
+      "path": "../../ui/core"
     }
   ],
   "files": ["src/_test/api-types.ts", "src/_test/api-root.ts"]

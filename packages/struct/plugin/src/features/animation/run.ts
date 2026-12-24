@@ -9,20 +9,20 @@
 // the axis and the loop its transformer had (v5's animation fixed the axis to `[0, 0, 1]` and never ended).
 
 import { StateSelection } from '@molstar/core/state';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { PluginCommands } from '@molstar/engine/commands';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginStateAnimation } from '@molstar/plugin/state/animation/model';
-import { SpinStructureParams } from '@molstar/plugin/state/animation/helpers';
-import { AnimateAssemblyUnwind } from '@molstar/plugin/state/animation/built-in/assembly-unwind';
-import { AnimateUnitsExplode } from '@molstar/plugin/state/animation/built-in/explode-units';
-import { AnimateStateInterpolation } from '@molstar/plugin/state/animation/built-in/state-interpolation';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateAnimation } from '@molstar/engine/state/animation/model';
+import { SpinStructureParams } from '@molstar/engine/state/animation/helpers';
+import { AnimateAssemblyUnwind } from '@molstar/engine/state/animation/built-in/assembly-unwind';
+import { AnimateUnitsExplode } from '@molstar/engine/state/animation/built-in/explode-units';
+import { AnimateStateInterpolation } from '@molstar/engine/state/animation/built-in/state-interpolation';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 import {
   ExplodeStructureRepresentation3D,
   SpinStructureRepresentation3D,
   UnwindStructureAssemblyRepresentation3D,
-} from '@molstar/plugin/state/transforms/structure/animation';
+} from '@molstar/engine/state/transforms/structure/animation';
 import type { CommandRuns } from '../../commands/lazy.js';
 import { Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';

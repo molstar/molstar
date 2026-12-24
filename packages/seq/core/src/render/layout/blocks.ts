@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Blocks in the tracks layout (_spec/README.md "Render", Blocks): a strip a block in view, each on its own system (its
+// Blocks in the tracks layout (_spec/render-tracks.md "Render", Blocks): a strip a block in view, each on its own system (its
 // transform's), translated by nothing. `row` (the default): the blocks side by side along one axis, one viewport over
 // them laid end to end, a gap between two (shrinking when zoomed out so positions keep three quarters of the width,
 // the gaps in view sharing the rest, EC-102); `stack`: a block a row of the section's tracks, aligned at their first
@@ -16,7 +16,6 @@ import { blockSpan, piecesTotal, type ResolvedSection } from '@molstar/seq-core/
 import { AxisTransform, type Viewport } from '../axis.js';
 import { fontSize, type RenderConfig } from '../config.js';
 import { Anchor, grown, NoColor, type PassName, type PassWriter } from '../draw-lists.js';
-import type { LettersLay } from '../letters.js';
 import { cutLabel, longestCut } from '../range-labels.js';
 import { rulerBaseline } from '../ruler.js';
 import { elide, type TextMetrics } from '../text.js';
@@ -28,7 +27,7 @@ import type { NavContext, PlaceContext } from './types.js';
 /** A section's block as the resolved view gives it. */
 export type ResolvedBlock = NonNullable<ResolvedSection['blocks']>[number];
 
-// the anchor a number read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// the anchor a number read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const AnchorMiddle: number = Anchor.middle;
 const AnchorEnd: number = Anchor.end;
@@ -58,7 +57,7 @@ export function blockLength(block: ResolvedBlock): number {
 }
 
 /**
- * A block's label as a row or a ring draws it (_spec/README.md "Render", Blocks): with the direction mark where it
+ * A block's label as a row or a ring draws it (_spec/render-tracks.md "Render", Blocks): with the direction mark where it
  * reads right to left (`chr4 ←`, `axis.directionMark`) and its scale where it is not 1 (`chr17 ×10`).
  */
 export function blockLabel(block: ResolvedBlock, config: RenderConfig): string {
@@ -130,7 +129,7 @@ export function shortBlockLabel(block: ResolvedBlock, config: RenderConfig, pref
 }
 
 /**
- * A block's label in `w` px (_spec/README.md "Render", Blocks; the author, 2026-11-21: never a cut label): whole; else
+ * A block's label in `w` px (_spec/render-tracks.md "Render", Blocks; the author, 2026-11-21: never a cut label): whole; else
  * its first word (`chr2 ←` of `chr2 inv ←`); else short, its name less the names' shared prefix (`11`, `X ←`); else
  * none here (the row's stride may still show it past its block: `thinLabels`). The direction mark and the scale are
  * kept whole after the name.
@@ -154,7 +153,7 @@ export function fitBlockLabel(
 const StrideGap = 6;
 
 /**
- * The labels a row's blocks are too narrow for, thinned by a regular stride (_spec/README.md "Render", Blocks; the
+ * The labels a row's blocks are too narrow for, thinned by a regular stride (_spec/render-tracks.md "Render", Blocks; the
  * author, 2026-11-21): the smallest stride of block indices (1, 2, 4 …) whose labels (short, else whole) each have room
  * to the next label shown, a fitted one or another the stride picks, is shown past its block; the rest hidden. By block
  * index, so a pan never makes another block's label show. Never a cut label.
@@ -281,7 +280,7 @@ export function chipSlots(
 
 /**
  * A chip's label as its pill shows it in a slot of `slot` px (less its padding), by the one rule of a label inside a mark
- * (`labelsInside`'s, _spec/README.md "Render", Section layouts): whole; else cut with an ellipsis keeping at least
+ * (`labelsInside`'s, _spec/render-layout.md "Render", Section layouts): whole; else cut with an ellipsis keeping at least
  * `labels.minChars` letters (a label of so many or fewer only whole); else none, the pill without text (its label in
  * the label row and its card).
  */
@@ -291,7 +290,8 @@ export function chipText(text: TextMetrics, config: RenderConfig, label: string,
 
 /** A label in `w` px by the rule of a label inside a mark: whole, cut keeping `labels.minChars` letters, or ''. */
 function fitLabel(text: TextMetrics, config: RenderConfig, label: string, w: number): string {
-  if (text.measure(config.labelFont, label) <= w) return label;
+  // a chip's slot is its label's width and its pads: the sum taken apart again may fall a rounding short of it
+  if (text.measure(config.labelFont, label) <= w + 1e-3) return label;
   const minChars = config.labels.minChars;
   if (label.length <= minChars) return '';
   const cut = longestCut(text, config.labelFont, label, w, Math.max(1, minChars));
@@ -299,7 +299,7 @@ function fitLabel(text: TextMetrics, config: RenderConfig, label: string, w: num
 }
 
 /**
- * A row's arithmetic (_spec/README.md "Render", Blocks): its blocks' offsets, lengths and chip slots over a data box,
+ * A row's arithmetic (_spec/render-tracks.md "Render", Blocks): its blocks' offsets, lengths and chip slots over a data box,
  * placed for any window (`lay`): the frame's strips, a pan's and a zoom's inverse. Continuous in the window: a chip
  * partly in view takes px by the part of it in view, a gap by its boundary's distance to the nearer edge (none at the
  * edge, whole a gap in), so a pan moves nothing by a jump.
@@ -326,7 +326,7 @@ export class BlockRow {
   w = new Float64Array(4);
   f = new Float64Array(4);
   /**
-   * Each block's run: the index of its run's first block, −1 when in none (_spec/README.md "Render", Blocks: two or more
+   * Each block's run: the index of its run's first block, −1 when in none (_spec/render-tracks.md "Render", Blocks: two or more
    * consecutive blocks each narrower than `runPx` at the zoom, no gaps inside). Recomputed on a zoom, never on a pan.
    */
   run = new Int32Array(4);
@@ -573,6 +573,10 @@ export class BlockPlacement extends StripPlacement {
   shown: string[] = [];
   /** Each strip's label's room (px from its x: its block's width, or to the next label shown when the stride shows it). */
   labelRoom = new Float64Array(4);
+  /** On the ruler's line: a chip's label's px from its slot's start (it stands in the middle), by strip. */
+  chipInset = new Float64Array(4);
+  /** Whether a strip's letters drew its chip's label in a pill (1), as they were laid out: else its label is drawn here. */
+  pill = new Uint8Array(4);
   /** Whether a strip's label may be shown past its block by the stride (1: not a chip's, not in a run). */
   strideable = new Uint8Array(4);
   /** A stack's bands left out of a block's row (`blocks * bands`, 1: out), and those every chip leaves out. */
@@ -603,7 +607,7 @@ export class BlockPlacement extends StripPlacement {
   moreText = '';
 
   /**
-   * The block under a page point inside a run, and the run's count (_spec/README.md "Render", Blocks: its hover names
+   * The block under a page point inside a run, and the run's count (_spec/render-tracks.md "Render", Blocks: its hover names
    * the block, "one of 2,841"): into `out` (`[block, count]`), false when the point is in no run.
    */
   runAt(x: number, out: Int32Array | number[]): boolean {
@@ -660,7 +664,7 @@ export class BlockPlacement extends StripPlacement {
     out.y = y;
     for (let j = 0; j < s.bands; j++) {
       const k = i * s.bands + j;
-      // a scrolled band outside the scrolled area is hidden there (_spec/README.md "Render", Section scroll)
+      // a scrolled band outside the scrolled area is hidden there (_spec/render-layout.md "Render", Section scroll)
       if (this.clip && j >= this.fixed && hiddenAt(this, y)) continue;
       if (s.bandH[k] > 0 && y >= s.bandY[k] && y < s.bandY[k] + s.bandH[k]) {
         out.band = j;
@@ -705,7 +709,7 @@ export class BlockPlacement extends StripPlacement {
 }
 
 /**
- * A pan of a row through its inverse (_spec/README.md "Render", Blocks): the unit `dx` px right of a reference point
+ * A pan of a row through its inverse (_spec/render-tracks.md "Render", Blocks): the unit `dx` px right of a reference point
  * comes to it (the window's middle less half the move, both in view), so what is under the pointer moves with it over
  * chips and gaps; undefined past a box's width (the caller pans linearly). With the pointer's px `x` (from the axis's
  * left) the reference is the pointer, within the box the move keeps in view: the content under it follows it, not the
@@ -764,22 +768,33 @@ export const RulerNameFont = 'bold 10px sans';
 
 /**
  * The labels on the first track's ruler line (`blocks.labels: ruler`): that band's top and each shown label's x span,
- * which the ruler's numbers clear (layer `ruler`, `fit`).
+ * which the ruler's numbers clear (layer `ruler`, `fit`). A chip's is on the line only where its letters draw no pill,
+ * known once its strip is laid (`placeBlocks`): none here.
  */
-function rulerLabelSpans(p: BlockPlacement, text: TextMetrics): void {
+function rulerLabelSpans(p: BlockPlacement, ctx: PlaceContext): void {
   const strips = p.strips;
   if (p.rulerLabels.length < 2 * strips.n) p.rulerLabels = new Float64Array(2 * strips.n);
   let n = 0;
   for (let i = 0; i < strips.n; i++) {
     const label = p.shown[i];
-    // a chip's label is in its pill, never on the line
     if (!label || strips.chip[i]) continue;
     const x = strips.axes[i].x0 + p.rulerInset;
     p.rulerLabels[2 * n] = x;
-    p.rulerLabels[2 * n + 1] = x + text.measure(RulerNameFont, label);
+    p.rulerLabels[2 * n + 1] = x + ctx.text.measure(RulerNameFont, label);
     n++;
   }
   p.rulerLabelN = n;
+}
+
+/** The label of a chip with no pill on the ruler's line: in the middle of its slot, its span one the numbers clear. */
+function chipOnRuler(p: BlockPlacement, ctx: PlaceContext, i: number): void {
+  const a = p.strips.axes[i];
+  const w = ctx.text.measure(RulerNameFont, p.shown[i]);
+  p.chipInset[i] = Math.max(0, (a.width - w) / 2);
+  const x = a.x0 + p.chipInset[i];
+  p.rulerLabels[2 * p.rulerLabelN] = x;
+  p.rulerLabels[2 * p.rulerLabelN + 1] = x + w;
+  p.rulerLabelN++;
 }
 
 /** Places a section's blocks in a row or a stack over the section's window (`ctx.axis`'s). */
@@ -959,7 +974,7 @@ export function placeBlocks(
           continue;
         }
         if (kept++) by += config.trackGap;
-        // a band inside its well (_spec/README.md "Render", Tracks layout)
+        // a band inside its well (_spec/render-tracks.md "Render", Tracks layout)
         const pt = pads ? pads[2 * j] : 0;
         const pb = pads ? pads[2 * j + 1] : 0;
         strips.padT[i * nb + j] = pt;
@@ -979,8 +994,8 @@ export function placeBlocks(
       onRuler ? p.rulerInset : 0,
       onRuler ? RulerNameFont : config.labelFont,
     );
-  if (onRuler && strips.n) rulerLabelSpans(p, ctx.text);
-  // past its cap its tracks scroll (_spec/README.md "Render", Section scroll): a row's below its label row and ruler,
+  if (onRuler && strips.n) rulerLabelSpans(p, ctx);
+  // past its cap its tracks scroll (_spec/render-layout.md "Render", Section scroll): a row's below its label row and ruler,
   // its foot kept below the box; a stack's rows whole
   const fixed = p.stacked ? 0 : headOf(ctx.bands, ctx.heights);
   let head = p.stacked ? top : top + p.labelRow;
@@ -998,7 +1013,17 @@ export function placeBlocks(
   // all of it (an export's figure, the rail's extent): the tracks whole and the foot
   p.contentHeight = content + foot;
   p.box = { x: config.inset, y: top, width: ctx.width - 2 * config.inset, height };
-  for (let i = 0; i < strips.n; i++) ctx.layStrip(p, i);
+  p.pill = grown(p.pill, strips.n);
+  p.chipInset = grown(p.chipInset, strips.n);
+  p.chipInset.fill(0, 0, strips.n);
+  for (let i = 0; i < strips.n; i++) {
+    p.pill[i] = ctx.layStrip(p, i) ? 1 : 0;
+    if (!onRuler || !strips.chip[i] || p.pill[i] || !p.shown[i]) continue;
+    // no pill (its tile pending, no letter, no letters track): its label is on the line, and its strip is laid again
+    // with the ruler's number clear of it (rare: a chip at rest has its pill)
+    chipOnRuler(p, ctx, i);
+    ctx.layStrip(p, i);
+  }
   return p;
 }
 
@@ -1037,7 +1062,7 @@ function layRuns(p: BlockPlacement, ctx: PlaceContext, blocks: readonly Resolved
 }
 
 /**
- * The row under a row of blocks (_spec/README.md "Render", Blocks): a bracket a group in view with its assembly's name
+ * The row under a row of blocks (_spec/render-tracks.md "Render", Blocks): a bracket a group in view with its assembly's name
  * (a section of several assemblies, EC-210), and the closing run's label past `maxAssemblyBlocks` at its end. Its
  * height (0 when it has neither).
  */
@@ -1091,7 +1116,7 @@ export function blockChrome(
     // a band left out of this row has no ground
     if (strips.bandH[k] <= 0) return;
     const well = s.tracks[band]?.well;
-    // its well, as the first row's (_spec/README.md "Render", Shapes): through `args`, nothing boxed
+    // its well, as the first row's (_spec/render.md "Render", Shapes): through `args`, nothing boxed
     const g = out.args;
     g[0] = well?.x ?? 0;
     g[1] = strips.bandY[k] - strips.padT[k];
@@ -1121,25 +1146,27 @@ export function blockChrome(
     drawRunLabels(s, p, out, onRuler ? rulerBaseline(p.rulerLabelY, p.rulerLabelH) : p.tracksTop - p.labelRow + size);
   for (let i = 0; i < strips.n; i++) {
     // a chip's label is in its letters' pill where the pill is drawn
-    if (strips.chip[i] && hasPill(s, i)) continue;
+    if (strips.chip[i] && p.pill[i]) continue;
     const label = p.shown[i];
     if (!label) continue;
     const a = strips.axes[i];
     // on the ruler's line: at the numbers' baseline, in the text's ink (a name, the numbers muted beside it)
-    g[0] = onRuler ? a.x0 + p.rulerInset : a.x0;
+    // (a chip's in the middle of its slot, over its tick)
+    const inset = !onRuler ? 0 : strips.chip[i] ? p.chipInset[i] : p.rulerInset;
+    g[0] = a.x0 + inset;
     g[1] = onRuler
       ? rulerBaseline(strips.bandY[i * strips.bands], strips.bandH[i * strips.bands])
       : strips.top[i] + size;
     g[2] = 0;
-    g[3] = Math.max(0, p.labelRoom[i] - (onRuler && !strips.chip[i] ? p.rulerInset : 0));
+    g[3] = Math.max(0, p.labelRoom[i] - inset);
     g[4] = s.tokens.colors[onRuler ? 'msui-text' : 'msui-text-muted'];
-    out.textArgs(label, AnchorStart, onRuler && !strips.chip[i] ? RulerNameFont : s.config.labelFont);
+    out.textArgs(label, AnchorStart, onRuler ? RulerNameFont : s.config.labelFont);
   }
 }
 
 /**
  * The runs' bands under the tracks' data (the data pass, once a section): each a band in `seq-wash` over its extent with a
- * hairline at each end (_spec/README.md "Render", Blocks); through `args`, nothing boxed.
+ * hairline at each end (_spec/render-tracks.md "Render", Blocks); through `args`, nothing boxed.
  */
 function drawRuns(s: SectionLayout, p: BlockPlacement, out: PassWriter): void {
   const g = out.args;
@@ -1225,21 +1252,4 @@ function drawRunLabels(s: SectionLayout, p: BlockPlacement, out: PassWriter, lab
     g[4] = muted;
     out.textArgs(p.moreText, AnchorEnd, font);
   }
-}
-
-/** Whether a chip's strip draws its label in a pill: a letters layer that drew one on a band with height. */
-export function hasPill(s: SectionLayout, strip: number): boolean {
-  const nb = s.placement.strips.bands;
-  for (let j = 0; j < nb; j++) {
-    const k = strip * nb + j;
-    if (!(s.placement.strips.bandH[k] > 0)) continue;
-    const lays = s.lays[k];
-    for (let i = 0; lays && i < lays.length; i++) {
-      if (lays[i].type.name !== 'letters') continue;
-      // drawn: a chip's label and a letter laid out (none while its tile is pending, at bars, or with no letter)
-      const l = lays[i].lay as LettersLay;
-      if (l.chip !== '' && l.n > 0) return true;
-    }
-  }
-  return false;
 }

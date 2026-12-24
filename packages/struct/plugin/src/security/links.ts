@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Safe links (`_spec/README.md`, Commands › Links): a command link in a description and a snapshot's on-load commands
+// Safe links (`_spec/commands.md`, Commands › Links): a command link in a description and a snapshot's on-load commands
 // run as origin `link`, and only commands flagged `safe` run (view effects and reads); `config.security.linkCommands`
 // can only narrow the flagged set. An unsafe link stays text naming its command and never runs.
 

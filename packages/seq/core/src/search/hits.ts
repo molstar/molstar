@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Hits held columnar (_spec/README.md "Search", Hits): `Int32Array` columns grown by doubling, `Int8Array` strands; no
+// Hits held columnar (_spec/context.md "Search", Hits): `Int32Array` columns grown by doubling, `Int8Array` strands; no
 // object a hit.
 
 import type { SearchHits } from './types.js';

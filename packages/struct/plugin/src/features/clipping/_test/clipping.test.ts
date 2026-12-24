@@ -5,7 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import { checkConformance } from '../../../commands/conformance.js';
 import {
   clearScene,

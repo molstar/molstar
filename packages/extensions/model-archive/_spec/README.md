@@ -26,7 +26,7 @@ The engine part (`quality-assessment/`, `pae/data.ts`, `pae/associated.ts`) is s
   once offered): the model's exact `applies` is its `unavailable` (muted, "Not available: This model has no PAE…", Open
   disabled, ⋯ › Hide; ui tree §4).
 - Biome holds both entries and `src/struct/` to core, io, model, graphics, query-language, the Struct\* plugin and
-  viewer and ui (no `@molstar/plugin`): the engine is reached through the hook and the package's own engine modules
+  viewer and ui (no `@molstar/engine`): the engine is reached through the hook and the package's own engine modules
   (relative imports). `src/struct/afdb.ts` reads AlphaFold DB's PAE (its JSON and its API's entry).
 
 ## Plugin part

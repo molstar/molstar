@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A section of a complex (_spec/README.md "Resolved view", Blocks): a block a unit, polymers in the complex's order
+// A section of a complex (_spec/resolve.md "Resolved view", Blocks): a block a unit, polymers in the complex's order
 // then each class of `classes` (water left out by default, EC-101), copies merged into one block `×N` (EC-65, EC-67),
 // each block's form (`whole` for a molecule, `residues` for a polymer, `atoms` on the atoms system) and its label (a
 // molecule's name, else its one component, else its id).

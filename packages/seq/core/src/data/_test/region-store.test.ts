@@ -13,7 +13,7 @@ import type { SliceClock } from '../summaries-region.js';
 import { FakeClock, SyntheticSource } from './synthetic.js';
 import { Chr1, contactCells, pairsSource } from './region-fixtures.js';
 
-// The store's 2D wants and its bounds on a layer's wants together (_spec/README.md "Data", Store): x tiles × y tiles,
+// The store's 2D wants and its bounds on a layer's wants together (_spec/store.md "Data", Store): x tiles × y tiles,
 // a symmetric grid's folded, the product bounded; a layer's tiles and read cost bounded; an answer's bytes bounded;
 // items tiles and sided systems keyed apart; 2D wants ordered and cancelled as 1D (EC-172, EC-173).
 

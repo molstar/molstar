@@ -12,7 +12,7 @@ import { BridgeView } from '../models/bridge-hooks.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The bands' ARIA groups in a mounted viewer (_spec/README.md "Bridges", ARIA words): set when a frame settles, a
+// The bands' ARIA groups in a mounted viewer (_spec/commands.md "Bridges", ARIA words): set when a frame settles, a
 // group a bridge labelled by its `label`, its words the ribbons in view.
 
 let frames: Frames | undefined;

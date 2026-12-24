@@ -29,7 +29,7 @@ import { drawFailed, drawSpans } from './marks.js';
 import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
 
-// The `variants` layer type (_spec/README.md "Render", Layer types): a site a stem from the track's floor and a round
+// The `variants` layer type (_spec/render-layer-types.md "Render", Layer types): a site a stem from the track's floor and a round
 // head, the heads of one site stacked up the stem (squeezed together when they do not fit). At the `bars` and `density`
 // steps (and from a source's density bins) a strip counts the variants a device column, in the density tokens. A hit is
 // a head, or its stem.
@@ -210,7 +210,7 @@ export const VariantsType: LayerType<VariantsPrep, VariantsLay> = {
   },
 };
 
-/** Each row's fill through the color channel (_spec/README.md "Themes"), and its value of the legend's field. */
+/** Each row's fill through the color channel (_spec/themes-and-queries.md "Themes"), and its value of the legend's field. */
 function colorRows(lay: VariantsLay, prep: VariantsPrep, ctx: LayoutContext) {
   const rows = lay.rows;
   const datum = lay.datum;

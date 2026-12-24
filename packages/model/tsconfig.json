@@ -15,7 +15,7 @@
       "path": "../io"
     },
     {
-      "path": "../query-language"
+      "path": "../struct/query-language"
     }
   ]
 }

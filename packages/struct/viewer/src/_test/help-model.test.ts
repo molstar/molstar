@@ -10,7 +10,7 @@ import { memoryStorage, type StructBehavior, type StructPlugin } from '@molstar/
 import { MemoryStorageArea } from '@molstar/struct-plugin/persistence/storage';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { KeyPlatform } from '@molstar/ui/commands/keys';
+import { KeyPlatform } from '@molstar/ui/keys/keys';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { personKeys, remapUpdate } from '@molstar/struct-plugin/features/keys/remap';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

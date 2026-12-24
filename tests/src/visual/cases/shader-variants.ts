@@ -2,15 +2,16 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { isWebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { MolViewSpec } from '@molstar/mvs/behavior';
 import { MVSRuntimeRegistry } from '@molstar/mvs/registry';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { PluginSpec } from '@molstar/plugin/spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { PluginSpec } from '@molstar/engine/spec';
 import {
   ChromaticAberrationEffect,
   ColorGradingEffect,

@@ -7,10 +7,10 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { AssemblySymmetryProvider, AssemblySymmetryData } from '@molstar/assembly-symmetry-extension/prop';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { AssemblySymmetryClusterColorThemeProvider } from '@molstar/assembly-symmetry-extension/color';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import type { GenericRepresentationRef } from '@molstar/plugin/state/manager/structure/hierarchy-state';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import type { GenericRepresentationRef } from '@molstar/engine/state/manager/structure/hierarchy-state';
 import { AssemblySymmetryControls } from '@molstar/assembly-symmetry-extension/ui';
 import { AssemblySymmetry3D, AssemblySymmetryPreset, InitAssemblySymmetry3D } from './transforms.js';
 

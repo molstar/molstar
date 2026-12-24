@@ -31,8 +31,8 @@ function grouped(group: Record<string, unknown> = {}) {
 const codes = (n: Node) => checkSeqSpec(n).map((i) => [i.code, i.severity]);
 
 describe('the group kind (language 0.11.0)', () => {
-  it('is the language 0.11.0’s (read at 0.12.0): a section’s child, tracks its children; the builder writes it', () => {
-    expect(SeqLanguageVersion).toBe('0.12.0');
+  it('is the language 0.11.0’s (read at 0.14.0): a section’s child, tracks its children; the builder writes it', () => {
+    expect(SeqLanguageVersion).toBe('0.14.0');
     expect(SeqLanguage.kinds.group.parents).toEqual(['section']);
     expect(SeqLanguage.kinds.track.parents).toEqual(['section', 'group']);
     const { b, g } = grouped({ collapsed: true, summary: 'b' });
@@ -58,7 +58,7 @@ describe('the group kind (language 0.11.0)', () => {
   it('is one level: a group in a group is refused as any parent the description refuses', () => {
     const spec = grouped().b.build();
     const g = spec.children![1].children![0].children![0].children![1];
-    g.children!.push({ kind: 'group', id: 'inner', children: [] });
+    (g.children as Node[]).push({ kind: 'group', id: 'inner', children: [] });
     expect(codes(spec)).toEqual([['repr.schema.parent.invalid', 'error']]);
   });
 
@@ -83,11 +83,11 @@ describe('the group kind (language 0.11.0)', () => {
       ['seq.lang.version.kind', 'warning'],
     ]);
     expect(codes(grouped().b.build())).toEqual([]);
-    // a 0.13 container this reader lacks, holding a track: one warning (its children are read through it, Resolved view)
+    // a 0.15 container this reader lacks, holding a track: one warning (its children are read through it, Resolved view)
     const spec = grouped().b.build();
     const sec = spec.children![1].children![0].children![0];
-    sec.children!.push({ kind: 'bundle', id: 'x', children: [{ kind: 'track', id: 't', children: [] }] });
-    expect(codes({ ...spec, params: { version: '0.13.0' } })).toEqual([['repr.schema.kind.unknown', 'warning']]);
+    (sec.children as Node[]).push({ kind: 'bundle', id: 'x', children: [{ kind: 'track', id: 't', children: [] }] });
+    expect(codes({ ...spec, params: { version: '0.15.0' } })).toEqual([['repr.schema.kind.unknown', 'warning']]);
     // at the reader's own minor it is an error
     expect(codes(spec)).toEqual([['repr.schema.kind.unknown', 'error']]);
   });

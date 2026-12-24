@@ -84,6 +84,13 @@ fn gridDepth(position: vec2<f32>) -> f32 {
         tn = max(tn, min(t1, t2));
         tf = min(tf, max(t1, t2));
     }
+    // the distances the content is drawn at alone: what is not drawn hides nothing
+    let along = dot(uObject.uGridPlane.xyz, dir);
+    if (along > 1e-6) {
+        let d = dot(uObject.uGridPlane.xyz, origin) + uObject.uGridPlane.w;
+        tn = max(tn, (uObject.uGridRange.x - d) / along);
+        tf = min(tf, (uObject.uGridRange.y - d) / along);
+    }
     if (!(tf > tn)) {
         return 0.0;
     }
@@ -119,10 +126,12 @@ fn gridDepth(position: vec2<f32>) -> f32 {
     var sum = 0.0;
     for (var k = 0; k < steps; k++) {
         let t = tn + f32(k) * step;
-        let p = origin + dir * (t + 0.5 * step);
+        // the last one to the end alone: what is past it is not drawn
+        let part = min(step, tf - t);
+        let p = origin + dir * (t + 0.5 * part);
         // what the clip objects remove hides nothing, as the object draws it: within an object's interval (outside an
         // inverted one's)
-        let s = (t + 0.5 * step - tn) / (tf - tn);
+        let s = (t + 0.5 * part - tn) / (tf - tn);
         var clipped = false;
         for (var i = 0; i < clipCount; i++) {
             let iv = intervals[i];
@@ -136,10 +145,10 @@ fn gridDepth(position: vec2<f32>) -> f32 {
             continue;
         }
         let c = clamp(vec3<i32>(floor((p - lo) / cell)), vec3<i32>(0), vec3<i32>(n) - 1);
-        sum += gridDensity(c) * step;
+        sum += gridDensity(c) * part;
 
         if (sum >= uObject.uOpticalDepth) {
-            let clip = uObject.uViewProjection * vec4<f32>(origin + dir * (t + step), 1.0);
+            let clip = uObject.uViewProjection * vec4<f32>(origin + dir * (t + part), 1.0);
             return clamp(clip.z / clip.w, 0.0, 1.0);
         }
     }

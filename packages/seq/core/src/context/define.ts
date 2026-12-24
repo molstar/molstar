@@ -11,7 +11,7 @@ import { builtInSchemes, SchemeRegistry, type SchemeEntry } from '@molstar/seq-c
 import { SeqLanguageVersion } from '@molstar/seq-core/lang';
 import type { LayerShape } from '@molstar/seq-core/view';
 
-// An extension's descriptor checked and completed where it is defined (_spec/README.md "Context", Extensions): here,
+// An extension's descriptor checked and completed where it is defined (_spec/context.md "Context", Extensions): here,
 // in the entry an extension imports, so a composition with none bundles none of it.
 
 /**
@@ -45,7 +45,7 @@ const fail = (code: string, list: string[]) => {
 };
 
 /**
- * An extension's descriptor checked and completed (_spec/README.md "Context", Extensions): every entry and setting
+ * An extension's descriptor checked and completed (_spec/context.md "Context", Extensions): every entry and setting
  * named in its namespace, its id never `seq` (`seq.context.extension.namespace`, every offender in one error); its
  * `requires` covering the language (`seq.context.extension.version`); then `defined` (its layer types' kinds, its version
  * reading) and its `check` written from its `params` (a `check` it gives is kept). A composition takes only descriptors

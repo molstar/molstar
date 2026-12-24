@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import type { SceneTestPlugin } from '../../models/_test/scene-fixture.js';

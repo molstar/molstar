@@ -1,0 +1,689 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The shell (shell §1–4; its sizes are the foundations', styles §8): the docked layout, then the rail at the right edge.
+   A size container: the rail's steps follow the shell's height, the mode its width (measured, `ShellModel.setWidth`). */
+.shell {
+  --msui-shell-rail: calc(10 * var(--msui-unit)); /* 40: the rail's width */
+  --msui-shell-button: calc(8 * var(--msui-unit)); /* 32: a rail button, at the normal step */
+  --msui-shell-caption: calc(3 * var(--msui-unit)); /* 12: a caption under a rail button's icon */
+  /* A docked view's header beside the rail (styles §8, shell §3.1): the rail's padding above (`-inset`), then a row as
+     tall as a rail item (`-row`), so the header's title and buttons are centred on the rail's first item. */
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
+  --msui-shell-splitter: calc(2 * var(--msui-unit)); /* 8: the splitter's hit area, over the hairline */
+  --msui-shell-edge: calc(7 * var(--msui-unit)); /* 28: a column folded to its edge (styles §8.1, shell §3.3) */
+  --msui-shell-badge: calc(3.5 * var(--msui-unit)); /* 14: a badge's height (styles §8.1, shell §2 badges) */
+  /* The shell's hairlines: half a line (styles §8.1). Its parts are told apart by their surfaces first; a line only
+     where two of one surface meet (the column and the rail, the rail's sections). */
+  --msui-shell-line: color-mix(in oklab, var(--msui-line) 60%, transparent);
+
+  position: relative;
+  display: flex;
+  container: shell / size;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--msui-bg);
+  color: var(--msui-text);
+  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+}
+
+/* Everything but the layers that hold the app (a modal, busy): made inert while one is up. */
+.layout {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The rail button's steps by the shell's height, a docked view's header with it (kept equal to `RailSteps` in rail.ts by its test). */
+@container shell (max-height: 619px) {
+  .layout {
+    --msui-shell-button: calc(7 * var(--msui-unit)); /* 28 */
+  }
+}
+
+@container shell (max-height: 519px) {
+  .layout {
+    --msui-shell-button: calc(6 * var(--msui-unit)); /* 24 */
+  }
+}
+
+/* The docked layout: the tree of splits, the main area in it. */
+.dock {
+  /* Declared here, where the steps set the button (a custom property's var() resolves where it is declared). */
+  --msui-shell-head-inset: var(--msui-surface-pad);
+  --msui-shell-head-row: var(--msui-shell-button);
+  --msui-shell-head: calc(var(--msui-shell-head-inset) + var(--msui-shell-head-row));
+
+  /* what a part puts in it (`PartView.dock`: a card) is placed in it, the rail beside it */
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.split {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+
+  &[data-dir="row"] {
+    flex-direction: row;
+  }
+
+  &[data-dir="column"] {
+    flex-direction: column;
+  }
+}
+
+/* A node's place in its split: the flexing one takes the rest, a sized one its size (`--msui-shell-size`). */
+.node {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+
+  &[data-flex] {
+    flex: 1 1 0;
+  }
+
+  &:not([data-flex]) {
+    flex: 0 0 var(--msui-shell-size);
+  }
+
+  &[data-shown="false"] {
+    display: none;
+  }
+
+  /* A folded tab group: its header only (its view's body hidden and paused by its frame's kept part, shell §3.3). */
+  &[data-folded] {
+    flex: 0 0 auto;
+  }
+}
+
+/* The main area: the app's view fills it; the shell's layers over it (windows, a page, the status slot). */
+.main {
+  /* What the docked parts cover of each edge (docking `over`: the view writes them here; `beside`: nothing): what lies
+     over the main area keeps inside them. */
+  --msui-shell-free-top: 0px;
+  --msui-shell-free-right: 0px;
+  --msui-shell-free-bottom: 0px;
+  --msui-shell-free-left: 0px;
+
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  container: shell-main / size;
+  /* The canvas's color where a stage shares it (stage §2): what shows past the stage is the canvas, never the shell's
+     gray (a closed panel's room, the panes beside it). */
+  background: var(--msui-stage-color, transparent);
+}
+
+/* Docking `over` (shell §2.1): the main area fills the layout's box on the ground under the docked parts, its place in
+   the docked tree an empty slot (the free rectangle). The parts are opaque surfaces over its margins; the docked tree
+   takes no pointer except its parts (groups, splitters, the card; the edge and the rail are beside it), the main area
+   the rest. The main area is no stacking context here (no size containment): the windows rise over the parts; its
+   region keeps the content's own layers under them. Its other layers sit in the free rectangle (`--msui-shell-free-*`,
+   the view's). */
+.ground {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: auto;
+}
+
+.mainSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.shell[data-docking="over"] > .layout {
+  position: relative;
+
+  & > .dock {
+    pointer-events: none;
+
+    & .group,
+    & .splitter {
+      pointer-events: auto;
+    }
+  }
+
+  & > .edge {
+    position: relative;
+  }
+
+  & > .ground > .main {
+    container-type: normal;
+
+    & > .region {
+      z-index: 0;
+    }
+
+    & > .over {
+      inset: auto var(--msui-shell-free-right, 0) var(--msui-shell-free-bottom, 0) var(--msui-shell-free-left, 0);
+    }
+
+    & > .bottomHandle {
+      bottom: var(--msui-shell-free-bottom, 0);
+      left: calc(var(--msui-shell-free-left, 0px) + var(--msui-space-2));
+    }
+  }
+}
+
+/* A docked tree's box (shell §3): the shell's, beside the rail; the main area's region, filling the main area. */
+.tree {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The main area's region (shell §2.1): the app's content and the panes docked beside it, under the windows, inside the
+   pushing bands (`--msui-shell-push-*`, Bands: a frame around them all). */
+.region {
+  position: absolute;
+  inset: var(--msui-shell-push-top, 0) var(--msui-shell-push-right, 0) var(--msui-shell-push-bottom, 0)
+    var(--msui-shell-push-left, 0);
+}
+
+/* Docking `over` (shell §2.1): the content on a ground filling the main area (never resized by a pane beside it), the
+   region's tree in the free rectangle over it (`--msui-shell-free-*`), so a pane beside the content never lies under a
+   column or the rail, a maximized pane's header never under the left column. The content's leaf in the tree is an
+   empty slot (its share, `contentRect`); the tree takes no pointer but its panes' groups and splitters. */
+.regionGround {
+  position: absolute;
+  inset: 0;
+  display: flex;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.regionTree {
+  position: absolute;
+  /* the region's box ends at a pushing band already past the docked part at its edge */
+  inset: max(0px, var(--msui-shell-free-top, 0px) - var(--msui-shell-push-top, 0px))
+    max(0px, var(--msui-shell-free-right, 0px) - var(--msui-shell-push-right, 0px))
+    max(0px, var(--msui-shell-free-bottom, 0px) - var(--msui-shell-push-bottom, 0px))
+    max(0px, var(--msui-shell-free-left, 0px) - var(--msui-shell-push-left, 0px));
+  pointer-events: none;
+
+  & .group,
+  & .splitter {
+    pointer-events: auto;
+  }
+}
+
+.regionSlot {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+/* The app's content: its pane of the region (the whole main area while nothing is docked beside it). Dimmed while a
+   view is over it (shell §2.1, Placements: `--msui-stage-over-dim`, 0.6), readable under the view. */
+.mainContent {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+
+  &[data-dimmed] {
+    opacity: var(--msui-stage-over-dim, 0.6);
+  }
+}
+
+/* The main area's sides are the page's, as every rectangle and band of it: a row of panes lies left to right in a
+   right-to-left page too (shell §2.1). */
+.region [data-dir="row"]:dir(rtl) {
+  flex-direction: row-reverse;
+}
+
+/* Panes side by side or stacked: a hairline between them, over what they show (a canvas runs to its pane's edge). */
+.region [data-dir] > .node + .node::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  background: var(--msui-shell-line);
+  pointer-events: none;
+}
+
+.region [data-dir="row"] > .node + .node::before {
+  inset: 0 auto 0 0;
+  width: 1px;
+}
+
+.region [data-dir="column"] > .node + .node::before {
+  inset: 0 0 auto;
+  height: 1px;
+}
+
+/* The active pane, while there are several: an accent line along its top edge, as the open tab's (styles §7: the same
+   mark for "this one"), fading in; over what it shows, taking no pointer. */
+.region[data-panes] [data-pane]::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  height: 2px;
+  background: var(--msui-accent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--msui-motion-fast) var(--msui-ease);
+}
+
+.region[data-panes] [data-pane][data-active]::after {
+  opacity: 1;
+}
+
+/* The app's chrome over the whole main area (shell §2.1): a bottom bar over every pane, at the stage's edge; only its
+   content takes the pointer. */
+.over {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--msui-space-2);
+  padding: var(--msui-space-2);
+  pointer-events: none;
+}
+
+:where(.over) > * > * {
+  pointer-events: auto;
+}
+
+.overStatus {
+  min-width: 0;
+}
+
+.overCorner {
+  flex: none;
+}
+
+/* A docked group: a surface beside the main area, a hairline on the main area's side (`data-toward` on its node: where
+   the main area is; its left where there is none). */
+.group {
+  --msui-hairline: inset 1px 0 0 var(--msui-shell-line);
+  --msui-hairline-above: inset 0 0 0 0 transparent;
+
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--msui-surface);
+  box-shadow: var(--msui-hairline), var(--msui-hairline-above);
+
+  /* A group under another in a column: a hairline above it too. */
+  [data-dir="column"] > .node + .node > & {
+    --msui-hairline-above: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="right"] > & {
+    --msui-hairline: inset -1px 0 0 var(--msui-shell-line);
+  }
+
+  [data-toward="top"] > & {
+    --msui-hairline: inset 0 1px 0 var(--msui-shell-line);
+  }
+
+  [data-toward="bottom"] > & {
+    --msui-hairline: inset 0 -1px 0 var(--msui-shell-line);
+  }
+}
+
+/* A pane as long as its content across its side (shell §2.1): at the side's start, its header and content's length
+   (laid out, never measured) or the length the person keeps (`--msui-shell-across`), at most the side's; the rest of the
+   side is the content's (the region's tree takes no pointer there). */
+.node[data-across="height"] {
+  align-self: flex-start;
+  height: var(--msui-shell-across, auto);
+  max-height: 100%;
+}
+
+.node[data-across="width"] {
+  align-self: flex-start;
+  width: var(--msui-shell-across, auto);
+  max-width: 100%;
+}
+
+/* Its bar at the free end: the length kept by a drag, fitted again by a double-click. */
+.acrossBar {
+  display: none;
+  position: absolute;
+  z-index: 2;
+  background: transparent;
+  touch-action: none;
+}
+
+.node[data-across] > .group {
+  position: relative;
+}
+
+.node[data-across="height"] > .group > .acrossBar:not([hidden]) {
+  display: block;
+  left: 0;
+  right: 0;
+  bottom: calc(-0.5 * var(--msui-shell-splitter));
+  height: var(--msui-shell-splitter);
+  cursor: row-resize;
+}
+
+.node[data-across="width"] > .group > .acrossBar:not([hidden]) {
+  display: block;
+  top: 0;
+  bottom: 0;
+  right: calc(-0.5 * var(--msui-shell-splitter));
+  width: var(--msui-shell-splitter);
+  cursor: col-resize;
+}
+
+/* A splitter: a hit area over the boundary between a sized node and the one before or after it; only on a sized node
+   (the one that takes the rest has none), on its side toward that one (`data-at` on the node, written in place). */
+.node:not([data-at]) > .splitter {
+  display: none;
+}
+
+.node[data-at="start"] > .splitter[data-dir="row"] {
+  left: calc(-0.5 * var(--msui-shell-splitter));
+}
+
+.node[data-at="end"] > .splitter[data-dir="row"] {
+  right: calc(-0.5 * var(--msui-shell-splitter));
+}
+
+.node[data-at="start"] > .splitter[data-dir="column"] {
+  top: calc(-0.5 * var(--msui-shell-splitter));
+}
+
+.node[data-at="end"] > .splitter[data-dir="column"] {
+  bottom: calc(-0.5 * var(--msui-shell-splitter));
+}
+
+.splitter {
+  position: absolute;
+  z-index: 2;
+  background: transparent;
+  touch-action: none;
+
+  &[data-dir="row"] {
+    top: 0;
+    bottom: 0;
+    width: var(--msui-shell-splitter);
+    cursor: col-resize;
+  }
+
+  &[data-dir="column"] {
+    left: 0;
+    right: 0;
+    height: var(--msui-shell-splitter);
+    cursor: row-resize;
+  }
+
+  &:hover,
+  &:focus-visible,
+  &[data-dragging],
+  /* A grid's line: the cells at its place in the other lines move with it, so their splitters light with it. */
+    &[data-linked] {
+    background: color-mix(in oklab, var(--msui-accent) 40%, transparent);
+    outline: none;
+  }
+}
+
+/* A rail button: as tall as the step, the rail's width less its padding, its 16px icon centered (it names an object, styles §4.1); the open view's button
+   is its background only. */
+.railButton {
+  --msui-icon-size: var(--msui-icon);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--msui-shell-button);
+  border-radius: var(--msui-radius-md);
+  color: var(--msui-text-muted);
+  transition:
+    background-color var(--msui-motion-fast) var(--msui-ease),
+    color var(--msui-motion-fast) var(--msui-ease);
+
+  /* none after a press until the pointer leaves (`data-pressed`): a press that folds the column reads as closed */
+  &:hover:not([data-pressed]),
+  /* its menu is open */
+    &[aria-expanded="true"] {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+  }
+
+  &[aria-selected="true"],
+  &[aria-pressed="true"] {
+    background: var(--msui-control-active);
+    color: var(--msui-text);
+    /* the caption: subtle text is too faint on the active fill (styles §1) */
+    --msui-text-subtle: var(--msui-text-muted);
+  }
+
+  &[data-captioned] {
+    height: calc(var(--msui-shell-button) + var(--msui-shell-caption));
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A side column folded to its edge (shell §3.3): a strip of its views' icon buttons, its groups a hairline apart; a
+   press on its own part unfolds it. */
+.edge {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  width: var(--msui-shell-edge);
+  min-height: 0;
+  padding-block: var(--msui-surface-pad);
+  background: var(--msui-surface);
+  box-shadow: inset -1px 0 0 var(--msui-shell-line);
+  cursor: pointer;
+
+  &[data-edge="right"] {
+    box-shadow: inset 1px 0 0 var(--msui-shell-line);
+  }
+}
+
+.edgeGroup {
+  position: relative;
+  display: flex;
+  align-self: stretch;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--msui-space-1);
+
+  & + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: var(--msui-space-1);
+      right: var(--msui-space-1);
+      height: 1px;
+      background: var(--msui-shell-line);
+    }
+  }
+}
+
+/* An edge's button: the rail's button at the edge's size (24, its 16px icon). */
+.edgeButton {
+  position: relative;
+  width: calc(6 * var(--msui-unit));
+  height: calc(6 * var(--msui-unit));
+  cursor: default;
+}
+
+/* The folded bottom group's handle (shell §3.3, `bottomFold: 'handle'`): a tab at the main area's bottom edge, 8 px in
+   from the group's start, raised as the stage's pills. */
+.bottomHandle {
+  position: absolute;
+  bottom: 0;
+  left: var(--msui-space-2);
+  z-index: 2;
+  display: flex;
+  padding: var(--msui-space-1) var(--msui-space-1) 0;
+  border-radius: var(--msui-radius-md) var(--msui-radius-md) 0 0;
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-float);
+}
+
+/* The main area's top right corner no docked part covers (`--msui-shell-free-*`): Put back, then what the parts put
+   there (the rail's toggle). */
+.corner {
+  position: absolute;
+  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
+  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
+  z-index: 1;
+  display: flex;
+  gap: var(--msui-space-1);
+}
+
+/* A view's badge (shell §2, badges): a pill in the accent at its button's top right, taking no pointer. */
+.badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: var(--msui-shell-badge);
+  height: var(--msui-shell-badge);
+  padding-inline: var(--msui-space-1);
+  border-radius: calc(var(--msui-shell-badge) / 2);
+  background: var(--msui-accent);
+  color: var(--msui-on-accent);
+  font-size: 10px;
+  font-weight: var(--msui-weight-strong);
+  line-height: var(--msui-shell-badge);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* A changed view's mark (shell §3.2): a 6 px dot in the accent at its button's top right (`data-changed`), part of
+   the button (a press on it is the button's); a badge, drawn after it, covers it. The shell's own: a page's
+   `data-changed` elsewhere is not marked. */
+.shell [data-changed] {
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: var(--msui-space-1);
+    right: var(--msui-space-1);
+    width: calc(1.5 * var(--msui-unit)); /* 6 */
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--msui-accent);
+  }
+}
+
+/* Forced colors drop the accent's background: the dot in the text's system color. */
+@media (forced-colors: active) {
+  .shell [data-changed]::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+
+.tabs {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  height: 100%;
+  /* A tab's icon on the inset: the strip starts at the surface pad, a tab pads a unit and a half. */
+  margin-inline-start: calc(-1 * var(--msui-inner));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* A labelled tab: the open one its text, the others muted, an accent line under it. Its label is whole while the strip has
+   the room; in a narrow strip the tabs shrink and the labels are cut (styles §10), so a header's ✕ (flex: none) stays whole
+   (shell §3.3, narrow widths) and no tab is cut against it. */
+.tab {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  min-width: calc(var(--msui-icon-sm) + 2 * var(--msui-space-2) + 3ch);
+  align-items: center;
+  gap: var(--msui-space-1);
+  padding-inline: var(--msui-space-2);
+  color: var(--msui-text-muted);
+  font-weight: var(--msui-weight-title);
+  white-space: nowrap;
+  cursor: pointer;
+
+  --msui-icon-size: var(--msui-icon-sm);
+
+  &:hover {
+    color: var(--msui-text);
+  }
+
+  /* A badge stands beside the name, never over it, and has its room in the least width. */
+  &:has(> [data-badge]) {
+    min-width: calc(
+      var(--msui-icon-sm) +
+      2 *
+      var(--msui-space-2) +
+      3ch +
+      var(--msui-space-1) +
+      var(--msui-shell-badge)
+    );
+
+    /* the changed mark gives way to it, as where the badge covers the dot */
+    &::before {
+      display: none;
+    }
+  }
+
+  & > [data-badge] {
+    position: static;
+    flex: none;
+  }
+
+  /* The open tab gives way last: its label stays the longest. */
+  &[aria-selected="true"] {
+    flex-shrink: 0.2;
+    color: var(--msui-text);
+    box-shadow: inset 0 -2px 0 var(--msui-accent);
+  }
+}
+
+/* Expanded with `fill: 'page'` (shell §3.9): the shell over the page (no change to the page itself). */
+.shell[data-fill="page"] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--msui-z-overlay);
+  width: auto;
+  height: auto;
+}

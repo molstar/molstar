@@ -17,11 +17,15 @@ import {
   getPostprocessingParams,
   type PartialCanvas3DProps,
 } from '@molstar/graphics/canvas3d/canvas3d';
+import type { ScreenEffect } from '@molstar/graphics/canvas3d/effects/effect';
+import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { describeDisplayRange } from '@molstar/graphics/canvas3d/light-mode';
 import { PassKinds, type PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
 import { getUnsupportedReasons } from '@molstar/graphics/canvas3d/passes/supported-props';
 import type { DeviceSettings } from './device.js';
 import type { CanvasDrawn } from './model.js';
+import type { PartLoading } from './part-loading.js';
+import type { LazyCanvasPart } from './part.js';
 import {
   type CanvasLook,
   type CanvasLookPatch,
@@ -210,26 +214,46 @@ export function applyDevice(canvas3d: Canvas3D, context: Canvas3DContext | undef
   });
 }
 
+export { raiseHelper } from './helper-raise.js';
+
 /**
  * What a view's canvas draws (plugin › Canvas › Look and device): its own effects and its context's passes (the
  * engine's lists stay empty for a canvas attached to it), what the device cannot draw of them, the order param of the
- * output chain's effects it lists, and the display range in effect for the one asked (`asked`, the device's).
+ * output chain's effects it lists, and the display range in effect for the one asked (`asked`, the device's). A lazy
+ * part not loaded yet is listed as the part is where it joins the canvas's own list (`joins`: the engine's lists, which a
+ * canvas given lists of its own does not draw).
  */
 export function drawnOf(
   canvas3d: Canvas3D,
   context: Canvas3DContext | undefined,
   asked: DeviceSettings['displayRange'],
+  joins?: { readonly effects: unknown; readonly passes: unknown; readonly parts: PartLoading },
 ): CanvasDrawn {
   const list = (canvas3d as Partial<Pick<Canvas3D, 'effects'>>).effects;
   const set = (context as { passes?: { set?: PassRegistry } } | undefined)?.passes?.set;
   const graphics = (canvas3d as Partial<Pick<Canvas3D, 'graphics'>>).graphics;
-  const order = list?.screen.length ? getPostprocessingParams(list).priority : undefined;
+  const own = { effect: !!list && joins?.effects === list, pass: !!set && joins?.passes === set };
+  const lazy = joins?.parts.parts.filter((p) => own[p.kind]) ?? [];
+  const names = (ids: readonly string[]) => ids.filter((id) => lazy.some((p) => p.id === id));
+  const loading = names(joins?.parts.loading ?? []);
+  const failed = names(Object.keys(joins?.parts.failed ?? {}));
+  const later = lazy.filter((p) => p.kind === 'effect' && !list!.has(p.id));
+  // the order as with every lazy part loaded: by what orders each. Copies: a list counts its own effects as listed
+  const chain = later.length
+    ? new EffectList([...list!.screen.map((e) => ({ ...e })), ...later.flatMap((p) => (p.chain ? [placed(p)] : []))])
+    : list;
+  const order = chain?.screen.length ? getPostprocessingParams(chain).priority : undefined;
   return {
-    effects: list ? list.ids : [],
-    passes: set ? PassKinds.filter((k) => set.has(k)) : [],
+    effects: list ? [...list.ids, ...later.map((p) => p.id)] : [],
+    passes: set ? PassKinds.filter((k) => set.has(k) || lazy.some((p) => p.id === k)) : [],
     // a canvas with no graphics context of its own (a test's stand-in) has nothing it cannot draw
     unsupported: graphics?.capabilities ? getUnsupportedReasons(graphics, list?.all ?? [], set) : {},
     ...(order ? { order } : {}),
     displayRange: describeDisplayRange(asked, context),
+    ...(loading.length ? { loading } : {}),
+    ...(failed.length ? { failed: Object.fromEntries(failed.map((id) => [id, joins!.parts.failed[id]])) } : {}),
   };
 }
+
+/** A lazy effect of the output chain as a list orders it: no code of its own. */
+const placed = (p: LazyCanvasPart) => ({ id: p.id, ...p.chain }) as ScreenEffect;

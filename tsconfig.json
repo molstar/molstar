@@ -35,7 +35,7 @@
       "path": "./cli/seq-render"
     },
     {
-      "path": "./packages/mvs/builder"
+      "path": "./packages/struct/mvs/builder"
     },
     {
       "path": "./cli/state-docs"
@@ -98,6 +98,9 @@
       "path": "./examples/standalone"
     },
     {
+      "path": "./examples/ui-react"
+    },
+    {
       "path": "./examples/volume-tools"
     },
     {
@@ -152,13 +155,13 @@
       "path": "./packages/extensions/video-export"
     },
     {
-      "path": "./packages/mvs/runtime"
+      "path": "./packages/struct/mvs/runtime"
     },
     {
       "path": "./packages/extensions/pdbe"
     },
     {
-      "path": "./packages/extensions/plugin"
+      "path": "./packages/extensions/viewer-v5-api"
     },
     {
       "path": "./packages/extensions/rcsb"
@@ -197,13 +200,13 @@
       "path": "./packages/model"
     },
     {
-      "path": "./packages/plugin/core"
+      "path": "./packages/engine/core"
     },
     {
-      "path": "./packages/plugin/ui"
+      "path": "./packages/ui/v5"
     },
     {
-      "path": "./packages/plugin/headless"
+      "path": "./packages/engine/headless"
     },
     {
       "path": "./perf-tests"
@@ -233,10 +236,10 @@
       "path": "./packages/extensions/volseg-api"
     },
     {
-      "path": "./packages/query-language"
+      "path": "./packages/struct/query-language"
     },
     {
-      "path": "./packages/ui"
+      "path": "./packages/ui/core"
     },
     {
       "path": "./packages/seq/core"

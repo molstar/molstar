@@ -10,7 +10,7 @@
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { StateObjectCell } from '@molstar/core/state';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';

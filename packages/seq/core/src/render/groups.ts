@@ -12,7 +12,7 @@ import type { Box, Hit, LayerType } from './layer-type.js';
 import { ChevronPx, CountGapPx, groupCount } from './groups-hooks.js';
 import { lanesHeight } from './sizing.js';
 
-// A section's track groups in the tracks layout (_spec/README.md "Render", Track groups): the bands a folded group
+// A section's track groups in the tracks layout (_spec/render-tracks.md "Render", Track groups): the bands a folded group
 // draws in place of its tracks (its summary: each member layer in its type's summary form, or its authored summary
 // track, or its header alone), the room a header line and a group's gaps take before a band, and the header lines.
 // Applied once a layout, never a frame's work: a fold changes the bands, a warm frame reuses them.
@@ -21,7 +21,7 @@ import { lanesHeight } from './sizing.js';
 export type CollapseForm = 'lane' | 'strip' | 'row';
 
 /**
- * The built-in types' summary forms (_spec/README.md "Render", Layer types: `collapse`), read where a type does not say
+ * The built-in types' summary forms (_spec/render-layer-types.md "Render", Layer types: `collapse`), read where a type does not say
  * its own: the ranges family and pairs one lane, values a strip, rows their consensus row; letters, logos, rulers,
  * matrices, grids, frames and bands none (left out, counted).
  */

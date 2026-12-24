@@ -6,7 +6,7 @@
  */
 
 import { afterAll, vi } from 'vitest';
-import { flattenSheet } from './packages/ui/src/testing/flatten.js';
+import { flattenSheet } from './packages/ui/core/src/testing/flatten.js';
 
 // The root scopes of the DOM runtime (`@molstar/ui/dom`) a file leaves are disposed when it
 // ends, and the document emptied: the worker's next files share the document, and a view left listening on it wakes up
@@ -26,6 +26,28 @@ const reportRoots = !!process.env.MOLSTAR_REPORT_ROOTS;
 // runs when a file ends.
 const TestResets = Symbol.for('molstar.test.resets');
 const testResets = ((globalThis as Record<symbol, Set<() => void> | undefined>)[TestResets] ??= new Set<() => void>());
+
+// jsdom has no popover API, and its own sheet hides a popover that is not open: nothing in one takes the focus. What a
+// menu, a tip or a list floats in is one (`@molstar/ui`'s `float`), so showing and hiding one is stood in for: an
+// attribute and a rule that shows it, there before the document's baseline is read.
+if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.showPopover) {
+  const Open = 'data-test-popover-open';
+  Object.assign(HTMLElement.prototype, {
+    showPopover(this: HTMLElement) {
+      this.setAttribute(Open, '');
+    },
+    hidePopover(this: HTMLElement) {
+      this.removeAttribute(Open);
+    },
+  });
+  const style = document.createElement('style');
+  style.textContent = `[popover][${Open}]:not([hidden]) { display: block !important; }`;
+  document.head.append(style);
+}
+
+// Every icon by its name at once, as an app that imports the set has them: else it loads when a name first needs it, and
+// the files of a worker, which share it, would find icons drawn or not by the order they run in.
+if (typeof document !== 'undefined') await import('./packages/ui/core/src/components/icon/set.js');
 
 // The document a worker's DOM files share (vitest.config.ts: one project of DOM files, a worker kept across them), as
 // the first file found it: what a file leaves on it is put back when the file ends (below). Kept on the global, as the

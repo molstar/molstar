@@ -9,22 +9,22 @@
 // The engine imports these modules already: listing them adds nothing to a bundle.
 
 import type { StateTransformer } from '@molstar/core/state';
-import * as Cif from '@molstar/plugin/state/formats/cif';
-import * as Mmcif from '@molstar/plugin/state/formats/trajectory/mmcif';
-import * as Fetch from '@molstar/plugin/state/transforms/data/fetch';
-import * as Json from '@molstar/plugin/state/transforms/data/json';
-import * as Group from '@molstar/plugin/state/transforms/misc/group';
-import * as Clipping from '@molstar/plugin/state/transforms/structure/effects/clipping';
-import * as Emissive from '@molstar/plugin/state/transforms/structure/effects/emissive';
-import * as Overpaint from '@molstar/plugin/state/transforms/structure/effects/overpaint';
-import * as Substance from '@molstar/plugin/state/transforms/structure/effects/substance';
-import * as Transparency from '@molstar/plugin/state/transforms/structure/effects/transparency';
-import * as Wiggle from '@molstar/plugin/state/transforms/structure/effects/wiggle';
-import * as Hierarchy from '@molstar/plugin/state/transforms/structure/hierarchy';
-import * as Measurement from '@molstar/plugin/state/transforms/structure/measurement';
-import * as StructureRepresentation from '@molstar/plugin/state/transforms/structure/representation';
-import * as Selection from '@molstar/plugin/state/transforms/structure/selection';
-import * as VolumeRepresentation from '@molstar/plugin/state/transforms/volume/representation';
+import * as Cif from '@molstar/engine/state/formats/cif';
+import * as Mmcif from '@molstar/engine/state/formats/trajectory/mmcif';
+import * as Fetch from '@molstar/engine/state/transforms/data/fetch';
+import * as Json from '@molstar/engine/state/transforms/data/json';
+import * as Group from '@molstar/engine/state/transforms/misc/group';
+import * as Clipping from '@molstar/engine/state/transforms/structure/effects/clipping';
+import * as Emissive from '@molstar/engine/state/transforms/structure/effects/emissive';
+import * as Overpaint from '@molstar/engine/state/transforms/structure/effects/overpaint';
+import * as Substance from '@molstar/engine/state/transforms/structure/effects/substance';
+import * as Transparency from '@molstar/engine/state/transforms/structure/effects/transparency';
+import * as Wiggle from '@molstar/engine/state/transforms/structure/effects/wiggle';
+import * as Hierarchy from '@molstar/engine/state/transforms/structure/hierarchy';
+import * as Measurement from '@molstar/engine/state/transforms/structure/measurement';
+import * as StructureRepresentation from '@molstar/engine/state/transforms/structure/representation';
+import * as Selection from '@molstar/engine/state/transforms/structure/selection';
+import * as VolumeRepresentation from '@molstar/engine/state/transforms/volume/representation';
 
 const isTransformer = (v: unknown): v is StateTransformer =>
   !!v &&

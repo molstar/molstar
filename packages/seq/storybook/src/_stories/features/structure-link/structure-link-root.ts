@@ -13,6 +13,7 @@ import { createSeqViewer } from '@molstar/seq-viewer/viewer';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
+import { themeKindOf } from '@molstar/ui/styles/theme';
 import { fakeStructureElement } from '../../support/fake-structure/fake-view.js';
 import { ColorByEntry, colorByBehavior } from '../../support/host-adapter.js';
 import { chainTableOf, colorRunner, Datasets, type DatasetName, type FakeLink, linkFake, litLine } from './compose.js';
@@ -47,13 +48,6 @@ function titled(title: string, ...body: HTMLElement[]): HTMLElement {
   el.append(h, ...body);
   return el;
 }
-
-/** The theme the root shows (the viewer's tokens read it the same way). */
-const schemeOf = (el: Element): 'light' | 'dark' =>
-  (el.closest('[data-msui-theme]')?.getAttribute('data-msui-theme') ||
-    el.ownerDocument.documentElement.getAttribute('data-msui-theme')) === 'dark'
-    ? 'dark'
-    : 'light';
 
 class StructureLinkRoot extends UiElement<StructureLinkStory> {
   static readonly tag = 'seq-structure-link-root';
@@ -109,7 +103,7 @@ class StructureLinkRoot extends UiElement<StructureLinkStory> {
                   colorRunner(
                     viewer,
                     () => linked,
-                    () => schemeOf(root),
+                    () => themeKindOf(root),
                     bindings,
                   )(layer),
                 ),

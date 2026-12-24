@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The stories' configuration items (_spec/README.md "Stories", Configuration) and the easings a channel's time runs
+// The stories' configuration items (_spec/context.md "Stories", Configuration) and the easings a channel's time runs
 // through. Plain defaults: none is inferred from what a step shows.
 
 /** How a channel's time runs: `ease-in-out` (cubic, the default), `ease-in`, `ease-out`, `linear`. */

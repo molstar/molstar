@@ -17,6 +17,7 @@ import {
   columnType,
   columnValues,
   IdPattern,
+  integerId,
   type Issue,
   issueOf,
   isColumn,
@@ -31,6 +32,7 @@ import {
   type Value,
 } from '../tree/index.js';
 import { isRelativeWord, quantityText, readQuantity } from '../tree/atoms.js';
+import { isPastExact } from '../tree/ids.js';
 import { isAddressAtom, isBytes, isQuantity, isSym, type Quantity } from '../tree/values.js';
 import { addressValue, type DefResolver } from './definitions.js';
 import { type Code, SchemaIssues } from './issues.js';
@@ -115,6 +117,11 @@ export function checker(language: Language | undefined, options: ValidateOptions
    * says `infinite`. Set by a list per item, taken and cleared by `value` on entry.
    */
   let listItem = false;
+  /** How many long integers the reading so far would make their nearest number: a measured slot counts each it takes. */
+  let rounded = 0;
+  /** What unions made of a value that rounds in one of them, by value and type, while the outermost is read. */
+  let unions = 0;
+  let known: Map<object, Map<ParamType, number>> | undefined;
   /** The tree validated (a use's def is found in it), the language of the node being checked, the body it is in. */
   let tree: Node | undefined;
   let current: Language | undefined;
@@ -310,7 +317,10 @@ export function checker(language: Language | undefined, options: ValidateOptions
                   isAddressAtom(v) && (v.text === '.' || v.text === '..')
                   ? v.text
                   : undefined;
-        if (text === undefined) return wrong();
+        if (text === undefined) {
+          const hint = typeof v === 'bigint' ? 'quote it to write it as text' : undefined;
+          return report('repr.schema.param.type', `Expected ${typeName(t)}`, hint), false;
+        }
         if (t.enum && !t.enum.includes(text))
           return report('repr.schema.param.enum', 'Not an allowed value', list(t.enum)), false;
         if (t.pattern !== undefined && !pattern(t.pattern).test(text))
@@ -332,7 +342,17 @@ export function checker(language: Language | undefined, options: ValidateOptions
           const q = t.unit !== undefined ? readQuantity(v) : undefined;
           return q ? quantityIn(t, q, finite) : quantity(t, v, finite);
         }
-        if (typeof v !== 'number' || (t.type === 'integer' && !Number.isInteger(v))) return wrong();
+        if (t.type === 'integer') {
+          if (typeof v === 'bigint' ? !t.long && !isPastExact(v) : !Number.isInteger(v)) return wrong();
+          if (t.long) return longInteger(t, v as number | bigint);
+          if (typeof v === 'bigint') return tooLarge();
+        }
+        // a measured value: a bigint is its nearest number, as normalization writes it
+        if (typeof v === 'bigint') {
+          if (isPastExact(v)) rounded++;
+          v = Number(v);
+        }
+        if (typeof v !== 'number') return wrong();
         // a list's item is finite unless its type takes the infinities (NaN is the range's)
         if (finite && infinite(v)) return notFinite();
         return inRange(v, t.min, t.max, 'value');
@@ -383,8 +403,12 @@ export function checker(language: Language | undefined, options: ValidateOptions
           if (kinds.length && !t.of.some((x) => x.type === 'node' && !x.kinds))
             return report('repr.schema.slot.kind', 'Not a kind this slot takes', list(kinds)), false;
         }
-        // the first member it fits, checked quietly; else one issue for the union
-        if (t.of.some((m) => ((listItem = item), fits(m, v)))) return true;
+        // a member it fits, checked quietly; else one issue for the union
+        const n = leastRounded(t, v, item);
+        if (n !== undefined) {
+          rounded += n;
+          return true;
+        }
         // a string where a reference is taken: what a reference's spelling says helps more than "fits no member"
         const ref = typeof v === 'string' ? t.of.find((m) => m.type === 'ref') : undefined;
         if (ref) return member(ref);
@@ -446,7 +470,9 @@ export function checker(language: Language | undefined, options: ValidateOptions
       ok = false;
     }
     if (have === undefined) {
-      const i = columnMisfit(t.of, categoryNames(t, v as readonly Value[]), t.missing);
+      const i = columnMisfit(t.of, categoryNames(t, v as readonly Value[]), t.missing, (x) => {
+        if (isPastExact(x)) rounded++;
+      });
       if (i >= 0) {
         report(
           'repr.schema.column.type',
@@ -484,11 +510,13 @@ export function checker(language: Language | undefined, options: ValidateOptions
       const values = isColumn(k) ? columnValues(k) : Array.isArray(k) ? k : [];
       const seen = new Set<unknown>();
       for (let i = 0; i < values.length; i++) {
-        if (seen.has(values[i])) {
+        // a bigint in an id's one form: 5 and 5n are one key
+        const x = typeof values[i] === 'bigint' ? (integerId(values[i]) ?? values[i]) : values[i];
+        if (seen.has(x)) {
           report('repr.schema.table.key', 'A key value given twice', undefined, t.key, i);
           break;
         }
-        seen.add(values[i]);
+        seen.add(x);
       }
     }
     return issues.length === before;
@@ -529,15 +557,66 @@ export function checker(language: Language | undefined, options: ValidateOptions
     return Number.isNaN(value) || inRange(value, t.min, t.max, 'value');
   }
 
+  /** An id (`integerId`): its range, then the type's own. */
+  function longInteger(t: Extract<ParamType, { type: 'number' | 'integer' }>, v: number | bigint): boolean {
+    const id = integerId(v);
+    if (id !== undefined) return inRange(id, t.min, t.max, 'value');
+    if (typeof v === 'number' && v > Number.MAX_SAFE_INTEGER)
+      report(
+        'repr.schema.param.range',
+        'A number past 2^53 − 1 may be an id already rounded',
+        'its digits, with no exponent',
+      );
+    else report('repr.schema.param.range', 'The value is outside [0, 2^64 − 1]');
+    return false;
+  }
+
+  function tooLarge(): false {
+    report('repr.schema.param.range', 'This integer is too large to be exact here (past 2^53 − 1)');
+    return false;
+  }
+
   function notFinite(): false {
     report('repr.schema.param.range', 'The value is not finite', 'a finite number');
     return false;
   }
 
-  function inRange(v: number, min: number | undefined, max: number | undefined, what: string) {
+  function inRange(v: number | bigint, min: number | undefined, max: number | undefined, what: string) {
     if ((min === undefined || v >= min) && (max === undefined || v <= max) && !Number.isNaN(v)) return true;
     report('repr.schema.param.range', `The ${what} is outside [${min ?? '-∞'}, ${max ?? '∞'}]`);
     return false;
+  }
+
+  /**
+   * How many long integers a union rounds in a value: 0 by the first member it fits when that rounds none, else the
+   * fewest of the members it fits (_spec/schema.md "Validation", A union); undefined when it fits none.
+   */
+  function leastRounded(t: Extract<ParamType, { type: 'union' }>, v: Value, item: boolean): number | undefined {
+    const o = typeof v === 'object' && v !== null ? v : undefined;
+    const before = o && known?.get(o)?.get(t);
+    if (before !== undefined) return before;
+    const outer = rounded;
+    let best: number | undefined;
+    let again = false;
+    unions++;
+    for (const m of t.of) {
+      rounded = 0;
+      listItem = item;
+      if (!fits(m, v)) continue;
+      if (best === undefined || rounded < best) best = rounded;
+      if (best === 0) break;
+      again = true;
+    }
+    unions--;
+    rounded = outer;
+    // a member of a union around this one may ask again: kept, or the work doubles a level
+    if (!unions) known = undefined;
+    else if (o && again) {
+      let types = (known ??= new Map()).get(o);
+      if (!types) known.set(o, (types = new Map()));
+      types.set(t, best!);
+    }
+    return best;
   }
 
   /** Whether `v` fits `t`, reporting nothing. */
@@ -625,6 +704,8 @@ export function checker(language: Language | undefined, options: ValidateOptions
     path,
     options,
     address: () => address,
+    /** How many long integers what was read rounds (a measured slot's nearest number). */
+    rounded: () => rounded,
     /** Whether in a patch's ops (a patch language's node and what it embeds). */
     inOps: () => inOps,
     holderPlace,

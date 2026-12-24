@@ -9,7 +9,7 @@ import type { ResolvedView } from '@molstar/seq-core/view';
 import type { Snap } from './selection.js';
 import type { ViewModel } from './view.js';
 
-// A nucleotide's codon for a drag (EC-149; _spec/README.md "Models", Selection): the span of the codon through the
+// A nucleotide's codon for a drag (EC-149; _spec/models.md "Models", Selection): the span of the codon through the
 // view's codon maps and the holes inside it (the intron a split codon spans), by position. Called on every pointer
 // move, so a unit is computed once per position and kept (`null`: none) while the model and the resolved view are the
 // same: a warm move allocates nothing. The kept units are bounded (`MaxUnits`, then dropped).

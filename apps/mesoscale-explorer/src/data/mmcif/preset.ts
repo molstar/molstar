@@ -2,13 +2,14 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import { Model } from '@molstar/model/model/structure/model/model';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { PluginContext } from '@molstar/engine/context';
 import { SpacefillRepresentationProvider } from '@molstar/graphics/repr/structure/representation/spacefill';
 import { StateObjectRef, StateObjectSelector, StateBuilder } from '@molstar/core/state';
 import { Clip } from '@molstar/core/util/clip';

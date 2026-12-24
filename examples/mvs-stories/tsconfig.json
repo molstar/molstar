@@ -12,19 +12,19 @@
       "path": "../../packages/core"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/ui/v5"
     },
     {
       "path": "../../apps/mvs-stories"
     },
     {
-      "path": "../../packages/mvs/builder"
+      "path": "../../packages/struct/mvs/builder"
     },
     {
-      "path": "../../packages/mvs/runtime"
+      "path": "../../packages/struct/mvs/runtime"
     },
     {
-      "path": "../../packages/query-language"
+      "path": "../../packages/struct/query-language"
     }
   ]
 }

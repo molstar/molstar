@@ -24,8 +24,10 @@ import {
   type ImageResult,
   isRefusal,
   type PlanEnv,
+  frameSize,
   resolvePlan,
 } from './plan.js';
+import type { PictureSize } from '@molstar/ui/picture/size';
 import type { FrameRenderer, FrameRequest } from './render.js';
 import type { ImageLegend } from './legend-overlay.js';
 import type { Legend } from '../look/themes.js';
@@ -99,6 +101,11 @@ export class ExportModel {
     return isRefusal(plan)
       ? { refused: plan.message, code: plan.code, ...(plan.data ? { data: plan.data } : {}) }
       : plan;
+  }
+
+  /** The frame a request asks for, pixels, refused or not (a crop of it is in these); none for no size at all. */
+  frameSize(request: ImageRequest): PictureSize | undefined {
+    return frameSize(request, this.env());
   }
 
   /** The Export view's edit: the request changed and resolved again (the dry run); a settled preview goes stale. */
@@ -182,6 +189,8 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
     ...(view ? { viewSize: view.size.value } : {}),
     ...(limits ? { maxTarget: Math.min(limits.maxRenderbufferSize, limits.maxTextureSize) } : {}),
     ...(c ? { pixelRatio: c.graphics.pixelRatio } : {}),
+    effects: (c?.effects ?? ctx.engine.canvas3dEffects).all,
+    traces: (view?.canvas.context?.passes?.set ?? ctx.engine.canvas3dPasses).has('illumination'),
   };
 }
 
@@ -229,6 +238,7 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       return isRefusal(plan) ? plan : undefined;
     },
     async dryRun(args) {
+      await ctx.models.canvas.ready({ image: true });
       const plan = resolvePlan(args, planEnv(ctx));
       if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
       return plan;
@@ -236,14 +246,16 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args, _ctx, signal, options) {
       if ((args.view ?? DefaultView) !== DefaultView)
         throw codedError('struct.view.not-found', `No view '${args.view}'`);
-      const canvas3d = ctx.engine.canvas3d;
-      if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
-      // resolved when it starts: the look and the view may have changed while it waited in the lane
-      const plan = resolvePlan(args, planEnv(ctx));
-      if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
-      const label = `Image ${plan.width} × ${plan.height}`;
       if (!options.quiet) active++;
       try {
+        // an image waits for what its settings name (plugin › Canvas › Parts), then is planned with it
+        await ctx.models.canvas.ready({ image: true });
+        const canvas3d = ctx.engine.canvas3d;
+        if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
+        // resolved when it starts: the look and the view may have changed while it waited in the lane
+        const plan = resolvePlan(args, planEnv(ctx));
+        if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
+        const label = `Image ${plan.width} × ${plan.height}`;
         const { renderImage } = await import('./render.js');
         const r = await renderImage(
           args,
@@ -297,6 +309,7 @@ export const ExportFeature: StructFeature = {
     const model = new ExportModel(
       () => planEnv(ctx),
       async (request) => {
+        await ctx.models.canvas.ready({ image: !request.draft });
         const canvas3d = ctx.engine.canvas3d;
         if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
         const env = planEnv(ctx);
@@ -334,6 +347,8 @@ export const ExportFeature: StructFeature = {
         if (waiting.join() !== now.waiting.join()) model.setQueue({ ...now, waiting });
       }),
       ctx.models.canvas.committedLook(DefaultView).subscribe(() => model.refresh()),
+      // an effect or pass joined (a lazy canvas part loaded): what the tiles overlap by
+      ctx.models.canvas.drawn.subscribe(() => model.refresh()),
       ctx.views.subscribe((views) => {
         for (const s of sizes) s.unsubscribe();
         sizes = views.map((v) => v.size.subscribe(() => model.refresh()));

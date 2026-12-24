@@ -18,6 +18,7 @@ const NumberWord = /^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/
 const QuantityWord = /^([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)(.+)$/;
 const RadixWord = /^[+-]?0[xXbBoO]/;
 const BigIntWord = /^-?[0-9]+n$/;
+const DigitsWord = /^[+-]?[0-9]+$/;
 const Named = new Map<string, Atom>([
   ['true', true],
   ['false', false],
@@ -35,7 +36,8 @@ function quantityByPatterns(word: string) {
 
 function wordByPatterns(word: string, atoms: AtomsDialect): Atom | undefined {
   if (Named.has(word)) return Named.get(word);
-  if (NumberWord.test(word)) return Number(word);
+  if (NumberWord.test(word))
+    return DigitsWord.test(word) && !Number.isSafeInteger(Number(word)) ? BigInt(word) : Number(word);
   if (BigIntWord.test(word)) return BigInt(word.slice(0, -1));
   if (!WordPattern.test(word)) return undefined;
   return atoms === 'typed' ? (quantityByPatterns(word) ?? sym(word)) : word;
@@ -87,6 +89,21 @@ function words(): string[] {
           '$',
         ])
           out.push(sign + mantissa + exponent + tail);
+  // digits about the exact range, 15 to 20 of them, alone and with what makes them a number or a quantity
+  for (const sign of ['', '+', '-'])
+    for (const digits of [
+      '123456789012345',
+      '1234567890123456',
+      '9007199254740991',
+      '9007199254740992',
+      '9007199254740993',
+      '0000000000000000001',
+      '720575940623626001',
+      '720575940623626002',
+      '18446744073709551615',
+      '18446744073709551616',
+    ])
+      for (const tail of ['', '.', '.0', '.5', 'e0', 'e+2', 'n', 'nm', 'x', '/2']) out.push(sign + digits + tail);
   const rng = new PCG(7);
   for (let k = 0; k < 4000; k++) {
     const n = 1 + (rng.int() % 9);

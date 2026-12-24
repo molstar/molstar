@@ -1,0 +1,715 @@
+{
+  "name": "@molstar/ui",
+  "version": "6.0.0-dev.1",
+  "type": "module",
+  "description": "Mol* shared UI: a JSX DOM runtime on core's reactive states, the shell, the stage and components",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/ui/core"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "sideEffects": [
+    "./lib/**/_generated/*.css.js",
+    "./src/**/_generated/*.css.ts",
+    "./lib/components/icon/set.js",
+    "./src/components/icon/set.ts",
+    "./lib/styles/base.js",
+    "./src/styles/base.ts"
+  ],
+  "exports": {
+    "./*": {
+      "molstar-src": "./src/*.ts",
+      "types": "./lib/*.d.ts",
+      "import": "./lib/*.js"
+    },
+    "./components/icon/lucide/*": {
+      "molstar-src": "./src/components/icon/_generated/lucide/*.ts",
+      "types": "./lib/components/icon/_generated/lucide/*.d.ts",
+      "import": "./lib/components/icon/_generated/lucide/*.js"
+    },
+    "./commands/bindings-view": {
+      "molstar-src": "./src/commands/bindings-view.tsx",
+      "types": "./lib/commands/bindings-view.d.ts",
+      "import": "./lib/commands/bindings-view.js"
+    },
+    "./commands/command-menu/choices": {
+      "molstar-src": "./src/commands/command-menu/choices.tsx",
+      "types": "./lib/commands/command-menu/choices.d.ts",
+      "import": "./lib/commands/command-menu/choices.js"
+    },
+    "./commands/command-menu/command-menu": {
+      "molstar-src": "./src/commands/command-menu/command-menu.tsx",
+      "types": "./lib/commands/command-menu/command-menu.d.ts",
+      "import": "./lib/commands/command-menu/command-menu.js"
+    },
+    "./commands/command-menu/footer": {
+      "molstar-src": "./src/commands/command-menu/footer.tsx",
+      "types": "./lib/commands/command-menu/footer.d.ts",
+      "import": "./lib/commands/command-menu/footer.js"
+    },
+    "./commands/command-menu/lazy-menu": {
+      "molstar-src": "./src/commands/command-menu/lazy-menu.tsx",
+      "types": "./lib/commands/command-menu/lazy-menu.d.ts",
+      "import": "./lib/commands/command-menu/lazy-menu.js"
+    },
+    "./commands/command-menu/list": {
+      "molstar-src": "./src/commands/command-menu/list.tsx",
+      "types": "./lib/commands/command-menu/list.d.ts",
+      "import": "./lib/commands/command-menu/list.js"
+    },
+    "./commands/command-menu/options-fold": {
+      "molstar-src": "./src/commands/command-menu/options-fold.tsx",
+      "types": "./lib/commands/command-menu/options-fold.d.ts",
+      "import": "./lib/commands/command-menu/options-fold.js"
+    },
+    "./commands/command-menu/rows": {
+      "molstar-src": "./src/commands/command-menu/rows.tsx",
+      "types": "./lib/commands/command-menu/rows.d.ts",
+      "import": "./lib/commands/command-menu/rows.js"
+    },
+    "./commands/command-menu/sentence": {
+      "molstar-src": "./src/commands/command-menu/sentence.tsx",
+      "types": "./lib/commands/command-menu/sentence.d.ts",
+      "import": "./lib/commands/command-menu/sentence.js"
+    },
+    "./commands/command-menu/sentence-mode": {
+      "molstar-src": "./src/commands/command-menu/sentence-mode.tsx",
+      "types": "./lib/commands/command-menu/sentence-mode.d.ts",
+      "import": "./lib/commands/command-menu/sentence-mode.js"
+    },
+    "./commands/help-view": {
+      "molstar-src": "./src/commands/help-view.tsx",
+      "types": "./lib/commands/help-view.d.ts",
+      "import": "./lib/commands/help-view.js"
+    },
+    "./components/action/action": {
+      "molstar-src": "./src/components/action/action.ts",
+      "types": "./lib/components/action/action.d.ts",
+      "import": "./lib/components/action/action.js"
+    },
+    "./components/action-footer/action-footer": {
+      "molstar-src": "./src/components/action-footer/action-footer.tsx",
+      "types": "./lib/components/action-footer/action-footer.d.ts",
+      "import": "./lib/components/action-footer/action-footer.js"
+    },
+    "./components/breadcrumb/breadcrumb": {
+      "molstar-src": "./src/components/breadcrumb/breadcrumb.tsx",
+      "types": "./lib/components/breadcrumb/breadcrumb.d.ts",
+      "import": "./lib/components/breadcrumb/breadcrumb.js"
+    },
+    "./components/busy/busy": {
+      "molstar-src": "./src/components/busy/busy.tsx",
+      "types": "./lib/components/busy/busy.d.ts",
+      "import": "./lib/components/busy/busy.js"
+    },
+    "./components/button/button": {
+      "molstar-src": "./src/components/button/button.tsx",
+      "types": "./lib/components/button/button.d.ts",
+      "import": "./lib/components/button/button.js"
+    },
+    "./components/caption/caption": {
+      "molstar-src": "./src/components/caption/caption.tsx",
+      "types": "./lib/components/caption/caption.d.ts",
+      "import": "./lib/components/caption/caption.js"
+    },
+    "./components/card/floating-card": {
+      "molstar-src": "./src/components/card/floating-card.tsx",
+      "types": "./lib/components/card/floating-card.d.ts",
+      "import": "./lib/components/card/floating-card.js"
+    },
+    "./components/choices/choices": {
+      "molstar-src": "./src/components/choices/choices.tsx",
+      "types": "./lib/components/choices/choices.d.ts",
+      "import": "./lib/components/choices/choices.js"
+    },
+    "./components/color/color-picker": {
+      "molstar-src": "./src/components/color/color-picker.tsx",
+      "types": "./lib/components/color/color-picker.d.ts",
+      "import": "./lib/components/color/color-picker.js"
+    },
+    "./components/context-menu/open-menu": {
+      "molstar-src": "./src/components/context-menu/open-menu.tsx",
+      "types": "./lib/components/context-menu/open-menu.d.ts",
+      "import": "./lib/components/context-menu/open-menu.js"
+    },
+    "./components/corner-stack/corner-stack": {
+      "molstar-src": "./src/components/corner-stack/corner-stack.tsx",
+      "types": "./lib/components/corner-stack/corner-stack.d.ts",
+      "import": "./lib/components/corner-stack/corner-stack.js"
+    },
+    "./components/crop/crop": {
+      "molstar-src": "./src/components/crop/crop.tsx",
+      "types": "./lib/components/crop/crop.d.ts",
+      "import": "./lib/components/crop/crop.js"
+    },
+    "./components/cut-text/cut-middle": {
+      "molstar-src": "./src/components/cut-text/cut-middle.tsx",
+      "types": "./lib/components/cut-text/cut-middle.d.ts",
+      "import": "./lib/components/cut-text/cut-middle.js"
+    },
+    "./components/cut-text/cut-text": {
+      "molstar-src": "./src/components/cut-text/cut-text.tsx",
+      "types": "./lib/components/cut-text/cut-text.d.ts",
+      "import": "./lib/components/cut-text/cut-text.js"
+    },
+    "./components/expandable/expandable": {
+      "molstar-src": "./src/components/expandable/expandable.tsx",
+      "types": "./lib/components/expandable/expandable.d.ts",
+      "import": "./lib/components/expandable/expandable.js"
+    },
+    "./components/field/choice-row": {
+      "molstar-src": "./src/components/field/choice-row.tsx",
+      "types": "./lib/components/field/choice-row.d.ts",
+      "import": "./lib/components/field/choice-row.js"
+    },
+    "./components/field/fact-row": {
+      "molstar-src": "./src/components/field/fact-row.tsx",
+      "types": "./lib/components/field/fact-row.d.ts",
+      "import": "./lib/components/field/fact-row.js"
+    },
+    "./components/field/field-binding": {
+      "molstar-src": "./src/components/field/field-binding.ts",
+      "types": "./lib/components/field/field-binding.d.ts",
+      "import": "./lib/components/field/field-binding.js"
+    },
+    "./components/field/field-edit": {
+      "molstar-src": "./src/components/field/field-edit.ts",
+      "types": "./lib/components/field/field-edit.d.ts",
+      "import": "./lib/components/field/field-edit.js"
+    },
+    "./components/field/interval": {
+      "molstar-src": "./src/components/field/interval.tsx",
+      "types": "./lib/components/field/interval.d.ts",
+      "import": "./lib/components/field/interval.js"
+    },
+    "./components/field/number-field": {
+      "molstar-src": "./src/components/field/number-field.tsx",
+      "types": "./lib/components/field/number-field.d.ts",
+      "import": "./lib/components/field/number-field.js"
+    },
+    "./components/field/number-input": {
+      "molstar-src": "./src/components/field/number-input.tsx",
+      "types": "./lib/components/field/number-input.d.ts",
+      "import": "./lib/components/field/number-input.js"
+    },
+    "./components/field/row": {
+      "molstar-src": "./src/components/field/row.tsx",
+      "types": "./lib/components/field/row.d.ts",
+      "import": "./lib/components/field/row.js"
+    },
+    "./components/field/slider": {
+      "molstar-src": "./src/components/field/slider.tsx",
+      "types": "./lib/components/field/slider.d.ts",
+      "import": "./lib/components/field/slider.js"
+    },
+    "./components/file-drop/file-drop": {
+      "molstar-src": "./src/components/file-drop/file-drop.tsx",
+      "types": "./lib/components/file-drop/file-drop.d.ts",
+      "import": "./lib/components/file-drop/file-drop.js"
+    },
+    "./components/histogram/histogram": {
+      "molstar-src": "./src/components/histogram/histogram.tsx",
+      "types": "./lib/components/histogram/histogram.d.ts",
+      "import": "./lib/components/histogram/histogram.js"
+    },
+    "./components/hover-label/hover-label": {
+      "molstar-src": "./src/components/hover-label/hover-label.tsx",
+      "types": "./lib/components/hover-label/hover-label.d.ts",
+      "import": "./lib/components/hover-label/hover-label.js"
+    },
+    "./components/item-line/item-line": {
+      "molstar-src": "./src/components/item-line/item-line.tsx",
+      "types": "./lib/components/item-line/item-line.d.ts",
+      "import": "./lib/components/item-line/item-line.js"
+    },
+    "./components/legend/color-legend": {
+      "molstar-src": "./src/components/legend/color-legend.tsx",
+      "types": "./lib/components/legend/color-legend.d.ts",
+      "import": "./lib/components/legend/color-legend.js"
+    },
+    "./components/legend/legend": {
+      "molstar-src": "./src/components/legend/legend.tsx",
+      "types": "./lib/components/legend/legend.d.ts",
+      "import": "./lib/components/legend/legend.js"
+    },
+    "./components/meter/meter": {
+      "molstar-src": "./src/components/meter/meter.tsx",
+      "types": "./lib/components/meter/meter.d.ts",
+      "import": "./lib/components/meter/meter.js"
+    },
+    "./components/playback/playback-bar": {
+      "molstar-src": "./src/components/playback/playback-bar.tsx",
+      "types": "./lib/components/playback/playback-bar.d.ts",
+      "import": "./lib/components/playback/playback-bar.js"
+    },
+    "./components/playback/playback-deck": {
+      "molstar-src": "./src/components/playback/playback-deck.tsx",
+      "types": "./lib/components/playback/playback-deck.d.ts",
+      "import": "./lib/components/playback/playback-deck.js"
+    },
+    "./components/playback/playback-parts": {
+      "molstar-src": "./src/components/playback/playback-parts.tsx",
+      "types": "./lib/components/playback/playback-parts.d.ts",
+      "import": "./lib/components/playback/playback-parts.js"
+    },
+    "./components/playback/step-card": {
+      "molstar-src": "./src/components/playback/step-card.tsx",
+      "types": "./lib/components/playback/step-card.d.ts",
+      "import": "./lib/components/playback/step-card.js"
+    },
+    "./components/playback/stepper": {
+      "molstar-src": "./src/components/playback/stepper.tsx",
+      "types": "./lib/components/playback/stepper.d.ts",
+      "import": "./lib/components/playback/stepper.js"
+    },
+    "./components/playback/timeline-row": {
+      "molstar-src": "./src/components/playback/timeline-row.tsx",
+      "types": "./lib/components/playback/timeline-row.d.ts",
+      "import": "./lib/components/playback/timeline-row.js"
+    },
+    "./components/popover/floating": {
+      "molstar-src": "./src/components/popover/floating.tsx",
+      "types": "./lib/components/popover/floating.d.ts",
+      "import": "./lib/components/popover/floating.js"
+    },
+    "./components/popover/popover": {
+      "molstar-src": "./src/components/popover/popover.tsx",
+      "types": "./lib/components/popover/popover.d.ts",
+      "import": "./lib/components/popover/popover.js"
+    },
+    "./components/scroll-area/scroll-area": {
+      "molstar-src": "./src/components/scroll-area/scroll-area.tsx",
+      "types": "./lib/components/scroll-area/scroll-area.d.ts",
+      "import": "./lib/components/scroll-area/scroll-area.js"
+    },
+    "./components/segmented/narrow": {
+      "molstar-src": "./src/components/segmented/narrow.tsx",
+      "types": "./lib/components/segmented/narrow.d.ts",
+      "import": "./lib/components/segmented/narrow.js"
+    },
+    "./components/segmented/segmented": {
+      "molstar-src": "./src/components/segmented/segmented.tsx",
+      "types": "./lib/components/segmented/segmented.d.ts",
+      "import": "./lib/components/segmented/segmented.js"
+    },
+    "./components/segmented/strip": {
+      "molstar-src": "./src/components/segmented/strip.tsx",
+      "types": "./lib/components/segmented/strip.d.ts",
+      "import": "./lib/components/segmented/strip.js"
+    },
+    "./components/select/select": {
+      "molstar-src": "./src/components/select/select.tsx",
+      "types": "./lib/components/select/select.d.ts",
+      "import": "./lib/components/select/select.js"
+    },
+    "./components/skeleton/skeleton": {
+      "molstar-src": "./src/components/skeleton/skeleton.tsx",
+      "types": "./lib/components/skeleton/skeleton.d.ts",
+      "import": "./lib/components/skeleton/skeleton.js"
+    },
+    "./components/stage-block/stage-block": {
+      "molstar-src": "./src/components/stage-block/stage-block.tsx",
+      "types": "./lib/components/stage-block/stage-block.d.ts",
+      "import": "./lib/components/stage-block/stage-block.js"
+    },
+    "./components/swatches/swatches": {
+      "molstar-src": "./src/components/swatches/swatches.tsx",
+      "types": "./lib/components/swatches/swatches.d.ts",
+      "import": "./lib/components/swatches/swatches.js"
+    },
+    "./components/switch/switch": {
+      "molstar-src": "./src/components/switch/switch.tsx",
+      "types": "./lib/components/switch/switch.d.ts",
+      "import": "./lib/components/switch/switch.js"
+    },
+    "./components/table/table": {
+      "molstar-src": "./src/components/table/table.tsx",
+      "types": "./lib/components/table/table.d.ts",
+      "import": "./lib/components/table/table.js"
+    },
+    "./components/tabs/tabs": {
+      "molstar-src": "./src/components/tabs/tabs.tsx",
+      "types": "./lib/components/tabs/tabs.d.ts",
+      "import": "./lib/components/tabs/tabs.js"
+    },
+    "./components/text-input/text-input": {
+      "molstar-src": "./src/components/text-input/text-input.tsx",
+      "types": "./lib/components/text-input/text-input.d.ts",
+      "import": "./lib/components/text-input/text-input.js"
+    },
+    "./components/toolbar/toolbar": {
+      "molstar-src": "./src/components/toolbar/toolbar.tsx",
+      "types": "./lib/components/toolbar/toolbar.d.ts",
+      "import": "./lib/components/toolbar/toolbar.js"
+    },
+    "./components/transfer-function/transfer-function": {
+      "molstar-src": "./src/components/transfer-function/transfer-function.tsx",
+      "types": "./lib/components/transfer-function/transfer-function.d.ts",
+      "import": "./lib/components/transfer-function/transfer-function.js"
+    },
+    "./components/tree/tree": {
+      "molstar-src": "./src/components/tree/tree.tsx",
+      "types": "./lib/components/tree/tree.d.ts",
+      "import": "./lib/components/tree/tree.js"
+    },
+    "./components/view/blocks": {
+      "molstar-src": "./src/components/view/blocks.tsx",
+      "types": "./lib/components/view/blocks.d.ts",
+      "import": "./lib/components/view/blocks.js"
+    },
+    "./components/view/pinned-header": {
+      "molstar-src": "./src/components/view/pinned-header.tsx",
+      "types": "./lib/components/view/pinned-header.d.ts",
+      "import": "./lib/components/view/pinned-header.js"
+    },
+    "./components/view/row": {
+      "molstar-src": "./src/components/view/row.tsx",
+      "types": "./lib/components/view/row.d.ts",
+      "import": "./lib/components/view/row.js"
+    },
+    "./components/view/row-more": {
+      "molstar-src": "./src/components/view/row-more.tsx",
+      "types": "./lib/components/view/row-more.d.ts",
+      "import": "./lib/components/view/row-more.js"
+    },
+    "./components/view/switch-row": {
+      "molstar-src": "./src/components/view/switch-row.tsx",
+      "types": "./lib/components/view/switch-row.d.ts",
+      "import": "./lib/components/view/switch-row.js"
+    },
+    "./components/virtual-list/recycled-list": {
+      "molstar-src": "./src/components/virtual-list/recycled-list.tsx",
+      "types": "./lib/components/virtual-list/recycled-list.d.ts",
+      "import": "./lib/components/virtual-list/recycled-list.js"
+    },
+    "./components/virtual-list/virtual-list": {
+      "molstar-src": "./src/components/virtual-list/virtual-list.tsx",
+      "types": "./lib/components/virtual-list/virtual-list.d.ts",
+      "import": "./lib/components/virtual-list/virtual-list.js"
+    },
+    "./components/zoom/zoom-view": {
+      "molstar-src": "./src/components/zoom/zoom-view.tsx",
+      "types": "./lib/components/zoom/zoom-view.d.ts",
+      "import": "./lib/components/zoom/zoom-view.js"
+    },
+    "./dom": {
+      "molstar-src": "./src/dom/index.ts",
+      "types": "./lib/dom/index.d.ts",
+      "import": "./lib/dom/index.js"
+    },
+    "./forms/params/extra-controls": {
+      "molstar-src": "./src/forms/params/extra-controls.tsx",
+      "types": "./lib/forms/params/extra-controls.d.ts",
+      "import": "./lib/forms/params/extra-controls.js"
+    },
+    "./forms/params/help": {
+      "molstar-src": "./src/forms/params/help.tsx",
+      "types": "./lib/forms/params/help.d.ts",
+      "import": "./lib/forms/params/help.js"
+    },
+    "./forms/params/options-form": {
+      "molstar-src": "./src/forms/params/options-form.tsx",
+      "types": "./lib/forms/params/options-form.d.ts",
+      "import": "./lib/forms/params/options-form.js"
+    },
+    "./forms/params/params-form": {
+      "molstar-src": "./src/forms/params/params-form.tsx",
+      "types": "./lib/forms/params/params-form.d.ts",
+      "import": "./lib/forms/params/params-form.js"
+    },
+    "./forms/params/presets": {
+      "molstar-src": "./src/forms/params/presets.tsx",
+      "types": "./lib/forms/params/presets.d.ts",
+      "import": "./lib/forms/params/presets.js"
+    },
+    "./history/history-view": {
+      "molstar-src": "./src/history/history-view.tsx",
+      "types": "./lib/history/history-view.d.ts",
+      "import": "./lib/history/history-view.js"
+    },
+    "./log/log-view": {
+      "molstar-src": "./src/log/log-view.tsx",
+      "types": "./lib/log/log-view.d.ts",
+      "import": "./lib/log/log-view.js"
+    },
+    "./react": {
+      "molstar-src": "./src/react/index.ts",
+      "types": "./lib/react/index.d.ts",
+      "import": "./lib/react/index.js"
+    },
+    "./shell/pane-label": {
+      "molstar-src": "./src/shell/pane-label.tsx",
+      "types": "./lib/shell/pane-label.d.ts",
+      "import": "./lib/shell/pane-label.js"
+    },
+    "./shell/section-list": {
+      "molstar-src": "./src/shell/section-list.tsx",
+      "types": "./lib/shell/section-list.d.ts",
+      "import": "./lib/shell/section-list.js"
+    },
+    "./shell/kept-frame": {
+      "molstar-src": "./src/shell/kept-frame.tsx",
+      "types": "./lib/shell/kept-frame.d.ts",
+      "import": "./lib/shell/kept-frame.js"
+    },
+    "./shell/shell-view": {
+      "molstar-src": "./src/shell/shell-view.tsx",
+      "types": "./lib/shell/shell-view.d.ts",
+      "import": "./lib/shell/shell-view.js"
+    },
+    "./shell/view-frame": {
+      "molstar-src": "./src/shell/view-frame.tsx",
+      "types": "./lib/shell/view-frame.d.ts",
+      "import": "./lib/shell/view-frame.js"
+    },
+    "./stage/empty-stage": {
+      "molstar-src": "./src/stage/empty-stage.tsx",
+      "types": "./lib/stage/empty-stage.d.ts",
+      "import": "./lib/stage/empty-stage.js"
+    },
+    "./stage/stage": {
+      "molstar-src": "./src/stage/stage.tsx",
+      "types": "./lib/stage/stage.d.ts",
+      "import": "./lib/stage/stage.js"
+    },
+    "./stage/toolbar": {
+      "molstar-src": "./src/stage/toolbar.tsx",
+      "types": "./lib/stage/toolbar.d.ts",
+      "import": "./lib/stage/toolbar.js"
+    },
+    "./stage/toolbar-line": {
+      "molstar-src": "./src/stage/toolbar-line.tsx",
+      "types": "./lib/stage/toolbar-line.d.ts",
+      "import": "./lib/stage/toolbar-line.js"
+    },
+    "./status/selection-bar": {
+      "molstar-src": "./src/status/selection-bar.tsx",
+      "types": "./lib/status/selection-bar.d.ts",
+      "import": "./lib/status/selection-bar.js"
+    },
+    "./status/selection-summary": {
+      "molstar-src": "./src/status/selection-summary.tsx",
+      "types": "./lib/status/selection-summary.d.ts",
+      "import": "./lib/status/selection-summary.js"
+    },
+    "./status/status-line": {
+      "molstar-src": "./src/status/status-line.tsx",
+      "types": "./lib/status/status-line.d.ts",
+      "import": "./lib/status/status-line.js"
+    },
+    "./status/task-list": {
+      "molstar-src": "./src/status/task-list.tsx",
+      "types": "./lib/status/task-list.d.ts",
+      "import": "./lib/status/task-list.js"
+    },
+    "./styles/foundations.css": "./src/styles/foundations.css",
+    "./testing/*": {
+      "molstar-src": "./src/testing/*.ts"
+    },
+    "./_stories/*": null,
+    "./_test/*": null,
+    "./commands/_stories/*": null,
+    "./commands/_test/*": null,
+    "./commands/command-menu/_stories/*": null,
+    "./commands/command-menu/_test/*": null,
+    "./commands/command-menu/find-mode": null,
+    "./commands/command-menu/search-box": null,
+    "./components/action-footer/_stories/*": null,
+    "./components/action-footer/_test/*": null,
+    "./components/action/_test/*": null,
+    "./components/breadcrumb/_stories/*": null,
+    "./components/breadcrumb/_test/*": null,
+    "./components/busy/_test/*": null,
+    "./components/button/_stories/*": null,
+    "./components/button/_test/*": null,
+    "./components/caption/_stories/*": null,
+    "./components/caption/_test/*": null,
+    "./components/card/_stories/*": null,
+    "./components/card/_test/*": null,
+    "./components/choices/_stories/*": null,
+    "./components/choices/_test/*": null,
+    "./components/color/_stories/*": null,
+    "./components/color/_test/*": null,
+    "./components/context-menu/_stories/*": null,
+    "./components/context-menu/_test/*": null,
+    "./components/context-menu/menu-level": null,
+    "./components/corner-stack/_test/*": null,
+    "./components/crop/_stories/*": null,
+    "./components/crop/_test/*": null,
+    "./components/cut-text/_stories/*": null,
+    "./components/cut-text/_test/*": null,
+    "./components/expandable/_stories/*": null,
+    "./components/expandable/_test/*": null,
+    "./components/field/_stories/*": null,
+    "./components/field/_test/*": null,
+    "./components/histogram/_stories/*": null,
+    "./components/histogram/_test/*": null,
+    "./components/hover-label/_stories/*": null,
+    "./components/hover-label/_test/*": null,
+    "./components/icon/_stories/*": null,
+    "./components/icon/_test/*": null,
+    "./components/item-line/_stories/*": null,
+    "./components/item-line/_test/*": null,
+    "./components/legend/_stories/*": null,
+    "./components/legend/_test/*": null,
+    "./components/markdown/_stories/*": null,
+    "./components/markdown/_test/*": null,
+    "./components/meter/_stories/*": null,
+    "./components/meter/_test/*": null,
+    "./components/paint/_test/*": null,
+    "./components/playback/_stories/*": null,
+    "./components/playback/_test/*": null,
+    "./components/playback/step-list": null,
+    "./components/popover/_stories/*": null,
+    "./components/popover/_test/*": null,
+    "./components/reorder/_stories/*": null,
+    "./components/reorder/_test/*": null,
+    "./components/scroll-area/_stories/*": null,
+    "./components/scroll-area/_test/*": null,
+    "./components/segmented/_stories/*": null,
+    "./components/segmented/_test/*": null,
+    "./components/select/_stories/*": null,
+    "./components/select/_test/*": null,
+    "./components/selection/_test/*": null,
+    "./components/skeleton/_stories/*": null,
+    "./components/skeleton/_test/*": null,
+    "./components/swatches/_stories/*": null,
+    "./components/swatches/_test/*": null,
+    "./components/table/_stories/*": null,
+    "./components/table/_test/*": null,
+    "./components/tabs/_stories/*": null,
+    "./components/tabs/_test/*": null,
+    "./components/text-input/_stories/*": null,
+    "./components/text-input/_test/*": null,
+    "./components/toolbar/_stories/*": null,
+    "./components/toolbar/_test/*": null,
+    "./components/tooltip/_stories/*": null,
+    "./components/tooltip/_test/*": null,
+    "./components/transfer-function/_stories/*": null,
+    "./components/transfer-function/_test/*": null,
+    "./components/tree/_stories/*": null,
+    "./components/tree/_test/*": null,
+    "./components/tree/row": null,
+    "./components/view/_stories/*": null,
+    "./components/view/_test/*": null,
+    "./components/virtual-list/_stories/*": null,
+    "./components/virtual-list/_test/*": null,
+    "./components/zoom/_stories/*": null,
+    "./components/zoom/_test/*": null,
+    "./dom/_test/*": null,
+    "./elements/_stories/*": null,
+    "./elements/_test/*": null,
+    "./forms/_test/*": null,
+    "./forms/params/_stories/*": null,
+    "./forms/params/_test/*": null,
+    "./forms/params/multi-select-dialog": null,
+    "./forms/params/params-changed": null,
+    "./forms/params/params-fields": null,
+    "./forms/params/params-folds": null,
+    "./forms/params/params-list": null,
+    "./forms/params/params-place": null,
+    "./forms/params/params-row-wrap": null,
+    "./forms/params/params-rows": null,
+    "./history/_stories/*": null,
+    "./history/_test/*": null,
+    "./input/_stories/*": null,
+    "./input/_test/*": null,
+    "./keys/_test/*": null,
+    "./log/_stories/*": null,
+    "./log/_test/*": null,
+    "./log/log-entry": null,
+    "./picture/_test/*": null,
+    "./react/_test/*": null,
+    "./shell/_stories/*": null,
+    "./shell/_test/*": null,
+    "./shell/badge": null,
+    "./shell/band-view": null,
+    "./shell/compact-view": null,
+    "./shell/dock-drag": null,
+    "./shell/dock-session": null,
+    "./shell/dock-tree": null,
+    "./shell/docking-view": null,
+    "./shell/folds-view": null,
+    "./shell/free-rect": null,
+    "./shell/give-way": null,
+    "./shell/layers-view": null,
+    "./shell/pane-across-bar": null,
+    "./shell/placements-view": null,
+    "./shell/put-back-view": null,
+    "./shell/rail-view": null,
+    "./shell/region-view": null,
+    "./shell/windows-view": null,
+    "./stage/_stories/*": null,
+    "./stage/_test/*": null,
+    "./stage/line-items": null,
+    "./status/_stories/*": null,
+    "./status/_test/*": null,
+    "./styles/_test/*": null,
+    "./testing/_test/*": null,
+    "./text/_test/*": null
+  },
+  "files": [
+    "lib",
+    "src",
+    "!**/_test/**",
+    "!**/_spec/**",
+    "!**/_stories/**",
+    "!**/testing/**",
+    "!**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b",
+    "test:perf": "vitest run --config vitest.perf.config.ts",
+    "test:browser": "tsc -p tsconfig.browser.json && vitest run --config vitest.browser.config.ts",
+    "typecheck:storybook": "tsc -p tsconfig.storybook.json",
+    "styles": "node scripts/css.mjs",
+    "styles:check": "node scripts/css.mjs --check",
+    "size": "node _measure/sizes.mjs",
+    "styles:watch": "node scripts/css.mjs --watch",
+    "icons": "node scripts/icons.mjs",
+    "icons:check": "node scripts/icons.mjs --check"
+  },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "tslib": "catalog:"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@molstar/test-harness": "workspace:^",
+    "@storybook/addon-docs": "catalog:",
+    "@storybook/web-components-vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/webxr": "catalog:",
+    "axe-core": "catalog:",
+    "lightningcss": "catalog:",
+    "lucide-static": "catalog:",
+    "playwright": "catalog:",
+    "preact": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  }
+}

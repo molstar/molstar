@@ -10,8 +10,8 @@
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { deepEqual } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
-import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
+import type { PluginContext } from '@molstar/engine/context';
+import { StructureComponent } from '@molstar/engine/state/transforms/structure/selection';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { type HiddenContent, HiddenContentsTag, hiddenContentsOf, type StructSceneModel } from '../../models/scene.js';

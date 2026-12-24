@@ -6,9 +6,9 @@
  */
 
 import { debounceTime } from 'rxjs/operators';
-import { PluginStateAnimation } from '@molstar/plugin/state/animation/model';
-import { PluginComponent } from '@molstar/plugin/state/component';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateAnimation } from '@molstar/engine/state/animation/model';
+import { PluginComponent } from '@molstar/engine/state/component';
+import { PluginContext } from '@molstar/engine/context';
 import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { DefaultVideoSampleLevel, encodeVideoAnimation } from '@molstar/video-export-extension/encoder';

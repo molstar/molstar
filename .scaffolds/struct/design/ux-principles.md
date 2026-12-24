@@ -49,7 +49,7 @@ without inheriting the look.
   for a state that does not exist yet. Why: an empty viewer is the splash and Home, not a cockpit. **The rail is the
   exception, and stable**: Scene, Selection and Snapshots stay on it with nothing loaded, each with its empty state
   (`viewerSpec.rail.hideEmpty`: off), so the hand's path to a tab never moves.
-- **The glass splash is the one empty state of the canvas.** `@molstar/ui`'s `GlassEmptyMark`: after the stage's wait
+- **The glass splash is the one empty state of the canvas.** The viewer's `GlassEmptyMark`: after the stage's wait
   (empty and idle; a load never flashes it), reduced motion as one still frame, a click on it gathers it again. No other
   mark. Why: the author's "use only the glass version".
 
@@ -154,7 +154,7 @@ without inheriting the look.
   Only a check on what is typed before anything runs stays at the field, and a failure that is a thing's lasting state
   (a failed cell, a failed stream) stays as a mark on its row, its message posted once when it happens
   (visual-language.md B9).
-- **Long and many are normal**: long names fade at the row's end with the full name in the tooltip; lists past a screen
+- **Long and many are normal**: long names are cut after a whole word with "…", with the full name in the tooltip; lists past a screen
   are virtual; groups past a handful show the first few and "Show all (N)".
 - **A tooltip, once shown, follows the pointer within its group**: moving to the next item of the same tooltip group
   (a toolbar, a menu, a list's or a tree's rows, a tab strip) shows its tip at once, never hiding and waiting out the
@@ -399,8 +399,8 @@ to fill per surface. Built: none; planned with the first slice that draws.
 
 | Decision                                         | Where                  |
 | ------------------------------------------------ | ---------------------- |
-| shared hover, selection, focus models            | plugin › Models        |
-| everything a command; results in words           | plugin › Commands      |
+| shared hover, selection, focus models            | plugin/commands › Models        |
+| everything a command; results in words           | plugin/commands › Commands      |
 | the interaction matrix                           | viewer › Interaction   |
 | custom command UI and row rules                  | viewer › Views         |
-| keyboard, compact, themes, accessibility targets | viewer › Accessibility |
+| keyboard, compact, themes, accessibility targets | viewer/panels › Accessibility |

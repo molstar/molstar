@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -16,8 +22,8 @@ async function withFixture(map, symbols, run) {
   try {
     const files = {
       ...sources,
-      '.v6/plans/migration-map.json': JSON.stringify(map),
-      '.v6/plans/migration-symbols.json': JSON.stringify(symbols),
+      'scripts/workspace/data/migration-map.json': JSON.stringify(map),
+      'scripts/workspace/data/migration-symbols.json': JSON.stringify(symbols),
     };
     for (const [file, text] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(root, file)), { recursive: true });

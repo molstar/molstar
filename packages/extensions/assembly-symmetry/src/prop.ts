@@ -1,7 +1,8 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -13,7 +14,7 @@ import { CustomStructureProperty } from '@molstar/model/props/common/custom-stru
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import type { ReadonlyVec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { SetUtils } from '@molstar/core/util/set';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { compile } from '@molstar/model/script/runtime/query/compiler';
 import { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 import { Asset } from '@molstar/core/util/assets';

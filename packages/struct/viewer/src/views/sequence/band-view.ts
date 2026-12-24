@@ -11,10 +11,11 @@
 // mounted (the plugin composes Seq* headless, without it). The legend (the band's colors, while the Sequence node's
 // Legend is on) is a row under the tracks, in the same ink. Loaded at the band's first show.
 
+import { ScrollArea } from '@molstar/ui/components/scroll-area/scroll-area';
+import { createRoot } from '@molstar/ui/dom';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import type { CanvasInk } from '@molstar/ui/stage/canvas-ink';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
-import { readCssTokens } from '@molstar/seq-viewer/canvas';
 import { NavigatorProvider } from '@molstar/seq-viewer/behaviors';
 import { defineViewerExtension } from '@molstar/seq-viewer/extension';
 import { mountCanvas } from '@molstar/seq-viewer/mount';
@@ -29,15 +30,16 @@ export const BandAttribute = 'data-struct-sequence-band';
 export const LegendAttribute = 'data-struct-sequence-legend';
 
 // The band's layout (viewer › Sequence, Join): it fills its pane however tall the pane is resized (one background below
-// the tracks, the band's, never the pane's own), scrolls the chains that outgrow it, and insets its tracks.
+// the tracks, the band's, never the pane's own), scrolls the chains that outgrow it (`ScrollArea`), and insets its tracks.
 defineStyles(
   'struct-viewer/sequence-band',
   `@layer msui.components {
   [${BandAttribute}] {
     height: 100%;
     flex: 1 0 auto;
-    overflow-x: hidden;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     box-sizing: border-box;
     /* No padding of its own: Seq*'s frame insets the tracks' wells 8px from the band's edges, the stage's toolbar's
        inset from the canvas's (the author: "the padding/margin around the sequence is bigger than for the toolbar") */
@@ -54,7 +56,7 @@ export const BandBrush = defineViewerExtension({
   id: 'struct-band',
   version: '1.0.0',
   // the language versions it was written against (its only part is a behavior: no entry of the language's)
-  requires: '0.12',
+  requires: '0.14',
   registry: [],
   behaviors: [{ provider: NavigatorProvider }],
 });
@@ -123,9 +125,13 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   el.setAttribute(BandAttribute, '');
   host.append(el);
   const offs: (() => void)[] = [];
-  let container: Element | undefined;
+  // what it scrolls: its bar in a gutter of its own, never over a letter; at its end the wheel goes on (ui styles §8.4)
+  const rows = host.ownerDocument.createElement('div');
+  createRoot((dispose) => {
+    el.append(ScrollArea({ gutter: true, chain: true, fade: false, children: rows }) as HTMLElement);
+    offs.push(dispose);
+  });
   let gone = false;
-  let viewerOf: { setTokens(t: ReturnType<typeof readCssTokens>): boolean } | undefined;
   // the band's own inset over its tracks (its padding, as laid out; none in a DOM with no layout): read at the mount
   // and at each ink, never a frame
   const readInset = () => Number.parseFloat(el.ownerDocument.defaultView?.getComputedStyle(el).paddingTop ?? '') || 0;
@@ -133,14 +139,13 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
   /** Says the band's room again (its inset or its pane moved): set once the viewer is mounted. */
   let roomChanged = () => {};
   if (stage) {
-    // the canvas's color and ink: Seq* reads its tokens from the nearest `data-msui-theme` (its theme's source), and
-    // again here at each ink (a color of the same theme moves no attribute it watches)
+    // the canvas's color and ink: Seq* reads its tokens from here (its theme's source), and again as they change (it
+    // follows the theme and the colors set around it)
     const sub = stage.ink.subscribe((ink) => {
       // visual-language-ignore: the band's backdrop is the canvas's own color (the app's), as the stage's band is
       el.style.background = ink.color;
       for (const [k, v] of Object.entries(inkProperties(ink))) el.style.setProperty(k, v);
       el.setAttribute('data-msui-theme', ink.theme);
-      if (container && viewerOf) viewerOf.setTokens(readCssTokens(container));
       inset = readInset();
       roomChanged();
     });
@@ -151,9 +156,7 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       if (gone) return;
       // a page with no 2D canvas (a test's DOM) has no band to draw: the pane stays empty, the plugin's link stays
       try {
-        offs.push(mountCanvas(viewer, el));
-        container = el.firstElementChild ?? undefined;
-        viewerOf = viewer;
+        offs.push(mountCanvas(viewer, rows));
       } catch {
         el.setAttribute('data-unavailable', '');
       }
@@ -164,22 +167,21 @@ export function mountBand(plugin: StructPlugin, host: HTMLElement, stage?: Stage
       const tell = () => {
         if (viewer.height > 0) wanted.set(viewer.height + legend + inset);
       };
-      // the band's room (its pane's height, else its host's) less its inset and legend: what a text fills (Seq*'s
+      // the band's room (its host's height) less its inset and legend: what a text fills (Seq*'s
       // `setFillHeight`: its lines wrap across the width and scroll inside past it, one scrollbar)
-      const pane = host.closest('[data-pane]') ?? host;
       roomChanged = () => {
-        const room = (pane as HTMLElement).clientHeight;
+        const room = host.clientHeight;
         viewer.setFillHeight(room > 0 ? Math.max(0, room - inset - legend) : undefined);
       };
       const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(() => roomChanged()) : undefined;
-      resized?.observe(pane);
+      resized?.observe(host);
       roomChanged();
       offs.push(() => {
         resized?.disconnect();
         viewer.setFillHeight(undefined);
       });
       offs.push(
-        legendRow(plugin, viewer, el, (px) => {
+        legendRow(plugin, viewer, rows, (px) => {
           legend = px;
           roomChanged();
           tell();

@@ -1,0 +1,82 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* Compact (below its compact width): the main area over a bottom sheet holding the views; a bar of buttons under it. */
+.compact {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sheet {
+  display: flex;
+  flex: 0 0 min(45cqh, 420px);
+  flex-direction: column;
+  min-height: 0;
+  background: var(--msui-surface);
+  box-shadow: inset 0 1px 0 var(--msui-shell-line);
+
+  &[data-open="false"] {
+    flex-basis: auto;
+  }
+}
+
+.content {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* The sheet's bar: its buttons a touch target tall (44: compact is for touch), labelled: each as wide as its label
+   asks and an equal share of the rest (the view keeps them few enough for 44 each, the others under More); out of room, the
+   labels are cut (styles §10). */
+.bar {
+  --msui-icon-size: var(--msui-icon);
+
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  height: calc(11 * var(--msui-unit));
+  padding-inline: var(--msui-surface-pad);
+  box-shadow: inset 0 1px 0 var(--msui-shell-line);
+}
+
+.tabs {
+  display: contents;
+}
+
+.button {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-width: 0;
+  padding-inline: calc(var(--msui-unit) / 2);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+
+  /* its menu is open */
+  &[aria-expanded="true"] {
+    color: var(--msui-text);
+  }
+
+  &[aria-selected="true"] {
+    color: var(--msui-accent);
+  }
+}
+
+.label {
+  max-width: 100%;
+}

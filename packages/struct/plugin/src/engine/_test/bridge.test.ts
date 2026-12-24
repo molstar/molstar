@@ -7,8 +7,8 @@
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Task } from '@molstar/core/task';
-import type { PluginContext } from '@molstar/plugin/context';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import type { PluginContext } from '@molstar/engine/context';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { EngineBridge, type EngineDataChange } from '../bridge.js';
 import { composeEngineSpec, createEngine } from '../spec.js';
 import { load1cbs, MinimalParts } from './fixture.js';

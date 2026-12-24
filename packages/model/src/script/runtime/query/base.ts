@@ -1,12 +1,12 @@
 /**
- * Copyright (c) 2018 Mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 Mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Expression } from '@molstar/query-language/language/expression';
+import { Expression } from '@molstar/struct-query-language/language/expression';
 import { QueryContext, type QueryFn, Structure } from '@molstar/model/model/structure';
-import type { MSymbol } from '@molstar/query-language/language/symbol';
+import type { MSymbol } from '@molstar/struct-query-language/language/symbol';
 import type { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
 
 /**

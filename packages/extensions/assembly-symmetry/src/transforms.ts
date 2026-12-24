@@ -13,13 +13,13 @@ import {
   AssemblySymmetryDataParams,
 } from './prop.js';
 import { AssemblySymmetryParams, AssemblySymmetryRepresentation } from './representation.js';
-import { PluginStateTransform, PluginStateObject } from '@molstar/plugin/state/objects';
+import { PluginStateTransform, PluginStateObject } from '@molstar/engine/state/objects';
 import { Task } from '@molstar/core/task';
-import { PluginConfigItem } from '@molstar/plugin/config';
-import type { PluginContext } from '@molstar/plugin/context';
+import { PluginConfigItem } from '@molstar/engine/config';
+import type { PluginContext } from '@molstar/engine/context';
 import { StateTransformer, StateAction, StateObject, type StateTransform, StateObjectRef } from '@molstar/core/state';
-import { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
-import { AutoPreset } from '@molstar/plugin/state/builder/structure/representation-presets/auto';
+import { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
+import { AutoPreset } from '@molstar/engine/state/builder/structure/representation-presets/auto';
 
 // The state parts of assembly symmetry (its 3D transform, the action, the preset, the config), without the classic
 // UI: the behavior (`behavior.ts`) adds its React controls.

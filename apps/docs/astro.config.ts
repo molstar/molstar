@@ -60,18 +60,61 @@ export default defineConfig({
           items: [
             { slug: 'v6', label: 'Introduction' },
             {
-              label: 'Graphics',
+              label: 'Start here',
               items: [
-                { slug: 'v6/graphics/host-sync', label: 'Driving the canvas' },
-                { slug: 'v6/graphics/composition', label: 'Composition' },
-                { slug: 'v6/graphics/effects', label: 'Screen effects' },
-                { slug: 'v6/graphics/color-and-light', label: 'Colour and light' },
-                { slug: 'v6/graphics/video-export', label: 'Video export' },
+                { slug: 'v6/start/installation', label: 'Installation' },
+                { slug: 'v6/start/first-plugin', label: 'A first viewer' },
+                { slug: 'v6/start/migrating-from-v5', label: 'Migrating from v5' },
               ],
             },
             {
-              label: 'Representations',
-              items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
+              label: 'Viewers',
+              items: [
+                { slug: 'v6/viewers/struct', label: 'Struct*' },
+                { slug: 'v6/viewers/seq', label: 'Seq*' },
+                { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
+              ],
+            },
+            {
+              label: 'Library',
+              items: [
+                { slug: 'v6/library/plugin-composition', label: 'Plugin composition' },
+                { slug: 'v6/library/molviewspec', label: 'MolViewSpec' },
+                { slug: 'v6/library/query-language', label: 'Structure query languages' },
+                { slug: 'v6/library/headless', label: 'Headless rendering' },
+              ],
+            },
+            {
+              label: 'Graphics',
+              collapsed: true,
+              items: [
+                { slug: 'v6/graphics/host-sync', label: 'Driving the canvas' },
+                { slug: 'v6/graphics/composition', label: 'Composition with a host renderer' },
+                { slug: 'v6/graphics/effects', label: 'Writing a screen effect' },
+                { slug: 'v6/graphics/color-and-light', label: 'Colour and light' },
+                { slug: 'v6/graphics/video-export', label: 'Video export' },
+                {
+                  label: 'Representations',
+                  items: [{ slug: 'v6/representations/blob-surface', label: 'Blob surface' }],
+                },
+              ],
+            },
+            {
+              label: 'Tools and servers',
+              collapsed: true,
+              items: [
+                { slug: 'v6/tools/command-line', label: 'Command-line tools' },
+                { slug: 'v6/tools/servers', label: 'Servers' },
+              ],
+            },
+            {
+              label: 'Contributing',
+              collapsed: true,
+              items: [
+                { slug: 'v6/contributing/workspace', label: 'The workspace' },
+                { slug: 'v6/contributing/tests', label: 'Tests' },
+                { slug: 'v6/contributing/apps-and-releases', label: 'Apps and releases' },
+              ],
             },
           ],
         },

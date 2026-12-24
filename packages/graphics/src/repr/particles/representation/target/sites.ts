@@ -32,25 +32,37 @@ import type { SiteColorValues } from '@molstar/graphics/gl/renderable/spheres';
 import { ElementSymbolColors, elementNumberColor } from '@molstar/graphics/theme/color/element-symbol';
 import { Color } from '@molstar/core/util/color';
 import { type SiteColorProps, setSiteColorTable } from './site-color.js';
+import type { PackedAtoms } from '@molstar/graphics/gl/compute/packed-atoms';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import type { Theme } from '@molstar/graphics/theme/theme';
 import { computeMarchingCubesMesh } from '@molstar/graphics/geo/util/marching-cubes/algorithm';
 import type { VisualContext } from '../../../visual.js';
 import { computePositionBlobSurface, DefaultBlobDensityProps } from '../../../structure/visual/util/blob-surface.js';
 import { getSizeScale, type StructureTargetProps, structureTargetUseImpostor } from './structure.js';
-import { type BlobSurfaceTargetProps, setBlobSurfaceTargetLevels } from './blob-surface.js';
+import {
+  type BlobSurfaceTargetProps,
+  createBlobSurfaceTargetTextureMesh,
+  setBlobSurfaceTargetLevels,
+} from './blob-surface.js';
+import { getBlobSurfaceAtoms } from '../../../structure/visual/util/blob-surface-gpu.js';
 import {
   type GaussianSurfaceTargetProps,
   GaussianSurfaceTargetLevelGrids,
   createGaussianDensitySurface,
   createGaussianSurfaceTargetTextureMesh,
+  getGaussianSurfaceTargetOffset,
 } from './gaussian-surface.js';
-import { getSitesSurfaceMaxGrid, setTargetSurfaceLevels } from './surface-levels.js';
+import { getAtomSurface, getAtomSurfaceFit, getSitesSurfaceMaxGrid, setTargetSurfaceLevels } from './surface-levels.js';
+import { getSitesSurfacePoints, measureSurfacePoints } from './surface-points.js';
+import { getSitesDimension } from './dimension.js';
 import type { TextureMesh } from '@molstar/graphics/geo/geometry/texture-mesh/texture-mesh';
 import { GaussianDensityCPU } from '@molstar/core/math/geometry/gaussian-density/cpu';
 import { calcMolecularSurface } from '@molstar/core/math/geometry/molecular-surface';
 import { Task } from '@molstar/core/task';
-import { getMolecularSurfaceComputeInput } from '../../../structure/visual/util/molecular-surface.js';
+import {
+  getMolecularSurfaceComputeInput,
+  getPackedMolecularSurfaceComputeInput,
+} from '../../../structure/visual/util/molecular-surface.js';
 import {
   createMolecularSurfaceTargetLevel,
   createMolecularSurfaceTargetTextureMesh,
@@ -90,13 +102,26 @@ function getSitesMaxRadius(sites: ParticleSites, theme: Theme, radius: (index: n
     for (let i = 0; i < count; ++i) max = Math.max(max, radius(i));
     return max;
   }
-  const { data, typeRadii } = q;
-  let max = 0;
-  for (let o = 3, ol = count * 4; o < ol; o += 4) {
-    const r = typeRadii[data[o] & 0xffff];
-    if (r > max) max = r;
+  let max = maxTypeRadii.get(sites);
+  if (max === undefined) {
+    const { data, typeRadii } = q;
+    max = 0;
+    for (let o = 3, ol = count * 4; o < ol; o += 4) {
+      const r = typeRadii[data[o] & 0xffff];
+      if (r > max) max = r;
+    }
+    maxTypeRadii.set(sites, max);
   }
   return max * getSizeScale(theme);
+}
+/** the largest radius of quantized sites' types present: asked for each surface of a target */
+const maxTypeRadii = new WeakMap<ParticleSites, number>();
+
+/** The mean of the sites' radii as the size theme gives them */
+function getSitesMeanRadius(sites: ParticleSites, theme: Theme, radius: (index: number) => number) {
+  if (sites.count === 0) return 0;
+  if (theme.size.granularity === 'uniform') return radius(0);
+  return (measureSurfacePoints(getSitesSurfacePoints(sites)).radii / sites.count) * getSizeScale(theme);
 }
 
 /** The sites' positions as their coordinates' arrays (`PositionData`) */
@@ -161,7 +186,7 @@ const boundaryHelperFine = new BoundaryHelper('98');
  * boxes' spheres, a chain a unit): the bounds the impostors' level of detail is chosen by (their size on screen) and the
  * scene's sphere merges, and the blob surface's grid
  */
-function getSitesBoundary(sites: ParticleSites): Boundary {
+export function getSitesBoundary(sites: ParticleSites): Boundary {
   let boundary = boundaries.get(sites);
   if (!boundary) {
     const offsets = sites.chains?.offsets;
@@ -204,6 +229,9 @@ export function createSitesTargetGeometry(
     maxRadius * props.sizeFactor + 0.05,
   );
 
+  // the sites' layout (a sheet, a fiber, compact): their levels' strides and scales by it, a coarse site's scale too
+  const dimension = getSitesDimension(sites);
+
   if (structureTargetUseImpostor(props, graphics)) {
     // radii are supplied as size data (`createSitesTargetSizes`), the geometry only holds centers: a pack's quantized
     // ones as they are (8 bytes a site, a view of the file), else a copy as floats
@@ -212,7 +240,7 @@ export function createSitesTargetGeometry(
       const reuse = existing?.kind === 'spheres' ? existing : undefined;
       // coarse sites (`ParticleSites.stride`) drawn as their stride's level of detail
       const s = Spheres.fromSites(
-        { data: q.data, origin: q.origin, scale: q.scale, stride: sites.stride },
+        { data: q.data, origin: q.origin, scale: q.scale, stride: sites.stride, dimension },
         count,
         reuse,
       );
@@ -225,12 +253,14 @@ export function createSitesTargetGeometry(
       builder.add(p[0], p[1], p[2], i);
     }
     // coarse sites drawn as their stride's level of detail, as quantized ones (WebGL1: none quantized)
-    const s = builder.getSpheres(sites.stride);
+    const s = builder.getSpheres(sites.stride, dimension);
     if (count > 0) s.setBoundingSphere(boundingSphere);
     return s;
   }
-  // meshes carry no size data: the radius baked into the vertices; coarse sites' larger by their stride's cube root (no
-  // levels of detail for meshes: the sample's volume kept, as a coarse node's, `ParticleList.scales`)
+  // meshes carry no size data: the radius baked into the vertices; coarse sites' larger by their stride's cube root
+  // whatever the layout (no levels of detail for meshes: drawn so at every distance, the near too, where a fiber's
+  // stride root would be its stride, spheres ten times as large at 10; the sample's volume kept, as a coarse node's,
+  // `ParticleList.scales`)
   const { detail } = props;
   const sizeFactor = props.sizeFactor * Math.cbrt(Math.max(1, sites.stride ?? 1));
   const vertexCount = count * sphereVertexCount(detail);
@@ -334,23 +364,27 @@ export async function createSitesGaussianSurfaceGeometry(
   const position = getSitesPosition(sites);
   const boundary = getSitesBoundary(sites);
   const radius = getSiteRadius(sites, theme);
-  const level = async (resolution: number, mesh?: Mesh) => {
+  const points = getSitesSurfacePoints(sites);
+  const fit = getAtomSurfaceFit(points, getSitesSurfaceMaxGrid(sites), getAtomSurface('gaussian', theme, props));
+  const level = async (own: GaussianSurfaceTargetProps, mesh?: Mesh) => {
     const density = await GaussianDensityCPU(ctx.runtime, position, boundary.box, radius, {
       ...DefaultGaussianDensityProps,
-      resolution: getDenseFieldResolution(boundary.box, resolution),
-      radiusOffset: props.radiusOffset,
-      smoothness: props.smoothness,
+      resolution: getDenseFieldResolution(boundary.box, own.resolution),
+      radiusOffset: getGaussianSurfaceTargetOffset(own),
+      smoothness: own.smoothness,
     });
-    return createGaussianDensitySurface(ctx, density, boundary.sphere, props, mesh);
+    return createGaussianDensitySurface(ctx, density, boundary.sphere, own, mesh);
   };
-  const { surface, resolution } = await level(props.resolution, existing);
+  const { surface, resolution } = await level(props, existing);
   return setTargetSurfaceLevels(
     surface,
     resolution,
     props.lodTolerance,
     GaussianSurfaceTargetLevelGrids,
-    async (grid) => (await level(grid)).surface,
-    getSitesSurfaceMaxGrid(sites),
+    async (grid) => (await level({ ...props, resolution: grid, lodRadiusOffset: fit.getOffset(grid) })).surface,
+    fit.maxGrid,
+    props,
+    points,
   );
 }
 
@@ -363,38 +397,64 @@ export async function createSitesMolecularSurfaceGeometry(
   gpu = false,
   existing?: Mesh | TextureMesh,
 ): Promise<Mesh | TextureMesh> {
-  const position = getSitesPosition(sites);
   const boundary = getSitesBoundary(sites);
   const siteRadius = getSiteRadius(sites, theme);
-  // the probe's with a site's own, as the field wants them
-  const radius = new Float32Array(sites.count);
-  let maxRadius = 0;
-  for (let i = 0; i < sites.count; ++i) {
-    const r = siteRadius(i);
-    if (r > maxRadius) maxRadius = r;
-    radius[i] = r + props.probeRadius;
+  // the CPU field's alone: the GPU reads a pack's sites as they are
+  let cpuInput: ReturnType<typeof getCpuInput> | undefined;
+  /** what the radii of the surface of `props` are offset by (a level's) */
+  const ownOffset = props.lodRadiusOffset ?? 0;
+  function getCpuInput(offset: number) {
+    const position = getSitesPosition(sites);
+    // the probe's with a site's own, as the field wants them
+    const radius = new Float32Array(sites.count);
+    let maxRadius = 0;
+    for (let i = 0; i < sites.count; ++i) {
+      const r = siteRadius(i) + offset;
+      if (r > maxRadius) maxRadius = r;
+      radius[i] = r + props.probeRadius;
+    }
+    return { position: { ...position, radius }, maxRadius, offset };
   }
-  const field = (resolution: number, runtime = ctx.runtime) =>
-    calcMolecularSurface(
+  const field = (resolution: number, runtime = ctx.runtime, offset = ownOffset) => {
+    if (cpuInput?.offset !== offset) cpuInput = getCpuInput(offset);
+    return calcMolecularSurface(
       runtime,
-      { ...position, radius },
+      cpuInput.position,
       boundary,
-      maxRadius,
+      cpuInput.maxRadius,
       boundary.box,
       { probeRadius: props.probeRadius, resolution: getReasonableResolution(boundary.box, resolution) },
       { bricks: true },
     );
-  const level = async (resolution: number, mesh?: Mesh) => {
-    const data = await field(resolution);
+  };
+  const level = async (resolution: number, offset: number, mesh?: Mesh) => {
+    const data = await field(resolution, ctx.runtime, offset);
     return createMolecularSurfaceTargetLevel(ctx, data, boundary.sphere, props.probeRadius, mesh);
   };
   if (gpu) {
+    const packed = getSitesPackedAtoms(sites, theme, siteRadius, ownOffset);
     // extracted on the GPU at the grid of `props` alone (`createMolecularSurfaceTargetTextureMesh`)
     return createMolecularSurfaceTargetTextureMesh(
       ctx,
-      getMolecularSurfaceComputeInput(position, siteRadius, props.probeRadius, boundary.box, props),
+      packed
+        ? getPackedMolecularSurfaceComputeInput(
+            packed.atoms,
+            { max: packed.maxRadius, mean: getSitesMeanRadius(sites, theme, siteRadius) + ownOffset },
+            props.probeRadius,
+            boundary.box,
+            props,
+            props.lodAtoms,
+          )
+        : getMolecularSurfaceComputeInput(
+            getSitesPosition(sites),
+            (i) => siteRadius(i) + ownOffset,
+            props.probeRadius,
+            boundary.box,
+            props,
+          ),
       boundary.sphere,
       sites.count,
+      sites,
       // on its own context after the update's (an extraction again)
       (own) =>
         own
@@ -404,14 +464,22 @@ export async function createSitesMolecularSurfaceGeometry(
       existing?.kind === 'texture-mesh' ? existing : undefined,
     );
   }
-  const { surface, resolution } = await level(props.resolution, existing?.kind === 'mesh' ? existing : undefined);
+  const { surface, resolution } = await level(
+    props.resolution,
+    ownOffset,
+    existing?.kind === 'mesh' ? existing : undefined,
+  );
+  const points = getSitesSurfacePoints(sites);
+  const fit = getAtomSurfaceFit(points, getSitesSurfaceMaxGrid(sites), getAtomSurface('molecular', theme));
   return setTargetSurfaceLevels(
     surface,
     resolution,
     props.lodTolerance,
     MolecularSurfaceTargetLevelGrids,
-    async (grid) => (await level(grid)).surface,
-    getSitesSurfaceMaxGrid(sites),
+    async (grid) => (await level(grid, fit.getOffset(grid))).surface,
+    fit.maxGrid,
+    props,
+    points,
   );
 }
 
@@ -424,9 +492,37 @@ export function createSitesGaussianSurfaceTextureMesh(
   existing?: TextureMesh,
 ) {
   const { box, sphere } = getSitesBoundary(sites);
-  const position = getSitesPosition(sites);
   const radius = getSiteRadius(sites, theme);
-  return createGaussianSurfaceTargetTextureMesh(ctx, position, box, sphere, radius, sites.count, props, existing);
+  return createGaussianSurfaceTargetTextureMesh(
+    ctx,
+    () => getSitesPosition(sites),
+    box,
+    sphere,
+    radius,
+    sites.count,
+    props,
+    existing,
+    getSitesPackedAtoms(sites, theme, radius, getGaussianSurfaceTargetOffset(props)),
+  );
+}
+
+/** A pack's quantized sites as the kernels read them, their radii as the size theme gives them and `offset` */
+function getSitesPackedAtoms(
+  sites: ParticleSites,
+  theme: Theme,
+  radius: (index: number) => number,
+  offset: number,
+): { atoms: PackedAtoms; maxRadius: number } | undefined {
+  const { quantized: q, count } = sites;
+  if (!q || count === 0) return undefined;
+  const { data, origin, scale, typeRadii } = q;
+  const uniform = theme.size.granularity === 'uniform';
+  const sizeScale = uniform ? 1 : getSizeScale(theme);
+  const radii = typeRadii.map((r) => (uniform ? radius(0) : r * sizeScale) + offset);
+  return {
+    atoms: { count, data, origin, scale, radii },
+    maxRadius: Math.max(0, getSitesMaxRadius(sites, theme, radius) + offset),
+  };
 }
 
 /** The blob surface of a sites target, as `createBlobSurfaceTargetGeometry` of a structure's */
@@ -438,7 +534,30 @@ export async function createSitesBlobSurfaceGeometry(
   existing?: Mesh,
 ): Promise<Mesh> {
   const surface = await createSitesBlobSurfaceLevel(ctx, sites, theme, props, existing);
-  return setBlobSurfaceTargetLevels(surface, props, (level) => createSitesBlobSurfaceLevel(ctx, sites, theme, level));
+  return setBlobSurfaceTargetLevels(
+    surface,
+    props,
+    (level) => createSitesBlobSurfaceLevel(ctx, sites, theme, level),
+    getSitesSurfacePoints(sites),
+  );
+}
+
+/** The blob surface of a sites target extracted on the GPU (`createBlobSurfaceTargetTextureMesh`) */
+export function createSitesBlobSurfaceTextureMesh(
+  ctx: VisualContext,
+  sites: ParticleSites,
+  theme: Theme,
+  props: BlobSurfaceTargetProps,
+  existing?: TextureMesh,
+) {
+  const { box, sphere } = getSitesBoundary(sites);
+  const radius = getSiteRadius(sites, theme);
+  // the offset the blobs' own
+  const packed = getSitesPackedAtoms(sites, theme, radius, 0);
+  const atoms = packed
+    ? { count: sites.count, packed: packed.atoms, maxRadius: packed.maxRadius, box, store: props.lodAtoms }
+    : getBlobSurfaceAtoms(getSitesPosition(sites), box, radius);
+  return createBlobSurfaceTargetTextureMesh(ctx, atoms, sphere, props, existing);
 }
 
 /** A sites target's blob surface at the grid of `props` alone */

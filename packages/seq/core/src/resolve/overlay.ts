@@ -18,6 +18,7 @@ import {
 import type { FormatRuntime, NodeEntry } from '@molstar/seq-core/data';
 import { runtimeFor } from '@molstar/seq-core/data/channels';
 import { checkDataNode, LangIssues, refText, SeqLanguage, SeqLanguageVersion } from '@molstar/seq-core/lang';
+import { isIntegerOperand } from '@molstar/seq-core/theme/ids';
 import { ResolveIssues } from './issues.js';
 import {
   type AnnotationEntry,
@@ -37,7 +38,7 @@ import { EmptyMolecular, type Molecular } from './molecule-query.js';
 import { DynamicMolecular } from './overlay-molecules.js';
 import { type Edge, findPath, type Step } from './paths.js';
 
-// The overlay (_spec/README.md "Overlay"): tier 2, the dynamic nodes the data store holds, over the static model and
+// The overlay (_spec/resolve.md "Overlay"): tier 2, the dynamic nodes the data store holds, over the static model and
 // never part of it. Each node is checked by the language description as a node of its kind under `data`; its refs
 // name spec nodes or held dynamic nodes, else it is left out with an issue. Dynamic annotations resolve as the spec's
 // do; an item of a ranges node with `map: 'codon'` gets a coordinate system of its residues and a codon map onto the
@@ -89,7 +90,7 @@ export interface Overlay {
   readonly nodes: readonly OverlayNode[];
   /** What was left out and why, each once (grows as item systems and nested sources are asked for). */
   readonly issues: readonly Issue[];
-  /** Its sources' molecules, complexes, units and compounds (_spec/README.md "Overlay", Molecules and complexes). */
+  /** Its sources' molecules, complexes, units and compounds (_spec/resolve.md "Overlay", Molecules and complexes). */
   readonly molecular: Molecular;
   node(address: string): OverlayNode | undefined;
   /**
@@ -379,7 +380,12 @@ class DynamicOverlay implements Overlay {
     if (!segments || typeof last === 'string' || last?.kind !== 'item') return undefined;
     const owner = printAddress(segments.slice(0, -1));
     const n = this.coding.get(owner);
-    return n ? this.itemsOf(n)?.systems.get(address) : undefined;
+    const items = n && this.itemsOf(n)?.systems;
+    const found = items?.get(address);
+    if (found || !items) return found;
+    // inline ids are text: an integer names one by its digits (_spec/data.md "Data", Long integers)
+    const id = last.params?.id;
+    return isIntegerOperand(id) ? items.get(itemAddress(owner, String(id))) : undefined;
   }
 
   /** A coding ranges node's item systems and their codon maps, made on first use (EC-177). */
@@ -569,7 +575,7 @@ class DynamicOverlay implements Overlay {
       const format = typeof params.format === 'string' ? params.format : '';
       const entry: Record<string, unknown> = { address: n.address, format };
       for (const key of SourceKeys) if (params[key] !== undefined) entry[key] = params[key];
-      // one runtime a format, never the first listed (_spec/README.md "Context", Registry entries)
+      // one runtime a format, never the first listed (_spec/context.md "Context", Registry entries)
       const found = runtimeFor(this.options.runtimes ?? NoRuntimes, format);
       const runtime = found === 'conflict' ? undefined : found;
       const why = found === 'conflict' ? 'Several runtimes read' : 'No runtime reads';

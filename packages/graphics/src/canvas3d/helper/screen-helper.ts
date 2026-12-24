@@ -132,12 +132,16 @@ function setScreenProjection(
 interface Entry {
   readonly scene: Scene;
   placement: Representation.ScreenPlacement;
+  /** drawn once over each finished frame (`forEachAfterFrame`), not into its samples and not picked */
+  readonly afterFrame: boolean;
 }
 
 /**
  * The screen layer (`Representation.Layer`): objects anchored to the viewport, above the scene and the overlay, their
  * unit a CSS pixel. A scene for each owner (a representation, the corner axes) with its place, drawn with its own
- * camera (`ScreenCamera`) after the overlay, its depth cleared again, and picked last; off in XR (no screen).
+ * camera (`ScreenCamera`) after the overlay, its depth cleared again, and picked last; off in XR (no screen). A scene
+ * made for after the frame (`getScene`'s `afterFrame`: e.g. the stats display) is drawn once over each finished frame
+ * instead, never into an image accumulated over frames, whose samples would average a change of it, and not picked
  */
 export class ScreenHelper {
   private readonly entries = new Map<object, Entry>();
@@ -161,19 +165,32 @@ export class ScreenHelper {
     return this.graphics.pixelRatio * this.pixelScale;
   }
 
+  /** Whether a scene drawn with the frame has objects (`forEach`) */
   get isEnabled() {
+    return this.hasObjects(false);
+  }
+
+  /** Whether a scene drawn after the frame has objects (`forEachAfterFrame`) */
+  get isAfterFrameEnabled() {
+    return this.hasObjects(true);
+  }
+
+  private hasObjects(afterFrame: boolean) {
     if (this.graphics.xr.session) return false;
-    for (const { scene } of this.entries.values()) {
-      if (scene.count > 0) return true;
+    for (const entry of this.entries.values()) {
+      if (entry.afterFrame === afterFrame && entry.scene.count > 0) return true;
     }
     return false;
   }
 
-  /** The scene of `owner`, created on first use, placed by `placement` from now on */
-  getScene(owner: object, placement: Representation.ScreenPlacement): Scene {
+  /**
+   * The scene of `owner`, created on first use, placed by `placement` from now on; `afterFrame`: drawn once over each
+   * finished frame, not with it (set when created)
+   */
+  getScene(owner: object, placement: Representation.ScreenPlacement, afterFrame = false): Scene {
     let entry = this.entries.get(owner);
     if (!entry) {
-      entry = { scene: Scene.create(this.graphics, 'blended'), placement };
+      entry = { scene: Scene.create(this.graphics, 'blended'), placement, afterFrame };
       this.entries.set(owner, entry);
       this.sceneList = undefined;
     }
@@ -204,17 +221,26 @@ export class ScreenHelper {
   }
 
   /**
-   * Calls `draw` for each scene with objects, with its camera for `source` (one camera, updated before each call:
-   * a draw takes its uniforms at once)
+   * Calls `draw` for each scene drawn with the frame with objects, with its camera for `source` (one camera, updated
+   * before each call: a draw takes its uniforms at once)
    */
   forEach(source: ICamera, draw: (scene: Scene, camera: ScreenCamera) => void) {
+    this.each(source, false, draw);
+  }
+
+  /** As `forEach`, for the scenes drawn after the frame */
+  forEachAfterFrame(source: ICamera, draw: (scene: Scene, camera: ScreenCamera) => void) {
+    this.each(source, true, draw);
+  }
+
+  private each(source: ICamera, afterFrame: boolean, draw: (scene: Scene, camera: ScreenCamera) => void) {
     let camera = this.cameras.get(source);
     if (!camera) {
       camera = new ScreenCamera();
       this.cameras.set(source, camera);
     }
-    for (const { scene, placement } of this.entries.values()) {
-      if (scene.count === 0) continue;
+    for (const { scene, placement, afterFrame: after } of this.entries.values()) {
+      if (after !== afterFrame || scene.count === 0) continue;
       const { center, radius } = scene.boundingSphere;
       // about its origin: the camera turns it there
       const extent = Vec3.magnitude(center) + radius;

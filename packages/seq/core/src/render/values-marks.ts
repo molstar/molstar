@@ -9,7 +9,7 @@ import { NoColor, type PassWriter } from './draw-lists.js';
 import { drawFailed, drawSpans } from './marks.js';
 import type { ValuesLay } from './values.js';
 
-// The values layer's dots and its `points` encoding (_spec/README.md "Render", Layer types, `values`): a dot is a small
+// The values layer's dots and its `points` encoding (_spec/render-layer-types.md "Render", Layer types, `values`): a dot is a small
 // polygon (a circle to the eye: the squircle's corner is no circle) of the value's color, in a ring of the well's
 // ground that sets it off the line and the other dots. A line or an area shows its dots from `DotMinPx` CSS px a value;
 // `points` draws them at every value of a per-position step, and below it (a value under a pixel) the device column's

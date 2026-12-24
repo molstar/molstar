@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The names of a rows system in the label column (_spec/README.md "Render", Row names): an alignment's rows and a
+// The names of a rows system in the label column (_spec/render-bridges.md "Render", Row names): an alignment's rows and a
 // matrix's states are named by the one part, in one view: the same font, ink and column, a name a row, none below the
 // label minimum, and the matrix's names replace its track's label.
 

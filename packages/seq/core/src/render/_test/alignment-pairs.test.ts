@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A family's consensus pairs and ranges on an alignment's columns, drawn over its rows (_spec/README.md "Render",
+// A family's consensus pairs and ranges on an alignment's columns, drawn over its rows (_spec/render-bridges.md "Render",
 // The pairs layer, Layer types): each arc's feet over the columns its pair names, at the fit view and across an image
 // tile's edge; a hover on a cell lights the arcs ending in its column, a hover on an arc reaches a chain's residues
 // through its map onto a seed row and a residue's comes back to the arc; a selected pair drawn; the chain's ranges

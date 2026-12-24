@@ -76,7 +76,7 @@ per structure (`1CBS · A:12-40`, `4HHB · A:12-40`), so a person picks before r
   (`StructFeature.targets.keywords`: `membrane-residues`, `clashes`). A keyword an extension owns is unknown when the
   extension is not composed (`not-found`, naming the extension when the session says it).
 - **Languages** are composed (`StructFeature.targets.languages`): MolScript is built in; PyMOL, VMD and Jmol come
-  from `@molstar/query-language`'s transpilers as features, so a minimal plugin carries none.
+  from `@molstar/struct-query-language`'s transpilers as features, so a minimal plugin carries none.
 - **The default language** of typed query text (`config.targets.defaultLanguage`) is **PyMOL** in the default
   composition and MolScript in the minimal one (the only one it carries). Why: typed text is what people already know
   (PyMOL's selection syntax is the most widely typed in structural biology); MolScript stays the form every language
@@ -350,12 +350,12 @@ them, and fails honestly when the version is gone; carried as that limit.
 
 | Decision | Where |
 |---|---|
-| `Target`, its normal form, `Loci` from the `loci` entry | plugin › Targets |
-| Resolution, numbering, keywords, languages | plugin › Targets › Resolution |
-| The live selection as view state; additions | plugin › Selection |
-| Named selections replace groups | plugin › Selection › Named |
-| Focus is transient, with a short history | plugin › Focus |
-| Hover, highlight, selection, focus, marks | plugin › Selection › Channels |
-| Measurements by bundle and structure hash | plugin › Measurements |
-| Extend from the last pick; measure from the additions; ambiguity per structure | plugin › Selection |
+| `Target`, its normal form, `Loci` from the `loci` entry | plugin/commands › Targets |
+| Resolution, numbering, keywords, languages | plugin/commands › Targets › Resolution |
+| The live selection as view state; additions | plugin/scene › Selection |
+| Named selections replace groups | plugin/scene › Selection › Named |
+| Focus is transient, with a short history | plugin/scene › Focus |
+| Hover, highlight, selection, focus, marks | plugin/scene › Selection › Channels |
+| Measurements by bundle and structure hash | plugin/scene › Measurements |
+| Extend from the last pick; measure from the additions; ambiguity per structure | plugin/scene › Selection |
 | `queries` in the shared principles package | design-only: a principles change |

@@ -9,10 +9,11 @@
 // `config.export.*` in the plugin's configuration.
 
 import type { EasingKind } from '@molstar/core/math/easing';
+import { NamedSizes, type NamedSizeId } from '@molstar/ui/picture/size';
 import type { CanvasLookPatch } from './look.js';
 
 /** The image sizes by name (`ImageRequest.size`), in pixels; `viewport` is the view's own. */
-export type ImageSizeName = 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k';
+export type ImageSizeName = 'viewport' | NamedSizeId;
 
 export interface CanvasConfig {
   readonly camera: {
@@ -40,7 +41,7 @@ export interface CanvasConfig {
   readonly export: {
     readonly image: {
       /** The sizes offered by name, in pixels (`viewport`: the view's). */
-      readonly sizes: Readonly<Record<Exclude<ImageSizeName, 'viewport'>, readonly [number, number]>>;
+      readonly sizes: Readonly<Record<NamedSizeId, readonly [number, number]>>;
       /**
        * The one bound: a frame's pixel count (RGBA costs 4 bytes a pixel before encoding). The default, 16384², is a
        * canvas's largest area (JPEG and WebP are encoded by one) and past most devices' render target: it tiles.
@@ -86,7 +87,10 @@ export function DefaultCanvasConfig(): CanvasConfig {
     illumination: { exportIterations: 128 },
     export: {
       image: {
-        sizes: { hd: [1280, 720], 'full-hd': [1920, 1080], uhd: [3840, 2160], '8k': [7680, 4320] },
+        sizes: Object.fromEntries(NamedSizes.map((s) => [s.id, [s.width, s.height]])) as Record<
+          NamedSizeId,
+          [number, number]
+        >,
         maxPixels: 16384 * 16384,
         dpi: 300,
         guardBand: 'off',

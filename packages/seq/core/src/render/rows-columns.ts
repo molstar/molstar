@@ -12,7 +12,7 @@ import type { LayoutContext } from './layer-type.js';
 import type { RowsLay, RowsPrep } from './rows.js';
 import { columnsRoom, formatColumnValue, numericValues, type RowColumn, RowMeasureFields } from './rows-model.js';
 
-// The rows layer's row columns (_spec/README.md "Render", The rows layer, Row columns): each column's values resolved
+// The rows layer's row columns (_spec/render-rows.md "Render", The rows layer, Row columns): each column's values resolved
 // once a data (its field's origin, numbers where every value reads as one, its range and categories), a cell's text,
 // its cut and its widths kept by row and room, the cells in view, the titles in the layer's own title row and the
 // hidden-columns chip; drawn and hit from those (a layout once warm, a draw and a hover allocate nothing).
@@ -302,7 +302,7 @@ function grow(cols: ColumnsLay, need: number) {
 }
 
 /**
- * The hidden-columns chip (_spec/README.md "Render", The rows layer, Row columns, Narrow): it names the columns hidden
+ * The hidden-columns chip (_spec/render-rows.md "Render", The rows layer, Row columns, Narrow): it names the columns hidden
  * ("Species, Identity hidden", else "Species +1 hidden" short of room, else its first name cut), in the title band on
  * the side they live and never over the data: right columns' (all of those hidden on the right) at the end of their
  * band, from the numbers' gutter at the least; else, or with no room there, the label column's, ending before its
@@ -397,7 +397,7 @@ function layoutTitles(lay: RowsLay, cols: ColumnsLay, prep: RowsPrep, ctx: Layou
 }
 
 /**
- * The row columns laid out (_spec/README.md "Render", The rows layer, Row columns): the left ones in the header between
+ * The row columns laid out (_spec/render-rows.md "Render", The rows layer, Row columns): the left ones in the header between
  * the label and the first numbers, the right ones after the last numbers (before a rows rail); the titles in the layer's
  * title row (a figure's first line only); a cell a row in view (a summary row's empty, a missing value empty). Once
  * warm (the columns resolved, the rows' texts cut) it allocates nothing.
@@ -621,7 +621,7 @@ export function drawTitles(lay: RowsLay, out: PassWriter) {
 }
 
 /**
- * Display row `i`'s cut cells read whole, in the `tip` pass over the labels (_spec/README.md "Render", The rows layer,
+ * Display row `i`'s cut cells read whole, in the `tip` pass over the labels (_spec/render-rows.md "Render", The rows layer,
  * Emphasis along y: the cell under the pointer alone, `only` its hit's name; every one under the cursor on the header,
  * `only` undefined): each on an opaque surface (the page's background, then the track's well color, outlined in the
  * hover ink, a squircle by the shape rule) from the cell's x, to the right up to the view's edge, where a longer text

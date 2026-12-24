@@ -77,8 +77,10 @@ function createVolumeRenderObject<G extends Geometry>(
   theme: Theme,
   props: PD.Values<Geometry.Params<G>>,
   materialId: number,
+  utils: GeometryUtils<G>,
 ) {
-  const { createValues, createRenderableState } = Geometry.getUtils(geometry);
+  // the builder's, which may differ from the geometry kind's
+  const { createValues, createRenderableState } = utils;
   const transform = locationIt.nonInstanceable
     ? createIdentityTransform()
     : createVolumeInstancesTransform(volume, geometry.boundingSphere, props.cellSize, props.batchSize);
@@ -120,8 +122,24 @@ interface VolumeVisualBuilder<P extends VolumeParams, G extends Geometry> {
     newTheme: Theme,
     currentTheme: Theme,
   ): void;
+  /**
+   * Writes what `setUpdateState` asked by `updateGeometry` into the geometry's cells, its colours, locations and marks
+   * kept; false where it cannot, the geometry then made again
+   */
+  updateGeometry?: (volume: Volume, key: number, theme: Theme, props: PD.Values<P>, geometry: G) => boolean;
+  /** the group picked is kept under instance granularity: the pick answers its cell, the marking the instance's */
+  picksGroupOfInstance?: true;
+  /**
+   * The count of marked entries kept (`markedCount`, `marking.md §1`): a mark and its clearing read the entries they
+   * change alone, never a marker a cell
+   */
+  keepsMarkedCount?: true;
   initUpdateState?: (state: VisualUpdateState, volume: Volume, newProps: PD.Values<P>, newTheme: Theme) => void;
   mustRecreate?: (volumeKey: VolumeKey, props: PD.Values<P>) => boolean;
+  /**
+   * Releases what `geometry` holds; idempotent, as a geometry made (or made again) while the visual was destroyed is
+   * disposed on arrival
+   */
   dispose?: (geometry: G) => void;
 }
 
@@ -165,6 +183,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
 
   let geometry: G;
   let geometryVersion = -1;
+  /** a geometry made after it (an update pending then) is disposed, not taken */
+  let destroyed = false;
   let locationIt: LocationIterator;
   let positionIt: LocationIterator;
 
@@ -262,7 +282,17 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     if (updateState.createNew) {
       if (newGeometry) {
         locationIt = createLocationIterator(newVolume, newKey, newGeometry);
-        renderObject = createVolumeRenderObject(newVolume, newGeometry, locationIt, newTheme, newProps, materialId);
+        renderObject = createVolumeRenderObject(
+          newVolume,
+          newGeometry,
+          locationIt,
+          newTheme,
+          newProps,
+          materialId,
+          builder.geometryUtils,
+        );
+        // its markers new, none marked
+        if (builder.keepsMarkedCount) Object.assign(renderObject.values, { markedCount: ValueCell.create(0) });
         if (geometry === undefined || geometryGraphics === newGraphics)
           foreignResources.created(renderObject, newGraphics);
         positionIt = createPositionIterator(newGeometry, renderObject.values);
@@ -292,6 +322,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         } else {
           createMarkers(instanceCount * groupCount, 'groupInstance', renderObject.values);
         }
+        const { markedCount } = renderObject.values as { markedCount?: ValueCell<number> };
+        if (markedCount) ValueCell.updateIfChanged(markedCount, 0);
       }
 
       if (updateState.updateMatrix) {
@@ -315,7 +347,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         }
       }
 
-      if (updateState.updateTransform || updateState.createGeometry) {
+      if (updateState.updateTransform || updateState.createGeometry || updateState.updateGeometry) {
         updateBoundingSphere(renderObject.values, newGeometry || geometry);
         positionIt = createPositionIterator(newGeometry || geometry, renderObject.values);
       }
@@ -376,7 +408,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         if (apply(loci.instances)) changed = true;
       } else {
         for (let i = 0, il = loci.instances.length; i < il; ++i) {
-          if (apply(Interval.ofSingleton(i))) changed = true;
+          if (apply(Interval.ofSingleton(loci.instances[i]))) changed = true;
         }
       }
     } else if (Volume.isLoci(loci)) {
@@ -385,19 +417,18 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
         if (apply(loci.instances)) changed = true;
       } else {
         for (let i = 0, il = loci.instances.length; i < il; ++i) {
-          if (apply(Interval.ofSingleton(i))) changed = true;
+          if (apply(Interval.ofSingleton(loci.instances[i]))) changed = true;
         }
       }
     }
     return changed;
   }
 
-  function lociApply(loci: Loci, apply: (interval: Interval) => boolean) {
-    const instanceGranularity = resolveInstanceGranularity(
-      currentProps.instanceGranularity,
-      locationIt.groupCount,
-      locationIt.instanceCount,
-    );
+  /** the markers' entries of `loci`, or the layers' where `byInstance` is theirs (`Visual.isLayerByInstance`) */
+  function lociApply(loci: Loci, apply: (interval: Interval) => boolean, byInstance?: boolean) {
+    const instanceGranularity =
+      byInstance ??
+      resolveInstanceGranularity(currentProps.instanceGranularity, locationIt.groupCount, locationIt.instanceCount);
     if (isEveryLoci(loci)) {
       if (instanceGranularity) {
         return apply(Interval.ofBounds(0, locationIt.instanceCount));
@@ -413,6 +444,9 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     }
   }
 
+  const layerLociApply = (loci: Loci, apply: (interval: Interval) => boolean) =>
+    lociApply(loci, apply, renderObject ? Visual.isLayerByInstance(renderObject.values) : undefined);
+
   return {
     get groupCount() {
       return locationIt ? locationIt.count : 0;
@@ -425,17 +459,31 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
     },
     async createOrUpdate(ctx: VisualContext, theme: Theme, props: Partial<PD.Values<P>> = {}, volumeKey?: VolumeKey) {
       prepareUpdate(theme, props, volumeKey?.volume || currentVolume, volumeKey?.key || currentKey, ctx.graphics);
+      if (
+        updateState.updateGeometry &&
+        !updateState.createGeometry &&
+        !builder.updateGeometry?.(newVolume, newKey, newTheme, newProps, geometry)
+      ) {
+        updateState.createGeometry = true;
+        updateState.updateColor = true;
+        updateState.updateSize = true;
+        updateState.updateLocation = true;
+      }
       if (updateState.createGeometry) {
         const newGeometry = createGeometry(ctx, newVolume, newKey, newTheme, newProps, geometry);
-        return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) =>
-          update(g),
-        );
+        return Visual.withPreparedGeometry(newGeometry, builder.geometryUtils, newTheme, ctx.graphics, (g) => {
+          if (destroyed) dispose?.(g);
+          else update(g);
+        });
       }
-      return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => update());
+      return Visual.withPreparedGeometry(geometry, builder.geometryUtils, newTheme, ctx.graphics, () => {
+        if (!destroyed) update();
+      });
     },
     getLoci(pickingId: PickingId) {
       if (!renderObject) return EmptyLoci;
       if (
+        !builder.picksGroupOfInstance &&
         resolveInstanceGranularity(currentProps.instanceGranularity, locationIt.groupCount, locationIt.instanceCount)
       ) {
         pickingId = { ...pickingId, groupId: PickingId.Null };
@@ -450,7 +498,7 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       }
     },
     mark(loci: Loci, action: MarkerAction) {
-      return Visual.mark(renderObject, loci, action, lociApply);
+      return Visual.mark(renderObject, loci, action, (loci, apply) => lociApply(loci, apply));
     },
     setVisibility(visible: boolean) {
       Visual.setVisibility(renderObject, visible);
@@ -465,22 +513,22 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       Visual.setTransform(renderObject, matrix, instanceMatrices);
     },
     setOverpaint(overpaint: Overpaint) {
-      return Visual.setOverpaint(renderObject, overpaint, lociApply, true);
+      return Visual.setOverpaint(renderObject, overpaint, layerLociApply, true);
     },
     setTransparency(transparency: Transparency) {
-      return Visual.setTransparency(renderObject, transparency, lociApply, true);
+      return Visual.setTransparency(renderObject, transparency, layerLociApply, true);
     },
     setEmissive(emissive: Emissive) {
-      return Visual.setEmissive(renderObject, emissive, lociApply, true);
+      return Visual.setEmissive(renderObject, emissive, layerLociApply, true);
     },
     setSubstance(substance: Substance) {
-      return Visual.setSubstance(renderObject, substance, lociApply, true);
+      return Visual.setSubstance(renderObject, substance, layerLociApply, true);
     },
     setClipping(clipping: Clipping) {
-      return Visual.setClipping(renderObject, clipping, lociApply, true);
+      return Visual.setClipping(renderObject, clipping, layerLociApply, true);
     },
     setWiggle(wiggle: Wiggle) {
-      return Visual.setWiggle(renderObject, wiggle, lociApply, true);
+      return Visual.setWiggle(renderObject, wiggle, layerLociApply, true);
     },
     setThemeStrength(strength: {
       overpaint: number;
@@ -492,7 +540,8 @@ export function VolumeVisual<G extends Geometry, P extends VolumeParams & Geomet
       Visual.setThemeStrength(renderObject, strength);
     },
     destroy() {
-      dispose?.(geometry);
+      destroyed = true;
+      if (geometry) dispose?.(geometry);
       if (renderObject) {
         renderObject.state.disposed = true;
         renderObject = undefined;

@@ -26,8 +26,10 @@ export const CellCullKernel = KernelCode('cell-cull', [64]);
 export const InstanceCopyKernel = KernelCode('instance-copy', [64]);
 export const CullArgsKernel = KernelCode('cull-args', [64]);
 
-/** Levels the kernels handle, as the segments' level scales (4 components, `tSegment`) */
-export const MaxCullLevels = 4;
+/** Levels the kernels handle, as the segments' level scales (two texels of 4, `tSegment`) */
+export const MaxCullLevels = 8;
+/** floats of a segment's row of `segmentData` (`CellCullSchema.segmentData`) */
+export const CullSegmentFloats = 16;
 
 /**
  * A depth pyramid to test occlusion against on the GPU (`HiZPass`): its levels from `minLevel` side by side in one
@@ -145,13 +147,16 @@ const SphereTestSchema = {
   uCameraPlane: UniformSpec('v4'),
   /** the object's distance range (`uLod` min and max) in x and y, z > 0 where it has one */
   uLodRange: UniformSpec('v4'),
-  /** per level (column) its distance range in x and y */
+  /** per level (column) its distance range in x and y: levels 0 to 3 */
   uLevels: UniformSpec('m4'),
+  /** levels 4 to 7 (`uLevels`) */
+  uLevels2: UniformSpec('m4'),
   /** 0 without levels (all drawn as level 0) */
   uLevelCount: UniformSpec('i'),
   /**
    * 1 where the levels are ranges of a member's indices (a mesh's, `LodLevelsValue.ranges`): an instance is then drawn
-   * at the one level whose range holds its nearest point's distance, and goes into that level's list alone
+   * at the one level whose range holds its nearest point's distance, and goes into that level's list alone; 2 where
+   * their band is by each part's distance (`hasLevelBandByPart`): into every level's its extent reaches
    */
   uLevelRanges: UniformSpec('i'),
   ...HiZSchema,
@@ -173,9 +178,10 @@ const SphereTestSchema = {
    */
   uGhostRegion: UniformSpec('i'),
   /**
-   * per segment three vec4s: its invariant sphere (an instance's sphere by its transform: tested as its cell's, drawn
-   * at the levels of both); its first instance (the bits of a u32 in x) and its largest sphere's radius (y); its level
-   * scales (`tSegment`'s); after the segments the clip objects (`uClipBase`)
+   * per segment four vec4s (`CullSegmentFloats`): its invariant sphere (an instance's sphere by its transform: tested as
+   * its cell's, drawn at the levels of both); its first instance (the bits of a u32 in x) and its largest sphere's
+   * radius (y); its level scales of levels 0 to 3 and 4 to 7 (`tSegment`'s); after the segments the clip objects
+   * (`uClipBase`)
    */
   segmentData: StorageBufferSpec('vec4<f32>', 'read'),
 };
@@ -194,6 +200,11 @@ export const InstanceCopySchema = {
   uInstanceCount: UniformSpec('i'),
   uSegmentCount: UniformSpec('i'),
   /**
+   * the view's conversion of a member's own level starts (`CulledData`'s) into distances: x the distance per Å a pixel
+   * covers (0 orthographic), y the view's pixel size, z the levels' band (as a level's draw: `uLodView`, `uLod.z`)
+   */
+  uLodView: UniformSpec('v4'),
+  /**
    * the sphere raster (`sphere-raster.ts`): its largest radius in pixels (0: no raster regions), the pixels per Å of
    * radius over the distance (the projection's focal scale), the near plane; its regions after the levels' (`uRasterLevels`
    * of them, the levels' count)
@@ -201,6 +212,8 @@ export const InstanceCopySchema = {
   uRasterRadius: UniformSpec('f'),
   uRasterScale: UniformSpec('f'),
   uRasterNear: UniformSpec('f'),
+  /** the plane of the near test (`MergedRasterParams.plane`: the camera's own where the levels' is frozen) */
+  uRasterPlane: UniformSpec('v4'),
   /** 1 orthographic: a sphere's size on screen the same at every distance (`MergedRasterParams.ortho`) */
   uRasterOrtho: UniformSpec('f'),
   uRasterLevels: UniformSpec('i'),
@@ -220,15 +233,118 @@ export const InstanceCopySchema = {
   indices: StorageBufferSpec('u32', 'read-write'),
   /** the instances' data, read by index (`CulledData`: the transforms' rows first) */
   data: StorageBufferSpec('vec4<f32>', 'read'),
+  /**
+   * where a level's draws are not one a segment (`IsoClasses`): the first vec4 in `segmentData` of two words a level and
+   * segment, the counter its instances count on and the first slot of their region; 0: one a segment
+   */
+  uTargetBase: UniformSpec('i'),
+  /**
+   * where a level's regions are smaller than their instances (`CulledRegionAnyLevel`, with `uTargetBase`): the first
+   * vec4 in `segmentData` of a word a counter, the slots of its region; 0: each has room for all its instances
+   */
+  uCapacityBase: UniformSpec('i'),
+  /** the first slot of the ghost's region (`uGhostRegion`) */
+  uGhostStart: UniformSpec('i'),
+  /** 1: the copies at their members' far level into a region of its own after the ghost's (`getGhostLevels`) */
+  uGhostFar: UniformSpec('i'),
+  /** 1: `nearest` written */
+  uNearest: UniformSpec('i'),
+  /**
+   * per segment the distance of its nearest instance drawn, of both phases, times its factor (`levelSpreadAt`), zeroed
+   * before (`getNearestDistances`); read back, what a view wants of a member's levels (`MergedWants.drawn`)
+   */
+  nearest: StorageBufferSpec('atomic<u32>', 'read-write'),
 };
+
+/**
+ * The distance a word of `InstanceCopySchema.nearest` holds, Infinity where none was drawn: an f32's bits (of a distance
+ * of 0 or more ordered as the distance) from the largest u32 down, so that the most is the nearest and 0 is none
+ */
+export function getNearestDistances(words: Uint32Array): Float32Array {
+  const out = new Float32Array(words.length);
+  const bits = new Uint32Array(out.buffer);
+  for (let i = 0; i < words.length; ++i) bits[i] = words[i] === 0 ? 0x7f800000 : 0xffffffff - words[i];
+  return out;
+}
+
+/**
+ * The classes small surfaces in the vertex arena are drawn together by, the surfaces of one level and class in one draw
+ * of the class's triangles (a surface's missing ones degenerate): the triangles of each. Why: a draw a surface and level
+ * costs the CPU and the encoder about a microsecond, thousands of small surfaces most of a frame. The vertices are not
+ * shared (no index buffer over several surfaces), what costs the GPU more the larger a class: so which are used is a
+ * member's own (`LodLevelsValue.classTriangles`)
+ */
+export const IsoClasses = [8, 16, 32, 64, 128, 256, 512, 1024, 2048] as const;
+
+/**
+ * The classes of items drawn together (spheres, points, a tube's points: `particle-store.md` §2),
+ * their sizes in items times `perItem`: items doubling from 8 (or a 2^13th of `most`, so 15 reach it) to the largest
+ * member's `most`, the last that count, at most 15 (`StoreClasses`). Why up to the largest: a member's own draw at a
+ * level would leave the count of draws by the members (close up, every member at the finer levels); a member's vertex
+ * stage runs for its class's items, at most twice its own or the first class's (the items past its own dropped at once)
+ */
+export function getItemClassSizes(most: number, perItem: number): number[] {
+  const n = Math.max(1, Math.ceil(most));
+  let c = Math.max(8, Math.ceil(n / 2 ** 13));
+  const sizes: number[] = [];
+  while (c < n && sizes.length < 14) {
+    sizes.push(c * perItem);
+    c *= 2;
+  }
+  sizes.push(n * perItem);
+  return sizes;
+}
+
+/**
+ * Items drawn by class (`getItemClassSizes`) in objects of so many members on, a draw a member and level below. Why: a
+ * copy drawn by class runs the vertex stage for its class's items, whatever the members, and what that saves is draws
+ * by the members: of 100 members a cartoon close up twice the frame by class, of 850 the same, of 3,200 less. Tests
+ * lower it
+ */
+export const AutoItemClass = { members: 500 };
+/** Whether the items of an object of `type` merged of so many `members` are drawn by class where the GPU culls it */
+export function hasItemClasses(type: string, members: number) {
+  return (type === 'spheres' || type === 'points' || type === 'tubes') && members >= AutoItemClass.members;
+}
+
+/** The largest class used where a member's levels tell none (`LodLevelsValue.classTriangles`) */
+export const DefaultIsoClassTriangles = 128;
+
+/**
+ * The largest class used of a member's limit `most` in an object of `members`: `auto` a larger one from thousands of
+ * members on. Why: a draw saved is CPU time by the members, the vertices not shared GPU time by the copies in view,
+ * whatever the members; so few members lose by it (hundreds: up to milliseconds of a frame), thousands gain
+ */
+export function getIsoClassTriangles(most: number | 'auto' | undefined, members: number) {
+  if (most === 'auto') return members >= AutoIsoClass.members ? AutoIsoClass.triangles : DefaultIsoClassTriangles;
+  return most ?? DefaultIsoClassTriangles;
+}
+/** `getIsoClassTriangles`' `auto`: the class used from so many members on. Tests lower the members */
+export const AutoIsoClass = { members: 2000, triangles: 512 };
+
+/** The class of a surface drawn by `count` indices (`IsoClasses`), of at most `most` triangles, -1 where drawn alone */
+export function getIsoClass(count: number, most = DefaultIsoClassTriangles) {
+  if (count <= 0) return -1;
+  for (let c = 0; c < IsoClasses.length && IsoClasses[c] <= most; ++c) if (count <= IsoClasses[c] * 3) return c;
+  return -1;
+}
 
 export const CullArgsSchema = {
   /** records: levels times segments */
   uRecordCount: UniformSpec('i'),
   /** words per record: 5 indexed (`drawIndexedIndirect`), 4 not (`drawIndirect`); the instance count is the second */
   uRecordWords: UniformSpec('i'),
+  /**
+   * the first record that is not of them but of a class, and the words of each: 4 of surfaces (`IsoClasses`,
+   * `drawIndirect`), 5 of items (`getItemClassSizes`, `drawIndexedIndirect`)
+   */
+  uClassBase: UniformSpec('i'),
+  uClassWords: UniformSpec('i'),
   /** 1 in the second phase: `args` holds the first's counts */
   uPhase: UniformSpec('i'),
+  /** `InstanceCopySchema.uCapacityBase`: the counts past a region's room not drawn */
+  uCapacityBase: UniformSpec('i'),
+  segmentData: StorageBufferSpec('vec4<f32>', 'read'),
   counters: StorageBufferSpec('u32', 'read'),
   args: StorageBufferSpec('u32', 'read-write'),
   /** the second phase's records, as `args` (its other words written once per layout) */

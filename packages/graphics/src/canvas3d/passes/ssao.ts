@@ -168,6 +168,39 @@ export function getCssPixels(
 }
 
 /**
+ * How many levels of the depth pyramid the samples of a kernel of `radius` (view space) can read, of `count`: a sample
+ * `d` texels from its pixel reads level `floor(log2(d / SsaoLevelTexels))` past `2 * SsaoLevelTexels`. A sample is at
+ * most `radius` from a surface, which is at `near` or farther: on screen at most `radius * sqrt(1 + t^2) / (near -
+ * radius)` focal lengths away (`t`: the tangent of the widest angle off the axis), a view space distance of `radius`
+ * with an orthographic projection. All of them where the kernel reaches the camera. Zoomed out none: the pyramid is
+ * not built then (`DepthLevels.plan`; `effects.md` §3)
+ */
+export function getLevelsInReach(
+  projection: ArrayLike<number>,
+  near: number,
+  radius: number,
+  texWidth: number,
+  texHeight: number,
+  count: number,
+) {
+  // texels a unit of the projection plane: the larger of the axes'
+  const focal = Math.max((Math.abs(projection[0]) * texWidth) / 2, (Math.abs(projection[5]) * texHeight) / 2);
+  let texels: number;
+  if (projection[15] !== 0) {
+    texels = focal * radius;
+  } else {
+    if (near <= radius * 1.01) return count;
+    const tx = (1 + Math.abs(projection[8])) / Math.abs(projection[0]);
+    const ty = (1 + Math.abs(projection[9])) / Math.abs(projection[5]);
+    texels = (focal * radius * Math.sqrt(1 + tx * tx + ty * ty)) / (near - radius);
+  }
+  // a margin for rounding
+  texels = texels * 1.05 + 2;
+  if (!(texels > 2 * SsaoLevelTexels)) return 0;
+  return Math.min(count, Math.floor(Math.log2(texels / SsaoLevelTexels)));
+}
+
+/**
  * How many lattice radii, `spacing` octaves apart, fit into the widest window (`getLevelWindow`: the smallest near
  * threshold, the tallest frame, or the least width): the levels a pixel runs, those outside a narrower window skipped
  * by their weight
@@ -186,6 +219,11 @@ export class SsaoPass {
    * canvas, so that an image looks as the canvas does whatever its size and the device's pixel ratio
    */
   screenScale = 1;
+  /**
+   * which kernel the pass samples with (`getSamples`), 0 the frame's: multi-sampling gives each of its samples one of
+   * its own, so that what it accumulates has the noise of as many times the samples, not of one frame's
+   */
+  kernel = 0;
   static isEnabled(props: PostprocessingProps) {
     return isSsaoEnabled(props);
   }
@@ -223,6 +261,7 @@ export class SsaoPass {
   private readonly blurSecondPassRenderable: SsaoBlurRenderable;
 
   private nSamples: number;
+  private samplesKernel = 0;
   /**
    * a depth bias of 0 turns the blur off, its passes skipped: single scale it would blur nothing (no tap within it),
    * multi-scale the bias is only the least under the one that grows with the slope
@@ -279,13 +318,16 @@ export class SsaoPass {
     }
   }
 
+  /** the levels the samples can read (`getLevelsInReach`): the ones built and the shader's last */
+  private levelsInReach = MaxDepthLevels;
+
   /** the levels of a pass of `gw` × `gh` texels (fractional at the far edges), their rectangles in the atlases */
   private updateLevels(gw: number, gh: number) {
     this.levels.setSize(gw, gh);
     this.levelsTransparent.setSize(gw, gh);
     const v = this.renderable.values;
     setLevelRects(v.uLevelRects, this.levels.layout);
-    ValueCell.updateIfChanged(v.uLevelCount, this.levels.count);
+    ValueCell.updateIfChanged(v.uLevelCount, Math.min(this.levels.count, this.levelsInReach));
     ValueCell.update(
       v.uLevelsSize,
       Vec2.set(v.uLevelsSize.ref.value, this.levels.layout.width, this.levels.layout.height),
@@ -531,8 +573,13 @@ export class SsaoPass {
       needsUpdateSsao = true;
 
       this.nSamples = Math.min(props.samples, MaxSamples);
-      ValueCell.update(this.renderable.values.uSamples, getSamples(this.nSamples));
+      this.samplesKernel = this.kernel;
+      ValueCell.update(this.renderable.values.uSamples, getSamples(this.nSamples, this.kernel));
       ValueCell.updateIfChanged(this.renderable.values.dNSamples, this.nSamples);
+    } else if (this.samplesKernel !== this.kernel) {
+      // a uniform: no new program
+      this.samplesKernel = this.kernel;
+      ValueCell.update(this.renderable.values.uSamples, getSamples(this.nSamples, this.kernel));
     }
 
     const multiScale = props.multiScale.name === 'on';
@@ -575,6 +622,21 @@ export class SsaoPass {
       this.screenScale,
     );
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
+
+    // the levels of the depth pyramid in reach of the kernel: the others are not built (multi-scale: its radii follow
+    // the size on screen, every level in reach)
+    const [texWidth, texHeight] = this.renderable.values.uTexSize.ref.value;
+    this.levelsInReach = multiScale
+      ? MaxDepthLevels
+      : getLevelsInReach(
+          camera.projection,
+          camera.near,
+          props.distance * camera.scale,
+          texWidth,
+          texHeight,
+          MaxDepthLevels,
+        );
+    ValueCell.updateIfChanged(this.renderable.values.uLevelCount, Math.min(this.levels.count, this.levelsInReach));
 
     if (props.multiScale.name === 'on') {
       const mp = getMultiScaleProps(props.multiScale.params);
@@ -640,9 +702,15 @@ export class SsaoPass {
 
     // the depth pyramids (`DepthLevels`) the far samples read, the viewports their levels'
     if (timing) graphics.timer.group('SSAO.levels');
-    this.levels.plan(b, this.getDepthTexture(), this.levelOffset, 1 / this.ssaoScale);
+    this.levels.plan(b, this.getDepthTexture(), this.levelOffset, 1 / this.ssaoScale, this.levelsInReach);
     if (includeTransparent)
-      this.levelsTransparent.plan(b, this.getTransparentDepthTexture(), this.levelOffset, 1 / this.ssaoScale);
+      this.levelsTransparent.plan(
+        b,
+        this.getTransparentDepthTexture(),
+        this.levelOffset,
+        1 / this.ssaoScale,
+        this.levelsInReach,
+      );
     if (timing) graphics.timer.groupEnd('SSAO.levels');
 
     // restore full-scale viewport for SSAO + blur passes
@@ -1001,16 +1069,29 @@ function getRandomHemisphereVectors(count: number): Vec3[] {
   return _RandomHemisphereVectors;
 }
 
-function getSamples(nSamples: number): number[] {
-  const rhv = getRandomHemisphereVectors(nSamples);
+/** the golden ratio's fraction: its multiples are spread evenly over a turn, however many */
+const GoldenFraction = 0.6180339887498949;
+
+/**
+ * The kernel `kernel` of `nSamples`, 0 the one a frame alone samples with. Another is other vectors of the blue noise
+ * (the next `nSamples` of `MaxSamples`, around), turned about the normal: the shader turns the kernel by a sixteenth
+ * of a turn a pixel (`getKernelRotation`), so a kernel is turned by a whole number of sixteenths (7 a kernel: every
+ * pixel takes every angle in 16) and a fraction of one (the golden one: the angles of the kernels never line up).
+ */
+function getSamples(nSamples: number, kernel = 0): number[] {
+  const rhv = getRandomHemisphereVectors(kernel === 0 ? nSamples : MaxSamples);
+  const turn = (((kernel * 7) % 16) + ((kernel * GoldenFraction) % 1)) / 16;
+  const c = Math.cos(2 * Math.PI * turn);
+  const s = Math.sin(2 * Math.PI * turn);
   const samples = [];
   for (let i = 0; i < nSamples; i++) {
     let scale = (i * i + 2.0 * i + 1) / (nSamples * nSamples);
     scale = 0.1 + scale * (1.0 - 0.1);
 
-    samples.push(rhv[i][0] * scale);
-    samples.push(rhv[i][1] * scale);
-    samples.push(rhv[i][2] * scale);
+    const v = rhv[(kernel * nSamples + i) % rhv.length];
+    samples.push((v[0] * c - v[1] * s) * scale);
+    samples.push((v[0] * s + v[1] * c) * scale);
+    samples.push(v[2] * scale);
   }
 
   return samples;

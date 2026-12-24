@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The rows layer's places and marks (_spec/README.md "Render", The rows layer): a band's top in display rows and a
+// The rows layer's places and marks (_spec/render-rows.md "Render", The rows layer): a band's top in display rows and a
 // kept window by its top row's key; a pinned row's place in the order (its tree leaf, its hover and selection there
 // too); the pinned rows drawn on their own over image tiles offset from the pinned band; the selection's cost bounded
 // by the rows in view and a summary row's partial mark; the tree's geometry kept a pan and a branch hit by its

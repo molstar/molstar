@@ -22,7 +22,7 @@ import type { Representation } from '@molstar/graphics/repr/representation';
 import { getStructureQuality } from '@molstar/graphics/repr/util';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
 import type { Ref } from '../../models/scene-types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget } from '../component/index.js';

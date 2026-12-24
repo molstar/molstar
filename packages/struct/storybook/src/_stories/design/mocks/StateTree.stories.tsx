@@ -17,11 +17,11 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { For } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { ViewEmpty, ViewError, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewError, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { longScene, type PatternNode } from '../../patterns/data.js';
 import { PatternScene, SceneTree } from '../../patterns/scene.js';
@@ -134,7 +134,7 @@ function NodeAction(props: { title: string; params: PD.Params }) {
       {() => (
         <>
           <ParamsForm form={form} units={units} />
-          <ActionFooter label="Apply" onReset={() => form.reset()} onApply={() => {}} />
+          <ActionFooter action={{ label: 'Apply', run: () => {} }} onReset={() => form.reset()} />
         </>
       )}
     </ConciseFold>
@@ -159,7 +159,7 @@ function NodeBody(props: { node: PatternNode }) {
         <Expandable
           title="Update"
           open
-          footer={() => <ActionFooter label="Update" onReset={() => form.reset()} onApply={() => {}} />}
+          footer={() => <ActionFooter action={{ label: 'Update', run: () => {} }} onReset={() => form.reset()} />}
         >
           {() => <ParamsForm form={form} />}
         </Expandable>

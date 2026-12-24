@@ -1,0 +1,97 @@
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { axeViolations } from '../../testing/axe.js';
+import { flush } from '../../dom/index.js';
+import { adoptStyles, releaseStyles } from '../../styles/registry.js';
+import type { ShellModel } from '../shell-model.js';
+import { microtasks, mountShell, probeView } from './fixture.js';
+
+// axe over the shell's states (shell §4): WCAG 2.2 A and AA and best practices, less what jsdom cannot evaluate (no
+// layout, no painted colors) and the page-level rules (a shell is mounted in a bare container).
+const Off = [
+  'color-contrast-enhanced',
+  'scrollable-region-focusable',
+  'document-title',
+  'html-has-lang',
+  'html-lang-valid',
+  'landmark-one-main',
+  'page-has-heading-one',
+  'bypass',
+];
+
+const violations = (root: Element) => axeViolations(root, Off);
+
+// The shell's styles adopted once for the file, as an app adopts them: each state runs under its root's clip (which jsdom
+// lays out at no size), the composition the axe helper must see through.
+beforeAll(() => adoptStyles(document));
+afterAll(() => releaseStyles(document));
+
+let current: { dispose(): void } | undefined;
+afterEach(() => {
+  current?.dispose();
+  current = undefined;
+});
+
+function shellWith(setup: (s: ShellModel) => void, options = {}) {
+  const views = [
+    probeView('home', { place: 'head', order: 0, compactBar: true }),
+    probeView('layers', { order: 1, compactBar: true }),
+    probeView('inspect', { order: 2 }),
+    probeView('settings', { place: 'foot', order: 10 }),
+    probeView('export', { home: 'card' }),
+    probeView('report', { home: 'page' }),
+    probeView('confirm', { home: 'modal' }),
+    probeView('plot', { home: 'float', instances: 'many' }),
+  ];
+  const m = mountShell(views, options);
+  m.shell.registerRailItems([{ id: 'theme', icon: 'sun-moon', label: 'Theme', run: () => {} }]);
+  setup(m.shell);
+  flush();
+  current = m;
+  return m;
+}
+
+describe('the shell is accessible (axe)', () => {
+  const states: [string, (s: ShellModel) => void, object?][] = [
+    ['folded to the rail', () => {}],
+    ['a view open', (s) => s.show('home')],
+    [
+      'the column split, tabs below',
+      (s) => {
+        s.show('layers');
+        s.splitBelow('inspect');
+      },
+    ],
+    [
+      'windows, one of two views',
+      (s) => {
+        s.show('plot', { key: 'a' });
+        s.show('plot', { key: 'b' });
+        s.float('layers');
+        s.move('settings', { kind: 'tab', group: s.layout.value.windows.at(-1)!.group.id });
+      },
+    ],
+    ['a card', (s) => s.show('export')],
+    ['a page', (s) => s.show('report')],
+    ['a modal', (s) => s.show('confirm')],
+    ['the rail hidden', (s) => s.toggleRail(false)],
+    ['compact', (s) => s.show('layers'), { mode: 'compact' }],
+    ['embedded', () => {}, { mode: 'embedded' }],
+  ];
+  for (const [name, setup, options] of states) {
+    it(name, async () => {
+      const m = shellWith(setup, options);
+      await microtasks();
+      flush();
+      expect(await violations(m.root)).toBe('');
+    });
+  }
+});

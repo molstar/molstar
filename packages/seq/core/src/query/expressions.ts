@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Predicates (_spec/README.md "Queries", Language): the expression forms a
+// Predicates (_spec/themes-and-queries.md "Queries", Language): the expression forms a
 // test is written in, with positional operands (the author, 2026-11-20, "Accept, but allow positional operands"; held
 // in the node's `args`): the operators `=`, `!=`, `<`, `<=`, `>`, `>=`, `in-range`, `in`, `and`, `or`, `not`, and
-// `prop` and `value` reading properties (_spec/README.md "Queries", Properties). Compiled once a form, typed when read:
+// `prop` and `value` reading properties (_spec/themes-and-queries.md "Queries", Properties). Compiled once a form, typed when read:
 // an operator over a word and a number, a test that is not boolean, is `seq.query.form.type`; a property unknown is a
 // param error, a namespaced one nobody registered `seq.query.extension.missing`. An element lacking a property gives no
 // value, and a test without a value is false: the element yields nothing, counted for one warning a property.
@@ -66,19 +66,25 @@ function literalType(v: Value): ExprType {
   if (v === null) return 'nil';
   if (typeof v === 'boolean') return 'boolean';
   if (typeof v === 'number') return Number.isInteger(v) ? 'integer' : 'number';
+  if (typeof v === 'bigint') return 'integer';
   if (typeof v === 'string') return 'word';
   if (Array.isArray(v)) return 'list';
   return fail('seq.query.form.type', 'An operand is not an atom, a list or an expression');
 }
 
-/** A literal read as a property's type, or undefined when its spelling is not one. */
+/**
+ * A literal read as a property's type, or undefined when its spelling is not one. An integer past 2^53 - 1 is a word by
+ * its digits and a number by its nearest one, never an integer (it would be rounded).
+ */
 export function coerce(v: Atom, type: PropertyType): Atom | undefined {
   if (v === null) return null;
   if (type === 'word' || type === 'words')
-    return typeof v === 'string' ? v : typeof v === 'number' ? `${v}` : undefined;
+    return typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'bigint' ? `${v}` : undefined;
   if (type === 'boolean') return typeof v === 'boolean' ? v : undefined;
-  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN;
-  if (Number.isNaN(n) || (type === 'integer' && !Number.isInteger(n))) return undefined;
+  const text = typeof v === 'bigint' || (typeof v === 'string' && v.trim() !== '');
+  const n = typeof v === 'number' ? v : text ? Number(v) : Number.NaN;
+  if (Number.isNaN(n) || (type === 'integer' && !(text ? Number.isSafeInteger(n) : Number.isInteger(n))))
+    return undefined;
   return n;
 }
 
@@ -225,7 +231,7 @@ function both(x: ExprValue, y: ExprValue, cmp: (a: number, b: number) => boolean
 /** Numeric operands, a literal read as a number. */
 function numeric(kind: string, ops: readonly Compiled[]): Compiled[] {
   return ops.map((o) => {
-    if (isNumeric(o.type)) return o;
+    if (isNumeric(o.type) && typeof o.literal !== 'bigint') return o;
     if (o.literal !== undefined && !Array.isArray(o.literal)) {
       const n = coerce(o.literal as Atom, 'number');
       if (typeof n === 'number') return { type: 'number', level: -1, literal: n, ev: () => n };

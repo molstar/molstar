@@ -16,7 +16,7 @@ import { failure } from './internal/answers.js';
 import { floatOf, type VcfRows } from './vcf-parse.js';
 import type { GenotypeSchema, MatrixBounds } from './vcf-samples.js';
 
-// A VCF's matrix (_spec/README.md "Data", VCF: the matrix): items the ALT alleles of a region × states the samples
+// A VCF's matrix (_spec/data-formats.md "Data", VCF: the matrix): items the ALT alleles of a region × states the samples
 // held (the header's order, narrowed by the source's `samples`), `codes` the allele's genotype class in `GT` (0 no copy,
 // 1 some but not every copy, 2 every copy (a haploid `1` too), 3 partly called, 255 uncalled), or `value` float32 by
 // `RegionRequest.field` (`GT` the allele's copies; a numeric FORMAT key of `Number=1` or `A`; NaN missing). Genotypes

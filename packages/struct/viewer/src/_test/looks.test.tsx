@@ -35,7 +35,6 @@ import { cornerLegends, legendsShown, StageLooks, topRightOccupied } from '../vi
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
 import { legendFold, ThemeHelp, themeHelp } from '../views/looks/theme-help.js';
-import { menuValues } from '@molstar/struct-plugin/commands/menu-values';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 import { hemeCif, testStructPlugin } from '@molstar/struct-plugin/testing';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -61,15 +60,12 @@ const C = Canvas3DParams as Record<string, PD.Any>;
 const group = (p: PD.Any) => (p as PD.Group<any>).params as Record<string, PD.Any>;
 
 /**
- * v5's canvas settings (`SimpleSettingsParams`, `packages/plugin/ui/src/viewport/simple-settings.tsx`) read from its
+ * v5's canvas settings (`SimpleSettingsParams`, `packages/ui/v5/src/viewport/simple-settings.tsx`) read from its
  * source item by item: a group's items one level down (a spread's keys too), each with its param where it is the
  * engine's. A new v5 item fails until it has a row below.
  */
 function v5Items(): { path: string; param?: PD.Any }[] {
-  const src = readFileSync(
-    resolve(import.meta.dirname, '../../../../plugin/ui/src/viewport/simple-settings.tsx'),
-    'utf8',
-  );
+  const src = readFileSync(resolve(import.meta.dirname, '../../../../ui/v5/src/viewport/simple-settings.tsx'), 'utf8');
   const body = src.slice(src.indexOf('const SimpleSettingsParams = {'));
   const lines = body.slice(0, body.indexOf('\n};')).split('\n').slice(1);
   const roots: Record<string, unknown> = { Canvas3DParams, Canvas3DContext };
@@ -313,7 +309,7 @@ describe('the canvas settings card (viewer › Looks › Canvas settings)', () =
   it("opens from the toolbar as Settings at the canvas's part: its sections drawn, the device's rows Settings' own", async () => {
     await loadSettingsPanel();
     const canvas = viewer.places.toolbar.find((p) => p.id === 'core.toolbar.canvas') as ToolbarPart;
-    canvas.run!(viewer, document.body);
+    await viewer.run(canvas.command!, canvas.values);
     await plugin.settle();
     await loadSettingsPanel();
     await microtasks();
@@ -547,7 +543,7 @@ describe('legends over the canvas (viewer › Looks)', () => {
     const occupied = topRightOccupied(plugin);
     const area = { width: 1000, height: 800 };
     const box = { width: 420, height: 480 };
-    // the top right taken: a point just inside it (the viewer's `PanePlaces`)
+    // the top right taken: a point just inside it (as the shell's corners are)
     const topRight = { x: 1000 - 12 - 1, y: 12, width: 1, height: 1 };
     expect(freeCorner(area, box, [], { inset: 12 })?.x).toBe(1000 - 12 - 420);
     await plugin.commands.run('structure.apply-preset', { preset: 'polymer-and-ligand', mode: 'replace' });
@@ -663,15 +659,39 @@ describe('legends over the canvas (viewer › Looks)', () => {
 });
 
 describe('Preset and Styles act on the menu’s target', () => {
-  it("opened at a group with a target, the menu's values give it to the rows; closed, none; no plugin model holds it", () => {
+  it('opened at a group with a target, a row picked in it runs on that target; no plugin model holds it', async () => {
+    await loadCommandMenu();
     const structure = plugin.models.scene.current.value[0];
+    const run = vi.spyOn(plugin.commands, 'run');
     viewer.menu.open({ group: 'preset', values: { target: `@${structure}` } });
-    expect(menuValues(plugin.commands)).toEqual({ target: `@${structure}` });
-    const row = plugin.commands.get('structure.apply-preset.polymer-cartoon')!;
-    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({ target: `@${structure}` });
+    expect(viewer.menu.opened.value?.values).toEqual({ target: `@${structure}` });
+    await microtasks();
+    flush();
+    const row = () =>
+      [...el.querySelectorAll<HTMLElement>('[data-struct-menu-layer] [role="option"]')].find((o) =>
+        o.textContent?.includes('Polymer cartoon'),
+      )!;
+    row().click();
+    await plugin.settle();
+    expect(run).toHaveBeenCalledWith(
+      'structure.apply-preset',
+      { preset: 'polymer-cartoon', target: `@${structure}`, mode: 'keep-mine' },
+      expect.anything(),
+    );
+    expect(viewer.menu.opened.value).toBeUndefined();
+    // a target the preset cannot take greys its row, in this menu only
+    viewer.menu.open({ group: 'preset', values: { target: '@gone' } });
+    await microtasks();
+    flush();
+    expect(row().getAttribute('aria-disabled')).toBe('true');
     viewer.menu.close();
-    expect(menuValues(plugin.commands)).toBeUndefined();
-    expect(row.defaults?.(plugin.commands.context.value as never)).toEqual({});
+    viewer.menu.open({ group: 'preset' });
+    await microtasks();
+    flush();
+    expect(row().getAttribute('aria-disabled')).toBeNull();
+    viewer.menu.close();
+    await plugin.commands.run('history.undo');
+    run.mockRestore();
     expect('scope' in plugin.models.lookMenu).toBe(false);
   });
 

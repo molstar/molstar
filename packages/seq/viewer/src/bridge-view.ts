@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The viewer's bridge chunk (_spec/README.md "Bridges"; across-sections, Moving two sections joined by a bridge): a
+// The viewer's bridge chunk (_spec/commands.md "Bridges"; across-sections, Moving two sections joined by a bridge): a
 // gesture carried through locks, each section moved once (follow, group, lock); a drag or a wheel over a band moving
 // both its sides; `bridge.align`, `bridge.selectAcross` and the lock toggle; the keyboard cursor across a band; a
 // ribbon's card; the bands' ARIA words. Lazy: `models/bridge-hooks.ts` loads it when a spec holds a bridge.
@@ -36,7 +36,7 @@ const upperOf = (b: ResolvedBridge) => (b.above === 'a' ? b.a : b.b);
 const lowerOf = (b: ResolvedBridge) => (b.above === 'a' ? b.b : b.a);
 
 /**
- * What moves a section (_spec/README.md "Bridges", One move a section a gesture): up its attached follows to the
+ * What moves a section (_spec/commands.md "Bridges", One move a section a gesture): up its attached follows to the
  * first leader (a follower moves with it), then that section's scroll group (its first member).
  */
 function moverOf(view: ViewModel, section: string): string {
@@ -97,7 +97,7 @@ function followersOf(r: ResolvedView): readonly string[] {
 
 /**
  * The sections a gesture on `section` moves (a band's: both its sides), kept per resolved view and found again only
- * when a follower was detached or attached since: a drag's moves allocate nothing (_spec/README.md "Bridges").
+ * when a follower was detached or attached since: a drag's moves allocate nothing (_spec/commands.md "Bridges").
  */
 function carriedOf(
   view: ViewModel,

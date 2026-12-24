@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The heavy atoms of the standard components (_spec/README.md "Queries", Properties; the author, 2026-11-20, on a
+// The heavy atoms of the standard components (_spec/themes-and-queries.md "Queries", Properties; the author, 2026-11-20, on a
 // polymer's atoms: "Residues, as a structure viewer reads them"): where a residue's atoms are not held, an atom field
 // selects the residues whose standard component has that atom (CA on every amino acid, P on nucleotides), and a
 // structure viewer given the residues picks the atoms. The names are the CCD's (PDB's) for the twenty amino acids,

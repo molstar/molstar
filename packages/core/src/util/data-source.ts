@@ -15,6 +15,7 @@ import { Asset, AssetManager } from './assets.js';
 import { RUNNING_IN_NODEJS } from './nodejs-shims.js';
 import { ungzip, unzip } from './zip/zip.js';
 import { fileUrlPath, getFS, setFS } from './internal/fs.js';
+import { networkError, requestError } from './internal/network-error.js';
 
 export enum DataCompressionMethod {
   None,
@@ -76,6 +77,25 @@ export class HttpStatusError extends Error {
   }
 }
 
+/**
+ * A download with no HTTP answer, or one cut off before its body's end (no connection, DNS, CORS, a refused redirect):
+ * what `fetch` said is the `cause`. Told from `HttpStatusError`, where the server answered, from an abort, and from a
+ * mistake in the call (an invalid URL or header name), which fails with `fetch`'s own `TypeError`.
+ */
+export class NetworkError extends Error {
+  /** The error's kind, for callers that tell errors apart by a code. */
+  readonly code = 'network';
+  constructor(
+    message: string,
+    /** The URL of the download. */
+    readonly source?: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = 'NetworkError';
+  }
+}
+
 /** A body or file is larger than `maxBytes` (`FetchDataParams`). */
 export class SizeLimitExceeded extends Error {
   constructor(
@@ -133,12 +153,6 @@ function isDone(data: FileReader) {
   return data.readyState === FileReader.DONE;
 }
 
-function genericError(isDownload: boolean) {
-  if (isDownload)
-    return 'Failed to download data. Possible reasons: Resource is not available, or CORS is not allowed on the server.';
-  return 'Failed to open file.';
-}
-
 function readData(ctx: RuntimeContext, action: string, data: FileReader): Promise<FileReader> {
   if (RUNNING_IN_NODEJS) throw new Error('`readData` should not be used when running in Node.js'); // FileReader is not available in Node.js
   return new Promise<FileReader>((resolve, reject) => {
@@ -159,7 +173,7 @@ function readData(ctx: RuntimeContext, action: string, data: FileReader): Promis
       if (hasError) return;
 
       const { error } = e.target as FileReader;
-      reject(error ?? genericError(false));
+      reject(error ?? 'Failed to open file.');
     };
 
     data.onprogress = (e: ProgressEvent) => {
@@ -313,19 +327,20 @@ function fetchDataInternal<T extends DataType>(
     signal?.addEventListener('abort', onCallerAbort, { once: true });
     try {
       await ctx.update({ message: 'Waiting for server...', canAbort: true });
+      const init: RequestInit = {
+        signal: aborter.signal,
+        method: body ? 'POST' : 'GET',
+        body,
+        headers,
+        // only what is asked for: an option left out is `fetch`'s own default
+        ...(limits?.credentials !== undefined ? { credentials: limits.credentials } : {}),
+        ...(limits?.redirect !== undefined ? { redirect: limits.redirect } : {}),
+      };
       let response: Response;
       try {
-        response = await fetch(url, {
-          signal: aborter.signal,
-          method: body ? 'POST' : 'GET',
-          body,
-          headers,
-          // only what is asked for: an option left out is `fetch`'s own default
-          ...(limits?.credentials !== undefined ? { credentials: limits.credentials } : {}),
-          ...(limits?.redirect !== undefined ? { redirect: limits.redirect } : {}),
-        });
+        response = await fetch(url, init);
       } catch (e) {
-        throw downloadError(e, signal);
+        throw signal?.aborted ? signalAborted(signal) : requestError(e, url, init);
       }
       if (signal?.aborted) throw signalAborted(signal);
       if (!(response.status >= 200 && response.status < 400)) {
@@ -356,15 +371,6 @@ function fetchDataInternal<T extends DataType>(
 export function checkMaxBytes(maxBytes: number | undefined) {
   if (maxBytes !== undefined && !(maxBytes >= 0))
     throw new Error(`maxBytes must be a number of bytes, not ${maxBytes}`);
-}
-
-/**
- * The caller's signal aborts the task; otherwise a network failure. A browser hides why a request failed (XHR gave the
- * generic message); Node.js says why, as its path did before.
- */
-function downloadError(e: unknown, signal: AbortSignal | undefined) {
-  if (signal?.aborted) return signalAborted(signal);
-  return RUNNING_IN_NODEJS ? e : new Error(genericError(true), { cause: e });
 }
 
 function signalAborted(signal: AbortSignal) {
@@ -403,7 +409,7 @@ async function readResponseBody(
     try {
       next = await reader.read();
     } catch (e) {
-      throw downloadError(e, signal);
+      throw signal?.aborted ? signalAborted(signal) : networkError(e, url);
     }
     if (next.done) break;
 

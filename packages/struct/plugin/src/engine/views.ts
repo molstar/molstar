@@ -6,9 +6,9 @@
  */
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EngineBridge } from './bridge.js';
-import type { CanvasHost, HostedCanvas } from '@molstar/plugin-headless/canvas-host';
+import type { CanvasHost, CanvasHostCreateOptions, HostedCanvas } from '@molstar/engine-headless/canvas-host';
 import { type CoreConfig, CoreConfigDefaults } from '../config.js';
 import { codedError } from './errors.js';
 import type { EngineLoop } from './loop.js';
@@ -48,7 +48,10 @@ export class EngineViews {
   ) {}
 
   /** Makes the host's canvas and attaches it to the engine, which draws what is loaded. */
-  async attach(host: CanvasHost, options?: { id?: string }): Promise<EngineView> {
+  async attach(
+    host: CanvasHost,
+    options?: { id?: string; backends?: CanvasHostCreateOptions['backends'] },
+  ): Promise<EngineView> {
     if (this.disposed) throw codedError('struct.plugin.disposed', 'The plugin is disposed');
     const id = options?.id ?? this.config.defaultId;
     if (this._views.value.length + this.attaching.size >= this.config.max) {
@@ -67,7 +70,12 @@ export class EngineViews {
     try {
       canvas = await this.bridge.run(
         'struct.view.create-failed',
-        () => host.create({ effects: this.engine.canvas3dEffects, passes: this.engine.canvas3dPasses }),
+        () =>
+          host.create({
+            effects: this.engine.canvas3dEffects,
+            passes: this.engine.canvas3dPasses,
+            backends: options?.backends,
+          }),
         'The canvas could not be made',
       );
     } finally {

@@ -17,7 +17,7 @@ import { baseSpanText } from './region-hover.js';
 import { lanesHeight } from './sizing.js';
 import type { SectionLayout } from './tracks-types.js';
 
-// A section folded to one line (_spec/README.md "Render", Track groups, A folded section): one band `section.line` px high
+// A section folded to one line (_spec/render-tracks.md "Render", Track groups, A folded section): one band `section.line` px high
 // (F2: its height fixed while folded) holding its first summarized track's layers in their summary forms (a folded
 // group's: a ranges layer in one lane, a values layer as a strip), and over the row's start its header inline: the
 // chevron ▸ (chrome: a figure draws none), the section's name, its range in view and its lit item, muted (F1). Part of
@@ -60,8 +60,9 @@ export interface LineBands {
 const Bands = new WeakMap<ResolvedSection, { band: ResolvedTrack; out: LineBands }>();
 
 /**
- * A folded section's one band: its first shown track that has a summary form (a `lane` or a `strip` layer), its layers
- * in those forms, centred in `section.line` px by the band's padding; none such, an empty row.
+ * A folded section's one band: the track its `summary` names, else its first shown track that has a summary form (a
+ * `lane` or a `strip` layer), its layers in those forms, centred in `section.line` px by the band's padding; none such
+ * (the named track hidden, or with no such layer), an empty row.
  */
 export function lineBands(
   section: ResolvedSection,
@@ -73,9 +74,12 @@ export function lineBands(
   const originals = new Map<ResolvedLayer, ResolvedLayer>();
   let source: ResolvedTrack | undefined;
   let lane = false;
+  // the track the section names (`summary`), else its first shown track with a summary form
+  const sum = section.params.summary;
+  const named = typeof sum === 'string' && sum !== 'auto' ? `${section.address}/${sum}` : undefined;
   for (let j = 0; j < shown.length && !source; j++) {
     const t = shown[j];
-    if (t.summaryOf) continue;
+    if (t.summaryOf || (named !== undefined && t.address !== named)) continue;
     for (const l of t.layers) {
       if (!l.placed || l.params.hidden === true) continue;
       const form = collapseOf(typeOf(l));

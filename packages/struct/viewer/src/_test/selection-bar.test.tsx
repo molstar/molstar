@@ -193,7 +193,7 @@ describe('the selection bar', () => {
     expect(buttons.indexOf(dismiss)).toBe(buttons.indexOf(restore) + 1);
     expect(dismiss.tabIndex).toBe(0);
     // a press on its words: nothing
-    bar()!.querySelector<HTMLElement>('[class*="text"]')!.click();
+    bar()!.querySelector<HTMLElement>('[data-tip-part]')!.click();
     await settle();
     expect(notice()).not.toBeNull();
     // its ✕ from the keyboard (Enter: a key's click): gone, nothing restored

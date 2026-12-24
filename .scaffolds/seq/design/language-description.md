@@ -163,17 +163,17 @@ Handles are addresses (`p53` is `/data/p53`), so a builder value can stand where
 | Codecs schema-free; reading types the columns | repr-schema › Codecs stay schema-free |
 | Fork now, migrate meso\* later | design-only: a plan (meso\* in another repository) |
 | The description's shape per kind (`doc`, `parents`, `ids`, `params`, `fallback`, `data`) | repr-schema › Schema › Kinds |
-| Slots: a theme slot | core › The theme slots |
+| Slots: a theme slot | core/language › The theme slots |
 | Slots: a query slot in a layer's `data` | design-only: not built (waits for its sublanguage, core TODO) |
-| Extensions ride on one description: namespaced layer types and keys, each extension checking its own (no `composeLanguage`) | core › Language › Extensions |
-| The kinds built and their params | core › Kinds |
-| The 0.5.0 additions; versions moved with no migration | core › Versions |
-| The builder; handles are addresses | core › Language builder |
-| Issue namespaces | core › @molstar/seqx-core › Issues |
-| `seq.resolve.system.unnamed`, `seq.resolve.ref.system`, `length.unknown` transient | core › Systems, sources, annotations |
-| Letters checked against the alphabet | core › What the checks cover |
-| `layer.color` and `layer.data` until the sublanguages | core › The theme slots |
+| Extensions ride on one description: namespaced layer types and keys, each extension checking its own (no `composeLanguage`) | core/language › Language › Extensions |
+| The kinds built and their params | core/language › Kinds |
+| The 0.5.0 additions; versions moved with no migration | core/language › Versions |
+| The builder; handles are addresses | core/language › Language builder |
+| Issue namespaces | core/themes-and-queries › @molstar/seq-core: themes, queries, addressing › Issues |
+| `seq.resolve.system.unnamed`, `seq.resolve.ref.system`, `length.unknown` transient | core/resolve › Systems, sources, annotations |
+| Letters checked against the alphabet | core/language › What the checks cover |
+| `layer.color` and `layer.data` until the sublanguages | core/language › The theme slots |
 | A catalog per namespace, a test on uncataloged codes | repr › Catalogs |
-| Dedupe (EC-86): one code reported with a count, the first ten places | core › Language › Bounds |
-| On a dynamic node: `address` its form, never a spec path | core › Overlay |
-| On a dynamic node: `address` the node's form, `path` a place inside the node (none on the overlay's own issues) | core › Overlay |
+| Dedupe (EC-86): one code reported with a count, the first ten places | core/language › Language › Bounds |
+| On a dynamic node: `address` its form, never a spec path | core/resolve › Overlay |
+| On a dynamic node: `address` the node's form, `path` a place inside the node (none on the overlay's own issues) | core/resolve › Overlay |

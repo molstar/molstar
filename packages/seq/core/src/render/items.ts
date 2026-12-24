@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
+import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
 import { RenderIssues } from './issues.js';
-import type { DataEntry, RangesDensity, RangesList } from '@molstar/seq-core/data';
+import type { FieldColumn, DataEntry, RangesDensity, RangesList } from '@molstar/seq-core/data';
 import { type QueryItem, rangesLocation } from '@molstar/seq-core/query';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import { axisBreaks, breakHolding, type ResolvedLayer } from '@molstar/seq-core/view';
@@ -29,7 +29,7 @@ import { addToStrip, paintStrip, resetStrip, type StripBuffers } from './ranges-
 import { sectionId } from './layer-type.js';
 import type { SeqTokens } from './tokens.js';
 
-// What the layers of a `ranges` annotation's items share (`ranges`, `secondary`, `variants`; _spec/README.md "Render",
+// What the layers of a `ranges` annotation's items share (`ranges`, `secondary`, `variants`; _spec/render-layer-types.md "Render",
 // Layer types, Data): the items of the tiles read (a key and start seen in an earlier tile is that range again, over
 // the tile's edge; a key repeated with another start is another piece of the item), the layout's prologue, the
 // placeholders, the ticks of the items a break hides, the count strip, an item's hit and where an item's ends are.
@@ -90,13 +90,13 @@ export function newItemRows(): ItemRows {
 }
 
 /** A table's field by name. */
-function fieldOf(fields: RangesList['fields'], name: string): Column | undefined {
+function fieldOf(fields: RangesList['fields'], name: string): FieldColumn | undefined {
   if (!fields) return undefined;
   for (let k = 0; k < fields.length; k++) if (fields[k].name === name) return fields[k].column;
   return undefined;
 }
 
-function textAt(c: Column | undefined, i: number): string | undefined {
+function textAt(c: FieldColumn | undefined, i: number): string | undefined {
   if (!c) return undefined;
   const v = c instanceof CategoryColumn ? c.get(i) : c[i];
   return v === null || v === undefined ? undefined : String(v);
@@ -107,7 +107,7 @@ class TableRow implements FilterRow {
   key: string | number = '';
   i = 0;
   private fields: RangesList['fields'];
-  private readonly cols = new Map<string, Column | undefined>();
+  private readonly cols = new Map<string, FieldColumn | undefined>();
   bind(fields: RangesList['fields']) {
     if (fields === this.fields) return;
     this.fields = fields;
@@ -156,7 +156,7 @@ export function collectItems(
       continue;
     }
     const from = rows.n;
-    let col: Column | undefined;
+    let col: FieldColumn | undefined;
     for (let f = 0; f < fields.length && !col; f++) col = fieldOf(t.fields, fields[f]);
     const labels = fieldOf(t.fields, 'label');
     if (filter || base) filterRow.bind(t.fields);
@@ -261,7 +261,7 @@ export function linkPieces(rows: ItemRows, wrap: { readonly length: number; read
 
 /** What every items layer's layout holds. */
 /**
- * What an items layer used on its strip (_spec/README.md "Render", Layer types: `used`): its band's height when it drew
+ * What an items layer used on its strip (_spec/render-layer-types.md "Render", Layer types: `used`): its band's height when it drew
  * a mark, a hidden items' tick, a pending or failed span, a strip (the coarse steps) or a count strip with a column
  * counted (items past the lanes: overlapping ranges in a thin band), else 0 (text collapses it).
  */
@@ -305,7 +305,7 @@ export interface ItemsBase {
   ticks: number[];
   /**
    * A lane's height and the gap within it (a layer of one lane: the box's, none), and where its first lane starts (the
-   * band's top, or below its padding and label lane, its lanes centred: _spec/README.md "Render", Track heights).
+   * band's top, or below its padding and label lane, its lanes centred: _spec/render-tracks.md "Render", Track heights).
    */
   laneHeight: number;
   gap: number;

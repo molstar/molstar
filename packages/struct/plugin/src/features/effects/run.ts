@@ -10,14 +10,14 @@
 
 import type { StateObjectCell } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StateTransformer } from '@molstar/core/state';
-import { StructureBoundingBox3D } from '@molstar/plugin/state/transforms/structure/bounding-box';
+import { StructureBoundingBox3D } from '@molstar/engine/state/transforms/structure/bounding-box';
 import {
   ExplodeStructureRepresentation3D,
   UnwindStructureAssemblyRepresentation3D,
-} from '@molstar/plugin/state/transforms/structure/animation';
-import { ThemeStrengthRepresentation3D } from '@molstar/plugin/state/transforms/structure/effects/theme-strength';
+} from '@molstar/engine/state/transforms/structure/animation';
+import { ThemeStrengthRepresentation3D } from '@molstar/engine/state/transforms/structure/effects/theme-strength';
 import type { CommandRuns } from '../../commands/lazy.js';
 import type { StructCommand } from '../../commands/types.js';
 import { decoratedParent } from '../../engine/decorators.js';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A ring in the viewer (_spec/README.md "Input", Rings), headless: input read through the ring's placement (its `at`
+// A ring in the viewer (_spec/behaviors.md "Input", Rings), headless: input read through the ring's placement (its `at`
 // and `offsetAt` by angle): a zoom about the pointer's angle over the origin, Space+drag moving the window with the
 // pointer round the ring, a drag selecting an arc (over the origin: two runs), a double-click focusing an item over the
 // origin by the shorter arc, the window's grips dragged by the `window` behavior, a history step restored by position

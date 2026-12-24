@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's eye in the Legend part (_spec/README.md "Legends", A layer's eye), a test a gesture: the eye after a
+// A layer's eye in the Legend part (_spec/commands.md "Legends", A layer's eye), a test a gesture: the eye after a
 // legend's title hides its layer (`layer.hide`, one patch), the row staying in its place dimmed with the eye-off that
 // shows it again; a hidden layer's entries have no action; undo is one step; the eye's tooltip is its name; a legend
 // over several layers has one button opening a menu of them; `layers: false` drops it. The header's "Hidden layers"
@@ -237,7 +237,9 @@ describe('a layer’s eye (the agreed gestures)', () => {
 
   it('the eye and the eye-off are sized as `@molstar/ui` icons (its icon class: an unclassed svg lays out at 0 by 0)', async () => {
     const { v, el } = await mounted();
-    const iconClass = (await import('@molstar/ui/components/icon/_generated/icon.module.css')).classes.icon;
+    const { Glyph } = await import('@molstar/ui/components/icon/glyph');
+    const iconClass = Glyph({ glyph: '<path d="M0 0"/>' }).getAttribute('class');
+    expect(iconClass).toBeTruthy();
     expect(eye(el, 'Domains').querySelector('svg')!.getAttribute('class')).toBe(iconClass);
     eye(el, 'Domains').click();
     await landed(v);
@@ -267,6 +269,9 @@ describe('a legend over several layers', () => {
       if (!m) throw new Error('no menu yet');
       return m;
     });
+    // titled with what it is about, as the track header's menus are
+    expect(menu.getAttribute('aria-label')).toBe('Layers of Pair');
+    expect(menu.querySelector('[role="presentation"] [data-words]')!.textContent).toBe('Layers of Pair');
     const rows = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
     expect(rows.map((r) => [r.textContent?.trim(), r.getAttribute('aria-checked')])).toEqual([
       ['a', 'true'],

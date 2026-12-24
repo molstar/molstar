@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import {
@@ -362,6 +363,13 @@ fn main(
  */
 /** The allocation of a surface (\`mc-arena-allocate\`, of each unit of a batch), its drawn count returned */
 const mc_arena_allocate_table_wgsl = /* wgsl */ `
+/**
+ * the free stack's size (\`free[0]\`), read once before the first unit and written once after the last: not through the
+ * buffer from one unit to the next, where Metal's compiler (macOS 26, Apple M4) reads the size of before the loop: each
+ * unit then took the pages of the first again (two surfaces in one page), those a unit returned lost
+ */
+var<private> gFreeCount: u32;
+
 fn allocateTable(
     vertexCapacity: u32,
     // its range of the arena's triangle buffer (reserved on the CPU), not the buffer's length
@@ -379,7 +387,7 @@ fn allocateTable(
     let needVertices = min(wantedVertices, vertexCapacity);
     var status = select(0u, 1u, wantedVertices > vertexCapacity || triangleCount > triangleCapacity);
     var haveVertices = table[tableBase() + TablePages];
-    var freeCount = free[0];
+    var freeCount = gFreeCount;
     // the surplus back first
     for (var i = needVertices; i < haveVertices; i++) {
         freeCount += 1u;
@@ -398,7 +406,7 @@ fn allocateTable(
     if (haveVertices < needVertices) {
         status = 1u;
     }
-    free[0] = freeCount;
+    gFreeCount = freeCount;
     let itemVertices = u32(uParams.uItemVertices);
     var drawn = min(triangleCount, triangleCapacity) * itemVertices;
     if (haveVertices < wantedVertices) {
@@ -432,6 +440,7 @@ ${mc_arena_allocate_table_wgsl}
 @compute @workgroup_size(1)
 fn main() {
     let triangleBase = u32(uParams.uTriangleBase);
+    gFreeCount = free[0];
     let drawn = allocateTable(
         u32(uParams.uVertexCapacity),
         triangleBase,
@@ -439,6 +448,7 @@ fn main() {
         uParams.uBoxMin,
         uParams.uBoxStep,
     );
+    free[0] = gFreeCount;
     // triangles drawn indexed (count, instances, first index, base vertex, first instance), lines unindexed (count,
     // instances, first vertex, first instance)
     drawArgs[0] = drawn;
@@ -464,6 +474,7 @@ fn tableWord(i: u32) -> u32 {
 @compute @workgroup_size(1)
 fn main() {
     let itemVertices = u32(uParams.uItemVertices);
+    gFreeCount = free[0];
     for (var s = 0u; s < u32(uParams.uSegments); s++) {
         gTableBase = segmentWord(s, SegTable);
         if (gTableBase == SegNoTable) {
@@ -483,6 +494,7 @@ fn main() {
         }
         table[out + SegmentOutFirstIndex] = select(0u, triangleBase * 3u, itemVertices == 3u);
     }
+    free[0] = gFreeCount;
 }
 `;
 

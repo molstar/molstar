@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2019 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -7,13 +7,13 @@
 import { PDBeStructureQualityReport } from '@molstar/pdbe-extension';
 import { EmptyLoci } from '@molstar/model/model/loci';
 import { StructureSelection } from '@molstar/model/model/structure';
-import { AnimateModelIndex } from '@molstar/plugin/state/animation/built-in/model-index';
-import type { BuiltInTrajectoryFormat } from '@molstar/plugin/state/formats/trajectory/catalog';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { AnimateModelIndex } from '@molstar/engine/state/animation/built-in/model-index';
+import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/trajectory/catalog';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginCommands } from '@molstar/engine/commands';
 import { Script } from '@molstar/model/script/script';
 import { Asset } from '@molstar/core/util/assets';
 import { Color } from '@molstar/core/util/color';
@@ -30,7 +30,7 @@ import {
   loadStructuresNoAlignment,
   sequenceAlignStructures,
 } from '@molstar/basic-wrapper-example/superposition';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 
 type LoadParams = { url: string; format?: BuiltInTrajectoryFormat; isBinary?: boolean; assemblyId?: string };

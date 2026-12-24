@@ -4,7 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { type Column, categoryColumn, type Issue, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn } from './protocol.js';
+import { categoryColumn, type Issue, issueOf } from '@molstar/core/repr/tree';
 import { SourceIssues } from './issues.js';
 import {
   abortError,
@@ -17,7 +18,7 @@ import {
 } from './protocol.js';
 import { SourceOpenError } from './seq-runtime.js';
 
-// An alignment held in memory as a source of the protocol (_spec/README.md "Data", Cells): its rows system (`rows`,
+// An alignment held in memory as a source of the protocol (_spec/data.md "Data", Cells): its rows system (`rows`,
 // a position a row in data order) answered as `cells` tiles, a tile's rows × every column; its columns system
 // (`columns`) declared for its length. Inline rows read through it (`alignment`); the file readers open their text into
 // the same (`openAlignment`).
@@ -97,8 +98,8 @@ function fieldColumns(
   n: number,
   source: SourceEntry,
   dropped: Issue[],
-): { name: string; column: Column }[] {
-  const out: { name: string; column: Column }[] = [];
+): { name: string; column: FieldColumn }[] {
+  const out: { name: string; column: FieldColumn }[] = [];
   if (!fields || typeof fields !== 'object') return out;
   for (const name of Object.keys(fields)) {
     const v = fields[name];
@@ -115,15 +116,15 @@ function fieldColumns(
     out.push({
       name,
       column: numeric
-        ? Float32Array.from(v, (x) => (typeof x === 'number' ? x : Number.NaN))
+        ? Float64Array.from(v, (x) => (typeof x === 'number' ? x : Number.NaN))
         : categoryColumn(v.map((x) => (x === null || x === undefined ? null : String(x)))),
     });
   }
   return out;
 }
 
-function sliceColumn(c: Column, start: number, end: number): Column {
-  if (c instanceof Float32Array) return c.subarray(start, end);
+function sliceColumn(c: FieldColumn, start: number, end: number): FieldColumn {
+  if (c instanceof Float64Array) return c.subarray(start, end);
   const cat = c as ReturnType<typeof categoryColumn>;
   return categoryColumn(Array.from(cat.codes.subarray(start, end), (k) => (k < 0 ? null : cat.dict[k])));
 }

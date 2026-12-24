@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
+ * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 // Geometry export for Struct* (the struct plugin's extension, `export.geometry`): what the canvas shows as glTF (GLB),
@@ -86,8 +87,8 @@ export const GeometryExport: StructExtension = {
         const canvas3d = engine()?.canvas3d;
         if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
         // what is shown only: hidden objects are not written (EC-196)
-        const objects = canvas3d.getRenderObjects().filter((o) => o.state.visible);
-        if (!objects.length) throw codedError('struct.export.nothing', 'Nothing is shown to export');
+        const getObjects = () => canvas3d.getRenderObjects().filter((o) => o.state.visible);
+        if (!getObjects().length) throw codedError('struct.export.nothing', 'Nothing is shown to export');
         const format = args.format ?? 'glb';
         const roots = ctx.models.scene.roots.value.filter((r) => r.kind === 'structure');
         const base = clean(args.name ?? '') || clean(roots.map((r) => r.label).join('-')) || 'molstar-model';
@@ -95,11 +96,13 @@ export const GeometryExport: StructExtension = {
         const exporter = await exporterFor(format, base, Box3D.fromSphere3D(Box3D(), sphere), sphere.radius);
         const blob = await engine()!.runTask(
           Task.create('Export geometry', async (rt) => {
-            for (let i = 0; i < objects.length; i++) {
+            // as shown now: the exporter's chunk was waited for
+            const objects = getObjects();
+            if (!objects.length) throw codedError('struct.export.nothing', 'Nothing is shown to export');
+            await exporter.addAll(objects, canvas3d.graphics, rt, (i, count) => {
               if (signal.aborted) throw signal.reason ?? new Error('Aborted');
-              await rt.update({ message: `Exporting object ${i + 1}/${objects.length}` });
-              await exporter.add(objects[i], canvas3d.graphics, rt);
-            }
+              return rt.update({ message: `Exporting object ${i + 1}/${count}` });
+            });
             return exporter.getBlob(rt);
           }),
         );

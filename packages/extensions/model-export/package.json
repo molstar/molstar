@@ -1,9 +1,14 @@
 {
   "name": "@molstar/model-export-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* model-export-extension",
+  "description": "Mol* extension that exports a structure as a model file, including PDB text",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/model-export"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -37,21 +42,33 @@
   },
   "dependencies": {
     "@types/react": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/io": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "react": "catalog:",
     "typescript": "catalog:"
   },
   "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
     "react": ">=16.14.0"
   },
-  "peerDependenciesMeta": {}
+  "peerDependenciesMeta": {},
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  }
 }

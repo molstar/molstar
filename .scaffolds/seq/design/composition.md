@@ -102,18 +102,18 @@ spec ─read─▶ checked spec ─resolve─▶ static model ─▶ resolved vi
 
 | Decision | Where |
 |---|---|
-| One language, one version; four levels as containers with reserved ids | core › @molstar/seqx-core › Language |
-| Data kinds under `data`, referring by address, in any order | core › @molstar/seqx-core › Language |
-| Sublanguages in slots (queries, themes, patches) | core › Queries |
-| Named themes and styles referred to by address; templates over dynamic nodes | core › @molstar/seqx-core › Language |
+| One language, one version; four levels as containers with reserved ids | core/language › Language |
+| Data kinds under `data`, referring by address, in any order | core/language › Language |
+| Sublanguages in slots (queries, themes, patches) | core/themes-and-queries › Queries |
+| Named themes and styles referred to by address; templates over dynamic nodes | core/language › Language |
 | `def` with arguments and overrides | design-only: waits for an example, not built |
-| Extension kinds under their namespace, with a fallback | core › Extensions › Names |
-| Session is not the spec | viewer › Models |
-| Tier 1: the static model, pure, keyed by the spec's hashes | core › Resolve |
-| Tier 1: the resolved view, renderer-independent, no data | core › Resolved view |
-| Tier 2: the overlay, never part of tier 1 | core › Overlay |
-| Tier 3: the draw lists, laid out per frame into reused buffers | core › Render › Draw lists |
-| The data store beside the tiers | core › Store |
-| Summaries belong to their store entry | core › Summaries |
-| No track drawn as an empty well (`track.empty`, `blocks.emptyTracks`) | core › Tracks layout |
+| Extension kinds under their namespace, with a fallback | core/language › Extensions › Names |
+| Session is not the spec | viewer/models › Models |
+| Tier 1: the static model, pure, keyed by the spec's hashes | core/resolve › Resolve |
+| Tier 1: the resolved view, renderer-independent, no data | core/resolve › Resolved view |
+| Tier 2: the overlay, never part of tier 1 | core/resolve › Overlay |
+| Tier 3: the draw lists, laid out per frame into reused buffers | core/render › Render › Draw lists |
+| The data store beside the tiers | core/store › Store |
+| Summaries belong to their store entry | core/data › Summaries |
+| No track drawn as an empty well (`track.empty`, `blocks.emptyTracks`) | core/render-tracks › Tracks layout |
 | A language and a version per level, five IRs | design-only: rejected alternative |

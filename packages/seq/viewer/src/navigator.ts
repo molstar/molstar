@@ -39,7 +39,7 @@ import { type PartCursor, partCursor } from './part-cursor.js';
 import type { SquareSetGesture } from './square-set.js';
 import type { SeqViewer } from './viewer.js';
 
-// The navigator's model (_spec/README.md "Models", NavigatorModel): DOM-free, one a navigator a viewer shows (a
+// The navigator's model (_spec/models.md "Models", NavigatorModel): DOM-free, one a navigator a viewer shows (a
 // declared node of the view by its id, or a host's definition, `viewer.navigator(def)`). It holds the navigator's
 // picture (its own renderer over the viewer's store, theme, image cache and held domains), the bound windows' frames as
 // the viewer's last frame placed them, the lit part, idle per window and axis, the gesture in progress, the focused
@@ -49,7 +49,7 @@ import type { SeqViewer } from './viewer.js';
 
 /**
  * The readout's line, CSS px (the `msui-text-xs` leading): the first line of every navigator part, above its picture,
- * right-aligned, in the same place whatever the window or the pointer does (_spec/README.md "Composition", Navigators,
+ * right-aligned, in the same place whatever the window or the pointer does (_spec/composition.md "Composition", Navigators,
  * The readout). A side part's picture is the form's box less it, so the part is the view's height.
  */
 export const ReadoutLinePx = 16;
@@ -60,7 +60,7 @@ type SquareModule = typeof import('./square-chunk.js');
 /**
  * The square's door: how its chunk loads, set by the navigators part (`navigators.ts`), never imported here (a dynamic
  * import is a chunk of every bundle that reaches its module, the minimal viewer's too). Why lazy: a viewer whose views
- * have no square pays nothing for one (_spec/README.md "Composition", Navigators, The square).
+ * have no square pays nothing for one (_spec/composition.md "Composition", Navigators, The square).
  */
 export const SquareDoor: { load?: () => Promise<SquareModule> } = {};
 
@@ -693,7 +693,7 @@ export class NavigatorModel extends ReactiveModel {
   }
 
   /**
-   * The readout is one line in one place (_spec/README.md "Composition", Navigators, The readout) and says what is
+   * The readout is one line in one place (_spec/composition.md "Composition", Navigators, The readout) and says what is
    * drawn: while a window moves (a drag, a wheel, a key, a jump, a move made elsewhere) the window's region as this
    * frame draws it, until the pointer moves again; else what is under the pointer, else, at rest, the window's region
    * (the one last acted on). Called with each frame and with each hover.
@@ -965,7 +965,7 @@ export class NavigatorModel extends ReactiveModel {
       this.chain.t = performance.now();
     }
     // the square with a switch: every click on a cell shows its pair at once, a quick second one too (a platform's
-    // double-click count never turns a click into a select first: _spec/README.md, The square over a set)
+    // double-click count never turns a click into a select first: _spec/models.md, The square over a set)
     if (!d || d.moved || !b || !nav || (detail > 1 && !(square && nav.switch === 'include'))) return false;
     // over a set: a cell its pair, a label its block; Cmd or Ctrl adds or removes them
     if (square?.setMode) {
@@ -1069,7 +1069,7 @@ export class NavigatorModel extends ReactiveModel {
   doubleClick(x: number, y: number): boolean {
     const b = this.behavior;
     const nav = this.navigator;
-    // a square with a switch: anywhere on it the whole genome (the clicks before it showed pairs; _spec/README.md,
+    // a square with a switch: anywhere on it the whole genome (the clicks before it showed pairs; _spec/models.md,
     // The square over a set), one step
     if (nav?.switch === 'include' && isSquare(this.renderer)) {
       // the steps its own clicks pushed (they showed the cell's pair) are replaced by its one: Back returns the window

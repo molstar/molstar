@@ -36,18 +36,18 @@
     "dev": "node ../../scripts/esbuild/app.mjs apps/docking-viewer --dev"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/model": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/query-language": "workspace:*"
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "molstar": {
     "entry": "src/index.ts",

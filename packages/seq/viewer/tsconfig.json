@@ -8,5 +8,5 @@
   },
   "include": ["src/**/*"],
   "exclude": ["src/**/_test/**"],
-  "references": [{ "path": "../core" }, { "path": "../../core" }, { "path": "../../ui" }]
+  "references": [{ "path": "../core" }, { "path": "../../core" }, { "path": "../../ui/core" }]
 }

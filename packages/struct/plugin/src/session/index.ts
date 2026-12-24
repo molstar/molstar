@@ -14,7 +14,7 @@ import type { StateTransformer } from '@molstar/core/state';
 import { StateTransform } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { Cmd } from '../commands/table.js';
 import type { StructCommand } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';

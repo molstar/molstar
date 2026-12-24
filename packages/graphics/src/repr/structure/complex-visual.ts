@@ -358,12 +358,11 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
     return changed;
   }
 
-  function lociApply(loci: Loci, apply: (interval: Interval) => boolean, isMarking: boolean) {
-    const instanceGranularity = resolveInstanceGranularity(
-      currentProps.instanceGranularity,
-      locationIt.groupCount,
-      locationIt.instanceCount,
-    );
+  /** the markers' entries of `loci`, or the layers' where `byInstance` is theirs (`Visual.isLayerByInstance`) */
+  function lociApply(loci: Loci, apply: (interval: Interval) => boolean, isMarking: boolean, byInstance?: boolean) {
+    const instanceGranularity =
+      byInstance ??
+      resolveInstanceGranularity(currentProps.instanceGranularity, locationIt.groupCount, locationIt.instanceCount);
     if (lociIsSuperset(loci)) {
       if (instanceGranularity) {
         return apply(Interval.ofBounds(0, locationIt.instanceCount));
@@ -378,6 +377,9 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
       }
     }
   }
+
+  const layerLociApply: Visual.LociApply = (loci, apply, isMarking) =>
+    lociApply(loci, apply, isMarking, renderObject ? Visual.isLayerByInstance(renderObject.values) : undefined);
 
   function finalize(ctx: VisualContext) {
     if (renderObject) {
@@ -445,25 +447,25 @@ export function ComplexVisual<G extends Geometry, P extends StructureParams & Ge
     },
     setOverpaint(overpaint: Overpaint, graphics?: GraphicsContext) {
       const smoothing = { geometry, props: currentProps, graphics };
-      Visual.setOverpaint(renderObject, overpaint, lociApply, true, smoothing);
+      Visual.setOverpaint(renderObject, overpaint, layerLociApply, true, smoothing);
     },
     setTransparency(transparency: Transparency, graphics?: GraphicsContext) {
       const smoothing = { geometry, props: currentProps, graphics };
-      Visual.setTransparency(renderObject, transparency, lociApply, true, smoothing);
+      Visual.setTransparency(renderObject, transparency, layerLociApply, true, smoothing);
     },
     setEmissive(emissive: Emissive, graphics?: GraphicsContext) {
       const smoothing = { geometry, props: currentProps, graphics };
-      Visual.setEmissive(renderObject, emissive, lociApply, true, smoothing);
+      Visual.setEmissive(renderObject, emissive, layerLociApply, true, smoothing);
     },
     setSubstance(substance: Substance, graphics?: GraphicsContext) {
       const smoothing = { geometry, props: currentProps, graphics };
-      Visual.setSubstance(renderObject, substance, lociApply, true, smoothing);
+      Visual.setSubstance(renderObject, substance, layerLociApply, true, smoothing);
     },
     setClipping(clipping: Clipping) {
-      Visual.setClipping(renderObject, clipping, lociApply, true);
+      Visual.setClipping(renderObject, clipping, layerLociApply, true);
     },
     setWiggle(wiggle: Wiggle, graphics?: GraphicsContext) {
-      Visual.setWiggle(renderObject, wiggle, lociApply, true);
+      Visual.setWiggle(renderObject, wiggle, layerLociApply, true);
     },
     setThemeStrength(strength: {
       overpaint: number;

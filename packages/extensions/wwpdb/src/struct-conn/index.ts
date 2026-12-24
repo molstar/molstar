@@ -8,12 +8,12 @@
 import { Column } from '@molstar/core/data/db';
 import { MmcifFormat } from '@molstar/model/formats/structure/mmcif';
 import { Model } from '@molstar/model/model/structure';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { setSubtreeVisibility } from '@molstar/plugin/behavior/static/state';
-import { PluginContext } from '@molstar/plugin/context';
-import { MolScriptBuilder } from '@molstar/query-language/language/builder';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { StructureComponent } from '@molstar/engine/state/transforms/structure/selection';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
+import { PluginContext } from '@molstar/engine/context';
+import { MolScriptBuilder } from '@molstar/struct-query-language/language/builder';
 import { ColorNames } from '@molstar/core/util/color/names';
 
 /** Amount by which to expand the camera radius when zooming to atoms involved in struct_conn (angstroms) */

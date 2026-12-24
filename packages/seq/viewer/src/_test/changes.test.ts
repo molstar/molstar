@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Every change has a kind (_spec/README.md "Commands"): each command of the default viewer, run on a viewer with the
+// Every change has a kind (_spec/commands.md "Commands"): each command of the default viewer, run on a viewer with the
 // default spec's history, changes exactly what its declared kind says (the spec and one history step for a patch, the
 // preview, the session, what is shown without the spec, or nothing); and undo touches only spec patches.
 

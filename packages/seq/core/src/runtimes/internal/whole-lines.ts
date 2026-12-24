@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A text read whole as lines (_spec/README.md "Data", Genome runtimes' internals): apart from `lines.ts` (by region,
+// A text read whole as lines (_spec/data.md "Data", Genome runtimes' internals): apart from `lines.ts` (by region,
 // over io's tabix), so a runtime reading files whole loads none of io's region readers. Not published.
 
 /** One line's default bound: io's `DefaultTabixLimits.maxLineBytes` (16 MiB), not imported so tabix stays unloaded. */

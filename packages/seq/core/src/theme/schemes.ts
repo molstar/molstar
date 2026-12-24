@@ -15,7 +15,7 @@ import { parseColor, toRgb } from './colors.js';
 import type { ThemeNode } from './forms.js';
 import { continuousLut, LutSize } from './palettes.js';
 
-// Schemes (_spec/README.md "Themes", Schemes): named, curated, data. An entry says what it colors (its subject), what it
+// Schemes (_spec/themes-and-queries.md "Themes", Schemes): named, curated, data. An entry says what it colors (its subject), what it
 // needs (measures), whether it is color-blind safe and its substitute, and expands to a `letters`, `field` or `rules`
 // form. Built-ins are entries like any other, in the default composition of the viewer and of `createSeqContext`.
 
@@ -353,7 +353,12 @@ export const BuiltInSchemes: readonly SchemeEntry[] = [
         name: (p.field as string) ?? 'value',
         palette: {
           kind: 'binned',
-          params: { edges: [0, 50, 70, 90, 100], colors: ['#ff7d45', '#ffdb13', '#65cbf3', '#0053d6'] },
+          // AlphaFold DB's bands, closed above: `> 90` very high, `> 70` confident, `> 50` low
+          params: {
+            edges: [0, 50, 70, 90, 100],
+            colors: ['#ff7d45', '#ffdb13', '#65cbf3', '#0053d6'],
+            closed: 'above',
+          },
         },
       },
     }),

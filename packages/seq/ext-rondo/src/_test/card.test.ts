@@ -5,7 +5,7 @@
  */
 
 // The card names the kind (_spec/README.md, Kinds of links, The card): a link's card lists its fields (its type, its
-// ends' strands, `q`, gene names where the data has them), through the `describe` hook; a bin's and a stem's card their
+// ends' strands, `q`, ids, gene names where the data has them), through the `describe` hook; a bin's and a stem's card their
 // count on each kind's layer of the section.
 
 import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
@@ -43,6 +43,7 @@ function spec() {
     b_strand: [...contacts.map(() => '+'), ...tx.map((t) => t.sb)],
     type: [...contacts.map(() => 'contact'), ...tx.map(() => 'translocation')],
     q: [...contacts.map(() => 0.01), 0.0012, 0.004, 0.03, 0.002],
+    pmid: [...contacts.map(() => 1), 12345678, 23456789, 34567890, 12345678],
     gene_a: [...contacts.map(() => null), ...tx.map((t) => t.genes[0])],
     gene_b: [...contacts.map(() => null), ...tx.map((t) => t.genes[1])],
   };
@@ -88,12 +89,19 @@ describe('the card names the kind', () => {
       'Type: translocation',
       'Strands: + −',
       'q: 0.0012–0.002',
+      // a whole number whole: an id cut to 4 digits is another id
+      'pmid: 12345678',
       'gene_a: XBCR',
       'gene_b: XABL1',
     ]);
     const plain = card(tx, Kind.ribbon, (r) => tx.read!.data!.aStart[tx.ribRow[r]] === 5_000_000).lines;
     // unstranded (`.`): no strand line, never `+ +`
-    expect(plain.slice(3)).toEqual(['Links: 1 link (translocation)', 'Type: translocation', 'q: 0.03']);
+    expect(plain.slice(3)).toEqual([
+      'Links: 1 link (translocation)',
+      'Type: translocation',
+      'q: 0.03',
+      'pmid: 34567890',
+    ]);
   });
 
   it('a bin and a stem: their count on each kind’s layer', async () => {
@@ -146,7 +154,7 @@ describe('the card names the kind', () => {
   it('one layer alone: no count per layer', async () => {
     const f = await (await settle(spec())).frame({ size: Size });
     const [contacts] = lays(f);
-    const only = { ...contacts, peers: [contacts] } as RondoLay;
+    const only: RondoLay = Object.assign(new RondoLay(), contacts, { peers: [contacts] });
     const { lines } = card(only, Kind.trumpet);
     expect(lines.some((x) => x.startsWith('Contacts:'))).toBe(false);
   });

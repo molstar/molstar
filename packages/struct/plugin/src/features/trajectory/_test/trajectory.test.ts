@@ -5,15 +5,15 @@
  */
 
 import { readFileSync } from 'node:fs';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LoadResult } from '../../../load/types.js';
 import type { StructPlugin } from '../../../plugin.js';
 import { type ManualClock, manualClock, testStructPlugin } from '../../../testing.js';
 import { nextFrame, Trajectory } from '../index.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { TrajectoryAnimationParams } from '@molstar/plugin/state/animation/trajectory';
+import { TrajectoryAnimationParams } from '@molstar/engine/state/animation/trajectory';
 
 /** A case of v5's `duration` (its params). */
 const durationCase = (name: string) =>

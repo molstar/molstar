@@ -1,0 +1,36 @@
+{
+  "why": "Seq*'s part of the change check: its packages, Struct*'s that embed its viewer, and its own check of the edge cases' ids.",
+  "base": "origin/master",
+  "packages": [
+    "packages/seq/core",
+    "packages/seq/viewer",
+    "packages/seq/examples",
+    "packages/seq/ext-rondo",
+    "packages/seq/storybook"
+  ],
+  "consumers": [
+    "packages/struct/plugin",
+    "packages/struct/viewer"
+  ],
+  "merge": [
+    {
+      "name": "allocation",
+      "steps": [
+        ["pnpm", "--filter", "@molstar/seq-core", "exec", "vitest", "run", "-c", "vitest.perf.config.ts", "--maxWorkers=1", "frame.quick", "navigator.quick", "-t", "p53 (tracks|small layers|on its gene), (letters|whole protein): (pan|zoom|draw|hover$)|navigator redraws"]
+      ],
+      "after": ["tests"],
+      "minutes": 3
+    },
+    {
+      "name": "sizes",
+      "steps": [
+        ["node", "packages/seq/_measure/sizes.mjs"]
+      ]
+    }
+  ],
+  "scaffold": {
+    "steps": [
+      ["node", ".scaffolds/seq/_checks/ec-ids.ts"]
+    ]
+  }
+}

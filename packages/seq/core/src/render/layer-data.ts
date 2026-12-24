@@ -12,7 +12,7 @@ import type { AxisTransform } from './axis.js';
 import { compileRowFilter, type RowFilter } from './filter.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';
 
-// How a layer reads its data (_spec/README.md "Render", Data): the access plan of its data's node names the store's
+// How a layer reads its data (_spec/render-layer-types.md "Render", Data): the access plan of its data's node names the store's
 // source and system; the region in view is carried back along the layer's path onto the data's system; the level fits
 // the positions a device pixel covers there; the tiles' entries are read, and those not loaded are placeholders.
 
@@ -59,7 +59,7 @@ export interface LayerSource {
 }
 
 /**
- * A lifted layer's reads (_spec/README.md "Render", A liftover): the map's runs on the section's system, read by the
+ * A lifted layer's reads (_spec/render-bridges.md "Render", A liftover): the map's runs on the section's system, read by the
  * end on it (`side`), and the data on each far system, by the name the map's source lists that system by.
  */
 export interface LiftSource {
@@ -83,7 +83,7 @@ export function layerSource(model: StaticModel, layer: ResolvedLayer): LayerSour
     let a = model.annotations.get(data.address);
     // a query reads the annotation it starts at; its form after it filters the rows (`filter`)
     if (!a) for (const [address, entry] of model.annotations) if (data.address.startsWith(`${address}/`)) a = entry;
-    // a ranges layer over links reads their ends on its system (_spec/README.md "Render", Layer types: ranges)
+    // a ranges layer over links reads their ends on its system (_spec/render-layer-types.md "Render", Layer types: ranges)
     access = a?.shape === 'pairs' && layer.type !== 'pairs' ? a.ends?.plan(data.system) : a?.access;
   }
   if (!access) return undefined;
@@ -96,7 +96,7 @@ export function layerSource(model: StaticModel, layer: ResolvedLayer): LayerSour
   let path = layer.path;
   let dataSystem = data.system;
   // a unit's letters from a source are its sequence's, read on the sequence's positions through the unit's step
-  // (_spec/README.md "Resolve", Molecules and units)
+  // (_spec/resolve.md "Resolve", Molecules and units)
   const own = model.systems.get(data.system);
   if (own?.kind === 'unit' && own.parent && access.kind === 'source' && !data.access) {
     const through = model.path(own.parent.system, path?.to ?? data.system).path;
@@ -142,7 +142,7 @@ export function dataRegions(src: LayerSource, axis: AxisTransform, hidden = fals
 
 /**
  * Sorted, disjoint `[start, end, …]` widened outward to multiples of `step` and merged (`inward`: shrunk to them, the
- * empty dropped), pushed onto `out` (a bridge's `R`: a window on the far level's grid, _spec/README.md "Render",
+ * empty dropped), pushed onto `out` (a bridge's `R`: a window on the far level's grid, _spec/render-bridges.md "Render",
  * Bridges).
  */
 export function widenedToGrid(ranges: readonly number[], step: number, out: number[], inward = false): number[] {
@@ -221,7 +221,7 @@ export function boundedLevel(
 }
 
 /**
- * A grid's level (_spec/README.md "Render", Data: the level rules by shape): the finest of `levels` whose bin is at least
+ * A grid's level (_spec/render-layer-types.md "Render", Data: the level rules by shape): the finest of `levels` whose bin is at least
  * `binPx` device pixels on both axes (the larger of the two axes' positions a pixel), then coarser while the view's x
  * tiles × y tiles pass the store's bound. The other way from values: a cell under a pixel is reduced again for nothing.
  * Why the coarser axis's level, not the finer's: a 2D bin is square, so a level fine enough for the finer axis puts

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A host-drawn navigator (_spec/README.md "Models", NavigatorModel, the contract): a host's picture registered with the
+// A host-drawn navigator (_spec/models.md "Models", NavigatorModel, the contract): a host's picture registered with the
 // viewer, its navigator driven through the model's methods alone (no canvas, no DOM: what a host's own component
 // calls): its frame's windows, a drag, a click, the keys, the wheel, Esc, the readout its picture gives, the cursor,
 // the sliders' values; and a declared navigator's picture of an extension's layer type drawn as that type.
@@ -67,7 +67,7 @@ const Dots: LayerType<object, { key: string }> = {
 const Demo = defineExtension({
   id: 'demo',
   version: '1.0.0',
-  requires: '0.12',
+  requires: '0.14',
   registry: [{ kind: 'layer-type', type: Dots }],
 });
 

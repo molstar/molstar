@@ -14,13 +14,12 @@ import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactiv
 import type { ViewRenderer, ViewScope } from '@molstar/ui/dom';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { lazyView } from '@molstar/ui/shell/view-frame';
-import { codedError } from '@molstar/struct-plugin';
-import { ordered as orderedBy, overridden as overriddenBy, RestMarker } from '@molstar/ui/shell/contributions';
+import { codedError, type StructPlugin } from '@molstar/struct-plugin';
+import { ordered as orderedBy, overridden as overriddenBy, RestMarker } from '@molstar/ui/contribution-order';
 import type { ExtensionLoadResult } from '@molstar/struct-plugin/extensions/types';
 import { type PlaceEntry, PlacesModel } from '@molstar/struct-plugin/extensions/places';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import { ParamsEditors } from '@molstar/ui/components/params/params-editors';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import type {
   CanvasOverlayPart,
   CardPart,
@@ -483,8 +482,8 @@ export function menuRows(
   },
   place: MenuRowPart['place'],
   on: MenuRowContext,
-): ContextMenuItem[] {
-  const out: ContextMenuItem[] = [];
+): MenuItem[] {
+  const out: MenuItem[] = [];
   on = { ...on, plugin: viewer.plugin };
   for (const r of placeEntries<MenuRowPart>(viewer.places, place, on)) {
     if (!viewer.plugin.commands.get(r.command)) continue;

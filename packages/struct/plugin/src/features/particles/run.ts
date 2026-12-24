@@ -15,17 +15,17 @@ import { StateSelection } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { ParticleListWithTargets } from '@molstar/plugin/state/transforms/particles/ops';
-import { ParticlesRepresentation3D } from '@molstar/plugin/state/transforms/particles/representation';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { ParticleListWithTargets } from '@molstar/engine/state/transforms/particles/ops';
+import { ParticlesRepresentation3D } from '@molstar/engine/state/transforms/particles/representation';
 import {
   isParticleTilesViewBehind,
   ParticleTilesView,
   setParticleTilesCameraChanged,
-} from '@molstar/plugin/state/transforms/particles/tiles';
-import { TransformParticleList } from '@molstar/plugin/state/transforms/particles/transform';
-import { ParticleListUnitcell3D } from '@molstar/plugin/state/transforms/particles/unitcell';
+} from '@molstar/engine/state/transforms/particles/tiles';
+import { TransformParticleList } from '@molstar/engine/state/transforms/particles/transform';
+import { ParticleListUnitcell3D } from '@molstar/engine/state/transforms/particles/unitcell';
 import type { StructCommandReturn } from '../../commands/types.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import {

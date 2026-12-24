@@ -1,0 +1,76 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* The rail: a column of buttons at the shell's right edge, full height; sections a hairline apart. */
+.rail {
+  /* (over the ground in docking `over`) */
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: stretch;
+  width: var(--msui-shell-rail);
+  min-height: 0;
+  padding: var(--msui-surface-pad);
+  background: var(--msui-surface);
+  box-shadow: inset 1px 0 0 var(--msui-shell-line);
+}
+
+.section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+
+  /* A hairline between sections, a unit short of the rail's edges. */
+  & + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: var(--msui-space-1);
+      right: var(--msui-space-1);
+      height: 1px;
+      background: var(--msui-shell-line);
+    }
+  }
+}
+
+/* In the foot, space alone: More, the foot's views and the tools read as one group. */
+.foot > .section + .section {
+  margin-top: 0;
+  padding-top: 0;
+
+  &::before {
+    content: none;
+  }
+}
+
+/* The foot (More, the foot's views, the tools) sits at the bottom, its sections a hairline apart. */
+.foot {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: var(--msui-space-1);
+}
+
+.caption {
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-shell-caption);
+
+  /* a key (`⌘K`) drawn as a hint, no text of the button's: its name is its action's, the key its shortcut (styles §10) */
+  &[data-key-hint]::before {
+    content: attr(data-key-hint);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}

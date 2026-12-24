@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer whose wants together pass the store's bound on a layer's tiles or read cost (_spec/README.md "Render", Data):
+// A layer whose wants together pass the store's bound on a layer's tiles or read cost (_spec/render-layer-types.md "Render", Data):
 // its band hatched with "Zoom in to read: ⌘/Ctrl+scroll, or +", an info issue said, distinct from pending (which settles by
 // itself); zoomed in, the layer reads and draws again. The drawn list is what the canvas and the SVG both draw.
 

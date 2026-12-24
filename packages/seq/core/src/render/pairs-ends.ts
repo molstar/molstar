@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Where a pairs layer's ends are in a section (_spec/README.md "Render", The pairs layer, Ends on blocks): each end's
+// Where a pairs layer's ends are in a section (_spec/render-bridges.md "Render", The pairs layer, Ends on blocks): each end's
 // centre as the section's display units, on the section's axis or on a block. An end is on the first block showing
 // its system: the block of its system or of its row's unit, the block a merged copy of it is merged into, or a block of
 // a unit of it (a sequence or a molecule reaches every unit over it, EC-48, by the resolver's step down to the unit).

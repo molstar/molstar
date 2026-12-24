@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The tooltips' tables at resolve (_spec/README.md "Resolve", Tooltip tables): what loads behind the tooltips' door
+// The tooltips' tables at resolve (_spec/resolve.md "Resolve", Tooltip tables): what loads behind the tooltips' door
 // (a spec without a tooltip loads nothing; one with waits for it), and what the check cannot say: an MVS table off its
 // schema (EC-252), an `address` or MVS table from a source (not read yet: said, never silent), a table read whole past
 // `tooltipRows`.

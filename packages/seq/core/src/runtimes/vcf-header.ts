@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A VCF's header (_spec/README.md "Data", VCF): `##fileformat`, `##contig` (names and lengths, EC-188), `##INFO` and
+// A VCF's header (_spec/data-formats.md "Data", VCF): `##fileformat`, `##contig` (names and lengths, EC-188), `##INFO` and
 // `##FORMAT` (`Number`, `Type`) and the sample names of the `#CHROM` line, read within `maxHeaderBytes` and
 // `maxSamples` before anything is allocated for them. A header without its `#CHROM` line is malformed.
 

@@ -117,6 +117,8 @@ export interface ParticlePackSites {
    * (`ParticleSitesQuantized.extremes`); a pack without them (older, the same version) has its boxes computed where read
    */
   readonly extremes?: readonly number[];
+  /** the dimension of the sites' layout (`ParticleSites.dimension`); a pack without it has it estimated where read */
+  readonly dimension?: number;
   /**
    * its polymers' trace (`ParticleSites.trace`), where it has one: the points `[offset, offset + count)` of the
    * `site.trace` block (`ParticleSiteTrace.pack`: by the sites' `origin` and `scale`)
@@ -831,6 +833,7 @@ export function createParticlePackSitesTarget(
     undefined,
     // decoded (a few bytes a residue)
     trace && ParticleSiteTrace.unpack(trace, Vec3.create(s.origin[0], s.origin[1], s.origin[2]), s.scale),
+    s.dimension,
   );
   return { kind: 'sites', sites, center: Vec3.create(s.center[0], s.center[1], s.center[2]) };
 }
@@ -975,6 +978,8 @@ function buildPack(
   const listEntities = list.entities && ParticleValues.toArray(list.entities, n, Int32Array);
   const listCompartments = list.compartments && ParticleValues.toArray(list.compartments, n, Int32Array);
   const listRadii = list.radii && ParticleValues.toArray(list.radii, n, Float32Array);
+  // one scratch across the targets' spatial orders (`ParticleSites.OrderScratch`): no array of a target's size made each
+  const orderScratch = ParticleSites.OrderScratch();
   // the targets in the order of their first particle, their particles in order
   const targetOrder: number[] = [];
   const targetCounts = new Map<number, number>();
@@ -1122,7 +1127,9 @@ function buildPack(
     }
     // its volume where its sites give one: the tiles' opacities'
     if (target?.kind === 'sites') {
-      const s = target.sites;
+      // written in a spatial order, each chain's among its own (a level's every stride-th site spread over them): a
+      // reader's sites views of the bytes, no order made at load
+      const s = ParticleSites.inSpatialOrder(target.sites, false, orderScratch);
       // the box's center the origin, its larger half extent over 32767 the scale (0.01 Å for ±327 Å)
       const min = Vec3.create(Infinity, Infinity, Infinity);
       const max = Vec3.create(-Infinity, -Infinity, -Infinity);
@@ -1180,9 +1187,10 @@ function buildPack(
         center: [center[0], center[1], center[2]],
         chains,
         extremes: Array.from(extremes),
-        trace: s.trace && { offset: traceOffset, count: s.trace.count },
+        // a trace of no points not written: a reader then wants a trace block no target fills
+        trace: s.trace && s.trace.count > 0 ? { offset: traceOffset, count: s.trace.count } : undefined,
       };
-      if (s.trace) {
+      if (s.trace && s.trace.count > 0) {
         traces.push(ParticleSiteTrace.pack(s.trace, origin, scale));
         traceOffset += s.trace.count;
       }
@@ -1194,6 +1202,8 @@ function buildPack(
         typeRadii: Float32Array.from(siteRadii),
         typeElements: withElements ? Uint8Array.from(siteElements) : undefined,
       });
+      // of the layout as written, where the sites carry none (a coarse read's is its whole's)
+      sites = { ...sites, dimension: s.dimension ?? ParticleSites.getDimension(read) };
       const readTarget: ParticleTarget = { kind: 'sites', sites: read, center: Vec3.clone(center) };
       reach = ParticleTileCatalog.getTargetRadius(readTarget);
       volume = ParticleTileCatalog.getTargetVolume(readTarget);

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { DefaultAssetManager, SizeLimitExceeded } from '../assets.js';
+import { DefaultAssetManager, NetworkError, SizeLimitExceeded } from '../assets.js';
 import type { AssetManager } from '../assets.js';
 import { Task } from '../../task/index.js';
 import { utf8ByteCount } from '../utf8.js';
@@ -209,6 +209,17 @@ describe('asset policy', () => {
     const refused = policyAssets(failing('unexpected redirect'), { ...BrowserAssetPolicy, base });
     await expect(refused.readText('d.seq', noSignal)).rejects.toBeInstanceOf(AssetRefused);
     await expect(refused.readText('d.seq', noSignal)).rejects.toThrow('a redirect is not followed');
+    // as a download fails with it, and once more wrapped by a manager of the composition's own
+    const wrapped = {
+      resolve: () =>
+        Task.create('read', async () => {
+          const cause = new TypeError('fetch failed', { cause: new Error('unexpected redirect') });
+          throw new Error('the read failed', { cause: new NetworkError('fetch failed', 'd.seq', { cause }) });
+        }),
+    } as unknown as AssetManager;
+    await expect(
+      policyAssets(wrapped, { ...BrowserAssetPolicy, base }).readText('d.seq', noSignal),
+    ).rejects.toBeInstanceOf(AssetRefused);
     // a network failure is not a redirect
     const down = policyAssets(failing('ECONNREFUSED'), { ...BrowserAssetPolicy, base });
     await expect(down.readText('d.seq', noSignal)).rejects.toBeInstanceOf(TypeError);

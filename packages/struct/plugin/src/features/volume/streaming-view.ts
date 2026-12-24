@@ -12,7 +12,7 @@ import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Color } from '@molstar/core/util/color';
 import { Volume as EngineVolume } from '@molstar/model/model/volume';
-import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
+import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
 import type { StructFeatureContext } from '../../spec.js';
 import type { SetStreamingArgs, StreamingState } from './index.js';
 

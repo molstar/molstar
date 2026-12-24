@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The letters layer's passes (_spec/README.md "Render", Layer types: letters): the data pass (bars, placeholders, gap
+// The letters layer's passes (_spec/render-layer-types.md "Render", Layer types: letters): the data pass (bars, placeholders, gap
 // marks and carets, cells or ticks, the letters or three-letter codes on them, a chip's pill) and the hover pass, each
 // in a function of its own called through a table (`drawPass`: nothing allocated once warm).
 
@@ -180,7 +180,7 @@ function drawConflicts(lay: LettersLay, out: PassWriter) {
 }
 
 /**
- * A chip's pill (_spec/README.md "Render", Blocks): its one cell's fill as a pill a pixel inside the cell, its label
+ * A chip's pill (_spec/render-tracks.md "Render", Blocks): its one cell's fill as a pill a pixel inside the cell, its label
  * centred on it in the ink that holds 4.5:1 against the fill, faded at the pill's width (the label is elided to its
  * slot: it fits); the letter cells' hairline (`seq-cell-edge`, dark only) round it, as round a cell.
  */
@@ -273,7 +273,7 @@ function drawThree(lay: LettersLay, out: PassWriter) {
 
 /**
  * The hover pass: a letter through a path outlines each part of its element (a residue's codon, split by an intron
- * too); a chip, its pill; else the hovered position's cell. Each a squircle (_spec/README.md "Render", Shapes: every
+ * too); a chip, its pill; else the hovered position's cell. Each a squircle (_spec/render.md "Render", Shapes: every
  * emphasis a squircle), concentric: a part's ends round where the element really ends (its outermost parts' outer
  * sides), square where an intron cuts it; square below `squircleMin`; a chip's round as its pill.
  */

@@ -6,7 +6,7 @@
  */
 
 import { uiHistory } from '../ui-history.js';
-import { KeyPlatform } from '@molstar/ui/commands/keys';
+import { KeyPlatform } from '@molstar/ui/keys/keys';
 import { loadLegendEyes } from '../mount-legend.js';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
@@ -18,7 +18,7 @@ import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { ProteinSection as Protein, proteinOnGene } from './fixture.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The default toolbar (_spec/README.md "Input", Toolbar): the buttons as the DOM-free model gives them, and the bar they
+// The default toolbar (_spec/behaviors.md "Input", Toolbar): the buttons as the DOM-free model gives them, and the bar they
 // make in a DOM: Back and Forward with their keys in the tooltip, disabled while their side of the view's history is
 // empty, running the commands.
 
@@ -133,10 +133,11 @@ describe('the mounted toolbar', () => {
     expect(target.firstElementChild?.querySelector('[role="toolbar"]')).not.toBeNull();
     expect(target.querySelector('[role="application"]')).not.toBeNull();
     const [back, forward] = buttons(target);
-    // the accessible name is the title, key included
-    expect([back.getAttribute('aria-label'), forward.getAttribute('aria-label')]).toEqual([
-      'Back (Alt+←)',
-      'Forward (Alt+→)',
+    // the key is out of the name: said as the button's shortcut, and in its tip
+    expect([back.getAttribute('aria-label'), forward.getAttribute('aria-label')]).toEqual(['Back', 'Forward']);
+    expect([back, forward].map((b) => b.getAttribute('aria-keyshortcuts'))).toEqual([
+      'Alt+ArrowLeft',
+      'Alt+ArrowRight',
     ]);
     expect(back.getAttribute('aria-disabled')).toBe('true');
     expect(forward.getAttribute('aria-disabled')).toBe('true');

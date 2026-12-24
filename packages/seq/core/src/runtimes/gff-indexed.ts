@@ -34,7 +34,7 @@ import { eachMeeting, intervalIndex } from '@molstar/seq-core/data/intervals';
 import { indexedLevels, openIndexedLines, type TabixLines } from './internal/lines.js';
 import { decodeText } from './internal/text.js';
 
-// GFF3 and GTF by region through a tabix index (_spec/README.md "Data", GFF3 and GTF: by region): a tile's lines
+// GFF3 and GTF by region through a tabix index (_spec/data-formats.md "Data", GFF3 and GTF: by region): a tile's lines
 // assembled alone, by type (`assembleTranscripts`), so a tile sees what the whole file does: a transcript's line spans
 // its children, so every tile meeting a transcript holds it (and its gene's); a tile inside an intron gives the
 // transcript's span row (EC-229). What an item is besides its pieces (its CDS hull, its first CDS's phase, a gene's

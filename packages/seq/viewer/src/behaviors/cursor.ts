@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `cursor` behavior (_spec/README.md "Behaviors", Cursor): the keyboard cursor's commands. Its moves are in
+// The `cursor` behavior (_spec/behaviors.md "Behaviors", Cursor): the keyboard cursor's commands. Its moves are in
 // `cursor-moves.ts` (internal); the provider gives them the last frame's layout, which its rows and a grid's y read.
 
 import type { CommandDefinition } from '@molstar/ui/commands/types';

@@ -1,9 +1,14 @@
 {
   "name": "@molstar/cifschema-cli",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* cifschema-cli",
+  "description": "Command-line tool that generates Mol* schemas from CIF dictionaries (`cifschema`)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "cli/cifschema"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -31,18 +36,26 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "argparse": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
     "@types/argparse": "catalog:",
-    "@molstar/io": "workspace:*",
-    "@molstar/core": "workspace:*"
+    "argparse": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "cifschema": "./bin/cifschema.mjs"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

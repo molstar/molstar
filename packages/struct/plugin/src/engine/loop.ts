@@ -5,7 +5,7 @@
  */
 
 import type { Observable } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EngineCanvasEvent } from './bridge.js';
 import type { StructClock } from './ports.js';
 

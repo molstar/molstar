@@ -9,7 +9,7 @@
 // is missing, the others still register (a failed load falls back to the default). A chunk of its own,
 // loaded by the first loader that hands names.
 
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { EngineColorThemes, EngineSizeThemes, EngineVolumeColorThemes } from './engine-themes.js';
 import type { LookNames, LookRegistry } from './lazy.js';
 

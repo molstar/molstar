@@ -17,7 +17,7 @@ import { Color } from '@molstar/core/util/color';
 import { Hcl } from '@molstar/core/util/color/spaces/hcl';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import type { CanvasModel, ShownMark } from '../features/canvas/model.js';
 import type { CanvasLook } from '../features/canvas/look.js';

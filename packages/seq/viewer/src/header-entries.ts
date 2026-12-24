@@ -14,7 +14,7 @@ import { FilteredHeaderEntry } from './filter-chip.js';
 import { layerMenuAll } from './layers-menu.js';
 import type { SeqViewer } from './viewer.js';
 
-// A track's and a section's header entries (_spec/README.md "Behaviors", Headers): registry entries of kind
+// A track's and a section's header entries (_spec/behaviors.md "Behaviors", Headers): registry entries of kind
 // `header-action` naming a command, made into slots, chips and menu items once a layout from DOM-free facts. The
 // built-ins are entries like a host's (`BuiltInHeaderEntries`), in the default spec's registry. Data and types only:
 // the `headers` behavior reads them.
@@ -49,7 +49,7 @@ export interface HeaderLayerFacts {
 }
 
 /**
- * What a header's entries read (_spec/README.md "Behaviors", Headers: `HeaderFacts`): plain data from the resolved view
+ * What a header's entries read (_spec/behaviors.md "Behaviors", Headers: `HeaderFacts`): plain data from the resolved view
  * and the last layout, made once a layout a shown header (and when a menu opens). Pure functions of it decide whether
  * an entry shows, its label, its args and a state's text.
  */
@@ -125,7 +125,7 @@ export interface HeaderElementAt {
 }
 
 /**
- * A header entry (_spec/README.md "Behaviors", Headers): an action (a slot when it has an icon, and a menu item) or a
+ * A header entry (_spec/behaviors.md "Behaviors", Headers): an action (a slot when it has an icon, and a menu item) or a
  * state (a chip), on a track's header, a section's or an element's menu; namespaced (`seq:hide`, `myapp:color-by`).
  */
 export interface HeaderEntry {
@@ -179,6 +179,8 @@ export interface HeaderEntry {
    * stay in their headers' menus (a ring's stem: "Move up" and "Hide track" are not the stem's). Absent: after them.
    */
   readonly alone?: boolean;
+  /** An `element` entry's name for its element: its menu's title (absent: the track's name). */
+  readonly title?: (f: HeaderFacts) => string | undefined;
 }
 
 /** A registry entry of the viewer: a header entry (`SeqViewerSpec.registry`, beside the core's kinds). */
@@ -200,7 +202,7 @@ export interface HeaderTarget {
 }
 
 /**
- * An item of a header's menu or parts (_spec/README.md "Behaviors", Headers: one item list for both): DOM-free data. A
+ * An item of a header's menu or parts (_spec/behaviors.md "Behaviors", Headers: one item list for both): DOM-free data. A
  * choice runs its `command` with `args` through `viewer.execute` (`HeadersBehavior.runItem`).
  */
 export interface HeaderMenuItem {
@@ -232,6 +234,11 @@ export interface HeaderMenuItem {
 /** A header's menu: its target, and its groups (the element's entries, the track's, the section's), each non-empty. */
 export interface HeaderMenu {
   readonly target: HeaderTarget;
+  /**
+   * What it is about, as its header reads: the element's (its entries' `title`), else its track's or folded group's
+   * name, else its section's.
+   */
+  readonly title: string;
   readonly groups: readonly (readonly HeaderMenuItem[])[];
 }
 
@@ -242,7 +249,7 @@ export interface HeaderPartBox {
 }
 
 /**
- * A header's geometry (_spec/README.md "Behaviors", Headers: `viewer.headers`), in the canvas's CSS px as the hits are:
+ * A header's geometry (_spec/behaviors.md "Behaviors", Headers: `viewer.headers`), in the canvas's CSS px as the hits are:
  * its target, its line's box, its label's, each slot's (the "⋯" `seq:menu` among them) and each chip's with its
  * entry's name, its track's well, and whether it is on the page.
  */
@@ -308,7 +315,7 @@ export const HeaderEntryNames = {
 } as const;
 
 /**
- * The built-in header entries (_spec/README.md "Behaviors", Headers), registry entries like a host's: in
+ * The built-in header entries (_spec/behaviors.md "Behaviors", Headers), registry entries like a host's: in
  * `DefaultSeqViewerSpec().registry`; a host leaves one out of the registry it spreads to remove it.
  */
 export const BuiltInHeaderEntries: readonly HeaderActionEntry[] = /* @__PURE__ */ (
@@ -527,13 +534,15 @@ export const BuiltInHeaderEntries: readonly HeaderActionEntry[] = /* @__PURE__ *
 
 // ---- the ports (the `headers` behavior's params) ----
 
-/** Where a menu is shown: a point in the canvas (CSS px from its top left). */
+/** Where a menu is shown: a point in the canvas (CSS px from its top left), or by a drawn part of its header. */
 export interface HeaderMenuPlace {
   readonly x: number;
   readonly y: number;
+  /** The slot or chip it opens from, by name (`HeadersBehavior.geometry` has its box now); the point is under it. */
+  readonly part?: string;
 }
 
-/** The menu's port (_spec/README.md "Ports", Header menu): shows a menu at a place, one at a time. */
+/** The menu's port (_spec/composition.md "Ports", Header menu): shows a menu at a place, one at a time. */
 export interface HeaderMenuPort {
   show(menu: HeaderMenu, place: HeaderMenuPlace, behavior: HeadersBehavior): void;
   hide(): void;
@@ -547,7 +556,7 @@ export interface HeaderMenuPort {
 /** Made once a viewer: with the canvas's element when mounted, else none (headless). */
 export type HeaderMenuPortFactory = (container: HTMLElement | undefined) => HeaderMenuPort;
 
-/** A host's DOM parts over the headers' boxes (_spec/README.md "Ports", Header parts). */
+/** A host's DOM parts over the headers' boxes (_spec/composition.md "Ports", Header parts). */
 export interface HeaderPartsPort {
   update(parts: HeaderPartsState): void;
   /**
@@ -587,7 +596,7 @@ export interface HeadersParams {
   readonly hiddenChip?: 'all' | 'menu';
 }
 
-/** The menu's data for a target (DOM-free; _spec/README.md "Behaviors", Headers): undefined without the behavior. */
+/** The menu's data for a target (DOM-free; _spec/behaviors.md "Behaviors", Headers): undefined without the behavior. */
 export function headerMenu(viewer: SeqViewer, target: HeaderTarget): HeaderMenu | undefined {
   return (viewer.behaviors.get('headers') as HeadersBehavior | undefined)?.menuOf(target);
 }

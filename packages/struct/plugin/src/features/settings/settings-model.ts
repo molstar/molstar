@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `plugin.models.settings` (`_spec/README.md`, Persistence › Privacy): the composition's settings by area (a
+// `plugin.models.settings` (`_spec/security.md`, Persistence › Privacy): the composition's settings by area (a
 // feature's `settings` params, the device, the keys, the layout), each patch checked deeply (EC-246: unknown names
 // fail with the allowed keys, values out of range with the range), "already so" changes nothing, never undone. What
 // the person set that differs from the params' defaults is kept as a preference (`settings`, `layout` stores; the keys
@@ -15,6 +15,7 @@ import { State } from '@molstar/core/reactive';
 import type { ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type ArgsProblem, checkArgs, mergeArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { PreferenceStore, StructStores } from '../../persistence/stores.js';
 import { type CodedError, codedError } from '../../reporting/errors.js';
 import type { StructIssue } from '../../reporting/log.js';
@@ -156,7 +157,7 @@ export class SettingsModel {
       return codedError('struct.settings.invalid', '"values" takes an object.', undefined, undefined, {
         field: 'values',
       });
-    const problem = a.def.params ? checkArgs(a.def.params, values, `${area}.`) : a.def.check?.(values);
+    const problem = a.def.params ? checkArgs(paramFields(a.def.params), values, `${area}.`) : a.def.check?.(values);
     return problem
       ? codedError('struct.settings.invalid', problem.message, undefined, undefined, {
           field: problem.field,
@@ -200,7 +201,7 @@ export class SettingsModel {
   }
 
   private merge(a: Area, base: Values, patch: Values): Values {
-    return a.def.params ? mergeArgs(a.def.params, { ...base }, patch) : { ...base, ...patch };
+    return a.def.params ? mergeArgs(paramFields(a.def.params), { ...base }, patch) : { ...base, ...patch };
   }
 
   /** What shows: the person's values, the host's over them, what the person set this run over both. */

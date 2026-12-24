@@ -1,16 +1,16 @@
-# .scaffolds/ui: the development scaffold of @molstar/ui (packages/ui)
+# .scaffolds/ui: the development scaffold of @molstar/ui (packages/ui/core)
 
-`@molstar/ui` (`packages/ui`) is Mol\*'s shared UI runtime and shell: a JSX DOM runtime on `@molstar/core`'s reactive
+`@molstar/ui` (`packages/ui/core`) is Mol\*'s shared UI runtime and shell: a JSX DOM runtime on `@molstar/core`'s reactive
 states, the shell that docks an app's views around its main area, the stage that lays chrome over a canvas, the command
 layer and its menu, the status line, and the components an app composes (rows, trees, lists, forms, menus, legends,
 toolbars, playback). Every app of the v6 line composes it: Struct\*'s viewer, Seq\*'s, and apps not yet written. This
 folder is its agent context while it is improved: the principles it follows, the sources, the designs, the work
 folders and the records.
 
-**It is kept, and never cited by code.** What the code follows is in `packages/ui`'s `_spec/` folders (each design's
+**It is kept, and never cited by code.** What the code follows is in `packages/ui/core`'s `_spec/` folders (each design's
 `## In the specs` table says where). So:
 
-- nothing outside `.scaffolds/` links into it except the pointer in `packages/ui/AGENTS.md` and the root `AGENTS.md`'s
+- nothing outside `.scaffolds/` links into it except the pointer in `packages/ui/core/AGENTS.md` and the root `AGENTS.md`'s
   table;
 - code, comments, tests, stories and specs never cite it (no `.scaffolds/ui/` path, no `§` id of the principles in
   code);
@@ -22,7 +22,7 @@ folders and the records.
   inspired an idea is described in words in [sources/](sources/README.md), never by a path, a link, a file or design
   name of another project, or a quote of its designs.
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are
@@ -62,26 +62,24 @@ Everything in `.scaffolds/ui/` is agent context: never auto-formatted, and machi
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds/ui packages/ui`). A merge's result is read before any check
-runs on it (its exit, `git status` for unmerged paths); a test failing once is reproduced by a seeded shuffle before
-its fix ([loop](../_method/loop.md), Checks). A lane runs its own folders' tests (`--maxWorkers=2`); the full lanes
-run at a merge, one command at a time. A drawn lane's stories are looked at before its merge, at 800 and 1440, light
-and dark, one story composing the part as an app would. A size bound is raised only after its largest contributors
-(`pnpm -C packages/ui size`) are read.
+One command, `check`:
 
 ```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/ui --allow '^(?!\.scaffolds/(principles|_method|ui)/)'
-node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/|packages/ui/)'
-node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/ui
-node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/designs-in-specs.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/no-design-citations.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/file-size.ts --instance .scaffolds/ui
-node .scaffolds/_method/_checks/links.ts
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/ui edit    # while editing: the nearest quick tests, the types
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/ui merge   # on a merged tree: tests, consumers, types, lint, format, the scaffold
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/ui close   # at a gate and the close: merge, then the slow lane
 ```
 
-Each method check reads its part from `_checks/` here: `closed-work.json`, `defaults-designed.json`,
-`designs-in-specs.json` (the package's specs by key), `no-design-citations.json` (the package, the one pointer),
-`file-size.json` with `file-size-baseline.json`. One more, by hand until it is a check: the scaffold and the package
-name no other project whose findings are read as input (the sources table describes them in words).
+`--only scaffold` runs the scaffold's own checks alone, in seconds: the principles package's three, the method's and
+any of this scaffold. What each rejects, the file it reads its part from here in `_checks/`, and how to run one by
+itself are in the [method's README](../_method/README.md), Checks; what `check` tests is in `_checks/check.json`. The
+scaffold's checks read the git index: stage first (`git add .scaffolds/ui packages/ui/core`).
+
+A merge's result is read before any check runs on it (its exit, `git status` for unmerged paths); a test failing once
+is reproduced by a seeded shuffle before its fix ([loop](../_method/loop.md), Checks). A lane runs its own folders'
+tests (`--maxWorkers=2`); the full lanes run at a merge, one command at a time. A drawn lane's stories are looked at
+before its merge, at 800 and 1440, light and dark, one story composing the part as an app would. A size bound is
+raised only after its largest contributors (`pnpm -C packages/ui/core size`) are read.
+
+One more, by hand until it is a check: the scaffold and the package name no other project whose findings are read as
+input (the sources table describes them in words).

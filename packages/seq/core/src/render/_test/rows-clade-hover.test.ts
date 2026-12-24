@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A hovered clade (_spec/README.md "Render", The rows layer, Hover): a tree node's or a summary row's hit lights the
+// A hovered clade (_spec/render-rows.md "Render", The rows layer, Hover): a tree node's or a summary row's hit lights the
 // clade's branches in the hover ink and one band over its rows; another clade's branches and rows stay dark.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `headers` behavior before its late parts land (_spec/README.md "Behaviors", Headers): a click on a slot or a
+// The `headers` behavior before its late parts land (_spec/behaviors.md "Behaviors", Headers): a click on a slot or a
 // chip is not lost, it runs once they land; and the track's "n filtered" chip counts every thinned layer's rows and
 // clears every layer's filter in one patch. The late parts' chunk is held back here (a mock whose factory waits for a
 // gate): this file runs isolated.

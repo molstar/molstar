@@ -11,7 +11,7 @@ import { BuiltInSchemes, contrastRgba, glyphAgainst, GreyChroma, toRgb } from '.
 import { DarkTokens, LightTokens, recordDrawLists } from '../index.js';
 import { renderSvg } from '../render-svg.js';
 
-// The logo's letter colors (_spec/README.md "The logo"): a letter's color is its class's held at 3:1 against the track,
+// The logo's letter colors (_spec/render-rows.md "The logo"): a letter's color is its class's held at 3:1 against the track,
 // in each theme, for every color of every built-in protein and nucleotide scheme. The glyph runs of the data pass are
 // what a canvas draws; the SVG's `fill` attributes are the vector backend's.
 
@@ -77,7 +77,7 @@ describe('the logo’s letter colors', () => {
   });
 });
 
-// The saturation (_spec/README.md "The logo"): chroma raised to the token's floor, hue kept, greys grey.
+// The saturation (_spec/render-rows.md "The logo"): chroma raised to the token's floor, hue kept, greys grey.
 const lab = (c: number) => Oklab.fromColor(Oklab.zero(), toRgb(c));
 const chromaOf = (c: number) => Math.hypot(lab(c)[1], lab(c)[2]);
 const hueOf = (c: number) => Math.atan2(lab(c)[2], lab(c)[1]);

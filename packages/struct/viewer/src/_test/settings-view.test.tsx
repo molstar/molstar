@@ -7,10 +7,9 @@
  */
 
 import { flush } from '@molstar/ui/dom';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { memoryStorage, type StructPlugin } from '@molstar/struct-plugin';
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { memoryStorage } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { loadSettingsPanel } from '../views/settings/settings-tab.js';
@@ -118,7 +117,7 @@ describe('the Settings tab (viewer › Settings)', () => {
     });
     flush();
     // its options' form under the row
-    expect(row().querySelectorAll('.msui-params-params-form-form').length).toBe(1);
+    expect(row().querySelectorAll('.msui-field-form').length).toBe(1);
     const runs: { id: string; args: object }[] = [];
     const sub = plugin.events.command.subscribe((e) => runs.push({ id: e.id, args: e.args as object }));
     try {
@@ -199,9 +198,9 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     expect(lighting.hidden).toBe(false);
     expect(lighting.querySelector('[aria-expanded="true"]')).toBeTruthy();
     expect(canvas('background').hidden).toBe(true);
-    const shownLabels = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
+    const shownLabels = [...lighting.querySelectorAll<HTMLElement>('.msui-field-row')]
       .filter((r) => !r.closest('[hidden]'))
-      .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
+      .map((r) => r.querySelector('.msui-field-label')?.textContent?.trim());
     expect(shownLabels).toContain('Outline');
     expect(shownLabels).not.toContain('Fog');
     // "fog": nothing of the preferences, so their part hides with its heading
@@ -221,12 +220,12 @@ describe('one Settings over the canvas and the preferences (viewer › Settings)
     type('');
     const lighting = el.querySelector<HTMLElement>('[data-canvas-section="lighting"]')!;
     const rows = () =>
-      [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')]
+      [...lighting.querySelectorAll<HTMLElement>('.msui-field-row')]
         .filter((r) => !r.closest('[hidden]'))
-        .map((r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim());
+        .map((r) => r.querySelector('.msui-field-label')?.textContent?.trim());
     const switchOf = (label: string) => {
-      const row = [...lighting.querySelectorAll<HTMLElement>('.msui-params-params-form-row')].find(
-        (r) => r.querySelector('.msui-params-params-form-label')?.textContent?.trim() === label,
+      const row = [...lighting.querySelectorAll<HTMLElement>('.msui-field-row')].find(
+        (r) => r.querySelector('.msui-field-label')?.textContent?.trim() === label,
       );
       return row?.querySelector<HTMLButtonElement>('[role=switch]');
     };

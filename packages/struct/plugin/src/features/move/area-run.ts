@@ -11,7 +11,7 @@ import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Grid } from '@molstar/model/model/volume/grid';
 import type { Volume as EngineVolume } from '@molstar/model/model/volume/volume';
 import { Particle, type ParticleList } from '@molstar/model/model/particles/particle-list';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { nodeOf, Unchanged } from '../../models/scene-edit.js';

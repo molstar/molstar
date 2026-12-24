@@ -1,8 +1,14 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import spawn from 'cross-spawn';
 import { fileURLToPath } from 'node:url';
-import { expandExports } from './exports.mjs';
+import { expandExports, publishedExports } from './exports.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const inventory = JSON.parse(await fs.readFile(path.join(root, 'scripts/workspace/inventory.json'), 'utf8'));
@@ -30,10 +36,13 @@ function run(command, args, cwd) {
 }
 function checkInternalRanges(manifest, pkg) {
   const errors = [];
-  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+  for (const field of ['dependencies', 'peerDependencies', 'optionalDependencies', 'devDependencies']) {
     for (const [name, range] of Object.entries(manifest[field] ?? {})) {
-      if (packageMap.has(name) && range !== version)
-        errors.push(`${pkg.name}: packed ${field}.${name} is ${range}, expected ${version}`);
+      // `workspace:^` packs as `^<version>` (release-rules.mjs, rule 2); no protocol survives packing
+      if (/^(workspace|catalog):/.test(range))
+        errors.push(`${pkg.name}: packed ${field}.${name} keeps the protocol range ${range}`);
+      else if (packageMap.has(name) && field !== 'devDependencies' && range !== `^${version}`)
+        errors.push(`${pkg.name}: packed ${field}.${name} is ${range}, expected ^${version}`);
     }
   }
   return errors;
@@ -61,7 +70,8 @@ function manifestTargets(manifest, files) {
   for (const [name, value] of Object.entries(bins ?? {})) {
     if (typeof value === 'string') targets.push({ path: value, conditions: [`bin:${name}`] });
   }
-  for (const value of Object.values(expandExports(manifest.exports ?? {}, files))) visit(value, ['exports']);
+  for (const value of Object.values(expandExports(publishedExports(manifest.exports ?? {}, files), files)))
+    visit(value, ['exports']);
   return targets;
 }
 

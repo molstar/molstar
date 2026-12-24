@@ -14,13 +14,13 @@
 // row's options, the toast's timer band. Stub models only, no plugin. The pages wrap to a phone's width (no frame of a
 // fixed width).
 
-import { Button, type ToolbarAction, ActionToolbar as UiActionToolbar } from '@molstar/ui/components/button/button';
+import { Button, type ActionToolbarItem, ActionToolbar as UiActionToolbar } from '@molstar/ui/components/button/button';
 import { Expandable } from '@molstar/ui/components/expandable/expandable';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { installTooltips } from '@molstar/ui/components/tooltip/tooltip';
 import { type Child, defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
-import { RowOptions as UiRowOptions } from '@molstar/ui/shell/view-frame';
+import { RowOptions as UiRowOptions } from '@molstar/ui/components/view/row';
 
 export { openRowMenu, rowMenu, View } from '../../patterns/support.js';
 
@@ -300,7 +300,7 @@ export function ActionToolbar(props: { label: string; actions: readonly MockActi
     <UiActionToolbar
       label={props.label}
       actions={props.actions.map(
-        (a): ToolbarAction => ({
+        (a): ActionToolbarItem => ({
           id: a.id,
           label: a.label,
           short: a.short,
@@ -308,7 +308,7 @@ export function ActionToolbar(props: { label: string; actions: readonly MockActi
           menu: a.menu,
           tip: a.tip,
           reason: a.reason,
-          pressed: a.forced === 'pressed' ? true : undefined,
+          on: a.forced === 'pressed' ? true : undefined,
           groupStart: a.groupStart,
           run: () => a.run?.(),
         }),

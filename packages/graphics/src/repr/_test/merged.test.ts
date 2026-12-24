@@ -14,6 +14,7 @@ import {
   AutoGpuCullingMinInstances,
   AutoGpuCullingMinRasterSpheres,
   AutoGpuCullingThreshold,
+  getCulledDrawCount,
   resolveGpuCulling,
 } from '@molstar/graphics/geo/geometry/base';
 import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
@@ -51,6 +52,16 @@ describe('merging render objects', () => {
     expect(resolveGpuCulling('auto', AutoGpuCullingThreshold * draws - 1, draws)).toBe(false);
     expect(resolveGpuCulling(true, 1, 4)).toBe(true);
     expect(resolveGpuCulling(false, 1e6, 1)).toBe(false);
+  });
+
+  it('counts the draws of many objects of spheres or tubes by class, no more with more objects', () => {
+    for (const type of ['spheres', 'tubes', 'points']) {
+      expect(getCulledDrawCount(type, 100, 5)).toBe(500);
+      expect(getCulledDrawCount(type, 5000, 5)).toBe(getCulledDrawCount(type, 500, 5));
+      expect(resolveGpuCulling('auto', AutoGpuCullingMinInstances, getCulledDrawCount(type, 5000, 5))).toBe(true);
+    }
+    expect(getCulledDrawCount('texture-mesh', 5000, 5)).toBe(25000);
+    expect(getCulledDrawCount('spheres', 3, 0)).toBe(3);
   });
 
   it('culls on the GPU from many spheres the raster could draw', () => {

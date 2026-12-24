@@ -7,7 +7,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginStateTransform, PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { StateTransform } from '@molstar/core/state';
 import { vi } from 'vitest';
 import { checkConformance } from '../../../commands/conformance.js';

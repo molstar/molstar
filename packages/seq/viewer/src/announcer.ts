@@ -10,7 +10,7 @@ import { locationText } from '@molstar/seq-core/render';
 import { type Describer, describerFor } from '@molstar/seq-viewer/describe';
 import type { SeqViewer } from './viewer.js';
 
-// What the viewer says to a reader who does not see the canvas (_spec/README.md "Input", Announcements): one polite
+// What the viewer says to a reader who does not see the canvas (_spec/behaviors.md "Input", Announcements): one polite
 // live region's text, made here DOM-free and shown by the mount. Three things are said: the keyboard cursor's place
 // (its section, system, position, letter and the items there) as it moves, the hover's (when it rests: a pointer
 // crossing the picture says nothing) and a selection's change (its size and extent, once). Everything goes through one
@@ -172,8 +172,9 @@ export class Announcer {
 
   private sayOfSelection(): void {
     const shown = this._viewer.selection.value.value.shown;
+    const model = this._viewer.spec.model.value;
     const text = shown.parts.length
-      ? `Selected ${locationText(this._viewer.spec.model.value, shown)}`
+      ? `Selected ${locationText(model, shown, this._viewer.store.currentOverlay(model))}`
       : this._selected
         ? 'Selection cleared'
         : '';

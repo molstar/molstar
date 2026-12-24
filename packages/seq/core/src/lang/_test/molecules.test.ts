@@ -9,7 +9,7 @@ import { parseSexpr, printSexpr } from '@molstar/core/repr/codecs/sexpr';
 import { applyPatch, diff } from '@molstar/core/repr/patch';
 import { normalize, validateAndNormalize } from '@molstar/core/repr/schema';
 import { hashNode, type Node } from '@molstar/core/repr/tree';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createSeqSpec, modified } from '../builder.js';
 import { checkSeqSpec } from '../check.js';
@@ -34,7 +34,7 @@ describe('molecules, complexes, units and links', () => {
   const spec = moleculesSpec();
 
   it('are valid with every new param, the host-only note aside (0.5.0’s, read at 0.12.0)', () => {
-    expect(SeqLanguageVersion).toBe('0.12.0');
+    expect(SeqLanguageVersion).toBe('0.14.0');
     expect(checkSeqSpec(spec)).toEqual([]);
   });
 
@@ -301,7 +301,12 @@ describe('molecules, complexes, units and links', () => {
   it('block.form’s default is one rule, in the description and the _spec', () => {
     const rule = '`whole` for a molecule or a unit of one, `residues` for a sequence or a unit of one';
     expect(SeqLanguage.kinds.block.params.form.doc).toContain(rule);
-    const spec = readFileSync(new URL('../../../_spec/README.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
+    const specDir = new URL('../../../_spec/', import.meta.url);
+    const spec = readdirSync(specDir)
+      .filter((f) => f.endsWith('.md'))
+      .map((f) => readFileSync(new URL(f, specDir), 'utf8'))
+      .join('\n')
+      .replace(/\s+/g, ' ');
     expect(spec.split(rule).length - 1).toBe(2);
   });
 

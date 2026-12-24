@@ -1,6 +1,6 @@
 # @molstar/core/reactive and @molstar/ui
 
-The runtime the viewer is built on (this repository: `packages/core/src/reactive` with its `_spec`, `packages/ui` with
+The runtime the viewer is built on (this repository: `packages/core/src/reactive` with its `_spec`, `packages/ui/core` with
 a `_spec` per folder). Seq\* is the first package built on `@molstar/ui`.
 
 ## What we take
@@ -13,12 +13,12 @@ a `_spec` per folder). Seq\* is the first package built on `@molstar/ui`.
 - **`ReactiveModel`**: `mount`, `unmount`, `retire`; mount-scoped `own`, `listen`, `subscribe`; private `#state` fields,
   read-only getters, every change a method, multi-state writes in `batch`; timers and frames injected so the model runs
   in Node.
-- **Models DOM-free, views optional** (`packages/ui/src/_test/headless.test.ts` enforces it there): every viewer model
+- **Models DOM-free, views optional** (`packages/ui/core/src/_test/headless.test.ts` enforces it there): every viewer model
   is tested in plain Node; views opt into jsdom.
 - **`@molstar/ui/dom`**: JSX without a virtual DOM, `watch`, `For`, `Show`, scopes, `drag`, `observeResize`, frames.
 - **Components and modules**: commands and keymap, tooltip, context menu, virtual list, scroll area, legend, color
   picker, hover label, canvas-ink (pick light or dark ink from a canvas color), history, status, the styles registry and
-  tokens (`--msui-*`), the CSS-module generator (`packages/ui/scripts/css.mjs`, `--prefix`).
+  tokens (`--msui-*`), the CSS-module generator (`packages/ui/core/scripts/css.mjs`, `--prefix`).
 
 ## What we leave
 

@@ -25,7 +25,7 @@
       "private": true
     },
     {
-      "name": "@molstar/viewer",
+      "name": "@molstar/viewer-v5",
       "path": "apps/viewer",
       "kind": "app",
       "private": false
@@ -80,7 +80,7 @@
     },
     {
       "name": "@molstar/mvs-builder",
-      "path": "packages/mvs/builder",
+      "path": "packages/struct/mvs/builder",
       "kind": "library",
       "private": false
     },
@@ -189,6 +189,12 @@
     {
       "name": "@molstar/react-example",
       "path": "examples/react",
+      "kind": "example",
+      "private": true
+    },
+    {
+      "name": "@molstar/ui-react-example",
+      "path": "examples/ui-react",
       "kind": "example",
       "private": true
     },
@@ -314,7 +320,7 @@
     },
     {
       "name": "@molstar/mvs",
-      "path": "packages/mvs/runtime",
+      "path": "packages/struct/mvs/runtime",
       "kind": "library",
       "private": false
     },
@@ -325,8 +331,8 @@
       "private": false
     },
     {
-      "name": "@molstar/plugin-extension",
-      "path": "packages/extensions/plugin",
+      "name": "@molstar/viewer-v5-api",
+      "path": "packages/extensions/viewer-v5-api",
       "kind": "extension",
       "private": false
     },
@@ -403,20 +409,20 @@
       "private": false
     },
     {
-      "name": "@molstar/plugin",
-      "path": "packages/plugin/core",
+      "name": "@molstar/engine",
+      "path": "packages/engine/core",
       "kind": "library",
       "private": false
     },
     {
-      "name": "@molstar/plugin-ui",
-      "path": "packages/plugin/ui",
+      "name": "@molstar/plugin-ui-v5",
+      "path": "packages/ui/v5",
       "kind": "library",
       "private": false
     },
     {
-      "name": "@molstar/plugin-headless",
-      "path": "packages/plugin/headless",
+      "name": "@molstar/engine-headless",
+      "path": "packages/engine/headless",
       "kind": "library",
       "private": false
     },
@@ -493,14 +499,14 @@
       "private": false
     },
     {
-      "name": "@molstar/query-language",
-      "path": "packages/query-language",
+      "name": "@molstar/struct-query-language",
+      "path": "packages/struct/query-language",
       "kind": "library",
       "private": false
     },
     {
       "name": "@molstar/ui",
-      "path": "packages/ui",
+      "path": "packages/ui/core",
       "kind": "library",
       "private": false
     },
@@ -508,26 +514,26 @@
       "name": "@molstar/seq-core",
       "path": "packages/seq/core",
       "kind": "library",
-      "private": true,
+      "private": false,
       "pinnedBy": ["@molstar/seq-storybook"]
     },
     {
       "name": "@molstar/struct-plugin",
       "path": "packages/struct/plugin",
       "kind": "library",
-      "private": true
+      "private": false
     },
     {
       "name": "@molstar/struct-viewer",
       "path": "packages/struct/viewer",
       "kind": "library",
-      "private": true
+      "private": false
     },
     {
       "name": "@molstar/seq-viewer",
       "path": "packages/seq/viewer",
       "kind": "library",
-      "private": true,
+      "private": false,
       "pinnedBy": ["@molstar/seq-storybook"]
     },
     {

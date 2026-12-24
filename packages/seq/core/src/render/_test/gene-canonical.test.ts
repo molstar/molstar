@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A canonical transcript on the gene line (_spec/README.md "Render", Layer types, The gene line): an item whose
+// A canonical transcript on the gene line (_spec/render-layer-types.md "Render", Layer types, The gene line): an item whose
 // `canonical` field has a value (GFF3's `Ensembl_canonical` and `MANE_Select` tags) is packed first, so it takes its
 // gene's first lane, and its label is bold; with no tag the order and the labels are as they were.
 

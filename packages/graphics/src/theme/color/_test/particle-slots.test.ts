@@ -242,6 +242,79 @@ describe('particle color themes: colors all at once', () => {
   });
 });
 
+describe('particle index colors of a list drawn by tile', () => {
+  it("colors a list ordered by tile (the store's copy of an untiled list) by the list's own indices", () => {
+    const list = createList();
+    const { list: ordered, order } = ParticleTiles.orderByTiles(list, 4);
+    const whole = ParticleTileView.ofWhole(ordered)!;
+    expect(whole.pages!.pages.length).toBeGreaterThan(1);
+    const own = colorsOf(ParticleIndexColorThemeProvider, list);
+    const ctx = { particles: whole };
+    const theme = ParticleIndexColorThemeProvider.factory(
+      ctx,
+      PD.getDefaultValues(ParticleIndexColorThemeProvider.getParams(ctx)),
+    );
+    const rgba = new Uint8Array(4);
+    const word = new Uint32Array(rgba.buffer);
+    for (const { list: page } of whole.pages!.pages) {
+      const out = new Uint8Array(page.count * 4);
+      fillParticleColors(theme, page, out, 0);
+      const words = new Uint32Array(out.buffer);
+      for (let i = 0; i < page.count; ++i) {
+        // a particle's color the list's of the particle it was ordered from, by location and by fill alike
+        const c = own(order[page.keys![i]]);
+        expect(theme.color(Particle.Location(page, i), false)).toBe(c);
+        // the slot list's own location and its flat drawing's alike
+        expect(theme.color(Particle.Location(whole, page.keys![i]), false)).toBe(c);
+        rgba.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]);
+        expect(words[i]).toBe(word[0]);
+      }
+    }
+    const flat = ParticleSlots.flatten(whole);
+    for (let i = 0; i < flat.count; ++i) {
+      expect(theme.color(Particle.Location(flat, i), false)).toBe(own(order[flat.keys![i]]));
+    }
+  });
+});
+
+describe('particle index colors of a large list drawn by tile', () => {
+  it("fills a large list ordered by tile by the table (more slots than it holds) as the list's own colors", () => {
+    const n = 70_000;
+    const base = createList();
+    const coordinates = new Float32Array(n * 3);
+    for (let i = 0; i < n; ++i) coordinates.set([(i * 37) % 101, (i * 53) % 97, (i * 11) % 89], i * 3);
+    const list: ParticleList = {
+      ...base,
+      count: n,
+      coordinates,
+      targets: Int32Array.from({ length: n }, (_, i) => 1 + (Math.floor(i / 10) % 3)),
+      entities: Int32Array.from({ length: n }, (_, i) => i % 4),
+      compartments: Int32Array.from({ length: n }, (_, i) => (i < n / 2 ? 0 : 1)),
+      attributes: undefined,
+      _propertyData: Object.create(null),
+    };
+    const { list: ordered, order } = ParticleTiles.orderByTiles(list, 4);
+    const whole = ParticleTileView.ofWhole(ordered)!;
+    const own = colorsOf(ParticleIndexColorThemeProvider, list);
+    const ctx = { particles: whole };
+    const theme = ParticleIndexColorThemeProvider.factory(
+      ctx,
+      PD.getDefaultValues(ParticleIndexColorThemeProvider.getParams(ctx)),
+    );
+    const rgba = new Uint8Array(4);
+    const word = new Uint32Array(rgba.buffer);
+    const page = whole.pages!.pages[1].list;
+    const out = new Uint8Array(page.count * 4);
+    fillParticleColors(theme, page, out, 0);
+    const words = new Uint32Array(out.buffer);
+    for (let i = 0; i < page.count; ++i) {
+      const c = own(order[page.keys![i]]);
+      rgba.set([(c >> 16) & 255, (c >> 8) & 255, c & 255, 255]);
+      expect(words[i]).toBe(word[0]);
+    }
+  });
+});
+
 describe('particle index colors of many slots', () => {
   it('colors a slot list of more slots than a table holds by the table, its fill as its locations', () => {
     // 200,000 slots, a page of 1,000 at 150,000 (its keys its slots)

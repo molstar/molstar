@@ -74,7 +74,7 @@ export function hiddenTracksOf(root: Node): readonly HiddenTrackEntry[] {
 }
 
 /**
- * The hidden tracks of the spec shown (_spec/README.md "Hidden tracks"): the application's to list and restore, never
+ * The hidden tracks of the spec shown (_spec/commands.md "Hidden tracks"): the application's to list and restore, never
  * drawn by the view. It reads the spec, not the layout: a section whose tracks are all hidden has none to read there.
  */
 export function hiddenTracksState(model: ReadonlyState<StaticModel>): ReadonlyState<readonly HiddenTrackEntry[]> {

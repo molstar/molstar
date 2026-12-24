@@ -2,6 +2,7 @@
  * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { defaults } from '@molstar/core/util';
@@ -40,6 +41,8 @@ export interface VisualUpdateState {
   updateSize: boolean;
   updateLocation: boolean;
   createGeometry: boolean;
+  /** the geometry's own cells written by its visual's hook (a volume visual's `updateGeometry`), or else made again */
+  updateGeometry: boolean;
   createNew: boolean;
 
   /** holds contextual info, is not reset  */
@@ -54,6 +57,7 @@ export namespace VisualUpdateState {
       updateSize: false,
       updateLocation: false,
       createGeometry: false,
+      updateGeometry: false,
       createNew: false,
 
       info: {},
@@ -66,6 +70,7 @@ export namespace VisualUpdateState {
     state.updateSize = false;
     state.updateLocation = false;
     state.createGeometry = false;
+    state.updateGeometry = false;
     state.createNew = false;
   }
 }

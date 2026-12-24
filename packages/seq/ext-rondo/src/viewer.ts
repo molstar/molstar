@@ -91,6 +91,7 @@ export const StemMenu: readonly HeaderEntry[] = [
     on: 'element',
     alone: true,
     label: 'Show with a partner',
+    title: (f) => Menu?.stemTitle(f),
     order: 1,
     when: (f) => !!Menu?.stemOfFacts(f),
     items: (f) => Menu?.partnerItems(f) ?? [],
@@ -250,7 +251,7 @@ function behavior(): BehaviorProvider {
 export const rondoViewer: SeqViewerExtension = defineViewerExtension({
   id: 'rondo',
   version: RondoVersion,
-  requires: '0.12',
+  requires: '0.14',
   doc: rondo.doc,
   registry: rondo.registry,
   params: RondoParams as never,

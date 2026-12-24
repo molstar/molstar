@@ -16,7 +16,7 @@ import type { AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure';
 import { DefaultQueryRuntimeTable } from '@molstar/model/script/runtime/query/compiler';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import {
   codedError,
   type StructCommand,

@@ -1,16 +1,16 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { useState } from 'react';
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { Button } from '@molstar/plugin-ui/controls/common';
-import { GetAppSvg } from '@molstar/plugin-ui/controls/icons';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
-import { PluginContext } from '@molstar/plugin/context';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { Button } from '@molstar/plugin-ui-v5/controls/common';
+import { GetAppSvg } from '@molstar/plugin-ui-v5/controls/icons';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
+import { PluginContext } from '@molstar/engine/context';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { exportHierarchy } from '@molstar/model-export-extension/export';
 

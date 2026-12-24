@@ -8,7 +8,9 @@
 // `when` (`struct.command.needs-missing`), its `run` through the runner (the effect's path, the guards), its typed args
 // narrowed; the plugin-only fields stay on the Struct* definition, which `definitionOf` finds again.
 
+import { type Field, fieldsOf } from '@molstar/ui/commands/fields';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
+import { paramField } from '@molstar/ui/forms/param-fields';
 import { codeMessage } from '../reporting/codes.js';
 import { soleStructure } from './structure-format.js';
 import type { CommandRunner } from './runner.js';
@@ -21,6 +23,16 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
   return Source.get(def);
 }
 
+/** One of what a command's `params` says without a context, as its field; none when it has none or needs a context. */
+function fieldOf(params: NonNullable<StructCommand['params']>, name: string): Field | undefined {
+  try {
+    const param = params(undefined as never, {})[name];
+    return param && fieldsOf({ [name]: param }, paramField)[name];
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The params' conventions as formats unless the command says otherwise (plugin › Commands, The adapter): a param named
  * `target` that is a free value (a `TargetInput`) reads as the `target` format, the sentence's field completed and
@@ -29,20 +41,19 @@ export function definitionOf(def: CommandDefinition<StructCommandContext>): Stru
  */
 function conventionFields(def: Omit<StructCommand, 'run'>): CommandDefinition<StructCommandContext>['fields'] {
   if ((def.fields?.target && def.fields?.structure) || !def.params) return def.fields;
-  let params: Record<string, { type: string } | undefined>;
-  try {
-    params = def.params(undefined as never, {}) as never;
-  } catch {
-    return def.fields;
-  }
-  const target = !def.fields?.target && params.target?.type === 'value';
-  const structure = !def.fields?.structure && params.structure?.type === 'text';
+  const target = !def.fields?.target && fieldOf(def.params, 'target')?.kind === 'value';
+  const structure = !def.fields?.structure && fieldOf(def.params, 'structure')?.kind === 'text';
   if (!target && !structure) return def.fields;
   return {
     ...def.fields,
     ...(target ? { target: { format: 'target' } } : {}),
     ...(structure ? { structure: { format: 'structure' } } : {}),
   };
+}
+
+/** Whether a command's param may be left out; what its `params` cannot say without a context counts as needed. */
+function isOptional(params: NonNullable<StructCommand['params']>, name: string): boolean {
+  return !!fieldOf(params, name)?.optional;
 }
 
 /** The need of a command that acts on a loaded structure (plugin › Commands, The adapter): read at run time. */
@@ -75,11 +86,11 @@ function structureLoaded(
   any = false,
 ): NonNullable<CommandDefinition<StructCommandContext>['when']> {
   const code = 'struct.command.nothing-loaded';
-  return (ctx) => {
+  return (ctx, given) => {
     const roots = rootsOf(ctx);
     if (roots && !roots.some((n) => any || n.kind === 'structure'))
       return { message: roots.length ? 'No structure is loaded.' : codeMessage(code), code };
-    return when ? when(ctx) : true;
+    return when ? when(ctx, given) : true;
   };
 }
 
@@ -130,11 +141,15 @@ export function toDefinition(
   };
   if (base.params) {
     Object.defineProperty(out, 'fields', { get: fieldsOf, enumerable: true });
-    // a `structure` field starts at the one loaded structure, when one is (the menu's start; a host names its own)
+    // a command that needs a `structure` starts at the one loaded, when one is, however it is started (ui's commands §2.5);
+    // where it may be left out, the command's own rule says which (the current ones, the one shown)
     const own = base.defaults;
+    let needed: boolean | undefined;
+    const needsStructure = () =>
+      (needed ??= fieldsOf()?.structure?.format === 'structure' && !isOptional(base.params!, 'structure'));
     out.defaults = (ctx) => {
       const values = own?.(ctx) ?? {};
-      if (values.structure !== undefined || fieldsOf()?.structure?.format !== 'structure') return values;
+      if (values.structure !== undefined || !needsStructure()) return values;
       const sole = soleStructure(ctx);
       return sole === undefined ? values : { ...values, structure: sole };
     };

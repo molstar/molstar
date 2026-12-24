@@ -49,6 +49,12 @@ export function createGraphicsStats() {
       drawInstancedBase: 0,
       multiDrawInstancedBase: 0,
       counts: 0,
+      /** of the calls above, those drawing by args the GPU wrote (`drawIndirect`, `drawIndexedIndirect`) */
+      indirect: 0,
+      /** the calls of render bundles replayed (WebGPU draw lists): drawn, not encoded again, not in those above */
+      replayed: 0,
+      /** of `replayed`, those indirect */
+      replayedIndirect: 0,
     },
 
     culled: {

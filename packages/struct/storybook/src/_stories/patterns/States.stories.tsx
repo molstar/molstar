@@ -16,7 +16,8 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import { Loaded, SkeletonRows } from '@molstar/ui/components/skeleton/skeleton';
 import { Show, onCleanup } from '@molstar/ui/dom';
-import { ViewEmpty, ViewError, ViewFooter, ViewRow, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewError, ViewFooter, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { StatusModel } from '@molstar/ui/status/status-model';
 import { Snapshots } from './data.js';
@@ -150,9 +151,11 @@ function Finished(props: { status: StatusModel }) {
       <ViewRow plain label="Background" description="Transparent" />
       <ViewFooter>
         <ActionFooter
-          label="Download"
-          secondary={{ label: 'Copy', onClick: () => props.status.post('Copied the image', 'success') }}
-          onApply={() => props.status.post('Downloaded 1cbs.png', 'success', { detail: '1,280 × 960 px' })}
+          action={{
+            label: 'Download',
+            run: () => props.status.post('Downloaded 1cbs.png', 'success', { detail: '1,280 × 960 px' }),
+          }}
+          secondary={{ label: 'Copy', run: () => props.status.post('Copied the image', 'success') }}
         />
       </ViewFooter>
     </>

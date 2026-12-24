@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Pairs, ranges and maps on an alignment's columns (_spec/README.md "Language", Systems; "Resolve", Systems, sources,
+// Pairs, ranges and maps on an alignment's columns (_spec/language.md "Language", Systems; "Resolve", Systems, sources,
 // annotations): `pairs.a`/`b`, `ranges.target` and `map.to` name an alignment, its columns system its address; a
 // family's consensus pairs held on the columns, a chain mapped onto the seed row it is closest to (a segments map
 // from the gapped row), what is on the chain projected onto the columns and back.

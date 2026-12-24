@@ -27,7 +27,7 @@ import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { HeaderExtras } from './header-extras.js';
 import type { ThemingBehavior } from './theming.js';
 
-// The `headers` behavior (_spec/README.md "Behaviors", Headers): the header entries (the registry's `header-action`
+// The `headers` behavior (_spec/behaviors.md "Behaviors", Headers): the header entries (the registry's `header-action`
 // entries and a host's at run time, with their undo) made into the layout's parts once a layout (`partsOf`, the frame's
 // `headers`), a click on a header's part, the secondary click under `contextClick` (Shift+secondary click always the
 // browser's) and the long press, the menu key once per ask (EC-156), the geometry (`viewer.headers`) and a host's DOM
@@ -420,7 +420,7 @@ function headersBehavior(context: BehaviorContext, params: HeadersParams = {}): 
   return behavior;
 }
 
-/** The `headers` behavior (_spec/README.md "Behaviors", Headers): slots, chips, the menu and the parts of the headers. */
+/** The `headers` behavior (_spec/behaviors.md "Behaviors", Headers): slots, chips, the menu and the parts of the headers. */
 export const HeadersProvider: BehaviorProvider<HeadersParams | undefined, HeadersBehavior> = {
   name: 'headers',
   create: (context, params) => headersBehavior(context, params ?? {}),

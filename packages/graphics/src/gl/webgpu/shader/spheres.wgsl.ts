@@ -7,7 +7,7 @@
 
 import { animation_wgsl, assign_wiggle_wgsl } from './chunks/animation.wgsl.js';
 import { clip_flag_wgsl, clip_functions_wgsl, clip_instance_wgsl, clip_pixel_wgsl } from './chunks/clip.wgsl.js';
-import { CulledData } from '../../culled-data.js';
+import { CulledData, CulledRegionAnyLevel } from '../../culled-data.js';
 import { segment_wgsl } from './chunks/segment.wgsl.js';
 import { sphere_shared_wgsl } from './chunks/sphere.wgsl.js';
 import { common_wgsl } from './chunks/common.wgsl.js';
@@ -21,6 +21,9 @@ import {
   apply_occlusion_wgsl,
   check_transparency_wgsl,
   material_functions_wgsl,
+  fade_lod_wgsl,
+  lod_instance_distance_wgsl,
+  lod_instance_output_wgsl,
 } from './chunks/material.wgsl.js';
 import {
   depth_output_wgsl,
@@ -65,7 +68,10 @@ ${vertex_output_wgsl(`    // the sphere's view-space center (negated) and radius
 #if defined(dClipSphere)
     // 1 where the clip objects may cut the sphere (\`clipSphereClass\`): the fragment stage's clip tests skipped if 0
     @location(11) @interpolate(flat) vClipSome: u32,
-#endif`)}
+#endif
+    // a band (\`fadeLevel\`): drawn at two levels or stages, each fragment by one
+    @location(12) @interpolate(flat) vLevelFade: f32,
+    ${lod_instance_output_wgsl(13)}`)}
 
 /**
  * The quad corner \`mapping\` of the bounding rectangle of a perspective-projected 3D sphere (\`sphereBounds\`), with the
@@ -108,11 +114,26 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     out.vModelPosition = (uGlobal.uModel * position4).xyz; // for clipping in the fragment stage
 
     ${assign_lod_factor_wgsl}
+    ${lod_instance_distance_wgsl('applyTumble(aTransform, invariantBoundingSphere(in))')}
     radius *= lodFactor;
+    // off the store a band side's dither (\`lodFade\`); a page store's its entry's, below
+    out.vLevelFade = lodFade;
+    #if defined(dCulledPaged)
+        // a band side drawn at its size (\`levelSizeFactor\`); one by each part's distance at its center
+        // (\`levelBandAt\`: \`dLevelBand\`)
+        var levelFade = in.levelFade;
+        #if defined(dLevelBand)
+            levelFade = levelBandAt(levelFade, (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / modelScale);
+        #else
+            // a band's code read without its define: drawn whole, never sized by the code as a fade
+            levelFade = select(levelFade, 0.0, isLevelBand(levelFade));
+        #endif
+        radius *= levelSizeFactor(levelFade);
+    #endif
 
     var mvPosition = uGlobal.uModelView * position4;
     out.vViewPosition = mvPosition.xyz;
-    ${assign_site_color_wgsl('segmentSiteColorBase(in)', 'length(aTransform[0].xyz)')}
+    ${assign_site_color_wgsl('segmentSiteColorBase(in)', 'length(aTransform[0].xyz)', 'lodFactor')}
 
     // through the near plane with none of it beyond
     var nearNone = false;
@@ -138,6 +159,9 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
     let point4 = uGlobal.uInvProjection * out.position;
     out.vPoint = point4.xyz / point4.w;
     out.vSphere = vec4<f32>(-mvPosition.xyz / mvPosition.w, radius);
+    #if defined(dCulledPaged)
+        out.vLevelFade = levelFade;
+    #endif
 
     // in front of the near plane (clip z is reversed)
     if (out.position.z > out.position.w) {
@@ -199,6 +223,9 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
 #if defined(dSphereResolve)
 ${CulledData.wgsl('sRasterTransforms', 'raster')}
 
+/** the level of the sphere \`resolveSphere\` resolved (-1 without levels): the levels' debug tint's (\`apply_light\`) */
+var<private> rasterLevelIndex: f32 = -1.0;
+
 struct Resolved {
     out: VertexOutput,
     hit: bool,
@@ -226,7 +253,7 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     let e = sRasterChunks[chunk * 2u];
     let instance = sRasterChunks[chunk * 2u + 1u];
     // lane \`k\` of the chunk: item \`first + k * stride\` (\`SphereRasterChunkWords\`)
-    let vertexId = i32(e.y + ((v.x - 1u) % 64u) * (e.w >> 2u));
+    let vertexId = i32(e.y + ((v.x - 1u) % 64u) * ((e.w & ${CulledRegionAnyLevel - 1}u) >> 2u));
     #if defined(dSites)
         // quantized centers by the object's origin and scale (merged: the slot's segment's, \`CulledData\`)
         #if defined(dSegmented)
@@ -259,6 +286,9 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     in.aInstance = instance.x;
     // its slot (a page store's pose's: its copy, \`culledCopy\`)
     in.instanceIndex = e.x;
+    #if defined(dCulledPaged)
+        in.levelFade = 0.0;
+    #endif
     #if defined(dSegmented)
         // and the segment (an object color its texel)
         in.aSegment = vec4<i32>(0, i32(instance.y), i32(instance.z), rasterSegment(e.x).w);
@@ -277,14 +307,34 @@ fn resolveSphere(position: vec4<f32>) -> Resolved {
     // the chunk's level at its scale, as \`assign_lod_factor\`
     let lod = uObject.uRasterLevels[e.w & 3u];
     let scale = bitcast<f32>(instance.w);
+    var lodFactor = 1.0;
     if (lod.w != 0.0 && (lod.x != 0.0 || lod.y != 0.0)) {
-        let d = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
-        radius *= lodAt(d, lod.xyz, scale).factor;
+        rasterLevelIndex = f32(e.w & 3u);
+        // spread by the instance's placement, as the quads' (\`assign_lod_factor\`)
+        let d = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale *
+            levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w));
+        // a page store's at the level its cull picked, at its scale (\`assign_lod_factor\`); one of any distance too
+        let picked = rasterPaged() || e.w >= ${CulledRegionAnyLevel}u;
+        lodFactor = select(lodAt(d, vec3<f32>(lod.xy, levelOverlap(lod.x, lod.z)), scale).factor, scale, picked);
+        radius *= lodFactor;
     }
+    // a band side at its size, as the raster drew it (its chunk's fade, \`levelFadeCode\`; by each part's at its center)
+    let rasterFade = levelCodeAt(
+        e.z >> 7u,
+        (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale
+    );
+    radius *= levelSizeFactor(levelFadeOf(rasterFade));
     let mvPosition = uGlobal.uModelView * placed;
     out.vViewPosition = mvPosition.xyz;
-    ${assign_site_color_wgsl('i32(rasterSegmentSiteColorBase(siteSegment))', 'length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x))')}
+    ${assign_site_color_wgsl('i32(rasterSegmentSiteColorBase(siteSegment))', 'length(vec3<f32>(rows[0].x, rows[1].x, rows[2].x))', 'lodFactor')}
     out.vSphere = vec4<f32>(-mvPosition.xyz / mvPosition.w, radius);
+    #if defined(dCulledPaged)
+        out.vLevelFade = in.levelFade;
+    #endif
+    #if defined(dLodFadeInstance)
+        // not drawn by the raster with a band (\`sphere-raster-pass.ts\`): the sphere's own distance, defined alike
+        out.vLodDistance = (dot(uGlobal.uCameraPlane.xyz, out.vModelPosition) + uGlobal.uCameraPlane.w) / uGlobal.uModelScale;
+    #endif
     // the view ray through the pixel's center as the raster casts it (\`sphere-raster.wgsl.ts\`), as the quad's point:
     // perspective a point on its ray from the eye, orthographic the pixel's point at the sphere's depth (the quad's)
     let viewport = uGlobal.uViewport.zw;
@@ -494,7 +544,11 @@ fn fragmentMain(fragmentIn: VertexOutput) -> FragmentOutput {
         let isCap = h.isCap;
     #endif
 
-    if (fadeLod(in.position, modelPosition)) {
+    ${fade_lod_wgsl('in.position', 'modelPosition')}
+    if (lodFaded) {
+        discard;
+    }
+    if (fadeLevel(in.position, in.vLevelFade)) {
         discard;
     }
     #if defined(dClipSphere)

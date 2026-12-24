@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { DefaultRenderConfig } from '../config.js';
 import { gridLevel, itemsGate, type LayerSource, pairsLevels, readGridTiles } from '../layer-data.js';
 
-// The level rules by shape for pairs and grids read by region (_spec/README.md "Render", Data): a grid's finest level
+// The level rules by shape for pairs and grids read by region (_spec/render-layer-types.md "Render", Data): a grid's finest level
 // at a device pixel, pairs' bins at a pixel's level and items at a tile size, the items gate's hysteresis, the 2D read
 // with its margin ring and its pending rects (EC-169, EC-170, EC-171).
 

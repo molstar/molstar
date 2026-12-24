@@ -36,7 +36,7 @@ import type { SeqTokenName } from './tokens.js';
 import type { Channel, ThemeNode } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, type LayerChannels, RowDatum } from './channels.js';
 
-// The `secondary` layer type (_spec/README.md "Render", Layer types): helices and strands as blocks in one band, a turn
+// The `secondary` layer type (_spec/render-layer-types.md "Render", Layer types): helices and strands as blocks in one band, a turn
 // a thin bar. The strand's arrowhead is on the piece holding its C-terminal end (the end of the item's last row in
 // reading order: across the origin of a cyclic system the row that starts at 0), pointing the way the residues run on
 // screen (the axis's direction, the layer's path's), and never where the view clips that end. An end cut by the view, a
@@ -51,7 +51,7 @@ type Kind = typeof Helix | typeof Strand | typeof Turn;
 
 /** The colors of the classes: the `secondary` scheme's tokens, drawn directly when the layer has no color of its own. */
 const KindTokens: readonly SeqTokenName[] = ['seq-ss-helix', 'seq-ss-strand', 'seq-ss-turn'];
-/** The classes as the `kind` field reads to a theme (_spec/README.md "Themes"): whatever the data's spelling. */
+/** The classes as the `kind` field reads to a theme (_spec/themes-and-queries.md "Themes"): whatever the data's spelling. */
 const KindWords = ['helix', 'strand', 'turn'] as const;
 /** The color's default: the `secondary` scheme, so its legend keys the classes. */
 const SecondaryScheme: ThemeNode = { kind: 'scheme', params: { name: 'secondary' } };
@@ -65,7 +65,7 @@ class KindDatum extends RowDatum {
 }
 
 // whole codes and words: DSSP (H G I, E B, T S), mmCIF (HELX_*, STRN, TURN_*), helix, strand, turn, UniProt's
-// `Helix`, `Beta strand`, `Turn` (_spec/README.md "Render", Layer types)
+// `Helix`, `Beta strand`, `Turn` (_spec/render-layer-types.md "Render", Layer types)
 const HelixKind = /^(h|g|i|helix|helx(_\w+)?)$/i;
 const StrandKind = /^(e|b|strand|beta strand|strn|sheet)$/i;
 

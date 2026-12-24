@@ -10,7 +10,7 @@
 // rows' menu, and the session's Save, Open and share link. Every action runs its command as the person's.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { SessionLevel, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { SnapshotStep } from '@molstar/struct-plugin/default';
 import { refToId } from '@molstar/struct-plugin/session/ref-id';
@@ -379,8 +379,8 @@ export class SnapshotsPanelModel {
     return this.#run(this.playing.value ? 'snapshot.stop' : 'snapshot.play');
   }
 
-  /** A row's "…": Retake, Move up, Move down (greyed at the ends with why), Remove. */
-  rowMenu(key: string): ContextMenuItem[] {
+  /** A row's "…": Retake, Move up, Move down (greyed at the ends with why), Remove (`remove`: the list's, its focus kept). */
+  rowMenu(key: string, remove: () => void = () => void this.remove(key)): MenuItem[] {
     const i = this.steps.value.findIndex((s) => s.key === key);
     const last = this.steps.value.length - 1;
     return [
@@ -389,19 +389,19 @@ export class SnapshotsPanelModel {
         id: 'up',
         label: 'Move up',
         icon: 'arrow-up',
-        shortcut: 'Alt+↑',
-        ...(i <= 0 ? { disabled: 'It is the first' } : {}),
+        keys: 'Alt+↑',
+        ...(i <= 0 ? { reason: 'It is the first' } : {}),
         run: () => void this.moveBy(key, -1),
       },
       {
         id: 'down',
         label: 'Move down',
         icon: 'arrow-down',
-        shortcut: 'Alt+↓',
-        ...(i >= last ? { disabled: 'It is the last' } : {}),
+        keys: 'Alt+↓',
+        ...(i >= last ? { reason: 'It is the last' } : {}),
         run: () => void this.moveBy(key, 1),
       },
-      { id: 'remove', label: 'Remove', icon: 'trash-2', separated: true, run: () => void this.remove(key) },
+      { id: 'remove', label: 'Remove', icon: 'trash-2', separated: true, run: remove },
     ];
   }
 

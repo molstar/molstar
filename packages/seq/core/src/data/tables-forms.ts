@@ -8,7 +8,7 @@ import { CategoryColumn, type Column, columnType, isColumn } from '@molstar/core
 import type { RangesField } from './protocol.js';
 import { concatColumns, gather, isObject } from './tables-columns.js';
 
-// The row tables' forms as one schema (_spec/README.md "Data", Tables): a form whose rows are columns of one length
+// The row tables' forms as one schema (_spec/data.md "Data", Tables): a form whose rows are columns of one length
 // (a ranges list, a density, pairs and bin pairs, a matrix's items, a sparse grid's cells, keyed rows) is its columns'
 // names and types, those that come in twos, its fields and its cells; its rows, bytes, checks, gathers and joins are
 // read from that, one routine for every form, so a form is declared once. Forms by offset (letters, values, cells
@@ -119,6 +119,7 @@ export function checkForm(t: object, f: RowForm): string | undefined {
   for (const x of fields) {
     if (!isObject(x) || typeof x.name !== 'string' || !isColumn(x.column as Column))
       return 'a field is not a named column';
+    if ((x.column as unknown) instanceof BigUint64Array) return `the field ${x.name} is of uint64: give ids as text`;
     if ((x.column as Column).length !== n) return 'columns of unequal lengths';
   }
   return undefined;

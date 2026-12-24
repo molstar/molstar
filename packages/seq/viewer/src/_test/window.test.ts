@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `window` behavior (_spec/README.md "Behaviors", Window) in Node, over a section's viewport as a window: its body
+// The `window` behavior (_spec/behaviors.md "Behaviors", Window) in Node, over a section's viewport as a window: its body
 // dragged pans it, an end resizes it about the other, a floor holds, Esc puts it back where the press found it, its
 // slider's text is said when it settles (a drag's end, a step), never while it moves; its steps are commands.
 

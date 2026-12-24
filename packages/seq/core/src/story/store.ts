@@ -4,13 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The story's encoder (_spec/README.md "Stories", Storing): states in, steps out. A full state and a patch over the
+// The story's encoder (_spec/context.md "Stories", Storing): states in, steps out. A full state and a patch over the
 // spec are keyframes, a patch `from` the step before a delta; `smaller` picks per step the smallest form within
 // `story.maxChain` deltas of a keyframe; a step kept `full` stays a full state, one kept `spec` a patch over it.
 
 import { diff, type Patch, patchToNode } from '@molstar/core/repr/patch';
 import type { Node, Value } from '@molstar/core/repr/tree';
 import { DefaultStoryConfig, type Easing, type StoryConfig } from './config.js';
+import { jsonText } from '../theme/ids.js';
 import { stripStory } from './plan.js';
 
 /** A step to store: its state, and what is kept beside it. */
@@ -30,7 +31,7 @@ export interface StoreOptions {
   readonly maxChain?: number;
 }
 
-const sizeOf = (x: unknown) => JSON.stringify(x, (_k, v) => (ArrayBuffer.isView(v) ? Array.from(v as any) : v)).length;
+const sizeOf = (x: unknown) => jsonText(x).length;
 
 const noBase = (p: Patch): Patch => ({ ops: p.ops });
 

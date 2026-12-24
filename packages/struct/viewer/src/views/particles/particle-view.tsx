@@ -11,14 +11,18 @@
 // draw no control of their own.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 import { Button } from '@molstar/ui/components/button/button';
-import { openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuAt, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
-import { FormGroup, FormGroupSection, ParamsForm } from '@molstar/ui/components/params/params-form';
+import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
+import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TimelineRow } from '@molstar/ui/components/playback/timeline-row';
 import { type Child, For, onCleanup, rovingOptions, Show } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { ParticleTargetInfo } from '@molstar/struct-plugin/default';
 import type { RunCommand } from '../trajectory/frames.js';
 import { ParticleFrameWord, particleTimeline } from './particle-frames.js';
@@ -28,11 +32,6 @@ import {
   ParticleListInspector,
   targetLineText,
 } from './particle-inspector.js';
-
-/** The forms' grid: each row's edit a transaction of its own (a slider's drag: one step). */
-function Pressed(props: { children: Child }) {
-  return <div style="display: grid;">{props.children}</div>;
-}
 
 /** A target's mark: a spinner while it loads, the warning when it failed, else its kind. */
 function targetIcon(t: ParticleTargetInfo): IconName {
@@ -78,10 +77,10 @@ export function Targets(props: { i: ParticleListInspector }) {
     i.pick(t.id);
     void i.reset();
   };
-  const menu = (el: HTMLElement, t: ParticleTargetInfo, at: { x: number; y: number }) =>
-    openContextMenu(el.closest<HTMLElement>('.msui-root') ?? document.body, at, [
-      { id: 'reset', label: "Back to the file's", icon: 'undo-2', run: () => backToFile(t) },
-    ]);
+  const menu = (el: HTMLElement, t: ParticleTargetInfo, at: MenuAt) =>
+    openMenu(at, [{ id: 'reset', label: "Back to the file's", icon: 'undo-2', run: () => backToFile(t) }], {
+      from: el,
+    });
   const row = (t: ParticleTargetInfo) => (
     <ViewRow
       icon={targetIcon(t)}
@@ -104,10 +103,10 @@ export function Targets(props: { i: ParticleListInspector }) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           i.pick(t.id);
-        } else if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && reset(t)) {
+        } else if (isMenuKey(e) && reset(t)) {
           e.preventDefault();
-          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          menu(e.currentTarget as HTMLElement, t, { x: r.left, y: r.bottom });
+          const row = e.currentTarget as HTMLElement;
+          menu(row, t, { below: row });
         }
       }}
       trailing={
@@ -182,11 +181,11 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
   const timeline = particleTimeline(props.host.plugin, props.id, props.run);
   return (
     <ViewStack gap="sections">
-      <div data-particle-facts="">
+      <FactList data={{ 'particle-facts': '' }}>
         <For each={i.facts} by={(f) => `${f.label}:${f.value}`}>
-          {(f) => <ViewRow plain label={f.label} description={f.value} />}
+          {(f) => <FactRow label={f.label} value={f.value} />}
         </For>
-      </div>
+      </FactList>
       <Show when={derive(i.targets, (ts) => ts.length > 0)}>{() => <Targets i={i} />}</Show>
       <Show when={derive(i.info, (l) => !!l?.frames && l.frames.count > 1)}>
         {() =>
@@ -201,7 +200,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
           ) : null
         }
       </Show>
-      <Pressed>
+      <div style="display: grid;">
         <FormGroup>
           <Show when={i.source}>
             {(f) => (
@@ -225,7 +224,7 @@ export function ParticleListBody(props: { host: ParticleInspectorHost; id: strin
             )}
           </Show>
         </FormGroup>
-      </Pressed>
+      </div>
     </ViewStack>
   );
 }
@@ -240,8 +239,8 @@ export function ParticleCellBody(props: {
   const sub = props.values.subscribe((v) => cell.follow(v));
   onCleanup(() => sub.unsubscribe());
   return (
-    <Pressed>
+    <div style="display: grid;">
       <ParamsForm form={cell.form} units={{ opacity: '%' }} />
-    </Pressed>
+    </div>
   );
 }

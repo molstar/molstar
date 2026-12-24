@@ -1,23 +1,23 @@
 /**
- * Copyright (c) 2018-2020 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
 import { Structure } from '@molstar/model/model/structure';
-import type { BuiltInTrajectoryFormat } from '@molstar/plugin/state/formats/trajectory/catalog';
-import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import type { PluginLayoutControlsDisplay } from '@molstar/plugin/layout';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
-import { PluginBehaviors } from '@molstar/plugin/behavior';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginSpec } from '@molstar/plugin/spec';
+import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/trajectory/catalog';
+import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/engine/state/objects';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import type { PluginLayoutControlsDisplay } from '@molstar/engine/layout';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import { PluginBehaviors } from '@molstar/engine/behavior';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginSpec } from '@molstar/engine/spec';
 import { StateObject } from '@molstar/core/state';
 import { Task } from '@molstar/core/task';
 import { Color } from '@molstar/core/util/color';
@@ -28,9 +28,9 @@ import { ObjectKeys } from '@molstar/core/util/type-helpers';
 import './index.html';
 import { ShowButtons, StructurePreset, ViewportComponent } from '@molstar/docking-viewer/viewport';
 
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 
-export { PLUGIN_VERSION as version } from '@molstar/plugin/version';
+export { PLUGIN_VERSION as version } from '@molstar/engine/version';
 export { setDebugMode, setProductionMode } from '@molstar/core/util/debug';
 export { Viewer as DockingViewer };
 

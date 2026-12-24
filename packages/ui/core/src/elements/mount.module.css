@@ -1,0 +1,12 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* What a mounted page stands on (styles §9.1): a host's own rule for the element wins, as over every layer. */
+.ground {
+  background: var(--msui-bg);
+  color: var(--msui-text);
+  font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
+}

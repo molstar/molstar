@@ -84,10 +84,21 @@ export function VolumeRepresentation<P extends VolumeParams>(
       visuals.set(key, visual);
     }
     const renderObject = visual.renderObject;
+    const layout = renderObject && getLayerLayout(renderObject.values);
     await visual.createOrUpdate({ graphics, runtime }, _theme, _props, { volume: _volume, key });
     // a new render object (new visual, `mustRecreate`, data that is not equivalent) starts from the defaults: give it
     // the current state, transform included (perf-audit-2 07/B1)
     if (visual.renderObject && visual.renderObject !== renderObject) setVisualState(visual, _state);
+    // the same one, its layers laid out anew (by instance or by group instance, the counts): its layers again
+    else if (visual.renderObject && layout !== getLayerLayout(visual.renderObject.values)) {
+      const { overpaint, transparency, emissive, substance, clipping, wiggle } = _state;
+      setVisualState(visual, { overpaint, transparency, emissive, substance, clipping, wiggle });
+    }
+  }
+
+  /** what the layers' entries are of: instances or group instances, and their counts */
+  function getLayerLayout(values: GraphicsRenderObject['values']) {
+    return `${Visual.isLayerByInstance(values)} ${values.instanceCount.ref.value} ${values.uGroupCount.ref.value}`;
   }
 
   /** updates one after another, see `Representation.createUpdateQueue` */

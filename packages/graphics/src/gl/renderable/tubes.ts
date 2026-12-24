@@ -4,7 +4,13 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { type Renderable, type RenderableState, createRenderable } from '../renderable.js';
+import {
+  type Renderable,
+  type RenderableState,
+  createRenderable,
+  hasLevelBandByPart,
+  type LodLevelsValue,
+} from '../renderable.js';
 import type { GraphicsContext } from '../context.js';
 import type { Transparency } from '../render-item.js';
 import {
@@ -12,6 +18,8 @@ import {
   BaseSchema,
   type Values,
   InternalSchema,
+  LevelBandSchema,
+  type LevelBandValues,
   type InternalValues,
   DataSpec,
   ItemLevelsSchema,
@@ -61,6 +69,7 @@ export const TubesRenderableSchema = {
   ...GlobalTextureSchema,
   ...GlobalDefineSchema,
   ...InternalSchema,
+  ...LevelBandSchema,
   ...TubesSchema,
 };
 
@@ -74,9 +83,13 @@ export function TubesRenderable(
   globals: GlobalDefines,
 ): Renderable<TubesValues> {
   const schema = TubesRenderableSchema;
-  const renderValues: TubesValues & InternalValues & GlobalDefineValues = {
+  const renderValues: TubesValues & InternalValues & LevelBandValues & GlobalDefineValues = {
     ...values,
     uObjectId: ValueCell.create(id),
+    // kept with its levels by the renderable (`createRenderable`); merged, its culler's (`CulledSchema`)
+    dLevelBand:
+      (values as Partial<LevelBandValues>).dLevelBand ??
+      ValueCell.create(hasLevelBandByPart(values.lodLevels?.ref.value as LodLevelsValue | undefined)),
     dLightCount: ValueCell.create(globals.dLightCount),
     dColorMarker: ValueCell.create(globals.dColorMarker),
     dLinearColor: ValueCell.create(globals.dLinearColor),

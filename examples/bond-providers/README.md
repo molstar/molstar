@@ -1,9 +1,9 @@
 # Bond providers
 
-Two [Struct\*](../../packages/struct/AGENTS.md) viewers that show where a structure's bonds can come from
-([bond-providers plan](../../.v6/plans/bond-providers.md)): the built-in bonds, the generic providers of the default
-registry, three naive providers of the example's own, registered as any registry entry is, and bond-order perception
-from the [bond-orders extension](../../packages/extensions/bond-orders/README.md).
+Two [Struct\*](../../packages/struct/AGENTS.md) viewers that show where a structure's bonds can come from (the model
+spec, [`unit.md`](../../packages/model/_spec/unit.md), the bond provider): the built-in bonds, the generic providers of
+the default registry, three naive providers of the example's own, registered as any registry entry is, and bond-order
+perception from the [bond-orders extension](../../packages/extensions/bond-orders/README.md).
 
 ```sh
 pnpm dev:examples -- bond-providers   # http://localhost:1338/examples/bond-providers/build/, watching the sources

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The conformance suite over every built-in scheme and both token tables (_spec/README.md "Themes", Schemes; "Render",
+// The conformance suite over every built-in scheme and both token tables (_spec/themes-and-queries.md "Themes", Schemes; "Render",
 // Tokens): ink at 4.5:1 on every cell color; missing apart from every ramp's low end; the category tokens and the safe
 // schemes distinct under the color-vision check; a ramp monotone in lightness, adjacent stops 0.03 apart; a color in
 // each table for each scheme (its dark variant); the centromere at 3:1 against the surface.

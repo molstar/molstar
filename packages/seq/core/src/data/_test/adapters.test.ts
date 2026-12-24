@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Seq data ports (_spec/README.md "Data", Protocol; "Seq io"): the default adapter (the `seq` runtime reading a file
+// Seq data ports (_spec/data.md "Data", Protocol; "Seq io"): the default adapter (the `seq` runtime reading a file
 // through the assets port) and a host's (a test structure host serving a description from memory, through
 // `structureNodes`) pass one conformance suite, give equal nodes for one structure, and the host's run reads no asset;
 // the host's edit is told by `changes` and reattached in place with node identity kept (EC-176, EC-185).

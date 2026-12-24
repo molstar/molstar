@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The search's contract (_spec/README.md "Search"): the matcher port an application implements, its targets, batches
+// The search's contract (_spec/context.md "Search"): the matcher port an application implements, its targets, batches
 // and hits, the bounds, and the kernel a matcher of kernels runs. Types and the bounds' defaults only: what the default
 // viewer loads at once, the matchers themselves a lazy chunk.
 
@@ -21,7 +21,7 @@ export interface SearchOptions {
   readonly strands?: SearchStrands;
 }
 
-/** Every bound of a search (_spec/README.md "Search", Bounds), each checked before the work it sizes. */
+/** Every bound of a search (_spec/context.md "Search", Bounds), each checked before the work it sizes. */
 export interface SearchBounds {
   /** The longest `exact` or `degenerate` pattern, in letters (1,000). */
   readonly maxPattern: number;
@@ -116,7 +116,7 @@ export interface SearchCompiled {
 }
 
 /**
- * The matcher port (_spec/README.md "Search", Matchers): what an application registers (`search-matcher`). `compile` is
+ * The matcher port (_spec/context.md "Search", Matchers): what an application registers (`search-matcher`). `compile` is
  * synchronous and reads no letters; `run` streams batches in the final order, ending when done; unsubscribing, or the
  * signal, cancels it, and a cancelled run ends with no error.
  */
@@ -152,7 +152,7 @@ export const EdgeStart = 1;
 export const EdgeEnd = 2;
 
 /**
- * A kernel (_spec/README.md "Search", Kernels): the hot loop, synchronous, over bytes it knows nothing of. Calls `visit`
+ * A kernel (_spec/context.md "Search", Kernels): the hot loop, synchronous, over bytes it knows nothing of. Calls `visit`
  * for every hit lying in `[0, n)` of `seq` that starts in `[from, to)`; nothing allocated a hit. The letters it reads
  * are charged before it runs (`words` a letter); what it does past them it adds to `budget`, and it returns false when
  * the budget ran out. Not reentrant.

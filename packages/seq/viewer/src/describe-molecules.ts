@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What a molecule's place is, in words (_spec/README.md "HoverModel", Molecules; "Input", Announcements): a modified
+// What a molecule's place is, in words (_spec/models.md "HoverModel", Molecules; "Input", Announcements): a modified
 // residue's component and name (`PSU (pseudouridine)`), its alternatives (`H2U | U`), a molecule's residue by its code,
 // an atom by its name and element with its residue; and the molecule a place is on, with its identifiers (what a
 // host's card draws a structure from). Read from the static model's molecule entries; nothing is held.

@@ -4,15 +4,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import type { FieldColumn } from '@molstar/seq-core/data';
 import { hashFnv32a } from '@molstar/core/data/util/hash-functions';
-import { type Column, type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
+import { type ColumnType, categoryColumn } from '@molstar/core/repr/tree';
 import { type FieldInfo, VcfFixedFieldNames } from '../data/protocol.js';
 import { eachMeeting, type IntervalIndex, intervalIndex } from '@molstar/seq-core/data/intervals';
 import { decodeText } from './internal/text.js';
 import type { VcfHeader } from './vcf-header.js';
 import type { VcfCauses } from './vcf-issues.js';
 
-// The VCF's one line parser (_spec/README.md "Data", VCF): a data line's eight fixed columns (the samples' never
+// The VCF's one line parser (_spec/data-formats.md "Data", VCF): a data line's eight fixed columns (the samples' never
 // decoded) into a row an ALT allele, each with the line's extent by the index's rule (`POS − 1` to `INFO/END` when INFO
 // has `END=` past `POS − 1`, else to `POS − 1 + len(REF)`; htslib's `tbx_parse1`, io's `readRegion`), the anchor base
 // kept; read whole or from a tabix region alike, so a region read equals the whole read clipped.
@@ -451,7 +452,11 @@ export function rowsIn(rows: VcfRows, start: number, end: number): number[] {
   return out.sort((a, b) => rows.start[a] - rows.start[b] || a - b);
 }
 
-export function column(values: readonly (string | number | null)[], type: ColumnType, rows: readonly number[]): Column {
+export function column(
+  values: readonly (string | number | null)[],
+  type: ColumnType,
+  rows: readonly number[],
+): FieldColumn {
   if (type === 'category') return categoryColumn(rows.map((r) => values[r] as string | null));
   const out =
     type === 'int32'
@@ -460,5 +465,5 @@ export function column(values: readonly (string | number | null)[], type: Column
         ? new Float64Array(rows.length)
         : new Float32Array(rows.length);
   for (let i = 0; i < rows.length; i++) out[i] = values[rows[i]] as number;
-  return out as Column;
+  return out as FieldColumn;
 }

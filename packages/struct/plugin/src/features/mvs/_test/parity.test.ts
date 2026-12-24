@@ -6,7 +6,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DefaultEffects } from '@molstar/graphics/canvas3d/effects/default';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { type CanvasLook, lookOf } from '../../canvas/look.js';
 import { referenceOn, type StoryId, StoryIds, standInFonts, structOn } from './stories.js';
@@ -73,13 +73,15 @@ function selected(engine: PluginContext): number {
 
 /**
  * A look with its effects' order as drawn: an entry at the effect's own order is no order (Mol*'s reset writes the own
- * order of each effect its engine lists; Struct*'s look keeps the order a person or a session set, none by default).
+ * order of each effect its engine lists; Struct*'s look keeps the order a person or a session set, none by default), and
+ * without whose its background is (`background.own`, the model's alone: nothing draws it).
  */
 function canonical(look: CanvasLook): CanvasLook {
   const order: Record<string, number> = {};
   for (const [id, v] of Object.entries(look.effectOrder ?? {}))
     if (DefaultEffects.find((e) => e.id === id)?.order !== v) order[id] = v;
-  return { ...look, effectOrder: order };
+  const { own: _, ...background } = look.background;
+  return { ...look, background, effectOrder: order };
 }
 
 /** Every difference of what is shown now: the representations, the view's look and the look model's. */

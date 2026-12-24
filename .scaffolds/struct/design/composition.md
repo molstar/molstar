@@ -553,7 +553,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Look.with({ presets: [PolymerCartoonPreset, AtomicDetailPreset] }),
       Component,                                              // Representation draws components: it depends on it
       Representation.with({ types: [CartoonRepr, BallAndStickRepr] }),
-      Canvas,
+      Canvas.with({ parts: [AntialiasingPart, MultiSamplePart] }), // smooth edges, no other effect
       Camera,                                                 // depends on the canvas feature
     ],
   };
@@ -874,11 +874,11 @@ check. Built: nothing yet; planned for the first slice (the minimal composition 
 
 | Decision | Where |
 |---|---|
-| The plugin spec, features, extensions, lazy stubs | plugin › Composition |
-| Dependencies, ids, overrides of plugin parts | plugin › Composition › Parts |
-| Behaviors: the contract, triggers, origin, delivery, `plugin.behaviors`, preferences | plugin › Behaviors |
-| Creation and disposal order | plugin › Lifecycle |
-| Several plugins on a page, persistence keys | plugin › Lifecycle › Several plugins |
-| The viewer spec, the closed places, viewer parts | viewer › Composition |
+| The plugin spec, features, extensions, lazy stubs | plugin/architecture › Composition |
+| Dependencies, ids, overrides of plugin parts | plugin/architecture › Composition › Parts |
+| Behaviors: the contract, triggers, origin, delivery, `plugin.behaviors`, preferences | plugin/architecture › Behaviors |
+| Creation and disposal order | plugin/architecture › Lifecycle |
+| Several plugins on a page, persistence keys | plugin/architecture › Lifecycle › Several plugins |
+| The viewer spec, the closed places, viewer parts | viewer/frame › Composition |
 | The custom element | viewer › Element |
 | The app as the composition root | design-only: the app has no spec; its README says what it composes |

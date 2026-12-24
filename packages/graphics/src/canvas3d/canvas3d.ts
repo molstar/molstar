@@ -25,13 +25,13 @@ import {
 } from '@molstar/graphics/gl/backend';
 import type { DisplayRange, GraphicsContext, GraphicsDestroyOptions } from '@molstar/graphics/gl/context';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
-import { type EasingFunction, EasingParamDefinition } from '@molstar/core/math/easing';
-import { Sphere3D } from '@molstar/core/math/geometry';
+import type { EasingFunction } from '@molstar/core/math/easing';
+import type { Sphere3D } from '@molstar/core/math/geometry';
 import type { Ray3D } from '@molstar/core/math/geometry/primitives/ray3d';
 import { Vec2, Vec3 } from '@molstar/core/math/linear-algebra';
 import { degToRad, radToDeg } from '@molstar/core/math/misc';
 import { Loci } from '@molstar/model/model/loci';
-import { Representation } from '@molstar/graphics/repr/representation';
+import type { Representation } from '@molstar/graphics/repr/representation';
 import { shallowEqual } from '@molstar/core/util';
 import type { AssetManager } from '@molstar/core/util/assets';
 import { isMobileBrowser } from '@molstar/core/util/browser';
@@ -43,12 +43,13 @@ import { deepClone } from '@molstar/core/util/object';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { produce } from '@molstar/core/util/produce';
 import { Camera } from './camera.js';
-import { StereoCamera, StereoCameraParams } from './camera/stereo.js';
+import { StereoCamera } from './camera/stereo.js';
 import type { CameraTransitionManager } from './camera/transition.js';
-import { TransitionTrajectoryParamDefinition, type TransitionTrajectory } from './camera/transition-functions.js';
+import type { TransitionTrajectory } from './camera/transition-functions.js';
 import { Viewport } from './camera/util.js';
-import { DefaultTrackballControlsAttribs, TrackballControls, TrackballControlsParams } from './controls/trackball.js';
-import { CameraHelperParams, isCameraAxesLoci } from './helper/camera-helper.js';
+import { setViewFrame } from './util.js';
+import { TrackballControls } from './controls/trackball.js';
+import { isCameraAxesLoci } from './helper/camera-helper.js';
 import type { DebugRegistry } from './helper/debug-registry.js';
 
 import { Helper } from './helper/helper.js';
@@ -57,29 +58,51 @@ import {
   type Canvas3dDragEvent,
   type Canvas3dHoverEvent,
   Canvas3dInteractionHelper,
-  Canvas3dInteractionHelperParams,
 } from './helper/interaction-events.js';
-import { PointerHelperParams } from './helper/pointer-helper.js';
-import { StatsDisplayParams } from './helper/stats-display.js';
-import { DefaultXRManagerAttribs, XRManager, XRManagerParams } from './helper/xr-manager.js';
-import { HiZParams } from './passes/hi-z.js';
-import { ClipGhostOptionParams, IlluminationParams, MultiSampleParams } from './passes/params.js';
-import { migrateCanvas3DProps } from './props-migration.js';
+import { settleLevels } from './helper/settle-levels.js';
+import type { DrawnLevels } from '@molstar/graphics/gl/drawn-levels';
+import { XRManager } from './helper/xr-manager.js';
 
 export { migrateCanvas3DProps } from './props-migration.js';
-import { ImagePass, type ImageProps } from './passes/image.js';
-import { isMaterialColorMarker, MarkingParams } from './passes/marking.js';
-import type { TransparencyMode } from './passes/draw.js';
-import { createSupportedPropsLimiter } from './passes/supported-props.js';
-import { type CanvasEffect, EffectList } from './effects/effect-list.js';
+export {
+  CameraFogParams,
+  type Canvas3DAttribs,
+  type Canvas3DOptions,
+  Canvas3DParams,
+  type Canvas3DPrecompileProps,
+  type Canvas3DPrepareOptions,
+  type Canvas3DProps,
+  DefaultCanvas3DAttribs,
+  DefaultCanvas3DParams,
+  type DisplayRangeSetting,
+  type PartialCanvas3DAttribs,
+  type PartialCanvas3DProps,
+  effectProps,
+  getCanvas3DParams,
+  getEffectValue,
+  getPostprocessingParams,
+  isHdrScreen,
+  normalizeCanvas3DProps,
+} from './canvas3d-params.js';
 import {
-  createEffectPointer,
-  readsPointer,
-  releasePointer,
-  type ScreenEffect,
-  updatePointer,
-} from './effects/effect.js';
-import { camelCaseToWords } from '@molstar/core/util/string';
+  type Canvas3DAttribs,
+  type Canvas3DOptions,
+  type Canvas3DPrecompileProps,
+  type Canvas3DPrepareOptions,
+  type Canvas3DProps,
+  DefaultCanvas3DAttribs,
+  DefaultCanvas3DParams,
+  type DisplayRangeSetting,
+  type PartialCanvas3DAttribs,
+  type PartialCanvas3DProps,
+  isHdrScreen,
+  DisplayRangeOptions,
+} from './canvas3d-params.js';
+import { ImagePass, type ImageProps } from './passes/image.js';
+import { isMaterialColorMarker } from './passes/marking.js';
+import { createSupportedPropsLimiter } from './passes/supported-props.js';
+import { EffectList } from './effects/effect-list.js';
+import { createEffectPointer, readsPointer, releasePointer, updatePointer } from './effects/effect.js';
 import type { MultiSampleHelper, MultiSamplePass } from './passes/multi-sample.js';
 import { Passes } from './passes/passes.js';
 import { PassRegistry, type PassSet } from './passes/pass-set.js';
@@ -98,311 +121,7 @@ import { logCanvas3DStats } from './console-stats.js';
 import { createCanvas3DRepresentations } from './representations.js';
 import { createCanvas3DMarks } from './marks.js';
 import { type AsyncPickData, DefaultPickOptions, type PickResult } from './passes/pick.js';
-import { PostprocessingParams } from './passes/postprocessing.js';
 import type { ViewPlan } from './passes/draw.js';
-
-export const CameraFogParams = {
-  intensity: PD.Numeric(15, { min: 1, max: 100, step: 1 }),
-};
-/**
- * The range the canvas context is asked to show (`Canvas3DContext.Props.displayRange`: the display
- * transform): `standard`; `auto`, extended where the screen shows HDR now (`isHdrScreen`) and the browser confirms it,
- * standard otherwise, following the screen; `extended` forced (testing: on a standard screen it shows standard, the
- * curve skipped)
- */
-export type DisplayRangeSetting = 'standard' | 'auto' | 'extended';
-
-/** The display range's choices, for its params */
-const DisplayRangeOptions: [DisplayRangeSetting, string][] = [
-  ['standard', 'Standard'],
-  ['auto', 'Automatic (HDR screens)'],
-  ['extended', 'Extended (forced)'],
-];
-
-/** Whether the screen the page is on shows HDR now (`(dynamic-range: high)`): false without a page */
-export function isHdrScreen() {
-  return typeof matchMedia !== 'undefined' && matchMedia('(dynamic-range: high)').matches;
-}
-
-export const Canvas3DParams = {
-  camera: PD.Group(
-    {
-      mode: PD.Select('perspective', PD.arrayToOptions(['perspective', 'orthographic'] as const), { label: 'Camera' }),
-      helper: PD.Group(CameraHelperParams, { isFlat: true }),
-      stereo: PD.MappedStatic(
-        'off',
-        {
-          on: PD.Group(StereoCameraParams),
-          off: PD.Group({}),
-        },
-        { cycle: true, hideIf: (p) => p?.mode !== 'perspective' },
-      ),
-      fov: PD.Numeric(45, { min: 10, max: 130, step: 1 }, { label: 'Field of View' }),
-      manualReset: PD.Boolean(false, { isHidden: true }),
-    },
-    { pivot: 'mode' },
-  ),
-  cameraFog: PD.MappedStatic(
-    'on',
-    {
-      on: PD.Group(CameraFogParams),
-      off: PD.Group({}),
-    },
-    { cycle: true, description: 'Show fog in the distance' },
-  ),
-  cameraClipping: PD.Group(
-    {
-      radius: PD.Numeric(
-        100,
-        { min: 0, max: 99, step: 1 },
-        { label: 'Clipping', description: 'How much of the scene to show.' },
-      ),
-      near: PD.Boolean(true, { description: 'Hide scene close to the camera' }),
-      far: PD.Boolean(true, { description: 'Hide scene in the distance' }),
-      minNear: PD.Numeric(
-        1,
-        { min: 0.1, max: 100, step: 0.1 },
-        {
-          description:
-            'Minimal allowed distance of near clipping plane from the camera. Note, may cause performance issues rendering impostors when set too small and cause issues with outline rendering when too close to 0.',
-        },
-      ),
-    },
-    { pivot: 'radius' },
-  ),
-  viewport: PD.MappedStatic('canvas', {
-    canvas: PD.Group({}),
-    'static-frame': PD.Group({
-      x: PD.Numeric(0),
-      y: PD.Numeric(0),
-      width: PD.Numeric(128),
-      height: PD.Numeric(128),
-    }),
-    'relative-frame': PD.Group({
-      x: PD.Numeric(0.33, { min: 0, max: 1, step: 0.01 }),
-      y: PD.Numeric(0.33, { min: 0, max: 1, step: 0.01 }),
-      width: PD.Numeric(0.5, { min: 0.01, max: 1, step: 0.01 }),
-      height: PD.Numeric(0.5, { min: 0.01, max: 1, step: 0.01 }),
-    }),
-  }),
-
-  cameraResetDurationMs: PD.Numeric(
-    250,
-    { min: 0, max: 1000, step: 1 },
-    { description: 'The time it takes to reset the camera.' },
-  ),
-  cameraResetEasing: EasingParamDefinition('linear'),
-  cameraResetTrajectory: TransitionTrajectoryParamDefinition('linear'),
-  sceneRadiusFactor: PD.Numeric(1, { min: 1, max: 10, step: 0.1 }),
-  transparentBackground: PD.Boolean(false),
-  checkeredTransparentBackground: PD.Boolean(false),
-  dpoitIterations: PD.Numeric(2, { min: 1, max: 10, step: 1 }),
-  volumeResolutionScale: PD.Numeric(
-    0.5,
-    { min: 0.25, max: 1, step: 0.05 },
-    {
-      description:
-        'Resolution of direct volumes relative to the drawing buffer, rounded down to a power of two (0.5, 0.25), ' +
-        'upsampled with the depth (volumes are smooth, their cost is per pixel)',
-    },
-  ),
-  pickPadding: PD.Numeric(
-    3,
-    { min: 0, max: 10, step: 1 },
-    { description: 'Extra pixels to around target to check in case target is empty.' },
-  ),
-  userInteractionReleaseMs: PD.Numeric(
-    250,
-    { min: 0, max: 1000, step: 1 },
-    { description: 'The time before the user is not considered interacting anymore.' },
-  ),
-
-  multiSample: PD.Group(MultiSampleParams),
-  postprocessing: PD.Group(PostprocessingParams),
-  marking: PD.Group(MarkingParams),
-  clipGhost: ClipGhostOptionParams,
-  illumination: PD.Group(IlluminationParams, { switchedBy: 'enabled' }),
-  hiZ: PD.Group(HiZParams),
-  renderer: PD.Group(RendererParams),
-  trackball: PD.Group(TrackballControlsParams),
-  interaction: PD.Group(Canvas3dInteractionHelperParams),
-
-  pointer: PD.Group(PointerHelperParams),
-  stats: PD.MappedStatic(
-    'off',
-    {
-      on: PD.Group(StatsDisplayParams),
-      off: PD.Group({}),
-    },
-    {
-      cycle: true,
-      description: 'For development: show frame times and the memory in use on screen (`StatsDisplay`)',
-    },
-  ),
-  xr: PD.Group(XRManagerParams, { label: 'XR' }),
-};
-export const DefaultCanvas3DParams = PD.getDefaultValues(Canvas3DParams);
-export type Canvas3DProps = PD.Values<typeof Canvas3DParams>;
-export type PartialCanvas3DProps = {
-  [K in keyof Canvas3DProps]?: Canvas3DProps[K] extends { name: string; params: any }
-    ? Canvas3DProps[K]
-    : Partial<Canvas3DProps[K]>;
-};
-
-/**
- * The post-processing params of the effects of `effects` (a canvas's, `Canvas3D.effects`), keyed by id: the passes' own
- * (`enabled`, `background`) and the built-in effects listed in the order of `PostprocessingParams`, the others after
- */
-export function getPostprocessingParams(effects: EffectList): PD.Params {
-  const params: PD.Params = {};
-  for (const [id, param] of Object.entries(PostprocessingParams)) {
-    if (id === 'enabled' || id === 'background') params[id] = param;
-    else {
-      const effect = effects.get(id);
-      if (effect) params[id] = effect.param as PD.Any;
-    }
-  }
-  for (const effect of effects.all) if (!(effect.id in params)) params[effect.id] = effect.param as PD.Any;
-  // the static (hidden) one where no effect of the chain is listed
-  params.priority = getPriorityParam(effects) ?? PostprocessingParams.priority;
-  return params;
-}
-
-/**
- * The user's priority of each listed effect of the output chain (`PostprocessingProps.priority`), its own `order` by
- * default: a field per effect, described by what else decides its place (its group, the effects it runs after or
- * before by their classes), which a priority cannot change. Hidden where no effect is listed
- */
-function getPriorityParam(effects: EffectList): PD.Any | undefined {
-  const screen = effects.screen;
-  if (screen.length === 0) return undefined;
-  const label = (e: ScreenEffect) => e.param.label ?? camelCaseToWords(e.id);
-  const fields: PD.Params = {};
-  for (const effect of screen) {
-    const after: string[] = [];
-    const before: string[] = [];
-    for (const other of screen) {
-      if (other === effect || other.stage !== effect.stage) continue;
-      const otherFirst =
-        (effect.after && other.classes?.some((c) => effect.after!.includes(c))) ||
-        (other.before && effect.classes?.some((c) => other.before!.includes(c)));
-      const effectFirst =
-        (other.after && effect.classes?.some((c) => other.after!.includes(c))) ||
-        (effect.before && other.classes?.some((c) => effect.before!.includes(c)));
-      if (otherFirst) after.push(label(other));
-      if (effectFirst) before.push(label(other));
-    }
-    const decided = [
-      `Group: ${effect.stage}`,
-      after.length ? `after ${after.join(', ')}` : '',
-      before.length ? `before ${before.join(', ')}` : '',
-    ].filter((s) => s);
-    fields[effect.id] = PD.Numeric(
-      effect.order,
-      { min: -100, max: 100, step: 1 },
-      {
-        label: label(effect),
-        description: `Lower runs earlier, where its group and constraints leave the order open (${decided.join('; ')})`,
-      },
-    );
-  }
-  return PD.Group(fields, {
-    label: 'Effect Order',
-    description: 'The order of the effects where their groups and constraints leave it open: lower runs earlier',
-    hideIf: (p: { enabled?: boolean }) => p.enabled === false,
-  }) as PD.Any;
-}
-
-/**
- * The canvas params with the post-processing of the effects of `effects` (`getPostprocessingParams`): what a UI shows.
- * Typed as `Canvas3DParams`, whose built-in effects may be absent from it
- */
-export function getCanvas3DParams(effects: EffectList): typeof Canvas3DParams {
-  return {
-    ...Canvas3DParams,
-    postprocessing: PD.Group(getPostprocessingParams(effects)),
-  } as unknown as typeof Canvas3DParams;
-}
-
-/**
- * `props` (e.g. of a snapshot), its renamed params' old values mapped (`migrateCanvas3DProps`), normalized to the
- * canvas params (`PD.normalizeParams`, defaults for the missing
- * children), the post-processing values of effects not in `effects` (an outside effect not listed yet) kept as given:
- * a canvas keeps them until the effect is listed (`Canvas3D.effects`)
- */
-export function normalizeCanvas3DProps(effects: EffectList | undefined, props: unknown): Partial<Canvas3DProps> {
-  props = migrateCanvas3DProps(props);
-  const params = effects ? getCanvas3DParams(effects) : Canvas3DParams;
-  const normalized: Partial<Canvas3DProps> = PD.normalizeParams(params, props, 'children');
-  const given = (props as Partial<Canvas3DProps> | undefined)?.postprocessing as Record<string, unknown> | undefined;
-  if (!given || !normalized.postprocessing) return normalized;
-  const postprocessing = normalized.postprocessing as Record<string, unknown>;
-  for (const id of Object.keys(given)) if (!(id in postprocessing)) postprocessing[id] = given[id];
-  // the priorities of the effects not listed too (the param's fields are the listed effects')
-  const priority = given.priority as Record<string, number> | undefined;
-  if (priority && typeof priority === 'object') {
-    postprocessing.priority = { ...priority, ...(postprocessing.priority as Record<string, number> | undefined) };
-  }
-  return normalized;
-}
-
-/**
- * The value of `effect` (an effect's descriptor, `Canvas3D.effects`) in `props.postprocessing`, typed: an effect not
- * built in has no field of `Canvas3DProps`. Undefined where none is set (the effect not drawn)
- */
-export function getEffectValue<V>(props: Canvas3DProps, effect: { readonly id: string; readonly param: PD.Base<V> }) {
-  return (props.postprocessing as Record<string, unknown>)[effect.id] as V | undefined;
-}
-
-/**
- * The partial props setting the value of `effect` (`Canvas3D.setProps`, the plugin's `setCanvas3DProps`), typed: an
- * effect not built in has no field of `Canvas3DProps`
- */
-export function effectProps<V>(
-  effect: { readonly id: string; readonly param: PD.Base<V> },
-  value: V,
-): PartialCanvas3DProps {
-  return { postprocessing: { [effect.id]: value } as PartialCanvas3DProps['postprocessing'] };
-}
-
-export type Canvas3DPrepareOptions = {
-  /**
-   * props other than the current ones, e.g. before setting them; its renderer props too (the colour space, the lights,
-   * the colour marker: the objects' programs under the globals they give, from the scene's recorded signatures)
-   */
-  props?: Partial<Canvas3DProps>;
-  /** also what the first interaction draws: picking, and marking as if objects were marked */
-  interaction?: boolean;
-};
-
-/** Props of frames `Canvas3D.precompile` prepares for, with the context's transparency mode (the current by default) */
-export type Canvas3DPrecompileProps = Partial<Canvas3DProps> & { transparency?: TransparencyMode };
-
-export const DefaultCanvas3DAttribs = {
-  trackball: DefaultTrackballControlsAttribs,
-  xr: DefaultXRManagerAttribs,
-  /**
-   * prepare the frame and the first interaction (picking, marking) in idle time after the scene changed, so that the
-   * first hover doesn't wait for compiling (`Canvas3D.prepare`)
-   */
-  warmUp: true,
-};
-export type Canvas3DAttribs = typeof DefaultCanvas3DAttribs;
-export type PartialCanvas3DAttribs = {
-  [K in keyof Canvas3DAttribs]?: Canvas3DAttribs[K] extends { name: string; params: any }
-    ? Canvas3DAttribs[K]
-    : Partial<Canvas3DAttribs[K]>;
-};
-
-/** What a canvas is created with besides its props and attribs */
-export interface Canvas3DOptions {
-  /**
-   * The effects it draws (`Canvas3D.effects`, changed later there): the output chain's and the compose program's;
-   * none where undefined (the built-in ones: `DefaultCanvasEffects`). A list given is the canvas's (e.g. a plugin's,
-   * kept across its canvases), effects given are copied into a list of its own
-   */
-  readonly effects?: EffectList | Iterable<CanvasEffect>;
-}
 
 export { Canvas3DContext };
 
@@ -1379,6 +1098,21 @@ interface Canvas3D {
   setAttribs(attribs: PartialCanvas3DAttribs): void;
   getImagePass(props: Partial<ImageProps>): ImagePass;
   getRenderObjects(): GraphicsRenderObject[];
+  /**
+   * Settles once the finer levels of detail the current view wants are made, the frames from then on drawing them:
+   * whether they were within `maxMs` (default `LevelsWaitMs`), as an image waits by itself (`getImagePass`). The view
+   * is the camera's as it is now: a transition running goes on, what it comes to wanted later. Needs no frames drawn
+   * (`tick`) meanwhile (`levels-of-detail.md §5`).
+   * `anew`: what earlier views had made let go first (coarser levels drawn meanwhile), so that the view is drawn the
+   * same however the camera came to it: for images compared, not for a view turned to
+   */
+  whenLevelsMade(options?: { maxMs?: number; anew?: boolean }): Promise<boolean>;
+  /**
+   * The copies in the current view at each level of detail, by the kind of geometry, nothing drawn: for debugging and
+   * tests, a pass over the scene's objects and a read back. The levels as made now (`whenLevelsMade` before for the
+   * settled view's), what hides a copy not looked at (`DrawnLevels`, `levels-of-detail.md §9`)
+   */
+  readDrawnLevels(): Promise<DrawnLevels>;
 
   /**
    * The effects the canvas draws (`Canvas3DOptions.effects`), each by its id, its key in `props.postprocessing`; to
@@ -1414,6 +1148,9 @@ const cancelAnimationFrame =
   typeof window !== 'undefined'
     ? window.cancelAnimationFrame
     : (handle: number) => clearImmediate(handle as unknown as NodeJS.Immediate);
+
+/** Longest time `Canvas3D.whenLevelsMade` waits by default: as an image does (`ImageWaitTimes`) */
+const LevelsWaitMs = 10_000;
 
 /** Longest time frames wait for the work a props change started, see `holdFramesUntilPrepared` */
 const MaxFrameHoldMs = 1000;
@@ -1744,7 +1481,6 @@ namespace Canvas3D {
       const cameraChanged = camera.update();
       // the scale line at the camera, before the frame's passes (a few operations when unchanged)
       helper.scaleLine.update(camera, graphics.pixelRatio);
-      helper.stats.update(now());
       const xrChanged = xrManager.update(xrFrame);
       if (!xrChanged && xrFrame) return false;
 
@@ -1753,6 +1489,7 @@ namespace Canvas3D {
       forceNextRender = false;
       const outputOnly = outputFrameRequested && !shouldRender;
       outputFrameRequested = false;
+      if (helper.stats.isEnabled) helper.stats.update(now());
 
       // only a new frameId when something that can affect culling actually changed, so idle
       // ticks (e.g. temporal multi-sample accumulation on a resting camera) reuse the last cull
@@ -1762,6 +1499,9 @@ namespace Canvas3D {
       }
 
       const didRender = renderFrame(shouldRender, cameraChanged, xrChanged, xrFrame, markingUpdated, plan, outputOnly);
+
+      // a frame without the overlay: its next pick tests no depths of an earlier view
+      if (didRender && !helper.overlay.isEnabled) helper.overlay.clearOccluder();
 
       if (didRender && retiredPasses) {
         retiredPasses.dispose();
@@ -1882,6 +1622,21 @@ namespace Canvas3D {
       until.then(release, release);
     }
 
+    /** whether the last frame drew the overlay (`OverlayHelper.isEnabled`) */
+    let overlayDrawn = false;
+    /** whether the frames with and without the overlay were prepared (`prepare`) since the last commit */
+    let overlayPrepared = false;
+    /**
+     * The overlay drawn from the next frame on, or no more: other passes and targets, also of the scene. Nothing else asks
+     * for them where a state alone changed, so the frames wait for what was not prepared yet instead of skipping it
+     */
+    function syncOverlayDrawn() {
+      const drawn = helper.overlay.isEnabled;
+      if (drawn === overlayDrawn) return;
+      overlayDrawn = drawn;
+      if (!overlayPrepared) holdFramesUntilPrepared();
+    }
+
     /**
      * `inFlight`: also while work started before is pending, which may be what the frames need (an update whose
      * pipelines `prepareObjects` requested while it built)
@@ -1894,6 +1649,7 @@ namespace Canvas3D {
       const { pending } = graphics.resources;
       const trackedCount = pending.trackedCount;
       preparer.prepare();
+      overlayPrepared = true;
       if (pending.trackedCount === trackedCount && !(inFlight && !pending.isReady())) return;
       // the work pending once prepared (what the props need, requested by the prepare), not what is tracked after:
       // waiting until nothing is pending (`whenReady`) never settled while a trajectory played (each frame's reads),
@@ -1930,14 +1686,19 @@ namespace Canvas3D {
 
     function draw(options?: { force?: boolean; isSynchronous?: boolean; xrFrame?: XRFrame; plan?: ViewPlan }) {
       if (drawPaused || isContextLost) return false;
+      syncOverlayDrawn();
       if (propsPreparing > 0 || commitHolding > 0 || !shaderManager.finalizeRequired(options?.isSynchronous)) {
         forceNextRender = true;
         return false;
       }
       // a frame's time on the CPU for the stats display: read only where it is on
       const frameStart = helper.stats.isEnabled ? now() : 0;
+      const accumulationBefore = helper.stats.isEnabled ? getAccumulation() : undefined;
       if (render(!!options?.force, options?.xrFrame, options?.plan)) {
-        if (helper.stats.isEnabled) helper.stats.frame(frameStart, now() - frameStart);
+        if (helper.stats.isEnabled) {
+          helper.stats.frame(frameStart, now() - frameStart);
+          if (!options?.plan && !options?.xrFrame) measureStatsImage(frameStart, accumulationBefore);
+        }
         drewInTick = true;
         lastPlanned = !!options?.plan;
         if (notifyDidDraw) didDraw.next((now() - startTime) as now.Timestamp);
@@ -1986,6 +1747,17 @@ namespace Canvas3D {
         multiSampleHelper = pass?.createHelper();
       }
       return multiSampleHelper;
+    }
+
+    /**
+     * The stats display's time of an image after a frame started at `start`, `before` the accumulation before it: of
+     * an image's first frame (`StatsDisplay.imageFrame`), not of one adding to an image accumulated over frames
+     * (multi-sampling's samples, illumination's iterations)
+     */
+    function measureStatsImage(start: number, before: { readonly done: number } | undefined) {
+      // none drawn yet (0 done): the frame is the image's first
+      if (before && before.done > 0) return;
+      helper.stats.imageFrame(start, graphics.waitForGpuCommandsComplete, now);
     }
 
     /** whether the next default frame adds to the image: illumination's iterations or temporal samples left */
@@ -2058,8 +1830,9 @@ namespace Canvas3D {
       idle = false;
       currentTime = t;
       renderer.setTime((currentTime - startTime) / 1000);
-      // under `manualDraw` the caller draws: a changed scene's frame too
-      commit(options?.isSynchronous, options?.manualDraw);
+      // a changed scene's frame is the one drawn below (the caller's under `manualDraw`), not one of its own before it:
+      // geometry made as a view moves changes the scene most ticks, each would draw twice
+      commit(options?.isSynchronous, true);
 
       // update the controler before the camera transition
       if (options?.updateControls) {
@@ -2148,8 +1921,10 @@ namespace Canvas3D {
 
     const precompileRecorder = new PrecompileRecorder();
 
-    /** `deferDraw`: the frame of a changed scene left to the caller's `renderView` (`tick` with `manualDraw`) */
+    /** `deferDraw`: the frame of a changed scene left to the `renderView` that follows (`tick`, its caller's) */
     function commit(isSynchronous: boolean = false, deferDraw = false) {
+      // what representations changed alone since the last commit, synced once (`Canvas3DRepresentations.syncChanged`)
+      reprs.syncChanged();
       const allCommited = commitScene(isSynchronous);
       shaderManager.updateRequired(p);
       // Only reset the camera after the full scene has been commited.
@@ -2163,6 +1938,33 @@ namespace Canvas3D {
         }
         commited.next(now());
       }
+    }
+
+    /** what changed committed */
+    function commitChanged() {
+      // what representations changed alone first: synced into the scene by a commit (`syncChanged`)
+      reprs.syncChanged();
+      const committing = scene.needsCommit || helper.overlay.scene.needsCommit;
+      if (committing) commit(true);
+      const changed = applyChangedValues();
+      // marks no frame applied yet (a canvas without frames, headless): in the image, and in the next frame
+      const marked = marks.pending && marks.resolve();
+      if (marked) requestDraw();
+      return committing || changed || marked;
+    }
+
+    /**
+     * The camera's view as it is now ready to be culled, its objects committed, the kernels compiled; false without a
+     * context
+     */
+    async function prepareView() {
+      const gone = () => parts.disposed || isContextLost || graphics.isContextLost;
+      if (gone()) return false;
+      commitChanged();
+      await preparer.prepare();
+      if (gone()) return false;
+      camera.update();
+      return true;
     }
 
     /**
@@ -2188,8 +1990,14 @@ namespace Canvas3D {
       commitAlone = false;
       // after the scene: a representation moved between the layers is removed from the scene (its renderable disposed,
       // with resources it may share with the new one) before the overlay creates its renderable
+      const overlayCommitted = helper.overlay.scene.needsCommit;
       const overlayChanged = commitOverlay();
+      const replaced = reprs.committed();
       if (sceneChanged || overlayChanged) {
+        overlayPrepared = false;
+        // what a commit adds is waited for as it compiles (below), an object of the overlay as one of the scene; one
+        // shown by its state beside a commit of the scene alone is not added by it (`syncOverlayDrawn`)
+        if (overlayCommitted) overlayDrawn = helper.overlay.isEnabled;
         preparer.releasePreparedObjects();
         // frames held for the props (`holdFramesUntilPrepared`) wait for the new scene too: the hold's prepare had the
         // previous one, so the first frame after it would compile (and skip) the draws of what was added meanwhile;
@@ -2198,6 +2006,9 @@ namespace Canvas3D {
         // A commit that switches the colour targets' type (the first emitter: half-float) holds for a prepare of the whole
         // scene too: the objects drawn so far have no pipelines for the targets of the new type
         if (propsPreparing > 0 || colorTypeChanges()) holdFramesUntilPrepared();
+        // what is drawn in place of other objects (a list switched from spheres to surfaces): the last frame stays shown
+        // till it can be drawn, as for an update in place, not frames with neither
+        else if (replaced && !alone) holdFramesUntilPrepared(true);
         else if (!alone) holdFramesWhileCompiling();
       }
       return true;
@@ -2216,6 +2027,8 @@ namespace Canvas3D {
     function commitOverlay() {
       // every tick: no arrays made
       let changed = commitLayerScene(helper.overlay.scene);
+      // the frames with and without it, before a state shows or hides it
+      if (changed) preparer.scheduleWarmUp();
       const screens = helper.screen.scenes;
       for (let i = 0, il = screens.length; i < il; ++i) changed = commitLayerScene(screens[i]) || changed;
       return changed;
@@ -2871,15 +2684,33 @@ namespace Canvas3D {
           props,
           passes.set,
           effects,
-          () => {
-            if (!scene.needsCommit && !helper.overlay.scene.needsCommit) return applyChangedValues();
-            commit(true);
-            applyChangedValues();
-            return true;
-          },
+          commitChanged,
         );
         imagePasses.add(new WeakRef(pass));
         return pass;
+      },
+      whenLevelsMade: async ({ maxMs = LevelsWaitMs, anew = false } = {}) => {
+        let lost = false;
+        let letGo = anew;
+        const settled = await settleLevels(async () => {
+          lost = !(await prepareView());
+          if (lost) return { made: undefined };
+          renderer.primeView(camera, scene);
+          if (letGo) {
+            // told of this view first: none of an earlier one's told after
+            letGo = false;
+            return { made: (scene.letGoViewMade() ?? Promise.resolve()).then(() => true) };
+          }
+          return { made: scene.whenViewMade() };
+        }, maxMs);
+        // what was made and the view (read above, its change no frame's) drawn by the next frame
+        requestDraw();
+        return settled && !lost;
+      },
+      readDrawnLevels: async () => {
+        const ready = await prepareView();
+        requestDraw();
+        return ready ? renderer.readDrawnLevels(camera, scene) : {};
       },
       getRenderObjects(): GraphicsRenderObject[] {
         const renderObjects: GraphicsRenderObject[] = [];
@@ -2979,28 +2810,7 @@ namespace Canvas3D {
       const oldFrame = Viewport.clone(viewFrame);
       const drs = graphics.getDrawingBufferSize();
 
-      if (p.viewport.name === 'canvas') {
-        Viewport.set(viewFrame, 0, 0, drs.width, drs.height);
-      } else if (p.viewport.name === 'static-frame') {
-        const { params } = p.viewport;
-        const { pixelRatio } = graphics;
-        Viewport.set(
-          viewFrame,
-          params.x * pixelRatio,
-          params.y * pixelRatio,
-          params.width * pixelRatio,
-          params.height * pixelRatio,
-        );
-      } else if (p.viewport.name === 'relative-frame') {
-        const { params } = p.viewport;
-        Viewport.set(
-          viewFrame,
-          Math.round(params.x * drs.width),
-          Math.round(params.y * drs.height),
-          Math.round(params.width * drs.width),
-          Math.round(params.height * drs.height),
-        );
-      }
+      setViewFrame(viewFrame, p.viewport, drs, graphics.pixelRatio);
 
       // the frame's part inside the drawing buffer is drawn, the camera projecting that part of the frame's frustum
       // (`Camera.Crop`): implementations may reject a viewport outside the target (Safari's WebGPU). Not in stereo

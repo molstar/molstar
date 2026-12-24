@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // The renderer's passes as tables: per pass what it draws (the checks on an object's facts and state), how (its draws
@@ -214,6 +215,10 @@ const checkOpaque: FactTest = (f) =>
 const checkTransparent: FactTest = (f) =>
   (f & (DrawFact.AlphaZero | DrawFact.GaussianSplats)) === 0 && (f & TransparentReasons) !== 0;
 
+/** drawn by the opaque or the blended transparent pass (with `isPassDrawn`): what `Renderer.renderOverlay` draws */
+export const isColorDrawn: FactTest = (f, s) =>
+  (s & DrawState.PickOnly) === 0 && (checkOpaque(f, s) || checkTransparent(f, s));
+
 /** gaussian splats, not alpha 0: always blended, back to front */
 const checkGaussianSplats: FactTest = (f) =>
   (f & (DrawFact.AlphaZero | DrawFact.GaussianSplats)) === DrawFact.GaussianSplats;
@@ -350,9 +355,10 @@ export const PassDraws = {
     select: (f, s) => !isDirectVolume(f, s),
   },
   tracing: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  tracingSecond: { variant: 'tracing', check: checkOpaque, draws: singleDraw(OpaqueState) } as PassDraws,
+  // the second part's caps: of the objects whose first part's are of the copies drawn so far (a page store's)
+  tracingSecond: simplePassDraws('tracing', checkOpaque, OpaqueState, { mode: 'opaque' }),
   opaque: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
-  opaqueSecond: { variant: 'color', check: checkOpaque, draws: singleDraw(OpaqueState) } as PassDraws,
+  opaqueSecond: simplePassDraws('color', checkOpaque, OpaqueState, { mode: 'opaque' }),
   blendedTransparent: createBlendedTransparentPassDraws(false),
   blendedTransparentBackground: createBlendedTransparentPassDraws(true),
   volume: { variant: 'color', select: isDirectVolume, check: checkAll, draws: singleDraw(VolumeState) },

@@ -10,7 +10,7 @@
 // both. A name it does not know, and a value it cannot read, are said (`unknown`, `problems`), never dropped silently.
 
 import { MapProviders, type StructHostLoad, type StructHostOptions } from './host.js';
-import { UiThemes, type UiTheme } from './spec.js';
+import { type ThemeName, ThemeNames } from '@molstar/ui/styles/theme';
 
 /** What the parameters say: the options, the loads in F-URL-1's order, and what was not read. */
 export interface HostParams {
@@ -68,9 +68,7 @@ export const HostParamNames = [
 ] as const;
 
 /** v5's names this viewer reads and does nothing with, and why (said once, as a problem, when given). */
-export const HostParamsNotApplied: Readonly<Record<string, string>> = {
-  'pick-padding': "the engine's pick padding is no device setting here",
-};
+export const HostParamsNotApplied: Readonly<Record<string, string>> = {};
 
 const Known = new Set<string>(HostParamNames);
 
@@ -154,7 +152,7 @@ export function readHostParams(source: ParamSource): HostParams {
   if (flag('embedded')) options.embedded = true;
   if (flag('hide-controls')) options.panel = 'hidden';
   else if (flag('collapse-left-panel')) options.panel = 'collapsed';
-  const theme = choice<UiTheme>('theme', UiThemes);
+  const theme = choice<ThemeName>('theme', ThemeNames);
   if (theme) options.theme = theme;
   const pdbProvider = choice('pdb-provider', ['pdbe', 'rcsb', 'pdbj']);
   if (pdbProvider) options.pdbProvider = pdbProvider;
@@ -166,6 +164,9 @@ export function readHostParams(source: ParamSource): HostParams {
   if (pixelScale !== undefined) options.pixelScale = pixelScale;
   const pickScale = number('pick-scale', 0.1, 1);
   if (pickScale !== undefined) options.pickScale = pickScale;
+  // whole pixels, as the engine's param steps
+  const pickPadding = number('pick-padding', 0, 10);
+  if (pickPadding !== undefined) options.pickPadding = Math.round(pickPadding);
   const transparency = choice('transparency', ['blended', 'wboit', 'dpoit'] as const);
   if (transparency) options.transparency = transparency;
   // `graphics-backend` is the v6 viewers' (Struct*'s, Mol*'s v6 Viewer); 5.x's `prefer-webgl1` is its `webgl1`

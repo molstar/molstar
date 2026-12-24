@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Pairs answer `items` (_spec/README.md "Queries", Pairs answer `items`): a pairs annotation is read by the query forms
+// Pairs answer `items` (_spec/themes-and-queries.md "Queries", Pairs answer `items`): a pairs annotation is read by the query forms
 // as its items, a pair one item with a row per end on its own system, so `(items :overlapping <location>)` gives the
 // pairs with an end in the location, on either system; `extent` and a result's location cover both ends.
 

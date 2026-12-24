@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A viewer composed from a smaller registry (_spec/README.md "Composition", Injected, opt in): it draws what its
+// A viewer composed from a smaller registry (_spec/composition.md "Composition", Injected, opt in): it draws what its
 // registry lists and says what it does not (an unknown layer type, an unknown layout, navigators it cannot export, a
 // story it cannot enter), the canvas and its SVG from the same registry (two consumers, one composition).
 

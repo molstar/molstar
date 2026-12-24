@@ -166,12 +166,12 @@ describe('the Sequence node', () => {
     const m = await tree();
     const row = m.rows.value.find((r) => r.group === 'sequence')!;
     const kinds = () => m.menu(row).find((x) => x.id === 'kinds')!.items!;
-    expect(kinds().map((x) => [x.label, x.toggle, x.checked])).toEqual([
-      ['Ligands', true, true],
-      ['Ions', true, false],
-      ['Water', true, false],
-      ['Sugars', true, false],
-      ['Everything', true, false],
+    expect(kinds().map((x) => [x.label, x.choice, x.on])).toEqual([
+      ['Ligands', undefined, true],
+      ['Ions', undefined, false],
+      ['Water', undefined, false],
+      ['Sugars', undefined, false],
+      ['Everything', undefined, false],
     ]);
     kinds()[0].run();
     await plugin.settle();
@@ -180,7 +180,7 @@ describe('the Sequence node', () => {
     kinds()[4].run();
     await plugin.settle();
     expect([i.kinds.value, i.everything.value]).toEqual([['ligands', 'ions', 'water', 'sugars'], true]);
-    expect(kinds()[4].checked).toBe(true);
+    expect(kinds()[4].on).toBe(true);
     await i.setEverything(false);
     await plugin.settle();
     expect(i.kinds.value).toEqual([]);

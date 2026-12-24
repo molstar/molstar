@@ -8,7 +8,7 @@ import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedTrack } from '@molstar/seq-core/view';
 import { RowHeight } from './rows-model.js';
 
-// A rows band's height when it fills (_spec/README.md "Render", The rows layer: the band's height).
+// A rows band's height when it fills (_spec/render-rows.md "Render", The rows layer: the band's height).
 
 /** The rows a track's rows layer shows, when its alignment's length is known (an inline one's). */
 export function rowsCount(track: ResolvedTrack, model: StaticModel): number | undefined {

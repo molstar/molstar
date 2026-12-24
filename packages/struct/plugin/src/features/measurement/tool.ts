@@ -155,6 +155,29 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     },
   };
 
+  // the key's: the measure tool at its last kind (`tool.set` keeps it), on already nothing to do
+  const turnOn: StructCommand<object> = {
+    id: 'measurement.tool',
+    needs: ['loaded-structure'],
+    title: 'Start measuring',
+    category: 'Measurement',
+    shortcut: { key: 'm' },
+    effect: 'view',
+    // the tool's start is a run of its own
+    queues: true,
+    record: false,
+    when: () => (ctx.commands.get('tool.set') ? true : 'There are no tools here'),
+    async run(_args, _c, signal, options) {
+      const o = await ctx.commands.run(
+        'tool.set',
+        { tool: 'measure' },
+        { signal: options?.signal ?? signal, ...(options?.origin ? { origin: options.origin } : {}) },
+      );
+      if (!o.ok) throw codedError(o.detail?.code ?? 'struct.tool.failed', o.message);
+      return { changed: o.result.changed !== false, message: o.message };
+    },
+  };
+
   const pick: StructCommand<{ target: TargetInput }> = {
     id: 'measurement.pick',
     title: 'Pick for the measurement',
@@ -193,7 +216,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     },
   };
 
-  return [start, pick, cancel];
+  return [start, turnOn, pick, cancel];
 }
 
 /** Escape on the canvas ends the tool while it measures; otherwise the key goes on (the keys, the viewer's ladder). */
@@ -245,5 +268,6 @@ export const MeasureToolMode: StructTool<{ kind?: MeasureKind }> = {
     models.measureTool.value
       ? { command: 'measurement.pick', args: { target } }
       : { command: 'measurement.start', args: { kind, from: target } },
-  end: (_args, models) => (models.measureTool.value ? { command: 'measurement.cancel' } : undefined),
+  // another kind: its start drops the picks, and the tool is never off between the two (its chip keeps the focus)
+  end: (_args, models, again) => (!again && models.measureTool.value ? { command: 'measurement.cancel' } : undefined),
 };

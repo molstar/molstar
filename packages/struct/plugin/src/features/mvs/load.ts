@@ -16,7 +16,7 @@ import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import { MVSData } from '@molstar/mvs';
 import { loadMVSX } from '@molstar/mvs/components/formats';
 import { loadMVS } from '@molstar/mvs/load';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
 import { lazyEnginePart } from '../../extensions/lazy-part.js';
 import { cellVersions, madeSince } from '../../load/made.js';

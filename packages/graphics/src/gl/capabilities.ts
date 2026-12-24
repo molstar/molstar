@@ -15,6 +15,8 @@ export const GraphicsFeatures = [
   'texture3d',
   /** `flat` varyings */
   'flatInterpolation',
+  /** 32-bit unsigned integers and their bit operations in shaders (an instance's level spread, `levelSpreadAt`) */
+  'integerArithmetic',
   /** `int` textures: sampling, rendering and readback */
   'integerTextures',
   /** color attachments of one framebuffer with different formats or types, and `rg` formats */
@@ -42,11 +44,6 @@ export const GraphicsFeatures = [
    * GPU culling)
    */
   'indirectInstanceRanges',
-  /**
-   * indirect records drawn by one call (`chromium-experimental-multi-draw-indirect`, Chrome with
-   * `--enable-unsafe-webgpu`), on render passes only, not in bundles
-   */
-  'multiDrawIndirect',
   /**
    * 64-bit atomic min and max in kernels (`atomic<vec2u>`, `atomicStoreMax` and `atomicStoreMin`, WGSL
    * `enable atomic_vec2u_min_max;`): a depth and an id written at once (the sphere raster)

@@ -7,7 +7,7 @@
  */
 
 import { OrderedSet } from '@molstar/core/data/int';
-import { radixSortIndices } from '@molstar/core/data/util/sort';
+import { type RadixSortScratch, radixSortIndices } from '@molstar/core/data/util/sort';
 import { Column } from '@molstar/core/data/db';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import { Box3D, Sphere3D } from '@molstar/core/math/geometry';
@@ -15,6 +15,7 @@ import { GridLookup3D } from '@molstar/core/math/geometry/lookup3d/grid';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { CentroidHelper } from '@molstar/core/math/geometry/centroid-helper';
 import { Grid } from '../volume/grid.js';
+import { estimateLayoutDimension } from './layout-dimension.js';
 import type { ModelFormat } from '@molstar/model/formats/format';
 import { CustomProperties, CustomPropertyDescriptor } from '../custom-property.js';
 import type { Boundary } from '@molstar/core/math/geometry/boundary';
@@ -22,7 +23,7 @@ import { fillIdentityTransform } from '@molstar/core/math/linear-algebra/3d/tran
 import { GridPositions, type Positions } from '@molstar/core/math/geometry/grid-positions';
 import type { Cell } from '@molstar/core/math/geometry/spacegroup/cell';
 import { type ParticlePages, type ParticlePagesChange, type ParticleSlot, ParticleSlots } from './particle-slots.js';
-import { ParticleNesting } from './particle-nesting.js';
+import type { ParticleNesting } from './particle-nesting.js';
 import type { DeferredPage, DeferredRead } from './particle-page-cache.js';
 
 /**
@@ -508,6 +509,11 @@ export interface ParticleSites {
    */
   readonly stride?: number;
   /**
+   * the dimension of the sites' layout (1 a fiber, 2 a sheet, 3 compact): the data's where they give one, else
+   * estimated of the whole before a coarse read (`coarsen`), carried by it; estimated where none (`getDimension`)
+   */
+  readonly dimension?: number;
+  /**
    * the sites' polymers' trace, where they have one (made where the sites are, of the atoms they are of: a coarsened
    * target has lost those, `coarsen`, and keeps its trace)
    */
@@ -690,6 +696,17 @@ export namespace ParticleRotations {
   }
 }
 
+/**
+ * `v`'s ten bits spread to every third bit (`mortonOrder3d`'s interleave, x the highest of three): inlined in the
+ * sample order's loop on purpose, a bit loop of 21 a coordinate a particle there (half its 109 ms for the isg cell)
+ */
+function spreadBits3(v: number) {
+  v = (v | (v << 16)) & 0x030000ff;
+  v = (v | (v << 8)) & 0x0300f00f;
+  v = (v | (v << 4)) & 0x030c30c3;
+  return (v | (v << 2)) & 0x09249249;
+}
+
 export namespace ParticleSites {
   /** Site `i`'s position into `out`: read in place, quantized or not (no decoded array made) */
   export function getPosition(sites: ParticleSites, i: number, out: Vec3): Vec3 {
@@ -778,11 +795,13 @@ export namespace ParticleSites {
       labels: sites.chains.labels,
     };
     const base = (sites.stride ?? 1) * stride;
+    // the whole's layout: a coarse read's sites are too few, or every n-th of a lattice a line of it
+    const dimension = getDimension(sites);
     const q = sites.quantized;
     if (q) {
       const data = new Int16Array(count * 4);
       for (let i = 0, j = 0; i < count; ++i, j += stride) data.set(q.data.subarray(j * 4, j * 4 + 4), i * 4);
-      return ofQuantized(count, { ...q, data }, sites.label, chains, base, sites.trace);
+      return ofQuantized(count, { ...q, data }, sites.label, chains, base, sites.trace, dimension);
     }
     const positions = new Float32Array(count * 3);
     const radii = new Float32Array(count);
@@ -792,15 +811,246 @@ export namespace ParticleSites {
       radii[i] = sites.radii[j];
       if (elements) elements[i] = sites.elements![j];
     }
-    return { count, positions, radii, elements, label: sites.label, chains, stride: base, trace: sites.trace };
+    return {
+      count,
+      positions,
+      radii,
+      elements,
+      label: sites.label,
+      chains,
+      stride: base,
+      trace: sites.trace,
+      dimension,
+    };
+  }
+
+  /** the bits of a fine grid's cells an axis over the sites' box (`getSpatialOrder`): its Morton codes 30 bits */
+  const OrderBits = 10;
+
+  /** a step coprime to `n` near `n` over the golden ratio (`getSpatialOrder`'s scramble: `k * step mod n` a bijection) */
+  function scrambleStep(n: number) {
+    let a = Math.max(1, Math.round(n * 0.6180339887498949));
+    const gcd = (x: number, y: number): number => (y === 0 ? x : gcd(y, x % y));
+    while (gcd(a, n) !== 1) ++a;
+    return a;
+  }
+
+  /**
+   * The temporary arrays of `getSpatialOrder` and `inSpatialOrder`, given to reuse them across targets (a reader or
+   * writer ordering many: no array of a target's size made each, nor collected): each grows to the largest target's,
+   * made where missing or shorter. An order made with it is a view of one of them, valid until the next made with it
+   */
+  export interface OrderScratch {
+    readonly sort: RadixSortScratch;
+    codes?: Uint32Array;
+    chainOf?: Int32Array;
+    byChain?: Int32Array;
+    done?: Uint32Array;
+  }
+
+  export function OrderScratch(): OrderScratch {
+    return { sort: {} };
+  }
+
+  /** `scratch[name]` at least `n` long (made and kept where missing or shorter), a view of its first `n`; made alone without one */
+  function scratchArray<K extends 'codes' | 'chainOf' | 'byChain' | 'done'>(
+    scratch: OrderScratch | undefined,
+    name: K,
+    n: number,
+    make: (n: number) => NonNullable<OrderScratch[K]>,
+  ): NonNullable<OrderScratch[K]> {
+    if (!scratch) return make(n);
+    let array = scratch[name];
+    if (!array || array.length < n) {
+      array = make(n);
+      scratch[name] = array;
+    }
+    return (array.length === n ? array : array.subarray(0, n)) as NonNullable<OrderScratch[K]>;
+  }
+
+  const makeInt32 = (n: number) => new Int32Array(n);
+  const makeUint32 = (n: number) => new Uint32Array(n);
+
+  /**
+   * The sites of `sites` in Morton order of a fine grid over their box (`2^OrderBits` cells an axis), each chain's among its
+   * own (the chains' runs kept), a cell's sites scrambled (`scrambleStep`): an old index a new position; undefined where they are in that
+   * order already. Why: a level keeps every stride-th site (`coarsen`, the levels of detail), so in the data's order a
+   * lattice whose rows are a multiple of the stride draws lines, and lipids of a few beads keep the same bead of each
+   * (`levels-of-detail.md` §7). `scratch`: its arrays used, the order a view of one of them (`OrderScratch`)
+   */
+  export function getSpatialOrder(sites: ParticleSites, scratch?: OrderScratch): Int32Array | undefined {
+    const n = sites.count;
+    if (n < 2) return undefined;
+    const q = sites.quantized;
+    // quantized: the codes of the stored integers (the same order as the decoded positions', a scale positive)
+    const values = q ? q.data : sites.positions;
+    const stride = q ? 4 : 3;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let z0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    let z1 = -Infinity;
+    for (let o = 0, ol = n * stride; o < ol; o += stride) {
+      const x = values[o];
+      const y = values[o + 1];
+      const z = values[o + 2];
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    // eight cells a compact layout's site an axis, a sheet's up to its millions (at most `OrderBits` bits): a small target
+    // fewer bits, fewer of the sort's passes
+    const bits = Math.min(OrderBits, Math.max(1, Math.ceil(Math.log2(n) / 3) + 3));
+    const last = (1 << bits) - 1;
+    const sx = (last + 1) / Math.max(1e-6, x1 - x0);
+    const sy = (last + 1) / Math.max(1e-6, y1 - y0);
+    const sz = (last + 1) / Math.max(1e-6, z1 - z0);
+    // a cell's sites in a scrambled order, not the data's (a cell of the ten bits' grid holds several of a sheet of
+    // millions): the codes sorted as read at `k * a mod n` (`a` coprime to `n`, near its golden ratio: a bijection, no
+    // hash sorted), each made as read (no array of them in the data's order)
+    const a = scrambleStep(n);
+    const scrambled = scratchArray(scratch, 'codes', n, makeUint32);
+    for (let k = 0, v = 0; k < n; ++k) {
+      const o = v * stride;
+      const cx = Math.min(last, Math.floor((values[o] - x0) * sx));
+      const cy = Math.min(last, Math.floor((values[o + 1] - y0) * sy));
+      const cz = Math.min(last, Math.floor((values[o + 2] - z0) * sz));
+      scrambled[k] = (spreadBits3(cx) << 2) | (spreadBits3(cy) << 1) | spreadBits3(cz);
+      v += a;
+      if (v >= n) v -= n;
+    }
+    let order = radixSortIndices(scrambled, 2 ** (3 * bits) - 1, scratch?.sort);
+    // back to the sites' indices, `k * a mod n` by a division, not `%` of doubles (a third of the pass): the product
+    // exact below 2^53 (`n` to 94 M), the quotient's rounding corrected
+    for (let k = 0; k < n; ++k) {
+      const p = order[k] * a;
+      let r = p - Math.floor(p / n) * n;
+      if (r < 0) r += n;
+      else if (r >= n) r -= n;
+      order[k] = r;
+    }
+    // each chain's in its run: the sorted sites to their chains' runs in turn (a stable distribution)
+    const offsets = sites.chains?.offsets;
+    if (offsets && offsets.length > 2) {
+      const chainOf = scratchArray(scratch, 'chainOf', n, makeInt32);
+      for (let c = 0; c + 1 < offsets.length; ++c) chainOf.fill(c, offsets[c], offsets[c + 1]);
+      const next = offsets.slice(0, offsets.length - 1);
+      const byChain = scratchArray(scratch, 'byChain', n, makeInt32);
+      for (let k = 0; k < n; ++k) byChain[next[chainOf[order[k]]]++] = order[k];
+      order = byChain;
+    }
+    for (let k = 0; k < n; ++k) if (order[k] !== k) return order;
+    return undefined;
+  }
+
+  /**
+   * `sites` in their spatial order (`getSpatialOrder`): a copy, its positions, radii and elements (or quantized data)
+   * reordered, its chains, extremes, trace and dimension as they were (a site is drawn and colored by its own values:
+   * no index of the source's kept); `sites` itself where in that order already. `inPlace`: its arrays reordered in
+   * place, none made (a reader's own arrays, no one else's view of them: the mmCIF reader's). `scratch`: the order made
+   * in its arrays (`OrderScratch`: one across a reader's or writer's targets)
+   */
+  export function inSpatialOrder(sites: ParticleSites, inPlace = false, scratch?: OrderScratch): ParticleSites {
+    const order = getSpatialOrder(sites, scratch);
+    if (!order) return sites;
+    const n = sites.count;
+    const q = sites.quantized;
+    if (inPlace) {
+      const done = scratchArray(scratch, 'done', (n + 31) >>> 5, makeUint32);
+      done.fill(0);
+      if (q) permuteInPlace(order, done, q.data, 4);
+      else permuteInPlace(order, done, sites.positions, 3, sites.radii, sites.elements);
+      return sites;
+    }
+    if (q) {
+      const data = new Int16Array(n * 4);
+      permute(order, q.data, data, 4);
+      return ofQuantized(n, { ...q, data }, sites.label, sites.chains, sites.stride, sites.trace, sites.dimension);
+    }
+    const positions = new Float32Array(n * 3);
+    const radii = new Float32Array(n);
+    const elements = sites.elements && new Uint8Array(n);
+    permute(order, sites.positions, positions, 3);
+    permute(order, sites.radii, radii, 1);
+    if (elements) permute(order, sites.elements!, elements, 1);
+    const { label, chains, stride, trace, dimension } = sites;
+    return { count: n, positions, radii, elements, label, chains, stride, trace, dimension };
+  }
+
+  /** `to[k]` the `components` values of `from[order[k]]`, a site at a time */
+  function permute<A extends Int16Array | Float32Array | Uint8Array>(
+    order: Int32Array,
+    from: A,
+    to: A,
+    components: number,
+  ) {
+    for (let k = 0, n = order.length; k < n; ++k) {
+      const i = order[k] * components;
+      for (let c = 0; c < components; ++c) to[k * components + c] = from[i + c];
+    }
+  }
+
+  /** a site's values held while its cycle moves (`permuteInPlace`) */
+  const heldValues = new Float64Array(4);
+
+  /**
+   * `permute` in place, of `values` (`components` a site) and, where given, `radii` and `elements` (one a site): along
+   * each cycle of `order` a site's values moved once, a bit a site marking those done (`done`, zeroed); no array of the
+   * values made, nor is `order` changed
+   */
+  function permuteInPlace(
+    order: Int32Array,
+    done: Uint32Array,
+    values: Float32Array | Int16Array,
+    components: number,
+    radii?: Float32Array,
+    elements?: Uint8Array,
+  ) {
+    const n = order.length;
+    const held = heldValues;
+    for (let start = 0; start < n; ++start) {
+      if (done[start >>> 5] & (1 << (start & 31)) || order[start] === start) continue;
+      for (let c = 0; c < components; ++c) held[c] = values[start * components + c];
+      const r = radii ? radii[start] : 0;
+      const e = elements ? elements[start] : 0;
+      let j = start;
+      for (;;) {
+        done[j >>> 5] |= 1 << (j & 31);
+        const k = order[j];
+        if (k === start) break;
+        for (let c = 0; c < components; ++c) values[j * components + c] = values[k * components + c];
+        if (radii) radii[j] = radii[k];
+        if (elements) elements[j] = elements[k];
+        j = k;
+      }
+      for (let c = 0; c < components; ++c) values[j * components + c] = held[c];
+      if (radii) radii[j] = r;
+      if (elements) elements[j] = e;
+    }
+  }
+
+  const dimensions = new WeakMap<ParticleSites, number>();
+  /** The dimension of the layout of `sites`: theirs (`dimension`), else estimated once (`estimateLayoutDimension`) */
+  export function getDimension(sites: ParticleSites): number {
+    if (sites.dimension !== undefined) return sites.dimension;
+    let d = dimensions.get(sites);
+    if (d === undefined) {
+      d = estimateLayoutDimension(sites.count, (i, out) => getPosition(sites, i, out));
+      dimensions.set(sites, d);
+    }
+    return d;
   }
 
   /** `sites` with `trace` (their polymers': `ParticleSites.trace`) */
   export function withTrace(sites: ParticleSites, trace: ParticleSiteTrace | undefined): ParticleSites {
     if (sites.quantized)
-      return ofQuantized(sites.count, sites.quantized, sites.label, sites.chains, sites.stride, trace);
-    const { count, positions, radii, elements, label, chains, stride } = sites;
-    return { count, positions, radii, elements, label, chains, stride, trace };
+      return ofQuantized(sites.count, sites.quantized, sites.label, sites.chains, sites.stride, trace, sites.dimension);
+    const { count, positions, radii, elements, label, chains, stride, dimension } = sites;
+    return { count, positions, radii, elements, label, chains, stride, trace, dimension };
   }
 
   /**
@@ -814,6 +1064,7 @@ export namespace ParticleSites {
     chains?: ParticleSiteChains,
     stride?: number,
     trace?: ParticleSiteTrace,
+    dimension?: number,
   ): ParticleSites {
     const sites: ParticleSites = {
       count,
@@ -822,6 +1073,7 @@ export namespace ParticleSites {
       chains,
       stride,
       trace,
+      dimension,
       get positions() {
         const out = new Float32Array(count * 3);
         const p = Vec3();
@@ -1261,12 +1513,87 @@ export namespace Particle {
     );
   }
 
+  /** A list's fields `create` derives where not given: the others as in `ParticleList`, its caches the list's own */
+  export interface CreateProps
+    extends Omit<ParticleList, 'count' | 'customProperties' | '_propertyData' | RequiredByDefault>,
+      Partial<Pick<ParticleList, RequiredByDefault>> {}
+  type RequiredByDefault = 'targets' | 'targetInfo' | 'getParticleLabel' | 'sourceData';
+
+  /**
+   * A list made by hand (not read from a file): of `coordinates` (Å, x, y, z a particle), and of what is to be drawn at
+   * each, `targetMapping` by the `targets` ids (a value a particle; none: all 0). An error where a field's length is
+   * not the particles' or a target is none of the mapping's
+   */
+  export function create(props: CreateProps): ParticleList {
+    const { coordinates, rotations, targetMapping } = props;
+    if (coordinates instanceof Float32Array && coordinates.length % 3 !== 0) {
+      throw new Error(`Particle.create: ${coordinates.length} coordinates are not 3 a particle`);
+    }
+    const count = GridPositions.count(coordinates);
+    const check = (name: string, length: number, expected: number) => {
+      if (length !== expected) throw new Error(`Particle.create: ${length} ${name} for ${count} particles`);
+    };
+    const checkValues = (name: string, v: ParticleValues<Int32Array | Float32Array> | undefined) => {
+      if (v) check(name, ParticleValues.isRuns(v) ? v.offsets[v.offsets.length - 1] : v.length, count);
+    };
+    if (rotations) check('rotation components', rotations.length, count * 4);
+    if (props.keys) check('keys', props.keys.length, count);
+    checkValues('targets', props.targets);
+    checkValues('compartments', props.compartments);
+    checkValues('entities', props.entities);
+    checkValues('radii', props.radii);
+    checkValues('scales', props.scales);
+
+    const targets = props.targets ?? ParticleValues.ofRuns(new Int32Array([0, count]), new Int32Array(1));
+    const ids = new Set<number>();
+    ParticleValues.forEachRun(targets, count, (_start, _end, id) => ids.add(id));
+    if (targetMapping) {
+      for (const id of ids) {
+        if (!targetMapping.has(id)) throw new Error(`Particle.create: target ${id} is not in the target mapping`);
+      }
+    }
+    return {
+      ...props,
+      count,
+      targets,
+      targetInfo: props.targetInfo ?? new Map(Array.from(ids, (id) => [id, {}])),
+      getParticleLabel: props.getParticleLabel ?? ((index) => `Particle ${index + 1}`),
+      sourceData: props.sourceData ?? { kind: 'custom', name: props.label ?? 'Particles', data: undefined },
+      customProperties: new CustomProperties(),
+      _propertyData: Object.create(null),
+    };
+  }
+
   /** A single particle within a `ParticleList`. */
   export interface Location {
     readonly kind: 'particle-location';
     particles: ParticleList;
     /** Particle index in the list. */
     index: number;
+  }
+
+  let nestingCode: typeof ParticleNesting | undefined;
+  /**
+   * `particle-nesting.ts` gives its code as it loads: a list without templates never needs it, so a program with none
+   * does not carry it (`model.md`, Nested lists). What makes a nested or deferred list imports it.
+   */
+  export function provideNesting(nesting: typeof ParticleNesting) {
+    nestingCode = nesting;
+  }
+  function getNesting(): typeof ParticleNesting {
+    if (!nestingCode) {
+      throw new Error(
+        "A particle list with templates needs '@molstar/model/model/particles/particle-nesting' imported",
+      );
+    }
+    return nestingCode;
+  }
+
+  /** Whether some target of `list` is a template (`ParticleNesting`) */
+  export function hasTemplates(list: ParticleList): boolean {
+    if (!list.targetMapping) return false;
+    for (const target of list.targetMapping.values()) if (target.kind === 'particles') return true;
+    return false;
   }
 
   export function Location(particles?: ParticleList, index = 0): Location {
@@ -1316,7 +1643,7 @@ export namespace Particle {
     return (
       a.particles === b.particles &&
       OrderedSet.areEqual(a.indices, b.indices) &&
-      ParticleNesting.arePartialEqual(a.partial, b.partial)
+      (a.partial === b.partial || getNesting().arePartialEqual(a.partial, b.partial))
     );
   }
   export function isLociEmpty(loci: Loci) {
@@ -1324,9 +1651,7 @@ export namespace Particle {
   }
   /** its instances: a list with templates' expanded (a copy held whole its template's count) */
   export function lociSize(loci: Loci) {
-    return ParticleNesting.hasTemplates(loci.particles)
-      ? ParticleNesting.getLociSize(loci)
-      : OrderedSet.size(loci.indices);
+    return hasTemplates(loci.particles) ? getNesting().getLociSize(loci) : OrderedSet.size(loci.indices);
   }
   /**
    * Remap a loci to a new `ParticleList`; indices outside the new range are dropped (a slot list's gaps too: a
@@ -1334,7 +1659,7 @@ export namespace Particle {
    */
   export function remapLoci(loci: Loci, particles: ParticleList): Loci {
     if (loci.particles === particles) return loci;
-    if (loci.partial || ParticleNesting.hasTemplates(particles)) return ParticleNesting.remapLoci(loci, particles);
+    if (loci.partial || hasTemplates(particles)) return getNesting().remapLoci(loci, particles);
     const { count } = particles;
     if (count === 0) return Loci(particles, OrderedSet.Empty);
     const filtered: number[] = [];
@@ -1357,8 +1682,8 @@ export namespace Particle {
     const { coordinates, radii } = particles;
     if (isLociEmpty(loci)) {
       return boundingSphere ? Sphere3D.setZero(boundingSphere) : Sphere3D();
-    } else if (ParticleNesting.hasTemplates(particles)) {
-      return ParticleNesting.getLociBoundingSphere(loci, boundingSphere);
+    } else if (hasTemplates(particles)) {
+      return getNesting().getLociBoundingSphere(loci, boundingSphere);
     } else if (lociSize(loci) === ParticleSlots.getLiveCount(particles)) {
       // all of them: the cached boundary (a slot list's of its pages', each cached on its list)
       const sphere = getBoundary(particles).sphere;
@@ -1397,7 +1722,7 @@ export namespace Particle {
       return boundingSphere ? Sphere3D.copy(boundingSphere, sphere) : sphere;
     } else if (getDeferred(particles)) {
       // its particles not read (a pack opened by range): by its tiles' boxes
-      return ParticleNesting.getDeferredBoundingSphere(particles, indices, boundingSphere);
+      return getNesting().getDeferredBoundingSphere(particles, indices, boundingSphere);
     }
     const boundaryHelper = getBoundaryHelper(OrderedSet.size(indices));
     boundaryHelper.reset();
@@ -1426,7 +1751,7 @@ export namespace Particle {
   }
 
   export function getLabel(loci: Loci): string {
-    if (ParticleNesting.hasTemplates(loci.particles)) return ParticleNesting.getLociLabel(loci);
+    if (hasTemplates(loci.particles)) return getNesting().getLociLabel(loci);
     const size = OrderedSet.size(loci.indices);
     if (size === 0) return 'None';
     if (size === 1) {
@@ -1637,6 +1962,32 @@ export namespace Particle {
     };
   }
 
+  /**
+   * Field `field` of the particles `indices` of `particles`, in that order, as `subset` gathers it (undefined where the
+   * list has none): a subset's fields gathered a step each (`subset`'s `given`), work between them
+   */
+  export function gatherField(
+    particles: ParticleList,
+    indices: Int32Array,
+    field: 'targets' | 'compartments' | 'entities' | 'radii' | 'coordinates' | 'rotations',
+  ) {
+    switch (field) {
+      case 'targets':
+        return gatherValues(particles.targets, indices, Int32Array);
+      case 'compartments':
+        return particles.compartments && gatherValues(particles.compartments, indices, Int32Array);
+      case 'entities':
+        return particles.entities && gatherValues(particles.entities, indices, Int32Array);
+      case 'radii':
+        return particles.radii && gatherValues(particles.radii, indices, Float32Array);
+      case 'coordinates':
+        assertRead(particles, 'a subset');
+        return gatherPositions(particles.coordinates, indices);
+      case 'rotations':
+        return particles.rotations && gatherRotations(particles.rotations, indices);
+    }
+  }
+
   /** A coarse level's sample (`sampleByTarget`): its particles (a run a target, drawn larger), each one's index */
   export interface SampleLevel {
     readonly list: ParticleList;
@@ -1645,17 +1996,6 @@ export namespace Particle {
 
   /** a fine grid's cells an axis over a list's box (`sampleByTarget`): its Morton codes 27 bits */
   const SampleCells = 512;
-
-  /**
-   * `v`'s ten bits spread to every third bit (`mortonOrder3d`'s interleave, x the highest of three): inlined in the
-   * sample order's loop on purpose, a bit loop of 21 a coordinate a particle there (half its 109 ms for the isg cell)
-   */
-  function spreadBits3(v: number) {
-    v = (v | (v << 16)) & 0x030000ff;
-    v = (v | (v << 8)) & 0x0300f00f;
-    v = (v | (v << 4)) & 0x030c30c3;
-    return (v | (v << 2)) & 0x09249249;
-  }
 
   /**
    * A coarse level of `particles` (`level` from 1): of each target every `8^level`-th of its particles (at least one)
@@ -2573,7 +2913,7 @@ export namespace Particle {
   }
   /** Whether `particles` has its boundary (set or computed): `getBoundary` without a pass over them */
   export function hasBoundary(particles: ParticleList): boolean {
-    return !!particles._propertyData[BoundaryDescriptor.name];
+    return !!particles._propertyData?.[BoundaryDescriptor.name];
   }
   export function getBoundary(particles: ParticleList): Boundary {
     if (!particles._propertyData[BoundaryDescriptor.name] && particles.pages) {

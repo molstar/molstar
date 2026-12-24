@@ -11,7 +11,7 @@ import { ViewerIssues } from './issues.js';
 import type { ViewerCommand } from './viewer.js';
 import type { BehaviorContext, SeqViewerSpec } from './viewer-spec.js';
 
-// The viewer's behaviors (_spec/README.md "Composition"): made from the spec's list after the models, one of each name,
+// The viewer's behaviors (_spec/composition.md "Composition"): made from the spec's list after the models, one of each name,
 // their commands and disposers collected; looked up by name with the methods the viewer and its input call; a gesture
 // whose behavior is missing or of another shape said once as an issue (`behaviorIssues`).
 

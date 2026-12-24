@@ -44,6 +44,14 @@ export interface Canvas3DCameraReset {
   resolve(): void;
 }
 
+/**
+ * How far past the visible bounds before a commit an object's bounds may reach, a part of the smaller radius of the
+ * two, and still be no new content to reset the camera to: the same content drawn otherwise (cartoon for spacefill, a
+ * list on a page store, whose bounds are a looser bound of its copies) reaches past them by up to about a tenth; an
+ * object small against them (a protein added off a cell) by a part of its own size
+ */
+export const CameraResetMargin = 0.15;
+
 export function createCanvas3DCameraReset(host: Canvas3DCameraResetHost): Canvas3DCameraReset {
   const { parts, controls } = host;
   let requested = false;
@@ -71,7 +79,9 @@ export function createCanvas3DCameraReset(host: Canvas3DCameraResetHost): Canvas
     // check if any renderable has moved outside of the old bounding sphere
     // and if no renderable is overlapping with the camera sphere
     for (const r of scene.renderables) {
-      if (!r.state.visible) continue;
+      // a part of what another renderable holds (a finer level near the view): its bounds, not nested in the whole's,
+      // are no new content to reset to
+      if (!r.state.visible || r.state.partial) continue;
 
       const b = r.values.boundingSphere.ref.value;
       if (!b.radius) continue;
@@ -80,13 +90,24 @@ export function createCanvas3DCameraReset(host: Canvas3DCameraResetHost): Canvas
       const cameraDist = Vec3.distance(cameraSphere.center, b.center);
       if (
         (cameraDist > cameraSphere.radius || cameraDist > b.radius || b.radius > camera.state.radiusMax) &&
-        !Sphere3D.includes(oldBoundingSphereVisible, b)
+        isNewContent(b)
       )
         return true;
       if (Sphere3D.overlaps(cameraSphere, b)) cameraSphereOverlapsNone = false;
     }
 
     return cameraSphereOverlapsNone || (!isEmpty && cameraSphere.radius <= 0.1);
+  }
+
+  /**
+   * whether `b` reaches past the visible bounds before the commit by more than `CameraResetMargin` of the smaller radius
+   * (a bounds of no number new). Compared commit to commit: content growing a little each commit not followed
+   */
+  function isNewContent(b: Sphere3D) {
+    const old = oldBoundingSphereVisible;
+    if (!(old.radius > 0)) return true;
+    const past = Vec3.distance(old.center, b.center) + b.radius - old.radius;
+    return !(past <= CameraResetMargin * Math.min(old.radius, b.radius));
   }
 
   return {

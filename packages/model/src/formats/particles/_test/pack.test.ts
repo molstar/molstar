@@ -245,6 +245,25 @@ describe('particle pack', () => {
     ).toThrow(/block 'rotation' of \d+ items, not the pack's/);
   });
 
+  it('writes no trace for a target whose trace has no points', () => {
+    const list = createList();
+    const five = list.targetMapping!.get(5)!;
+    if (five.kind !== 'sites') throw new Error('sites expected');
+    const empty = new Uint8Array(0);
+    const noPoints = {
+      ...five.sites.trace!,
+      count: 0,
+      positions: new Float32Array(0),
+      directions: new Float32Array(0),
+    };
+    Object.assign(noPoints, { kinds: empty, caps: empty, before: empty, after: empty });
+    list.targetMapping!.set(5, { ...five, sites: { ...five.sites, trace: noPoints } });
+    const read = createParticleListFromPack(readParticlePack(writeParticlePack(list)));
+    const target = read.targetMapping!.get(5)!;
+    if (target.kind !== 'sites') throw new Error('sites expected');
+    expect(target.sites.trace).toBeUndefined();
+  });
+
   it('reads back the list it was written from, its particles sorted by target', () => {
     const list = createList();
     const bytes = writeParticlePack(list);
@@ -338,15 +357,18 @@ describe('particle pack', () => {
     if (read.kind !== 'sites') throw new Error('sites expected');
     const step = read.sites.quantized!.scale;
     expect(step).toBeCloseTo(3000 / 2 / 32767, 3);
-    expectClose(read.sites.positions, positions, step / 2 + 1e-4);
-    expect(Array.from(read.sites.radii)).toEqual(Array.from(radii));
+    // written in their spatial order (`ParticleSites.inSpatialOrder`)
+    const ordered = ParticleSites.inSpatialOrder(sites);
+    expect(ordered).not.toBe(sites);
+    expectClose(read.sites.positions, ordered.positions, step / 2 + 1e-4);
+    expect(Array.from(read.sites.radii)).toEqual(Array.from(ordered.radii));
     // a site at a time as the arrays decoded
     const p = Vec3();
     for (const i of [0, 17, count - 1]) {
       expect(Array.from(ParticleSites.getPosition(read.sites, i, p), Math.fround)).toEqual(
         Array.from(read.sites.positions.subarray(i * 3, i * 3 + 3)),
       );
-      expect(ParticleSites.getRadius(read.sites, i)).toBe(radii[i]);
+      expect(ParticleSites.getRadius(read.sites, i)).toBe(ordered.radii[i]);
     }
   });
 
@@ -406,6 +428,27 @@ describe('particle pack', () => {
         expect(Array.from(q.extremes!.subarray(c * 6, c * 6 + 6))).toEqual(Array.from(expected));
       }
     }
+  });
+
+  it("keeps the dimension of a target's layout: its own, else estimated as written", () => {
+    // a sheet of 40 by 40 sites
+    const n = 1600;
+    const positions = new Float32Array(n * 3).map((_, k) =>
+      k % 3 === 2 ? 0 : 4 * (k % 3 ? Math.floor(k / 120) : Math.floor(k / 3) % 40),
+    );
+    const sheet = { count: n, positions, radii: new Float32Array(n).fill(1.7) };
+    const list = createList();
+    const targetMapping = new Map(list.targetMapping!);
+    targetMapping.set(5, { kind: 'sites', sites: sheet, center: Vec3() });
+    targetMapping.set(9, { kind: 'sites', sites: { ...sheet, dimension: 1.5 }, center: Vec3() });
+    const read = createParticleListFromPack(readParticlePack(writeParticlePack({ ...list, targetMapping })));
+    const dimensionOf = (id: number) => {
+      const target = read.targetMapping!.get(id)!;
+      if (target.kind !== 'sites') throw new Error('sites expected');
+      return target.sites.dimension;
+    };
+    expect(dimensionOf(5)).toBe(2);
+    expect(dimensionOf(9)).toBe(1.5);
   });
 
   it('reads its arrays as views of the bytes, each block aligned to 256 bytes', () => {

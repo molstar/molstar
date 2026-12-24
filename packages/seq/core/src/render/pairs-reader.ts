@@ -11,7 +11,7 @@ import { type PairsPrep, prepare } from './pairs-lay.js';
 import { heldBins } from './pairs-held.js';
 import { regionPairs, regionState } from './pairs-region.js';
 
-// The pairs reader (_spec/README.md "Render", The pairs layer: the reader): one reader of a pairs node, held or read by
+// The pairs reader (_spec/render-bridges.md "Render", The pairs layer: the reader): one reader of a pairs node, held or read by
 // region (one system or an assembly's blocks), giving the frame's pairs: bins at the pairs level (no wider than
 // `binPx` device pixels), or the items themselves once the bin pairs with an end in view sum to at most its `gate`
 // (kept to `hysteresis` × it). Held pairs past the gate are binned by the same level rule, so held and read pairs are

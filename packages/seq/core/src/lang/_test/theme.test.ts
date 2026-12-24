@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The theme slots in the language (_spec/README.md "Themes", Forms): every form valid as the description reads it, a
+// The theme slots in the language (_spec/themes-and-queries.md "Themes", Forms): every form valid as the description reads it, a
 // misuse for each `seq.lang.theme.*` code, a string color still valid, and the builder's theme forms (a field over
 // inline data listing its values, a ranges layer colored by its category column, a shared scale).
 
@@ -78,7 +78,7 @@ describe('the theme slots', () => {
     ).toEqual(['seq.lang.theme.stops']);
     expect(codes(spec(theme.field('start', { domain: [5, 1] })))).toEqual(['seq.lang.theme.stops']);
     expect(codes(spec(theme.field('score', { scale: '/views/nope' })))).toContain('seq.lang.theme.scale');
-    expect(codes(spec(theme.rules([theme.rule([theme.eq('category', 3)], '#ff0000')])))).toEqual([
+    expect(codes(spec(theme.rules([theme.rule([theme.eq('category', 3.5)], '#ff0000')])))).toEqual([
       'seq.lang.theme.type',
     ]);
     expect(codes(spec(theme.rules([theme.rule([theme.lt('category', 3)], '#ff0000')])))).toEqual([

@@ -2,9 +2,9 @@
 
 `@molstar/bond-orders-extension`: double, triple and aromatic bonds perceived from the coordinates where the file does
 not state them (PDB entries, CONECT records, ligands without `chem_comp_bond`), offered as a bond provider (bond
-providers plan, `.v6/plans/bond-providers.md`). This spec is for working on the code; code comments cite it
-(`_spec §1.5`). Open items: [../TODO.md](../TODO.md). The algorithm (Sayle 2001, Labute 2005, Zhang 2012) is described
-at the top of `src/perception/perceive.ts` and in each step's module.
+providers: `packages/model/_spec/unit.md`). This spec is for working on the code; code comments cite it (`_spec §1.5`).
+Open items: [../TODO.md](../TODO.md). The algorithm (Sayle 2001, Labute 2005, Zhang 2012) is described at the top of
+`src/perception/perceive.ts` and in each step's module.
 
 ## 1. Decisions
 

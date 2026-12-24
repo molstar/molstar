@@ -33,14 +33,14 @@
     "typecheck:test": "tsc -p tsconfig.test.json"
   },
   "dependencies": {
-    "@molstar/core": "workspace:*",
-    "@molstar/seq-core": "workspace:*",
-    "@molstar/seq-ext-rondo": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/seq-core": "workspace:^",
+    "@molstar/seq-ext-rondo": "workspace:^",
     "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/io": "workspace:*",
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/io": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

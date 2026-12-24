@@ -16,7 +16,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { BehaviorParams, BehaviorsModel, KeyTable, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommandManager } from '../../commands/table.js';
 import { codeMessage } from '../../reporting/codes.js';
-import { isMac, parseChord } from '@molstar/ui/commands/keys';
+import { isMac, parseChord } from '@molstar/ui/keys/keys';
 import type { KeyBindings } from '@molstar/ui/commands/types';
 import type { StructFeature } from '../../spec.js';
 import { keyInputOf } from './key-event.js';
@@ -40,6 +40,8 @@ export interface StructKeysModel {
    * types, the nearest (it is refused with its reason); else none (the key goes on as a `key` event).
    */
   commandFor(key: string, scope: string): string | undefined;
+  /** The nearest command of a key when none of its commands can run now. */
+  refusedFor(key: string, scope: string): string | undefined;
 }
 
 declare module '../../commands/types.js' {
@@ -70,6 +72,12 @@ export function keysModel(
       const list = candidates(keymap.value, id, scope);
       for (const command of list) if (commands.describe(command)?.available) return command;
       return list.length && typesNoText(id) ? list[0] : undefined;
+    },
+    refusedFor(key, scope) {
+      const id = keyId(key);
+      if (id === undefined) return undefined;
+      const list = candidates(keymap.value, id, scope);
+      return list.some((command) => commands.describe(command)?.available !== false) ? undefined : list[0];
     },
   };
 }
@@ -166,9 +174,14 @@ export const Keys: StructFeature = {
     feed();
     const off = keys.keymap.listen(feed);
     const handleKey = manager.handleKey;
-    manager.handleKey = (e, mac = isMac()) => {
+    manager.handleKey = (e, mac = isMac(), how) => {
       const k = keyInputOf(e, mac);
-      return k ? ctx.input.keyInput(k.key, k.modifiers, k.scope) !== undefined : false;
+      if (!k) return false;
+      if (ctx.input.keyInput(k.key, k.modifiers, k.scope) !== undefined) return true;
+      // a key nothing took whose command cannot run now: said as the person's pick of it, the key left (ui commands §6.1)
+      const refused = how?.tell ? keys.refusedFor(k.key, k.scope) : undefined;
+      if (refused !== undefined) manager.open(refused);
+      return false;
     };
     return () => {
       off();

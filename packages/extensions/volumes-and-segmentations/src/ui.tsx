@@ -1,19 +1,20 @@
 /**
- * Copyright (c) 2018-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { Button, ControlRow, ExpandGroup, IconButton } from '@molstar/plugin-ui/controls/common';
-import * as Icons from '@molstar/plugin-ui/controls/icons';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
-import { Slider } from '@molstar/plugin-ui/controls/slider';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
-import { UpdateTransformControl } from '@molstar/plugin-ui/state/update-transform';
-import { PluginContext } from '@molstar/plugin/context';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { Button, ControlRow, ExpandGroup, IconButton } from '@molstar/plugin-ui-v5/controls/common';
+import * as Icons from '@molstar/plugin-ui-v5/controls/icons';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
+import { Slider } from '@molstar/plugin-ui-v5/controls/slider';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
+import { UpdateTransformControl } from '@molstar/plugin-ui-v5/state/update-transform';
+import { PluginContext } from '@molstar/engine/context';
 import { shallowEqualArrays } from '@molstar/core/util';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { sleep } from '@molstar/core/util/sleep';

@@ -9,19 +9,18 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DoubleClickMs } from '../views/scene/scene-pick.js';
-import { DomProbe, flush } from '@molstar/ui/dom';
+import { describe, expect, it } from 'vitest';
+import { DomProbe, flush, flushFrame, render } from '@molstar/ui/dom';
+import { pointer } from '@molstar/ui/testing/gestures';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { render } from '@molstar/ui/dom';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { loadCommandMenu } from '../views/menu/menu-view.js';
 import { whereItLives } from '../views/scene/scene-inspector-view.js';
-import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
+import { crowdedCif, key, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
-import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
-import { isMac } from '@molstar/ui/commands/keys';
+import { entitiesCif } from '@molstar/struct-plugin/testing';
+import { isMac } from '@molstar/ui/keys/keys';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, the rows' actions: F-SCENE-2 (eyes), F-SCENE-4
 // (search), F-LOOK-1 (Component options), the menus, the keys, EC-31, EC-35, EC-37, EC-248, F-FOCUS, and the
@@ -222,6 +221,41 @@ describe('Scene', () => {
     expect(row('Protein')).toBeDefined();
   });
 
+  it('Rename opens over the row as it is now, though it was made again under its menu', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const before = rowOfNode(comp.id);
+    await click(button(row(label), `More for ${label}`));
+    const rename = [...S.m!.el.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (e) => e.textContent?.trim() === 'Rename',
+    )!;
+    // its structure folded and unfolded at once: the row is another element, its menu still open
+    const structure = rowOfNode(nodeOf('structure').id);
+    key(structure, 'ArrowLeft');
+    flush();
+    key(structure, 'ArrowRight');
+    flush();
+    await microtasks();
+    expect(before.isConnected).toBe(false);
+    await click(rename);
+    expect(newest('[aria-label="Component name"]')).not.toBeNull();
+  });
+
+  it('a right-click on the "…" whose menu is open: that closes, the row’s own opens', async () => {
+    await open();
+    const comp = nodeOf('component');
+    const label = S.plugin.models.scene.get(comp.id)!.label;
+    const more = button(row(label), `More for ${label}`)!;
+    await click(more);
+    const o = { bubbles: true, cancelable: true, button: 2, clientX: 5, clientY: 5 };
+    more.dispatchEvent(new PointerEvent('pointerdown', o));
+    more.dispatchEvent(new MouseEvent('contextmenu', o));
+    await settle();
+    expect(S.m!.el.querySelectorAll('[role="menu"]')).toHaveLength(1);
+    key(document.activeElement as HTMLElement, 'Escape');
+  });
+
   it('the "…" of a representation: Show legend, unchecked until asked for; on, the corner shown too; off and on again', async () => {
     await open();
     await S.plugin.commands.run('view.legends', { show: false });
@@ -360,10 +394,10 @@ describe('Scene', () => {
       expect(S.ran.filter((x) => x.id === 'representation.update').at(-1)).toMatchObject({
         args: { path: 'type.params.aspectRatio', value: 7 },
       });
-      // the changed field's row, and nothing of the other rows; its few writes (the value, the status line's, the
-      // header's reset shown: the first param that differs)
+      // the changed field's row, and nothing of the other rows; its few writes (the value, the header's reset shown:
+      // the first param that differs, the status line's words and its Undo: a button of what its command says)
       expect(rendered - before[0]).toBe(1);
-      expect(written - before[1]).toBeLessThanOrEqual(3);
+      expect(written - before[1]).toBeLessThanOrEqual(14);
     } finally {
       DomProbe.on = undefined;
     }
@@ -433,10 +467,49 @@ describe('Scene', () => {
     expect(S.ran.find((x) => x.id === 'view.open-commands')).toMatchObject({
       args: { group: 'preset', values: { target } },
     });
-    expect(S.m!.viewer.menu.opened.value).toMatchObject({ group: 'preset' });
-    S.plugin.commands.open('structure.apply-preset');
-    expect(S.plugin.commands.active.value?.state.value.values.target).toBe(target);
+    // what the menu offers to every command picked in it
+    expect(S.m!.viewer.menu.opened.value).toMatchObject({ group: 'preset', values: { target } });
+    S.plugin.commands.open('structure.apply-preset', { offered: S.m!.viewer.menu.opened.value!.values! });
+    expect(S.plugin.commands.active.value?.args().target).toBe(target);
     S.m!.viewer.menu.close();
+  });
+
+  it('Component options: a slider dragged is live and one step, Escape puts the look back with none', async () => {
+    await open();
+    await click(button(scene(), 'Component options'));
+    // the material's numbers are in its folded group
+    for (const fold of popover('Component options')!.querySelectorAll<HTMLElement>('[aria-expanded=false]')) {
+      if (/material/i.test(fold.textContent ?? '')) await click(fold);
+    }
+    const range = popover('Component options')!.querySelector<HTMLInputElement>('input[type=range]')!;
+    const look = async () => JSON.stringify((await S.plugin.api.look!.get()).value);
+    const steps = () => S.plugin.models.history.steps.value.length;
+    const [was, before] = [await look(), steps()];
+    const from = range.value;
+    const press = (type: string) => range.dispatchEvent(pointer(type, { x: 0, y: 0 }));
+    const to = async (v: string) => {
+      range.value = v;
+      range.dispatchEvent(new Event('input', { bubbles: true }));
+      flushFrame();
+      await settle();
+    };
+    const places = [0.25, 0.5, 0.75].map((t) => {
+      const [min, max, step] = [Number(range.min), Number(range.max), Number(range.step)];
+      return String(min + Math.round(((max - min) * t) / step) * step);
+    });
+    press('pointerdown');
+    for (const v of places) await to(v);
+    expect(await look()).not.toBe(was);
+    range.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    press('pointerup');
+    await settle();
+    expect([await look(), range.value, steps()]).toEqual([was, from, before]);
+    press('pointerdown');
+    for (const v of places) await to(v);
+    press('pointerup');
+    await settle();
+    expect(await look()).not.toBe(was);
+    expect(steps()).toBe(before + 1);
   });
 
   it('Component options follows an undo while open', async () => {

@@ -17,7 +17,7 @@ const entries = DataConfigDefaults().data.entries;
 const at = (source: string, id: string, args: object = {}, fallback = 'pdbe') =>
   entryLocation(entries[source], id, args, fallback);
 
-// Every URL below is the one v5's `DownloadStructure` builds (`packages/plugin/core/src/state/actions/structure.ts`).
+// Every URL below is the one v5's `DownloadStructure` builds (`packages/engine/core/src/state/actions/structure.ts`).
 describe("data.load-entry builds v5's URLs, offline", () => {
   it('PDB at PDBe: Updated (bcif) by default, Updated, Archival', () => {
     expect(at('pdb', '1TQN')).toMatchObject({
@@ -120,7 +120,7 @@ describe("data.load-entry builds v5's URLs, offline", () => {
   });
 });
 
-// v5's `DownloadDensity` (`packages/plugin/core/src/state/actions/volume.ts`).
+// v5's `DownloadDensity` (`packages/engine/core/src/state/actions/volume.ts`).
 describe("data.load-volume builds v5's URLs, offline", () => {
   const sources = VolumeConfigDefaults().data.volume.sources;
   const vol = (source: string, id: string, args: object = {}, detail = 3) =>

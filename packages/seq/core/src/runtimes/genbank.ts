@@ -19,13 +19,13 @@ import {
 import { wholeLevel } from '../data/seq-format.js';
 import { GenbankCauses } from './genbank-issues.js';
 import { parseLocation } from './genbank-location.js';
-import { type GenbankRecord, parseGenbank } from './genbank-parse.js';
+import { type GenbankRecord, ProteinLetters, parseGenbank } from './genbank-parse.js';
 import { failure, refuse } from './internal/answers.js';
 import { lowerBound } from '@molstar/seq-core/data/intervals';
 import { fieldInfos, type ItemField, type PieceItem, rangesOf, rowsIn, systemItems } from './internal/items.js';
 import { decodeText, textBytes } from './internal/text.js';
 
-// GenBank (_spec/README.md "Data", GenBank), the opt-in runtime `@molstar/seq-core/runtimes/genbank`: a flat file of
+// GenBank (_spec/data-formats.md "Data", GenBank), the opt-in runtime `@molstar/seq-core/runtimes/genbank`: a flat file of
 // one or more records read whole within `limits` (plain, gzip or BGZF by its magic), each record a sequence named by
 // LOCUS's name (its `ACCESSION.VERSION` an alias), `circular` a cyclic system, the molecule its alphabet, ORIGIN's
 // letters served as `letters`; its features as `ranges` (the key the `category`, the qualifiers fields, the strand from
@@ -63,12 +63,14 @@ export const DefaultGenbankOptions: GenbankOptions = {
   maxLocationPieces: 10_000,
 };
 
-/** What a host shows of a record besides its sequence: its accession, DEFINITION, organism, molecule. */
+/** What a host shows of a record besides its sequence: its accession, DEFINITION, organism, links, molecule. */
 export interface GenbankRecordInfo {
   readonly name: string;
   readonly accession?: string;
   readonly definition?: string;
   readonly organism?: string;
+  /** DBLINK's links, a database's name to its values (`Assembly: ['GCF_000027325.1']`). */
+  readonly dblink?: Readonly<Record<string, readonly string[]>>;
   /** LOCUS's molecule type (`DNA`, `mRNA`, `AA`, …). */
   readonly molecule: string;
   readonly length: number;
@@ -92,9 +94,6 @@ export interface GenbankItem extends PieceItem {
   readonly partialStart: boolean;
   readonly partialEnd: boolean;
 }
-
-/** A protein's letters (the language's rule for `protein`). */
-const ProteinLetters = /^[A-Za-z*-]*$/;
 
 /** Qualifier names fields at most (the rest said). */
 const MaxNames = 256;
@@ -334,6 +333,7 @@ async function open(source: SourceEntry, ctx: OpenContext, options: GenbankOptio
     ...(r.accession !== undefined ? { accession: r.accession } : {}),
     ...(r.definition !== undefined ? { definition: r.definition } : {}),
     ...(r.organism !== undefined ? { organism: r.organism } : {}),
+    ...(r.dblink ? { dblink: r.dblink } : {}),
     molecule: r.molecule,
     length,
     circular: r.circular,

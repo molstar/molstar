@@ -19,12 +19,12 @@ import type { Emphasis, Hit } from './layer-type.js';
 import type { SeqTokens } from './tokens.js';
 import type { SectionLayout, TrackLayout } from './tracks-types.js';
 
-// The headers drawn and hit (_spec/README.md "Render", Track headers): the states in the labels pass (facts about the
+// The headers drawn and hit (_spec/render-tracks.md "Render", Track headers): the states in the labels pass (facts about the
 // picture: always drawn, and exported), the slots and the "⋯" over a backdrop in the tip pass, over the labels, for the
 // header whose actions show (an emphasis redraw: no layout); each part hit by the box it was laid out with, its hit
 // the one it was laid out with (a hover makes no object).
 
-// the anchor a number read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// the anchor a number read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 const AnchorMiddle: number = Anchor.middle;
 
@@ -37,7 +37,7 @@ function inBox(b: { x: number; y: number; width: number; height: number }, x: nu
 }
 
 /**
- * Whether a header's actions show (`header.actions.show`, _spec/README.md "Render", Track headers): `always`; on
+ * Whether a header's actions show (`header.actions.show`, _spec/render-tracks.md "Render", Track headers): `always`; on
  * `hover` only while the pointer is over the track's header (its label line, its slots, its states), the keyboard
  * cursor is on its header, or its menu is open, never on its data or a rail. A slot is hit only while they show.
  */
@@ -323,7 +323,7 @@ export function hasHeaderActions(s: SectionLayout): boolean {
 const HoverOnly: { hover?: Hit } = {};
 
 /**
- * What a header part is under a point (_spec/README.md "Render", Track headers: Hit): a slot or the "⋯"
+ * What a header part is under a point (_spec/render-tracks.md "Render", Track headers: Hit): a slot or the "⋯"
  * (`header-slot`), a state (`header-state`), elsewhere on a track's line `header-label`, on a section's line
  * `section-header`. A mouse's point is on its own line, so its slots hit whatever the last hover was; a finger's only
  * while its line's actions show under `hover` (a tap on the label reveals them, the next tap runs one). The hit is the

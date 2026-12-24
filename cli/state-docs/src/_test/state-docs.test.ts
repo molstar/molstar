@@ -5,13 +5,13 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import '@molstar/plugin/state/transforms/catalog';
+import '@molstar/engine/state/transforms/catalog';
 import { StateTransformer } from '@molstar/core/state';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { paramsToMd } from '@molstar/state-docs-cli/pd-to-md';
-import type { PluginSpec } from '@molstar/plugin/spec';
+import type { PluginSpec } from '@molstar/engine/spec';
 
 const withParticles = (spec: PluginSpec): PluginSpec => ({
   ...spec,

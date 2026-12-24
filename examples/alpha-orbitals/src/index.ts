@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2020-2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -16,13 +16,13 @@ import {
   StaticBasisAndOrbitals,
 } from '@molstar/alpha-orbitals-extension/transforms';
 import { canComputeGrid3dOnGPU } from '@molstar/graphics/gl/compute/grid3d';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { PluginUIContext } from '@molstar/plugin-ui/context';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginConfig } from '@molstar/plugin/config';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { PluginUIContext } from '@molstar/plugin-ui-v5/context';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginConfig } from '@molstar/engine/config';
 import { StateObjectSelector, StateTransformer } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
 import { ColorNames } from '@molstar/core/util/color/names';
@@ -30,7 +30,7 @@ import { ParamDefinition } from '@molstar/core/util/param-definition';
 import { mountControls } from '@molstar/alpha-orbitals-example/controls';
 import { DemoMoleculeSDF, DemoOrbitals } from '@molstar/alpha-orbitals-example/example-data';
 import './index.html';
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 
 import { setDebugMode, setTimingMode, consoleStats } from '@molstar/core/util/debug';
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Seq*'s history port (_spec/README.md "Ports", History): Seq* owns no undo stack; the host does (a structure viewer,
+// Seq*'s history port (_spec/composition.md "Ports", History): Seq* owns no undo stack; the host does (a structure viewer,
 // Struct*, a Mol* plugin keeps one stack for everything). The port has two faces, in Seq*'s own terms:
 //
 // - the participant (the host drives Seq*): `checkpoint()` is a commit, the spec's immutable root with its revision
@@ -38,7 +38,7 @@ export interface EditOrigin {
 /** What a step is, for the host's list and its Undo button. */
 export interface EditStep {
   readonly label: string;
-  /** Always `patch`: only spec patches enter a history (_spec/README.md "Commands"). */
+  /** Always `patch`: only spec patches enter a history (_spec/commands.md "Commands"). */
   readonly kind: 'patch';
   readonly origin: EditOrigin;
 }

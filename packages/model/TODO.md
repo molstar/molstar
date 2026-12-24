@@ -1,8 +1,7 @@
 # Model: to do
 
 The decisions still open, and defects found in the code. One entry each, with a pointer; an entry leaves when it is
-decided or fixed. Spec: [\_spec](_spec/README.md). Performance items and bugs of `model/structure` are tracked in
-`.v6/perf-audit/05-model-structure.md` (P1, P7–P12; B1–B8).
+decided or fixed. Spec: [\_spec](_spec/README.md).
 
 ## Decisions open
 

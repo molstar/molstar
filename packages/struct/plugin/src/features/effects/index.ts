@@ -11,12 +11,12 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ColorNames } from '@molstar/core/util/color/names';
-import { StructureBoundingBox3D } from '@molstar/plugin/state/transforms/structure/bounding-box';
+import { StructureBoundingBox3D } from '@molstar/engine/state/transforms/structure/bounding-box';
 import {
   ExplodeStructureRepresentation3D,
   UnwindStructureAssemblyRepresentation3D,
-} from '@molstar/plugin/state/transforms/structure/animation';
-import { ThemeStrengthRepresentation3D } from '@molstar/plugin/state/transforms/structure/effects/theme-strength';
+} from '@molstar/engine/state/transforms/structure/animation';
+import { ThemeStrengthRepresentation3D } from '@molstar/engine/state/transforms/structure/effects/theme-strength';
 import { lazyCommands } from '../../commands/lazy.js';
 import type { Cmd } from '../../commands/table.js';
 import { optional } from '../../models/scene-edit.js';

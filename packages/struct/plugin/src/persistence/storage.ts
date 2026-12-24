@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The storage port (`_spec/README.md`, Ports › Storage) and its in-memory implementation: the plugin's default (it
+// The storage port (`_spec/commands.md`, Ports › Storage) and its in-memory implementation: the plugin's default (it
 // keeps nothing between visits), Node's, and the tests' fake with injectable failures and a shared area that stands
 // for two tabs of one browser. The browser's implementation is the viewer's (`browserStorage()`).
 
@@ -27,6 +27,8 @@ export interface StructStorage {
    * Optional: a storage without it is one tab's.
    */
   watch?(prefix: string, onChange: (key: string) => void): () => void;
+  /** The page may be about to go (hidden, closed, reloaded): the stores write at once what waits for its debounce. */
+  onLeave?(fn: () => void): () => void;
   /** False: nothing outlives the visit (memory). A browser's or a host's store keeps (absent: true). */
   readonly keepsBetweenVisits?: boolean;
 }

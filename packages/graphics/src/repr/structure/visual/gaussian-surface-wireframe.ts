@@ -44,6 +44,7 @@ import {
   getComputeDensityTexture,
   getGaussianSurfaceCandidates,
   useGaussianSurfaceGpu,
+  estimateGaussianSurfaceVertexCount,
 } from './gaussian-surface-mesh.js';
 
 const SharedParams = {
@@ -185,12 +186,12 @@ export function StructureGaussianCpuWireframeVisual(
 // the vertex arena (`computeArenaGaussianSurface`, `computeLinesIsosurface`); WebGL keeps the CPU lines
 
 /**
- * Drawn vertex count estimate of the wireframe of `atomCount` atoms: twice the surface's (`estimateVertexCount` in
- * `gaussian-surface-mesh.ts`), about a line a triangle and 6 vertices a line (7qpd at resolution 0.5: 924,900 lines, 925,124
- * triangles); extracted again where short
+ * Drawn vertex count estimate of the wireframe of `atomCount` atoms: twice the surface's
+ * (`estimateGaussianSurfaceVertexCount`), about a line a triangle and 6 vertices a line (7qpd at resolution 0.5:
+ * 924,900 lines, 925,124 triangles); extracted again where short
  */
-function estimateLinesVertexCount(atomCount: number, resolution: number) {
-  return Math.min(16 * 1024 * 1024, (150 * atomCount) / (resolution * resolution));
+function estimateLinesVertexCount(compute: ComputeContext, atomCount: number, resolution: number) {
+  return 2 * estimateGaussianSurfaceVertexCount(compute, atomCount, resolution);
 }
 
 async function createComputeWireframe(
@@ -214,7 +215,7 @@ async function createComputeWireframe(
     sphere,
     groupCount,
     [],
-    estimateLinesVertexCount(groupCount, props.resolution),
+    estimateLinesVertexCount(compute.compute, groupCount, props.resolution),
     lines,
     layout && (() => layout(compute.compute)),
   );

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `search-matcher` registry entry (_spec/README.md "Context", Registry entries; "Search", Matchers): the built-ins
+// The `search-matcher` registry entry (_spec/context.md "Context", Registry entries; "Search", Matchers): the built-ins
 // unnamespaced and in the default registry (loaded on first use), an application's composed beside them by its
 // `<id>:<name>`, a built-in never shadowed, an extension's in its namespace.
 
@@ -62,7 +62,7 @@ describe('the search-matcher entry', () => {
     const ok = defineExtension({
       id: 'app',
       version: '1.0.0',
-      requires: '0.12',
+      requires: '0.14',
       registry: [{ kind: 'search-matcher', matcher: Motif }],
     });
     expect(Object.keys(composeSeqContext({ extensions: [ok] }).matchers)).toEqual(['app:ecori']);
@@ -70,7 +70,7 @@ describe('the search-matcher entry', () => {
       defineExtension({
         id: 'other',
         version: '1.0.0',
-        requires: '0.12',
+        requires: '0.14',
         registry: [{ kind: 'search-matcher', matcher: Motif }],
       }),
     ).toThrow(/other: app:ecori/);

@@ -17,10 +17,8 @@ import {
   getNestedStrides,
   type LodLevels,
 } from '@molstar/graphics/geo/geometry/lod-levels';
-import {
-  createTargetParticleTransform,
-  ParticleTargetRepresentationParams,
-} from '@molstar/graphics/repr/particles/representation/target/common';
+import { createTargetParticleTransform } from '@molstar/graphics/repr/particles/representation/target/particle-transform';
+import { ParticleTargetRepresentationParams } from '@molstar/graphics/repr/particles/representation/target/common';
 import {
   getSpacefillParams,
   SpacefillRepresentationProvider,

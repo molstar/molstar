@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A grid over two sections of blocks (_spec/README.md "Resolved view", A grid over blocks; EC-209): blocks `s0…` on a
+// A grid over two sections of blocks (_spec/resolve.md "Resolved view", A grid over blocks; EC-209): blocks `s0…` on a
 // section `a`, blocks `t0…` on a section `b`, a grid a pair `(s_i, t_j)` (values `i·100 + j`, x-major), the plot
 // following `a` across and `b` down; optionally pairs between two blocks as dots and diagonals.
 

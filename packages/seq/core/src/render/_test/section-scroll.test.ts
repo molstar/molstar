@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A tracks section scrolls past its cap (_spec/README.md "Render", Section scroll): its box its `height`, else its
+// A tracks section scrolls past its cap (_spec/render-layout.md "Render", Section scroll): its box its `height`, else its
 // content up to `section.maxPx`; the tracks below its ruler scroll by the viewport's `top` under the fixed ruler, with
 // the one rail at its right edge; a hidden band is no hit; an export shows every track.
 

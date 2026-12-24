@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { StateTransform, StateTree } from '@molstar/core/state';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { transientFilter } from '../transient-filter.js';
 
 // Transient cells' filter (plugin › Engine › Transient cells): one document but for tagged cells; the children's

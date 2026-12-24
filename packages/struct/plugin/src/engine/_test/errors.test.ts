@@ -5,8 +5,8 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { PluginContext } from '@molstar/plugin/context';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
+import type { PluginContext } from '@molstar/engine/context';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
 import { EngineBridge } from '../bridge.js';
 import { type CodedError, codedError } from '../errors.js';
 import { composeEngineSpec, createEngine } from '../spec.js';

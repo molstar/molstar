@@ -22,7 +22,7 @@
       "path": "../../seq/viewer"
     },
     {
-      "path": "../../ui"
+      "path": "../../ui/core"
     }
   ]
 }

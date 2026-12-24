@@ -10,7 +10,7 @@ import { DefaultSeqViewerSpec } from '../default-spec.js';
 import { mountCanvas } from '../mount.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 
-// A mount that fails (_spec/README.md "Input", the mount): a page whose canvas has no 2D context (jsdom's) throws at
+// A mount that fails (_spec/behaviors.md "Input", the mount): a page whose canvas has no 2D context (jsdom's) throws at
 // the backend, before anything listens or observes, so nothing is left behind: no container, no theme observer that a
 // later file's theme switch would wake.
 

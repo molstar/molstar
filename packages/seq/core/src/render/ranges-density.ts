@@ -10,16 +10,18 @@ import type { ImageData } from './draw-lists.js';
 import { type LayerSource, toSection } from './layer-data.js';
 import { mixColors, type SeqTokens } from './tokens.js';
 import { itemPiece, mappedPieces, type RangesLay } from './ranges-lay.js';
+import type { ThemeDatum } from '@molstar/seq-core/theme/index';
 
-// A ranges layer's heat strip (_spec/README.md "Render", Layer types): its items and a source's density bins counted
-// a device column and painted low to high in the density tokens (`items.ts` reads the strip too).
+// A ranges layer's heat strip (_spec/render-layer-types.md "Render", Layer types): its items and a source's density bins counted
+// a device column and painted low to high in the density tokens (`items.ts` reads the strip too); a coloured layer's
+// strip in its theme's colours instead, a column the colour most of its items take or of their mean value.
 
 /**
  * Adds the strip's `v` over the device columns data positions `[s, e)` land on in view: the positions are integers, the
  * count in the strip, `column` inlined (a number made and passed to a call that is not inlined is boxed: an allocation
  * a bin).
  */
-export function addToStrip(strip: StripBuffers, src: LayerSource, axis: AxisTransform, s: number, e: number) {
+export function addToStrip(strip: StripBuffers, src: LayerSource, axis: AxisTransform, s: number, e: number, base = 0) {
   let pieces = itemPiece;
   if (src.path) pieces = toSection(src, s, e, mappedPieces);
   else {
@@ -40,8 +42,8 @@ export function addToStrip(strip: StripBuffers, src: LayerSource, axis: AxisTran
       const f1 = Math.floor((axis.sx1 - 1e-6 - axis.x0) * dpr);
       const c0 = f0 < 0 ? 0 : f0 >= last ? last : f0;
       const c1 = Math.max(c0, f1 < 0 ? 0 : f1 >= last ? last : f1);
-      diff[c0] += v;
-      diff[c1 + 1] -= v;
+      diff[base + c0] += v;
+      diff[base + c1 + 1] -= v;
     }
   }
 }
@@ -73,6 +75,97 @@ export function densityStrip(
     }
   }
   lay.density = paintStrip(strip, axis.columns, tokens, share, axis);
+}
+
+/** The colour groups a themed strip tallies at most: past them its layer draws the count strip. */
+export const MaxStripGroups = 64;
+
+/** A themed strip's tallies: a group's counts by difference (a row of `cols + 1` a group), kept while large enough. */
+const Tally: StripBuffers = { diff: new Float64Array(0), counts: new Float64Array(0), v: 1 };
+/** A column's running count a group, each group's fill (its first item's) and whether it has one yet. */
+const Run = new Float64Array(MaxStripGroups);
+const GroupFill = new Uint32Array(MaxStripGroups);
+const Seen = new Uint8Array(MaxStripGroups);
+/** The mean a continuous channel reads (through an array: a double passed to a call is boxed). */
+const Mean = new Float64Array(1);
+const MeanDatum: ThemeDatum = { value: Number.NaN, letter: '', start: 0, end: 0, field: () => Mean[0] };
+
+/**
+ * A dense layer's strip in its theme's colours (_spec/render-layer-types.md "Render", Layer types, `ranges`), a device column a
+ * colour: a `continuous` palette's colour of the mean of the column's items' values (`lay.values`: an item a column it
+ * covers, once), any other the fill most of the column's items take (their colour groups, as a merged run's majority;
+ * a tie to the earlier group); a column no item covers clear. The counts stay the strip's (`used` reads them). False,
+ * nothing painted, when the groups pass `MaxStripGroups` (the caller draws the count strip).
+ */
+export function themedStrip(lay: RangesLay, src: LayerSource, axis: AxisTransform): boolean {
+  const n = lay.items;
+  const legend = lay.color?.legend;
+  const continuous = legend?.kind === 'palette' && legend.palette.kind === 'continuous';
+  let groups = 2;
+  if (!continuous) {
+    groups = 0;
+    for (let i = 0; i < n; i++) if (lay.group[i] + 1 > groups) groups = lay.group[i] + 1;
+    if (groups > MaxStripGroups) return false;
+  }
+  const cols = axis.columns;
+  const strip = lay.strip;
+  resetStrip(strip, cols);
+  strip.v = 1;
+  const size = groups * (cols + 1);
+  if (Tally.diff.length < size) Tally.diff = new Float64Array(Math.max(size, 2 * Tally.diff.length));
+  else Tally.diff.fill(0, 0, size);
+  Seen.fill(0);
+  for (let i = 0; i < n; i++) {
+    const s = lay.starts[i];
+    const e = Math.max(lay.ends[i], s + 1);
+    addToStrip(strip, src, axis, s, e);
+    if (continuous) {
+      // a row of the values' sums, a row of their counts (a missing value counts in neither)
+      const v = lay.values[i];
+      if (!Number.isFinite(v)) continue;
+      Tally.v = v;
+      addToStrip(Tally, src, axis, s, e, 0);
+      Tally.v = 1;
+      addToStrip(Tally, src, axis, s, e, cols + 1);
+    } else {
+      const g = lay.group[i];
+      if (!Seen[g]) {
+        Seen[g] = 1;
+        GroupFill[g] = lay.fills[i];
+      }
+      Tally.v = 1;
+      addToStrip(Tally, src, axis, s, e, g * (cols + 1));
+    }
+  }
+  Run.fill(0, 0, groups);
+  const data = strip.image!.data;
+  const counts = strip.counts;
+  let run = 0;
+  for (let c = 0; c < cols; c++) {
+    run += strip.diff[c];
+    counts[c] = run;
+    for (let g = 0; g < groups; g++) Run[g] += Tally.diff[g * (cols + 1) + c];
+    if (run <= 0) continue;
+    let color: number;
+    if (continuous) {
+      if (!(Run[1] > 0)) continue;
+      Mean[0] = Run[0] / Run[1];
+      const at = lay.color!.at(MeanDatum);
+      if (typeof at !== 'number') continue;
+      color = at;
+    } else {
+      let best = -1;
+      for (let g = 0; g < groups; g++) if (Run[g] > 0.5 && (best < 0 || Run[g] > Run[best])) best = g;
+      if (best < 0) continue;
+      color = GroupFill[best];
+    }
+    data[4 * c] = color >>> 24;
+    data[4 * c + 1] = (color >>> 16) & 0xff;
+    data[4 * c + 2] = (color >>> 8) & 0xff;
+    data[4 * c + 3] = color & 0xff;
+  }
+  lay.density = strip.image;
+  return true;
 }
 
 /** A column's centre, held in an array (a fractional number passed to a call that is not inlined is boxed). */
@@ -113,7 +206,7 @@ export function paintStrip(
   let max = 0;
   let run = 0;
   // a group's gap (a text's) holds no position: its columns stay clear, as the cells beside it leave it (every drawn
-  // column then has a position to hit, _spec/README.md "Render", Emphasis, The hover contract)
+  // column then has a position to hit, _spec/render.md "Render", Emphasis, The hover contract)
   const gaps = axis !== undefined && axis.gsize > 0;
   const dpr = axis?.dpr ?? 1;
   const x0 = axis?.x0 ?? 0;

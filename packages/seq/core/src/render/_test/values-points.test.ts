@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A value's color at full strength, a line's dots and the `points` encoding (_spec/README.md "Render", Layer types,
+// A value's color at full strength, a line's dots and the `points` encoding (_spec/render-layer-types.md "Render", Layer types,
 // `values`): a color from the value is drawn as the scheme gives it (the legend's swatches), a uniform series keeps the
 // tints; a line and an area show a dot a value from 6 px a value; `points` is dots only, a thin mark a device column
 // below a pixel a value; a missing value has neither; the export draws the canvas's dots.

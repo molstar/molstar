@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The view's model (_spec/README.md "ViewModel"): the view shown, a viewport per section, scroll groups on equal axes
+// The view's model (_spec/models.md "ViewModel"): the view shown, a viewport per section, scroll groups on equal axes
 // of one layout (EC-113), each move's arithmetic its section's layout's (`SectionNav`, through the placement the last
 // frame gave it), follows through the resolved view's follow path (EC-113, EC-114), a move asked of a follower carried back
 // to its leader (`follow.followerMoves`: `lead`), viewports kept across updates (EC-111) and moves before a width kept
@@ -20,6 +20,8 @@ import {
   type SectionLayoutType,
   type SectionNav,
   type StepDir,
+  groupsLoaded,
+  loadGroups,
   TracksLayout,
 } from '@molstar/seq-core/render';
 import type { Location } from '@molstar/seq-core/query';
@@ -95,13 +97,13 @@ export interface Viewport {
   readonly pieces?: readonly number[];
   /**
    * px a position, where the layout reads one (text: the letter size; none: its preset's). Each layout reads the
-   * record its way (_spec/README.md "ViewModel", Layouts): text's `start` is its anchor, its `end` an estimate.
+   * record its way (_spec/models.md "ViewModel", Layouts): text's `start` is its anchor, its `end` an estimate.
    */
   readonly scale?: number;
   /** A grid's own y window (`follow_y: none`), offsets down its y axis; absent: the whole axis, or y follows. */
   readonly y?: { readonly start: number; readonly end: number };
   /**
-   * Its folded track groups by id, the session's (_spec/README.md "ViewModel", Groups); absent: each group's
+   * Its folded track groups by id, the session's (_spec/models.md "ViewModel", Groups); absent: each group's
    * `collapsed`. Compared by identity.
    */
   readonly groups?: readonly string[];
@@ -110,7 +112,7 @@ export interface Viewport {
 }
 
 /**
- * Where the models read what a layout's arithmetic needs (_spec/README.md "ViewModel", Layouts): a section's placement
+ * Where the models read what a layout's arithmetic needs (_spec/models.md "ViewModel", Layouts): a section's placement
  * in the last frame (text: its lines and their heights), the layouts by name, the least px a position (text: the
  * letters' threshold).
  */
@@ -142,17 +144,19 @@ export class ViewModel extends ReactiveModel {
   /** The resolved view shown, undefined when the spec has none. */
   readonly resolved: ReadonlyState<ResolvedView | undefined>;
 
-  /** The jumps' history (_spec/README.md "ViewModel", History): the viewports each jump left, and those back left. */
+  /** The jumps' history (_spec/models.md "ViewModel", History): the viewports each jump left, and those back left. */
   private readonly _steps = new JumpSteps();
   private readonly _jumps = new State(0);
   private readonly _bands = new ViewBands();
   /** Every band's own viewport by its track's address: a rows band's scroll, row zoom and folds. */
   readonly bands: ReadonlyState<Bands> = this._bands.bands;
   private readonly _folds = new ViewGroupFolds();
-  /** Each section's folded track groups, the session's sets (_spec/README.md "ViewModel", Groups). */
+  /** Each section's folded track groups, the session's sets (_spec/models.md "ViewModel", Groups). */
   readonly groupFolds: ReadonlyState<GroupFolds> = this._folds.folds;
   private readonly _sectionFolds = new ViewSectionFolds();
-  /** Each section the reader folded to its line or opened (_spec/README.md "ViewModel", Groups: a section's fold). */
+  /** The sections folded while render's groups chunk loads: set when it lands, unless a later call changed them. */
+  private readonly _foldsLoading = new Map<string, boolean>();
+  /** Each section the reader folded to its line or opened (_spec/models.md "ViewModel", Groups: a section's fold). */
   readonly sectionFolds: ReadonlyState<SectionFolds> = this._sectionFolds.folds;
   /** How many steps back and forward the view's history holds. */
   readonly history: ReadonlyState<ViewHistory> = this._steps.history;
@@ -204,7 +208,7 @@ export class ViewModel extends ReactiveModel {
 
   /**
    * Where a section's placement in the last frame comes from (the viewer's frames): each move asked of a section is
-   * then its layout's arithmetic over it (_spec/README.md "ViewModel", Layouts); without one, a window of offsets.
+   * then its layout's arithmetic over it (_spec/models.md "ViewModel", Layouts); without one, a window of offsets.
    */
   setLayoutSource(source: LayoutSource): void {
     this._layouts = source;
@@ -277,7 +281,7 @@ export class ViewModel extends ReactiveModel {
 
   /**
    * Sets a leading section's viewport as given (offsets: a story step's view, an animation left where it was drawn):
-   * its window, its letter size and its top, then clamped as any move; no history step (_spec/README.md "ViewModel",
+   * its window, its letter size and its top, then clamped as any move; no history step (_spec/models.md "ViewModel",
    * Stories). False when the section does not lead (a follower follows) or cannot move.
    */
   setViewport(
@@ -386,7 +390,7 @@ export class ViewModel extends ReactiveModel {
   }
 
   /**
-   * `panPx` of one section and what follows it or shares its group, carried through no lock (_spec/README.md "ViewModel",
+   * `panPx` of one section and what follows it or shares its group, carried through no lock (_spec/models.md "ViewModel",
    * Locks: the bridge chunk carries a gesture through them, each section moved once).
    * @internal
    */
@@ -519,7 +523,7 @@ export class ViewModel extends ReactiveModel {
   // ---- the history of jumps ----
 
   /**
-   * The last jump (_spec/README.md "ViewModel", History, The last jump): its count (`jumps`), kind, the Location it named
+   * The last jump (_spec/models.md "ViewModel", History, The last jump): its count (`jumps`), kind, the Location it named
    * and its duration; set before `jumps` moves, so a listener of `jumps` reads it. Undefined before the first.
    */
   get lastJump(): LastJump | undefined {
@@ -557,7 +561,7 @@ export class ViewModel extends ReactiveModel {
   }
 
   /**
-   * Every group's range and every band's scroll now, as `jump` keeps them (_spec/README.md "ViewModel", History): what
+   * Every group's range and every band's scroll now, as `jump` keeps them (_spec/models.md "ViewModel", History): what
    * a gesture that moves by hand reads at its press, to `record` on its release when it went far (a navigator's drag).
    */
   snapshot(options?: { readonly includes?: boolean }): ViewSnapshot {
@@ -642,6 +646,19 @@ export class ViewModel extends ReactiveModel {
    * move kept by the next jump's step, as a group's fold. False when it already was so.
    */
   setSectionFolded(section: string, folded: boolean | undefined): boolean {
+    // its line is drawn by render's groups chunk, which a spec with no group and no `folded` has not loaded: the fold
+    // waits for it, so the frame it publishes draws the line (_spec/behaviors.md "Behaviors", Groups); a later call wins
+    if (folded === true && !groupsLoaded()) {
+      if (this.isSectionFolded(section) || this._foldsLoading.get(section) === true) return false;
+      this._foldsLoading.set(section, true);
+      void loadGroups().then(() => {
+        if (this._foldsLoading.get(section) !== true) return;
+        this._foldsLoading.delete(section);
+        if (!this.isRetired) this.setSectionFolded(section, true);
+      });
+      return true;
+    }
+    this._foldsLoading.delete(section);
     if (!this._sectionFolds.set(section, folded)) return false;
     this._publish();
     return true;
@@ -763,7 +780,7 @@ export class ViewModel extends ReactiveModel {
   }
 
   /**
-   * What a section's layout's arithmetic reads (_spec/README.md "ViewModel", Layouts): its axis's total, its group's
+   * What a section's layout's arithmetic reads (_spec/models.md "ViewModel", Layouts): its axis's total, its group's
    * width (`g`) or its own, its placement in the last frame; undefined while it cannot be placed (no length or width):
    * a move is then an intent, a window of offsets.
    */
@@ -797,7 +814,7 @@ export class ViewModel extends ReactiveModel {
   }
 
   /**
-   * A ring nobody follows has no window: its zoom and pan are idle (_spec/README.md "ViewModel", Layouts), so the
+   * A ring nobody follows has no window: its zoom and pan are idle (_spec/models.md "ViewModel", Layouts), so the
    * viewport it keeps never narrows out of sight. A loop over the order: a wheel allocates nothing.
    */
   private _idleRing(section: string): boolean {
@@ -830,7 +847,7 @@ export class ViewModel extends ReactiveModel {
   }
 
   /**
-   * A move asked of a follower moves its leader (_spec/README.md "ViewModel", Follow): the follower's asked `[start,
+   * A move asked of a follower moves its leader (_spec/models.md "ViewModel", Follow): the follower's asked `[start,
    * end)` carried back through the follow (`leaderRange`; `ms`, `me`: which way each end moved, `delta`: a pan's). A
    * leader that follows passes the move on up the chain, bounded by `_leading`.
    */
@@ -848,7 +865,7 @@ export class ViewModel extends ReactiveModel {
   }
 
   /**
-   * A grid's y that moves apart from x (_spec/README.md "ViewModel", Grids): its own window (`follow_y: none`) or a
+   * A grid's y that moves apart from x (_spec/models.md "ViewModel", Grids): its own window (`follow_y: none`) or a
    * section it follows (`follow_y: <section>`); undefined when y shows x's window (`follow_y: x`) or there is no y.
    */
   private _yOf(section: string): { s: SectionState; total: number; lead?: SectionState } | undefined {
@@ -1033,7 +1050,7 @@ export class ViewModel extends ReactiveModel {
   private _stopFree = false;
 
   /**
-   * `navigate.acrossBlocks: stop` on a row of blocks (_spec/README.md "ViewModel", Blocks): the window kept in one
+   * `navigate.acrossBlocks: stop` on a row of blocks (_spec/models.md "ViewModel", Blocks): the window kept in one
    * block: after a jump the block holding its centre, else the one it was kept in, else its start's; its
    * width at most the block's, its ends inside it (a fit: the whole block). True when it applies.
    */

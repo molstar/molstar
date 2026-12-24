@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The axis in the viewer (_spec/README.md "Commands", "ViewModel" History, "Bindings"): `section.reverse` and
+// The axis in the viewer (_spec/commands.md "Commands", "ViewModel" History, "Bindings"): `section.reverse` and
 // `section.collapse` as patches with their keys in `view.keys`; back and forward across them landing on the same
 // positions; a pan whose window ends on a break showing nothing hidden; hits on a reversed collapsed axis with residue
 // rows through each reader (the cursor, a drag, a click's selection, the focus); a break's hit target.

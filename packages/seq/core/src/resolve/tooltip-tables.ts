@@ -15,7 +15,7 @@ import {
 } from '@molstar/core/repr/tree';
 import { DefaultSpecBounds, type TooltipSchema } from '@molstar/seq-core/lang';
 
-// Tooltip tables as data (_spec/README.md "Resolve", Tooltip tables): a by-range tooltip's `ranges` table, inline
+// Tooltip tables as data (_spec/resolve.md "Resolve", Tooltip tables): a by-range tooltip's `ranges` table, inline
 // `rows` or a `source`'s, is an annotation at the tooltip's address, read through the store as every data is (inline
 // too: one entry over the whole system, indexed there). Tier 1 holds the tooltip resolved to references, never rows.
 // An `address` table and MVS's schemas are read whole by the reader that shows them (`tooltipsAt`): no store entry.
@@ -111,7 +111,7 @@ export const MvsSchemaColumns: Readonly<Record<Exclude<TooltipSchema, 'ranges' |
 };
 
 /**
- * The tooltips' `seq.resolve.tooltip.*` codes (_spec/README.md "Resolve", Tooltip tables): a catalog of their own,
+ * The tooltips' `seq.resolve.tooltip.*` codes (_spec/resolve.md "Resolve", Tooltip tables): a catalog of their own,
  * loaded with the tooltips (a reader of a spec without one loads none of it).
  */
 export const TooltipIssues = defineIssues('seq.resolve.tooltip', {

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `navigate` behavior (_spec/README.md "Behaviors"): drags, wheels and pinches to viewports through the bindings
+// The `navigate` behavior (_spec/behaviors.md "Behaviors"): drags, wheels and pinches to viewports through the bindings
 // (`pan`, `zoom`), and the view's moves as commands for the keymap and the menu. Wheel deltas within a frame are
 // applied once, at the frame (`DomHost`), when `navigate.coalesceWheel`. A move asked of a follower is the view model's
 // to carry to its leader, ignore or detach (`follow.followerMoves`). A focus and a fit are jumps (the view's history:
@@ -166,7 +166,7 @@ export function navigateBehavior(
   /**
    * A double-click's focus: a jump; on what the view already shows focused, back (`view.backOnFocused`). On a grid's
    * cell a step zoom about it on both axes, their ratio kept, a step of the history each (again: further; back: undone)
-   * (_spec/README.md "Input"): a jump to both positions would re-centre, never zoom.
+   * (_spec/behaviors.md "Input"): a jump to both positions would re-centre, never zoom.
    */
   const focus = (section: string, ctx: NavigateContext): boolean | string => {
     if (ctx.cell && ctx.at !== undefined)

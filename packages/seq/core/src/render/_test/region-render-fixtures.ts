@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Region reads' render fixtures (_spec/README.md "Render", The grid layer: by region; The matrix layer): a symmetric
+// Region reads' render fixtures (_spec/render-bridges.md "Render", The grid layer: by region; The matrix layer): a symmetric
 // contact map at two levels, links between hotspots at three levels, genotypes with a long deletion over items and bins, generated, in the `seq` format.
 
 import { PCG } from '@molstar/core/data/util/hash-functions';

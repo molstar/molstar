@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A categorical grid's card (EC-35; _spec/README.md "Behaviors", hoverCard): a cell named by its two members' labels
+// A categorical grid's card (EC-35; _spec/behaviors.md "Behaviors", hoverCard): a cell named by its two members' labels
 // and its value, whatever order the axes show them in.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

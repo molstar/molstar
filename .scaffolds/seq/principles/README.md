@@ -3,7 +3,7 @@
 `packages/seq` is a new implementation of Seq\*: SeqViewSpec, the language for sequence views, with its model and its
 viewer, in the Mol\* v6 repository. `.scaffolds/seq/` is its instance of the principles package, and this README is the
 manifest the `principles-router` skill reads. It governs `packages/seq/` and `.scaffolds/seq/` only; the rest of the repository
-follows its root `AGENTS.md` and `.v6/`, which win where both speak about the same thing.
+follows its root `AGENTS.md`, which wins where both speak about the same thing.
 
 **`.scaffolds/seq/` is a development scaffold**, kept, and never cited by code ([../AGENTS.md](../AGENTS.md)); what
 the code follows is in the packages' `_spec/`.
@@ -58,7 +58,7 @@ applies them; the evidence behind each line is in the [records](../records/READM
 
 - **workspace**, **layout**: not adopted, and removed from `.scaffolds/principles/`; citations of their ids read "not
   adopted here". The root `AGENTS.md` and `check:workspace` govern the toolchain, tree and package rules.
-- **architecture**: `packages/{core,io,model,graphics}` and `packages/ui` play `lib/`; Seq\* is the product
+- **architecture**: `packages/{core,io,model,graphics}` and `packages/ui/core` play `lib/`; Seq\* is the product
   (`packages/seq/*`). The root package rules win where they differ.
 - **testing**: the tiers are the repository's three lanes (quick, medium, heavy; root `AGENTS.md`); allocation and heap
   guards only on the draw and hover hot loops. A gesture or a DOM part is tested through its story's composition with

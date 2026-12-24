@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The selection and the highlight channels (_spec/README.md "SelectionModel and HighlightModel"): session state, as
+// The selection and the highlight channels (_spec/models.md "SelectionModel and HighlightModel"): session state, as
 // addresses and Locations, never in the spec. The selection holds element keys and a Location (what is drawn: the
 // Location and the elements' extents), the anchor an extend starts from, and the keyboard cursor; the grammar's gestures
 // (the interaction grammar, by the hit: an item is an element, a cell a position) are methods here, so a binding, a
@@ -82,7 +82,7 @@ export interface Anchor {
 /**
  * The keyboard cursor: a position on a section's system (drawn on every section of that system); on a section of two
  * axes (an alignment's rows, a grid) its row too: `yPosition` on `ySystem` (a data row, a grid's y position), and on
- * rows its `part`, the row's cell or its header (_spec/README.md "SelectionModel and HighlightModel", The cursor).
+ * rows its `part`, the row's cell or its header (_spec/models.md "SelectionModel and HighlightModel", The cursor).
  */
 export interface Cursor {
   readonly section: string;
@@ -584,7 +584,7 @@ export class SelectionModel extends ReactiveModel {
    * the selection, is added to or taken out of what it was when the drag began, or is the anchor's range (its mode).
    * The range's start is the anchor for a later extend (a subtraction keeps the anchor). True when the selection changed.
    * The end it was last at (the same position, item, system and arc) is no move: nothing is made or written (a drag's
-   * warm frame, _spec/README.md "SelectionModel and HighlightModel", Drags).
+   * warm frame, _spec/models.md "SelectionModel and HighlightModel", Drags).
    */
   dragTo(position: number, hit?: Hit, axis?: Axis, arc = false): boolean {
     const d = this._drag;
@@ -674,7 +674,7 @@ export class SelectionModel extends ReactiveModel {
     return this._drag !== undefined;
   }
 
-  // ---- rects: a grid's cells (_spec/README.md "SelectionModel and HighlightModel", Rects) ----
+  // ---- rects: a grid's cells (_spec/models.md "SelectionModel and HighlightModel", Rects) ----
 
   /**
    * A click on a cell of two axes: the selection becomes the cell's rect (`replace`), the rect from the cell anchor to
@@ -763,7 +763,7 @@ export class SelectionModel extends ReactiveModel {
 
   /**
    * Takes out what a host's update removed (addresses of nodes gone, and what is under them): the elements and parts
-   * on them, the anchor and the cursor on one (_spec/README.md "StoreModel", Host updates). True when something was.
+   * on them, the anchor and the cursor on one (_spec/models.md "StoreModel", Host updates). True when something was.
    */
   dropGone(gone: readonly string[]): boolean {
     const value = this._value.value;

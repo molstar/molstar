@@ -22,11 +22,12 @@ import {
   type StructPluginSpec,
   type StructResult,
 } from '@molstar/struct-plugin';
-import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import type {} from '@molstar/struct-plugin/default';
 import type { ControlsDisplay, PanelState } from './commands.js';
 import { type DomCanvasOptions, domCanvasHost } from './dom-canvas-host.js';
 import { domPorts } from './ports.js';
-import { DefaultStructViewerSpec, type StructViewerSpec, type UiTheme } from './spec.js';
+import type { ThemeName } from '@molstar/ui/styles/theme';
+import { DefaultStructViewerSpec, type StructViewerSpec } from './spec.js';
 import { createStructViewer, type StructViewer } from './viewer.js';
 
 /** v5's default state server (`PluginConfig.State.DefaultServer`): where `snapshot-id` reads a saved state. */
@@ -51,7 +52,7 @@ export interface StructHostOptions {
   readonly controls?: ControlsDisplay;
   /** v5's `layoutIsExpanded`: the canvas takes the viewer (`view.expand`). */
   readonly expanded?: boolean;
-  readonly theme?: UiTheme;
+  readonly theme?: ThemeName;
   /** The empty stage's mark (default on). */
   readonly splash?: boolean;
   /** v5's `pdbProvider`: `pdbe` (default), `rcsb`, `pdbj` (`config.data.providers.pdb`). */
@@ -62,9 +63,10 @@ export interface StructHostOptions {
   readonly volumeStreamingServer?: string | null;
   /** v5's `pluginStateServer`: where `snapshot-id` reads (default v5's). */
   readonly stateServer?: string;
-  /** v5's `pixelScale`, `pickScale`, `transparency`, `resolutionMode`: the device settings for this run (over the kept ones, never kept). */
+  /** v5's `pixelScale`, `pickScale`, `pickPadding`, `transparency`, `resolutionMode`: the device settings for this run (over the kept ones, never kept). */
   readonly pixelScale?: number;
   readonly pickScale?: number;
+  readonly pickPadding?: number;
   readonly transparency?: 'blended' | 'wboit' | 'dpoit';
   readonly resolutionMode?: 'auto' | 'scaled' | 'native';
   /** The v6 viewers' `graphicsBackend` (5.x's `preferWebgl1`: `webgl1`), v5's `powerPreference`: the device's. */
@@ -134,6 +136,7 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
   const device: Record<string, unknown> = {};
   if (o.pixelScale !== undefined) device.pixelScale = o.pixelScale;
   if (o.pickScale !== undefined) device.pickScale = o.pickScale;
+  if (o.pickPadding !== undefined) device.pickPadding = o.pickPadding;
   if (o.transparency !== undefined) device.transparency = o.transparency;
   if (o.resolutionMode !== undefined) device.resolutionMode = o.resolutionMode;
   // the device's choice has no plain `webgl` (WebGL2, then WebGL1): the canvas host takes it as given
@@ -145,6 +148,14 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
     config.settings = {
       ...config.settings,
       overrides: { ...overrides, device: { ...overrides.device, ...device } },
+    };
+  }
+  // this visit's: over the theme a store kept, never kept itself
+  if (o.theme !== undefined) {
+    const overrides = config.settings?.overrides ?? {};
+    config.settings = {
+      ...config.settings,
+      overrides: { ...overrides, layout: { ...overrides.layout, theme: o.theme } },
     };
   }
   if (o.debug) config.reporting = { ...config.reporting, log: { ...config.reporting?.log, debug: true } };
@@ -352,10 +363,9 @@ export async function createStructViewerHost(
   const element = typeof target === 'string' ? document.getElementById(target) : target;
   if (!element) throw new Error(`No element with the id "${target}"`);
   const o = init.options ?? {};
-  const plugin = await createStructPlugin(
-    hostPluginSpec(init.pluginSpec ?? DefaultStructPluginSpec(), o),
-    init.ports ?? domPorts(),
-  );
+  // loaded only where none is given: a host with its own composition never carries the default's code
+  const spec = init.pluginSpec ?? (await import('@molstar/struct-plugin/default')).DefaultStructPluginSpec();
+  const plugin = await createStructPlugin(hostPluginSpec(spec, o), init.ports ?? domPorts());
   let viewer: StructViewer;
   try {
     const canvasHost = init.canvasHost === undefined ? hostCanvasHost(o) : init.canvasHost;

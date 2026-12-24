@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The spec's model (_spec/README.md "SpecModel"): revisions are the truth, patches derived. It holds the head commit
+// The spec's model (_spec/models.md "SpecModel"): revisions are the truth, patches derived. It holds the head commit
 // (the spec's immutable root, its revision, its parents), applies `repr` patches with the language, its slots and the
 // `seq.lang` checks of a change (all or nothing; a stale one refused, or rebased when the host opts in), and makes a
 // commit per applied change, keeping the recent roots by revision. Over the root it shows a preview (a patch, applied
@@ -187,7 +187,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
   private readonly _beforeCommit: ((changes: Changes) => void)[] = [];
   private _history: SeqHistory | undefined;
   private _contexts = 0;
-  /** The steps' states, by the revision shown under them and the step (_spec/README.md "SpecModel", Story steps). */
+  /** The steps' states, by the revision shown under them and the step (_spec/models.md "SpecModel", Story steps). */
   /** The story steps' reading and its cache (the `story` option): none, no step is entered (`seq.viewer.step.none`). */
   private readonly _stories: ReturnType<SeqStorySteps['createStoryCache']> | undefined;
   private readonly _story: SeqStorySteps | undefined;
@@ -222,14 +222,14 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
   readonly changed: ReadonlyState<SpecCommit>;
   /**
    * Whether a spec was ever set: false for the empty spec a viewer starts with, true after the first `apply` (a
-   * document loaded, even an equal one). Until then no address names anything, so an address waits (_spec/README.md
+   * document loaded, even an equal one). Until then no address names anything, so an address waits (_spec/models.md
    * "AddressModel").
    */
   readonly loaded: ReadonlyState<boolean>;
 
   /**
    * `lengths`: the lengths the opened sources' coverages give source-backed systems (the viewer's, from its store): the
-   * model is resolved again with them (_spec/README.md "SpecModel"). `parts.story`: how story steps are read (the
+   * model is resolved again with them (_spec/models.md "SpecModel"). `parts.story`: how story steps are read (the
    * viewer's story part, `StoryPart`); none, no step is entered, so a viewer that lists no story bundles none of it.
    */
   constructor(
@@ -361,7 +361,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
   // ---- patches ----
 
   /**
-   * Applies a patch to the root (_spec/README.md "SpecModel"): with the language, its slots and the `seq.lang` checks
+   * Applies a patch to the root (_spec/models.md "SpecModel"): with the language, its slots and the `seq.lang` checks
    * of what it changed; all or nothing; one commit when it changed something. A stale one (its `base` not the current
    * revision) is refused, or rebased through `merge3` when `rebase` (or `edit.rebaseStale`) says so. While a story step
    * is shown, the patch edits the root under it: one naming a node only the step makes is refused, one that sets a key
@@ -392,7 +392,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
   }
 
   /**
-   * Shows a frame over what is shown (_spec/README.md "SpecModel", The frame slot): an animation's transient spec, no
+   * Shows a frame over what is shown (_spec/models.md "SpecModel", The frame slot): an animation's transient spec, no
    * patch, no revision, no history step; undefined leaves it, what was composed shown again.
    */
   setFrame(root: Node | undefined): void {
@@ -642,7 +642,7 @@ export class SpecModel extends ReactiveModel implements SeqHistoryParticipant {
   // ---- previews ----
 
   /**
-   * Shows a gesture's patch over the root without committing it (_spec/README.md "SpecModel", Previews): normalized
+   * Shows a gesture's patch over the root without committing it (_spec/models.md "SpecModel", Previews): normalized
    * and validated, not the language's own checks. A later call replaces it (it is made from the root, not from the
    * last preview). Refused, nothing changes. When the root changes, it is applied again over the new root, and
    * dropped when it no longer applies.

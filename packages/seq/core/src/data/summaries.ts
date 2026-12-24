@@ -30,7 +30,7 @@ import {
   untilAborted,
 } from './summaries-region.js';
 
-// Summaries (_spec/README.md "Data", Summaries): a source that serves level 1 only gets coarser levels for its values,
+// Summaries (_spec/data.md "Data", Summaries): a source that serves level 1 only gets coarser levels for its values,
 // pairs and grids, so a layer zoomed out reads a coarse level and stays within the store's tile bound. Values: a system
 // of known length up to `maxLength` gets a pyramid, read whole once at level 1 (checked as any answer), every level
 // built from the one below, then the level-1 values let go; a longer system's coarse tile is binned on the fly from a
@@ -269,7 +269,7 @@ export function withSummaries(
 
   const read = async (request: RegionRequest, signal: AbortSignal): Promise<RegionAnswer> => {
     if (request.level === 1 || !levels.includes(request.level)) return inner.read(request, signal);
-    // an items tile at any level: the level-1 items of that tile (_spec/README.md "Data", Protocol: items tiles)
+    // an items tile at any level: the level-1 items of that tile (_spec/data.md "Data", Protocol: items tiles)
     if (request.items) return inner.read({ ...request, level: 1, items: undefined }, signal);
     const others = request.shapes.filter((s) => s !== 'values' && s !== 'pairs' && s !== 'grid');
     const tables: { -readonly [K in keyof Tables]: Tables[K] } = {};

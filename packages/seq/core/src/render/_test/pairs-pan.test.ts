@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Arcs on one track while the view moves (_spec/README.md "Render", The pairs layer, Arcs), a junction track's shape:
+// Arcs on one track while the view moves (_spec/render-bridges.md "Render", The pairs layer, Arcs), a junction track's shape:
 // short pairs between long ones, spaced wider than the window. The arcs' scale is the widest span among the pairs
 // within reach of the window (an end in it, or both within `reach` past one edge), so (2) panned a pixel at a time, no
 // arc's points jump as a long pair enters: before the fix the scale counted only the pairs drawn, and a long pair's

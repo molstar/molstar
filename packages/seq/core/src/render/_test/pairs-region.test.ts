@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Pairs read by region (_spec/README.md "Render", The pairs layer): zoomed out, bin pairs each an arc stroked by count
+// Pairs read by region (_spec/render-bridges.md "Render", The pairs layer): zoomed out, bin pairs each an arc stroked by count
 // and hit as its bin; zoomed in past the gate, the items themselves; every bin pair in view its arc (EC-208, EC-171).
 
 import { SeqRuntime } from '@molstar/seq-core/data';

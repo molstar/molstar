@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The addressing codes (_spec/README.md "Addressing", Issues): what an address names once its refs are followed, and
+// The addressing codes (_spec/themes-and-queries.md "Addressing", Issues): what an address names once its refs are followed, and
 // the links that carry addresses. An issue's `address` is the address asked; `places` name what it led to.
 
 import { defineIssues } from '@molstar/core/repr/tree';

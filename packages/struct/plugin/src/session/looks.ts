@@ -7,7 +7,7 @@
 // The looks the session saves and opens (plugin › Canvas › Look and device): the canvas feature's, by engine. Apart
 // from the session's own modules so the canvas feature gives them without loading the session's code (it is lazy).
 
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 
 /** The looks of a plugin's views as the session keeps them: the look only, never the device's settings. */
 export interface SessionLooks {

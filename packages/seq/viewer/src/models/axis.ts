@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An axis's offsets (_spec/README.md "ViewModel"): a viewport is held in offsets along the axis in display order (0
+// An axis's offsets (_spec/models.md "ViewModel"): a viewport is held in offsets along the axis in display order (0
 // at the first position shown), so a range of the system, a cyclic range over the origin, a reversed axis and one
 // with collapsed pieces read alike. Positions and offsets are fractional; the core's view converts between them
 // through the pieces and the direction (one implementation, the renderer's too).

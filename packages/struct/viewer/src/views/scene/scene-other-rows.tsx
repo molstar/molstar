@@ -17,10 +17,13 @@ import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer
 import { Button } from '@molstar/ui/components/button/button';
 import { Pending } from '@molstar/ui/components/button/pending';
 import { Icon, type IconRef } from '@molstar/ui/components/icon/icon';
-import { type ContextMenuItem, openContextMenu } from '@molstar/ui/components/context-menu/context-menu';
+import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import type { TreeRowView } from '@molstar/ui/components/tree/tree';
 import { type Child, getScope, onCleanup, Show } from '@molstar/ui/dom';
-import { PinnedHeader, RowMore, ViewEmpty, ViewRow } from '@molstar/ui/shell/view-frame';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { RowMore } from '@molstar/ui/components/view/row-more';
+import { ViewEmpty } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import { mountPlace } from '../../places.js';
 import type { SceneOtherRowContext, SceneOtherRowOn, SceneOtherRowPart, StructViewContext } from '../../spec.js';
 import { Eye } from './scene-eye.js';
@@ -211,8 +214,8 @@ export class OtherRows {
    * The ⋯ menu: Remove while what the eye made is there (hiding keeps it); Hide while unavailable, which dismisses the
    * row (a later load asks again).
    */
-  menu(row: SceneRow): ContextMenuItem[] {
-    const items: ContextMenuItem[] = [];
+  menu(row: SceneRow): MenuItem[] {
+    const items: MenuItem[] = [];
     if (this.made(row)?.value) {
       items.push({ id: 'remove', label: 'Remove', icon: 'trash-2', run: () => void this.remove(row) });
     }
@@ -404,14 +407,7 @@ function trailing(rows: OtherRows, row: SceneRow, eyeName?: ReadonlyState<string
       <RowMore
         label={`More for ${item.entry.label ?? ''}`}
         when={rows.hasMenu(row)}
-        open={(el) => {
-          const r = el.getBoundingClientRect();
-          openContextMenu(
-            el.closest<HTMLElement>('.msui-root') ?? document.body,
-            { x: r.left, y: r.bottom },
-            rows.menu(row),
-          );
-        }}
+        open={(_, at) => openMenu(at, rows.menu(row))}
       />
     </span>
   );
@@ -506,11 +502,8 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
       ) : null}
       {rows.opens(row) ? (
         <ActionFooter
-          label={rows.openLabel(row)}
+          action={{ label: rows.openLabel(row), reason: rows.refused(row), run: () => void rows.open(row) }}
           busy={busy}
-          disabled={derive(rows.refused(row), (r) => r !== undefined)}
-          reason={rows.refused(row)}
-          onApply={() => void rows.open(row)}
         />
       ) : null}
     </PinnedHeader>

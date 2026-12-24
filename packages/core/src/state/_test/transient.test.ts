@@ -4,7 +4,6 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Map as ImmutableMap } from 'immutable';
 import { describe, expect, it, vi } from 'vitest';
 import { State, StateObject, StateTransform, StateTransformer, StateTree } from '../index.js';
 import { Task } from '@molstar/core/task';
@@ -40,7 +39,7 @@ function newState() {
 }
 
 /**
- * Refs in pairs with equal Immutable hashes ('Aa' and 'BB' hash alike): with more than 8 keys a map is a hashed trie,
+ * Refs in pairs with equal hashes ('Aa' and 'BB' hash alike): past the flat threshold (16 keys) a map is a hashed trie,
  * and the two share a collision node. Generated refs (UUIDs that differ in the last characters) collide this way often.
  */
 const colliding = (n: number) => `n${n >> 1}${n & 1 ? 'Aa' : 'BB'}`;
@@ -60,26 +59,11 @@ function generatedIds() {
   return { reset: () => void (n = 0), restore: () => spy.mockRestore() };
 }
 
-// The workaround in `TransientTree` (`renewOwner`, tree.md §2) is for this. When it fails, Immutable is fixed: see the
-// core TODO.
-it('Immutable writes a set after a delete of a colliding key into the frozen map', () => {
-  const entries: [string, number][] = [
-    ['Aa', 1],
-    ['BB', 2],
-  ];
-  for (let i = 0; i < 10; i++) entries.push([`k${i}`, i]);
-  const frozen = ImmutableMap(entries);
-  const mutable = frozen.asMutable();
-  mutable.delete('Aa');
-  mutable.set('BB', 3);
-  expect(frozen.get('BB')).toBe(3);
-});
-
-/** 10 nodes under the root, then the pair 'pAa' and 'pBB'; each with a dependent */
+/** 16 nodes under the root, then the pair 'pAa' and 'pBB'; each with a dependent */
 async function withPair() {
   const state = newState();
   const b = state.build();
-  for (const ref of [...Array.from({ length: 10 }, (_, i) => `k${i}`), 'pAa', 'pBB']) {
+  for (const ref of [...Array.from({ length: 16 }, (_, i) => `k${i}`), 'pAa', 'pBB']) {
     b.toRoot().apply(Node, { value: 1 }, { ref });
     b.toRoot().apply(Node, { value: 1 }, { ref: `${ref}-dep`, dependsOn: [ref] });
   }
@@ -179,7 +163,7 @@ describe('a transient tree after a removal', () => {
     const tree = b.getTree();
     expect(tree.children.get(StateTransform.RootRef).toArray()).toEqual(['a', 'b']);
     expect(inconsistencies(tree)).toEqual([]);
-    expect(state.tree.children.get(StateTransform.RootRef).size).toBe(24);
+    expect(state.tree.children.get(StateTransform.RootRef).size).toBe(36);
   });
 });
 

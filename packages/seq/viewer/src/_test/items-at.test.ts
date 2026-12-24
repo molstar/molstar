@@ -33,6 +33,7 @@ const describer = () =>
     new Describer({
       layout: () => ({}) as never,
       view: { model: { value: { systems: new Map() } } },
+      store: { currentOverlay: () => undefined },
     } as unknown as DescribeSource) as unknown as { _words: { itemsAt: (s: never, p: number) => unknown[] } }
   )._words;
 

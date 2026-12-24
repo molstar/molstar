@@ -64,9 +64,9 @@ The list as slice 0's spike found it, with the lane of the slicing plan that wra
 
 | Where | The reads | Moved by |
 |---|---|---|
-| `@molstar/plugin` (core) | the volume-streaming header; the EMDB and PDBe APIs (`emdb.ts`); particle-pack range reads | slice-1, VOL-PART |
-| `@molstar/plugin` (core) | the AlphaFold DB API | slice-1, DATA |
-| `@molstar/plugin` (core) | snapshot upload, fetch and open-URL | slice-1, SESS |
+| `@molstar/engine` (core) | the volume-streaming header; the EMDB and PDBe APIs (`emdb.ts`); particle-pack range reads | slice-1, VOL-PART |
+| `@molstar/engine` (core) | the AlphaFold DB API | slice-1, DATA |
+| `@molstar/engine` (core) | snapshot upload, fetch and open-URL | slice-1, SESS |
 | `@molstar/graphics` | `loadImage` and `decodeImage` accept URLs | slice-1, CANVAS |
 | extensions | Model Archive (PAE, the AlphaFold DB) | slice-3, MA |
 | extensions | Zenodo, G3D | slice-3, IMPORTS |
@@ -270,14 +270,14 @@ before the prompt); `privateNetwork: 'allow'` (an intranet host) does; carried a
 
 | Decision | Where |
 |---|---|
-| Origins on every read | plugin › Security › Origins |
-| The policy over the assets port; refusals are issues | plugin › Security › Policy |
-| Defaults by host | plugin › Security › Defaults |
-| What a file may cause; no code; nothing sent | plugin › Security › Files |
-| Bounds | plugin › Security › Bounds |
-| Safe links | plugin › Commands › Links |
+| Origins on every read | plugin/security › Security › Origins |
+| The policy over the assets port; refusals are issues | plugin/security › Security › Policy |
+| Defaults by host | plugin/security › Security › Defaults |
+| What a file may cause; no code; nothing sent | plugin/security › Security › Files |
+| Bounds | plugin/security › Security › Bounds |
+| Safe links | plugin/commands › Commands › Links |
 | Plain text from data | viewer › Text from data |
-| Error codes | plugin › Errors › Security |
+| Error codes | plugin/reporting › Errors › Security |
 
 ## Features
 

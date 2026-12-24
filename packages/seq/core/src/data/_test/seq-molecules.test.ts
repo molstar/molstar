@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The seq format's molecule, compound and complex tables (_spec/README.md, Data, The seq format): a source's nodes of
+// The seq format's molecule, compound and complex tables (_spec/data.md, Data, The seq format): a source's nodes of
 // the molecule kinds carry their typed tables through a file, JSON and MessagePack, and read back as nodes the
 // language takes under `data`, checked by its rules as every dynamic node is.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The zoom of a ring nobody follows is a cut (_spec/README.md "Input", The ring's zoom is a cut): Cmd/Ctrl+wheel in over
+// The zoom of a ring nobody follows is a cut (_spec/behaviors.md "Input", The ring's zoom is a cut): Cmd/Ctrl+wheel in over
 // a chromosome opens it (`section.include`, one patch, one undo step), out over an opened one shows every block again,
 // one cut a gesture, the hole says once what the ring shows and changes nothing; a followed ring keeps its window's zoom.
 

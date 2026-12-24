@@ -8,8 +8,16 @@
  * which under the MIT License, Copyright © 2010-2021 three.js authors
  */
 
-// no bumps on direct volumes (no bump uniforms, as on WebGPU): a substance layer sets only their material
+// no bumps on direct volumes (no bump uniforms, as on WebGPU): a substance layer sets only their material. The levels'
+// debug tint (\`uDebugLevels\`) in place of the material's color, lit as it: a draw's level (\`uLodIndex\`), red for level
+// 0 to blue for 5 and coarser (\`levelTintColor\` on WebGPU)
 export const apply_light_color = `
+#if !defined(dGeometryType_directVolume)
+    if (uDebugLevels && uLodIndex >= 0.0) {
+        float levelHue = clamp(uLodIndex, 0.0, 5.0) / 5.0 * (2.0 / 3.0);
+        material.rgb = clamp(abs(fract(vec3(levelHue) + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+    }
+#endif
 #if defined(dIgnoreLight)
     #if (defined(dBump) || defined(dSubstance)) && !defined(dGeometryType_directVolume)
         if (uBumpFrequency > 0.0 && uBumpAmplitude > 0.0 && bumpiness > 0.0) {

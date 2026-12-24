@@ -17,7 +17,7 @@ import { type LettersLay } from '@molstar/seq-core/render';
 import { ExampleViews } from '@molstar/seq-examples';
 import { legendRows } from '@molstar/seq-viewer/legends';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, it, vi } from 'vitest';
 import { openExample } from './draw-checks.js';
 
 /** The views the sweep leaves out, each with why (as `empty-wells.test.ts`). */

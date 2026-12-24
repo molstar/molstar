@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PluginContext } from '@molstar/plugin/context';
-import type { PluginSpec } from '@molstar/plugin/spec';
+import type { PluginContext } from '@molstar/engine/context';
+import type { PluginSpec } from '@molstar/engine/spec';
 import { EngineBridge, type EngineBridgeOptions } from './bridge.js';
 import { EngineLoop } from './loop.js';
 import {

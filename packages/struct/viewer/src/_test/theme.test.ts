@@ -12,7 +12,8 @@ import { styleText } from '@molstar/ui/styles/registry';
 import { Color } from '@molstar/core/util/color';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { CanvasCardModel } from '../views/looks/canvas-card-model.js';
-import { createStructViewer, DefaultStructViewerSpec, nextTheme, UiThemes, ViewerCss, ViewerRoot } from '../index.js';
+import { createStructViewer, DefaultStructViewerSpec, ViewerCss, ViewerRoot } from '../index.js';
+import { nextTheme, ThemeNames } from '@molstar/ui/styles/theme';
 import { defaultPlugin, mountViewer } from './fixture.js';
 
 // UI themes and style isolation (F-THEME-1, F-THEME-2; viewer › Themes).
@@ -33,7 +34,7 @@ const theme = () => (plugin.models.settings.group('layout').value as { theme?: s
 
 describe('UI themes', () => {
   it("F-THEME-1: light, dark, blue, high contrast, auto; the spec's until changed, then kept; the root follows", async () => {
-    expect(UiThemes).toEqual(['auto', 'light', 'dark', 'blue', 'contrast']);
+    expect(ThemeNames).toEqual(['auto', 'light', 'dark', 'blue', 'contrast']);
     expect(nextTheme('contrast')).toBe('auto');
     const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'blue' });
     try {
@@ -94,6 +95,104 @@ describe('UI themes', () => {
     }
   });
 
+  it("Settings' Background row shows the color the canvas shows; Transparent leaves it the theme's", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    const card = new CanvasCardModel(fresh);
+    const color = () => (card.form('background').values.value as { color: number }).color;
+    try {
+      await fresh.settle();
+      expect(fresh.models.canvas.look().value.background.color).not.toBe(0xffffff);
+      expect(color()).toBe(0xffffff);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
+      await fresh.settle();
+      expect(color()).toBe(0x000000);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'light' } });
+      await fresh.settle();
+      card.form('background').set('transparent', true);
+      await fresh.settle();
+      expect(fresh.models.canvas.look().value.background.transparent).toBe(true);
+      expect(fresh.models.canvas.backgroundSet().value).toBe(false);
+      expect(fresh.models.canvas.shownBackground().value).toBe(0xffffff);
+      expect(color()).toBe(0xffffff);
+    } finally {
+      card.dispose();
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
+  it("Settings' Background row: black, the look's own color, is picked over the theme's white; white and black after it", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    const card = new CanvasCardModel(fresh);
+    const canvas = fresh.models.canvas;
+    const form = card.form('background');
+    /** What the canvas draws, and what the row says. */
+    const both = () => [
+      canvas.shownBackground().value ?? canvas.committedLook().value.background.color,
+      (form.values.value as { color: number }).color,
+    ];
+    const pick = async (color: number) => {
+      form.set('color', Color(color));
+      await fresh.settle();
+    };
+    try {
+      await fresh.settle();
+      const standard = canvas.committedLook().value.background.color as number;
+      expect(both()).toEqual([0xffffff, 0xffffff]);
+      await pick(standard);
+      expect(canvas.backgroundSet().value).toBe(true);
+      expect(both()).toEqual([standard, standard]);
+      // the theme's own white, on purpose: it stays in a dark theme
+      await pick(0xffffff);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'dark' } });
+      await fresh.settle();
+      expect(both()).toEqual([0xffffff, 0xffffff]);
+      await fresh.commands.run('settings.set', { area: 'layout', values: { theme: 'light' } });
+      // undone: the black picked first, then the look no person set, the theme's again; black is picked once more
+      await fresh.commands.run('history.undo', {});
+      await fresh.settle();
+      expect(both()).toEqual([standard, standard]);
+      await fresh.commands.run('history.undo', {});
+      await fresh.settle();
+      expect(canvas.backgroundSet().value).toBe(false);
+      expect(both()).toEqual([0xffffff, 0xffffff]);
+      await pick(standard);
+      expect(both()).toEqual([standard, standard]);
+    } finally {
+      card.dispose();
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
+  it("Settings' Background row dragged and cancelled: the theme's background again, followed", async () => {
+    const fresh = await defaultPlugin();
+    const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'light' });
+    const card = new CanvasCardModel(fresh);
+    const canvas = fresh.models.canvas;
+    const form = card.form('background');
+    try {
+      await fresh.settle();
+      const before = canvas.committedLook().value.background.color;
+      form.begin('color');
+      form.set('color', Color(0x336699));
+      await fresh.settle();
+      form.cancel('color');
+      await fresh.commands.transactions.idle();
+      await fresh.settle();
+      expect(canvas.committedLook().value.background.color).toBe(before);
+      expect(canvas.backgroundSet().value).toBe(false);
+      expect(canvas.shownBackground().value).toBe(0xffffff);
+      expect((form.values.value as { color: number }).color).toBe(0xffffff);
+    } finally {
+      card.dispose();
+      await m.close();
+      await fresh.dispose();
+    }
+  });
+
   it("Settings' Background row is the person's: its color shows in either theme, the theme's no longer over it", async () => {
     const fresh = await defaultPlugin();
     const m = await mountViewer(fresh, { ...DefaultStructViewerSpec(), theme: 'dark' });
@@ -130,6 +229,26 @@ describe('UI themes', () => {
       expect(m.viewer.stage.background.value).toBe(before.background);
       expect(m.viewer.stage.ink.value.theme).toBe(before.ink);
       expect(before.ink).toBe('light');
+    } finally {
+      await m.close();
+    }
+  });
+});
+
+describe('high contrast', () => {
+  it('the chrome over a dark canvas is high contrast as the panels are; over a light one, light', async () => {
+    const m = await mountViewer(plugin, { ...DefaultStructViewerSpec(), theme: 'contrast' });
+    try {
+      await plugin.commands.run('canvas.set', { look: { background: { color: 0x000000 } } });
+      await plugin.settle();
+      flush();
+      const ink = m.el.querySelector('[data-msui-stage] [data-msui-theme]')!;
+      expect(m.viewer.stage.ink.value.theme).toBe('contrast');
+      expect(ink.getAttribute('data-msui-theme')).toBe('contrast');
+      await plugin.commands.run('canvas.set', { look: { background: { color: 0xffffff } } });
+      await plugin.settle();
+      flush();
+      expect(ink.getAttribute('data-msui-theme')).toBe('light');
     } finally {
       await m.close();
     }

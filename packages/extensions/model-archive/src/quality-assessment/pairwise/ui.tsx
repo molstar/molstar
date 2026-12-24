@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2024 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2024-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -16,13 +16,13 @@ import {
 } from '@molstar/model/model/structure';
 import { AtomicHierarchy } from '@molstar/model/model/structure/model/properties/atomic';
 import { atoms } from '@molstar/model/model/structure/query/queries/generators';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/plugin/state/transforms/structure/effects/overpaint';
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { ScatterPlotSvg } from '@molstar/plugin-ui/controls/icons';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { OverpaintStructureRepresentation3DFromBundle } from '@molstar/engine/state/transforms/structure/effects/overpaint';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { ScatterPlotSvg } from '@molstar/plugin-ui-v5/controls/icons';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
+import { PluginContext } from '@molstar/engine/context';
 import { StateBuilder, StateTransform } from '@molstar/core/state';
 import { round } from '@molstar/core/util';
 import { Color } from '@molstar/core/util/color';

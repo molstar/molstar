@@ -11,11 +11,11 @@ import { squircleRadius } from './squircle.js';
 import type { RowsLay } from './rows-lay.js';
 import { branchRect, branchWidth, drawWedges, within } from './rows-draw.js';
 
-// The rows layer's emphasis along y (_spec/README.md "Render", The rows layer, Emphasis along y; Hover): the hovered
+// The rows layer's emphasis along y (_spec/render-rows.md "Render", The rows layer, Emphasis along y; Hover): the hovered
 // row, cell and clade, the selection's rows and cells, the keyboard cursor, a row column's cell read whole (`tip`).
 
 /**
- * A row column's cell cut short, read whole in the `tip` pass (_spec/README.md "Render", The rows layer, Emphasis along
+ * A row column's cell cut short, read whole in the `tip` pass (_spec/render-rows.md "Render", The rows layer, Emphasis along
  * y): the one cell under the pointer (a header hit naming it), never from a hover on the row's data or label; the
  * keyboard cursor on a row's header reads all of its row's. A function of its own (measured: no boxing).
  */
@@ -102,7 +102,7 @@ function hoverCell(lay: RowsLay, out: PassWriter, i: number, ink: number) {
 }
 
 /**
- * A hovered clade (_spec/README.md "Render", The rows layer, Hover): its branches in the hover ink, one band over each
+ * A hovered clade (_spec/render-rows.md "Render", The rows layer, Hover): its branches in the hover ink, one band over each
  * run of its rows in the order (a folded clade's summary row alone), a pinned row's band too.
  */
 function hoverClade(lay: RowsLay, out: PassWriter, key: string, ink: number) {
@@ -270,7 +270,7 @@ function paintRow(lay: RowsLay, out: PassWriter, i: number, ranges: ArrayLike<nu
 }
 
 /**
- * The keyboard cursor on a cell of two axes (_spec/README.md "Render", The rows layer), on its own section: its cell, or
+ * The keyboard cursor on a cell of two axes (_spec/render-rows.md "Render", The rows layer), on its own section: its cell, or
  * its row's header (the label column, `labelX` to `numberX`), outlined in the neutral ink, a squircle by the cell (every
  * emphasis a squircle) inside it by half its width, square on a side the view or the band cuts and below the minimum. A
  * folded row's at its summary row, a hidden one's at the nearest row shown (`cursorRow`); a pinned row's in the band and

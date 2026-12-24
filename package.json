@@ -13,7 +13,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "lint": "biome lint . && node scripts/workspace/test-exports.mjs && node scripts/workspace/export-star-cycles.mjs && node packages/struct/viewer/_lint/visual-language.mjs",
+    "lint": "biome lint . && node scripts/workspace/test-exports.mjs && node scripts/workspace/export-star-cycles.mjs && node scripts/workspace/ui-layers.mjs && node packages/struct/viewer/_lint/visual-language.mjs",
     "test:unit": "vitest run",
     "test:medium": "vitest run --mode medium",
     "test:heavy": "vitest run --mode heavy",
@@ -34,6 +34,7 @@
     "check:workspace": "node scripts/workspace/check.mjs && node scripts/workspace/slim-bundle.mjs && node scripts/workspace/registry-compare.mjs && node scripts/workspace/composition-check.mjs && node scripts/workspace/query-language-check.mjs",
     "version:check": "node scripts/workspace/version.mjs --check",
     "version:sync": "node scripts/workspace/version.mjs --write",
+    "graph": "node scripts/workspace/graph.mjs",
     "dev:apps": "node scripts/esbuild/app.mjs --dev --kind app",
     "dev:examples": "node scripts/esbuild/app.mjs --dev --kind example",
     "dev:visual-tests": "node scripts/esbuild/visual-tests.mjs",
@@ -109,7 +110,10 @@
     "Ivan Niukanen <57656076+niukanen1@users.noreply.github.com>",
     "Aniruddha Adak <aniruddhaadak80@users.noreply.github.com>",
     "sixty-66 <puzhexin@foxmail.com>",
-    "Zuolin Cheng"
+    "Zuolin Cheng",
+    "Iván Francés Alcántara <56117446+ifrancesalcantara@users.noreply.github.com>",
+    "Leonardo V Castorina <293820770+leocastorina@users.noreply.github.com>",
+    "tlmreact"
   ],
   "license": "MIT",
   "devDependencies": {
@@ -125,7 +129,6 @@
     "cors": "catalog:",
     "express": "catalog:",
     "h264-mp4-encoder": "catalog:",
-    "immutable": "catalog:",
     "io-ts": "catalog:",
     "mutative": "catalog:",
     "react-markdown": "catalog:",

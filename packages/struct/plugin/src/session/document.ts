@@ -10,7 +10,7 @@
 
 import type { Node, Value } from '@molstar/core/repr/tree';
 import { StateTransform } from '@molstar/core/state';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
 import type { SessionLanguage } from './language.js';

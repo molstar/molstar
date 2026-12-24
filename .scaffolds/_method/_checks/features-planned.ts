@@ -1,3 +1,9 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
 // The features-planned check (the rule "the features table moves with the merges"): a row of
 // the scaffold's features table whose status says "planned" or "to come" fails once every lane of its design is merged
 // in the plan (the lane that builds a feature moves its row in its own change). The rows name designs, not lanes: the
@@ -9,7 +15,7 @@
 // The method's, not an instance's: it reads only the method's plan shape and a features table; a scaffold with no
 // features table passes `--features` to another or does not run it. No instance file: the plan is always given, since
 // a check never names a work folder (§execution-unreferenced).
-// The same file holds the brief check (`--brief`, "items landed, not reported", loop.md Each step 5): a lane's brief
+// The same file holds the brief check (`--brief`, "items landed, not reported"): a lane's brief
 // numbers its items (`1. **<name>**: ...`), and the lane's row in `findings.md` (by the brief's lane id, `# Lane <ID>:`)
 // answers each in its Items cell, `1 ✓ <proof>; 2 ✗ not landed: <where it went>`, or in its Notes cell where the Items
 // cell holds only a count; a range answers each item in it (`1–5 ✓ <proof>`). Lane ids may be hyphenated (`AB-CD-2`),

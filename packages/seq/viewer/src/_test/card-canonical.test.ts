@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A canonical transcript in the hover card and the announcer (_spec/README.md "Hover card"): a source's item whose
+// A canonical transcript in the hover card and the announcer (_spec/composition.md "Hover card"): a source's item whose
 // `canonical` field says `Canonical` or `MANE Select` (GFF3's and GTF's tags) has a Transcript row saying so; an item
 // with none says nothing.
 

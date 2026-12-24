@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A search's letters through the store (_spec/README.md "Search", Letters through the store): a region asked by a want
+// A search's letters through the store (_spec/models.md "Search", Letters through the store): a region asked by a want
 // of its own and waited for, a pending region never read as empty (EC-169), a failed one its target's issue.
 
 import {
@@ -46,6 +46,7 @@ function deferredSource(fail = false) {
           ),
         ),
       ),
+    dispose() {},
   };
   return {
     source,

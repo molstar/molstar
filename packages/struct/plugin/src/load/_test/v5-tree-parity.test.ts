@@ -7,8 +7,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { StateTree } from '@molstar/core/state';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import type { StructPlugin, StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 
@@ -144,7 +144,7 @@ describe('the comparison', () => {
 
   it('a recorded difference is tolerated, a stale or partial record is not', () => {
     const actual = ['a > b', 'a > c'];
-    const spec = 'packages/struct/plugin/_spec/README.md';
+    const spec = 'packages/struct/plugin/_spec/loading.md';
     expect(unrecorded(v5, actual, { missing: ['a > c'], spec })).toEqual({ missing: [], extra: [] });
     expect(unrecorded(v5, actual)).toEqual({ missing: ['a > c'], extra: [] });
     expect(unrecorded(v5, v5, { missing: ['a > c'], spec })).toEqual({ missing: ['a > c'], extra: [] });

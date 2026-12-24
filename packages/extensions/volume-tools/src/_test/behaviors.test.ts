@@ -5,8 +5,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import type { StateTransformer } from '@molstar/core/state';
 import { VolumeMaskBehavior } from '@molstar/volume-tools-extension/mask/behavior';
 import { VolumeSegmentorBehavior } from '@molstar/volume-tools-extension/segmentor/behavior';

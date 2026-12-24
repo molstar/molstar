@@ -19,8 +19,8 @@ import {
   sceneFeatures,
   sceneTestPlugin,
 } from '../../../models/_test/scene-fixture.js';
-import { BoxShape3D } from '@molstar/plugin/state/transforms/shape/box';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+import { BoxShape3D } from '@molstar/engine/state/transforms/shape/box';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import { Shape } from '../../shape/index.js';
 import { Tools } from '../../tools/index.js';
 import { applyToPlacement, HandleScreenSize, handlesFrame, MoveBinding } from '../handles.js';

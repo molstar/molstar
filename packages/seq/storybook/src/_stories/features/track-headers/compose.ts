@@ -13,7 +13,7 @@ import { headerMenuOverlay, headerPartsDom } from '@molstar/seq-viewer/mount-hea
 import { type UiHistory } from '@molstar/seq-viewer/ui-history';
 import type { SeqViewer } from '@molstar/seq-viewer/viewer';
 import type { BehaviorProvider, SeqViewerBehavior, SeqViewerSpec } from '@molstar/seq-viewer/viewer-spec';
-import { lucideCopy } from '@molstar/ui/components/icon/_generated/lucide/copy';
+import { lucideCopy } from '@molstar/ui/components/icon/lucide/copy';
 
 // The track headers' stories, DOM-free (the stories and their headless twins call these): the default spec with the
 // headers behavior's parts drawn or the host's DOM, a host's entry added, a built-in left out, and the boxes a host's

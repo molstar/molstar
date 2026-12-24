@@ -67,7 +67,7 @@ import {
 import type { SeqViewer } from './viewer.js';
 import { BridgeView } from '@molstar/seq-viewer/models/bridge-hooks';
 
-// The viewer's input (_spec/README.md "Input"): pointer, wheel and key events in canvas coordinates (CSS px from the
+// The viewer's input (_spec/behaviors.md "Input"): pointer, wheel and key events in canvas coordinates (CSS px from the
 // canvas's top left), DOM-free, so the mounted UI only translates events and a test drives the same calls. Every
 // gesture goes through the binding table: what a drag, a wheel or a pinch does is the table's, the behaviors do it.
 // Per pointer move nothing is allocated: one hit record and one modifiers record are reused.
@@ -317,7 +317,7 @@ export class ViewerInput {
 
   /**
    * Runs the action a binding scoped to the hit's layer type gives the gesture there, with a copy of the hit; false when
-   * there is none (_spec/README.md "Bindings", Scoped).
+   * there is none (_spec/behaviors.md "Bindings", Scoped).
    */
   private _runScoped(
     gesture: 'click' | 'double-click',
@@ -382,7 +382,7 @@ export class ViewerInput {
   }
 
   /**
-   * The display unit under a page point on a section, from its placement in the last frame (_spec/README.md "Input":
+   * The display unit under a page point on a section, from its placement in the last frame (_spec/behaviors.md "Input":
    * the layout's inverse, never the input's arithmetic): the nearest when between lines or in a gutter.
    */
   offsetAt(section: string, x: number, y: number): number | undefined {
@@ -426,7 +426,7 @@ export class ViewerInput {
   }
 
   /**
-   * The wheel over a section that scrolls inside its box (_spec/README.md "Input": a text): its content scrolls by the
+   * The wheel over a section that scrolls inside its box (_spec/behaviors.md "Input": a text): its content scrolls by the
    * wheel's vertical delta through its layout's arithmetic while it overflows the box; at its top or bottom, or with
    * nothing to scroll, the wheel is given back to the page (false: scroll chaining).
    */
@@ -440,7 +440,7 @@ export class ViewerInput {
   }
 
   /**
-   * The wheel's vertical delta over a tracks section past its cap (_spec/README.md "Input", The one rail): its tracks
+   * The wheel's vertical delta over a tracks section past its cap (_spec/behaviors.md "Input", The one rail): its tracks
    * below the ruler scroll by it (the viewport's `top`, clamped to its content); at its top or bottom the wheel is the
    * page's (false: scroll chaining).
    */
@@ -451,7 +451,7 @@ export class ViewerInput {
   }
 
   /**
-   * A drag-select's pointer past its scrolling box's top or bottom (_spec/README.md "Input"): the box scrolls toward
+   * A drag-select's pointer past its scrolling box's top or bottom (_spec/behaviors.md "Input"): the box scrolls toward
    * it, faster the further past, timed by the clock; the selection extends to what comes under the held pointer.
    * Stops when the pointer comes back in, the content ends or the drag ends.
    */
@@ -502,7 +502,7 @@ export class ViewerInput {
   private _dragDue = false;
 
   /**
-   * A drag-select's moves since the last frame, applied once (_spec/README.md "SelectionModel and HighlightModel",
+   * A drag-select's moves since the last frame, applied once (_spec/models.md "SelectionModel and HighlightModel",
    * Drags): the hit under the pointer's last place, the selection written to it, the scroll past the box's edge. What
    * the viewer's frame calls before it reads the emphasis, and what the release calls before it ends the drag.
    */
@@ -546,7 +546,7 @@ export class ViewerInput {
     out.hull = h.hull;
     out.ySystem = h.ySystem;
     out.yPosition = h.yPosition;
-    // the hit's own targets (_spec/README.md "Input"): a window with its part, a gutter's or a header's row, a cell of
+    // the hit's own targets (_spec/behaviors.md "Input"): a window with its part, a gutter's or a header's row, a cell of
     // two axes, a tree node, a summary row, a header's slot, state or line; the rest read from what was hit
     out.target = h.target === 'break' ? undefined : h.target;
     out.part = h.part;
@@ -640,7 +640,7 @@ export class ViewerInput {
   }
 
   /**
-   * A drag-select's move (_spec/README.md "SelectionModel and HighlightModel", Drags): its place kept for the frame,
+   * A drag-select's move (_spec/models.md "SelectionModel and HighlightModel", Drags): its place kept for the frame,
    * which hits it once and writes the range from where it began to it (in reading order, read from the placement even
    * past the data); no hit, no hover and no card here (the card is told a drag runs).
    */
@@ -712,9 +712,9 @@ export class ViewerInput {
     // a section's wheel still pending lands first: the press reads the model
     this._sectionWheel?.apply();
     const hit = this._hitAt(x, y);
-    // over a bridge's band a drag moves both its sides and selects nothing (_spec/README.md "Bridges")
+    // over a bridge's band a drag moves both its sides and selects nothing (_spec/commands.md "Bridges")
     const target = inSection === undefined ? 'empty' : hitTarget(hit);
-    // a rows rail's part (_spec/README.md "Input", Navigators, The rows rail): its window scrolls, a grip zooms the rows
+    // a rows rail's part (_spec/behaviors.md "Input", Navigators, The rows rail): its window scrolls, a grip zooms the rows
     const rowsRail =
       target === 'window' && upright(hit?.navigator) && hit?.layer && !this._space
         ? this._rowsRailOf(hit.layer)
@@ -743,7 +743,7 @@ export class ViewerInput {
       this.viewer.schedule();
       return true;
     }
-    // a ruler rail's part (_spec/README.md "Input", Navigators): its window dragged, outside it a click or a sweep, by
+    // a ruler rail's part (_spec/behaviors.md "Input", Navigators): its window dragged, outside it a click or a sweep, by
     // the navigator behavior at the rail's scale
     const rail = target === 'window' && hit?.navigator === 'rail' && !this._space ? this._railOf(section) : undefined;
     if (rail && hit?.part) {
@@ -767,7 +767,7 @@ export class ViewerInput {
       this.viewer.schedule();
       return true;
     }
-    // a window's part is dragged by the window behavior (_spec/README.md "Behaviors", Window), Space+drag still pans
+    // a window's part is dragged by the window behavior (_spec/behaviors.md "Behaviors", Window), Space+drag still pans
     const win = this.windowBehavior;
     if (target === 'window' && hit?.part && win && !this._space) {
       const at = this.offsetAt(section, x, y);
@@ -914,7 +914,7 @@ export class ViewerInput {
       void this.viewer.execute('rows.tree', { track: trackOfLayer(chip.layer) });
       return true;
     }
-    // a header's parts are never a selection's (_spec/README.md "Input"): the `headers` behavior's (by name: a viewer
+    // a header's parts are never a selection's (_spec/behaviors.md "Input"): the `headers` behavior's (by name: a viewer
     // without it bundles none of it); without it a state listed as an entry with the layers it is about runs that
     // entry's command over them (the "n filtered" chip clears its layers' filters), the other states are facts
     const t = chip?.target;
@@ -1083,7 +1083,7 @@ export class ViewerInput {
       return taken || plot;
     }
     const mods = this._modifiers(e);
-    // the wheel's chain (_spec/README.md "Input", The one rail): its vertical delta scrolls a rows band or a lanes band
+    // the wheel's chain (_spec/behaviors.md "Input", The one rail): its vertical delta scrolls a rows band or a lanes band
     // under the pointer first, then the section past its cap (a text's lines, a tracks section's tracks), then the page
     const overflowing = scrolledSection(this.viewer.frame?.layout, section) !== undefined;
     const textBox = this.viewer.placementOf(section)?.clip === true && this.viewer.view.layoutOf(section) === 'text';

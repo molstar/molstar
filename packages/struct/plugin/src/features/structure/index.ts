@@ -14,13 +14,13 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import type { Model } from '@molstar/model/model/structure/model';
 import type { Trajectory } from '@molstar/model/model/structure/trajectory';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import {
   NoComputedBondsProvider,
   PerUnitBondProvider,
 } from '@molstar/model/model/structure/structure/unit/bonds/providers';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import { ModelUnitcell3D } from '@molstar/plugin/state/transforms/structure/unitcell';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import { ModelUnitcell3D } from '@molstar/engine/state/transforms/structure/unitcell';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { setConformation } from '../../engine/decorators.js';
@@ -121,6 +121,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Set assembly',
     category: 'Structure',
     effect: 'commit',
+    coalesce: 'structure.set-assembly',
     reshapesScene: true,
     params: () => ({ structure: PD.Text(''), assembly: PD.Text(''), params: optional(PD.Value<object>({})) }),
     async run(args) {
@@ -161,6 +162,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Structure',
     effect: 'commit',
     reshapesScene: true,
+    // a slider's drag with a `gesture` is one step
+    coalesce: 'structure.set-model',
     params: () => ({ structure: PD.Text(''), model: PD.Numeric(0, { min: 0, step: 1 }) }),
     async run(args) {
       const node = structure(args.structure);
@@ -189,6 +192,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Set symmetry',
     category: 'Structure',
     effect: 'commit',
+    coalesce: 'structure.set-symmetry',
     reshapesScene: true,
     params: () => ({
       structure: PD.Text(''),

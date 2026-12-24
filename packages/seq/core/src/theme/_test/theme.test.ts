@@ -101,6 +101,39 @@ describe('palettes: properties', () => {
     expect(p.num(Number.NaN)).toBeUndefined();
   });
 
+  it('bins closed above: an inner edge’s value in the bin below it, the first edge closed; under and over as before', () => {
+    const p = compilePalette(
+      {
+        kind: 'binned',
+        params: {
+          edges: [0, 50, 70, 90, 100],
+          colors: ['#ff0000', '#00ff00', '#0000ff', '#000000'],
+          closed: 'above',
+        },
+      },
+      { tokens: LightTokens },
+    );
+    expect(p.closed).toBe('above');
+    expect([0, 50, 50.01, 70, 70.01, 90, 90.01, 100].map((x) => p.num(x))).toEqual([
+      0xff0000ff, 0xff0000ff, 0x00ff00ff, 0x00ff00ff, 0x0000ffff, 0x0000ffff, 0x000000ff, 0x000000ff,
+    ]);
+    expect(p.num(-1)).toBe(0xff0000ff);
+    expect(p.num(101)).toBe(0x000000ff);
+    expect(p.num(Number.NaN)).toBeUndefined();
+  });
+
+  it('the pLDDT scheme’s bands are AlphaFold DB’s, closed above: > 90 very high, > 70 confident, > 50 low', () => {
+    const ch = compileChannel(
+      'color',
+      { kind: 'scheme', params: { name: 'plddt', field: 'plddt' } },
+      'token:range',
+      env(),
+    );
+    const at = (v: number) => ch.at(datum({ fields: { plddt: v } }));
+    const [low, mid, high, top] = [0xff7d45ff, 0xffdb13ff, 0x65cbf3ff, 0x0053d6ff];
+    expect([30, 50, 50.5, 70, 70.5, 90, 90.5, 100].map(at)).toEqual([low, low, mid, mid, high, high, top, top]);
+  });
+
   it('an unlisted value takes the color at its FNV-1a hash over UTF-8, the same in every palette instance', () => {
     const cats = LightTokens.colors;
     const list = Array.from({ length: 8 }, (_, i) => cats[`seq-cat-${i}` as keyof typeof cats]);
@@ -201,8 +234,11 @@ describe('forms', () => {
       args: [{ kind: 'rule', params: { when: [{ kind: 'in', args: [at] }], value: '#0053d6' } }],
     });
     const e = () => env({ locate: () => [0, 10] });
-    const label = (at: string | AddressAtom) =>
-      (color(rules(at), e()).legend as { items: { label: string }[] }).items[0].label;
+    const label = (at: string | AddressAtom) => {
+      const { legend } = color(rules(at), e());
+      if (legend?.kind !== 'swatches') throw new Error('a rules form’s legend is its swatches');
+      return legend.items[0].label;
+    };
     expect(label(address('/data/p'))).toBe(label('/data/p'));
     expect(label(address('/data/p'))).toContain('/data/p');
   });

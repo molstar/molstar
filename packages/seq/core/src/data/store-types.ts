@@ -10,7 +10,7 @@ import type { FailureKind, Tables } from './protocol.js';
 import { DefaultSummarySettings, type SummarySettings } from './summaries.js';
 import { DefaultAnswerBounds, DefaultMaxBlockValues, DefaultMaxColumnLength, DefaultMaxRows } from './tables.js';
 
-// The data store's types and settings (_spec/README.md "Data", Store): what a consumer wants, what an entry holds, the
+// The data store's types and settings (_spec/store.md "Data", Store): what a consumer wants, what an entry holds, the
 // store's clock and its settings.
 
 /** Where a wanted region stands: in the view, its margin, or prefetched (EC-172's order). */

@@ -8,7 +8,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSettings, type SettingsPart } from '../../features/settings/index.js';
 import type { StructCommand } from '../../commands/types.js';
-import { MemoryStorageArea, memoryStorage, StorageError } from '../storage.js';
+import { MemoryStorageArea, memoryStorage, StorageError, type StructStorage } from '../storage.js';
 import { DefaultPersistConfig, type PersistConfig, type StorageIssue, StructStores } from '../stores.js';
 
 // The stores on memory storage (F-STORE-1…3, 5…7; EC-243, EC-290…EC-295) and the settings commands (F-SET-1…3,
@@ -78,6 +78,37 @@ describe('keys and nothing kept by default', () => {
     expect(s.key('settings')).toBe('struct-viewer/settings/v1');
     expect(s.key('sessions', 'abc')).toBe('struct-viewer/sessions/v1/abc');
     expect(new StructStores().key('layout')).toBe('layout/v1');
+  });
+
+  it('what is not written yet is asked for at once as the page goes (onLeave), until disposal', async () => {
+    let leave: (() => void) | undefined;
+    const asked: string[] = [];
+    // a write is slower than the page takes to go
+    const storage: StructStorage = {
+      ...memoryStorage(),
+      set: async (key) => {
+        asked.push(key);
+        await new Promise((r) => setTimeout(r, 5));
+      },
+      onLeave: (fn) => {
+        leave = fn;
+        return () => (leave = undefined);
+      },
+    };
+    const timer = heldTimer();
+    const s = new StructStores({ storage, persistKey: 'leave', schedule: timer.schedule });
+    s.claim();
+    // two past their debounce, the second behind the first in the queue, and one still waiting
+    s.writePreference('layout', { seq: 1 });
+    s.writePreference('keymap', { a: 1 });
+    for (const f of [...timer.due]) f();
+    s.writePreference('settings', { theme: 'dark' });
+    await Promise.resolve();
+    expect(asked).toEqual(['leave/layout/v1']);
+    leave!();
+    expect(asked).toEqual(['leave/layout/v1', 'leave/keymap/v1', 'leave/settings/v1']);
+    await s.dispose();
+    expect(leave).toBeUndefined();
   });
 
   it('two plugins with one persist key are refused; the key is free again after disposal', async () => {

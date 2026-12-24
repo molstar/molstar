@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { parseJsonExact } from '@molstar/core/repr/codecs/json';
 import { decodeMsgPack } from '@molstar/core/data/msgpack';
 import { readDelimited } from '@molstar/core/data/text/delimited';
 import { msgPackColumnDecoder } from '@molstar/core/repr/codecs/msgpack';
@@ -18,8 +19,10 @@ import {
   issueOf,
   type Value,
 } from '@molstar/core/repr/tree';
+import { isLongId } from '../theme/ids.js';
 import { SourceIssues } from './issues.js';
 import type {
+  FieldColumn,
   FieldInfo,
   FormatRuntime,
   LettersTable,
@@ -40,7 +43,7 @@ import type { SeqData, SeqPair } from './seq-format.js';
 import { openSeq, SourceOpenError } from './seq-runtime.js';
 import { DefaultMaxBlockValues, DefaultMaxColumnLength } from './tables.js';
 
-// The records runtime (_spec/README.md "Data", Records): a file of records (TSV, CSV, JSON, MessagePack) or an inline
+// The records runtime (_spec/data.md "Data", Records): a file of records (TSV, CSV, JSON, MessagePack) or an inline
 // value, read whole at open, its conventions undone by the source's transform (`fields`, `records`, `letters`,
 // `system`, `base`, `ends`, `types`) into `seq` data: a pair a system over the whole system at level 1, answered by
 // region by the `seq` runtime's join. An entry of its own (`@molstar/seq-core/data/records`): a reader of a spec never
@@ -165,7 +168,9 @@ function tooLarge(message: string, hint: string): never {
 interface Cells {
   get(i: number): unknown;
   readonly text?: boolean;
-  readonly column?: Column;
+  readonly column?: FieldColumn;
+  /** A column of 64-bit ids: text, as a list of them, whatever its values. */
+  readonly ids?: boolean;
 }
 
 interface Records {
@@ -256,7 +261,7 @@ function gffDecode(v: string): string {
 /**
  * GFF3 as records: nine tab-separated columns, `#` lines and `##` directives read past, everything after `##FASTA`
  * ignored, `.` missing; the attributes (`key=value;…`) are columns by their key, `seqid` is the `target` and `ID` the
- * `id` (_spec/README.md "Data", Records).
+ * `id` (_spec/data.md "Data", Records).
  */
 function gff3Records(text: string, causes: Causes): Records {
   const rows: (string | null)[][] = [];
@@ -393,7 +398,9 @@ function soaRecords(columns: Record<string, unknown>): Records {
       ? { get: (i) => c.get(i), column: c }
       : Array.isArray(c)
         ? { get: (i) => c[i] }
-        : { get: (i) => (c as ArrayLike<number>)[i], column: c as Column };
+        : c instanceof BigUint64Array
+          ? { get: (i) => c[i], ids: true }
+          : { get: (i) => (c as ArrayLike<number>)[i], column: c as FieldColumn };
   return {
     count: count ?? 0,
     place: (i) => `record ${i}`,
@@ -427,7 +434,8 @@ function parseDocument(input: RecordsInput): unknown {
   try {
     if ('value' in input) return input.value;
     if (input.format === 'msgpack') return decodeMsgPack(input.bytes, msgPackColumnDecoder);
-    return JSON.parse(input.text);
+    // an id past 2^53 - 1 keeps its digits
+    return parseJsonExact(input.text);
   } catch (e) {
     // both parsers recurse: a document deeper than the stack is malformed, never a crash
     const deep = e instanceof RangeError && /call stack/i.test(e.message);
@@ -484,7 +492,7 @@ function integerText(s: string): number | undefined {
 /** A number: one, or text of one; `undefined` missing, `NaN` not a number. */
 function numberOf(cell: unknown): number | undefined {
   if (cell === null || cell === undefined) return undefined;
-  if (typeof cell === 'number') return cell;
+  if (typeof cell === 'number' || typeof cell === 'bigint') return Number(cell);
   if (typeof cell === 'string') {
     const s = cell.trim();
     if (s === '') return undefined;
@@ -586,18 +594,24 @@ const DeclaredTypes: Readonly<Record<RecordsFieldType, ColumnType>> = {
   string: 'category',
 };
 
-/** A field's type: declared, else its column's, else a text cell's `category`, a number's `float64`. */
+/**
+ * A field's type: declared, else its column's, else a text cell's `category`, a number's `float64`; one with an integer
+ * past 2^53 - 1 anywhere holds ids, so it is text (`_spec/data.md` "Data", Long integers).
+ */
 function fieldType(records: Records, cells: Cells, declared: RecordsFieldType | undefined): ColumnType {
   const type = declared === undefined ? undefined : own(DeclaredTypes, declared);
   if (type) return type;
   if (cells.column) return columnType(cells.column)!;
-  if (cells.text) return 'category';
+  if (cells.text || cells.ids) return 'category';
+  let numbers = false;
   for (let i = 0; i < records.count; i++) {
     const v = cells.get(i);
-    if (v === null || v === undefined) continue;
-    return typeof v === 'number' ? 'float64' : 'category';
+    if (isLongId(v)) return 'category';
+    if (v === null || v === undefined || numbers) continue;
+    if (typeof v !== 'number' && typeof v !== 'bigint') return 'category';
+    numbers = true;
   }
-  return 'category';
+  return numbers ? 'float64' : 'category';
 }
 
 const Constructors = {
@@ -619,7 +633,7 @@ function isIdentity(rows: Int32Array, count: number): boolean {
 }
 
 /** A field's column for `rows`: its typed column kept when it is the type and every row in order, else one copy. */
-function fieldColumn(f: Field, rows: Int32Array, identity: boolean, causes: Causes, records: Records): Column {
+function fieldColumn(f: Field, rows: Int32Array, identity: boolean, causes: Causes, records: Records): FieldColumn {
   const c = f.cells.column;
   if (c && columnType(c) === f.type) {
     if (identity) return c;
@@ -768,7 +782,7 @@ export function readRecords(
     if (roles.start && !roles.end && !roles.position) missingField('end', own(map, 'end') ?? 'end');
     if (roles.end && !roles.start && !roles.position) missingField('start', own(map, 'start') ?? 'start');
     // keyed records: an `id` and no position, each record one at its place in the file, only on an alignment's rows
-    // system (`…/(rows)`: its fields, joined by the row's key; _spec/README.md "Data", Records); elsewhere a record
+    // system (`…/(rows)`: its fields, joined by the row's key; _spec/data.md "Data", Records); elsewhere a record
     // needs a position, as before
     const keyed =
       !hasRanges &&
@@ -1082,7 +1096,7 @@ export function findMatrix(input: RecordsInput, transform: RecordsTransform): { 
 function isFlat(at: unknown): boolean {
   if (ArrayBuffer.isView(at)) return true;
   if (!Array.isArray(at) || at.length === 0) return false;
-  for (const v of at) if (v !== null && typeof v !== 'number') return false;
+  for (const v of at) if (v !== null && typeof v !== 'number' && typeof v !== 'bigint') return false;
   return true;
 }
 
@@ -1154,7 +1168,7 @@ export function matrixOf(
 
 /** A matrix cell: a number, NaN for `null`, missing and anything else (said once). */
 function cellNumber(cell: unknown, row: number, causes: Causes): number {
-  if (typeof cell === 'number') return cell;
+  if (typeof cell === 'number' || typeof cell === 'bigint') return Number(cell);
   if (cell !== null && cell !== undefined)
     causes.add('seq.source.records.cell', 'A matrix cell is not a number: missing', `row ${row}`);
   return Number.NaN;

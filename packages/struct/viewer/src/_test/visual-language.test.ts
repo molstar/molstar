@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain script beside the package (its own CLI), no types
-import { lintFiles, lintSource } from '../../_lint/visual-language.mjs';
+import * as lint from '../../_lint/visual-language.mjs';
+
+const { beyondListed, lintFiles, lintSource, lintTokenFiles, lintTokens, listedBreaches, tokensSet } = lint;
 
 // The visual language's lint-able subset (viewer › Visual language › Lint): the viewer's sources pass it, and each rule
 // catches what it names.
@@ -17,8 +19,32 @@ type Problem = { rule: string; line: number };
 const rules = (src: string, file = 'x.tsx') => (lintSource(src, file) as Problem[]).map((p) => p.rule);
 
 describe('the visual-language lint', () => {
-  it("the viewer's sources pass", () => {
-    expect(lintFiles()).toEqual([]);
+  it("the viewer's and Seq*'s sources pass, but for Seq*'s listed", () => {
+    expect(beyondListed([...lintFiles(), ...lintTokenFiles()], listedBreaches())).toEqual({ more: [], fewer: [] });
+    expect(Object.keys(listedBreaches()).filter((k) => !k.startsWith('packages/seq/'))).toEqual([]);
+  });
+
+  it('a listed count is a bound both ways', () => {
+    const found = [{ file: 'packages/a.ts', line: 1, rule: 'accent', text: '' }].map((p) => ({
+      ...p,
+      file: fileURLToPath(new URL(`../../../../../${p.file}`, import.meta.url)),
+    }));
+    expect(beyondListed(found, {}).more).toHaveLength(1);
+    expect(beyondListed(found, { 'packages/a.ts accent': 1 })).toEqual({ more: [], fewer: [] });
+    expect(beyondListed(found, { 'packages/a.ts accent': 2 }).fewer).toHaveLength(1);
+  });
+
+  it('catches a token nothing sets; one with a fallback is a knob only in ui', () => {
+    const set = new Set(
+      tokensSet(".a { --msui-gap: 2px; } const s = { '--msui-of': n }; el.setProperty('--msui-at', x);"),
+    );
+    expect([...set]).toEqual(['--msui-gap', '--msui-of', '--msui-at']);
+    expect(tokensSet('width: var(--msui-w, 2px);')).toEqual([]);
+    const css = 'gap: var(--msui-gap);\ncolor: var(--msui-colour);\nwidth: var(--msui-w, 2px); /* var(--msui-old) */';
+    const found = (knobs: boolean) => (lintTokens(css, set, knobs) as Problem[]).map((p) => `${p.line} ${p.rule}`);
+    expect(found(true)).toEqual(['2 undefined-token']);
+    expect(found(false)).toEqual(['2 undefined-token', '3 undefined-token']);
+    expect(lintTokens('font-size: var(--msui-text-${size});', set)).toEqual([]);
   });
 
   it('catches a raw control, a look set inline, the accent and a hard-coded color', () => {
@@ -60,8 +86,8 @@ describe('the visual-language lint', () => {
 describe('the layout rules agree between the specs', () => {
   const read = (rel: string) =>
     fs.readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8').replace(/\s+/g, ' ');
-  const viewer = read('../../_spec/README.md');
-  const styles = read('../../../../ui/src/styles/_spec/README.md');
+  const viewer = read('../../_spec/panels.md');
+  const styles = read('../../../../ui/core/src/styles/_spec/README.md');
 
   it('one switch to a Select, in the same words (viewer › Layout L3, styles §5)', () => {
     const rule = 'A strip of names fits one line or is a `Select`';

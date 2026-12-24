@@ -7,7 +7,7 @@
 
 // Headless CPU and memory profile of the data pipeline: parse → model → structure → bonds → props → representation
 // geometry → themes, and the interactive paths on one chain (hover and select marks, overpaint, transparency,
-// components). Method and results: .v6/perf-audit/00-profile.md, 13-large-scale.md.
+// components).
 //
 // usage (through scripts/pipeline-bench.mjs, which bundles this file):
 //   node scripts/pipeline-bench.mjs run --fixture asm-192 --runs 2             # stage table, median of runs

@@ -7,16 +7,20 @@
 // Framing with no view (plugin › Canvas › Camera, Headless): `camera.frame` writes the pending camera as the engine's
 // focus would, from the bounding spheres of what it frames, on a frame of `config.camera.headlessSize`.
 
-import type { Sphere3D } from '@molstar/core/math/geometry';
+import { Sphere3D } from '@molstar/core/math/geometry';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
 import { Viewport } from '@molstar/graphics/canvas3d/camera/util';
 import { Loci } from '@molstar/model/model/loci';
-import type { PluginContext } from '@molstar/plugin/context';
-import { DefaultCameraFocusOptions } from '@molstar/plugin/state/manager/camera';
-import { PluginStateObject } from '@molstar/plugin/state/objects';
+import { Grid } from '@molstar/model/model/volume/grid';
+import type { PluginContext } from '@molstar/engine/context';
+import { DefaultCameraFocusOptions } from '@molstar/engine/state/manager/camera';
+import { PluginStateObject } from '@molstar/engine/state/objects';
 
-/** The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it). */
+/**
+ * The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it), else,
+ * with no structure, every volume's.
+ */
 export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | undefined): Sphere3D[] {
   const spheres: Sphere3D[] = [];
   if (loci) {
@@ -31,6 +35,19 @@ export function frameSpheres(engine: PluginContext, loci: readonly Loci[] | unde
     if (!PluginStateObject.Molecule.Structure.is(cell.obj) || cell.obj.data.elementCount === 0) continue;
     if (PluginStateObject.Molecule.Structure.is(cells.get(cell.transform.parent)?.obj)) continue;
     spheres.push(cell.obj.data.boundary.sphere);
+  }
+  if (spheres.length) return spheres;
+  // a map moved or drawn at several places is a decorator's on the one read, as its custom properties are: the last of
+  // each chain is what is drawn
+  const decorated = new Set<string>();
+  for (const { transform, obj } of cells.values())
+    if (transform.transformer.definition.isDecorator && PluginStateObject.Volume.Data.is(obj))
+      decorated.add(transform.parent);
+  for (const [ref, cell] of cells) {
+    if (!PluginStateObject.Volume.Data.is(cell.obj) || decorated.has(ref)) continue;
+    const { grid, instances } = cell.obj.data;
+    const sphere = Grid.getBoundingSphere(grid);
+    for (const { transform } of instances) spheres.push(Sphere3D.transform(Sphere3D(), sphere, transform));
   }
   return spheres;
 }

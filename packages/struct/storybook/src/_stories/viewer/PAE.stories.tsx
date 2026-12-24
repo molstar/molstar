@@ -27,7 +27,7 @@ import {
   type StructViewer,
 } from '@molstar/struct-viewer';
 import { domView, onCleanup, Show } from '@molstar/ui/dom';
-import { ViewEmpty } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty } from '@molstar/ui/components/view/blocks';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { ExtensionEntries } from '../support/extension-entries.js';
 import { DesignNotes, mock } from '../support/mock-frame.js';

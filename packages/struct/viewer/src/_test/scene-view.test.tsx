@@ -7,18 +7,13 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DoubleClickMs } from '../views/scene/scene-pick.js';
-import { DomProbe, flush } from '@molstar/ui/dom';
-import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { render } from '@molstar/ui/dom';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
-import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { loadCommandMenu } from '../views/menu/menu-view.js';
-import { whereItLives } from '../views/scene/scene-inspector-view.js';
-import { crowdedCif, key, load1cbs, microtasks } from './fixture.js';
+import { flush, flushFrame } from '@molstar/ui/dom';
+import { pointer } from '@molstar/ui/testing/gestures';
+import { key } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
-import { entitiesCif, hemeCif } from '@molstar/struct-plugin/testing';
+import { hemeCif } from '@molstar/struct-plugin/testing';
 
 // Scene's view (viewer › Scene) over a real plugin and the real shell, the tree and the inspector: F-SCENE-1, F-SCENE-5,
 // F-SCENE-6 (the tree, the inspector, the picked row), F-REPR-1…3 (the quick section), the fixed split. The rows'
@@ -238,7 +233,7 @@ describe('Scene', () => {
     const field = inspector();
     const legend = field.querySelector<HTMLElement>('[role=group][aria-label="Legend"]')!;
     // the cartoon's elements (1CBS's polymer), never the periodic table
-    expect([...legend.querySelectorAll('span')].map((e) => e.textContent).filter((t) => t)).toEqual([
+    expect([...legend.querySelectorAll('[data-words]')].map((e) => e.textContent).filter((t) => t)).toEqual([
       'C',
       'N',
       'O',
@@ -277,7 +272,7 @@ describe('Scene', () => {
     )!;
     await click(label);
     const entries = () =>
-      [...inspector().querySelectorAll('[role=group][aria-label="Legend"] span')]
+      [...inspector().querySelectorAll('[role=group][aria-label="Legend"] [data-words]')]
         .map((e) => e.textContent)
         .filter((t) => t);
     expect(entries()).toEqual(['C', 'N', 'O', 'S']);
@@ -335,6 +330,51 @@ describe('Scene', () => {
     });
     expect(S.plugin.models.history.steps.value).toHaveLength(steps + 1);
     expect(uniform().getAttribute('style')).toMatch(/#e5484d/);
+  });
+
+  it('a drag across the Uniform picker is one step on the history; Escape in it puts the color back, no step', async () => {
+    await open();
+    await pick(nodeOf('representation').id);
+    const uniform = () => inspector().querySelector<HTMLButtonElement>('[role="radio"][aria-label="Uniform"]')!;
+    await click(uniform());
+    await click(uniform());
+    const steps = () => S.plugin.models.history.steps.value.length;
+    const strip = popover()!.querySelector<HTMLElement>('[aria-hidden=true]:has(> span)')!;
+    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    const drag = async () => {
+      strip.dispatchEvent(pointer('pointerdown', { x: 10, y: 50 }));
+      await settle();
+      for (const x of [20, 30, 40]) {
+        strip.dispatchEvent(pointer('pointermove', { x, y: 50 }));
+        flushFrame();
+        await settle();
+      }
+    };
+    const first = steps();
+    await drag();
+    strip.dispatchEvent(pointer('pointerup', { x: 40, y: 50 }));
+    await S.plugin.commands.transactions.idle();
+    await settle();
+    expect(steps()).toBe(first + 1);
+    const color = uniform().getAttribute('style');
+    expect(color).not.toMatch(/#cccccc/);
+
+    await drag();
+    expect(uniform().getAttribute('style')).toBe(color); // it ends where the first one did
+    strip.dispatchEvent(pointer('pointermove', { x: 70, y: 50 }));
+    flushFrame();
+    await settle();
+    expect(uniform().getAttribute('style')).not.toBe(color);
+    strip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    strip.dispatchEvent(pointer('pointermove', { x: 80, y: 50 }));
+    flushFrame();
+    strip.dispatchEvent(pointer('pointerup', { x: 80, y: 50 }));
+    await S.plugin.commands.transactions.idle();
+    await settle();
+    expect(uniform().getAttribute('style')).toBe(color);
+    expect(steps()).toBe(first + 1);
+    // the key was the drag's: the picker stays open
+    expect(popover()).not.toBeNull();
   });
 
   it('F-REPR-1, EC-38: a type from the strip runs representation.update at type.name, in place', async () => {

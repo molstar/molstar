@@ -6,7 +6,7 @@
 
 import { TextMeasure } from '@molstar/core/util/text-measure';
 
-// The text metrics port (_spec/README.md "Render", Text): `measure(font, text)` in CSS px, one `TextMeasure` per font
+// The text metrics port (_spec/render.md "Render", Text): `measure(font, text)` in CSS px, one `TextMeasure` per font
 // behind it. A font is CSS shorthand naming a family role (`12px sans`, `bold 10px mono`). The browser adapter
 // measures with a canvas (the viewer's); Node measures with the bundled table: an Arial-compatible sans and a
 // fixed-advance mono. Letters are centered in their cells and never measured.

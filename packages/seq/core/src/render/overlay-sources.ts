@@ -11,7 +11,7 @@ import type { Overlay, OverlayNode } from '@molstar/seq-core/resolve';
 import { type ResolvedView, templateNeeds } from '@molstar/seq-core/view';
 import { RenderIssues } from './issues.js';
 
-// The overlay's sources (_spec/README.md "Render", The overlay's sources): what the overlay needs read goes through the
+// The overlay's sources (_spec/render-rows.md "Render", The overlay's sources): what the overlay needs read goes through the
 // store like any source. A dynamic annotation's inline rows are a `seq` source under the node's address; a nested
 // source is opened only when a template of the view needs its depth (the overlay lists it). Each is kept while its
 // node is the same entry, and detached when its node goes, so a node's data lives as long as the node. What could not be
@@ -52,7 +52,7 @@ export class OverlaySources {
   private readonly shown = new Map<string, () => void>();
   private readonly shared: Shared;
 
-  /** A parse's bounds, the store's settings (_spec/README.md "Data", Protocol). */
+  /** A parse's bounds, the store's settings (_spec/data.md "Data", Protocol). */
   private get limits() {
     return { maxRows: this.store.settings.maxRows, maxBytes: this.store.settings.maxBytes };
   }

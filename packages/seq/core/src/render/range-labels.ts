@@ -4,10 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { fontPx } from './config.js';
 import type { TextMetrics } from './text.js';
 import { inkOn, type SeqTokens } from './tokens.js';
 
-// Labels inside their marks (_spec/README.md "Render", Labels): the ranges layer's, placed at layout, drawn by the
+// Labels inside their marks (_spec/render-tracks.md "Render", Labels): the ranges layer's, placed at layout, drawn by the
 // labels pass. The order: whole inside the first mark it fits; else beside in the track's label lane (the layer's);
 // else inside cut with an ellipsis while at least `labels.minChars` letters are kept; else dropped.
 
@@ -23,8 +24,7 @@ const MinGlyphEm = 0.15;
 
 /** The narrowest a glyph of `font` is (CSS px); 0 when its size is not in px (every label is then measured). */
 export function minGlyphPx(font: string): number {
-  const m = /(\d+(?:\.\d+)?)px/.exec(font);
-  return m ? Number(m[1]) * MinGlyphEm : 0;
+  return Math.max(0, fontPx(font)) * MinGlyphEm;
 }
 
 /** What a label inside reads of a ranges layer's layout: its marks, its items and its box. */

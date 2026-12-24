@@ -10,8 +10,9 @@
 // a channel's level, color and eye, each action a `volume.set-streaming` run as the person's.
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { ValueUnit } from '@molstar/ui/components/histogram/histogram';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { Transactions } from '@molstar/ui/commands/transactions';
+import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { DensityStreams, StreamingState } from '@molstar/struct-plugin/default';
 import { hexOf } from './volume-words.js';
@@ -42,7 +43,7 @@ export class DensityRows {
   constructor(
     private readonly host: DensityRowsHost,
     /** σ or map units, shared with the volume rows and the inspectors. */
-    readonly unit: State<ValueUnit>,
+    readonly unit: State<LevelUnit>,
   ) {
     this.density = (host.plugin.models as unknown as { density: DensityStreams }).density;
     this.#streams = this.density.state;
@@ -63,6 +64,10 @@ export class DensityRows {
 
   get streamState(): ReadonlyState<ReadonlyMap<Ref, StreamingState>> {
     return this.#streams;
+  }
+
+  get transactions(): Transactions {
+    return this.host.plugin.commands.transactions;
   }
 
   get failures(): ReadonlyState<ReadonlyMap<Ref, string>> {
@@ -137,8 +142,8 @@ export class DensityRows {
   }
 
   /** A `volume.set-streaming` run; a failed turn-on kept for the row, the state read again. */
-  async setStreaming(args: { structure: Ref } & Record<string, unknown>): Promise<StructResult> {
-    const r = await this.host.run('volume.set-streaming', args);
+  async setStreaming(args: { structure: Ref } & Record<string, unknown>, gesture?: string): Promise<StructResult> {
+    const r = await this.host.run('volume.set-streaming', args, gesture === undefined ? undefined : { gesture });
     const now = await this.read(args.structure);
     const failed = new Map(this.#failed.value);
     // a failed edit of a live stream is the run's failure (the status line's), not the row's
@@ -155,7 +160,7 @@ export class DensityRows {
     return r;
   }
 
-  menu(structure: Ref): ContextMenuItem[] {
+  menu(structure: Ref): MenuItem[] {
     const run = (args: object) => () => void this.setStreaming({ structure, ...args });
     if (this.failed(structure)) return [{ id: 'retry', label: 'Retry', icon: 'refresh-cw', run: run({ retry: true }) }];
     return [
@@ -166,7 +171,7 @@ export class DensityRows {
   }
 
   /** The structure menu's Stream density, while it is offered and off. */
-  structureMenu(structure: Ref): ContextMenuItem[] {
+  structureMenu(structure: Ref): MenuItem[] {
     const s = this.#streams.value.get(structure);
     if (!s?.offered || s.on) return [];
     return [

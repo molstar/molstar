@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Pairs and grids drawn (_spec/README.md "Render", The grid layout, The grid layer, The pairs layer): the grid's y
+// Pairs and grids drawn (_spec/render-tracks.md "Render", The grid layout, The grid layer, The pairs layer): the grid's y
 // following x; cells drawn against the data at the fit and across an image tile's edge, hit as the inverse of
 // placement, kept by the triangle; the build budget while moving, the rest when settled; the crosshair and a selected
 // rect on y; every pair in view with its arc, every arc hit on its curve, arcs in their band, nested arcs nesting, an end

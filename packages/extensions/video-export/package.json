@@ -1,9 +1,14 @@
 {
   "name": "@molstar/video-export-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* video-export-extension",
+  "description": "Mol* extension that renders an animation frame by frame and encodes it as a video",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/video-export"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -17,6 +22,11 @@
       "molstar-src": "./src/index.ts",
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
+    },
+    "./frames": {
+      "molstar-src": "./src/frames.ts",
+      "types": "./lib/frames.d.ts",
+      "import": "./lib/frames.js"
     },
     "./struct-plugin": {
       "molstar-src": "./src/struct-plugin.ts",
@@ -46,23 +56,69 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "rxjs": "catalog:",
     "h264-mp4-encoder": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin-headless": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
     "mediabunny": "catalog:",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*"
+    "rxjs": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
+    "react": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^",
+    "react": ">=16.14.0"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/graphics": {
+      "optional": true
+    },
+    "@molstar/engine": {
+      "optional": true
+    },
+    "@molstar/engine-headless": {
+      "optional": true
+    },
+    "@molstar/plugin-ui-v5": {
+      "optional": true
+    },
+    "@molstar/struct-plugin": {
+      "optional": true
+    },
+    "@molstar/struct-viewer": {
+      "optional": true
+    },
+    "@molstar/ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   }
 }

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The search model's work (_spec/README.md "Search"): a run, the steps, a hit's address and words, a save, the channels
+// The search model's work (_spec/models.md "Search"): a run, the steps, a hit's address and words, a save, the channels
 // and following the spec. A lazy chunk the first run loads: a viewer that never searches loads none of it, and every
 // step comes after a run.
 

@@ -1,0 +1,21 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+import { useRef } from 'react';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import { PluginUIViewModel } from '@molstar/viewer-v5-api/ui-view-model';
+
+export function useCreatePluginUIViewModel<T extends PluginUIViewModel = PluginUIViewModel>(options: {
+  spec: PluginUISpec;
+  model?: (spec: PluginUISpec) => T;
+}): T {
+  const model = useRef<T>();
+  if (!model.current) {
+    const { spec } = options;
+    model.current = options.model ? options.model(spec) : (new PluginUIViewModel({ spec }) as T);
+  }
+  return model.current;
+}

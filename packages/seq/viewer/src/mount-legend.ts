@@ -22,11 +22,13 @@ export type { LegendChannels };
 const MaxChannelsShown = 2;
 import type { SeqViewer } from './viewer.js';
 
-// The `Legend` part (_spec/README.md "Legends"): a part the host places (beside a track header, in a panel, in a Mol*
-// host's legend control), never drawn on the canvas. One tab stop, a list with a roving focus: arrows move between
-// entries, Enter or Space selects a value's items (as a click), Cmd/Ctrl+Enter toggles them, focus hovers them; the
-// hovered item's entry is outlined; the active highlight channels are rows with a clear. Thin over the DOM-free rows
-// (`legendRows`), which the headless twin reads. Everything it adds is taken away by the function it returns.
+// The `Legend` part (_spec/commands.md "Legends"): a part the host places (beside a track header, in a panel, in a Mol*
+// host's legend control), never drawn on the canvas. A legend a group: its title, its eye, its entries (a listbox of
+// options alone) and its "+n"; the legends' entries share one tab stop (a roving tab index): arrows move between entries
+// (across legends too), Enter or Space selects a value's items (as a click), Cmd/Ctrl+Enter toggles them, focus hovers
+// them; the hovered item's entry is outlined; the active highlight channels are rows with a clear. Thin over the
+// DOM-free rows (`legendRows`), which the headless twin reads. Everything it adds is taken away by the function it
+// returns.
 
 export interface LegendPartOptions extends LegendSelection {
   /**
@@ -38,13 +40,13 @@ export interface LegendPartOptions extends LegendSelection {
   /** `vertical` (the default): the legends stacked. `horizontal`: in a row, wrapping (a band under the canvas). */
   readonly orient?: 'vertical' | 'horizontal';
   /**
-   * The highlight channels' row (_spec/README.md "Legends"): `reserve` (the default) holds its height whenever the part
+   * The highlight channels' row (_spec/commands.md "Legends"): `reserve` (the default) holds its height whenever the part
    * is mounted, empty with no channel, so a highlight moves nothing below; `collapse` has the row only while a channel
    * is active.
    */
   readonly channels?: LegendChannels;
   /**
-   * A legend's eye (_spec/README.md "Legends", A layer's eye): a button after its title hiding or showing its layer
+   * A legend's eye (_spec/commands.md "Legends", A layer's eye): a button after its title hiding or showing its layer
    * (`layer.hide`, `layer.show`), a menu of its layers on a legend over several; true by default. `false` drops it (a
    * figure's legend, printed, where the button is chrome).
    */
@@ -64,7 +66,7 @@ export function entryHint(eye: boolean): string {
   return eye ? 'Click to highlight · the eye hides the layer' : 'Click to highlight';
 }
 
-/** A hidden layer's row: its title and swatches dimmed (_spec/README.md "Legends", a layer's row keeps its place). */
+/** A hidden layer's row: its title and swatches dimmed (_spec/commands.md "Legends", a layer's row keeps its place). */
 const HiddenOpacity = '0.45';
 
 let mounts = 0;
@@ -85,15 +87,15 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   if (options.orient !== undefined && !['vertical', 'horizontal'].includes(options.orient))
     throw new RangeError(`legend part: orient must be vertical or horizontal, not "${options.orient}"`);
   const doc = element.ownerDocument;
-  // the part's root holds the legends' listbox and, outside it (a listbox holds options, not buttons), the channels row
+  // the part's root holds the legends and the channels row; a legend's buttons (its eye, its "+n") are in its group
+  // beside its listbox, never in it (a listbox holds options and groups of options alone: axe's
+  // `aria-required-children`)
   const root = doc.createElement('div');
   root.className = 'seq-legend';
   root.style.cssText =
     'font: 12px var(--msui-font-sans, sans-serif); color: var(--msui-text, inherit); display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 12px 0 0;';
+  // the legends, a group each (no role of its own: the listboxes are inside the groups)
   const host = doc.createElement('div');
-  host.tabIndex = 0;
-  host.setAttribute('role', 'listbox');
-  host.setAttribute('aria-label', 'Legend');
   host.style.cssText = horizontal
     ? 'display: flex; flex-flow: row wrap; align-items: flex-start; gap: 8px 24px;'
     : 'display: flex; flex-direction: column; align-items: flex-start; gap: 12px;';
@@ -122,40 +124,37 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     const title = one ? `Visibility of ${one.name}` : `Layers of ${row.title}`;
     const toggle = (l: { address: string; hidden: boolean }) =>
       void viewer.execute(l.hidden ? 'layer.show' : 'layer.hide', { address: l.address });
-    const open = (button: HTMLElement) => {
-      closeMenu?.();
-      const r = button.getBoundingClientRect();
+    // the eye is made again on every draw (a hover, a pan, a tile): found by its row, so its menu stays
+    const eye = () =>
+      [...host.querySelectorAll<HTMLElement>('[data-legend-eye]')]
+        .find((h) => h.dataset.legendEye === row.id)
+        ?.querySelector('button') ?? undefined;
+    const open = () => {
       // the menu's own chunk (`@molstar/ui`'s context menu), loaded the first time a legend over several layers opens it
       void import('@molstar/ui/components/context-menu/context-menu').then((m) => {
-        if (!button.isConnected) return;
-        // in the part's own element, inside the host's `@molstar/ui` root as the header's menu is in the canvas's: on
-        // `doc.body` it was outside the root's reset and tokens, and its rows drew as the browser's buttons
-        closeMenu = m.openContextMenu(
-          element,
-          { x: r.left, y: r.bottom },
-          [
-            ...row.layers.map((l) => ({
-              id: l.address,
-              label: l.name,
-              icon: l.hidden ? ('eye-off' as const) : ('eye' as const),
-              checked: !l.hidden,
-              run: () => toggle(l),
-            })),
-            // as the track header's Layers menu ends: one patch each, over the layers listed. These are the row's layers,
-            // the track's own: the header's "Show every layer (n hidden)" chip also covers `:` sub-addresses (partner
-            // layers), so the two may differ
-            ...layerMenuAll(row.layers).map(({ label, command, args, disabled }, i) => ({
-              id: `all:${command}`,
-              label,
-              ...(disabled ? { disabled } : {}),
-              ...(i === 0 ? { separated: true } : {}),
-              run: () => void viewer.execute(command, args),
-            })),
-          ],
-          () => {
-            closeMenu = undefined;
-          },
-        );
+        if (retired) return;
+        const items = [
+          ...row.layers.map((l) => ({
+            id: l.address,
+            label: l.name,
+            icon: l.hidden ? ('eye-off' as const) : ('eye' as const),
+            choice: true,
+            on: !l.hidden,
+            run: () => toggle(l),
+          })),
+          // as the track header's Layers menu ends: one patch each, over the layers listed. These are the row's layers,
+          // the track's own: the header's "Show every layer (n hidden)" chip also covers `:` sub-addresses (partner
+          // layers), so the two may differ
+          ...layerMenuAll(row.layers).map(({ label, command, args, disabled }, i) => ({
+            id: `all:${command}`,
+            label,
+            ...(disabled ? { reason: disabled } : {}),
+            ...(i === 0 ? { separated: true } : {}),
+            run: () => void viewer.execute(command, args),
+          })),
+        ];
+        // titled as its button, and as the track header's menus: it covers the row it acts on
+        closeMenu = m.openMenu({ below: eye }, items, { title });
       });
     };
     // drawn again once the chunk lands (the first draw holds the room only)
@@ -166,7 +165,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
           off: row.hidden || one?.hidden === true,
           menu: !one,
           ...(one ? { pressed: !one.hidden } : {}),
-          onClick: (button) => (one ? toggle(one) : open(button)),
+          onClick: () => (one ? toggle(one) : open()),
         }),
       );
     return holder;
@@ -180,13 +179,17 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
   nameEl.dataset.focusName = '';
   nameEl.style.cssText = 'font-size: 11px; min-height: 1.4em; color: var(--msui-text-muted, gray);';
   if (compact) root.append(nameEl);
+  /** Whether the focus is on one of the legends' entries. */
+  const listFocused = () => items.includes(doc.activeElement as HTMLElement);
+  // one tab stop across the legends: the focused entry (0), the others −1 (a roving tab index)
   const syncFocus = () => {
     const it = items[focus];
-    if (it) host.setAttribute('aria-activedescendant', it.id);
-    else host.removeAttribute('aria-activedescendant');
-    nameEl.textContent = compact && it && doc.activeElement === host ? (it.getAttribute('aria-label') ?? '') : '';
+    for (const x of items) x.tabIndex = x === it ? 0 : -1;
+    nameEl.textContent = compact && it && doc.activeElement === it ? (it.getAttribute('aria-label') ?? '') : '';
   };
   let items: HTMLElement[] = [];
+  /** A draw is replacing the entries: a focus leaving the removed one is no leaving of the part. */
+  let redrawing = false;
   /** What each entry's element hovers (its layer and value); the elements are made again on every draw. */
   const targets = new WeakMap<HTMLElement, { address: string; entry: string }>();
 
@@ -209,6 +212,8 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       active instanceof HTMLElement && host.contains(active)
         ? active.closest<HTMLElement>('[data-legend-eye]')?.dataset.legendEye
         : undefined;
+    const focusedList = listFocused();
+    redrawing = true;
     shownKey = highlightKey();
     for (const end of eyeScopes) end();
     eyeScopes = [];
@@ -221,20 +226,31 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       group.setAttribute('aria-label', row.title);
       // an open legend wraps and is bounded (a legend over hundreds of values scrolls, never the whole page)
       const nowrap = compact && !horizontal && !row.open;
-      group.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto;` : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
+      group.style.cssText = `display: flex; flex-wrap: ${nowrap ? 'nowrap' : 'wrap'}; max-width: 100%;${nowrap ? ' overflow: hidden;' : ''}${row.open ? ` max-height: ${OpenMaxHeight}; overflow-y: auto; padding-inline-end: 12px;` : ''} align-items: center; gap: ${compact ? '0 2px' : '4px 8px'};`;
       group.dataset.open = String(row.open);
       if (row.hidden) group.dataset.hidden = 'true';
       const dim = row.hidden ? ` opacity: ${HiddenOpacity};` : '';
       const title = doc.createElement('span');
       title.textContent = row.title + (row.note ? ` (${row.note})` : '');
-      // a group's title: muted, 600, 11 px (_spec/README.md "Legends")
+      // a group's title: muted, 600, 11 px (_spec/commands.md "Legends")
       title.style.cssText = `color: var(--msui-text-muted, gray); font-weight: 600; font-size: 11px;${compact ? ' margin-right: 6px;' : ''}${dim}`;
       group.append(title);
       if (eyes && row.layers.length) group.append(eyeOf(row));
+      // the entries: a listbox of options alone, named by the legend's title; none, no listbox (an empty one is
+      // missing its options)
+      const list = doc.createElement('div');
+      list.setAttribute('role', 'listbox');
+      list.setAttribute('aria-label', row.title);
+      // its options the group's flex items, wrapping with the title and the buttons as one run (a box of its own
+      // wraps as a block under the title); so the focus is on the options (a roving tab index), never the listbox
+      list.style.cssText = 'display: contents;';
+      if (row.entries.length) group.append(list);
       const largest = Math.max(1e-9, ...row.entries.map((x) => x.size ?? 0));
       for (const e of row.entries) {
         const item = doc.createElement('span');
         item.setAttribute('role', 'option');
+        // focusable from the start (a removed button's focus may land here before `syncFocus` picks the stop)
+        item.tabIndex = -1;
         item.id = `${idBase}-${items.length}`;
         item.setAttribute('aria-label', e.name);
         item.dataset.legend = row.key;
@@ -277,7 +293,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         // a step's cells join: the group's gap taken back
         if (compact && e.step) item.style.cssText += 'padding: 0; margin-right: -2px;';
         items.push(item);
-        group.append(item);
+        list.append(item);
       }
       if (row.beyond) {
         const rest = doc.createElement('span');
@@ -300,8 +316,7 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
         );
         more.title = label;
         more.textContent = row.open ? 'Show fewer' : `+${row.more}`;
-        more.style.cssText =
-          'font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted;';
+        more.style.cssText = `font: inherit; color: inherit; background: none; border: 0; padding: 0 2px; cursor: pointer; text-decoration: underline dotted;`;
         more.addEventListener('click', () => viewer.legends.setOpen(row.id, !row.open));
         group.append(more);
       }
@@ -367,26 +382,32 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
       } else channelsEl.append(channelItem('legend', true));
       if (channelsEl.parentNode !== root) root.append(channelsEl);
     } else channelsEl.remove();
+    /** The part's tab stop among the legends (the focused entry), where a removed button's focus goes. */
+    const stop = () => items[Math.min(focus, items.length - 1)];
     if (focusedEye !== undefined)
       (
         [...host.querySelectorAll<HTMLElement>('[data-legend-eye] button')].find(
           (b) => b.closest<HTMLElement>('[data-legend-eye]')!.dataset.legendEye === focusedEye,
-        ) ?? host
-      ).focus();
+        ) ?? stop()
+      )?.focus();
     if (focusedMore !== undefined)
       (
         [...host.querySelectorAll<HTMLElement>('button[data-legend-more]')].find(
           (b) => b.dataset.legendMore === focusedMore,
-        ) ?? host
-      ).focus();
+        ) ?? stop()
+      )?.focus();
     if (focusedClear !== undefined) {
       const again = [...root.querySelectorAll<HTMLElement>('button[data-clear]')].find(
         (b) => b.dataset.clear === focusedClear,
       );
-      (again ?? host).focus();
+      (again ?? stop())?.focus();
     }
     focus = Math.min(focus, Math.max(0, items.length - 1));
     items.forEach((it, i) => it.setAttribute('aria-selected', String(i === focus)));
+    syncFocus();
+    // the focus on an entry the draw replaced: the focused entry now
+    if (focusedList) items[focus]?.focus();
+    redrawing = false;
     syncFocus();
   };
 
@@ -408,7 +429,16 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     } else return;
     ev.preventDefault();
     items.forEach((x, i) => x.setAttribute('aria-selected', String(i === focus)));
+    // the focus follows (past a legend's end, into the next legend's listbox)
+    const moved = items[focus];
+    const was = listFocused();
     syncFocus();
+    if (was && moved && doc.activeElement !== moved) {
+      redrawing = true;
+      moved.focus();
+      redrawing = false;
+      syncFocus();
+    }
     // focus on an entry hovers its items, as the pointer does
     const f = entryAt(focus);
     const row = f && legendRows(viewer, options).find((r) => r.key === f.dataset.legend);
@@ -423,9 +453,13 @@ export function mountLegend(element: HTMLElement, viewer: SeqViewer, options: Le
     void viewer.execute('legend.hover', t ? { address: t.address, entry: t.entry } : {});
   });
   host.addEventListener('pointerleave', () => void viewer.execute('legend.hover', {}));
-  host.addEventListener('keydown', onKey);
-  host.addEventListener('focus', syncFocus);
-  host.addEventListener('blur', () => {
+  // in the capture phase: a key on an entry is the part's whatever its listener order (the entries are made anew)
+  host.addEventListener('keydown', onKey, true);
+  host.addEventListener('focusin', syncFocus);
+  // leaving the entries (not moving between them, nor a draw replacing one): the focused name and the hover cleared
+  host.addEventListener('focusout', (ev) => {
+    if (redrawing || !items.includes(ev.target as HTMLElement)) return;
+    if (items.includes(ev.relatedTarget as HTMLElement)) return;
     nameEl.textContent = '';
     void viewer.execute('legend.hover', {});
   });

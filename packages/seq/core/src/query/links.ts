@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Links (_spec/README.md "Addressing", Links): an action and an address in Mol*'s link grammar, `!key=value&…`, each
+// Links (_spec/themes-and-queries.md "Addressing", Links): an action and an address in Mol*'s link grammar, `!key=value&…`, each
 // key and value percent-encoded as a whole (spaces, brackets, quotes, `#`, `&` and `=` too), so an address survives as
 // one link destination. Keys of this viewer's prefix (`seq-` by default) are its actions; every other key is kept for
 // the viewer that knows it. A link is data: parsed into actions and addresses, never into markup.

@@ -6,7 +6,7 @@
 
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import { isBounded, itWithin } from '@molstar/test-harness/timing';
 import { describe, expect } from 'vitest';
 import { type Checkpoint, CheckpointLevels, checkpointPort } from '../commands/checkpoint.js';

@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Gianluca Tomasello <giagitom@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { PassBuilder } from './pass-builder.js';
@@ -95,6 +96,7 @@ export class PickPass {
 
   private pickWidth: number;
   private pickHeight: number;
+  private sizedPickRatio: number;
 
   constructor(
     private graphics: GraphicsContext,
@@ -103,6 +105,7 @@ export class PickPass {
     private pickScale: number,
   ) {
     const pickRatio = pickScale / graphics.pixelRatio;
+    this.sizedPickRatio = pickRatio;
     this.pickWidth = Math.ceil(width * pickRatio);
     this.pickHeight = Math.ceil(height * pickRatio);
 
@@ -183,8 +186,10 @@ export class PickPass {
     }
   }
 
+  /** the pick px per drawing buffer px the pick targets were sized at (`setSize`): a pixel ratio changed since is not
+   * read until they follow it, or a pick between reads past them (`interaction.md` §1) */
   get pickRatio() {
-    return this.pickScale / this.graphics.pixelRatio;
+    return this.sizedPickRatio;
   }
 
   setPickScale(pickScale: number) {
@@ -273,6 +278,7 @@ export class PickPass {
     this.height = height;
 
     const pickRatio = this.pickScale / this.graphics.pixelRatio;
+    this.sizedPickRatio = pickRatio;
     const pickWidth = Math.ceil(this.width * pickRatio);
     const pickHeight = Math.ceil(this.height * pickRatio);
 
@@ -322,7 +328,8 @@ export class PickPass {
     }
 
     const { overlay } = helper;
-    if (overlay.isEnabled) {
+    // preparing: the objects not pickable now too, a state alone makes one pickable
+    if (b.drawing ? overlay.isPicked : overlay.hasObjects) {
       // the overlay is drawn over the scene, so it takes its pixels: the scene's depth is cleared; where it is behind
       // the scene, its occluded alpha decides (the scene's depth of the last draw, see `apply_occlusion`)
       const overlayCamera = b.drawing ? overlay.getCamera(camera) : camera;

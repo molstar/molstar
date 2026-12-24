@@ -4,10 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column } from '@molstar/core/repr/tree';
-import { type RangesList, VcfFixedFieldNames } from '@molstar/seq-core/data';
+import { CategoryColumn } from '@molstar/core/repr/tree';
+import { type FieldColumn, type RangesList, VcfFixedFieldNames } from '@molstar/seq-core/data';
 
-// A variant allele as its card says it (_spec/README.md "Behaviors", hoverCard, A variant allele's card): the item
+// A variant allele as its card says it (_spec/behaviors.md "Behaviors", hoverCard, A variant allele's card): the item
 // card's words for a source row holding `ref` and `alt` (a VCF's).
 
 /** The INFO fields an allele's card lists before "+k more" (the rest in the source's rows). */
@@ -40,7 +40,7 @@ export const AlleleTitleChars = 32;
 const shortAllele = (a: string) => (a.length <= AlleleTitleChars ? a : `${a.slice(0, 6)}… ${a.length} bp`);
 
 /**
- * An allele's card title (_spec/README.md "Behaviors", hoverCard, A variant allele's card): its id (`7674964:A>G`),
+ * An allele's card title (_spec/behaviors.md "Behaviors", hoverCard, A variant allele's card): its id (`7674964:A>G`),
  * with a long REF or ALT, hashed in the id (`7674964:469:edaeae47>G`), as its first letters and its length
  * (`7674964:GAGGCT… 469 bp>G`): a reader reads a length, not a hash.
  */
@@ -98,7 +98,7 @@ function readAllele(t: RangesList, i: number): Allele | undefined {
  * A column's cell as text: '' when missing (a null category, a NaN, int32's missing value); an integer as it is (an
  * INFO integer is often an id, ALLELEID: never grouped), a fraction to three significant decimals.
  */
-function cellText(c: Column, i: number): string {
+function cellText(c: FieldColumn, i: number): string {
   if (c instanceof CategoryColumn) return c.get(i) ?? '';
   const v = c[i];
   if (v === undefined || Number.isNaN(v) || v === -2147483648) return '';

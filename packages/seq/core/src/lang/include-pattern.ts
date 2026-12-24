@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// An `include` pattern (_spec/README.md, Language, Assemblies): `^…`, a run of atoms (a character, `.`, a class `[…]`,
+// An `include` pattern (_spec/language.md, Language, Assemblies): `^…`, a run of atoms (a character, `.`, a class `[…]`,
 // `\d`, `\w`, an escaped character), each with at most one of `?`, `*`, `+`, an optional `$` at the end. No groups,
 // alternation, backreferences or counted repeats: a spec is untrusted, and a pattern is matched against every name of
 // an assembly (100,000 of them), so the matcher is a table over the name and the atoms, never a backtracking search.

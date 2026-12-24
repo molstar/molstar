@@ -278,7 +278,7 @@ function dragOver(v: SeqViewer, from: number, to: number, e: Keys = {}) {
   v.input.move(x0, y, e);
   v.input.down(x0, y, e);
   for (let i = 1; i <= 4; i++) v.input.move(x0 + ((at(v, 0, 0, to)[0] - x0) * i) / 4, y, e);
-  // a drag's moves land on the next frame (_spec/README.md "SelectionModel and HighlightModel", Drags)
+  // a drag's moves land on the next frame (_spec/models.md "SelectionModel and HighlightModel", Drags)
   frames!.flush();
 }
 
@@ -462,7 +462,7 @@ describe('drag-select', () => {
     v.input.move(x0 + 2, y);
     frames!.flush();
     expect(ranges(v)).toEqual([]);
-    // the moves land on the frame (_spec/README.md "SelectionModel and HighlightModel", Drags)
+    // the moves land on the frame (_spec/models.md "SelectionModel and HighlightModel", Drags)
     v.input.move(at(v, 0, 0, 4)[0], y);
     frames!.flush();
     expect(ranges(v)).toEqual([1, 5]);

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The values layer's warm frames (_spec/README.md "Render", Layer types, `values`): a frame of each encoding, bars, line,
+// The values layer's warm frames (_spec/render-layer-types.md "Render", Layer types, `values`): a frame of each encoding, bars, line,
 // area and points, by value and uniform, at a per-position step (dots) and at a device-column step, and the hover on a
 // dot, allocate nothing once warm. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.
 

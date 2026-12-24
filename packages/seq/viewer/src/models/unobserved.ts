@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A unit's unobserved positions (_spec/README.md "Configuration", `selection.unobserved`): what its `observed` runs
+// A unit's unobserved positions (_spec/commands.md "Configuration", `selection.unobserved`): what its `observed` runs
 // leave out of its positions, read from the static model.
 
 import type { StaticModel } from '@molstar/seq-core/resolve';

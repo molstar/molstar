@@ -7,7 +7,7 @@
 import { defineIssues, issueOf } from '@molstar/core/repr/tree';
 import { Causes } from './internal/causes.js';
 
-// The GenBank codes (_spec/README.md "Data", GenBank): one issue a cause, with its count and its first ten places
+// The GenBank codes (_spec/data-formats.md "Data", GenBank): one issue a cause, with its count and its first ten places
 // (EC-86), its severity the catalog's (EC-87). A feature is refused alone, never the file, but for the file's bounds.
 
 export const GenbankIssues = defineIssues('seq.source.genbank', {
@@ -26,12 +26,14 @@ export const GenbankIssues = defineIssues('seq.source.genbank', {
     description: 'A location `a.b` (one base unknown within): read as its hull',
   },
   'seq.source.genbank.translation': {
-    severity: 'info',
-    description: '`/translation` qualifiers are not read (the protein is the CDS’s letters translated)',
+    severity: 'warning',
+    description:
+      'A `/translation` left out (past `maxQualifierBytes`, not of protein letters, or a second one on its feature): its feature kept',
   },
   'seq.source.genbank.header': {
     severity: 'info',
-    description: 'Header fields not read (REFERENCE, COMMENT, DBLINK, KEYWORDS, …)',
+    description:
+      'Header fields not read (REFERENCE, COMMENT, KEYWORDS, …), or a DBLINK line left out (no database name, past `maxQualifierBytes`, past `maxQualifiers` names)',
   },
   'seq.source.genbank.length': {
     severity: 'warning',

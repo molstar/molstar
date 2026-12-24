@@ -5,10 +5,10 @@
  */
 
 import { type HeaderIcon, PathCommand } from '@molstar/seq-core/render';
-import { lucideEyeOff } from '@molstar/ui/components/icon/_generated/lucide/eye-off';
-import { lucidePalette } from '@molstar/ui/components/icon/_generated/lucide/palette';
+import { lucideEyeOff } from '@molstar/ui/components/icon/lucide/eye-off';
+import { lucidePalette } from '@molstar/ui/components/icon/lucide/palette';
 
-// A header entry's icon as path data (_spec/README.md "Behaviors", Headers: icons as paths): its markup (Lucide's, in a
+// A header entry's icon as path data (_spec/behaviors.md "Behaviors", Headers: icons as paths): its markup (Lucide's, in a
 // 24-unit box: the entry's own `iconMarkup`, else a built-in's icon, imported by itself from `@molstar/ui`) read once
 // into move, line, cubic and close commands, what core's draw lists stroke. The elements read: `path`, `line`,
 // `circle`, `polyline`, `polygon`, `rect`, `ellipse`; another makes the icon unreadable (undefined: the slot draws its

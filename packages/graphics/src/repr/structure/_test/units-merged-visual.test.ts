@@ -963,8 +963,9 @@ describe('the merged units visual', async () => {
     fresh.destroy();
   });
 
-  it('moves a segment whose levels another size theme moves to the part of its key, as made with it', async () => {
-    // levels by each group's largest size (`lodRadius` 0) on screen: one part under a uniform size
+  it('keeps a segment whose levels another size theme moves in its part, as made with it', async () => {
+    // levels by each group's largest size (`lodRadius` 0) on screen: one part under a uniform size, and under a physical
+    // one (each member's ranges its own, the segment data's, not part of its key)
     const plain = ElementSphereImpostorVisual(-1).builder as UnitsVisualGeometryBuilder<ElementSphereParams, Spheres>;
     const props = { lodPixelSize: 2, lodRadius: 0 } as Partial<PD.Values<ElementSphereParams>>;
     const repr = await createRepr(structure, true, props, plain);
@@ -974,7 +975,7 @@ describe('the merged units visual', async () => {
     repr.setTheme(sizedTheme(structure, 'physical'));
     await repr.createOrUpdate({}, structure).run();
     const fresh = await createRepr(structure, true, props, plain);
-    expect(fresh.renderObjects.length).toBeGreaterThan(1);
+    expect(fresh.renderObjects.length).toBe(1);
     const recordsOf = (r: typeof repr) =>
       (r.renderObjects as MergedGraphicsRenderObject[]).map((o) => o.merged.records.length).sort();
     expect(recordsOf(repr)).toEqual(recordsOf(fresh));
@@ -1375,6 +1376,45 @@ describe('the merged units visual', async () => {
       expect(base.undisposed()).toBe(0);
     });
   }
+
+  it('disposes a merged visual its first update makes where the representation is destroyed meanwhile', async () => {
+    const log: string[] = [];
+    const base = batchedBuilder(log, () => undefined);
+    let open = () => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    let held = 0;
+    const builder: typeof base.builder = {
+      ...base.builder,
+      createGeometry: async (...args) => {
+        const geometry = await base.builder.createGeometry(...args);
+        held += 1;
+        await gate;
+        return geometry;
+      },
+    };
+    const repr = UnitsRepresentation(
+      'split spheres',
+      { graphics: computeGraphics(), ...registries } as any,
+      () => ElementSphereParams,
+      (id) => UnitsVisual(builder, id),
+    );
+    repr.setTheme(
+      Theme.create(
+        registries as any,
+        { structure },
+        { colorTheme: { name: 'uniform' }, sizeTheme: { name: 'physical' } },
+      ),
+    );
+    // the first update: its merged visual made (not published yet) while the representation is destroyed
+    const update = repr.createOrUpdate(PD.getDefaultValues(ElementSphereParams), structure).run();
+    await vi.waitFor(() => expect(held).toBeGreaterThan(0));
+    repr.destroy();
+    open();
+    await update.catch(() => {});
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(repr.renderObjects).toEqual([]);
+    expect(base.undisposed()).toBe(0);
+  });
 
   it('handles a window geometry failing while the update yields: rejected by the update, not unhandled', async () => {
     const unhandled: unknown[] = [];

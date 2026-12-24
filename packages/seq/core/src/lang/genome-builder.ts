@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The builder's genome helpers (_spec/README.md, Language builder, Genomes): an assembly's params from a list of
+// The builder's genome helpers (_spec/language.md, Language builder, Genomes): an assembly's params from a list of
 // sequences, a genome section (its ruler in bases and, given bands, an ideogram navigator: spelled, never inferred) and
 // `colinearBlocks` (one sequence's blocks in another's order, from a map's runs read once). Their own module: a writer
 // that never writes a genome never loads them.
@@ -92,7 +92,7 @@ export interface Runs {
 }
 
 /**
- * The blocks of `of` in `along`'s order, from a map's runs from `along` onto `of` (_spec/README.md, Language builder,
+ * The blocks of `of` in `along`'s order, from a map's runs from `along` onto `of` (_spec/language.md, Language builder,
  * Genomes): a block a run of at least `minLength` (100 kb by default; shorter runs merged into the block before, else
  * after: their hull on `of`), in `along`'s order, `reversed` where its run is. The result is explicit data: written
  * as blocks (`section.block(id, params)`), exported as drawn. Why not a block's `{ along }`: a map read by region would

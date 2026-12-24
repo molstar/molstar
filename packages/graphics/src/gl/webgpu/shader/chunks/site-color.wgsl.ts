@@ -10,15 +10,16 @@
  * none (a carbon its particle's). Expects `out.vColor` (`assign_varyings_wgsl`, its `groupIndex`), `radius` and
  * `mvPosition`, and for `siteType` the site (`site`) and, merged, `tableBase` its table's first entry; not
  * for palette colors (indices, not colors). The radius without `instanceScale` (the instance's: a coarse level's
- * particles drawn up to 63 times larger to fill a far copy's space, their atoms not near by that)
+ * particles drawn up to 63 times larger to fill a far copy's space, their atoms not near by that) and without
+ * `lodFactor` (the level of detail's: a level's fewer spheres drawn larger, their atoms not)
  */
-export const assign_site_color_wgsl = (tableBase: string, instanceScale: string) => /* wgsl */ `
+export const assign_site_color_wgsl = (tableBase: string, instanceScale: string, lodFactor: string) => /* wgsl */ `
 #if defined(dSiteColor_siteType) || defined(dSiteColor_group)
 #if defined(dColorType_texture) && !defined(dUsePalette)
 #if defined(dRenderVariant_color) || defined(dRenderVariant_tracing) || defined(dRenderVariant_emissive)
     {
         let siteColorDepth = select(max(-mvPosition.z, uGlobal.uNear), 1.0, uGlobal.uIsOrtho == 1.0);
-        let siteColorRadius = radius / max(${instanceScale}, 1e-6);
+        let siteColorRadius = radius / max(${instanceScale} * ${lodFactor}, 1e-6);
         let siteColorPixels = siteColorRadius * uGlobal.uProjection[1][1] * 0.5 * uGlobal.uCssHeight / siteColorDepth;
         let siteColorRange = uMaterial.uSiteColorRange;
         let siteColorT = smoothstep(siteColorRange.x, max(siteColorRange.y, siteColorRange.x + 0.001), siteColorPixels);

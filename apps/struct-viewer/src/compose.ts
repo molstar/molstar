@@ -40,22 +40,38 @@ import { VideoExportViews } from '@molstar/video-export-extension/struct-viewer'
 import { Wwpdb } from '@molstar/wwpdb-extension/struct-plugin';
 import { Zenodo } from '@molstar/zenodo-extension/struct-plugin';
 import { ZenodoViews } from '@molstar/zenodo-extension/struct-viewer';
-import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { Canvas } from '@molstar/struct-plugin';
+import { AllLazyBackends } from '@molstar/struct-plugin/features/canvas/backends/lazy';
+import { OcclusionPart } from '@molstar/struct-plugin/features/canvas/parts/occlusion';
+import { BloomPart } from '@molstar/struct-plugin/features/canvas/parts/bloom';
+import { AntialiasingPart } from '@molstar/struct-plugin/features/canvas/parts/antialiasing';
+import { WboitPart } from '@molstar/struct-plugin/features/canvas/parts/wboit';
+import { ToneMappingPart } from '@molstar/struct-plugin/features/canvas/parts/tone-mapping';
+import { VolumePart } from '@molstar/struct-plugin/features/canvas/parts/volume';
+import { MultiSamplePart } from '@molstar/struct-plugin/features/canvas/parts/multi-sample';
+import {
+  LazyClipGhost,
+  LazyDepthOfField,
+  LazyDpoit,
+  LazyGlowLight,
+  LazyIllumination,
+  LazyOutline,
+  LazyShadow,
+  LazySharpening,
+} from '@molstar/struct-plugin/features/canvas/parts/lazy';
+import { FullStructPluginSpec } from '@molstar/struct-plugin/spec-full';
 import { State } from '@molstar/core/reactive';
 import {
+  browserStorage,
   createStructViewer,
   DefaultStructViewerSpec,
   domPorts,
-  forgetStoredTheme,
   type KeptItem,
-  keepTheme,
   pickedTheme,
-  readStoredTheme,
   type StructViewer,
   type StructViewerSpec,
-  ThemeLabels,
-  type ThemeStorage,
 } from '@molstar/struct-viewer';
+import { ThemeLabels, type ThemeStorage, themeStore, type ThemeStore } from '@molstar/ui/styles/theme';
 import {
   applyHostOptions,
   createStructViewerHost,
@@ -69,6 +85,29 @@ import type { DomCanvasOptions } from '@molstar/struct-viewer';
 import { defineStructViewerElement } from '@molstar/struct-viewer/element';
 import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.js';
 
+/** The canvas's parts: what the first picture draws with in the start, the rest fetched when it is turned on. */
+const AppCanvas = Canvas.with({
+  // WebGPU where it has WebGL2's features, else WebGL: fetched as it is tried
+  backends: AllLazyBackends,
+  parts: [
+    OcclusionPart,
+    BloomPart,
+    AntialiasingPart,
+    WboitPart,
+    VolumePart,
+    MultiSamplePart,
+    LazyOutline,
+    LazyShadow,
+    LazyGlowLight,
+    LazyDepthOfField,
+    ToneMappingPart,
+    LazySharpening,
+    LazyDpoit,
+    LazyClipGhost,
+    LazyIllumination,
+  ],
+});
+
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
 const MarkSecondaryColor = 0xe5001a;
 
@@ -80,7 +119,7 @@ const MarkSecondaryColor = 0xe5001a;
  * until first use).
  */
 export function appPluginSpec(): StructPluginSpec {
-  const spec = DefaultStructPluginSpec();
+  const spec = FullStructPluginSpec(AppCanvas);
   return {
     ...spec,
     extensions: [
@@ -111,9 +150,12 @@ export function appPluginSpec(): StructPluginSpec {
   };
 }
 
-/** The app's ports: the page's, and its persistence key (the layout and the preferences are the app's to keep). */
-export function appPorts(): StructPluginOptions {
-  return { ...domPorts(), persistKey: 'struct-viewer' };
+/**
+ * The app's ports: the page's, the browser's storage and the app's key in it (the settings, the layout and what the
+ * person saved are the app's to keep). An embedded viewer keeps nothing: several sit on one page.
+ */
+export function appPorts(url: Partial<Pick<UrlOptions, 'embedded'>> = {}): StructPluginOptions {
+  return url.embedded ? domPorts() : { ...domPorts(), storage: browserStorage(), persistKey: 'struct-viewer' };
 }
 
 /**
@@ -156,6 +198,12 @@ export function createViewer(
   return createStructViewerHost(target, { ...init, pluginSpec: appPluginSpec(), viewerSpec: appViewerParts() });
 }
 
+/**
+ * Where a browser keeps the person's theme (`localStorage`): the page reads this key in an inline script before its
+ * first paint (`index.html`), so the two agree on this key and on `data-msui-theme`.
+ */
+export const ThemeStorageKey = 'struct-viewer/theme';
+
 export interface ComposeOptions {
   /** Ports a test swaps (the fixture assets, a manual clock); default the page's. */
   readonly ports?: StructPluginOptions;
@@ -171,12 +219,7 @@ export interface ComposeOptions {
  * shows) and keeps the page's root in step with the theme shown (what body-mounted menus read; the early script's
  * values until the viewer is up): all stop with the viewer.
  */
-function followTheme(
-  viewer: StructViewer,
-  themeStorage: ThemeStorage | undefined,
-  keep: boolean,
-  kept: State<readonly KeptItem[]>,
-) {
+function followTheme(viewer: StructViewer, store: ThemeStore, keep: boolean, kept: State<readonly KeptItem[]>) {
   const root = document.documentElement;
   const sync = (t: string) => {
     root.setAttribute('data-msui-theme', t);
@@ -185,9 +228,9 @@ function followTheme(
   sync(viewer.theme.value);
   const sub = viewer.theme.subscribe(sync);
   const picked = pickedTheme(viewer.plugin);
-  const stopKeep = keep ? keepTheme(picked, themeStorage) : () => {};
+  const stopKeep = keep ? store.follow(picked) : () => {};
   const forget = async () => {
-    forgetStoredTheme(themeStorage);
+    store.forget();
     await viewer.plugin.commands.run(
       'settings.set',
       { area: 'layout', values: { theme: undefined } },
@@ -196,12 +239,16 @@ function followTheme(
     list();
   };
   const list = () => {
-    const t = readStoredTheme(themeStorage);
+    const t = store.read();
     kept.set(t ? [{ name: 'Theme', value: ThemeLabels[t], forget }] : []);
   };
   list();
   // after the keeping (subscribed first): what is kept now
-  const listed = picked.subscribe(list);
+  const listed = picked.subscribe((t) => {
+    // the layout forgotten or read again without one (another tab's Forget): this key would bring it back
+    if (keep && !t) store.forget();
+    list();
+  });
   const dispose = viewer.dispose;
   viewer.dispose = async () => {
     sub.unsubscribe();
@@ -221,12 +268,13 @@ export async function composeApp(
   options: ComposeOptions = {},
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
-  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts());
+  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts(url));
+  const store = themeStore(ThemeStorageKey, options.themeStorage);
   let viewer: StructViewer | undefined;
   try {
     // the theme the browser kept is the person's pick (the page's inline script has set the same one before the first
     // paint); a theme the URL names is this visit's, over it; an embedded viewer neither reads nor writes the key
-    const stored = url.embedded || url.options.theme ? undefined : readStoredTheme(options.themeStorage);
+    const stored = url.embedded || url.options.theme ? undefined : store.read();
     if (stored) await plugin.commands.run('settings.set', { area: 'layout', values: { theme: stored } });
     const kept = new State<readonly KeptItem[]>([]);
     const canvasHost = options.canvasHost === undefined ? hostCanvasHost(url.options) : options.canvasHost;
@@ -235,7 +283,7 @@ export async function composeApp(
       ...(url.embedded ? {} : { kept }),
     });
     // a theme the URL names is this visit's: the page follows it, the kept one stays as the person left it
-    if (!url.embedded) followTheme(viewer, options.themeStorage, !url.options.theme, kept);
+    if (!url.embedded) followTheme(viewer, store, !url.options.theme, kept);
     const releaseModes = await applyHostOptions(viewer, url.options);
     const dispose = viewer.dispose;
     viewer.dispose = async () => {

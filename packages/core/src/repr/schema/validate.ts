@@ -28,17 +28,22 @@ export function validate(language: Language, root: Node, options: ValidateOption
 
 /** Every issue of a value against a param type (a default, a value from elsewhere); slots resolve through `options`. */
 export function validateValue(type: ParamType, value: Value, options: ValidateOptions = {}): Issue[] {
+  return check(type, value, options).issues;
+}
+
+function check(type: ParamType, value: Value, options: ValidateOptions) {
   const c = checker(undefined, options);
   // a value alone has no place: a relative ref's holder is where it is written (_spec/README.md "Addresses")
   c.run(() => c.ownPlace(() => c.value(type, value)));
-  return c.issues;
+  return c;
 }
 
 /**
  * The member of a union validation reads a value by: a node by the member that takes its kind; else the first member of
- * its own type it fits quietly (`exactMember`), then the first member it fits quietly; else, for a string, the union's
- * ref (its spelling is then what is wrong). Normalization and the passes over refs read a union the same way, so they
- * never disagree with validation on which member a value is.
+ * its own type it fits quietly (`exactMember`), then the first member it fits quietly; when that one rounds a long
+ * integer in the value, the one it fits that rounds the fewest (the first on a tie); else, for a string, the union's ref
+ * (its spelling is then what is wrong). Normalization and the passes over refs read a union the same way, so they never
+ * disagree with validation on which member a value is.
  */
 export function unionMember(of: readonly ParamType[], v: Value, options: ValidateOptions = {}): ParamType | undefined {
   if (isNode(v) && of.some((m) => m.type === 'node')) {
@@ -46,12 +51,20 @@ export function unionMember(of: readonly ParamType[], v: Value, options: Validat
     if (m) return m;
   }
   const quiet = { ...options, maxIssues: 1 };
-  const fits = (m: ParamType) => validateValue(m, v, quiet).length === 0;
   // a member of the value's own type first (a symbol a symbol, a quantity a quantity or a number with a unit, a string
   // a string): a slot's lenient readings (a symbol as its name, a string as a symbol) only when none takes it as it is
-  const fit = of.find((m) => exactMember(m, v) && fits(m)) ?? of.find(fits);
-  if (fit) return fit;
-  return typeof v === 'string' ? of.find((m) => m.type === 'ref') : undefined;
+  const own = of.find((m) => exactMember(m, v) && !validateValue(m, v, quiet).length);
+  if (own) return own;
+  let best: ParamType | undefined;
+  let fewest = Number.POSITIVE_INFINITY;
+  for (const m of of) {
+    const c = check(m, v, quiet);
+    if (c.issues.length || c.rounded() >= fewest) continue;
+    best = m;
+    fewest = c.rounded();
+    if (!fewest) break;
+  }
+  return best ?? (typeof v === 'string' ? of.find((m) => m.type === 'ref') : undefined);
 }
 
 /** Whether a union's member takes a value as it is, with no conversion. */

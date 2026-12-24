@@ -5,12 +5,12 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { CustomPropSymbol } from '@molstar/query-language/language/symbol';
-import { Type } from '@molstar/query-language/language/type';
+import { CustomPropSymbol } from '@molstar/struct-query-language/language/symbol';
+import { Type } from '@molstar/struct-query-language/language/type';
 import { QueryRuntimeTable, QuerySymbolRuntime } from '../base.js';
 import type { CustomPropertyDescriptor } from '@molstar/model/model/custom-property';
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import type { Expression } from '@molstar/query-language/language/expression';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import { QueryContext, Structure } from '@molstar/model/model/structure';
 import { compile } from '../compiler.js';
 import '../table.js'; // (registers the symbols of the queries)

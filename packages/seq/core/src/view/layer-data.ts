@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's data (_spec/README.md "Resolved view", Layer kinds): the node or query it names, the forms after its
+// A layer's data (_spec/resolve.md "Resolved view", Layer kinds): the node or query it names, the forms after its
 // annotation split into its base and the user's filter, and over an assembly the plan on its section's sequence.
 
 import { exactAddress, type Node, parseAddress, printAddress, type Value } from '@molstar/core/repr/tree';
@@ -43,7 +43,7 @@ export interface DataForms {
 const BaseKinds = new Set(['item', 'intersect', 'merge']);
 
 /**
- * The one rule for a layer's data after its annotation (_spec/README.md "Themes", Filters): a leading run of item forms
+ * The one rule for a layer's data after its annotation (_spec/themes-and-queries.md "Themes", Filters): a leading run of item forms
  * (`intersect` and `merge` of them too) is the base, a trailing `(except …)` the user's filter, a lone form of another kind the
  * filter (said unread by the layers); any other mix is `unread`.
  */
@@ -64,7 +64,7 @@ export function splitDataForms(rest: readonly (string | Node)[]): DataForms {
 
 /**
  * A layer's data with a user-defined ref followed: a ref (a chain of them) naming one address stands for it
- * (_spec/README.md, Language, Refs); a set, or a ref that cannot be followed, is left as written (and names nothing).
+ * (_spec/language.md, Language, Refs); a set, or a ref that cannot be followed, is left as written (and names nothing).
  */
 export function layerData(spec: Node, written: Value | undefined): Value | undefined {
   // a normalized spec's data ref is an address atom: read as its text
@@ -105,7 +105,7 @@ export function dataOf(
   const prefix = printAddress(ids);
   const kind = exact === undefined ? 'query' : 'address';
   const address = exact ?? printAddress(parsed.segments);
-  // a segments map read as pairs, anywhere (_spec/README.md "Resolved view", Bridges): a run a pair, on its `from`
+  // a segments map read as pairs, anywhere (_spec/resolve.md "Resolved view", Bridges): a run a pair, on its `from`
   const map = model.maps.get(prefix);
   if (map?.kind === 'segments') return { kind, address, system: map.from, shape: 'pairs' };
   const a = model.annotations.get(prefix);

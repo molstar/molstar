@@ -8,7 +8,7 @@ import { deepEqual } from './index.js';
 
 /**
  * Repeated immutable updates of the same paths of a plain JSON-like object, e.g. the frames of an animation
- * (MVS: `packages/mvs/runtime/_spec/animation.md §2`).
+ * (MVS: `packages/struct/mvs/runtime/_spec/animation.md §2`).
  *
  * The paths are declared once, in an `ObjectMutator.Plan` (a trie of keys, its leaves are "slots"); then each update
  * (a frame) only sets values of slots and commits. A commit copies the objects on the paths whose values changed since

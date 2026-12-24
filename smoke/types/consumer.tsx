@@ -1,18 +1,18 @@
 import { Color } from '@molstar/core/util/color';
 import { Task } from '@molstar/core/task';
 import { CIF } from '@molstar/io/reader/cif';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import type { PluginUISpec } from '@molstar/plugin-ui/spec';
-import { HeadlessPluginContext } from '@molstar/plugin-headless/context';
-import type { ExternalModules } from '@molstar/plugin-headless/screenshot';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import type { PluginUISpec } from '@molstar/plugin-ui-v5/spec';
+import { HeadlessPluginContext } from '@molstar/engine-headless/context';
+import type { ExternalModules } from '@molstar/engine-headless/screenshot';
 import { MVSData } from '@molstar/mvs-builder/mvs-data';
 import { MolScriptBuilder as B, compileScript } from '@molstar/mvs-builder/molql';
-import type { Expression } from '@molstar/query-language/language/expression';
-import { SymbolMap } from '@molstar/query-language/language/symbol-table';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
+import { SymbolMap } from '@molstar/struct-query-language/language/symbol-table';
 
 const color: number = Color(0xff0000);
 const task: Task<number> = Task.create('types smoke', async () => 1);

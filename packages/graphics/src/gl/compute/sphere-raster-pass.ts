@@ -39,13 +39,24 @@ export function isSphereRasterEligible(values: SpheresValues) {
   if (values.dXrayShaded.ref.value !== 'off' || values.dApproximate.ref.value) return false;
   if (!isStorageClipSupported(values)) return false;
   if (values.dWiggleAnimation.ref.value || values.dTumbleAnimation.ref.value) return false;
-  const lod = values.uLod.ref.value;
-  if (values.dLodFade.ref.value && lod[3] === 0 && (lod[0] !== 0 || lod[1] !== 0)) return false;
+  // the object's own range (`uLodRange`), with levels too (`fadeLod` reads it in their draws as well)
+  const lod = values.uLodRange.ref.value;
+  if (values.dLodFade.ref.value && (lod[0] !== 0 || lod[1] !== 0)) return false;
   return canRasterSpheres(values);
 }
 
 /** The prepares a bound object may go unlisted by every view, not disposed, before debug mode reports it */
 export const UnlistedPrepareLimit = 60;
+
+/**
+ * The visibility buffer's size for a view of `width` × `height` pixels: whole pixels (a view's size may be fractional
+ * at a fractional pixel ratio; a buffer's byte length may not), the raster's row width with it (`canvas.md` §1)
+ */
+export function getSphereRasterVisibilitySize(width: number, height: number) {
+  const w = Math.ceil(width);
+  const h = Math.ceil(height);
+  return { width: w, height: h, bytes: w * h * SphereRasterVisibilityBytes };
+}
 
 /**
  * The bound objects that no view listed for `limit` prepares and that are not disposed, each reported once: an owner
@@ -272,7 +283,8 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
         return;
       }
 
-      const bytes = view.width * view.height * SphereRasterVisibilityBytes;
+      const size = getSphereRasterVisibilitySize(view.width, view.height);
+      const { bytes } = size;
       if (!vis || vis.byteLength < bytes) {
         vis?.destroy();
         vis = compute.createBuffer(bytes, 'sphere raster visibility');
@@ -284,7 +296,12 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
       for (let i = 0; i < 4; ++i) {
         cameraPlane[i] = m[i * 4] * p[0] + m[i * 4 + 1] * p[1] + m[i * 4 + 2] * p[2] + m[i * 4 + 3] * p[3];
       }
-      const table = raster.draw(objects, { ...view, cameraPlane }, vis, view.twoPhase);
+      const table = raster.draw(
+        objects,
+        { ...view, width: size.width, height: size.height, cameraPlane },
+        vis,
+        view.twoPhase,
+      );
       for (const range of table.ranges) {
         if (!range.drawn) continue;
         const r = renderablesOf[range.object];
@@ -294,7 +311,7 @@ export function createSphereRasterPass(compute: ComputeContext, resources: Graph
         ValueCell.updateIfChanged(values.uRasterMaxRadius, culled ? 0 : view.maxRadius);
         ValueCell.updateIfChanged(values.uRasterChunkBase, range.chunkBase);
         ValueCell.updateIfChanged(values.uRasterChunkCount, range.chunkCapacity);
-        ValueCell.updateIfChanged(values.uRasterWidth, view.width);
+        ValueCell.updateIfChanged(values.uRasterWidth, size.width);
         if (
           values.uRasterOrigin.ref.value[0] !== view.origin[0] ||
           values.uRasterOrigin.ref.value[1] !== view.origin[1]

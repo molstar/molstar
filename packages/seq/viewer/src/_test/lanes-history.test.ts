@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A lanes band in the view's history (_spec/README.md "ViewModel", Bands and History): a step keeps the band by the item
+// A lanes band in the view's history (_spec/models.md "ViewModel", Bands and History): a step keeps the band by the item
 // at its top lane, so a back after the lanes were laid again (rows removed above it) returns to the same item, not to
 // the same lane number.
 

@@ -31,15 +31,15 @@
     "dev": "node ../../scripts/esbuild/app.mjs examples/slim-plugin --dev"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*"
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "molstar": {
     "entry": "src/index.ts",

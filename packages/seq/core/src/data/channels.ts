@@ -7,7 +7,7 @@
 import type { Coverage, FormatRuntime, OpenedSource } from './protocol.js';
 
 // Internal to the package (the store, the resolver, the context read it; no other package does). Values channels
-// (_spec/README.md "Data", Store, Channels): a `values` node's `field` reads one column of a source
+// (_spec/store.md "Data", Store, Channels): a `values` node's `field` reads one column of a source
 // opened once. The store holds a channel as a source of its own address, `<source>` and the field joined by a
 // separator no address holds, so its tiles, its summaries and its entries are the field's alone, and every reader of a
 // layer's source (render, describe, the query model) reads it by that address unchanged.
@@ -47,7 +47,7 @@ export function fieldChannel(inner: OpenedSource, field: string): OpenedSource {
 }
 
 /**
- * The runtime each format is read with, and the formats two or more runtimes claim (_spec/README.md "Context",
+ * The runtime each format is read with, and the formats two or more runtimes claim (_spec/context.md "Context",
  * Registry entries: one adapter a format). The same runtime twice is one; a conflicting format binds none, so nothing
  * depends on the order runtimes are listed in.
  */

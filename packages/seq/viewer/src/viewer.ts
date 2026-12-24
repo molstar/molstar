@@ -81,7 +81,7 @@ import { ViewerMotion } from './viewer-motion.js';
 import { ViewerRails } from './viewer-rails.js';
 import { holdSelection, revealLinked } from './viewer-selection.js';
 
-// The viewer (_spec/README.md "Composition"): composed from a spec by `createSeqViewer`, as a Mol* plugin is: the
+// The viewer (_spec/composition.md "Composition"): composed from a spec by `createSeqViewer`, as a Mol* plugin is: the
 // context (registry, configuration, ports) first, then the models, the bindings and the behaviors, then the UI. Frames
 // and time are `DomHost`'s. This module composes and wires; each concern is a collaborator beside it, given what it
 // reads: the behaviors (`viewer-behaviors.ts`), the frame clock (`viewer-clock.ts`), motion, the frame slot
@@ -126,7 +126,7 @@ export class SeqViewer extends ReactiveModel {
   /** Addresses in the spec shown: resolved, acted on, linked; the refs; the selection and the focus as addresses. */
   readonly addresses: AddressModel;
   /**
-   * Aborted when the viewer retires (_spec/README.md "Composition", Retire), before its models are: what a helper over
+   * Aborted when the viewer retires (_spec/composition.md "Composition", Retire), before its models are: what a helper over
    * the viewer (`linkStructure`) ends with.
    */
   readonly retiredSignal: AbortSignal;
@@ -166,7 +166,7 @@ export class SeqViewer extends ReactiveModel {
   readonly commandRan: ReadonlyState<CommandRan>;
   /**
    * A part's state said once, politely (`notify`: a ring's links loading, why they failed): each a new record, so equal
-   * words are said again; the announcer says it (_spec/README.md "Input", Announcements).
+   * words are said again; the announcer says it (_spec/behaviors.md "Input", Announcements).
    */
   readonly notice: ReadonlyState<{ readonly n: number; readonly text: string }>;
 
@@ -174,6 +174,7 @@ export class SeqViewer extends ReactiveModel {
   readonly tokensVersion: ReadonlyState<number>;
   /** The token table the frames and the SVG are drawn with: the context's, or the root's CSS when mounted. */
   tokens: SeqTokens;
+  private _ownTokens: SeqTokens | undefined;
 
   /** The canvas's size in CSS px (the data's width and the content's height by default). */
   width = 0;
@@ -192,7 +193,7 @@ export class SeqViewer extends ReactiveModel {
   /** Bumped after every frame drawn: a navigator redraws over it. */
   readonly drawn: ReadonlyState<number>;
   /**
-   * The ruler rails shown (_spec/README.md "Composition", Navigators): the reader's session (the embedded layout's
+   * The ruler rails shown (_spec/composition.md "Composition", Navigators): the reader's session (the embedded layout's
    * corner button), never the spec; `navigator.form: none` draws none whatever it says.
    */
   readonly railsShown: ReadonlyState<boolean>;
@@ -241,8 +242,8 @@ export class SeqViewer extends ReactiveModel {
     const schedule = () => this.schedule();
     const config = (this.config = viewerConfigOf(viewerSpec.config));
     // the headless pieces first: the registry, the configuration and the ports
-    // the registry as listed: what the canvas and the SVG draw (_spec/README.md "Composition", Injected, opt in)
-    // extensions (_spec/README.md "Composition", Extensions): the core's checks and entries the context's, the viewer's
+    // the registry as listed: what the canvas and the SVG draw (_spec/composition.md "Composition", Injected, opt in)
+    // extensions (_spec/composition.md "Composition", Extensions): the core's checks and entries the context's, the viewer's
     // kinds after the spec's own
     const exts = (viewerSpec.extensions ?? []) as readonly SeqViewerExtension[];
     // each one's viewer parts added by its maker (`defineViewerExtension`; `defineExtension` refuses viewer parts)
@@ -293,7 +294,7 @@ export class SeqViewer extends ReactiveModel {
         include === undefined || include === null ? { address } : { address, include },
       );
     });
-    // a section's moves are its layout's arithmetic over its placement in the last frame (_spec/README.md "ViewModel")
+    // a section's moves are its layout's arithmetic over its placement in the last frame (_spec/models.md "ViewModel")
     view.setLayoutSource({
       placement: (section) => this.placementOf(section),
       // the context's, as `extend` leaves them
@@ -400,7 +401,7 @@ export class SeqViewer extends ReactiveModel {
       this.schedule();
     });
     listen(store.store.settled, schedule);
-    // the animation port (_spec/README.md "Ports", Animation): the application's clock, the page's frames by default
+    // the animation port (_spec/composition.md "Ports", Animation): the application's clock, the page's frames by default
     const motion = (this._motion = new ViewerMotion(
       this,
       clock,
@@ -440,7 +441,7 @@ export class SeqViewer extends ReactiveModel {
       this.schedule();
     });
     this._followViewports();
-    // the card's providers (_spec/README.md "Hover card", Providers): the registry's, ordered; the announcer and the
+    // the card's providers (_spec/composition.md "Hover card", Providers): the registry's, ordered; the announcer and the
     // card read the one describer
     composeCard(
       describerFor({ spec, store, addresses, view, layout: () => this.frame?.layout }),
@@ -485,7 +486,7 @@ export class SeqViewer extends ReactiveModel {
   }
 
   /**
-   * The search (_spec/README.md "Search"): the `search` behavior's model (its query, hits, current hit, status), what a
+   * The search (_spec/models.md "Search"): the `search` behavior's model (its query, hits, current hit, status), what a
    * host's box and results list read; undefined when the viewer does not list the behavior.
    */
   get search(): SearchModel | undefined {
@@ -493,7 +494,7 @@ export class SeqViewer extends ReactiveModel {
   }
 
   /**
-   * The headers' geometry (_spec/README.md "Behaviors", Headers): each shown header's boxes in the canvas's CSS px,
+   * The headers' geometry (_spec/behaviors.md "Behaviors", Headers): each shown header's boxes in the canvas's CSS px,
    * published when a layout moves them; undefined without the `headers` behavior.
    */
   get headers(): ReadonlyState<readonly HeaderGeometry[]> | undefined {
@@ -521,6 +522,7 @@ export class SeqViewer extends ReactiveModel {
         issues: this.spec.boundsIssues.value,
       });
     this.view.show(options.view);
+    this.legends.forget();
     // a new document: the view's history was the old one's (an edit of the same spec keeps it)
     this.view.clearHistory();
     await this._syncing;
@@ -542,7 +544,7 @@ export class SeqViewer extends ReactiveModel {
 
   /**
    * A source-backed system's length arrives with its source's coverage: the model is resolved again with it
-   * (_spec/README.md "SpecModel"); an equal set of lengths is no change.
+   * (_spec/models.md "SpecModel"); an equal set of lengths is no change.
    */
   private _readLengths(): void {
     if (this._retired) return;
@@ -573,7 +575,9 @@ export class SeqViewer extends ReactiveModel {
       await this._syncing;
     }
     await this._syncing;
-    for (const h of this.behaviors.values() as Iterable<BehaviorHandle | undefined>) await h?.loaded?.();
+    // a chunk that failed to load is its behavior's (asked for again when next needed): the view settles without it
+    for (const h of this.behaviors.values() as Iterable<BehaviorHandle | undefined>)
+      await h?.loaded?.().catch(() => undefined);
     // the navigators' chunks (a square's) a view shows
     await this._rails.loaded()?.catch(() => undefined);
     const until = DomHost.now() + timeoutMs;
@@ -608,9 +612,11 @@ export class SeqViewer extends ReactiveModel {
 
   /**
    * Sets the token table (a theme switch). A table equal to the current one, by its version, is no change; else the
-   * renderer keeps its layout key's token version, the backend redraws and a frame is asked for.
+   * renderer keeps its layout key's token version, the backend redraws and a frame is asked for. `own`: the table an
+   * export is drawn with, where the canvas's is the reader's system colors (forced colors).
    */
-  setTokens(tokens: SeqTokens): boolean {
+  setTokens(tokens: SeqTokens, own: SeqTokens = tokens): boolean {
+    this._ownTokens = own;
     if (this._retired || tokens.version === this.tokens.version) return false;
     this.tokens = tokens;
     this._frame.setTokens(tokens);
@@ -670,7 +676,7 @@ export class SeqViewer extends ReactiveModel {
   }
 
   /**
-   * Stops a motion (a jump's, a story step's) or a host's frame where it is drawn (_spec/README.md "Composition",
+   * Stops a motion (a jump's, a story step's) or a host's frame where it is drawn (_spec/composition.md "Composition",
    * Motion): each leading section takes the viewport drawn now (a move, no step of the history), the spec shown is the
    * state again, and a frame is drawn, so the input that stopped it reads one picture: what it hits is what the model
    * shows. What every pointer and key input does first.
@@ -680,7 +686,7 @@ export class SeqViewer extends ReactiveModel {
   }
 
   /**
-   * Enters a story step, or leaves the step shown (`undefined`), as a transition (_spec/README.md "Composition",
+   * Enters a story step, or leaves the step shown (`undefined`), as a transition (_spec/composition.md "Composition",
    * Stories): navigation, no commit, no history step. The step's state is shown, its view's sections placed (positions
    * to offsets, exactly), and a plan from what was drawn to it is made, timed by the step. `run` (true): the plan runs
    * on the animation port; false: its start is shown and the application drives it (`animation.progress`, then
@@ -742,7 +748,7 @@ export class SeqViewer extends ReactiveModel {
   }
 
   /**
-   * The host's room for the view, px (_spec/README.md "Composition", The host's text options): a text section with no
+   * The host's room for the view, px (_spec/composition.md "Composition", The host's text options): a text section with no
    * `height` fills it, its lines scrolling inside past it; undefined: capped by `section.maxPx` (the default).
    */
   fillHeight: number | undefined = undefined;
@@ -778,7 +784,7 @@ export class SeqViewer extends ReactiveModel {
   }
 
   /**
-   * A host's navigator (_spec/README.md "Composition", Navigators): a definition of the `navigator` node's shape, never
+   * A host's navigator (_spec/composition.md "Composition", Navigators): a definition of the `navigator` node's shape, never
    * saved in the spec (a Mol* plugin's strip over a user's spec); mounted by its id like a declared one. Throws when the
    * spec lists no navigators (`navigators`): a host that shows one composes them.
    */
@@ -810,7 +816,7 @@ export class SeqViewer extends ReactiveModel {
   // ---- extensions ----
 
   /**
-   * Registers an extension at run time (_spec/README.md "Composition", Extensions) and resolves to its undo: the
+   * Registers an extension at run time (_spec/composition.md "Composition", Extensions) and resolves to its undo: the
    * context's checks and entries (nothing changed on an error), then its behaviors, commands and bindings; the view is
    * resolved again with the new layer kinds, so a layer drawn as its fallback is drawn as its type, and as the fallback
    * again after the undo (behaviors disposed, entries removed). The same descriptor again is counted. A lazy chunk:
@@ -863,7 +869,7 @@ export class SeqViewer extends ReactiveModel {
   /**
    * The picture as an SVG string: the same view, size and window through the context's ports and this viewer's store
    * (data already loaded is shared), at the device pixel ratio of the last frame: the density steps are in device
-   * pixels, so this is the picture the canvas shows (`dpr: 1` for a device independent export).
+   * pixels, so this is the picture the canvas shows (`dpr: 1` for a device independent export), never in forced colors.
    */
   renderSvg(options: Partial<RenderSvgOptions> = {}): Promise<RenderSvgResult> {
     const resolved = this.view.resolved.value;
@@ -882,7 +888,7 @@ export class SeqViewer extends ReactiveModel {
       ...(viewports ? { viewports } : {}),
       store: this.store.store,
       dpr: this.dpr,
-      tokens: this.tokens,
+      tokens: this._ownTokens ?? this.tokens,
       // the navigators as the parts draw them (an included one's zoom strip, its direction)
       navigator: {
         zoomStrip: this.config.navigator.zoomStrip,

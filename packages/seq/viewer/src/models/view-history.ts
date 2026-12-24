@@ -27,13 +27,13 @@ import {
 } from './view-folds.js';
 import { centerOffset, DetachedPrefix, type Group, type SectionState } from './view-groups.js';
 
-// The view's history of jumps (_spec/README.md "ViewModel", History): a step is every group's range with its axis's
+// The view's history of jumps (_spec/models.md "ViewModel", History): a step is every group's range with its axis's
 // signature, every band's top row by key, every grid's own y window; restored onto the view as it is now (by position
 // onto a changed axis, a follower detached or attached again as it was); the steps back and forward, a step to where
 // the view is now skipped.
 
 /**
- * A group's range in a step of the history (_spec/README.md "ViewModel", History): its offsets with its axis's
+ * A group's range in a step of the history (_spec/models.md "ViewModel", History): its offsets with its axis's
  * signature (system, pieces, direction), its centre as a position and its members, so a step over a changed axis is
  * restored by position (the centre and the zoom), never dropped.
  */
@@ -53,7 +53,7 @@ interface Kept {
 }
 
 /**
- * A band as a step of the history keeps it (_spec/README.md "ViewModel", History): its top row by key (a row's key, and
+ * A band as a step of the history keeps it (_spec/models.md "ViewModel", History): its top row by key (a row's key, and
  * the fraction of it scrolled past) with its row zoom and folds, so a step back lands on the same rows whatever was
  * folded, hidden or reordered since; `bandTop` as it was, where no layout names the rows (`BandRows`).
  */
@@ -100,7 +100,7 @@ export function includesDiffer(a: Snapshot, b: Snapshot): boolean {
   return false;
 }
 
-/** What a jump was (_spec/README.md "ViewModel", History, The last jump). */
+/** What a jump was (_spec/models.md "ViewModel", History, The last jump). */
 export type JumpKind = 'focus' | 'reveal' | 'back' | 'forward' | 'fit' | 'zoom' | 'move';
 
 /**

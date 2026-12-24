@@ -8,9 +8,11 @@ import { describe, expect, it } from 'vitest';
 import {
   getCssPixels,
   getLevelCount,
+  getLevelsInReach,
   getLevelWindow,
   getMultiScaleProps,
   getMultiScaleReach,
+  SsaoLevelTexels,
   SsaoParams,
 } from '../ssao.js';
 
@@ -177,5 +179,91 @@ describe('getMultiScaleReach', () => {
     expect(most).toBeLessThanOrEqual(bound);
     // and the bound within a few times of it (its worst offset and its worst place on screen at once)
     expect(most).toBeGreaterThan(bound * 0.4);
+  });
+});
+
+describe('getLevelsInReach', () => {
+  // a projection of a field of view (its y scale `focal`, the x one by the aspect), of a crop off the axis by `shift`
+  const perspective = (focal: number, aspect: number, shift = 0) => {
+    const p = new Array<number>(16).fill(0);
+    p[0] = focal / aspect;
+    p[5] = focal;
+    p[8] = shift;
+    p[9] = -shift;
+    p[11] = -1;
+    return p;
+  };
+  // the level a sample `texels` from its pixel reads (the shaders' `getSampleLevel`)
+  const levelOf = (texels: number) =>
+    texels <= 2 * SsaoLevelTexels ? 0 : Math.floor(Math.log2(texels / SsaoLevelTexels));
+
+  it('covers every sample of a surface at the near plane or behind it', () => {
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    const [width, height] = [900, 600];
+    for (const [focal, shift] of [
+      [1.2, 0],
+      [3.7, 0],
+      [2.4, 0.6],
+    ]) {
+      const projection = perspective(focal, width / height, shift);
+      const project = (x: number, y: number, z: number) => [
+        ((((projection[0] * x) / z - projection[8]) * 0.5 + 0.5) * width) as number,
+        ((((projection[5] * y) / z - projection[9]) * 0.5 + 0.5) * height) as number,
+      ];
+      for (const [near, radius] of [
+        [10, 2],
+        [40, 8],
+        [300, 32],
+        [5, 4.9],
+      ]) {
+        const reach = getLevelsInReach(projection, near, radius, width, height, 10);
+        let most = 0;
+        for (let i = 0; i < 4000; ++i) {
+          // a pixel of the frame at a depth from the near plane on, a sample within the radius of it
+          const z = near * (1 + 3 * random() * random());
+          const ndc = [2 * random() - 1, 2 * random() - 1];
+          const x = ((ndc[0] + projection[8]) * z) / projection[0];
+          const y = ((ndc[1] + projection[9]) * z) / projection[5];
+          const d = [2 * random() - 1, 2 * random() - 1, 2 * random() - 1];
+          const l = Math.hypot(d[0], d[1], d[2]);
+          if (l > 1) continue;
+          const a = project(x, y, z);
+          const b = project(x + radius * d[0], y + radius * d[1], z + radius * d[2]);
+          most = Math.max(most, levelOf(Math.hypot(a[0] - b[0], a[1] - b[1])));
+        }
+        // the worst one: a pixel in the frame's corner at the near plane, its sample a radius off, in any direction
+        const corner = [1 + projection[8], 1 + projection[9]].map((v, k) => (v * near) / projection[k === 0 ? 0 : 5]);
+        for (let i = 0; i < 2000; ++i) {
+          const polar = Math.acos(1 - (2 * (i + 0.5)) / 2000);
+          const azimuth = i * 2.399963;
+          const d = [Math.sin(polar) * Math.cos(azimuth), Math.sin(polar) * Math.sin(azimuth), Math.cos(polar)];
+          const sz = near + radius * d[2];
+          if (sz <= 0) continue;
+          const a = project(corner[0], corner[1], near);
+          const b = project(corner[0] + radius * d[0], corner[1] + radius * d[1], sz);
+          most = Math.max(most, levelOf(Math.hypot(a[0] - b[0], a[1] - b[1])));
+        }
+        // (of the 10 there are: the kernel at the camera needs more)
+        expect(Math.min(most, 10)).toBeLessThanOrEqual(reach);
+        // and the bound no more than a level past the worst one, where not all of them
+        if (reach < 10) expect(most).toBeGreaterThanOrEqual(reach - 1);
+      }
+    }
+  });
+
+  it('is none zoomed out, all where the kernel reaches the camera', () => {
+    const projection = perspective(2.4, 1);
+    expect(getLevelsInReach(projection, 1000, 8, 512, 512, 10)).toBe(0);
+    expect(getLevelsInReach(projection, 8, 8, 512, 512, 10)).toBe(10);
+    // orthographic: by the radius on screen alone
+    const orthographic = new Array<number>(16).fill(0);
+    orthographic[0] = orthographic[5] = 1 / 100;
+    orthographic[15] = 1;
+    expect(getLevelsInReach(orthographic, 0.1, 8, 512, 512, 10)).toBe(0);
+    expect(getLevelsInReach(orthographic, 0.1, 80, 512, 512, 10)).toBe(3);
   });
 });

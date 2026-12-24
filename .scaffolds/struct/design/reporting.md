@@ -215,10 +215,10 @@ query or fragment.
 
 | Decision | Where |
 |---|---|
-| Tasks, signals, `aborted` | plugin › Reporting › Tasks |
-| Result classes and specific codes | plugin › Reporting › Codes |
-| One log, issues as entries, toasts as a view | plugin › Reporting › Log |
-| The code catalog | plugin › Codes (the catalog) |
+| Tasks, signals, `aborted` | plugin/reporting › Reporting › Tasks |
+| Result classes and specific codes | plugin/reporting › Reporting › Codes |
+| One log, issues as entries, toasts as a view | plugin/reporting › Reporting › Log |
+| The code catalog | plugin/reporting › Codes (the catalog) |
 | English only, strings per area | design-only: a convention until a translation is planned |
 
 ## Features

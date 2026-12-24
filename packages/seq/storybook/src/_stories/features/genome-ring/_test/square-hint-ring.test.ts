@@ -8,9 +8,8 @@
 import { assembly, createSeqSpec } from '@molstar/seq-core/lang';
 import { rondo, rondoRing } from '@molstar/seq-ext-rondo';
 import { rondoViewer } from '@molstar/seq-ext-rondo/viewer';
-import { SeqCoreConfig } from '@molstar/seq-core/context';
 import { DefaultSeqViewerSpec } from '@molstar/seq-viewer/default-spec';
-import { type UiHistory, uiHistory } from '@molstar/seq-viewer/ui-history';
+import { uiHistory } from '@molstar/seq-viewer/ui-history';
 import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import { loadLegendEyes } from '@molstar/seq-viewer/mount-legend';

@@ -8,7 +8,7 @@ import { rowsRailTracks } from '@molstar/seq-core/render';
 import type { ResolvedNavigator, ResolvedView } from '@molstar/seq-core/view';
 import type { ViewerConfig } from './config.js';
 
-// The navigators a narrow frame hid (core's "Render", A narrow frame; _spec/README.md "Composition", Navigators): a
+// The navigators a narrow frame hid (core's "Render", A narrow frame; _spec/composition.md "Composition", Navigators): a
 // vertical overview at 0 px for want of width is hidden as a hidden one is, so under `navigator.rowsRail:
 // unlessOverview` its rows rail comes back: the way to move is never lost. Kept by viewer (the models say it, the
 // viewer's rails read it), with a version the rails' key holds.

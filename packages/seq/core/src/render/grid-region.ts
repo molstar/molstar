@@ -11,7 +11,7 @@ import { colorOf, type GridLay, type GridPrep, keepsCell } from './grid.js';
 import { dataRegions, fittedLevel, gridLevel, type LayerSource, readGridTiles } from './layer-data.js';
 import type { LayoutContext, StoreReader } from './layer-type.js';
 
-// A grid read by region (_spec/README.md "Render", The grid layer: by region): a `grid` node with a `source` is read
+// A grid read by region (_spec/render-bridges.md "Render", The grid layer: by region): a `grid` node with a `source` is read
 // through the store in 2D tiles at the finest level whose bin is at least `grid.binPx` device pixels, a ring of
 // `grid.marginTiles` round the view. Each store tile is one image tile (its cells coloured by the value theme, a sparse
 // tile's `fill` honoured, NaN transparent, a symmetric grid's mirror tile transposed), kept in the shared image cache

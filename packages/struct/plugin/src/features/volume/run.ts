@@ -14,12 +14,12 @@ import { Box3D } from '@molstar/core/math/geometry';
 import { calculateHistogram } from '@molstar/core/math/histogram';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Volume as EngineVolume } from '@molstar/model/model/volume';
-import type { PluginContext } from '@molstar/plugin/context';
-import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
-import { InitVolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/transformers';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
-import { VolumeTransform } from '@molstar/plugin/state/transforms/volume/ops';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
+import type { PluginContext } from '@molstar/engine/context';
+import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
+import { InitVolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/transformers';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
+import { VolumeTransform } from '@molstar/engine/state/transforms/volume/ops';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
 import type { StructCommandReturn, StructRunOptions } from '../../commands/types.js';
 import { entryLocation } from '../../load/entries.js';
 import { volumeSourceId } from './config.js';
@@ -33,8 +33,11 @@ import {
   loadedUrl,
   nameOf,
   loadedFormat,
+  parsedBy,
   readerOf,
+  refuseTextForBinary,
   type Source,
+  unreadable,
 } from '../../load/pipeline.js';
 import type { LoadResult } from '../../load/types.js';
 import {
@@ -208,14 +211,20 @@ export async function loadVolume(
           })
         : await dataCell(lc, source, format, label);
     format ??= formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
+    refuseTextForBinary(source, format);
     // a lazy owner's volume format: its owner loads first (EC-54)
     format = await loadedFormat(lc, format);
     if (format.category !== 'volume') {
       const code = 'struct.volume.not-a-volume';
       throw codedError(code, codeMessage(code, { label: `'${label}'`, format: format.label }));
     }
-    const parsed = await readerOf(lc, format).parse(engine, data, { entryId: args.id });
+    const parsed = await parsedBy(lc, format, readerOf(lc, format), data, { entryId: args.id });
     let volumes = volumesOf(parsed);
+    // a reader whose commit reverted on an error returns refs to cells it never made: the data is not the format
+    if (!volumes.length || volumes.some((v) => !v.cell?.obj)) {
+      if (signal.aborted) throw new Error('aborted');
+      throw unreadable(format, 'nothing was read');
+    }
     if (args.entry !== undefined) {
       if (args.entry >= volumes.length) {
         const code = 'struct.volume.no-entry';

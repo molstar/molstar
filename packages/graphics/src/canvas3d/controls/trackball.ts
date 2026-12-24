@@ -227,23 +227,33 @@ namespace TrackballControls {
     const position0 = Vec3.clone(camera.position);
     const up0 = Vec3.clone(camera.up);
 
+    // a point read in the unit of `viewport` (drawing buffer px): the element's CSS px times the input's pixel ratio, so a
+    // drag's last point and its next are of one unit across a pixel ratio changed under it (`controls.md` §1)
     const mouseOnScreenVec2 = Vec2();
-    function getMouseOnScreen(pageX: number, pageY: number) {
-      return Vec2.set(mouseOnScreenVec2, (pageX - viewport.x) / viewport.width, (pageY - viewport.y) / viewport.height);
+    /** `x`, `y` in the element's CSS px */
+    function getMouseOnScreen(x: number, y: number) {
+      const pr = input.pixelRatio;
+      return Vec2.set(
+        mouseOnScreenVec2,
+        (x * pr - viewport.x) / viewport.width,
+        (y * pr - viewport.y) / viewport.height,
+      );
     }
 
     const mouseOnCircleVec2 = Vec2();
-    function getMouseOnCircle(pageX: number, pageY: number) {
+    /** `x`, `y` in the element's CSS px */
+    function getMouseOnCircle(x: number, y: number) {
+      const pr = input.pixelRatio;
       return Vec2.set(
         mouseOnCircleVec2,
-        (pageX - viewport.width * 0.5 - viewport.x) / (viewport.width * 0.5),
-        (viewport.height + 2 * (viewport.y - pageY)) / viewport.width, // viewport.width intentional
+        (x * pr - viewport.width * 0.5 - viewport.x) / (viewport.width * 0.5),
+        (viewport.height + 2 * (viewport.y - y * pr)) / viewport.width, // viewport.width intentional
       );
     }
 
     function getRotateFactor() {
       const aspectRatio = input.width / input.height || 1;
-      return p.rotateSpeed * input.pixelRatio * aspectRatio;
+      return p.rotateSpeed * aspectRatio;
     }
 
     const rotAxis = Vec3();
@@ -485,7 +495,7 @@ namespace TrackballControls {
       }
 
       if (Vec2.squaredMagnitude(panMouseChange)) {
-        const factor = input.pixelRatio * p.panSpeed;
+        const factor = p.panSpeed;
         // the frame the field of view spans (`controls.viewport`), not just its drawn part
         panMouseChange[0] *= (1 / camera.zoom) * viewport.width * factor;
         panMouseChange[1] *= (1 / camera.zoom) * viewport.height * factor;
@@ -697,7 +707,7 @@ namespace TrackballControls {
 
     // listeners
 
-    function onDrag({ x, y, dx, dy, pageX, pageY, buttons, modifiers, isStart, useDelta }: DragInput) {
+    function onDrag({ x, y, dx, dy, buttons, modifiers, isStart, useDelta }: DragInput) {
       const isOutside = !useDelta && outsideViewport(x, y);
 
       if (isStart && isOutside) return;
@@ -714,11 +724,11 @@ namespace TrackballControls {
       const dragFocusZoom = Binding.match(b.dragFocusZoom, buttons, modifiers);
 
       if (useDelta && dragRotate) {
-        Vec2.copy(_rotPrev, getMouseOnCircle(pageX - dx, pageY - dy));
+        Vec2.copy(_rotPrev, getMouseOnCircle(x - dx, y - dy));
       }
 
-      getMouseOnCircle(pageX, pageY);
-      getMouseOnScreen(pageX, pageY);
+      getMouseOnCircle(x, y);
+      getMouseOnScreen(x, y);
 
       const pr = input.pixelRatio;
       const vx = (x * pr - viewport.width / 2 - viewport.x) / viewport.width;
@@ -785,18 +795,7 @@ namespace TrackballControls {
       }
     }
 
-    function onPinch({
-      isStart,
-      startX,
-      startY,
-      centerPageX,
-      centerPageY,
-      centerX,
-      centerY,
-      fractionDelta,
-      buttons,
-      modifiers,
-    }: PinchInput) {
+    function onPinch({ isStart, startX, startY, centerX, centerY, fractionDelta, buttons, modifiers }: PinchInput) {
       if (outsideViewport(startX, startY)) return;
 
       const pan = Binding.match(b.dragPan, buttons, modifiers);
@@ -804,7 +803,7 @@ namespace TrackballControls {
       _isInteracting = pan || zoom;
 
       if (pan) {
-        getMouseOnScreen(centerPageX, centerPageY);
+        getMouseOnScreen(centerX, centerY);
         if (isStart) {
           Vec2.copy(_panStart, mouseOnScreenVec2);
           Vec2.copy(_panEnd, _panStart);
@@ -821,8 +820,10 @@ namespace TrackballControls {
     function onMove({ movementX, movementY }: MoveInput) {
       if (!input.pointerLock || movementX === undefined || movementY === undefined) return;
 
-      const cx = viewport.width * 0.5 - viewport.x;
-      const cy = viewport.height * 0.5 - viewport.y;
+      // the frame's centre in the element's CSS px
+      const pr = input.pixelRatio;
+      const cx = (viewport.x + viewport.width * 0.5) / pr;
+      const cy = (viewport.y + viewport.height * 0.5) / pr;
 
       Vec2.copy(_rotPrev, getMouseOnCircle(cx, cy));
       Vec2.copy(_rotCurr, getMouseOnCircle(movementX + cx, movementY + cy));

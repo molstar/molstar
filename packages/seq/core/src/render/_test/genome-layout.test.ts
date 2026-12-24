@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Blocks of a genome in the tracks and rings layouts (_spec/README.md "Render", Blocks and Rings layout): a block's own
+// Blocks of a genome in the tracks and rings layouts (_spec/render-tracks.md "Render", Blocks and Rings layout): a block's own
 // direction and scale (its transform, its label's mark and `×N`), the gap share and runs of small blocks in both
 // layouts (EC-102), groups of two assemblies (EC-210), the built-in fields and their block-ordered domain (EC-218),
 // drawing against the data (at the fit, across a block gap, inside a run, on a reversed block, EC-206), the export's

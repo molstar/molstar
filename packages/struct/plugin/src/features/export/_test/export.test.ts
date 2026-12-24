@@ -68,6 +68,26 @@ describe('the export model: resolving a request (a dry run)', () => {
     });
   });
 
+  it('a format whose files cannot hold the image is refused before it renders; a PNG, or a crop that fits, is not', async () => {
+    const size = { width: 20000, height: 400 };
+    const r = await dry({ size, format: 'webp' });
+    expect(r).toMatchObject({ ok: false, code: 'invalid' });
+    expect(!r.ok && r.detail).toMatchObject({
+      code: 'struct.export.too-large',
+      data: { maxSide: 16383, width: 20000 },
+    });
+    expect(await dry({ size, format: 'png' })).toMatchObject({ ok: true });
+    expect(await dry({ size, format: 'jpeg' })).toMatchObject({ ok: true });
+    expect(await dry({ size: { width: 40000, height: 400 }, format: 'jpeg' })).toMatchObject({
+      detail: { data: { maxSide: 32767 } },
+    });
+    const crop = { x: 0.5, y: 0, width: 0.5, height: 1 };
+    expect(await dry({ size, format: 'webp', crop })).toMatchObject({ ok: true });
+    expect(await dry({ size, format: 'webp', crop: { ...crop, expand: 7000 } })).toMatchObject({
+      detail: { data: { width: 17000 } },
+    });
+  });
+
   it('a size under `config.export.crop.minPx`, an unknown preset, a crop outside the frame: invalid', async () => {
     expect(await dry({ size: { width: 16, height: 300 } })).toMatchObject({
       detail: { code: 'struct.export.bad-size' },

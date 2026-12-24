@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A numbering's `offset` and `segments` methods (_spec/README.md "Resolve", Numberings): a position plus `by` (an
+// A numbering's `offset` and `segments` methods (_spec/resolve.md "Resolve", Numberings): a position plus `by` (an
 // author numbering that starts at 94), or runs of consecutive numbers with an insertion code on a run of one (a
 // structure's author numbering with gaps and `52A`). Both are arithmetic: nothing per position is held.
 

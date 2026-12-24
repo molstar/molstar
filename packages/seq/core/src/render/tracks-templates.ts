@@ -13,7 +13,7 @@ import type { Overlay, StoreReader } from './layer-type.js';
 import { boundedLevel } from './layer-data.js';
 import type { LayoutInput, LayoutState } from './tracks-types.js';
 
-// A section's track templates (_spec/README.md "Render", Shown nodes): what a template's source is asked for over the
+// A section's track templates (_spec/render-tracks.md "Render", Shown nodes): what a template's source is asked for over the
 // view, and whether an instance is in view (laid out) or not.
 
 /**
@@ -91,7 +91,7 @@ function templateSource(
 }
 
 /**
- * Whether a template's instance is in view (_spec/README.md "Render", Shown nodes): its node's top node (the one of
+ * Whether a template's instance is in view (_spec/render-tracks.md "Render", Shown nodes): its node's top node (the one of
  * the template's source it came under) is listed up front in that source's coverage, or carried by a loaded tile of it
  * over the view at any level whose tiles there are within the store's bound; while the template's tiles over the view
  * are pending (a zoom's new level), an instance shown last time stays. Out of view it is not laid out: its track goes

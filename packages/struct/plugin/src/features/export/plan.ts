@@ -11,14 +11,16 @@
 
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default';
+import type { CanvasEffect } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { chainReach, illuminationReach } from '@molstar/graphics/canvas3d/effects/reach';
 import { IlluminationParams } from '@molstar/graphics/canvas3d/passes/params';
 import { ImageTiles, type TileView } from '@molstar/graphics/canvas3d/passes/image-tiles';
-import type { CanvasConfig } from '../canvas/config.js';
+import { pictureFormat } from '@molstar/ui/picture/format';
+import { CanvasMaxSide, lengthPixels, mostDpi, type PictureSize, sizeProblem } from '@molstar/ui/picture/size';
+import type { CanvasConfig, ImageSizeName } from '../canvas/config.js';
 import type { CanvasLook } from '../canvas/look.js';
 
-export type ImageSizePreset = 'viewport' | 'hd' | 'full-hd' | 'uhd' | '8k';
+export type ImageSizePreset = ImageSizeName;
 
 /** One request for every picture: the screenshot, the preview, a video frame, `StructView.image()`. */
 export interface ImageRequest {
@@ -123,12 +125,14 @@ export interface PlanEnv {
   readonly camera?: Omit<TileView, 'frameHeight'>;
   /** The device's pixels per CSS pixel: effects sized in CSS pixels (an outline) reach by it; 1 where absent. */
   readonly pixelRatio?: number;
+  /** The effects the canvas lists: what reaches past a tile, none else. */
+  readonly effects: readonly CanvasEffect[];
+  /** Whether the canvas's context has the illumination pass. */
+  readonly traces: boolean;
 }
 
-const MmPerIn = 25.4;
-
-/** The frame in pixels, the DPI a print size was converted at. */
-function framePixels(req: ImageRequest, env: PlanEnv): { w: number; h: number; dpi?: number } {
+/** The frame in pixels; for a print size, the most dots an inch it can have. */
+function framePixels(req: ImageRequest, env: PlanEnv): { w: number; h: number; maxDpi?: () => number } {
   const s = req.size;
   if (typeof s === 'string') {
     if (s === 'viewport') {
@@ -141,8 +145,21 @@ function framePixels(req: ImageRequest, env: PlanEnv): { w: number; h: number; d
   const unit = s.unit ?? 'px';
   if (unit === 'px') return { w: Math.round(s.width), h: Math.round(s.height) };
   const dpi = s.dpi ?? env.config.export.image.dpi;
-  const k = unit === 'mm' ? dpi / MmPerIn : dpi;
-  return { w: Math.round(s.width * k), h: Math.round(s.height * k), dpi };
+  return {
+    w: lengthPixels(s.width, unit, dpi),
+    h: lengthPixels(s.height, unit, dpi),
+    maxDpi: () =>
+      mostDpi(
+        { width: s.width, height: s.height, unit, dpi },
+        { minSide: env.config.export.crop.minPx, maxPixels: env.config.export.image.maxPixels },
+      ),
+  };
+}
+
+/** The frame a request asks for, pixels, whether or not it can be made; none for no size at all. */
+export function frameSize(req: ImageRequest, env: PlanEnv): PictureSize | undefined {
+  const { w, h } = framePixels(req, env);
+  return w > 0 && h > 0 && Number.isFinite(w * h) ? { width: w, height: h } : undefined;
 }
 
 const refusal = (code: string, message: string, field: string, data: object): CommandRefusal => ({
@@ -168,11 +185,11 @@ const LookEffects = [
   ['glowLight', 'glowLight'],
 ] as const;
 
-function postprocessingOf(look: CanvasLook) {
+function postprocessingOf(look: CanvasLook, effects: readonly CanvasEffect[]) {
   const values: { enabled: boolean; [id: string]: unknown } = { enabled: true };
   for (const [id, key] of LookEffects) {
     const e = look[key];
-    const effect = DefaultCanvasEffects.find((d) => d.id === id);
+    const effect = effects.find((d) => d.id === id);
     // bloom's emissive mode draws only with something emissive: judged at render, with the scene
     if (!e?.on || !effect || (id === 'bloom' && (e.params?.mode ?? 'emissive') === 'emissive')) continue;
     const on = (effect.param as PD.Mapped<any>).map('on') as PD.Group<any>;
@@ -210,17 +227,17 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
     fov: c?.mode === 'perspective' ? c.fov : 0,
   };
   const most = ImageTiles.maxOverlap(maxSide);
-  const values = postprocessingOf(env.look);
-  const ill = illuminationOf(env.look, view.ppu);
+  const values = postprocessingOf(env.look, env.effects);
+  const ill = env.traces ? illuminationOf(env.look, view.ppu) : undefined;
   const banded = guardBand === 'auto';
-  const full = chainReach(DefaultCanvasEffects, values, view, 0);
+  const full = chainReach(env.effects, values, view, 0);
   const illFull = ill ? Math.max(full.overlap - full.chain, ill.paths + ill.denoise) + full.chain : 0;
   const band = banded ? Math.min(Math.max(full.overlap, illFull), ImageTiles.maxGuard(w, h)) : 0;
   const whole = w + 2 * band <= maxSide && h + 2 * band <= maxSide;
   if (whole && !banded) return { tiles: 1, maxSide, overlap: 0, ...none };
   const off: string[] = [];
   if (!whole) {
-    const first = chainReach(DefaultCanvasEffects, values, view, 0, undefined, most);
+    const first = chainReach(env.effects, values, view, 0, undefined, most);
     for (const [id, px] of Object.entries(first.reaches)) if (px > most) off.push(id);
     for (const id of off) values[id] = { name: 'off', params: {} };
   }
@@ -228,7 +245,7 @@ export function gridOf(w: number, h: number, env: PlanEnv, guardBand = env.confi
   // effect reads the context's one render; bloom's levels, gathered from the tiles, past what a tile can overlap
   const floor = env.config.export.tile.overlapPx;
   const reachAt = (budget: number) => {
-    const reach = chainReach(DefaultCanvasEffects, values, view, 0, undefined, budget, most);
+    const reach = chainReach(env.effects, values, view, 0, undefined, budget, most);
     // illumination's paths past what the chain leaves of the budget read the context, its denoise in the tile
     const illTiled = ill && ill.paths + ill.denoise > budget - reach.chain;
     const illOwn = ill ? (illTiled ? ill.denoise + 1 : ill.paths + ill.denoise) : 0;
@@ -291,6 +308,29 @@ export function peakBytes(
   return frame + tile + frameLevels + crop + png + hdr;
 }
 
+/**
+ * A format that cannot hold the image (a WebP's sides are 14 bits, a JPEG's a canvas's), refused before anything
+ * renders. Auto-crop's size is known only once rendered: not asked.
+ */
+function pastFormat(req: ImageRequest, w: number, h: number, expand: number): CommandRefusal | undefined {
+  const { format } = req;
+  if (!format || format === 'png' || format === 'rgba' || isAutoCrop(req.crop)) return undefined;
+  const { label, maxSide } = pictureFormat(format);
+  const most = Math.min(maxSide, CanvasMaxSide);
+  const crop = drawnCrop(req.crop) ?? { x: 0, y: 0, width: 1, height: 1 };
+  const side = (at: number, length: number, of: number) =>
+    Math.round(Math.min(of, (at + length) * of + expand)) - Math.round(Math.max(0, at * of - expand));
+  const width = side(crop.x, crop.width, w);
+  const height = side(crop.y, crop.height, h);
+  if (!sizeProblem({ width, height }, { minSide: 0, maxSide: most })) return undefined;
+  return refusal(
+    'struct.export.too-large',
+    `${label} holds at most ${most} px a side, not ${width} × ${height}: use PNG`,
+    'format',
+    { maxSide: most, width, height },
+  );
+}
+
 /** The request resolved, or why not (an `invalid` run's refusal with the bound). */
 export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | CommandRefusal {
   const { maxPixels, sizes } = env.config.export.image;
@@ -299,11 +339,12 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
     return refusal('struct.export.bad-size', `No image size "${req.size}"`, 'size', {
       allowed: ['viewport', ...Object.keys(sizes)],
     });
-  const { w, h, dpi } = framePixels(req, env);
-  if (!(Number.isFinite(w) && Number.isFinite(h)) || w < minPx || h < minPx)
+  const { w, h, maxDpi: most } = framePixels(req, env);
+  const problem = sizeProblem({ width: w, height: h }, { minSide: minPx, maxPixels });
+  if (problem === 'small')
     return refusal('struct.export.bad-size', `An image is at least ${minPx} px a side`, 'size', { minPx });
-  if (w * h > maxPixels) {
-    const maxDpi = dpi ? Math.floor(dpi * Math.sqrt(maxPixels / (w * h))) : undefined;
+  if (problem) {
+    const maxDpi = most?.();
     return refusal(
       'struct.export.too-large',
       `${w} × ${h} is past the bound of ${maxPixels} pixels${maxDpi ? ` (at most ${maxDpi} DPI)` : ''}`,
@@ -331,6 +372,8 @@ export function resolvePlan(req: ImageRequest, env: PlanEnv): ExportPlan | Comma
     return refusal('struct.export.bad-crop', `A crop is a box inside the frame, at least ${minPx} px a side`, 'crop', {
       minPx,
     });
+  const past = pastFormat(req, w, h, expand);
+  if (past) return past;
   const grid = gridOf(w, h, env, guardBandOf(req, env));
   // what reaches past a tile's overlap at this zoom and reads no context: turned off for the render, one warning
   const off = grid.tiles > 1 ? grid.off : [];

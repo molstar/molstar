@@ -3,11 +3,12 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Ludovic Autin <ludovic.autin@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject } from '@molstar/plugin/state/objects';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject } from '@molstar/engine/state/objects';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { PluginContext } from '@molstar/engine/context';
 import { SpacefillRepresentationProvider } from '@molstar/graphics/repr/structure/representation/spacefill';
 import { StateObjectRef, StateObjectSelector, StateBuilder } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';

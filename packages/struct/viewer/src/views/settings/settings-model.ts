@@ -14,17 +14,17 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { searchParams } from '@molstar/ui/components/params/params-form';
-import { searchRest } from '@molstar/ui/components/params/params-search';
+import { searchParams } from '@molstar/ui/forms/params/params-form';
+import { searchRest } from '@molstar/ui/forms/params/params-search';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { BehaviorInfo, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
-import { UiThemes } from '../../spec.js';
+import { ThemeLabels, ThemeNames } from '@molstar/ui/styles/theme';
 import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 import { deviceParamsOf, disableDevice, displayRangeHelp, drawnParamsKey } from '../looks/canvas-drawn.js';
-import type { HostHelp } from '@molstar/ui/components/params/help';
+import type { HostHelp } from '@molstar/ui/forms/params/help';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -90,7 +90,7 @@ export const DeviceSettingsGroups: readonly (readonly [id: string, title: string
 export const AppearanceParams = {
   theme: PD.Select(
     'auto',
-    UiThemes.map((t) => [t, t[0].toUpperCase() + t.slice(1)] as [string, string]),
+    ThemeNames.map((t) => [t, ThemeLabels[t]] as [string, string]),
     { label: 'Theme', description: 'The viewer’s colors; Auto follows the system' },
   ),
   legends: PD.Boolean(true, { label: 'Legends', description: 'The color themes in use, over the canvas' }),
@@ -466,11 +466,14 @@ export class SettingsViewModel {
     return `Forgot ${item.name.toLowerCase()}`;
   }
 
-  /** Forget one store, or one item of it (`storage.forget`): no question asked. */
+  /**
+   * Forget one store, or one item of it (`storage.forget`): no question asked. What it did; nothing when it was refused
+   * (the status line says that: a person's run).
+   */
   async forget(row: StoredRow): Promise<string> {
     const r = await this.#run('storage.forget', { store: row.store, ...(row.id ? { id: row.id } : {}) });
     await this.refreshStorage();
-    return r.ok ? (r.message ?? 'Forgot') : r.message;
+    return r.ok ? (r.message ?? 'Forgot') : '';
   }
 
   /** Forget everything: the first press asks (inline, once), the second forgets (`storage.clear { confirm }`). */
@@ -494,7 +497,7 @@ export class SettingsViewModel {
       }
       const r = await this.#run('storage.clear', { confirm: true });
       await this.refreshStorage();
-      return r.ok ? (r.message ?? 'Forgot everything') : r.message;
+      return r.ok ? (r.message ?? 'Forgot everything') : '';
     } finally {
       this.#clearing = false;
     }

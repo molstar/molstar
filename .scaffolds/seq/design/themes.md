@@ -535,52 +535,52 @@ real use is **fixed**, with its reason. **No new port**: themes need no provider
 
 | Decision | Where |
 |---|---|
-| Shared domains are `scale` nodes (Decided 1) | core › Scales |
-| Palettes by Mol\*'s value palettes, converted with MolViewSpec's; the lists-free module and named lists (Decided 2, 11) | core › Palettes are Mol\*'s value palettes |
-| Unlisted values hashed (FNV-1a over UTF-8); the builder lists an inline column (Decided 3) | core › Themes › Forms |
-| `seq-cat-*` redesigned for the color-vision check (Decided 4) | core › Tokens |
-| The default continuous palette the token ramp (Decided 5) | core › Themes › Forms |
-| The color-blind substitution a reader's setting (Decided 6) | viewer › Legends |
+| Shared domains are `scale` nodes (Decided 1) | core/themes-and-queries › Scales |
+| Palettes by Mol\*'s value palettes, converted with MolViewSpec's; the lists-free module and named lists (Decided 2, 11) | core/themes-and-queries › Palettes are Mol\*'s value palettes |
+| Unlisted values hashed (FNV-1a over UTF-8); the builder lists an inline column (Decided 3) | core/themes-and-queries › Themes › Forms |
+| `seq-cat-*` redesigned for the color-vision check (Decided 4) | core/render › Tokens |
+| The default continuous palette the token ramp (Decided 5) | core/themes-and-queries › Themes › Forms |
+| The color-blind substitution a reader's setting (Decided 6) | viewer/commands › Legends |
 | Sizes: no cut, measured (Decided 7); the size estimates | design-only: a stance and estimates, measured at the gates |
 | No ramp-end drag this slice (Decided 8) | design-only: not built (decided) |
 | The p53 themes view's pLDDT data (Decided 9) | design-only: a fixture choice (the examples') |
-| A layer's default theme the language's; a host recolors through tokens (Decided 10) | core › A layer with no color takes the next categorical color |
-| `layer.filter` and the "n filtered" chip; export choices the view's (Decided 12) | viewer › The legend behavior's commands |
-| The writer's meaning in the spec, the reader's settings outside it | core › Themes |
-| Themes never hide; a filter does | core › Filters |
-| The theme sublanguage: slots, channels, a channel never moves a slot | core › The theme slots |
-| Which channels each layer type reads | core › Channels a type reads |
-| The forms (`uniform`, `field`, `rules`, `scheme`, `letters`); the JSON shape | core › Themes › Forms |
-| `field`: a column, another data node, the default palette by the column's type | core › Themes › Forms |
-| `rules`: clauses, measures, types, nesting bounded | core › Themes › Forms |
-| Palette kinds (`categorical`, `direct`, `binned`, `continuous`) in oklab | core › Themes › Forms |
-| A `scale` node: type, domain, range; one scale two tracks; an export's domain recorded; a navigator's the view's | core › Scales |
-| Log and `non_positive`; values drawn at their value; missing not zero | core › Scales |
-| Schemes as registry entries; the built-ins; color-blind safe, substitutes; dark derived | core › Schemes |
-| Column schemes (`percent-identity`, `blosum62`, `espript`) and a scheme that does not fit | core › Column schemes |
-| Colors: literals, tokens, `light-dark` | core › A spec's color |
-| New tokens (ramp, diverging, secondary, break, window, grip, wash, centromere, genotype) | core › Tokens |
-| Ink follows its fill (4.5:1); an `ink` theme moved to 3:1 | core › Ink follows its fill |
-| The hover outline holds 3:1 against the page, the track, the cells, the missing and pending fills | core › The hover outline holds 3:1 |
+| A layer's default theme the language's; a host recolors through tokens (Decided 10) | core/themes-and-queries › A layer with no color takes the next categorical color |
+| `layer.filter` and the "n filtered" chip; export choices the view's (Decided 12) | viewer/commands › The legend behavior's commands |
+| The writer's meaning in the spec, the reader's settings outside it | core/themes-and-queries › Themes |
+| Themes never hide; a filter does | core/themes-and-queries › Filters |
+| The theme sublanguage: slots, channels, a channel never moves a slot | core/language › The theme slots |
+| Which channels each layer type reads | core/render-layer-types › Channels a type reads |
+| The forms (`uniform`, `field`, `rules`, `scheme`, `letters`); the JSON shape | core/themes-and-queries › Themes › Forms |
+| `field`: a column, another data node, the default palette by the column's type | core/themes-and-queries › Themes › Forms |
+| `rules`: clauses, measures, types, nesting bounded | core/themes-and-queries › Themes › Forms |
+| Palette kinds (`categorical`, `direct`, `binned`, `continuous`) in oklab | core/themes-and-queries › Themes › Forms |
+| A `scale` node: type, domain, range; one scale two tracks; an export's domain recorded; a navigator's the view's | core/themes-and-queries › Scales |
+| Log and `non_positive`; values drawn at their value; missing not zero | core/themes-and-queries › Scales |
+| Schemes as registry entries; the built-ins; color-blind safe, substitutes; dark derived | core/themes-and-queries › Schemes |
+| Column schemes (`percent-identity`, `blosum62`, `espript`) and a scheme that does not fit | core/themes-and-queries › Column schemes |
+| Colors: literals, tokens, `light-dark` | core/render › A spec's color |
+| New tokens (ramp, diverging, secondary, break, window, grip, wash, centromere, genotype) | core/render › Tokens |
+| Ink follows its fill (4.5:1); an `ink` theme moved to 3:1 | core/render › Ink follows its fill |
+| The hover outline holds 3:1 against the page, the track, the cells, the missing and pending fills | core/render › The hover outline holds 3:1 |
 | The double outline on a fill the hover fails | design-only: not built (the package's TODO) |
-| Compatibility: a string reads as before; checks at the language | core › A spec's color |
-| A reader's color-blind substitution; every substitute safe | core › Schemes |
-| Letter cells in dark: a hairline edge | core › A letter cell's edge |
-| Forced colors | viewer › Forced colors |
-| Legends derived, merged, qualified by channel; a layer's `legend: none` | core › Themes › Legends |
-| Legends published on settle; a part a host places; follows the hover; keyboard | viewer › Legends |
-| The legend's groups one a line; the channels row reserved | viewer › The Legend part's groups run one a line |
-| Highlight channels in the legend part (`highlight.clear`) | viewer › The Legend part lists the active highlight channels |
-| A layer's eye in the legend part (`layer.hide`, `layer.show`; a menu over several layers; `layers: false`) | viewer › A layer's eye |
-| A hidden layer's row keeps its place, dimmed, its entries no action | viewer › A layer's row keeps its place when hidden |
-| A legend states its domain: "in view" over an open one, its settled ends | viewer › Legends |
-| Editing a theme: one patch, previewed; the commands | viewer › The legend behavior's commands |
+| Compatibility: a string reads as before; checks at the language | core/render › A spec's color |
+| A reader's color-blind substitution; every substitute safe | core/themes-and-queries › Schemes |
+| Letter cells in dark: a hairline edge | core/render › A letter cell's edge |
+| Forced colors | viewer/behaviors › Forced colors |
+| Legends derived, merged, qualified by channel; a layer's `legend: none` | core/themes-and-queries › Themes › Legends |
+| Legends published on settle; a part a host places; follows the hover; keyboard | viewer/commands › Legends |
+| The legend's groups one a line; the channels row reserved | viewer/commands › The Legend part's groups run one a line |
+| Highlight channels in the legend part (`highlight.clear`) | viewer/commands › The Legend part lists the active highlight channels |
+| A layer's eye in the legend part (`layer.hide`, `layer.show`; a menu over several layers; `layers: false`) | viewer/commands › A layer's eye |
+| A hidden layer's row keeps its place, dimmed, its entries no action | viewer/commands › A layer's row keeps its place when hidden |
+| A legend states its domain: "in view" over an open one, its settled ends | viewer/commands › Legends |
+| Editing a theme: one patch, previewed; the commands | viewer/commands › The legend behavior's commands |
 | `theme.color-selection` | design-only: planned |
-| Legend selection follows the grammar's click rule (the only selected value clicked clears it) | viewer › click rule |
-| Story steps: a color channel blends in `story.color.space` | core › A plan |
-| What the SVG export draws; legends in the export when asked (`export.legend`) | core › Call options |
-| The small layers: ruler, secondary, variants, values line and area, ranges line styles and arrows, letters, bands | core › Layer types |
-| Performance: compiled once, a 256-color table, a color a dictionary code | core › Themes |
+| Legend selection follows the grammar's click rule (the only selected value clicked clears it) | viewer/commands › click rule |
+| Story steps: a color channel blends in `story.color.space` | core/context › A plan |
+| What the SVG export draws; legends in the export when asked (`export.legend`) | core/render-rows › Call options |
+| The small layers: ruler, secondary, variants, values line and area, ranges line styles and arrows, letters, bands | core/render-layer-types › Layer types |
+| Performance: compiled once, a 256-color table, a color a dictionary code | core/themes-and-queries › Themes |
 | Performance targets | design-only: measures, held by the tests and tiers |
 | Precedents, the interaction cells | design-only: intent |
 

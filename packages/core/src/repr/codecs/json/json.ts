@@ -7,7 +7,8 @@
 // The JSON encoding of the tree (_spec/codecs.md "Codecs", JSON): the default interchange, readable by any tool. A node
 // is `{ kind, id?, params?, custom?, children?, args?, remarks? }` (remarks by position, `type` not `kind`), a list an
 // array, a record an object without `kind` (the keys `kind`, `__proto__` and `$…` are reserved); the atoms JSON lacks
-// are tagged objects, `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`) and `{ "$bigint": "123" }`, and the
+// are tagged objects, `{ "$number": "NaN" }` (also `Infinity`, `-Infinity`, `-0`, and a whole number past 2^53 - 1, `1e+20`: its
+// digits alone are a bigint, as in text) and `{ "$bigint": "123" }`, and the
 // atom objects `{ "$sym": "a" }`, `{ "$q": [7.1, "uM"] }` (the number by the `$number` rule), `{ "$addr": "/a/b" }` and
 // `{ "$bytes": "<base-64>" }`; a malformed one is `repr.tree.value.tag` (an address that does not parse, its
 // `repr.tree.address.*` issue with the offset into it). A typed column in a declared column param (the encoder is given
@@ -18,6 +19,8 @@
 // duplicate key is an issue, not last-wins) and reports every issue it finds, each with its path.
 
 import { fromBase64, toBase64 } from '../../../util/base64.js';
+import { isWholePastExact } from '../../tree/ids.js';
+import { InexactJsonError, parseJsonExact } from './integers.js';
 import { type Codec, CodecIssues, type DecodeOptions, type Decoded } from '../../codec/codec.js';
 import { readRemarks, remarkToPlain } from '../../codec/remarks.js';
 import type { Fields, Language, ParamType } from '../../schema/index.js';
@@ -42,6 +45,7 @@ import {
   type ColumnType,
   ColumnTypes,
   categoryFromCodes,
+  columnItem,
   columnType,
   IdHint,
   IdPattern,
@@ -73,6 +77,14 @@ const SpecialNumbers: Readonly<Record<string, number>> = {
   '-Infinity': Number.NEGATIVE_INFINITY,
   '-0': -0,
 };
+
+/** The number a `$number` tag names: a special one, or a whole number past 2^53 - 1 in its one spelling. */
+function specialNumber(text: unknown): number | undefined {
+  if (typeof text !== 'string') return undefined;
+  if (Object.hasOwn(SpecialNumbers, text)) return SpecialNumbers[text];
+  const v = Number(text);
+  return isWholePastExact(v) && v.toExponential() === text ? v : undefined;
+}
 
 export interface JsonOptions {
   /** Indentation for people; compact by default. */
@@ -137,9 +149,13 @@ function recordToJson(
 }
 
 function numberToJson(value: number): unknown {
+  if (isWholePastExact(value)) return { $number: value.toExponential() };
   if (Number.isFinite(value) && !Object.is(value, -0)) return value;
   return { $number: Object.is(value, -0) ? '-0' : String(value) };
 }
+
+/** A bigint tagged, anything else as it is. */
+const bigintToJson = (v: unknown) => (typeof v === 'bigint' ? { $bigint: v.toString() } : v);
 
 /** A column's values: a float column's NaN `null` (_spec/codecs.md "Codecs", JSON), a category's strings and `null`. */
 function columnValuesToJson(column: Column): unknown[] {
@@ -149,6 +165,10 @@ function columnValuesToJson(column: Column): unknown[] {
     return out;
   }
   const out: unknown[] = new Array(column.length);
+  if (column instanceof BigUint64Array) {
+    for (let i = 0; i < column.length; i++) out[i] = bigintToJson(columnItem(column, i));
+    return out;
+  }
   if (!isFloatType(columnType(column)!)) {
     for (let i = 0; i < column.length; i++) out[i] = column[i];
     return out;
@@ -170,7 +190,7 @@ function taggedColumn(column: Column): unknown {
 function valueToJson(value: Value, type: ParamType | undefined, resolve: Resolve): unknown {
   if (typeof value === 'number') return numberToJson(value);
   const declared = !!type && !!resolve && plainAt(type, value, resolve);
-  if (typeof value === 'bigint') return { $bigint: value.toString() };
+  if (typeof value === 'bigint') return bigintToJson(value);
   if (value === null || typeof value !== 'object') return value;
   if (isAtomObject(value)) {
     if (isQuantity(value)) return { $q: [numberToJson(value.value), value.unit] };
@@ -195,13 +215,25 @@ export function printJson(node: Node, options: JsonOptions = {}): string {
   return JSON.stringify(toJson(node, options), null, options.indent);
 }
 
-/** A tree from JSON text, strictly: a key given twice in an object is an issue; a byte order mark is skipped. */
+/**
+ * A tree from JSON text, strictly: a key given twice in an object is an issue; a byte order mark is skipped; digits past
+ * 2^53 - 1 are a bigint, never rounded.
+ */
 export function parseJson(text: string): Decoded {
   const bom = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   let value: unknown;
   try {
-    value = JSON.parse(bom ? text.slice(1) : text);
+    value = parseJsonExact(bom ? text.slice(1) : text);
   } catch (e) {
+    if (e instanceof InexactJsonError)
+      return { issues: [issueOf(CodecIssues, 'repr.codec.json.long_integer', e.message)] };
+    // nested past the reviver's stack, which is far past the tree's own bound
+    if (e instanceof RangeError)
+      return {
+        issues: [
+          issueOf(TreeIssues, 'repr.tree.depth_exceeded', `Nested deeper than ${MaxDepth} levels`, { path: [] }),
+        ],
+      };
     // the engine's message quotes the text: only its position is kept
     const offset = /position (\d+)/.exec(String(e))?.[1];
     return {
@@ -258,7 +290,7 @@ function duplicateKeys(text: string, start: number): Issue[] {
   return issues;
 }
 
-/** A tree from a JSON value (as `JSON.parse` gives it), strictly. */
+/** A tree from a JSON value (as `JSON.parse` gives it; a bigint, as `parseJsonExact` does, stays one), strictly. */
 export function fromJson(value: unknown): Decoded {
   const issues: Issue[] = [];
   const node = decodeNode(value, [], issues, 1);
@@ -373,6 +405,7 @@ function decodeValue(value: unknown, path: TreePath, issues: Issue[], depth: num
   switch (typeof value) {
     case 'string':
     case 'number':
+    case 'bigint':
     case 'boolean':
       return value;
   }
@@ -392,12 +425,20 @@ function decodeValue(value: unknown, path: TreePath, issues: Issue[], depth: num
   return null;
 }
 
+/** The bigint a `$bigint` tag holds. */
+const bigintOf = (text: unknown): bigint | undefined =>
+  typeof text === 'string' && /^-?(0|[1-9][0-9]*)$/.test(text) ? BigInt(text) : undefined;
+
 function decodeTag(tag: '$number' | '$bigint', value: Record<string, unknown>, path: TreePath, issues: Issue[]): Value {
   const payload = value[tag];
-  if (tag === '$number' && typeof payload === 'string' && Object.hasOwn(SpecialNumbers, payload))
-    return SpecialNumbers[payload];
-  if (tag === '$bigint' && typeof payload === 'string' && /^-?(0|[1-9][0-9]*)$/.test(payload)) return BigInt(payload);
-  const hint = tag === '$number' ? 'NaN, Infinity, -Infinity or -0' : 'an integer in decimal, as a string';
+  const special = tag === '$number' ? specialNumber(payload) : undefined;
+  if (special !== undefined) return special;
+  const big = tag === '$bigint' ? bigintOf(payload) : undefined;
+  if (big !== undefined) return big;
+  const hint =
+    tag === '$number'
+      ? 'NaN, Infinity, -Infinity, -0 or a whole number past 2^53 - 1 as 1e+20'
+      : 'an integer in decimal, as a string';
   report(issues, 'repr.tree.value.tag', path, 'A malformed tagged atom', hint);
   return null;
 }
@@ -415,10 +456,10 @@ function decodeAtom(tag: string, payload: unknown, path: TreePath, issues: Issue
   if (tag === '$q' && Array.isArray(payload) && payload.length === 2) {
     const [v, unit] = payload;
     const value =
-      typeof v === 'number'
-        ? v
+      typeof v === 'number' || typeof v === 'bigint'
+        ? Number(v)
         : isObject(v) && Object.keys(v).length === 1
-          ? SpecialNumbers[v.$number as string]
+          ? specialNumber(v.$number)
           : undefined;
     if (typeof value === 'number' && typeof unit === 'string' && UnitPattern.test(unit)) return quantity(value, unit);
   }
@@ -458,9 +499,7 @@ function decodeColumn(value: Record<string, unknown>, path: TreePath, issues: Is
     const values = value.values;
     const numbers = Array.isArray(values)
       ? values.map((v) =>
-          isObject(v) && Object.keys(v).length === 1 && typeof v.$number === 'string'
-            ? (SpecialNumbers[v.$number] ?? v)
-            : v,
+          isObject(v) && Object.keys(v).length === 1 ? (specialNumber(v.$number) ?? bigintOf(v.$bigint) ?? v) : v,
         )
       : undefined;
     column = toColumn(type as ColumnType, numbers);

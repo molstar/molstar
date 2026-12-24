@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A drag ends wherever the button is released (_spec/README.md "Input"): pointer capture fails silently where it is
+// A drag ends wherever the button is released (_spec/behaviors.md "Input"): pointer capture fails silently where it is
 // refused (an iframe boundary, a pointer already up), so a drag a mount starts also listens on the element's own
 // window, for as long as it runs.
 

@@ -1,9 +1,14 @@
 {
   "name": "@molstar/debug-helpers-extension",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* debug-helpers-extension",
+  "description": "Mol* extension with canvas debug helpers: bounding spheres, clip objects, normals and edges",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "packages/extensions/debug-helpers"
+  },
   "engines": {
     "node": ">=22.13.0"
   },
@@ -41,18 +46,45 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "tslib": "catalog:",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/struct-plugin": "workspace:*",
-    "@molstar/struct-viewer": "workspace:*",
-    "@molstar/ui": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "@molstar/test-harness": "workspace:*",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/test-harness": "workspace:^",
+    "@molstar/ui": "workspace:^",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
+  },
+  "peerDependenciesMeta": {
+    "@molstar/struct-plugin": {
+      "optional": true
+    },
+    "@molstar/struct-viewer": {
+      "optional": true
+    },
+    "@molstar/ui": {
+      "optional": true
+    }
   }
 }

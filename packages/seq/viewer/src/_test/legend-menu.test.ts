@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The legend's layers menu is the track header's Layers menu (_spec/README.md "Legends", A layer's eye; "Behaviors",
+// The legend's layers menu is the track header's Layers menu (_spec/commands.md "Legends", A layer's eye; "Behaviors",
 // Headers): the same component and rows, in the part's own element (inside the host's UI root, whose reset and tokens
 // style the rows) and never on `document.body`; both menus end with a separator, "Show all" and "Hide all", each one
 // patch, one undo step, disabled with its reason when it would change nothing.
@@ -109,16 +109,15 @@ async function legendMenu(el: HTMLElement) {
 }
 
 describe('the legend’s layers menu looks as the header’s', () => {
-  it('in an ancestor that would offset its fixed position, it is in the body, in a wrapper carrying the UI root’s class', async () => {
+  it('in an ancestor that would hold a fixed box, it is in the part’s element all the same, in the top layer', async () => {
     const { el } = await mounted();
     const skew = document.createElement('div');
     skew.setAttribute('style', 'transform: translate(5px, 5px)');
     el.replaceWith(skew);
     skew.append(el);
     const menu = await legendMenu(el);
-    expect(skew.contains(menu)).toBe(false);
-    expect(menu.parentElement!.parentElement).toBe(document.body);
-    expect(menu.parentElement!.classList.contains('msui-root')).toBe(true);
+    expect(menu.parentElement).toBe(el);
+    expect(menu.getAttribute('popover')).toBe('manual');
   });
 
   it('opens in the part’s element (inside the UI root), never on document.body', async () => {
@@ -144,6 +143,27 @@ describe('the legend’s layers menu looks as the header’s', () => {
     expect(rows.map((r) => r.getAttribute('role'))).toEqual(
       header.map((r) => r.getAttribute('role')).slice(0, rows.length),
     );
+  });
+});
+
+describe('the legend drawn again under its open layers menu (a hover, a pan, a tile)', () => {
+  it('keeps the menu, by the new eye, which is marked; its rows still run', async () => {
+    const { v, el } = await mounted();
+    const eye = () => el.querySelector<HTMLButtonElement>('[data-legend-eye] button')!;
+    const menu = await legendMenu(el);
+    const first = eye();
+    for (let i = 0; i < 3; i++) {
+      await v.execute(i % 2 ? 'layer.show' : 'layer.hide', { address: `${Pair}/c` });
+      await v.settle();
+      frames!.flush();
+      await Promise.resolve();
+    }
+    expect(eye()).not.toBe(first);
+    expect(menu.isConnected).toBe(true);
+    expect(eye().getAttribute('aria-expanded')).toBe('true');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(menu.isConnected).toBe(false);
+    expect(eye().hasAttribute('aria-expanded')).toBe(false);
   });
 });
 
@@ -183,15 +203,12 @@ describe.each(Object.keys(menus) as (keyof typeof menus)[])('the %s’s layers m
     const { v, el } = await mounted();
     const menu = await open(el, v);
     expect(labelsOf(menu)).toEqual(['a', 'b', 'c', 'Show all', 'Hide all']);
-    // one real separator, before "Show all"
-    expect([...menu.children].map((c) => c.getAttribute('role'))).toEqual([
-      'menuitemradio',
-      'menuitemradio',
-      'menuitemradio',
-      'separator',
-      'menuitem',
-      'menuitem',
-    ]);
+    // one real separator, before "Show all" (past the legend's title row and its rule)
+    expect(
+      [...menu.querySelector('[role^="menuitem"]')!.parentElement!.children]
+        .map((c) => c.getAttribute('role'))
+        .slice(-6),
+    ).toEqual(['menuitemradio', 'menuitemradio', 'menuitemradio', 'separator', 'menuitem', 'menuitem']);
     const show = row(menu, 'Show all');
     expect(show.getAttribute('aria-disabled')).toBe('true');
     expect(show.getAttribute('aria-description')).toBe('Every layer is shown');

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The values layer's reference lines (_spec/README.md "Render", Layer types, `values`; EC-217): a hairline at a value
+// The values layer's reference lines (_spec/render-layer-types.md "Render", Layer types, `values`; EC-217): a hairline at a value
 // through the layer's own scale, over the data and under the hover, never hit; outside a closed domain not drawn and
 // said once, inside an open one part of it; its label at the well's right end; the accessible words.
 
@@ -111,7 +111,7 @@ describe('a reference line is where a value is', () => {
     for (const at of [0, -3]) {
       const { f, lay } = await frame([1, 10, 100], { reference: [{ at, style: 'solid' }] }, { log: [1, 100] });
       expect(lineYs(f)).toEqual([]);
-      expect(lay.ref.shown[0]).toBe(0);
+      expect(lay.ref!.shown[0]).toBe(0);
       expect(f.layout.issues.filter((i) => i.code === 'seq.render.reference.outside')).toEqual([]);
     }
   });
@@ -143,7 +143,7 @@ describe('a line outside the domain, and an open domain (EC-217)', () => {
       ],
     });
     expect(lineYs(f)).toHaveLength(1);
-    expect([...lay.ref.shown]).toEqual([1, 0, 0, 0]);
+    expect([...lay.ref!.shown]).toEqual([1, 0, 0, 0]);
     const said = f.layout.issues.filter((i) => i.code === 'seq.render.reference.outside');
     expect(said).toHaveLength(1);
     expect(said[0].severity).toBe('info');
@@ -186,7 +186,7 @@ describe('the label', () => {
 
   it('sits at the well’s right end, above the line, 10 px, over a patch of the well’s ground', async () => {
     const { f, lay } = await frame(Positions, { domain: [0, 10], reference: Many });
-    const r = lay.ref;
+    const r = lay.ref!;
     expect(r.labelShown[0]).toBe(1);
     const [x, y, w, h] = [...r.patch.slice(0, 4)];
     expect(x + w).toBeCloseTo(lay.box.x + lay.box.width, 3);
@@ -200,7 +200,7 @@ describe('the label', () => {
 
   it('goes below the line when the line is within a label height of the well’s top', async () => {
     const { lay } = await frame(Positions, { domain: [0, 10], reference: [{ at: 10, label: 'top' }] });
-    const r = lay.ref;
+    const r = lay.ref!;
     expect(r.labelShown[0]).toBe(1);
     // under the hairline's bottom edge, never over its lower half
     expect(r.patch[1]).toBeCloseTo(r.top[0] + r.width, 3);
@@ -210,12 +210,12 @@ describe('the label', () => {
   it('is not drawn in a well under 40 px, the line is', async () => {
     const short = await frame(Positions, { domain: [0, 10], reference: Many }, { height: 30 });
     expect(short.lay.box.height).toBeLessThan(40);
-    expect(short.lay.ref.labelShown[0]).toBe(0);
-    expect(short.lay.ref.shown[0]).toBe(1);
+    expect(short.lay.ref!.labelShown[0]).toBe(0);
+    expect(short.lay.ref!.shown[0]).toBe(1);
     expect(readRects(short.f.lists, 'data').filter((q) => q.fill === LightTokens.colors['seq-track']).length).toBe(0);
     const tall = await frame(Positions, { domain: [0, 10], reference: Many }, { height: 44 });
     expect(tall.lay.box.height).toBeGreaterThanOrEqual(40);
-    expect(tall.lay.ref.labelShown[0]).toBe(1);
+    expect(tall.lay.ref!.labelShown[0]).toBe(1);
   });
 
   it('of two overlapping labels the later is dropped, its line stays', async () => {
@@ -226,8 +226,8 @@ describe('the label', () => {
         { at: 7.0, label: 'suggestive' },
       ],
     });
-    expect([...lay.ref.shown.slice(0, 2)]).toEqual([1, 1]);
-    expect([...lay.ref.labelShown.slice(0, 2)]).toEqual([1, 0]);
+    expect([...lay.ref!.shown.slice(0, 2)]).toEqual([1, 1]);
+    expect([...lay.ref!.labelShown.slice(0, 2)]).toEqual([1, 0]);
     // far apart: both
     const apart = await frame(Positions, {
       domain: [0, 10],
@@ -236,13 +236,13 @@ describe('the label', () => {
         { at: 3, label: 'suggestive' },
       ],
     });
-    expect([...apart.lay.ref.labelShown.slice(0, 2)]).toEqual([1, 1]);
+    expect([...apart.lay.ref!.labelShown.slice(0, 2)]).toEqual([1, 1]);
   });
 
   it('a line without a label draws its value alone, the value as the legends write one', async () => {
     const plain = await frame(Positions, { domain: [0, 10], reference: [{ at: 5 }, { at: 8.123456 }] });
-    expect([...plain.lay.ref.labelShown.slice(0, 2)]).toEqual([1, 1]);
-    expect(plain.lay.ref.text.slice(0, 2)).toEqual(['5', '8.123']);
+    expect([...plain.lay.ref!.labelShown.slice(0, 2)]).toEqual([1, 1]);
+    expect(plain.lay.ref!.text.slice(0, 2)).toEqual(['5', '8.123']);
   });
 
   it('the SVG export draws the same text', async () => {
@@ -258,7 +258,7 @@ describe('the label', () => {
       { domain: [0, 10], reference: [{ at: 5, label: 'a very long threshold label that cannot fit' }] },
       { width: 240 },
     );
-    const r = cut.lay.ref;
+    const r = cut.lay.ref!;
     expect(r.text[0].endsWith('…')).toBe(true);
     expect(r.patch[2]).toBeLessThanOrEqual(240 / 3 + 1e-6);
   });
@@ -271,7 +271,7 @@ describe('the label and the hover', () => {
       encoding: 'points',
       reference: [{ at: 9, label: 'genome-wide' }],
     });
-    const [x, y, w, h] = [...lay.ref.patch.slice(0, 4)];
+    const [x, y, w, h] = [...lay.ref!.patch.slice(0, 4)];
     expect(readRects(f.lists, 'labels')).toEqual([]);
     expect(readRects(f.lists, 'data').some((q) => Math.abs(q.x - x) < 0.01 && Math.abs(q.y - y) < 0.01)).toBe(true);
     // the dot at the right end, under the label's patch: hovering it draws its ring in the hover pass, after the patch
@@ -318,7 +318,7 @@ describe('marks, export, hit', () => {
 
   it('is never hit: a point on the line hits the layer as the data does', async () => {
     const { f, lay } = await frame(Positions, { domain: [0, 10], reference: [{ at: 5, label: 'mid' }] });
-    const at = hitView(f.layout, lay.box.x + 200, lay.ref.y[0]);
+    const at = hitView(f.layout, lay.box.x + 200, lay.ref!.y[0]);
     expect(at?.layer).toBeDefined();
     const bare = await frame(Positions, { domain: [0, 10] });
     expect(hitView(bare.f.layout, bare.lay.box.x + 200, bare.lay.box.y + 10)?.layer).toBe(at?.layer);
@@ -332,6 +332,9 @@ describe('marks, export, hit', () => {
     expect(ValuesType.summary!(lay)).toBe('reference line at 7.3 (genome-wide), reference line at 5');
     const none = await frame(Positions, { domain: [0, 8] });
     expect(ValuesType.summary!(none.lay)).toBeUndefined();
+    // a whole number whole, a fraction to 6 digits
+    const long = await frame(Positions, { domain: [0, 2e7], reference: [{ at: 12345678 }, { at: 1.23456789 }] });
+    expect(ValuesType.summary!(long.lay)).toBe('reference line at 12345678, reference line at 1.23457');
   });
 });
 
@@ -346,7 +349,7 @@ describe('light and dark', () => {
   it('the line is drawn in `msui-text`, the label’s ink stays muted', async () => {
     const { f, lay } = await frame(Positions, { domain: [0, 10], reference: [{ at: 7, label: 'x' }] });
     expect(lineYs(f)).toHaveLength(1);
-    expect(lay.ref.ink).toBe(LightTokens.colors['msui-text-muted']);
+    expect(lay.ref!.ink).toBe(LightTokens.colors['msui-text-muted']);
   });
 });
 

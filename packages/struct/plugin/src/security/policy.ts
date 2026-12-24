@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The read policy (`_spec/README.md`, Security › Origins, Policy, Defaults): every read is judged by who asked, one
+// The read policy (`_spec/security.md`, Security › Origins, Policy, Defaults): every read is judged by who asked, one
 // policy per origin, over `@molstar/core`'s `checkLocation` (schemes, relative locations under a base, `file:` under a
 // root, credentials in the location). The plugin adds what core has no notion of: origins, hosts any or listed, the
 // private network, the unknown hosts of a file, `data:` and `blob:` bounds, and the coded refusal.

@@ -18,10 +18,10 @@ import { SbNcbrPartialCharges, SbNcbrTunnels } from '@molstar/sb-ncbr-extension'
 import { DownloadTunnels } from '@molstar/sb-ncbr-extension/tunnels/actions';
 import { wwPDBChemicalComponentDictionary } from '@molstar/wwpdb-extension/ccd/behavior';
 import type { StateAction, StateTransformer } from '@molstar/core/state';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { createViewerRegistry } from '@molstar/viewer/registry';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { createViewerRegistry } from '@molstar/viewer-v5/registry';
 
 /**
  * The Viewer extensions whose behaviors register their providers (representations, themes, presets, selection

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The matrix layer (_spec/README.md "Render", The matrix layer): items × states, states whole (EC-220 to EC-222). The
+// The matrix layer (_spec/render-bridges.md "Render", The matrix layer): items × states, states whole (EC-220 to EC-222). The
 // states are rows in the band, scrolled by the band's `bandTop` and zoomed by its `rowScale` (the rows layer's band
 // state; fit to the band when absent); the items' columns over the strip's x. At the source's finest level each item
 // is a rect a state row at its own extent, a long one solid across the columns it covers (drawn first: the short ones
@@ -351,7 +351,7 @@ function covers(src: LayerSource, s: number, e: number, at: number): boolean {
 }
 
 /**
- * The states' names in the label column (_spec/README.md "Render", Row names, The matrix layer): the rows in view, a
+ * The states' names in the label column (_spec/render-bridges.md "Render", Row names, The matrix layer): the rows in view, a
  * name a row from `rows.labelMinPx` on, at the items' font, cut past the column's room: the rows layer's part
  * (`row-names.ts`). None when the states are unnamed (a hover says `state 3`).
  */
@@ -574,7 +574,7 @@ export const MatrixType: LayerType<MatrixPrep, MatrixLay> = {
     h.target = 'cell';
     h.bin = lay.items || lay.level <= 1 ? undefined : lay.level;
     // the item (or bin) under the point, its extent on the data's system: a click selects it as a ranges click does
-    // (a matrix's y is its states, no grid's second axis: _spec/README.md "Behaviors")
+    // (a matrix's y is its states, no grid's second axis: packages/seq/viewer/_spec/behaviors.md "Behaviors")
     const src = lay.src;
     if (src && cellExtent(lay, src, i, s)) {
       lay.extentPart.system = src.dataSystem;

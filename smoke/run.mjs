@@ -18,7 +18,7 @@ const root = resolve(here, '..');
 const rootRequire = createRequire(import.meta.url);
 const args = new Set(process.argv.slice(2));
 const mode = [...args].find((arg) => !arg.startsWith('--')) ?? 'all';
-const validModes = ['node', 'types', 'browser', 'struct', 'source', 'slim', 'cli', 'headless', 'all'];
+const validModes = ['node', 'types', 'browser', 'struct', 'source', 'slim', 'frames', 'cli', 'headless', 'all'];
 if (args.has('--serve') && mode !== 'browser') throw new Error('--serve requires browser mode.');
 if (!validModes.includes(mode)) throw new Error(`Unknown smoke mode '${mode}'. Choose ${validModes.join(', ')}.`);
 const run = (command, commandArgs, options = {}) =>
@@ -108,7 +108,7 @@ async function unpackDistribution() {
   return packageDir;
 }
 
-async function packClosure(packages, roots) {
+async function packClosure(packages, roots, { optionalPeers = true } = {}) {
   const byName = new Map(packages.map((p) => [p.name, { ...p, path: resolve(root, p.path) }]));
   const selected = new Set();
   const visit = async (name) => {
@@ -123,7 +123,11 @@ async function packClosure(packages, roots) {
       ...manifest.optionalDependencies,
       ...manifest.peerDependencies,
     })) {
-      if (byName.has(dep) && !byName.get(dep).private) await visit(dep);
+      if (!byName.has(dep)) continue;
+      if (!optionalPeers && !manifest.dependencies?.[dep] && manifest.peerDependenciesMeta?.[dep]?.optional) continue;
+      // a public package that needs a private one cannot be installed (release-rules.mjs, rule 3)
+      if (byName.get(dep).private) fail(`${name} depends on the private package ${dep}.`);
+      await visit(dep);
     }
   };
   for (const name of roots) await visit(name);
@@ -165,9 +169,8 @@ async function packClosure(packages, roots) {
     })) {
       if (selected.has(dep)) {
         const internal = JSON.parse(await readFile(join(byName.get(dep).path, 'package.json'), 'utf8'));
-        if (consumerManifest.dependencies?.[dep]?.startsWith('workspace:'))
-          fail(`${name} retains workspace protocol for internal dependency ${dep}.`);
-        const spec = consumerManifest.dependencies?.[dep];
+        const spec = consumerManifest.dependencies?.[dep] ?? consumerManifest.peerDependencies?.[dep];
+        if (spec?.startsWith('workspace:')) fail(`${name} retains workspace protocol for internal dependency ${dep}.`);
         if (spec && spec.replace(/^[~^]/, '') !== internal.version)
           fail(`${name} pins ${dep} to ${spec}, but packed ${dep} is ${internal.version}.`);
       }
@@ -179,7 +182,7 @@ async function packClosure(packages, roots) {
 
 async function consumer(roots, callback, options = {}) {
   const packages = await inventory();
-  const packed = await packClosure(packages, roots);
+  const packed = await packClosure(packages, roots, options);
   const dir = join(temp, options.name ?? 'consumer');
   await (await import('node:fs/promises')).mkdir(dir, { recursive: true });
   const internalSpecs = Object.fromEntries(
@@ -195,6 +198,15 @@ async function consumer(roots, callback, options = {}) {
     overrides: internalSpecs,
   };
   await writeFile(join(dir, 'package.json'), JSON.stringify(manifest, null, 2));
+  if (args.has('--offline')) {
+    // the externals from the pnpm store only, nothing from a registry
+    const file = (name) => JSON.stringify(`file:${packed.tarballs.get(name)}`);
+    const overrides = [...packed.selected].map((name) => `  '${name}': ${file(name)}`);
+    const settings = ["packages: ['.']", 'autoInstallPeers: false', 'overrides:', ...overrides];
+    await writeFile(join(dir, 'pnpm-workspace.yaml'), `${settings.join('\n')}\n`);
+    await run('pnpm', ['install', '--offline', '--ignore-scripts'], { cwd: dir });
+    return callback({ dir, packed });
+  }
   await run(
     'npm',
     [
@@ -213,7 +225,7 @@ async function consumer(roots, callback, options = {}) {
 
 async function nodeCheck() {
   await consumer(
-    ['@molstar/core', '@molstar/io', '@molstar/plugin', '@molstar/mvs-builder', '@molstar/video-export-extension'],
+    ['@molstar/core', '@molstar/io', '@molstar/engine', '@molstar/mvs-builder', '@molstar/video-export-extension'],
     async ({ dir }) => {
       const require = createRequire(join(dir, 'package.json'));
       for (const native of ['gl', 'canvas']) {
@@ -241,9 +253,9 @@ async function typesCheck() {
     [
       '@molstar/core',
       '@molstar/io',
-      '@molstar/plugin',
-      '@molstar/plugin-ui',
-      '@molstar/plugin-headless',
+      '@molstar/engine',
+      '@molstar/plugin-ui-v5',
+      '@molstar/engine-headless',
       '@molstar/mvs-builder',
     ],
     async ({ dir }) => {
@@ -287,6 +299,95 @@ async function typesCheck() {
   );
 }
 
+/** The packed video export with its required peers only: its frames entry works alone (`@molstar/core`). */
+async function framesCheck() {
+  const roots = ['@molstar/video-export-extension'];
+  await consumer(
+    roots,
+    async ({ dir, packed }) => {
+      assert.deepEqual([...packed.selected].sort(), ['@molstar/core', ...roots], 'The frames entry needs core only.');
+      for (const file of ['node.mjs', 'types.ts', 'page.ts']) await cp(join(here, 'frames', file), join(dir, file));
+      await run(process.execPath, [join(dir, 'node.mjs')], { cwd: dir });
+
+      // the declarations are checked too (no `skipLibCheck`): one that names an absent package fails
+      const ts = resolve(root, 'node_modules/typescript/bin/tsc');
+      for (const [module, moduleResolution] of [
+        ['NodeNext', 'NodeNext'],
+        ['ESNext', 'Bundler'],
+      ]) {
+        const options = { module, moduleResolution, target: 'ES2022', lib: 'ES2023,DOM,DOM.Iterable', types: 'node' };
+        const flags = Object.entries(options).flatMap(([name, value]) => [`--${name}`, value]);
+        const checked = ['--noEmit', '--strict', '--skipLibCheck', 'false'];
+        await run(process.execPath, [ts, ...checked, ...flags, join(dir, 'types.ts')], { cwd: dir });
+      }
+
+      const { build } = await import(pathToFileURL(resolve(root, 'node_modules/esbuild/lib/main.js')));
+      const result = await build({
+        absWorkingDir: dir,
+        entryPoints: ['page.ts'],
+        outdir: 'site',
+        bundle: true,
+        splitting: true,
+        format: 'esm',
+        platform: 'browser',
+        metafile: true,
+        logLevel: 'error',
+      });
+      const inputs = Object.keys(result.metafile.inputs);
+      const outside = inputs.filter((path) => path.startsWith('..') || path.includes('h264-mp4-encoder'));
+      assert.deepEqual(outside, [], `The frames bundle holds more than it needs: ${outside.join(', ')}`);
+
+      const server = createServer(async (req, res) => {
+        const script = /^\/([\w-]+\.js)$/.exec(req.url)?.[1];
+        res.setHeader('content-type', script ? 'text/javascript' : 'text/html');
+        res.end(script ? await readFile(join(dir, 'site', script)) : '<script type="module" src="/page.js"></script>');
+      });
+      await new Promise((done, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', done);
+      });
+      const browser = await launchBrowser();
+      try {
+        const page = await browser.newPage();
+        const errors = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        await page.goto(`http://127.0.0.1:${server.address().port}/`);
+        await page.waitForFunction(() => Boolean(window.runFrames), undefined, { timeout: 30000 });
+        let limit;
+        const late = new Promise((_, reject) => {
+          limit = setTimeout(() => reject(new Error(`No video in 60 s: ${errors.join(', ')}`)), 60000);
+        });
+        const videos = await Promise.race([page.evaluate(() => window.runFrames()), late]).finally(() =>
+          clearTimeout(limit),
+        );
+        assert.deepEqual(errors, []);
+        for (const video of videos) {
+          assert.match(video.type, /^video\/webm/);
+          assert.deepEqual(video.size, [160, 90]);
+          assert.deepEqual(
+            video.frames,
+            Array.from({ length: 20 }, (_, i) => i),
+          );
+          assert(Math.abs(video.seconds - 20 / 30) < 0.01, `The video is ${video.seconds} s, not 20 frames at 30 fps`);
+        }
+      } finally {
+        await browser.close();
+        await new Promise((done) => server.close(done));
+      }
+      console.log('Frames entry in a browser passed: types, bundle, two videos decoded frame by frame');
+    },
+    {
+      name: 'frames-consumer',
+      optionalPeers: false,
+      extraDependencies: {
+        // core's declarations name Node's; mediabunny decodes the page's videos
+        '@types/node': await catalogVersion('@types/node'),
+        mediabunny: await catalogVersion('mediabunny'),
+      },
+    },
+  );
+}
+
 async function sourceCheck() {
   const esbuildPath = resolve(root, 'node_modules/esbuild/lib/main.js');
   if (!(await exists(esbuildPath))) fail('esbuild is not installed; source-condition smoke cannot run.');
@@ -324,9 +425,9 @@ async function slimCheck() {
   const diagnostics = resolve(root, 'build/smoke-diagnostics/slim');
   await rm(diagnostics, { recursive: true, force: true });
   await consumer(
-    // the packages the slim example imports (@molstar/plugin, @molstar/core, @molstar/plugin-ui) and @molstar/model for
+    // the packages the slim example imports (@molstar/engine, @molstar/core, @molstar/plugin-ui-v5) and @molstar/model for
     // `Script`; their internal dependency closure is installed from the packed tarballs
-    ['@molstar/plugin', '@molstar/core', '@molstar/plugin-ui', '@molstar/model'],
+    ['@molstar/engine', '@molstar/core', '@molstar/plugin-ui-v5', '@molstar/model'],
     async ({ dir }) => {
       timings.install = Date.now() - started;
       // The example sources are copied unchanged; the harness (smoke/slim/harness.js) imports the entry, so the bundle
@@ -390,7 +491,7 @@ async function slimCheck() {
       timings.bundle = Date.now() - buildStart;
       const inputs = Object.keys(result.metafile.inputs).map((path) => path.split('\\').join('/'));
       assert(
-        inputs.some((path) => /node_modules\/@molstar\/plugin\/src\//.test(path)),
+        inputs.some((path) => /node_modules\/@molstar\/engine\/src\//.test(path)),
         `The slim bundle resolved no installed package source: ${inputs.slice(0, 10).join(', ')}`,
       );
       const outside = inputs.filter((path) => path.startsWith('..'));
@@ -762,7 +863,7 @@ async function cliCheck() {
 
 async function headlessCheck() {
   await consumer(
-    ['@molstar/plugin-headless'],
+    ['@molstar/engine-headless'],
     async ({ dir, packed }) => {
       const packageNames = [...packed.selected];
       assert(
@@ -815,6 +916,7 @@ const checks =
         ['types', typesCheck],
         ['source', sourceCheck],
         ['slim', slimCheck],
+        ['frames', framesCheck],
         ['cli', cliCheck],
         ['browser', browserCheck],
       ]
@@ -826,6 +928,7 @@ const checks =
             types: typesCheck,
             source: sourceCheck,
             slim: slimCheck,
+            frames: framesCheck,
             cli: cliCheck,
             browser: browserCheck,
             struct: browserCheck,

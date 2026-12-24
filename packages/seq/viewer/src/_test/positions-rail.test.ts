@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The positions rail beside a declared navigator, and its place (_spec/README.md "Composition", Navigators:
+// The positions rail beside a declared navigator, and its place (_spec/composition.md "Composition", Navigators:
 // `navigator.positionsRail`, `navigator.railPlace`): headless on a fake clock. `always` keeps the rail beside a
 // declared overview, `unlessNavigator` the old replacement, `none` no rail; its row below the ruler, under the last
 // track, or by a declared horizontal navigator; a drag on it pans and the overview's window follows in the same frame.

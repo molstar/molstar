@@ -8,8 +8,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
+import { statusBridge } from '../status.js';
 import { SceneInspectorModel } from '../views/scene/scene-inspector.js';
-import { defaultPlugin, load1cbs } from './fixture.js';
+import { defaultPlugin, load1cbs, labelsOf } from './fixture.js';
 
 // A structure's source controls in Scene's inspector (viewer › Scene › Inspector › Source), headless, a test per
 // control: v5's Source panel's type (the model, an assembly, symmetry), the model of several, the custom properties.
@@ -45,7 +46,7 @@ function make() {
   model = new SceneInspectorModel(
     {
       plugin,
-      run: (id, args = {}) => {
+      run: (id, args = {}, options) => {
         ran.push({ id, args: args as Record<string, unknown> });
         if (id === 'structure.list-properties' && listed) {
           const value = listed;
@@ -54,6 +55,7 @@ function make() {
           return (wait ?? Promise.resolve()).then(() => ({ ok: true, value }) as never);
         }
         return (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<never> }).run(id, args, {
+          ...options,
           origin: 'person',
         });
       },
@@ -80,6 +82,12 @@ const typeParams = (ref: string) =>
     }
   ).type;
 const typeOf = (ref: string) => typeParams(ref).name;
+
+/** The structure's frame as the plugin says it. */
+async function frameOf() {
+  const r = await plugin.commands.run('trajectory.get', { structure: structureId() });
+  return (r as { value?: { frame: number } }).value?.frame;
+}
 
 async function inspectStructure() {
   const m = make();
@@ -211,6 +219,157 @@ describe("a structure's source (v5's Source panel)", () => {
     await read();
     expect(ran.find((x) => x.id === 'structure.set-model')).toMatchObject({ args: { model: 1 } });
     expect(source.model.value!.values.value.model).toBe(2);
+
+    // its slider dragged: the scene follows, the latest while a run goes on, one step at the release
+    const slider = source.model.value!;
+    const steps = () => plugin.models.history.steps.value.length;
+    const before = steps();
+    slider.begin('model');
+    slider.set('model', 1 as never);
+    await read();
+    expect(await frameOf()).toBe(0);
+    expect(source.model.value).toBe(slider);
+    slider.commit('model');
+    await read();
+    expect([await frameOf(), steps()]).toEqual([0, before + 1]);
+    // many values while one is applied: never a queue
+    ran = [];
+    slider.begin('model');
+    for (const v of [2, 1, 2, 1, 2]) slider.set('model', v as never);
+    await read();
+    expect(ran.filter((x) => x.id === 'structure.set-model').length).toBeLessThanOrEqual(2);
+    expect(await frameOf()).toBe(1);
+    // cancelled: the scene has the model before, no step
+    slider.cancel('model');
+    await read();
+    expect([await frameOf(), slider.values.value.model, steps()]).toEqual([0, 1, before + 1]);
+  });
+
+  it('a radius of the type dragged: the structure follows, one step; cancelled, the one before', async () => {
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    const form = source.type!;
+    form.set('type', { name: 'symmetry-mates', params: { radius: 3 } } as never);
+    await read();
+    const steps = () => plugin.models.history.steps.value.length;
+    const before = steps();
+    const path = 'type:symmetry-mates/radius';
+    form.begin(path);
+    form.setAt(path, 4);
+    await read();
+    expect(typeParams(structureId()).params.radius).toBe(4);
+    form.setAt(path, 5);
+    await read();
+    expect(typeParams(structureId()).params.radius).toBe(5);
+    form.commit(path);
+    await read();
+    expect([typeParams(structureId()).params.radius, steps()]).toEqual([5, before + 1]);
+    form.begin(path);
+    form.setAt(path, 8);
+    await read();
+    form.cancel(path);
+    await read();
+    expect([typeParams(structureId()).params.radius, steps()]).toEqual([5, before + 1]);
+    expect((form.values.value.type as any).params.radius).toBe(5);
+  });
+
+  it('a cancelled drag gives back the selection and the focus its structures made again took', async () => {
+    const run = (id: string, args: object) =>
+      (plugin.commands as unknown as { run(id: string, a: object, o: object): Promise<{ ok: boolean }> }).run(
+        id,
+        args,
+        {
+          origin: 'person',
+        },
+      );
+    const { selection, focus } = plugin.models;
+    const state = () => ({
+      selected: selection.summary.value.label,
+      focus: focus.state?.target,
+      focused: (plugin as any).host.engine.managers.structure.focus.current?.loci.elements.length,
+    });
+    const drags = async (form: {
+      begin(p: string): void;
+      setAt(p: string, v: never): void;
+      cancel(p: string): void;
+    }) => {
+      const [path, to] = 'type' in (form as any).params ? ['type:symmetry-mates/radius', 9] : ['model', 2];
+      const before = state();
+      expect(before.focus).toBeTruthy();
+      expect(before.focused).toBeGreaterThan(0);
+      form.begin(path as string);
+      form.setAt(path as string, to as never);
+      await read();
+      form.cancel(path as string);
+      await read();
+      expect(state()).toEqual(before);
+      // somebody's own selection meanwhile stays
+      form.begin(path as string);
+      form.setAt(path as string, to as never);
+      await read();
+      await run('selection.clear', {});
+      await read();
+      form.cancel(path as string);
+      await read();
+      expect(selection.hasAtoms).toBe(false);
+    };
+
+    await load1cbs(plugin);
+    const source = await inspectStructure();
+    source.type!.set('type', { name: 'symmetry-mates', params: { radius: 3 } } as never);
+    await read();
+    // scattered, more ranges than an address keeps
+    const scattered = Array.from({ length: 60 }, (_, i) => `A:${2 * i + 3}`).join(', ');
+    expect((await run('selection.set', { target: scattered })).ok).toBe(true);
+    expect((await run('focus.set', { target: 'A:15' })).ok).toBe(true);
+    await drags(source.type as never);
+
+    await plugin.commands.run('session.clear', { confirm: true });
+    model?.dispose();
+    await plugin.api.data.loadData({ data: TwoModels, format: 'pdb', hierarchy: 'model' }, { origin: 'host' });
+    await plugin.settle();
+    const nmr = await inspectStructure();
+    expect((await run('selection.set', { target: 'A:1' })).ok).toBe(true);
+    expect((await run('focus.set', { target: 'A:1' })).ok).toBe(true);
+    await drags(nmr.model.value as never);
+  });
+
+  it('a drag says nothing until it ends: one line with its Undo, none when cancelled', async () => {
+    await plugin.api.data.loadData({ data: TwoModels, format: 'pdb', hierarchy: 'model' }, { origin: 'host' });
+    await plugin.settle();
+    const slider = (await inspectStructure()).model.value!;
+    const bridge = statusBridge(plugin);
+    try {
+      const said: (string | undefined)[] = [];
+      const off = bridge.status.current.listen((c) => said.push(c?.text));
+      const logged = () => {
+        plugin.models.log.flush();
+        return plugin.models.log.entries.value.filter((e) => /model \d of/i.test(e.text)).length;
+      };
+      const before = logged();
+      slider.begin('model');
+      for (const v of [2, 1, 2]) {
+        slider.set('model', v as never);
+        await read();
+      }
+      expect([said, logged()]).toEqual([[], before]);
+      slider.commit('model');
+      await read();
+      expect(said).toHaveLength(1);
+      expect(said[0]).toMatch(/model 2 of 2/i);
+      expect(labelsOf(plugin, bridge.status.current.value?.actions)).toEqual(['Undo']);
+      expect(logged()).toBe(before + 1);
+      said.length = 0;
+      slider.begin('model');
+      slider.set('model', 1 as never);
+      await read();
+      slider.cancel('model');
+      await read();
+      expect([said, logged(), await frameOf()]).toEqual([[], before + 1, 1]);
+      off();
+    } finally {
+      bridge.dispose();
+    }
   });
 
   it('the custom properties that apply, each computed on a press with its own params: structure.compute-properties', async () => {

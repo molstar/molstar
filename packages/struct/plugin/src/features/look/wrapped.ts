@@ -11,8 +11,8 @@
 // preview, no dry run.
 
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
-import type { StructureRepresentationPresetProvider } from '@molstar/plugin/state/builder/structure/representation-presets/types';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
+import type { StructureRepresentationPresetProvider } from '@molstar/engine/state/builder/structure/representation-presets/types';
 import type { StructPreset } from './presets.js';
 
 /** What a wrapped preset loads on first apply: the engine's provider and the entry that registers it. */
@@ -61,7 +61,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'Shows proteins as Cartoon and RNA/DNA as Gaussian Surface.',
       'worm',
       async () => {
-        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/protein-and-nucleic');
+        const m = await import('@molstar/engine/state/builder/structure/representation-presets/protein-and-nucleic');
         return { provider: m.ProteinAndNucleicPreset, entry: m.ProteinAndNucleicPresetEntry };
       },
     ),
@@ -72,7 +72,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'Shows polymers and lipids as coarse Gaussian Surface.',
       'cloud',
       async () => {
-        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/coarse-surface');
+        const m = await import('@molstar/engine/state/builder/structure/representation-presets/coarse-surface');
         return { provider: m.CoarseSurfacePreset, entry: m.CoarseSurfacePresetEntry };
       },
     ),
@@ -83,7 +83,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'Show everything in molecular surface representation with illustrative colors.',
       'surface',
       async () => {
-        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/molecular-surface');
+        const m = await import('@molstar/engine/state/builder/structure/representation-presets/molecular-surface');
         return { provider: m.MolecularSurfacePreset, entry: m.MolecularSurfacePresetEntry };
       },
     ),
@@ -94,7 +94,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'Show everything in spacefill representation with illustrative colors and ignore light.',
       'spacefill',
       async () => {
-        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/illustrative');
+        const m = await import('@molstar/engine/state/builder/structure/representation-presets/illustrative');
         return { provider: m.IllustrativePreset, entry: m.IllustrativePresetEntry };
       },
     ),
@@ -105,7 +105,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'Shows more (or less) detailed representations automatically based on camera distance.',
       'gauge',
       async () => {
-        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/auto-lod');
+        const m = await import('@molstar/engine/state/builder/structure/representation-presets/auto-lod');
         return { provider: m.AutoLodPreset, entry: m.AutoLodPresetEntry };
       },
     ),
@@ -116,7 +116,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'Show everything in spacefill representation with instance-granularity and level-of-detail tuned for large particle scenes.',
       'hexagon',
       async () => {
-        const m = await import('@molstar/plugin/state/builder/structure/representation-presets/mesoscale');
+        const m = await import('@molstar/engine/state/builder/structure/representation-presets/mesoscale');
         return { provider: m.MesoscalePreset, entry: m.MesoscalePresetEntry };
       },
     ),

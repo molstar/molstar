@@ -22,12 +22,12 @@ import {
   createVolumeBrickRange,
   createVolumeCellLocationIterator,
   createVolumeTexture2d,
-  createVolumeTexture3d,
   eachVolumeLoci,
 } from './util.js';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { Interval } from '@molstar/core/data/int/interval';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
+import { acquireGridTexture, type GridTexture } from './grid-texture.js';
 import { VolumeVisual } from './visual.js';
 import { clamp } from '@molstar/core/math/interpolate';
 import { getVolumeTexture2dLayout } from '@molstar/graphics/geo/util';
@@ -123,7 +123,10 @@ function getUnitToCartn(grid: Grid) {
   };
 }
 
-export function createDirectVolume3d(
+/** The grid's texture each geometry holds (`acquireGridTexture`), of a context with 3d textures */
+const heldTextures = new WeakMap<DirectVolume, GridTexture>();
+
+export async function createDirectVolume3d(
   ctx: RuntimeContext,
   graphics: GraphicsContext,
   volume: Volume,
@@ -140,41 +143,30 @@ export function createDirectVolume3d(
   const transform = Grid.getGridToCartesianTransform(volume.grid);
   const bbox = getBoundingBox(gridDimension, transform);
 
-  let texture: Texture;
-  // not one of the previous context (a backend switch or restore)
-  if (
-    directVolume &&
-    directVolume.dataType.ref.value === dataType &&
-    graphics.resources.ownsTexture(directVolume.gridTexture.ref.value)
-  ) {
-    texture = directVolume.gridTexture.ref.value;
-  } else {
-    // the values only (`createVolumeTexture3d`): the shader computes the normals
-    texture =
-      dataType === 'byte'
-        ? graphics.resources.texture('volume-uint8', 'r', 'ubyte', 'linear')
-        : dataType === 'halfFloat'
-          ? graphics.resources.texture('volume-float16', 'r', 'fp16', 'linear')
-          : graphics.resources.texture('volume-float32', 'r', 'float', 'linear');
-  }
-  texture.load(createVolumeTexture3d(volume, dataType));
-
   const { unitToCartn, cellDim } = getUnitToCartn(volume.grid);
   const axisOrder = volume.grid.cells.space.axisOrderSlowToFast as Vec3;
-  return DirectVolume.create(
+  const brickRange = createVolumeBrickRange(volume);
+  // the values only (`createGridLayers`): the shader computes the normals
+  const held = await acquireGridTexture(ctx, graphics, volume.grid, dataType);
+
+  const result = DirectVolume.create(
     bbox,
     gridDimension,
     transform,
     unitToCartn,
     cellDim,
-    texture,
+    held.texture,
     volume.grid.stats,
     false,
     axisOrder,
     dataType,
     directVolume,
-    createVolumeBrickRange(volume),
+    brickRange,
   );
+  // the one before let go once its cell has the new one
+  heldTextures.get(result)?.release();
+  heldTextures.set(result, held);
+  return result;
 }
 
 //
@@ -264,7 +256,9 @@ export function DirectVolumeVisual(materialId: number): VolumeVisual<DirectVolum
       },
       geometryUtils: DirectVolume.Utils,
       dispose: (geometry: DirectVolume) => {
-        geometry.gridTexture.ref.value.destroy();
+        const held = heldTextures.get(geometry);
+        if (held) held.release();
+        else geometry.gridTexture.ref.value.destroy();
       },
     },
     materialId,

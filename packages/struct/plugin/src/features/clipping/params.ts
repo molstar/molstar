@@ -18,8 +18,8 @@ import {
   ClipVolumesShape3D,
   ClipVolumesTag,
   clipVolumeTag,
-} from '@molstar/plugin/state/transforms/shape/clip-volumes';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
+} from '@molstar/engine/state/transforms/shape/clip-volumes';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';

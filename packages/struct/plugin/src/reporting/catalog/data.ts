@@ -27,6 +27,11 @@ export const DataCodes = {
     message: 'The data could not be read as {format}',
     when: "a reader of a registered format that could not parse the data it was given (the engine's words are the detail)",
   },
+  'struct.data.text-for-binary': {
+    class: 'failed',
+    message: '{format} is binary: give its bytes, or its base64 text with Base64 on',
+    when: 'text that is not base64-flagged given for a format read only from bytes (a pasted map)',
+  },
   'struct.data.lazy-format': {
     class: 'failed',
     message: '{format} is read by "{owner}", which could not load: {why}',

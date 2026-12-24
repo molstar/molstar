@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A layer's data filter (_spec/README.md "Themes", Filters): the query after its annotation leaves rows out as the
+// A layer's data filter (_spec/themes-and-queries.md "Themes", Filters): the query after its annotation leaves rows out as the
 // shared item reader reads them (ranges, secondary, variants alike), the track shows how many in its "n filtered" chip
 // and a hit on the chip names the layer; a query form not read row by row filters nothing and says so.
 

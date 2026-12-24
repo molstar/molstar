@@ -14,14 +14,21 @@ import https from 'node:https';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
+import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
+import { squeezedStylesPlugin } from './squeezed-styles.mjs';
 import { startBytes } from './start-closure.mjs';
+import { resolveCopy } from './copy.mjs';
+import { collectLicences, formatLicences, LicencesFile } from './licences.mjs';
+import { getOutputFile } from './outputs.mjs';
+import { getModuleWorkerEntry, getWorkerOptions, getWorkerOutfile, getWorkerSpecs } from './workers.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2).filter((arg) => arg !== '--');
 const value = (flag, fallback) => {
   const i = args.indexOf(flag);
   return i >= 0 ? args[i + 1] : fallback;
 };
+// `--root <dir>`: another workspace's root (its `version.json`, `scripts/workspace/inventory.json`): a fixture's, in tests
+const root = path.resolve(value('--root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')));
 const all = args.includes('--all');
 const dev = args.includes('--dev') || args.includes('--watch');
 const production = args.includes('--prd') || !dev;
@@ -37,7 +44,7 @@ const variants = args.includes('--variants');
 if (kind && !['app', 'example'].includes(kind)) throw new Error('--kind must be app or example.');
 const positional = [];
 for (let i = 0; i < args.length; i++) {
-  if (['--kind', '--port'].includes(args[i])) {
+  if (['--kind', '--port', '--root'].includes(args[i])) {
     i++;
     continue;
   }
@@ -173,21 +180,6 @@ function moduleRelativeImagesPlugin(outdir) {
     },
   };
 }
-const sourceJsExtensionPlugin = {
-  name: 'molstar-source-js-extension',
-  setup(build) {
-    build.onResolve({ filter: /^\./ }, (args) => {
-      if (!args.path.endsWith('.js')) return null;
-      const file = path.resolve(args.resolveDir, args.path);
-      if (fs.existsSync(file)) return null;
-      for (const ext of ['.ts', '.tsx']) {
-        const source = file.slice(0, -'.js'.length) + ext;
-        if (fs.existsSync(source)) return { path: source };
-      }
-      return null;
-    });
-  },
-};
 /**
  * zod's `locales` namespace (62 translations, ~260 kB) is re-exported whole and the AI SDKs import zod as a namespace, so
  * the assistant's chunk would carry all of them. Nothing here picks a locale: the namespace is English only (the
@@ -223,12 +215,24 @@ async function buildPackage(rawPkg, variant) {
   // `<script type="module">`; the default is one IIFE file with a global.
   const esm = cfg.format === 'esm';
   if (esm && cfg.themes?.length) throw new Error(`${pkg.name}: themes are built as IIFE files; an esm app takes none`);
+  // `workers`: output names to entries, each a worker's script beside the app (`workers.mjs`), found by its URL from the
+  // page as `images/` are. A classic one is a build of its own (below); a module one (`{ entry, type: 'module' }`, an esm
+  // app's) one more entry of the app's split build: its lazy imports chunks it alone fetches. The single file (below)
+  // has none of its own: its page may give it one's URL.
+  const taken = [filename, ...(cfg.single ? [cfg.single.filename] : [])];
+  const workers = getWorkerSpecs(cfg.workers, { esm }).map((w) => {
+    const outfile = getWorkerOutfile(outdir, w.name, taken);
+    taken.push(w.name);
+    return { ...w, entry: path.resolve(dir, w.entry), outfile };
+  });
+  const moduleWorkers = workers.filter((w) => w.module).map((w) => getModuleWorkerEntry(outdir, w.entry, w.outfile));
   const output = esm
     ? {
         format: 'esm',
         splitting: true,
         outdir,
-        entryNames: path.basename(filename, '.js'),
+        entryPoints: [{ in: entry, out: path.basename(filename, '.js') }, ...moduleWorkers],
+        entryNames: '[dir]/[name]',
         chunkNames: 'chunks/[name]-[hash]',
       }
     : { format: 'iife', globalName: cfg.globalName ?? 'molstar', outfile };
@@ -256,6 +260,7 @@ async function buildPackage(rawPkg, variant) {
       ...(variant ? [getBackendSetPlugin(cfg.variants[variant])] : []),
       sourceJsExtensionPlugin,
       zodEnglishOnlyPlugin,
+      ...(production ? [squeezedStylesPlugin] : []),
       staticAssetsPlugin(outdir),
       sassPlugin({ type: 'css', embedded: false, importers: [sassImporter], silenceDeprecations: ['import'] }),
     ],
@@ -279,13 +284,19 @@ async function buildPackage(rawPkg, variant) {
       },
     });
   }
+  // every production build's bundled inputs, for the third-party licences (below)
+  const inputs = new Set();
+  const built = (result) => {
+    for (const input of Object.keys(result.metafile?.inputs ?? {})) inputs.add(input);
+    return result;
+  };
   if (dev) {
     const ctx = await esbuild.context(options);
     await ctx.watch();
     contexts.push(ctx);
   } else {
-    // an ESM build's metafile always: its entry's budget is on its start closure (below)
-    const result = await esbuild.build({ ...options, metafile: metafile || esm });
+    // a production build's metafile always: an ESM entry's budget is on its start closure (below), and the licences
+    const result = built(await esbuild.build({ ...options, metafile: true }));
     if (metafile)
       await fs.promises.writeFile(
         path.join(outdir, `${path.basename(filename, '.js')}.meta.json`),
@@ -317,10 +328,24 @@ async function buildPackage(rawPkg, variant) {
       await ctx.watch();
       contexts.push(ctx);
     } else {
-      const result = await esbuild.build({ ...singleOptions, metafile });
+      const result = built(await esbuild.build({ ...singleOptions, metafile: true }));
       if (metafile) {
         const name = path.basename(cfg.single.filename, '.js');
         await fs.promises.writeFile(path.join(outdir, `${name}.meta.json`), JSON.stringify(result.metafile));
+      }
+    }
+  }
+  // the classic workers (above), each a build of its own; with `--metafile` each has its own (`<name>.meta.json`)
+  for (const { entry: workerEntry, outfile: workerOutfile } of workers.filter((w) => !w.module)) {
+    const workerOptions = getWorkerOptions(options, workerEntry, workerOutfile);
+    if (dev) {
+      const ctx = await esbuild.context(workerOptions);
+      await ctx.watch();
+      contexts.push(ctx);
+    } else {
+      const result = built(await esbuild.build({ ...workerOptions, metafile: true }));
+      if (metafile) {
+        await fs.promises.writeFile(workerOutfile.replace(/\.js$/, '.meta.json'), JSON.stringify(result.metafile));
       }
     }
   }
@@ -376,7 +401,23 @@ async function buildPackage(rawPkg, variant) {
       const ctx = await esbuild.context(themeOptions);
       await ctx.watch();
       contexts.push(ctx);
-    } else await esbuild.build(themeOptions);
+    } else built(await esbuild.build({ ...themeOptions, metafile: true }));
+  }
+  // `copy`: output names to `<package>/<path>`, a dependency's file (a library's `.wasm`) beside the entries under
+  // that name (`copy.mjs`): a page or a worker reaches it at a stable URL, as it does a worker's
+  const copied = [];
+  for (const [name, specifier] of Object.entries(cfg.copy ?? {})) {
+    const { from, packageDir } = resolveCopy(dir, pkg, name, specifier);
+    const to = getOutputFile(outdir, name, taken, 'the copy');
+    taken.push(name);
+    await fs.promises.mkdir(path.dirname(to), { recursive: true });
+    await fs.promises.copyFile(from, to);
+    copied.push({ name, packageDir });
+  }
+  // the third-party packages a production build ships, bundled or copied, with their licences (`licences.mjs`)
+  if (!dev) {
+    const licences = collectLicences(root, [...inputs], copied);
+    await fs.promises.writeFile(path.join(outdir, LicencesFile), formatLicences(pkg.name, licences));
   }
   console.log(
     `${dev ? 'Watching' : 'Built'} ${pkg.name}${variant ? ` (${variant})` : ''} → ${path.relative(root, outdir)}`,

@@ -9,7 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Genome resolve loaded when used (_spec/README.md "Resolve", Assemblies, Loaded when used): a spec holding an
+// Genome resolve loaded when used (_spec/resolve.md "Resolve", Assemblies, Loaded when used): a spec holding an
 // assembly is pending until the genome chunk lands, then resolves; a spec without one never imports it; and no module
 // the eager entries import reaches the chunk but by a dynamic import. Each case on a fresh module registry
 // (`vi.resetModules`: this file runs isolated), so the chunk's state is the case's own.

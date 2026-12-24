@@ -460,10 +460,10 @@ namespace StateSelection {
     if (tags && tags.indexOf(tag) >= 0) return ref;
     const children = tree.children.get(ref);
     if (!children || children.size === 0) return;
-    let found: StateTransform.Ref | undefined;
-    // an Immutable forEach stops when the callback returns false
-    children.forEach((c) => (found = _findTagInSubtree(tree, c!, tag)) === undefined);
-    return found;
+    for (const c of children.values()) {
+      const found = _findTagInSubtree(tree, c, tag);
+      if (found !== undefined) return found;
+    }
   }
 
   export function findWithAllTags<K extends string = string>(

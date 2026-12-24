@@ -8,10 +8,10 @@
 // rest of the move area in its lazy chunk (`area-run.ts`).
 
 import { Mat4 } from '@molstar/core/math/linear-algebra';
-import type { PluginContext } from '@molstar/plugin/context';
-import { TransformParticleList } from '@molstar/plugin/state/transforms/particles/transform';
-import { TransformStructureConformation } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { VolumeTransform } from '@molstar/plugin/state/transforms/volume/ops';
+import type { PluginContext } from '@molstar/engine/context';
+import { TransformParticleList } from '@molstar/engine/state/transforms/particles/transform';
+import { TransformStructureConformation } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { VolumeTransform } from '@molstar/engine/state/transforms/volume/ops';
 import { decoratorOf } from '../../models/scene-cells.js';
 import type { Ref } from '../../models/scene-types.js';
 import { shapeMatrix } from '../shape/index.js';

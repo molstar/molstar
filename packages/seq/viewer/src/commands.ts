@@ -4,12 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The commands' change kinds (_spec/README.md "Commands"): `@molstar/ui`'s `CommandDefinition` has no such field, so the
+// The commands' change kinds (_spec/commands.md "Commands"): `@molstar/ui`'s `CommandDefinition` has no such field, so the
 // viewer keeps a table by command id: whether a command writes a spec patch (undoable, one step), changes session
 // state, or only navigates. Menus show what Undo will undo from it; agents tell an edit from a look.
 
 /**
- * What a command changes (_spec/README.md "Commands"): a spec patch (undoable, one step), a gesture's preview (ends in
+ * What a command changes (_spec/commands.md "Commands"): a spec patch (undoable, one step), a gesture's preview (ends in
  * one patch or nothing, never a step itself), session state, what is shown without changing the spec (the viewports, a
  * story step), or nothing (`none`: it reads, as copying a link does).
  */

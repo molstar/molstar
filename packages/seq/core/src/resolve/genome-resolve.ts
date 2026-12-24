@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The model's assemblies in the genome chunk (_spec/README.md "Resolve", Assemblies): each assembly's entry and
+// The model's assemblies in the genome chunk (_spec/resolve.md "Resolve", Assemblies): each assembly's entry and
 // derived systems, and its sources' coverage carried to the next resolve inside the `Lengths` (opaque: the systems ride
 // along, the key's value their content's hash, computed once when the source opens).
 

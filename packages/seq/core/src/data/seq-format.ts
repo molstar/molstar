@@ -33,7 +33,7 @@ import type {
 import { FailureKinds, Shapes } from './protocol.js';
 import { checkTableBounds, checkTables, DefaultMaxColumnLength } from './tables.js';
 
-// The `seq` format (_spec/README.md "Data", The seq format): the protocol written down, a coverage and the
+// The `seq` format (_spec/data.md "Data", The seq format): the protocol written down, a coverage and the
 // request/answer pairs of a source. Written as a tree value (`(seq :coverage … :pairs […])`), so the JSON codec
 // carries its typed columns and atoms losslessly; inline it is the same record as a spec value.
 
@@ -141,6 +141,8 @@ function readSystem(v: unknown, path: TreePath): SystemInfo {
 function readField(v: unknown, path: TreePath): FieldInfo {
   const r = rec(v, path);
   str(r.name, [...path, 'name']);
+  // no column of 64-bit ids: a source gives an id as text (_spec/data.md "Data", Long integers)
+  if (r.type === 'uint64') fail([...path, 'type'], 'a field of uint64: give ids as text');
   oneOf(r.type, ColumnTypes, [...path, 'type']);
   opt(r, 'doc', path, str);
   return r as unknown as FieldInfo;
@@ -185,7 +187,7 @@ function readCoverage(v: unknown, path: TreePath): Coverage {
   return r as unknown as Coverage;
 }
 
-/** A shape's optional members (_spec/README.md "Data", Protocol: coverage). */
+/** A shape's optional members (_spec/data.md "Data", Protocol: coverage). */
 function readShapeInfo(sr: ValueRecord, p: TreePath, names: ReadonlySet<string>): void {
   const known = (x: unknown, q: TreePath) => {
     if (!names.has(str(x, q))) fail(q, 'a system the coverage does not list');

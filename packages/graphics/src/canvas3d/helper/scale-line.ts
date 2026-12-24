@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Sphere3D } from '@molstar/core/math/geometry';
@@ -26,11 +27,22 @@ import type { ScreenHelper } from './screen-helper.js';
 
 const tmpFrame = Viewport.zero();
 
+/** The unit a length is shown in; `auto`: by its size (`formatLength`) */
+export const LengthUnits = {
+  auto: 'Automatic',
+  angstrom: 'Å',
+  nanometer: 'nm',
+};
+export type LengthUnit = keyof typeof LengthUnits;
+
 export const ScaleLineParams = {
   location: PD.Select('bottom-middle', PD.arrayToOptions(Representation.ScreenEdgeAnchors)),
   locationOffsetX: PD.Numeric(0),
   locationOffsetY: PD.Numeric(0),
   maxWidth: PD.Numeric(120, { min: 40, max: 400, step: 10 }, { description: 'The longest the line is (CSS pixels)' }),
+  unit: PD.Select<LengthUnit>('auto', PD.objectToOptions(LengthUnits), {
+    description: "The length's unit; automatic: Å, nm from 1000 Å, µm from 10000 Å",
+  }),
   color: PD.Color(ColorNames.grey),
   lineWidth: PD.Numeric(2, { min: 1, max: 6, step: 0.5 }, { description: 'CSS pixels' }),
   labelSize: PD.Numeric(14, { min: 8, max: 32, step: 1 }, { description: "The label's font size (CSS pixels)" }),
@@ -104,7 +116,7 @@ export class ScaleLine {
     const start = side < 0 ? 0 : side > 0 ? -length : -length / 2;
     const line = Mat4.fromTranslation(Mat4(), Vec3.create(start, 0, 0));
     Visual.setTransform(this.lines, Mat4.mul(line, line, Mat4.fromScaling(Mat4(), Vec3.create(length, 1, 1))));
-    if (value !== this.value) setLabel(this.label, params, formatLength(value));
+    if (value !== this.value) setLabel(this.label, params, formatLength(value, params.unit));
     const at = Vec3.create(start + length / 2, TickHeight + 3, 0);
     Visual.setTransform(this.label.renderObject, Mat4.fromTranslation(Mat4(), at));
     this.value = value;
@@ -140,12 +152,16 @@ export function niceValue(max: number) {
   return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * base;
 }
 
-/** A length in Å as the label shows it: Å below 1000 Å, nm below 10000 Å, µm above */
-export function formatLength(angstrom: number) {
-  const [value, unit] =
-    angstrom < 1000 ? [angstrom, 'Å'] : angstrom < 10000 ? [angstrom / 10, 'nm'] : [angstrom / 1e4, 'µm'];
+/** A length in Å as the label shows it, in `unit`; `auto`: Å below 1000 Å, nm below 10000 Å, µm above */
+export function formatLength(angstrom: number, unit: LengthUnit = 'auto') {
+  const [value, symbol] =
+    unit === 'angstrom' || (unit === 'auto' && angstrom < 1000)
+      ? [angstrom, 'Å']
+      : unit === 'nanometer' || angstrom < 10000
+        ? [angstrom / 10, 'nm']
+        : [angstrom / 1e4, 'µm'];
   // as written, without float noise (0.30000000000000004)
-  return `${Number.parseFloat(value.toPrecision(6))} ${unit}`;
+  return `${Number.parseFloat(value.toPrecision(6))} ${symbol}`;
 }
 
 /** The line, unit long from its origin along x (placed and stretched by its transform), a tick up at each end */
@@ -194,7 +210,7 @@ function buildText(props: ScaleLineProps, label: string, text?: Text) {
 
 /** The label's object, its text a placeholder until the first `update` */
 function createLabel(props: ScaleLineProps) {
-  const text = buildText(props, formatLength(1));
+  const text = buildText(props, formatLength(1, props.unit));
   const shape = ShapeUtils.create(
     'scale-line-label',
     {},

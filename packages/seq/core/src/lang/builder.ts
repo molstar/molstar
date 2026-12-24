@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The language builder (_spec/README.md, Language builder): the way most specs are written. It reads as the spec does
+// The language builder (_spec/language.md, Language builder): the way most specs are written. It reads as the spec does
 // (`b.data.sequence(...)`, `b.views.view(...)`), every call returns the address of what it adds, branded by the kind
 // it names, and a reference param takes a handle of a kind it allows (or an address written out). `build` gives the
 // normalized tree the generic engine of `@molstar/core/repr/builder` builds. Calls are recorded as they are written
@@ -74,7 +74,7 @@ export interface AssemblyBuilder extends Addressed<'assembly'> {
   sequence(id: string, params: Params<'sequence'>): Address<'sequence'>;
 }
 
-/** Links' params: a pairs node's but `a` and `b`, which are its parent (_spec/README.md, Language, Molecules and complexes). */
+/** Links' params: a pairs node's but `a` and `b`, which are its parent (_spec/language.md, Language, Molecules and complexes). */
 export type LinkParams = Omit<Params<'pairs'>, 'a' | 'b'>;
 
 export interface MoleculeBuilder extends Addressed<'molecule'> {
@@ -129,7 +129,7 @@ export interface ViewsBuilder {
   /** A shared scale (`/views/<id>`): layers whose themes name it share its domain and palette. */
   scale(id: string, params?: Params<'scale'>): Address<'scale'>;
   /**
-   * Words on every view's rendered marks (`/views/<id>`, _spec/README.md, Language, Tooltips): by data (`on` a data
+   * Words on every view's rendered marks (`/views/<id>`, _spec/language.md, Language, Tooltips): by data (`on` a data
    * node or a layer) or by range (`target` with `rows` or a `source`).
    */
   tooltip(id: string, params: Params<'tooltip'>): Address<'tooltip'>;
@@ -161,7 +161,7 @@ export type NavigatorParams = Omit<Params<'navigator'>, 'of' | 'tracks'> & {
 type NavigatorExtra = Omit<NavigatorParams, 'of' | 'axes' | 'content'>;
 
 /**
- * The navigator's forms as params (_spec/README.md, Language, Navigators): a strip of the axis, or of the section's
+ * The navigator's forms as params (_spec/language.md, Language, Navigators): a strip of the axis, or of the section's
  * tracks small (`content: 'tracks'`), across the view.
  */
 export function stripNavigator(

@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Data over an assembly, read by sequence (_spec/README.md "Resolve", Assemblies: data over an assembly), in the genome
+// Data over an assembly, read by sequence (_spec/resolve.md "Resolve", Assemblies: data over an assembly), in the genome
 // chunk: a `ranges`, `values`, `pairs`, `grid` or `matrix` node whose `target` (`a`, `x`) names an assembly gets a plan
 // for each derived sequence, on the sequence's own system. Inline ranges are split by their `target` field through the
-// names rule (one inline source over every sequence named, its systems named by their addresses), inline pairs, grids
-// and matrices by their name columns (`genome-inline.ts`); a source is read
+// names rule (one inline source over every sequence named, its systems named by their addresses), inline pairs, grids,
+// matrices and values by their name columns (`genome-inline.ts`); a source is read
 // by region on each sequence under the name it lists it by (its coverage's names mapped by the names rule both ways,
 // `17` is `chr17`; before it opens, the sequence's printed name). A sequence `include` leaves out reads nothing.
 
@@ -74,21 +74,11 @@ export function assemblyAnnotation(
     ...(kind === 'pairs' || kind === 'grid' ? { ySystem: second ?? first } : {}),
   };
   if (input.source === undefined) {
-    // inline pairs, grids and matrices: each row's sequences by its name columns (`genome-inline.ts`)
-    if (kind === 'pairs' || kind === 'grid' || kind === 'matrix')
+    // inline pairs, grids, matrices and values: each row's (value's) sequences by its name columns
+    // (`genome-inline.ts`)
+    if (kind === 'pairs' || kind === 'grid' || kind === 'matrix' || kind === 'values')
       return inlineData(at, base, found, first, b, second, input.systems);
-    // inline ranges split by their `target` field; values name no sequence a row: nothing read, said once
-    if (kind !== 'ranges') {
-      issues.push(
-        issueOf(
-          GenomeIssues,
-          'seq.resolve.assembly.inline',
-          `inline ${kind} over an assembly is not read yet: name a source, or target a sequence`,
-          { address: at.address, hint: GenomeIssues.codes['seq.resolve.assembly.inline'].hint },
-        ),
-      );
-      return { annotation: { ...base, fields: [], bySystem: new Map() }, issues };
-    }
+    // inline ranges split by their `target` field
     return { annotation: inlineRangesOverAssembly(at, found!, base, input.systems), issues };
   }
   const field = p(at.node, 'field');

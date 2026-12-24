@@ -222,7 +222,7 @@ compact (no drag: the sheet), the layers.
 - Every docked part draws its hairline on its side toward the main area, whichever edge it is at (a left column's on
   its right).
 
-**Stories** (the built shell, `packages/ui`'s Storybook; the gate's mock is deleted): `DragTab`, `DragGroup`,
+**Stories** (the built shell, `packages/ui/core`'s Storybook; the gate's mock is deleted): `DragTab`, `DragGroup`,
 `DragWindow`, `DragRefused` (a view that may not enter the region, a view that stands alone), `ChosenViews`,
 `ClosedInPlace` (✕ and Put back in every place), `MoveTo` (the places in words), `Locked`, `UndoLayout`,
 `ResetAndLayouts` (shell D11), `Touch`, `Edges`. Played with a real pointer and on touch.
@@ -299,9 +299,9 @@ dockview's preview.
 
 | Decision | Where |
 |---|---|
-| L1 what the layout expresses, edges, locks | shell › 2. The model |
-| L2 one operation, `DockTarget`, undo | shell › 2. The model |
-| L3 the targets | shell › 3. The views |
-| L4 the drag | shell › 3. The views |
-| L5 Move to | shell › 4. Keyboard and accessibility |
+| L1 what the layout expresses, edges, locks | shell/model › 2. The model |
+| L2 one operation, `DockTarget`, undo | shell/model › 2. The model |
+| L3 the targets | shell/views › 3. The views |
+| L4 the drag | shell/views › 3. The views |
+| L5 Move to | shell/keyboard-and-labels › 4. Keyboard and accessibility |
 | L6 what stays | design-only: it names what does not change |

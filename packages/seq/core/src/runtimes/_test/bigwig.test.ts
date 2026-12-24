@@ -26,7 +26,7 @@ import { sourceSuite } from '../../data/_test/source-suite.js';
 import { BigWigRuntime, bigWigRuntime } from '../bigwig.js';
 import { syntheticSignal, type WriterChrom, type WriterOptions, writeBigWig } from './bigwig-writer.js';
 
-// The bigWig runtime (_spec/README.md "Data", bigWig) on files its test-only writer makes from a seed: both zoom
+// The bigWig runtime (_spec/data.md "Data", bigWig) on files its test-only writer makes from a seed: both zoom
 // levels and level 1, a chromosome of each section type, data at both edges, a gap (an empty region) and a
 // chromosome without data. Two hosts read them: core's asset manager by range reads over a fake `fetch` (nothing
 // reaches the network), and a bare reader of whole bytes (a test's, a CLI's).
@@ -399,7 +399,7 @@ describe('a crafted bigWig is refused by the runtime’s bounds', () => {
       assets: {
         ...ctx.assets,
         openRange: async () => {
-          const r = { size: bytes.length };
+          const r = { size: bytes.length, validators: {} };
           return {
             ...r,
             read: async (ranges) => {

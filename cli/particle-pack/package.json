@@ -28,17 +28,17 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
-    "argparse": "catalog:",
-    "tslib": "catalog:",
+    "@molstar/core": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
     "@types/argparse": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*"
+    "argparse": "catalog:",
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
   },
   "bin": {
     "particle-pack": "./bin/particle-pack.mjs"

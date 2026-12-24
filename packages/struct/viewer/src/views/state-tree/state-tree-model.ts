@@ -12,10 +12,10 @@
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Pending } from '@molstar/ui/components/button/pending';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { ParamsEditors } from '@molstar/ui/components/params/params-editors';
+import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-plugin/default';
 
@@ -194,6 +194,10 @@ export class CellDraft {
 export class ApplyDraft {
   readonly form = new State<ParamsFormModel<PD.Params> | undefined>(undefined);
   readonly busy = new State(false);
+  /** Why it cannot be cancelled now: a run of the engine's state ends, it is never cut short. */
+  readonly held: ReadonlyState<string | undefined> = derive(this.busy, (b) =>
+    b ? 'It is being applied: undo it once it is done' : undefined,
+  );
   #disposed = false;
 
   constructor(
@@ -410,10 +414,10 @@ export class StateTreePageModel {
     this.adding.set(a);
   }
 
-  /** Cancel: the form shown goes, its values with it. */
+  /** Cancel: the form shown goes, its values with it; not while it is applied (`held`). */
   cancelAdding() {
     const a = this.adding.value;
-    if (!a) return;
+    if (!a || a.busy.value) return;
     const key = [...this.#adds].find(([, x]) => x === a)?.[0];
     if (key) this.#dropAdd(key, a);
     else this.adding.set(undefined);
@@ -435,7 +439,7 @@ export class StateTreePageModel {
    * The "…" of a cell (or `root`, the toolbar's Add): v5's actions that apply to it, Add (a transformer, by name),
    * Retry when it failed, Remove. Read when it opens.
    */
-  async menu(ref: string): Promise<ContextMenuItem[]> {
+  async menu(ref: string): Promise<MenuItem[]> {
     const model = this.host.plugin.models.stateTree;
     const node = ref === RootRef ? undefined : model.get(ref);
     if (ref !== RootRef && !node) return [];
@@ -448,10 +452,10 @@ export class StateTreePageModel {
     const choice = (kind: 'action' | 'transformer') => (a: StateApplicable) => ({
       id: `${kind}:${a.id}`,
       label: `${a.name}…`,
-      ...(failed ? { disabled: failed } : {}),
+      ...(failed ? { reason: failed } : {}),
       run: () => this.startAdding(ref, kind, a),
     });
-    const items: ContextMenuItem[] = (under?.actions ?? []).map(choice('action'));
+    const items: MenuItem[] = (under?.actions ?? []).map(choice('action'));
     if (under?.transformers.length) {
       items.push({
         id: 'add',

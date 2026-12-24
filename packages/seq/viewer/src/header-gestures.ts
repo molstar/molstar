@@ -7,7 +7,7 @@
 import { DomHost } from '@molstar/ui/dom/host';
 import { isViewEvent } from './overlay-events.js';
 
-// The headers' DOM gestures on the mounted canvas (_spec/README.md "Behaviors", Headers: Gestures): the secondary click
+// The headers' DOM gestures on the mounted canvas (_spec/behaviors.md "Behaviors", Headers: Gestures): the secondary click
 // (`contextmenu`, prevented when the menu took it: Shift's is the browser's, the behavior says) and the long press of a
 // finger (touch's context menu), both in canvas coordinates. Everything it adds is taken away by the function it returns.
 

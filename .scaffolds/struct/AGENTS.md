@@ -4,7 +4,7 @@ Struct\* is the structure module of Mol\* v6, `packages/struct/*` (`@molstar/str
 a headless plugin, `@molstar/struct-plugin` (the context, managers, commands, spec composition, MolViewSpec and
 SeqViewSpec loading), its default UI, `@molstar/struct-viewer`, and the default composition, `apps/struct-viewer`. It is
 built on `@molstar/core` (reactive models, the state tree, `repr`), `@molstar/ui`, Seq\* (`packages/seq`) and the
-library parts of `@molstar/plugin`. This folder is its agent context while it is built: the principles it follows,
+library parts of `@molstar/engine`. This folder is its agent context while it is built: the principles it follows,
 the sources, the agreed designs, the work folders and the records.
 
 **It is kept, and never cited by code.** What the code follows is in the packages' `_spec/` (each design's
@@ -17,7 +17,7 @@ the sources, the agreed designs, the work folders and the records.
   named here, in the designs, or in the package's code and specs. Features are written as invariants
   ([sources/author](sources/author/README.md), Decisions).
 
-The rest of the repository follows the root `AGENTS.md` and `.v6/`; both apply here too, and where they speak about the
+The rest of the repository follows the root `AGENTS.md`; it applies here too, and where both speak about the
 same thing (package rules, tests, headers, changelog) the root wins.
 
 ## Where things are
@@ -50,20 +50,15 @@ Everything in `.scaffolds/struct/` is agent context: never auto-formatted, and m
 
 ## Checks
 
-They read the git index: stage first (`git add .scaffolds packages/struct`).
+One command, `check`:
 
 ```sh
-node .scaffolds/principles/_checks/principles-ids.ts --package .scaffolds/principles --instance .scaffolds/struct --allow '^(?!\.scaffolds/(principles|_method|struct)/)'
-node .scaffolds/principles/_checks/paths-check.ts --allow '^(?!\.scaffolds/|packages/struct/)'
-node .scaffolds/principles/_checks/merge-gate.ts --package .scaffolds/principles --instance .scaffolds/struct
-node .scaffolds/_method/_checks/closed-work.ts --instance .scaffolds/struct
-node .scaffolds/_method/_checks/defaults-designed.ts --instance .scaffolds/struct
-node .scaffolds/_method/_checks/designs-in-specs.ts --instance .scaffolds/struct
-node .scaffolds/_method/_checks/no-design-citations.ts --instance .scaffolds/struct
-node .scaffolds/_method/_checks/file-size.ts --instance .scaffolds/struct
-node .scaffolds/_method/_checks/links.ts
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/struct edit    # while editing: the nearest quick tests, the types
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/struct merge   # on a merged tree: tests, consumers, types, lint, format, the scaffold
+node .scaffolds/_method/_checks/check.ts --instance .scaffolds/struct close   # at a gate and the close: merge, then the slow lane
 ```
 
-Each method check reads its Struct\* part from `_checks/` here: `closed-work.json`, `defaults-designed.json`,
-`designs-in-specs.json` (the packages' specs by key), `no-design-citations.json` (Struct\*'s packages, the one
-pointer), `file-size.json` with `file-size-baseline.json`.
+`--only scaffold` runs the scaffold's own checks alone, in seconds: the principles package's three, the method's and
+any of this scaffold. What each rejects, the file it reads its part from here in `_checks/`, and how to run one by
+itself are in the [method's README](../_method/README.md), Checks; what `check` tests is in `_checks/check.json`. The
+scaffold's checks read the git index: stage first (`git add .scaffolds packages/struct`).

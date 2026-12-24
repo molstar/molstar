@@ -9,7 +9,7 @@
   "exclude": ["src/**/_test/**"],
   "references": [
     {
-      "path": "../../packages/plugin/core"
+      "path": "../../packages/engine/core"
     },
     {
       "path": "../../packages/model"
@@ -21,10 +21,10 @@
       "path": "../../packages/graphics"
     },
     {
-      "path": "../../packages/plugin/ui"
+      "path": "../../packages/ui/v5"
     },
     {
-      "path": "../../packages/query-language"
+      "path": "../../packages/struct/query-language"
     }
   ]
 }

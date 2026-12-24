@@ -9,8 +9,8 @@
 // structure changes (an assembly, a model). The target itself is kept on the cell (`struct:target:` tag) for its
 // text and its combinations; params alone give it back too.
 
-import { all } from '@molstar/plugin/state/queries/structure/basic';
-import { nonStandardPolymer } from '@molstar/plugin/state/queries/structure/residue';
+import { all } from '@molstar/engine/state/queries/structure/basic';
+import { nonStandardPolymer } from '@molstar/engine/state/queries/structure/residue';
 import {
   branched,
   coarse,
@@ -21,8 +21,8 @@ import {
   polymer,
   protein,
   water,
-} from '@molstar/plugin/state/queries/structure/type';
-import { StaticStructureComponentTypes } from '@molstar/plugin/state/helpers/structure-component';
+} from '@molstar/engine/state/queries/structure/type';
+import { StaticStructureComponentTypes } from '@molstar/engine/state/helpers/structure-component';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { StructureSelection } from '@molstar/model/model/structure/query';
@@ -31,8 +31,8 @@ import { codedError } from '../../reporting/errors.js';
 import { InternalTagPrefix } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { Address, ScriptExpression, Target, TargetInput } from '../../selection/types.js';
-import type { PluginContext } from '@molstar/plugin/context';
-import { StructureComponent } from '@molstar/plugin/state/transforms/structure/selection';
+import type { PluginContext } from '@molstar/engine/context';
+import { StructureComponent } from '@molstar/engine/state/transforms/structure/selection';
 
 export type { Address, ScriptExpression, Target, TargetInput } from '../../selection/types.js';
 

@@ -2,11 +2,12 @@
  * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import { StateBuilder, StateObjectSelector } from '@molstar/core/state';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { SpacefillRepresentationProvider } from '@molstar/graphics/repr/structure/representation/spacefill';
 import { Color } from '@molstar/core/util/color';
 import { utf8Read } from '@molstar/core/util/utf8';
@@ -19,19 +20,19 @@ import {
   getMesoscaleGroupParams,
 } from '../state.js';
 import { ColorNames } from '@molstar/core/util/color/names';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
-import { ParsePly } from '@molstar/plugin/state/formats/shape/ply';
-import { ReadFile } from '@molstar/plugin/state/transforms/data/fetch';
-import { ModelFromTrajectory } from '@molstar/plugin/state/transforms/structure/hierarchy';
-import { TrajectoryFromGRO } from '@molstar/plugin/state/formats/trajectory/gro';
-import { TrajectoryFromMOL } from '@molstar/plugin/state/formats/trajectory/mol';
-import { TrajectoryFromMOL2 } from '@molstar/plugin/state/formats/trajectory/mol2';
-import { TrajectoryFromMmCif } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { TrajectoryFromPDB } from '@molstar/plugin/state/formats/trajectory/pdb';
-import { TrajectoryFromSDF } from '@molstar/plugin/state/formats/trajectory/sdf';
-import { TrajectoryFromXYZ } from '@molstar/plugin/state/formats/trajectory/xyz';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
+import { ParsePly } from '@molstar/engine/state/formats/shape/ply';
+import { ReadFile } from '@molstar/engine/state/transforms/data/fetch';
+import { ModelFromTrajectory } from '@molstar/engine/state/transforms/structure/hierarchy';
+import { TrajectoryFromGRO } from '@molstar/engine/state/formats/trajectory/gro';
+import { TrajectoryFromMOL } from '@molstar/engine/state/formats/trajectory/mol';
+import { TrajectoryFromMOL2 } from '@molstar/engine/state/formats/trajectory/mol2';
+import { TrajectoryFromMmCif } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { TrajectoryFromPDB } from '@molstar/engine/state/formats/trajectory/pdb';
+import { TrajectoryFromSDF } from '@molstar/engine/state/formats/trajectory/sdf';
+import { TrajectoryFromXYZ } from '@molstar/engine/state/formats/trajectory/xyz';
 import { Euler } from '@molstar/core/math/linear-algebra/3d/euler';
 import { Asset } from '@molstar/core/util/assets';
 import { Clip } from '@molstar/core/util/clip';
@@ -40,7 +41,7 @@ import { getFileNameInfo } from '@molstar/core/util/file-info';
 import type { NumberArray } from '@molstar/core/util/type-helpers';
 import { BaseGeometry } from '@molstar/graphics/geo/geometry/base';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { ShapeFromPly } from '@molstar/plugin/state/formats/shape/ply';
+import { ShapeFromPly } from '@molstar/engine/state/formats/shape/ply';
 
 function getSpacefillParams(color: Color, sizeFactor: number, graphics: GraphicsMode, clipVariant: Clip.Variant) {
   const gmp = getGraphicsModeProps(graphics === 'custom' ? 'quality' : graphics);

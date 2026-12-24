@@ -10,7 +10,7 @@ David Sehnal, 2026-11-17, starting the work (lightly condensed; the decisions ar
 - the principles learned about such languages in meso\* (`.meso`, `apps/meso`, `packages/meso` in molstar-ludo);
 - the JBrowse developers' reply to SeqViewSpec;
 - `@molstar/core/reactive` and `@molstar/ui` where appropriate: "no more rxjs", reusing the reactive model, state and
-  the other primitives, and whatever of `packages/ui` is useful.
+  the other primitives, and whatever of `packages/ui/core` is useful.
 
 `.seq` is bootstrapped from the principles package, on the current patterns "and perhaps some new ones" from the references.
 
@@ -58,7 +58,7 @@ David Sehnal, 2026-11-17, starting the work (lightly condensed; the decisions ar
   was able to render it in Jbrowse" ([design/rendering.md](../../design/rendering.md)).
 
 - **UX foundations**: "i would like to have better visual fidelity and nicer UI in general. so we should write "ux
-  foundations" at start too, similar to the ones the packages/ui has .. but target to showing the sequence data, when
+  foundations" at start too, similar to the ones the packages/ui/core has .. but target to showing the sequence data, when
   to squircles, etc. … the default behavior should be good too .. consistent logic for selections, toggling, etc."
   ([design/ux-foundations.md](../../design/ux-foundations.md)).
 - **Nightingale**: "we could also still keep the reference nightingale rendering of a subset as a sanity check for the

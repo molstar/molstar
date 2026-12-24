@@ -1,10 +1,10 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { Map as ImmutableMap, OrderedSet } from 'immutable';
+import { HashMap, OrderedHashSet } from '../../data/immutable.js';
 import { StateTransform } from '../transform.js';
 import { TransientTree } from './transient.js';
 
@@ -27,34 +27,40 @@ interface StateTree {
 namespace StateTree {
   type Ref = StateTransform.Ref;
 
+  /** No children: what a tree's edits start a node's set from */
+  export const EmptyChildSet: ChildSet = OrderedHashSet.empty<Ref>();
+
   export interface ChildSet {
     readonly size: number;
-    readonly values: OrderedSet<Ref>['values'];
     has(ref: Ref): boolean;
-    readonly forEach: OrderedSet<Ref>['forEach'];
-    readonly map: OrderedSet<Ref>['map'];
+    /** Every child, in order (a callback's `false` does not stop it) */
+    forEach<C>(f: (this: C, ref: Ref) => void, ctx?: C): void;
+    values(): IterableIterator<Ref>;
     toArray(): Ref[];
-    first(defaultValue?: Ref): Ref | undefined;
+    first(): Ref | undefined;
     asMutable(): MutableChildSet;
   }
 
   export interface MutableChildSet extends ChildSet {
     add(ref: Ref): MutableChildSet;
-    remove(ref: Ref): MutableChildSet;
+    delete(ref: Ref): MutableChildSet;
+    /** A new persistent set; this one is not to be edited after */
     asImmutable(): ChildSet;
   }
 
   interface _Map<T> {
     readonly size: number;
     has(ref: Ref): boolean;
+    /** What a tree has a ref for (`has`); undefined else */
     get(ref: Ref): T;
-    asImmutable(): _Map<T>;
     asMutable(): MutableMap<T>;
   }
 
   export interface MutableMap<T> extends _Map<T> {
     set(ref: Ref, value: T): MutableMap<T>;
     delete(ref: Ref): MutableMap<T>;
+    /** A new persistent map; this one is not to be edited after */
+    asImmutable(): _Map<T>;
   }
 
   export interface Transforms extends _Map<StateTransform> {}
@@ -87,9 +93,9 @@ namespace StateTree {
   export function createEmpty(customRoot?: StateTransform): StateTree {
     const root = customRoot || StateTransform.createRoot();
     return create(
-      ImmutableMap([[root.ref, root] as [Ref, StateTransform]]) as Transforms,
-      ImmutableMap([[root.ref, OrderedSet()] as [Ref, ChildSet]]) as Children,
-      ImmutableMap() as Dependencies,
+      HashMap.of<Ref, StateTransform>([[root.ref, root]]) as Transforms,
+      HashMap.of<Ref, ChildSet>([[root.ref, EmptyChildSet]]) as Children,
+      HashMap.empty<Ref, ChildSet>() as Dependencies,
     );
   }
 
@@ -183,57 +189,37 @@ namespace StateTree {
   }
 
   export function fromJSON(data: Serialized): StateTree {
-    const nodes = ImmutableMap<Ref, StateTransform>().asMutable();
-    const children = ImmutableMap<Ref, OrderedSet<Ref>>().asMutable();
-    const dependencies = ImmutableMap<Ref, OrderedSet<Ref>>().asMutable();
+    const nodes = HashMap.empty<Ref, StateTransform>().asMutable();
+    const childSets = new Map<Ref, MutableChildSet>();
+    const dependencySets = new Map<Ref, MutableChildSet>();
 
     for (const t of data.transforms) {
       const transform = StateTransform.fromJSON(t);
       nodes.set(transform.ref, transform);
 
-      if (!children.has(transform.ref)) {
-        children.set(transform.ref, OrderedSet<Ref>().asMutable());
-      }
-
-      if (transform.ref !== transform.parent) children.get(transform.parent)!.add(transform.ref);
-    }
-
-    const dependent = new Set<Ref>();
-    for (const t of data.transforms) {
-      const ref = t.ref;
-      children.set(ref, children.get(ref)!.asImmutable());
+      if (!childSets.has(transform.ref)) childSets.set(transform.ref, EmptyChildSet.asMutable());
+      if (transform.ref !== transform.parent) childSets.get(transform.parent)!.add(transform.ref);
 
       if (!t.dependsOn) continue;
-
       for (const d of t.dependsOn) {
-        dependent.add(d);
-        if (!dependencies.has(d)) {
-          dependencies.set(d, OrderedSet<Ref>([ref]).asMutable());
-        } else {
-          dependencies.get(d)!.add(ref);
-        }
+        if (!dependencySets.has(d)) dependencySets.set(d, EmptyChildSet.asMutable());
+        dependencySets.get(d)!.add(t.ref);
       }
     }
 
-    dependent.forEach((d) => {
-      dependencies.set(d, dependencies.get(d)!.asImmutable());
-    });
+    return create(nodes.asImmutable() as Transforms, persistentSets(childSets), persistentSets(dependencySets));
+  }
 
-    return create(
-      nodes.asImmutable() as Transforms,
-      children.asImmutable() as Children,
-      dependencies.asImmutable() as Dependencies,
-    );
+  function persistentSets(sets: Map<Ref, MutableChildSet>) {
+    const ret = HashMap.empty<Ref, ChildSet>().asMutable();
+    sets.forEach((set, ref) => ret.set(ref, set.asImmutable()));
+    return ret.asImmutable() as Children;
   }
 
   export function dump(tree: StateTree) {
     console.log({
-      tr: (tree.transforms as ImmutableMap<any, any>).keySeq().toArray(),
-      tr1: (tree.transforms as ImmutableMap<any, any>)
-        .valueSeq()
-        .toArray()
-        .map((t) => t.ref),
-      ch: (tree.children as ImmutableMap<any, any>).keySeq().toArray(),
+      tr: (tree.transforms as unknown as HashMap<Ref, StateTransform>).toArray().map(([ref]) => ref),
+      ch: (tree.children as unknown as HashMap<Ref, ChildSet>).toArray().map(([ref]) => ref),
     });
   }
 

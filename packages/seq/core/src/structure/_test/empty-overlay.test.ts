@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The translation over a model with an overlay that holds no node (_spec/README.md "Structures"): the empty overlay a
+// The translation over a model with an overlay that holds no node (_spec/store.md "Structures"): the empty overlay a
 // viewer's store gives before its first frame knows no path of its own, so a pair of the model's systems is the
 // model's path, and both ways read as over the model alone (EC-48).
 

@@ -8,6 +8,7 @@
 import {
   getItemIndices,
   getItemListPattern,
+  getPatternDrawCount,
   getMaxQuadItemCount,
   isItemIndexing,
   type ItemIndexPattern,
@@ -401,13 +402,6 @@ function releaseMaterial(ctx: WebGPUDrawContext, material: SharedMaterial) {
  * Render item of graphics (`transparency` given) or compute renderables. The WGSL program is resolved at the
  * first render of a variant, so render items of unported programs can be created, rendering them fails.
  */
-/** `GraphicsCapabilities.multiDrawIndirect`: not in the WebGPU types, on render passes only (not in bundles) */
-const MultiDrawIndirectFeature = 'chromium-experimental-multi-draw-indirect' as GPUFeatureName;
-type MultiDrawIndirectEncoder = {
-  readonly multiDrawIndirect?: (buffer: GPUBuffer, offset: number, maxDrawCount: number) => void;
-  readonly multiDrawIndexedIndirect?: (buffer: GPUBuffer, offset: number, maxDrawCount: number) => void;
-};
-
 export function createWebGPURenderItem<T extends ProgramVariant>(
   ctx: WebGPUDrawContext,
   drawMode: DrawMode,
@@ -899,13 +893,14 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
     baseInstance: number,
   ) {
     const itemCount = count / patternItems!.pattern.length;
-    pass.drawIndexed(itemCount * drawn.pattern.length, instances, 0, base, baseInstance);
+    pass.drawIndexed(getPatternDrawCount(drawn, itemCount), instances, 0, base, baseInstance);
   }
   /** the items a buffer of a pattern's indices holds (`getItemListPattern`: the context's limits') */
   const maxQuads = getMaxQuadItemCount(ctx.device.limits.maxBufferSize);
   const itemLimits = { maxQuadItemCount: maxQuads, maxBoxItemCount: maxQuads, maxLineItemCount: maxQuads };
   /** the shared indices of a level's pattern: of the largest draw's items (`itemCount`: one geometry's) */
-  const getLevelIndices = (drawn: ItemIndexPattern, itemCount: number) => getItemIndices(ctx, drawn).get(itemCount);
+  const getLevelIndices = (drawn: ItemIndexPattern, itemCount: number) =>
+    getItemIndices(ctx, drawn).get(Math.min(itemCount, drawn.geometryItems ?? Infinity));
   const items = !values.elements?.ref.value && isItemIndexing(patternItems) ? patternItems : undefined;
   function createIndexBuffer() {
     if (values.elements?.ref.value) {
@@ -1428,27 +1423,15 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
             if (indexedRecords && !indexed) continue;
             const stride = indexedRecords ? IndirectRecordBytes.indexed : IndirectRecordBytes.vertex;
             const { records } = indirect;
-            const multi = pass as unknown as MultiDrawIndirectEncoder;
-            // the renderer draws these objects outside of bundles where the device has it
-            if (multi.multiDrawIndexedIndirect && ctx.device.features.has(MultiDrawIndirectFeature)) {
-              // runs of consecutive records by one call each
-              for (let i = 0; i < level.count; ) {
-                const first = records ? records[i] : i;
-                let n = 1;
-                while (i + n < level.count && (records ? records[i + n] : i + n) === first + n) ++n;
-                const offset = indirect.byteOffset + first * stride;
-                if (indexedRecords) multi.multiDrawIndexedIndirect(buffer, offset, n);
-                else multi.multiDrawIndirect!(buffer, offset, n);
-                i += n;
-              }
-            } else {
-              for (let i = 0; i < level.count; ++i) {
-                const offset = indirect.byteOffset + (records ? records[i] : i) * stride;
-                if (indexedRecords) pass.drawIndexedIndirect(buffer, offset);
-                else pass.drawIndirect(buffer, offset);
-              }
+            // a call each: one for a run of records (`chromium-experimental-multi-draw-indirect`) costs more than the draws
+            // of a short run and nothing less for a long one
+            for (let i = 0; i < level.count; ++i) {
+              const offset = indirect.byteOffset + (records ? records[i] : i) * stride;
+              if (indexedRecords) pass.drawIndexedIndirect(buffer, offset);
+              else pass.drawIndirect(buffer, offset);
             }
             stats.calls.drawInstancedBase += level.count;
+            stats.calls.indirect += level.count;
             continue;
           }
           for (let i = 0; i < level.count; ++i) {
@@ -1485,6 +1468,7 @@ export function createWebGPURenderItem<T extends ProgramVariant>(
           const buffer = asWebGPUStorageBuffer(indirect.buffer).getGPUBuffer();
           if (firstIndex !== undefined) pass.drawIndexedIndirect(buffer, indirect.byteOffset);
           else pass.drawIndirect(buffer, indirect.byteOffset);
+          stats.calls.indirect += 1;
         } else if (levelDrawn && quad) drawItems(pass, levelDrawn, drawCount, instanceCount, 0, 0);
         else if (indexed) pass.drawIndexed(drawCount, instanceCount);
         else pass.draw(drawCount, instanceCount);

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The resolved axis (_spec/README.md "Resolved view", Axis): a section's direction as its writer spells it, its pieces
+// The resolved axis (_spec/resolve.md "Resolved view", Axis): a section's direction as its writer spells it, its pieces
 // with their breaks, and offsets and positions through them both ways; property tests over random sections.
 
 import { PCG } from '@molstar/core/data/util/hash-functions';

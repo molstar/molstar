@@ -22,8 +22,8 @@ describe('seq.structure: issue codes', () => {
     }
     expect([...used].filter((c) => !known.has(c))).toEqual([]);
     expect([...known].filter((c) => !used.has(c))).toEqual([]);
-    const spec = readFileSync(fileURLToPath(new URL('../../../_spec/README.md', import.meta.url)), 'utf8');
-    const listed = /`seq\.structure\.\*` \(`StructureSyncIssues`\): ([^]*?)\n\n/.exec(spec)![1];
+    const spec = readFileSync(fileURLToPath(new URL('../../../_spec/store.md', import.meta.url)), 'utf8');
+    const listed = /`seq\.structure\.\*` \(`StructureSyncIssues`\): ([^]*?)(?:\n\n|\n?$)/.exec(spec)![1];
     for (const c of known) expect(listed).toContain(`\`${c.slice('seq.structure.'.length)}\``);
   });
 });

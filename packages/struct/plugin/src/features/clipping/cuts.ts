@@ -13,8 +13,8 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import { Mat4, Quat, Vec3 } from '@molstar/core/math/linear-algebra';
 import type { State, StateObjectCell } from '@molstar/core/state';
 import type { Clip } from '@molstar/core/util/clip';
-import { RepresentationClip } from '@molstar/plugin/state/helpers/representation-clip';
-import { ClipVolumesShape3D, ClipVolumesTag, clipVolumeTag } from '@molstar/plugin/state/transforms/shape/clip-volumes';
+import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
+import { ClipVolumesShape3D, ClipVolumesTag, clipVolumeTag } from '@molstar/engine/state/transforms/shape/clip-volumes';
 import type { ClippingConfig } from './config.js';
 
 export type CutObject = RepresentationClip.Object;

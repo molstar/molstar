@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The wells and every emphasis as squircles in the canvas as in the SVG (the core's _spec/README.md "Render", Shapes):
+// The wells and every emphasis as squircles in the canvas as in the SVG (the core's _spec/render.md "Render", Shapes):
 // a frame's lists drawn by both backends, each squircle the core's curve (a cubic a round corner), each clip a well's.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

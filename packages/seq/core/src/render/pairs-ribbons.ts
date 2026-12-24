@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The pairs layer in a bridge (_spec/README.md "Render", Bridges): a pair a ribbon between its ends on the two sides,
+// The pairs layer in a bridge (_spec/render-bridges.md "Render", Bridges): a pair a ribbon between its ends on the two sides,
 // its sides cubics with vertical tangents (`x_a + (x_b − x_a)·S(u)`, `S(u) = 3u² − 2u³`), each side joining corresponding
 // positions (the a end's first to b's first when the strands' product is 1, to b's last when −1), so a ribbon is
 // crossed exactly where GA's rule says, by geometry. Each end at every place of a block showing it; an end whose system
@@ -197,7 +197,7 @@ function push(
   Run.c = -1;
 }
 
-// ---- the drawn-once rule (_spec/README.md "Render", Bridges: each pair drawn once, by ownership) ----
+// ---- the drawn-once rule (_spec/render-bridges.md "Render", Bridges: each pair drawn once, by ownership) ----
 
 /** While a read is laid with two reads: whether it is the near side's, the near side, `R` and the far window. */
 const Own: {

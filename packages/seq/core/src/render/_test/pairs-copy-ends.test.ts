@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A pair's ends on copies (_spec/README.md "Render", The pairs layer, Ends on blocks), by the real example's shape
+// A pair's ends on copies (_spec/render-bridges.md "Render", The pairs layer, Ends on blocks), by the real example's shape
 // (Globins › Hemoglobin, copies split and merged: 4HHB's two α and two β chains and four hemes as units of a complex):
 // an end on a unit is on that unit's block; an end on a molecule or a sequence reaches its units (EC-48); a pair whose
 // ends are on one block of one system is drawn again on each copy of that block, copies as the resolver groups them

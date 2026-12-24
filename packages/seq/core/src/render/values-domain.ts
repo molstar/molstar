@@ -8,7 +8,7 @@ import { ReferenceHooks } from './values-reference-hooks.js';
 import type { Held } from './values-reference.js';
 import type { ValuesLay } from './values.js';
 
-// The values layer's open domain (_spec/README.md "Render", Layer types, `values`): over the values in view and its
+// The values layer's open domain (_spec/render-layer-types.md "Render", Layer types, `values`): over the values in view and its
 // reference lines.
 
 const NoLines = new Float64Array([Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY]);

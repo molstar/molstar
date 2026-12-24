@@ -103,10 +103,10 @@ interface LabelLine {
   parser), and "mutliline" rendered as markdown ... maybe be explicit about it in LabelLine what format it is?"). The
   provider knows what it wrote, so the format is the line's, never guessed from the text:
   - `text` (the default): shown as it is.
-  - `html`: inline markup (bold, italic, sub- and superscript, small, a line break) through `@molstar/ui`'s safe inline
-    parser: an allowlist of tags turned into DOM nodes, attributes dropped, any other tag shown as text; never
-    `innerHTML`. The engine's labels are `html` (`engine.labels`). A provider escapes the data it puts into its markup
-    (a name, a chain id: security.md, text from data is text).
+  - `html`: inline markup (bold, italic, sub- and superscript, small, a line break). The default UI shows it as its text
+    (`lineText`: tags dropped, character references decoded); never `innerHTML`. A host that draws the markup itself
+    allows those tags only, their attributes dropped. The engine's labels are `html` (`engine.labels`). A provider
+    escapes the data it puts into its markup (a name, a chain id: security.md, text from data is text).
   - `markdown`: several lines (a short table, a list) through `@molstar/ui`'s `Markdown`, which parses no HTML; images
     off, links shown and inert (a hover label is never clicked).
   A host may narrow the formats (`config.interaction.labels.formats`): a line in a format left out is shown as its
@@ -302,12 +302,12 @@ pointers (two views in 7.0).
 
 | Decision | Where |
 |---|---|
-| One hover target for every surface; the pipeline | plugin › Interaction |
-| Granularity per gesture | plugin › Interaction › Granularity |
-| The label registry, plain text, shared with Seq\* | plugin › Interaction › Labels |
-| Highlight channels; marks with an owner and two tones | plugin › Interaction › Channels |
-| A plot's hover, marks and cell click | plugin › Interaction |
-| Hover allocates nothing; marking within a frame | plugin › Performance |
+| One hover target for every surface; the pipeline | plugin/tools › Interaction |
+| Granularity per gesture | plugin/tools › Interaction › Granularity |
+| The label registry, plain text, shared with Seq\* | plugin/tools › Interaction › Labels |
+| Highlight channels; marks with an owner and two tones | plugin/tools › Interaction › Channels |
+| A plot's hover, marks and cell click | plugin/tools › Interaction |
+| Hover allocates nothing; marking within a frame | plugin/reporting › Performance |
 
 ## Features
 

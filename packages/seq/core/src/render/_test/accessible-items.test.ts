@@ -6,7 +6,7 @@
 
 // @vitest-environment jsdom
 
-// What the rows and pairs layers name (_spec/README.md "Render", Accessibility; `LayerType.items`): a row by its label,
+// What the rows and pairs layers name (_spec/render-rows.md "Render", Accessibility; `LayerType.items`): a row by its label,
 // a pair by its arcs and by its dots, on a track, a ring and a grid, as the layer returns them and as the exported
 // SVG's accessible layer titles them.
 

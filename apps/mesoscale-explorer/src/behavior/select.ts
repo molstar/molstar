@@ -1,21 +1,22 @@
 /**
- * Copyright (c) 2023-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { EveryLoci, Loci } from '@molstar/model/model/loci';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { ButtonsType, ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { Binding } from '@molstar/core/util/binding';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { Structure, StructureElement } from '@molstar/model/model/structure';
 import { StateSelection } from '@molstar/core/state';
 import { StateTreeSpine } from '@molstar/core/state/tree/spine';
 import { Representation } from '@molstar/graphics/repr/representation';
 import { MarkerAction } from '@molstar/core/util/marker-action';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import {
   MesoscaleState,
   expandAllGroups,

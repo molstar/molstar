@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `navigator` behavior (_spec/README.md "Behaviors", Navigator): a navigator's gestures on the `window` behavior,
+// The `navigator` behavior (_spec/behaviors.md "Behaviors", Navigator): a navigator's gestures on the `window` behavior,
 // in the bound section's display units (the navigator model carries its px there and back). A drag on a window's body
 // pans by hand, an end zooms about the other (no animation); a press outside the window is a click that centres there
 // (`navigator.center`, a jump: animated) or, dragged, sweeps a new window and zooms to it on release

@@ -8,6 +8,7 @@ import { Passages } from '@molstar/seq-examples/services/addressing';
 import { Button } from '@molstar/ui/components/button/button';
 import { defineElements, onCleanup } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
+import { themeKindOf } from '@molstar/ui/styles/theme';
 import { hoverLink, leaveLink, LinkStatus } from '../../features/addressing/compose.js';
 import { chainTableOf, litLine } from '../../features/structure-link/compose.js';
 import { fakeStructureElement } from '../../support/fake-structure/fake-view.js';
@@ -44,13 +45,6 @@ function titled(title: string, ...body: HTMLElement[]): HTMLElement {
   el.append(h, ...body);
   return el;
 }
-
-/** The theme the root shows (the viewer's tokens read it the same way). */
-const schemeOf = (el: Element): 'light' | 'dark' =>
-  (el.closest('[data-msui-theme]')?.getAttribute('data-msui-theme') ||
-    el.ownerDocument.documentElement.getAttribute('data-msui-theme')) === 'dark'
-    ? 'dark'
-    : 'light';
 
 const fetchBytes = async (file: string) => {
   const r = await fetch(file);
@@ -224,7 +218,7 @@ class ServicesRoot extends UiElement<ServicesStory> {
         fixture: fetchBytes,
         delayMs: story.delayMs ?? 600,
         target: canvasHost,
-        scheme: () => schemeOf(root),
+        scheme: () => themeKindOf(root),
       }));
       offs.push(
         a.phase.listen(showStatus),

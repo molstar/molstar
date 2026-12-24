@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The genome chunk's `seq.resolve.assembly.*` codes (_spec/README.md "Resolve", Issues): a catalog of its own, so a
+// The genome chunk's `seq.resolve.assembly.*` codes (_spec/resolve.md "Resolve", Issues): a catalog of its own, so a
 // reader that never opens a genome loads none of it (the load's own code, `genome.load`, is `ResolveIssues`').
 
 import { defineIssues } from '@molstar/core/repr/tree';
@@ -44,10 +44,5 @@ export const GenomeIssues = defineIssues('seq.resolve.assembly', {
     severity: 'warning',
     description: 'Inline rows over an assembly end past their sequence’s length: left out',
     hint: 'Check the rows’ positions against the assembly',
-  },
-  'seq.resolve.assembly.inline': {
-    severity: 'info',
-    description: 'Inline values over an assembly are not read yet (they name no sequence a value)',
-    hint: 'Name a source, or target a sequence',
   },
 });

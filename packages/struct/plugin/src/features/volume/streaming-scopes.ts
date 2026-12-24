@@ -10,7 +10,7 @@
 // cell back (a redo) binds it again. A query in flight or queued at removal is the engine's to drop (an engine change
 // the plugin does not make).
 
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import type { Ref } from '../../models/scene-types.js';
 import type { PolicyAssetManager } from '../../security/assets.js';

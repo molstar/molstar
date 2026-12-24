@@ -11,7 +11,7 @@ import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
 import { sayGesture } from '../gesture-words.js';
 import { statusBridge } from '../status.js';
-import { defaultPlugin, load1cbs } from './fixture.js';
+import { defaultPlugin, load1cbs, labelsOf } from './fixture.js';
 
 // Scene's eyes as a cascade (viewer › Scene › Tree, ui tree §2): a parent reads shown only while it and everything
 // under it is shown, a press shows or hides them all as one undo step.
@@ -139,7 +139,7 @@ describe('Scene eyes', () => {
       await m.toggleVisible(comp);
       await tick();
       expect(said()?.text).toBe(`Hidden '${label}'`);
-      expect(said()?.actions?.map((a) => a.label)).toContain('Undo');
+      expect(labelsOf(plugin, said()?.actions)).toContain('Undo');
       await m.toggleVisible(comp);
       await tick();
       expect(said()?.text).toBe(`Shown '${label}'`);

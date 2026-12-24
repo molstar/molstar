@@ -4,18 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginStateObject, PluginStateTransform } from '@molstar/plugin/state/objects';
+import { PluginStateObject, PluginStateTransform } from '@molstar/engine/state/objects';
 import { createSphericalCollocationGrid } from '@molstar/alpha-orbitals-extension/orbitals';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Task } from '@molstar/core/task';
 import { CustomProperties } from '@molstar/model/model/custom-property';
 import type { SphericalBasisOrder } from '@molstar/alpha-orbitals-extension/spherical-functions';
 import { Volume } from '@molstar/model/model/volume';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginContext } from '@molstar/engine/context';
 import { ColorNames } from '@molstar/core/util/color/names';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
 import { StateTransformer } from '@molstar/core/state';
-import { VolumeRepresentation3DHelpers } from '@molstar/plugin/state/transforms/volume/representation-helpers';
+import { VolumeRepresentation3DHelpers } from '@molstar/engine/state/transforms/volume/representation-helpers';
 import {
   type AlphaOrbital,
   type Basis,

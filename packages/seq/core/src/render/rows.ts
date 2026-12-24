@@ -40,7 +40,7 @@ import { drawCursor, drawHover, drawSelection, hoverColumns } from './rows-empha
 export { RowsLay, type RowsOrder, type RowsPrep } from './rows-lay.js';
 export { readHeld, rowsSource } from './rows-read.js';
 
-// The `rows` layer type (_spec/README.md "Render", The rows layer): an alignment's rows over its columns, in data,
+// The `rows` layer type (_spec/render-rows.md "Render", The rows layer): an alignment's rows over its columns, in data,
 // tree or a field's order, clades folded to a summary row, rows pinned in a band at the top, hidden rows out; its own
 // y inside its band (`bandTop` the rows' scroll, `rowScale` px a row); its header (the tree, the labels, the left row
 // columns, the first residue numbers, the hidden-rows chip) in the view's label column, its right columns after the

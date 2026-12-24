@@ -7,7 +7,7 @@
 import type { Node } from '@molstar/core/repr/tree';
 import type * as Tables from './tooltip-tables.js';
 
-// The tooltips' door (_spec/README.md "Resolve", Tooltip tables, Loaded when used): a tooltip's resolve past its
+// The tooltips' door (_spec/resolve.md "Resolve", Tooltip tables, Loaded when used): a tooltip's resolve past its
 // declaration (its tables as data, here), and the parts the other layers register (`withTooltips`: the view's pass,
 // render's lookup and wants, a viewer's card provider) load the first time a spec holds a `tooltip`, a model waiting
 // for them as for the genome chunk (`StaticModel.loading`), so a spec's first hover finds them landed. Why: only some

@@ -17,7 +17,7 @@ import { describerFor } from '../describe.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The viewer across a bridge (_spec/README.md "Bridges"; across-sections, Moving two sections joined by a bridge): a
+// The viewer across a bridge (_spec/commands.md "Bridges"; across-sections, Moving two sections joined by a bridge): a
 // drag and a wheel over the band move both sides, `lock: px` carries a side's gesture to the other (each section moved
 // once), `bridge.align`, `bridge.selectAcross`, the lock toggle, the cursor across the band, a ribbon's card, the
 // bands' ARIA words, and Shift+A against the bindings.

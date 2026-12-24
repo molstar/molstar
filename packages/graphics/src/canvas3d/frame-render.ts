@@ -6,8 +6,7 @@
  */
 
 import { isTimingMode } from '@molstar/core/util/debug';
-import { type OccluderGrid, getOccluderGrid } from '@molstar/graphics/gl/occluder-grid';
-import type { ClipStorageValues } from '@molstar/graphics/gl/clip-storage';
+import { getSceneOccluder, type OccluderObject } from '@molstar/graphics/gl/occluder-grid';
 import { Mat4 } from '@molstar/core/math/linear-algebra/3d/mat4';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Camera, ICamera } from './camera.js';
@@ -15,7 +14,7 @@ import { StereoCamera } from './camera/stereo.js';
 import type { Canvas3DParts } from './parts.js';
 import { getJitterOffsets, getTemporalSamplesPerFrame } from './passes/jitter.js';
 import { isMaterialColorMarker, SingleSample } from './passes/marking.js';
-import type { PassBuilder } from './passes/pass-builder.js';
+import { createRenderBuilder, type PassBuilder } from './passes/pass-builder.js';
 import { isStereoPyramidOf } from './passes/hi-z.js';
 import type { FrameProducts } from './passes/products.js';
 import type { Canvas3DFrameEvents } from './frame-events.js';
@@ -107,16 +106,54 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
   let lastFramePlanned = false;
   const drawing = { drawing: true };
 
-  /** the host's layer over the output after marking (`afterFrame`), per eye; again after each marking redraw */
+  /** the drawing buffer's target and a builder drawing at once, for the screen layer's scenes after the frame */
+  let afterFrameTarget: { graphics: unknown; target: ReturnType<Canvas3DParts['graphics']['createDrawTarget']> };
+  let afterFrameBuilder: PassBuilder | undefined;
+
+  /**
+   * The screen layer's scenes drawn after the frame (`ScreenHelper.forEachAfterFrame`, e.g. the stats display): once
+   * over the finished output, never into an accumulated image's samples (their average would blend a change of them);
+   * of the main camera, also in stereo
+   */
+  function drawScreenAfterFrame(camera: Camera) {
+    const { graphics, helper, renderer, frame, output } = parts;
+    if (afterFrameTarget?.graphics !== graphics) {
+      afterFrameTarget = { graphics, target: graphics.createDrawTarget() };
+      afterFrameBuilder = createRenderBuilder(graphics);
+    }
+    const b = afterFrameBuilder!;
+    b.begin(output === 'drawing-buffer' ? afterFrameTarget.target : output, { label: 'screen after frame' });
+    const { x, y, width, height } = camera.viewport;
+    graphics.setViewport(x, y, width, height);
+    graphics.setScissor(x, y, width, height);
+    renderer.clearDepth();
+    const occlusionTest = renderer.occlusionTest;
+    renderer.setOcclusionTest(null);
+    renderer.withDisplayColors(() => {
+      helper.screen.forEachAfterFrame(camera, (scene, screenCamera) => {
+        renderer.update(screenCamera, scene, frame);
+        renderer.renderBlended(scene, screenCamera);
+      });
+    });
+    renderer.setOcclusionTest(occlusionTest);
+  }
+
+  /**
+   * The host's layer over the output after marking (`afterFrame`), per eye, then the screen layer's scenes after the
+   * frame over it; again after each marking redraw
+   */
   function drawAfterFrame(camera: Camera | StereoCamera) {
     const { graphics, helper, output } = parts;
-    if (!helper.layers.has('afterFrame')) return;
-    if (camera instanceof StereoCamera) {
+    const host = helper.layers.has('afterFrame');
+    const screen = helper.screen.isAfterFrameEnabled;
+    if (!host && !screen) return;
+    if (host && camera instanceof StereoCamera) {
       helper.layers.draw(drawing, graphics, 'afterFrame', output, camera.left, 'none', false, lastProducts);
       helper.layers.draw(drawing, graphics, 'afterFrame', output, camera.right, 'none', false, lastProducts);
-    } else {
-      helper.layers.draw(drawing, graphics, 'afterFrame', output, camera, 'none', false, lastProducts);
+    } else if (host) {
+      helper.layers.draw(drawing, graphics, 'afterFrame', output, camera as Camera, 'none', false, lastProducts);
     }
+    if (screen) drawScreenAfterFrame(parts.camera);
     graphics.flush();
   }
 
@@ -242,21 +279,17 @@ export function createCanvas3DFrameRender(host: Canvas3DFrameRenderHost) {
     const finish = !plan && !xrFrame && parts.props.camera.stereo.name !== 'on' ? finishMarking : undefined;
     // what a visible object's content hides (`OccluderGrid`): the depth pyramid primed from it; only from an object
     // wholly opaque (no alpha, x-ray or transparent parts): what transparent content covers is seen, not hidden
-    let occluder: OccluderGrid | undefined;
-    let occluderClip: ClipStorageValues | undefined;
+    const hiding: OccluderObject[] = [];
     for (const r of scene.renderables) {
       if (!r.state.visible || !r.state.opaque) continue;
       if (r.values.uAlpha.ref.value < 1 || r.values.transparencyAverage.ref.value > 0) continue;
       // being moved (a drag's preview transform): its grid at rest is not where it is drawn
       if (!Mat4.isIdentity(r.values.uObjectTransform.ref.value)) continue;
-      occluder = getOccluderGrid(r.state);
-      // its clip objects with it: what they remove hides nothing
-      if (occluder) {
-        occluderClip = r.values as unknown as ClipStorageValues;
-        break;
-      }
+      hiding.push(r as unknown as OccluderObject);
     }
-    hiZ.setOccluder(occluder, occluderClip);
+    // the distances drawn by the camera they were frozen at (`freezeLevels`) are not this view's
+    const occluder = getSceneOccluder(hiding, renderer.props.freezeLevels);
+    hiZ.setOccluder(occluder?.grid, occluder?.clip, occluder?.range);
     const { stereoCamera, props: p } = parts;
     let didRender = false;
     /** the scene drawn again: asked for, or an output-only frame that keeps no image to draw over */

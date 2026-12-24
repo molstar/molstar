@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A story's frame under its target (_spec/README.md "Stories", Sampling): `sample` of a plan of 200 tracks' channels
+// A story's frame under its target (_spec/context.md "Stories", Sampling): `sample` of a plan of 200 tracks' channels
 // (and a view, an angle, an entering and leaving track) is a small part of a frame: under 0.05 ms a call, timed over
 // 1,000 calls, the best of three in the heavy lane; the quick lane runs it unbounded.
 

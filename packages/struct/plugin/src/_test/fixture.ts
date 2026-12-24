@@ -9,8 +9,8 @@
 
 import { StateTransform } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import type { PluginContext } from '@molstar/plugin/context';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructCommand } from '../commands/types.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructFeature } from '../spec.js';

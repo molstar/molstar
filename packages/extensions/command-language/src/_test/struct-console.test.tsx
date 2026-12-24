@@ -156,6 +156,22 @@ describe('the Console on Struct*', () => {
     expect(el.querySelector('button[aria-label="Clear"]')!.getAttribute('data-tip')).toBe('Clear the output');
   });
 
+  it('a lone undo that cannot run is said once: by its entry, not the status line (ui’s commands §4.10)', async () => {
+    const { model, settle, viewer } = await open();
+    const said: string[] = [];
+    const sub = viewer.status.current.subscribe((m) => m && said.push(m.text));
+    said.length = 0;
+    // the load is the only step: undone, there is nothing more to undo
+    for (let i = 0; i < 2; i++) {
+      await model.submit('undo');
+      await settle();
+    }
+    sub.unsubscribe();
+    expect(model.entries.value.map((e) => e.state)).toEqual(['done', 'failed']);
+    expect(model.entries.value.at(-1)!.lines.filter((l) => l.kind === 'error')).toHaveLength(1);
+    expect(said).toEqual([]);
+  });
+
   it('Enter on a line that does not read keeps the line and runs nothing; the live line says why', async () => {
     const { type, key, live, model, input } = await open();
     type('shwo sticks');

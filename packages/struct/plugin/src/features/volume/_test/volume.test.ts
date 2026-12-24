@@ -5,6 +5,10 @@
  */
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Mat4, Vec3 } from '@molstar/core/math/linear-algebra';
+import { VolumeInstances } from '@molstar/engine/state/transforms/volume/ops';
+import { Grid } from '@molstar/model/model/volume/grid';
+import type { CameraState } from '../../camera/index.js';
 import type { LoadEvent, LoadResult } from '../../../load/types.js';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { testStructPlugin } from '../../../testing.js';
@@ -67,6 +71,53 @@ describe('data.load-volume', () => {
     expect(heard).toHaveLength(1);
     expect(heard[0].made.map((m) => m.kind)).toContain('volume');
     expect(await value(p.api.volume.list())).toEqual([{ ref: row.ref, label: row.label }]);
+  });
+
+  it('a map alone is framed: `camera.frame` needs anything loaded, not a structure; nothing is refused', async () => {
+    const r = await load();
+    await p.settle();
+    const last = p.behaviors.list().find((b) => b.id === 'camera.behavior.frame-on-load')?.last;
+    expect(last).toMatchObject({ command: 'camera.frame', outcome: { ok: true } });
+    // the pending camera looks at the map's middle, from outside it
+    const sphere = Grid.getBoundingSphere(p.host.engine.state.data.cells.get(volumeOf(r))!.obj!.data.grid);
+    const camera = await value<CameraState>(p.commands.run('camera.snapshot'));
+    expect(Vec3.distance(Vec3.create(...camera.target), sphere.center)).toBeLessThan(1e-3);
+    expect(Vec3.distance(Vec3.create(...camera.position), sphere.center)).toBeGreaterThan(sphere.radius);
+    // orienting is by a structure's axes
+    expect(p.commands.describe('camera.orient')).toMatchObject({ available: false });
+  });
+
+  it('a map moved, or drawn at several places, is framed where it is drawn', async () => {
+    const r = await load();
+    await p.settle();
+    const { engine } = p.host;
+    const own = Grid.getBoundingSphere(engine.state.data.cells.get(volumeOf(r))!.obj!.data.grid);
+    const at = (x: number) => Vec3.add(Vec3(), own.center, Vec3.create(x, 0, 0));
+    const framed = async () => {
+      await value(p.commands.run('camera.frame', {}));
+      return Vec3.create(...(await value<CameraState>(p.commands.run('camera.snapshot'))).target);
+    };
+    const shift = (x: number) => Mat4.fromTranslation(Mat4(), Vec3.create(x, 0, 0));
+    await value(p.commands.run('volume.transform', { ref: volumeOf(r), matrix: shift(100) }));
+    expect(Vec3.distance(await framed(), at(100))).toBeLessThan(1e-3);
+    // and the moved one at two places: the middle of both
+    const moved = [...engine.state.data.cells.values()].find((c) =>
+      /volume-transform$/.test(c.transform.transformer.id),
+    )!;
+    const data = (x: number) => ({
+      transform: { name: 'matrix' as const, params: { data: shift(x), transpose: false } },
+    });
+    await engine
+      .build()
+      .to(moved.transform.ref)
+      .apply(VolumeInstances, {
+        mode: 'transforms',
+        transforms: [{ transform: data(0).transform }, { transform: data(60).transform }],
+      })
+      .commit();
+    await p.settle();
+    // (30 from either; the one sphere around several is the engine's approximation)
+    expect(Vec3.distance(await framed(), at(130))).toBeLessThan(6);
   });
 
   it('a map opened by any load goes through it: its level, absolute when asked', async () => {
@@ -182,6 +233,29 @@ describe('the volume commands', () => {
     expect(p.models.volumes.value).toEqual([]);
     const missing = await p.api.volume.remove({ ref: 'nothing' });
     expect(missing).toMatchObject({ ok: false, detail: { code: 'struct.scene.not-found' } });
+  });
+});
+
+describe('a pasted map', () => {
+  it('base64 with `binary` loads; text without it for a binary format is refused in words, nothing left', async () => {
+    const map = ccp4Map('pasted').bytes as Uint8Array;
+    const b64 = Buffer.from(map).toString('base64');
+    expect(await p.api.data.loadData({ data: b64, format: 'ccp4', binary: true })).toMatchObject({ ok: true });
+    await p.commands.run('session.clear', { confirm: true });
+    const before = p.host.engine.state.data.cells.size;
+    for (const data of [b64, Buffer.from(map).toString('latin1')]) {
+      const r = await p.api.data.loadData({ data, format: 'ccp4' });
+      expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.text-for-binary', data: { format: 'ccp4' } } });
+      if (!r.ok) expect(r.message).toBe('CCP4/MRC/MAP is binary: give its bytes, or its base64 text with Base64 on');
+    }
+    expect(p.host.engine.state.data.cells.size).toBe(before);
+  });
+
+  it("bytes that are not a map are `struct.data.unreadable`, never the engine's words (its reader reverts)", async () => {
+    const before = p.host.engine.state.data.cells.size;
+    const r = await p.api.data.loadData({ data: new Uint8Array(300), format: 'ccp4' });
+    expect(r).toMatchObject({ ok: false, detail: { code: 'struct.data.unreadable', data: { format: 'ccp4' } } });
+    expect(p.host.engine.state.data.cells.size).toBe(before);
   });
 });
 

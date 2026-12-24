@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seq-viewer/headless (_spec/README.md "Composition", Headless entry): what a host with no view of Seq*'s
+// @molstar/seq-viewer/headless (_spec/composition.md "Composition", Headless entry): what a host with no view of Seq*'s
 // composes a viewer from (a structure plugin keeping the sequence model, its link and its history headless): the viewer
 // made with no target, the spec model, the ports' types, the host link and the structure link on it, the core's
 // entries a headless spec lists (the seq runtime, the render registry), the viewer's config items, the spec builder and

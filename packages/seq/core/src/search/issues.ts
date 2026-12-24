@@ -6,7 +6,7 @@
 
 import { defineIssues } from '@molstar/core/repr/tree';
 
-/** The search's codes (_spec/README.md "Search", Bounds): each bound refused or said with its own. */
+/** The search's codes (_spec/context.md "Search", Bounds): each bound refused or said with its own. */
 export const SearchIssues = defineIssues('seq.search', {
   'seq.search.pattern.size': {
     severity: 'error',

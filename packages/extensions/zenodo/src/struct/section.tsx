@@ -12,9 +12,10 @@
 import { derive } from '@molstar/core/reactive';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
-import { ParamsForm } from '@molstar/ui/components/params/params-form';
+import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { domView, Show } from '@molstar/ui/dom';
-import { ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewRow } from '@molstar/ui/components/view/row';
+import { ViewStack } from '@molstar/ui/components/view/blocks';
 import type { StructViewContext } from '@molstar/struct-viewer';
 import { ZenodoSectionModel } from './section-model.js';
 
@@ -28,11 +29,12 @@ export const ZenodoSection = domView<StructViewContext>(({ ctx }) => {
           <div data-zenodo-record="">
             <ParamsForm form={model.record} />
             <ActionFooter
-              label="Load Record"
+              action={{
+                label: 'Load Record',
+                reason: derive(noRecord, (none) => (none ? "Type a Zenodo record's id, DOI or link" : undefined)),
+                run: () => void model.list(),
+              }}
               busy={model.busy}
-              disabled={noRecord}
-              reason="Type a Zenodo record's id, DOI or link"
-              onApply={() => void model.list()}
             />
           </div>
         )}
@@ -59,7 +61,7 @@ export const ZenodoSection = domView<StructViewContext>(({ ctx }) => {
           ) : (
             <div data-zenodo-import="">
               <ParamsForm form={form} />
-              <ActionFooter label="Import File" busy={model.busy} onApply={() => void model.load()} />
+              <ActionFooter action={{ label: 'Import File', run: () => void model.load() }} busy={model.busy} />
             </div>
           )
         }

@@ -29,9 +29,9 @@
   random commits (with dependencies and rebased builders), one forced to the whole trees (`cellsInSync` cleared), and
   must end with the same cells and the same events. Refs are explicit, so a seed picks the same nodes on every run
   (generated refs and their hash collisions are `transient.test.ts`'s).
-- Tests of `TransientTree` use refs with equal Immutable hashes (`'Aa'` and `'BB'` hash alike) and maps of more than 8
-  keys (a hashed trie): explicit refs like `n0`, `n1` never collide, generated refs often do (tree.md §2). A random test
-  runs with both; its generated ids come from a spy on `UUID.create22` with the same layout and a fixed prefix, so a
-  failing seed reproduces. A canary asserts the Immutable bug itself: it fails once Immutable is fixed (core TODO).
+- Tests of `TransientTree` use refs with equal string hashes (`'Aa'` and `'BB'` hash alike) and maps past the flat
+  threshold (a hashed trie): explicit refs like `n0`, `n1` never collide, generated refs often do (tree.md §2). A random
+  test runs with both; its generated ids come from a spy on `UUID.create22` with the same layout and a fixed prefix, so
+  a failing seed reproduces.
 - The state logs every transformer error (`console.error`): a test that makes errors on purpose mutes it
   (`vi.spyOn(console, 'error')`).

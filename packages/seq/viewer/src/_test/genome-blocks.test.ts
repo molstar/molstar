@@ -20,7 +20,7 @@ import { goToLocus } from '../locus.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// Genome coordinates in the viewer (_spec/README.md "Behaviors", A section of blocks; "Commands", A block's commands, A
+// Genome coordinates in the viewer (_spec/behaviors.md "Behaviors", A section of blocks; "Commands", A block's commands, A
 // locus; "ViewModel", History): the cursor crossing blocks (EC-154, amended), a drag across blocks, the selection kept
 // over block switches, the view's history by `{ system, position }`, a block's menu, the locus box's fallback to names.
 

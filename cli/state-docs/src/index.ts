@@ -5,20 +5,20 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import '@molstar/plugin/state/transforms/catalog';
+import '@molstar/engine/state/transforms/catalog';
 import { StateTransformer, StateObject } from '@molstar/core/state';
 import { StringBuilder } from '@molstar/core/util';
 import * as fs from 'fs';
 import { paramsToMd } from '@molstar/state-docs-cli/pd-to-md';
-import type { PluginSpec } from '@molstar/plugin/spec';
+import type { PluginSpec } from '@molstar/engine/spec';
 
 const withParticles = (spec: PluginSpec): PluginSpec => ({
   ...spec,
   registry: [...(spec.registry ?? []), ...ParticlesRegistry],
 });
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
-import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
+import { ParticlesRegistry } from '@molstar/engine/particles-registry';
 import { ParamDefinition } from '@molstar/core/util/param-definition';
 
 // The default plugin and the opt-in particles, so the docs list every built-in representation and theme

@@ -144,8 +144,8 @@ function opToNode(op: Op): Node {
 /** An index among children: an integer from 0. */
 const isIndex = (v: Value | undefined): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
-/** A value a column holds: a number, a string or null. */
-const isItem = (v: Value) => v === null || typeof v === 'number' || typeof v === 'string';
+/** A value a column holds: a number, a bigint, a string or null. */
+const isItem = (v: Value) => v === null || typeof v === 'number' || typeof v === 'bigint' || typeof v === 'string';
 
 /** A `set-rows`'s rows read back: a range of integers, or rows as an int32 column (a list of integers too). */
 function rowSet(from: Value | undefined, count: Value | undefined, rows: Value | undefined): RowSet | undefined {
@@ -333,7 +333,7 @@ export function patchFromNode(node: Node): { readonly patch?: Patch; readonly is
         if (!rows) bad('Rows: from and count, or sorted rows (an int32 column)', 'children', i, 'params');
         const values = get('values');
         if (!isColumn(values) && !(Array.isArray(values) && values.every(isItem)))
-          bad('Values: a column, or a list of numbers, strings and null', 'children', i, 'params', 'values');
+          bad('Values: a column, or a list of numbers, bigints, strings and null', 'children', i, 'params', 'values');
         if (at && k !== undefined && rows && values !== undefined)
           op = {
             op: 'set-rows',

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Location (_spec/README.md "Queries", Location): positions on systems. Per system one part, its ranges sorted,
+// The Location (_spec/themes-and-queries.md "Queries", Location): positions on systems. Per system one part, its ranges sorted,
 // merged, half-open index pairs in one Int32Array (`[start0, end0, start1, end1, …]`); rects pair two parts (two
 // axes). A Location is a value: built normalized by `location`, never mutated after, compared by `locationsEqual`,
 // hashed by `hashLocation`. A cyclic system's wrapped range is two ranges, as any two ranges are. Equality is
@@ -214,7 +214,7 @@ export function intersectLocations(a: Location, b: Location): Location {
 }
 
 /**
- * The positions of `a` not in `b`, and `a`'s rects less `b`'s rects over the same two systems (_spec/README.md
+ * The positions of `a` not in `b`, and `a`'s rects less `b`'s rects over the same two systems (_spec/themes-and-queries.md
  * "Queries", Location): a rect `A × B` less `C × D` is `(A − C) × B` and `(A ∩ C) × (B − D)`, at most two rects whose
  * sides may hold several ranges (four with one range a side), so the cells stay exact. Parts never subtract rects.
  */

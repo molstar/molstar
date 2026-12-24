@@ -62,12 +62,12 @@ import {
   type MergeableValues,
   type MergeRecord,
   type MergedInstanceSource,
-  type MergedWants,
   MergedRenderable,
   type MergedType,
   getMergedRenderableSchema,
   getMergedShaderCode,
 } from './renderable/merged.js';
+import type { MergedWants } from './renderable/merged-wants.js';
 
 const getNextId = idFactory(0, 0x7fffffff);
 
@@ -157,12 +157,13 @@ const mergedMemberViews = new WeakMap<
 /**
  * The members of `o` to read one by one (geometry export, debug helpers, benchmarks), in its records' order: a view of
  * each record (its cells over the shared values, its state and material the object's; the same views while its records
- * are); none where its instances are kept elsewhere (`MergedInstanceSource`: its records hold none)
+ * are); where its instances are kept elsewhere (`MergedInstanceSource`: its records hold none) those it writes out
+ * (`getMembers`), as many as there are: not for what runs a frame
  */
 export function getMergedMembers<T extends RenderObjectType>(
   o: MergedGraphicsRenderObject<T>,
 ): ReadonlyArray<GraphicsRenderObject<T>> {
-  if (o.merged.source) return [];
+  if (o.merged.source) return (o.merged.source.getMembers?.() ?? []) as readonly GraphicsRenderObject<T>[];
   const { records } = o.merged;
   const cached = mergedMemberViews.get(o);
   if (cached?.records === records) return cached.members as GraphicsRenderObject<T>[];
@@ -178,6 +179,22 @@ export function getMergedMembers<T extends RenderObjectType>(
   );
   mergedMemberViews.set(o, { records, members });
   return members;
+}
+
+/**
+ * The members of `o` (`getMergedMembers`) with the finest geometry made of each, where its levels' geometries are not
+ * its own (`MergedWants.finestValues`): as they are now, read anew each time (geometry export)
+ */
+export function getFinestMergedMembers<T extends RenderObjectType>(
+  o: MergedGraphicsRenderObject<T>,
+): ReadonlyArray<GraphicsRenderObject<T>> {
+  const members = getMergedMembers(o);
+  const { wants } = o.merged;
+  if (!wants?.finestValues) return members;
+  return members.map((m, i) => {
+    const finest = wants.finestValues!(i);
+    return finest ? { ...m, values: Object.assign(Object.create(m.values), finest) as RenderObjectValues<T> } : m;
+  });
 }
 
 /** `minCount`: 1 for a merged object of one member (culled on the GPU, `mergeRenderObjectsByType`) */

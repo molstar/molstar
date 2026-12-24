@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The tracks layout on the section layout interface (_spec/README.md "Render", Tracks layout): one strip a section
+// The tracks layout on the section layout interface (_spec/render-tracks.md "Render", Tracks layout): one strip a section
 // (a block in view, once blocks exist), its bands the section's tracks stacked with `trackGap` between them, its frame
 // the page (a translation by nothing); its chrome the label column (each track's label and header line, the section's
 // header line, the direction mark). Its viewport is a window of display units across the data box.
@@ -21,7 +21,7 @@ import { drawSectionHeader, drawTrackHeader, hitHeaders } from '../headers-draw.
 import { GroupsHooks } from '../groups-hooks.js';
 import type { NavContext, PlaceContext, SectionLayoutType, SectionNav, StepDir } from './types.js';
 
-// the anchor a number read once: a draw reads no property of an imported object (_spec/README.md "Render", Draw lists)
+// the anchor a number read once: a draw reads no property of an imported object (_spec/render.md "Render", Draw lists)
 const AnchorStart: number = Anchor.start;
 
 /** At least `width / maxScale` wide (within the total), centered, within the axis; a cyclic window may pass the end. */
@@ -43,7 +43,7 @@ export function clampWindow(c: NavContext, v: Viewport): Viewport {
 }
 
 /**
- * A section's scroll within its content (_spec/README.md "Render", Section scroll): `[0, content − box]` where it
+ * A section's scroll within its content (_spec/render-layout.md "Render", Section scroll): `[0, content − box]` where it
  * scrolls, 0 where it shows all of it; as given with no placement.
  */
 function clampTop(c: NavContext, top: number | undefined): number | undefined {
@@ -154,7 +154,7 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
       if (j) y += config.trackGap;
       if (leads) y += leads[j];
       const k = i * strips.bands + j;
-      // a band inside its well: its padding above and below (_spec/README.md "Render", Tracks layout)
+      // a band inside its well: its padding above and below (_spec/render-tracks.md "Render", Tracks layout)
       const pt = pads ? pads[2 * j] : 0;
       const pb = pads ? pads[2 * j + 1] : 0;
       strips.padT[k] = pt;
@@ -164,7 +164,7 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
       y += pt + ctx.heights[j] + pb;
       bottom = y;
     }
-    // past its box its tracks below the ruler scroll (_spec/README.md "Render", Section scroll); an export shows all
+    // past its box its tracks below the ruler scroll (_spec/render-layout.md "Render", Section scroll); an export shows all
     const content = bottom - top;
     const fixed = headOf(ctx.bands, ctx.heights);
     const head = fixed > 0 ? strips.bandY[fixed - 1] + strips.bandH[fixed - 1] + strips.padB[fixed - 1] : top;
@@ -187,11 +187,11 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
       // a band left out of a stack's row has no label
       if (strip >= 0 && band >= 0 && p.strips.bandH[strip * p.strips.bands + band] <= 0) return;
     }
-    // the section's header line (_spec/README.md "Render", Track headers), once before its strips
+    // the section's header line (_spec/render-tracks.md "Render", Track headers), once before its strips
     if (band < 0) {
       if (strip < 0 && (pass === 'labels' || pass === 'tip')) drawSectionHeader(out, s, pass, emphasis);
       if (strip < 0 && pass === 'labels' && s.groups) GroupsHooks.draw?.(out, s);
-      // a folded section's header over its line (_spec/README.md "Render", Track groups, A folded section)
+      // a folded section's header over its line (_spec/render-tracks.md "Render", Track groups, A folded section)
       if (strip < 0 && pass === 'labels' && s.line) GroupsHooks.drawLine?.(out, s);
       return;
     }
@@ -220,7 +220,7 @@ export const TracksLayout: SectionLayoutType<StripPlacement> = {
 /** A track's label in the label column, faded past it (`dy` below its first row: a stack's later blocks). */
 function drawLabel(out: PassWriter, t: TrackLayout, tokens: SeqTokens, config: RenderConfig, dy = 0) {
   const g = out.args;
-  // a group's tracks' labels indented (_spec/README.md "Render", Track groups)
+  // a group's tracks' labels indented (_spec/render-tracks.md "Render", Track groups)
   const indent = t.indent ?? 0;
   g[0] = config.inset + indent;
   g[1] = t.labelY + dy;
@@ -232,7 +232,7 @@ function drawLabel(out: PassWriter, t: TrackLayout, tokens: SeqTokens, config: R
   if (t.labelText) out.textArgs(t.labelText, AnchorStart, config.labelFont);
 }
 
-/** What a track with no items says in its row, quiet: the host's "none found" stays visible (_spec/README.md "Render", Tracks layout). */
+/** What a track with no items says in its row, quiet: the host's "none found" stays visible (_spec/render-tracks.md "Render", Tracks layout). */
 export const EmptyNote = 'no items';
 
 /** A track's note, at the start of its data box, centred on its row. */

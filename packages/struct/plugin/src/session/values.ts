@@ -12,7 +12,8 @@
 // - an asset (`{ kind: 'url' | 'file', id, … }`) is `{ _asset: <session asset id> }`, the asset in the `assets` level;
 // - a record key `kind`, a reserved one or one starting with `_` is written with one more `_` in front (repr keeps
 //   `kind` for nodes), so `_asset` never meets a key of the params;
-// - a function is not a value: dropped, said once (an engine bug where it is a default).
+// - a function is not a value: dropped, said once (an engine bug where it is a default); nor is a bigint: no param of
+//   the engine is one, and a v5 file could not hold it.
 
 import { type Column, isColumn, type Value } from '@molstar/core/repr/tree';
 import type { Asset } from '@molstar/core/util/assets';
@@ -52,8 +53,11 @@ function isPlainRecord(v: object): boolean {
 /** A JS value of a param as a repr value; `undefined` for a value left out. */
 export function encodeValue(v: unknown, ctx: EncodeContext, path = ''): Value | undefined {
   if (v === undefined) return undefined;
-  if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' || typeof v === 'bigint')
-    return v;
+  if (v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'bigint') {
+    ctx.dropped(path, 'a bigint');
+    return undefined;
+  }
   if (typeof v === 'function') {
     ctx.dropped(path, 'a function');
     return undefined;

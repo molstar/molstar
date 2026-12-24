@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Every built-in layer type declares its fallback (_spec/README.md "Resolved view", Layer kinds; extensibility, EC-235):
+// Every built-in layer type declares its fallback (_spec/resolve.md "Resolved view", Layer kinds; extensibility, EC-235):
 // the language's table names one for each (`none` ends the chain), the renderer's built-ins are the table's names, and a
 // view resolves each type's chain as declared.
 
@@ -58,7 +58,7 @@ describe('the built-in layer types’ declared fallbacks', () => {
       section.track('r').layer('ruler', { type: 'ruler' });
     });
     const model = await resolveSpec(b.build());
-    const view = resolveView(model, '/views/v');
+    const view = resolveView(model, '/views/v')!;
     const chains = view.sections[0].tracks.flatMap((t) => t.layers.map((l) => l.fallbacks));
     expect(chains).toEqual([['letters'], ['ruler']]);
   });

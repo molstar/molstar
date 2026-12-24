@@ -277,7 +277,7 @@ What the scene model draws is the default UI's, in [views.md](views.md), Scene: 
 Entities, Sequence, Components with their representations, Other, then Volumes, Particles, Shapes and Measurements, each
 row an icon, a label, its facts muted on the label's line, the eye and "…". Empty: "Nothing loaded. Open Home or drop a
 file here."; crowded: the first eight children and Show all (N) (`viewerSpec.scene.showAllAfter`); lazy contents a Loading
-row in place; long names fade with the full name as the tooltip. **Mock**: `Viewer/Scene` (the mock retired) (one structure; mesoscale; same
+row in place; long names are cut with the full name as the tooltip. **Mock**: `Viewer/Scene` (the mock retired) (one structure; mesoscale; same
 names; lazy expand; an extension row with a fetch). **Precedent**: a 3D editor's outliner.
 
 ## Configuration
@@ -337,9 +337,9 @@ are the reasonable reading, and the bundle form remains for picks too scattered 
 
 | Decision | Where |
 |---|---|
-| The scene derived from the engine's tree per changed cell; nodes by cell ref | plugin › Scene |
-| The kind registry; hidden plumbing cells | plugin › Scene › Kinds |
-| A component is a target with a label and tags | plugin › Scene › Components |
-| Switches update the structure cell in place and re-resolve | plugin › Scene › Switches |
-| The custom-property lifecycle | plugin › Properties |
-| Rows that open a view; fetch and group states; plain labels | plugin › Scene |
+| The scene derived from the engine's tree per changed cell; nodes by cell ref | plugin/scene › Scene |
+| The kind registry; hidden plumbing cells | plugin/scene › Scene › Kinds |
+| A component is a target with a label and tags | plugin/scene › Scene › Components |
+| Switches update the structure cell in place and re-resolve | plugin/scene › Scene › Switches |
+| The custom-property lifecycle | plugin/scene › Properties |
+| Rows that open a view; fetch and group states; plain labels | plugin/scene › Scene |

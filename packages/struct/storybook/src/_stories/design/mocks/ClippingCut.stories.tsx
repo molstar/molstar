@@ -17,7 +17,8 @@ import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/ex
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented, type SegmentedOption } from '@molstar/ui/components/segmented/segmented';
 import type { Child } from '@molstar/ui/dom';
-import { ViewHeading, ViewRow, ViewStack } from '@molstar/ui/shell/view-frame';
+import { ViewHeading, ViewStack } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import {
   ActionBar,

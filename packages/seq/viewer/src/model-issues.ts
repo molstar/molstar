@@ -10,7 +10,7 @@ import type { StaticModel } from '@molstar/seq-core/resolve';
 import { sameIssues } from '@molstar/seq-viewer/models';
 import type { SeqViewer } from './viewer.js';
 
-// The model's issues as the viewer says them (_spec/README.md "SpecModel", Issues of a pending address): an issue of a
+// The model's issues as the viewer says them (_spec/models.md "SpecModel", Issues of a pending address): an issue of a
 // pending address is not shown. `seq.resolve.length.unknown` of a system read from a source is transient while the
 // source opens (its coverage gives the length, the model is resolved again and the issue goes), so it is held back
 // until the source's opening settles: opened (the length still unknown: then it is said) or failed (its own issue).

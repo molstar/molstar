@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The data store's model (_spec/README.md "StoreModel"): the viewer's one data store, made with the configuration's
+// The data store's model (_spec/models.md "StoreModel"): the viewer's one data store, made with the configuration's
 // bounds and timed by `DomHost` (so a test's patched host drives it), and the sources of the static model opened and
 // attached under their addresses: a source kept while its entry is the same object (the resolver keeps entries by
 // hash), opened again when it changes, detached when it goes. Retired with the viewer.
@@ -330,7 +330,7 @@ export class StoreModel extends ReactiveModel {
 
   /**
    * Listens to an opened source's `changes` (a host's edit): a change asks a reopen for the next frame (`DomHost`'s),
-   * so changes inside one frame reopen once (_spec/README.md "StoreModel", Host updates).
+   * so changes inside one frame reopen once (_spec/models.md "StoreModel", Host updates).
    */
   private _watch(address: string, o: Opening, opened: OpenedSource, runtime: FormatRuntime, assets: AssetReader) {
     o.stop?.();

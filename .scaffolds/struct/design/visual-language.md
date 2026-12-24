@@ -13,7 +13,7 @@ consistent and nice visual language", "unstyled textbox ... should be careful ab
 "careful about the "rounded border with things"", "i wonder if we need a "label" everywhere for example. and missing
 spacing etc."
 
-The rules sit on `@molstar/ui`'s foundations (`packages/ui/src/styles/_spec/README.md`, cited "foundations section n" below)
+The rules sit on `@molstar/ui`'s foundations (`packages/ui/core/src/styles/_spec/README.md`, cited "foundations section n" below)
 and never contradict them; what the viewer needs and the foundations lack is proposed as a foundations addition (the
 last section), built there, never as a local style. They are the default UI's (`@molstar/struct-viewer`); a host's own
 UI may look as it likes and still gets the behavior (Part A).
@@ -67,7 +67,7 @@ Each rule: the rule, why, then **Do** and **Don't**.
   settings), a count or state the body or the row above shows ("2 of 8" over a numbered list, the row's own
   description, the selection's summary), nor a word marking the mock ("Stage pane"). Why: the author, "in general we
   should not show duplicate/unnecessary information like this".
-- **Labels sit in the form's label column** (foundations section 5: `--msui-label`, one width per form, never wrapping, fading
+- **Labels sit in the form's label column** (foundations section 5: `--msui-label`, one width per form, never wrapping, cut
   with a tooltip past the cap). An unlabelled control spans from the label column's start to the trailing column (the
   full width), so a strip of icons or swatches reads as its own row, not as a value of the row above.
 - **Units and formats**: the unit after the number in its own column (foundations section 5, numbers by place), figures
@@ -125,7 +125,7 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   kind muted on the header's right ("Representation") before the eye; the current type and theme are named by their
   captions ("Type **Cartoon**"), not again in the title. Why: the screenshot's "Cartoon" over a Spacefill, and the
   author on the revision: "the cartoon being there twice looks weird".
-- **One title per view** (md, strong, one line, fading when cut: foundations section 8.3); the subtitle xs or sm muted, one
+- **One title per view** (md, strong, one line, cut where it is long: foundations section 8.3); the subtitle xs or sm muted, one
   line. Headings inside a view are section headers (a well's header) or `ViewHeading` (xs strong muted).
 - **Folds are neutral**: a fold's heading is regular text in the text color with its chevron on the trailing column;
   never the accent, never strong bold beyond the section weight `@molstar/ui` gives it. Its **meta is muted and terse:
@@ -205,7 +205,7 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
 - **States are `@molstar/ui`'s**: hover the control hover step, picked the selected state (`aria-selected`), keyboard
   focus the focus ring. **No accent edge, no rounded box drawn around a row, no second highlight** (the author: "careful
   about the "rounded border with things"").
-- **Truncation by fade**, the whole text in the side tooltip (foundations section 8.5); the UI's own labels never cut.
+- **Truncation after a whole word, then "…"** (foundations section 10), the whole text in the side tooltip (foundations section 8.5); the UI's own labels never cut.
 - **Counts and Show all** are rows like the others (muted label), never buttons in a box.
 - **Actions on hover; states always** (foundations section 8.5; the author: "controls should appear only on hover, except when
   they indicate state (e.g. hidden representation)"): a row's buttons (the eye, a retake, "…") show on its hover or
@@ -309,7 +309,7 @@ strip whose tiles touch the swatches, rows 12 and 20 apart in one form.
   column takes at most 40% of the form and fades (foundations section 5), strips wrap by whole tiles, a strip of primary
   choices steps down to `Segmented` `md` where its `lg` segments do not fit (five at 180), a caption stays over its
   strip (no wrapping of the strip's place), words that do not fit as segments are `Choices`, the header's kind word goes
-  before the title fades, nothing overflows. **The narrow form** (`@molstar/ui`'s, built: the author, "the density:
+  before the title is cut, nothing overflows. **The narrow form** (`@molstar/ui`'s, built: the author, "the density:
   broken already"): below about 120 px of value column a slider drops its track and keeps its number, and the form puts
   each label over its value, so at 180 a select with its params button has the full width.
 
@@ -340,7 +340,7 @@ it catches and one it passes). The rule names are the check's.
   alone and centred on a second line, Show as's "Molecular surfa…" cut.
 - **L4. Text** (`label-cut`, `clipped-text`, `cut-without-full-text`, `text-spill`): a control's own label (a button,
   a segment, a tab, a choice) never shrinks below its words; variable text (a name, a description, a row's facts) that
-  does not fit is cut on purpose, faded (foundations section 2) or with an ellipsis, its whole text in its tooltip
+  does not fit is cut on purpose, after a whole word (foundations section 10), its whole text in its tooltip
   (`data-tip-overflow`, a title); text never paints past its box. Why: "Molecular surfa…", "Ga…"; a menu row's
   description painted over its label.
 - **L5. Nothing past its container** (`past-container`, `h-scroll`, `page-overflow`): no box past the nearest
@@ -395,7 +395,7 @@ Cartoon colored by Chain ID):
 **A scene row** (B6):
 
 ```
-│ ⬡  1CBS  3,624 atoms · 2 chains · Assembly 1              👁  …  │  icon slot · label · muted facts (fade) · trailing column
+│ ⬡  1CBS  3,624 atoms · 2 chains · Assembly 1              👁  …  │  icon slot · label · muted facts (cut)  · trailing column
 │ ⬡  1CBS  3,624 atoms · …                                   👁  …  │  picked: @molstar/ui's selected row, nothing else
 ```
 
@@ -456,7 +456,7 @@ The gate plays every mock and view against these, light and dark, desktop and co
 7. A picked row is `@molstar/ui`'s selected row: no accent edge, no rounded box.
 8. Sections are wells (`Expandable`'s default); no ad-hoc box, none around a single row; only floating things shadowed.
 9. Icons from the one set at their role's size; sentence case; verbs on buttons; numbers with units and separators.
-10. Empty, loading and error look as B9 says; long text fades; nothing overflows at the narrowest width (B12, the
+10. Empty, loading and error look as B9 says; long text is cut; nothing overflows at the narrowest width (B12, the
     layout check: an empty list); toggling any
     control moves nothing above or beside it (press every switch and select and watch the rows).
 11. Dark and contrast from the tokens; data colors unchanged.
@@ -499,8 +499,8 @@ table with its slice:
   choice dotted, keyboard as a radio group, tooltips, wrapping by whole tiles (B1, B2, B5).
 - **A caption with its value** (built, `components/caption`; `Segmented`'s and `Swatches`' `label`, with `valueLabel`
   for a value outside the strip): muted name, strong value (B1; foundations section 5, captions).
-- **A kind word in a view's header** (built, `ShellViewDef.kind`): muted, after the title, before the actions; a header
-  under 240 px drops it before the title fades (B3, B10; foundations section 8.3).
+- **A kind word in a view's header** (built, `ShellViewDef.kind`): muted, after the title, before the actions; it
+  goes before the title is cut (B3, B10; foundations section 8.3).
 - **A slider's unit** (built, `ParamsForm`'s `units` by param name): "100 %", "1.00 ×" after the number (B1, B3).
 - **The narrow form** (built): labels over their values under about 120 px of value column, and a slider narrower than
   about 120 px drops its track (B10; `@molstar/ui`'s foundations, section 5); at 180 a select with its params button then has the full width.
@@ -565,6 +565,6 @@ foundations additions marked built above; the mocks are built from the patterns.
 
 | Decision                                                              | Where                                                                    |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| Labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words | viewer › Visual language                                                 |
-| The lint-able subset                                                  | viewer › Visual language › Lint                                          |
+| Labels, spacing, hierarchy, emphasis, controls, rows, surfaces, words | viewer/panels › Visual language                                                 |
+| The lint-able subset                                                  | viewer/panels › Visual language › Lint                                          |
 | Foundations additions                                                 | design-only: `@molstar/ui`'s foundations spec, decided there          |

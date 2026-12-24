@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Track heights (_spec/README.md "Render", Track heights): a track with no height is as tall as its content, in steps
+// Track heights (_spec/render-tracks.md "Render", Track heights): a track with no height is as tall as its content, in steps
 // of a lane (`content`, the default), every content-sized track the section's tallest (`uniform`), or its layer type's
 // fixed default (`fixed`); an extension registers more (`ext:` names, `track-sizing` registry entries). A track's own
 // `height` overrides any; a host's `trackSizing` port, given the tracks and the named sizing's answer, has the last word.
@@ -75,7 +75,7 @@ export type TrackSizingHook = (
 ) => readonly number[];
 
 /**
- * The height of `lanes` lanes and their padding (_spec/README.md "Render", Track heights: 22, 36, 50, 64, 78 px).
+ * The height of `lanes` lanes and their padding (_spec/render-tracks.md "Render", Track heights: 22, 36, 50, 64, 78 px).
  * @internal
  */
 export function lanesHeight(lanes: number, config: RenderConfig): number {
@@ -196,7 +196,7 @@ export interface TakenOwner {
 
 /**
  * The labels a section's layers offer at points (a ring's stub labels), settled together once the section's layers are
- * laid out (_spec/README.md "Render", Section layouts): the strongest first (`weight`, ties by offer order), each kept
+ * laid out (_spec/render-layout.md "Render", Section layouts): the strongest first (`weight`, ties by offer order), each kept
  * only where its box meets no label kept, no wedge (`block`: a triangle no label may cover, the layers' stubs) and its
  * tip is the clearance from every tip kept; the others dropped. Kept by the layout, its arrays grown: no allocation once warm.
  * @internal
@@ -339,7 +339,7 @@ export class TakenLabels {
 }
 
 /**
- * A track's label lane (_spec/README.md "Render", Labels inside if they fit, else beside): the spans its layers' labels
+ * A track's label lane (_spec/render-tracks.md "Render", Labels inside if they fit, else beside): the spans its layers' labels
  * took, shared by the layers of one band in their order (the layer's order is the first drop priority), cleared before
  * the band is laid out. Kept by the layout, its arrays grown: no allocation once warm.
  * @internal

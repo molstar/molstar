@@ -20,7 +20,7 @@ const Muted = 'margin: 0; color: var(--msui-text-muted); max-width: 72ch;';
 function box(label: string, css = ''): HTMLElement {
   const el = document.createElement('section');
   el.setAttribute('aria-label', label);
-  el.style.cssText = `border: 1px solid var(--msui-border, currentColor); border-radius: 6px; padding: var(--msui-space-3); min-width: 0; ${css}`;
+  el.style.cssText = `border: 1px solid var(--msui-line-strong); border-radius: 6px; padding: var(--msui-space-3); min-width: 0; ${css}`;
   const h = document.createElement('h3');
   h.textContent = label;
   h.style.cssText = 'margin: 0 0 var(--msui-space-2); font-size: var(--msui-text-xs); color: var(--msui-text-muted);';

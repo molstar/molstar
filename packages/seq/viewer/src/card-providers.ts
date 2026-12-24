@@ -14,7 +14,7 @@ import { alleleOf, alleleTitle, canonicalOf } from './describe-allele.js';
 import { chemistryRows } from './describe-molecules.js';
 import { regionHoverOf } from './describe-region.js';
 
-// The card's built-in providers (_spec/README.md "Hover card", Providers): the viewer's own sections, registry entries
+// The card's built-in providers (_spec/composition.md "Hover card", Providers): the viewer's own sections, registry entries
 // of kind `card-provider` like a host's, ordered by `order` then name. Each adds its part of a place's description: rows
 // of the card and its words in the sentence. Their orders keep the card's order (what is under the point first, the
 // place, the spec's tooltips, the block last); a host's entry sits between them by its `order`.
@@ -536,7 +536,7 @@ withTooltips(() =>
 
 /**
  * The spec's tooltips (`seq:tooltips`, order 95: after the place's rows, before the block); its body loads with the
- * tooltips, before a model holding one settles (_spec/README.md "Hover card", Tooltips).
+ * tooltips, before a model holding one settles (_spec/composition.md "Hover card", Tooltips).
  */
 export const TooltipsCardProvider: CardProviderEntry = {
   kind: 'card-provider',
@@ -546,7 +546,7 @@ export const TooltipsCardProvider: CardProviderEntry = {
 };
 
 /**
- * The built-in providers (_spec/README.md "Hover card", Providers), in the default spec's registry; a host leaves one
+ * The built-in providers (_spec/composition.md "Hover card", Providers), in the default spec's registry; a host leaves one
  * out of the registry it spreads to remove it, or lists its own under the same name to replace it.
  */
 export const BuiltInCardProviders: readonly CardProviderEntry[] = [

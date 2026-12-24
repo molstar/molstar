@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A view's bridges (_spec/README.md "Resolved view", Bridges): a band of pairs between two neighbouring sections in the
+// A view's bridges (_spec/resolve.md "Resolved view", Bridges): a band of pairs between two neighbouring sections in the
 // stack, its sides sections in the tracks layout (blocks in a row), its layers `pairs` (another type drawn as its chain's
 // first `pairs`, said), each pair's ends placed at layout by the systems its sides show (no path: a pair is never
 // projected). The stack is the view's sections and bridges in order.
@@ -19,7 +19,7 @@ import type { ResolvedLayer, ResolvedSection } from './view.js';
 type ViewReport = (code: keyof typeof ViewIssues.codes, message: string, at: string) => void;
 
 /**
- * A bridge's codes (_spec/README.md "Resolved view", Bridges): cataloged with the pass, lazy as it is (a reader that
+ * A bridge's codes (_spec/resolve.md "Resolved view", Bridges): cataloged with the pass, lazy as it is (a reader that
  * draws no bridges says none of them).
  */
 export const BridgeIssues = defineIssues('seq.view', {
@@ -47,7 +47,7 @@ export const BridgeIssues = defineIssues('seq.view', {
 });
 
 /**
- * A bridge (_spec/README.md "Resolved view", Bridges): its two sides (section addresses), its params with their defaults
+ * A bridge (_spec/resolve.md "Resolved view", Bridges): its two sides (section addresses), its params with their defaults
  * where the figure has one, its layers, and whether it is drawn (its sides neighbours in the stack and rows; false with
  * an issue). `above` names which of its sides is the section above it.
  */
@@ -106,7 +106,7 @@ const param = (n: Node, key: string): Value | undefined => refsAsText(n.params?.
 const idOf = (address: string) => address.slice(address.lastIndexOf('/') + 1);
 
 /**
- * The view's stack and bridges (_spec/README.md "Resolved view", Bridges): sections and bridges in the order written,
+ * The view's stack and bridges (_spec/resolve.md "Resolved view", Bridges): sections and bridges in the order written,
  * each bridge's sides checked against its neighbours, their layouts, and its layers resolved.
  */
 export function resolveBridges<K>(

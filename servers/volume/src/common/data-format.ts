@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2018 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * Taken/adapted from DensityServer (https://github.com/dsehnal/DensityServer)
  *
@@ -40,7 +40,7 @@ export interface Header {
   /** Format version number  */
   formatVersion: string;
 
-  /** Axis order from the slowest to fastest moving, same as in CCP4 */
+  /** Axis order from the fastest to slowest moving (0, 1, 2 for a, b, c), as CCP4's MAPC, MAPR, MAPS */
   axisOrder: number[];
 
   /** Origin in fractional coordinates, in axisOrder */

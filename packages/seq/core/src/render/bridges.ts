@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The bridge chunk's entry (_spec/README.md "Render", Bridges): each placed bridge laid out after its sides, its band
+// The bridge chunk's entry (_spec/render-bridges.md "Render", Bridges): each placed bridge laid out after its sides, its band
 // between them, its `pairs` layers as ribbons (`pairs-ribbons.ts`), drawn over the page and hit before the sections.
 // Its key is its sides' layouts (a pan of one side relays that side and the bridge only) and its layers' preps. Loaded
 // when a resolved view has a bridge (`bridge-load.ts`): a view without one loads none of it.
@@ -69,7 +69,7 @@ function readsHold(k: Kept, data: StoreReader): boolean {
 
 const KeptOf = new WeakMap<LayoutState, Map<string, Kept>>();
 
-/** The view's placed bridges laid out (_spec/README.md "Render", Bridges), in spec order; hidden ones left out. */
+/** The view's placed bridges laid out (_spec/render-bridges.md "Render", Bridges), in spec order; hidden ones left out. */
 export function layoutBridges(x: BridgesInput): BridgesLayout | undefined {
   const { input, state } = x;
   const view = input.view;
@@ -161,7 +161,7 @@ function layBridgeLayer(
   const k = kept.get(key);
   const settled = input.settled ?? false;
   // kept while its sides' layouts and its prep are; a source read by region also while the entries it read are as they
-  // were (_spec/README.md "Render", Bridges: a pan of one side lays out that side and the bridge only)
+  // were (_spec/render-bridges.md "Render", Bridges: a pan of one side lays out that side and the bridge only)
   if (
     k &&
     k.a === a &&
@@ -214,7 +214,7 @@ function layBridgeLayer(
   return { key, layer, type: RibbonsType, lay };
 }
 
-/** A bridge laid out: its band, its layers, its draw and its hit (_spec/README.md "Render", Bridges). */
+/** A bridge laid out: its band, its layers, its draw and its hit (_spec/render-bridges.md "Render", Bridges). */
 class Bridge implements BridgeLayout {
   readonly address: string;
   readonly a: string;
@@ -317,7 +317,7 @@ class Bridge implements BridgeLayout {
 }
 
 /**
- * Each placed, shown bridge's room by the section below it (_spec/README.md "Render", Bridges): its height and a
+ * Each placed, shown bridge's room by the section below it (_spec/render-bridges.md "Render", Bridges): its height and a
  * section gap, taken above that section.
  */
 export function bridgeRooms(view: ResolvedView, config: RenderConfig): Map<string, number> {

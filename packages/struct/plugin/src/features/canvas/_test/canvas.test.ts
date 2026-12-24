@@ -5,11 +5,11 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Canvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
 import type { Node } from '@molstar/core/repr/tree';
-import { clearScene, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
+import { clearScene, load1cbs, type SceneTestPlugin } from '../../../models/_test/scene-fixture.js';
 import { sessionTestPlugin, treeOf } from '../../../session/_test/fixture.js';
 import type { SavedFile } from '../../../session/index.js';
 import { CanvasPropSides, engineLook, IlluminationLook, lookOf, markTonesOf, patchLook } from '../look.js';
@@ -116,6 +116,23 @@ describe('canvas.set: the look is the document', () => {
     await p.run('history.undo');
     expect(p.models.canvas.look().value.background.color).toBe(engineLook().background.color);
     expect(p.models.canvas.look().value.outline.on).toBe(engineLook().outline.on);
+  });
+
+  it('another step undone and redone writes nothing to the canvas: the look is the one the checkpoint took', async () => {
+    const { polymer } = await load1cbs(p.engine);
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    await p.settle();
+    const look = p.models.canvas.committedLook().value;
+    const revision = p.models.canvas.revision;
+    const setProps = vi.spyOn(p.engine.canvas3d!, 'setProps');
+    await p.run('component.set-visibility', { ref: polymer, visible: false });
+    await p.run('history.undo');
+    await p.run('history.redo');
+    await p.settle();
+    expect(setProps).not.toHaveBeenCalled();
+    expect(p.models.canvas.committedLook().value).toBe(look);
+    expect(p.models.canvas.revision).toBe(revision);
   });
 
   it('an unknown section or item is invalid, naming what there is', async () => {
@@ -362,6 +379,82 @@ describe('the background follows the theme unless the person set one (plugin ›
     expect(p.models.canvas.shownBackground().value).toBe(0x000000);
     await p.plugin.behaviors.setEnabled(id, false);
     await p.settle();
+  });
+});
+
+describe('whose the background is goes with the look (plugin › Canvas › The shown background)', () => {
+  const id = 'look.behavior.background-follows-ui';
+  const standard = engineLook().background.color;
+  // a theme whose background is not the look's own color
+  const [theme, shown] = standard === 0xffffff ? (['dark', 0x000000] as const) : (['light', 0xffffff] as const);
+  const drawn = () => p.models.canvas.shownBackground().value ?? p.models.canvas.look().value.background.color;
+  const open = async (bytes: Uint8Array, name: string) => {
+    await p.run('session.open', { file: { name, bytes } });
+    await p.settle();
+  };
+  beforeEach(async () => {
+    await p.plugin.behaviors.setEnabled(id, true);
+    p.models.settings.setUiTheme(theme);
+    await p.settle();
+    expect(drawn()).toBe(shown);
+  });
+  afterEach(async () => {
+    await p.plugin.behaviors.setEnabled(id, false);
+    await p.settle();
+  });
+
+  it('the look’s own color picked over the theme’s: a step, undone, redone, saved and opened', async () => {
+    const before = p.models.history.steps.value.length;
+    const picked = await p.run('canvas.set', { look: { background: { color: standard } } });
+    await p.settle();
+    expect(picked.changed).toBe(true);
+    expect(drawn()).toBe(standard);
+    expect(p.models.history.steps.value.length).toBe(before + 1);
+    await p.run('history.undo');
+    await p.settle();
+    expect(drawn()).toBe(shown);
+    await p.run('history.redo');
+    await p.settle();
+    expect(drawn()).toBe(standard);
+    // another edit undone leaves it
+    await p.run('canvas.set', { look: { fog: { on: false } } });
+    await p.run('history.undo');
+    await p.settle();
+    expect(drawn()).toBe(standard);
+    const saved = (await p.run<SavedFile>('session.save', { form: 'tree' })).data!;
+    await p.run('canvas.set', { look: { background: { color: standard, own: false } } });
+    await p.settle();
+    expect(drawn()).toBe(shown);
+    await open(saved.bytes, saved.name);
+    expect(p.models.canvas.backgroundSet().value).toBe(true);
+    expect(drawn()).toBe(standard);
+  });
+
+  it('a session saved without it is judged by the color: the defaults’ is the theme’s, another is shown', async () => {
+    /** The session as one saved before `own` was. */
+    const old = async () => {
+      const saved = (await p.run<SavedFile>('session.save', { form: 'tree' })).data!;
+      const root = JSON.parse(new TextDecoder().decode(saved.bytes)) as Node;
+      const look = root.children!.find((c) => c.kind === 'scene')!.children!.find((c) => c.kind === 'look')!;
+      const background = (look.params!.props as unknown as { background: { own?: boolean } }).background;
+      expect(background.own).toBe(true);
+      delete background.own;
+      return { bytes: new TextEncoder().encode(JSON.stringify(root)), name: saved.name };
+    };
+    await p.run('canvas.set', { look: { background: { color: standard } } });
+    const plain = await old();
+    await p.run('canvas.set', { look: { background: { color: 0x336699 } } });
+    const blue = await old();
+    await open(plain.bytes, plain.name);
+    expect(p.models.canvas.backgroundSet().value).toBe(false);
+    expect(drawn()).toBe(shown);
+    await open(blue.bytes, blue.name);
+    expect(p.models.canvas.backgroundSet().value).toBe(true);
+    expect(drawn()).toBe(0x336699);
+  });
+
+  it('whose it is must be true or false', async () => {
+    await expect(p.run('canvas.set', { look: { background: { own: 1 } } })).rejects.toMatchObject({ run: 'invalid' });
   });
 });
 

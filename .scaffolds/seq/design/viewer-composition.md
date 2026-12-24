@@ -11,7 +11,7 @@ port adapter, so what a viewer can do and reach is visible in one place.
 
 ## Precedents
 
-- Mol\* v6's plugin composition (`.v6/designs/plugin-composition.md`; `PluginSpec` in `@molstar/plugin/spec`):
+- Mol\* v6's plugin composition (`packages/engine/core/_spec/README.md`, Composition; `PluginSpec` in `@molstar/engine/spec`):
   registries start empty; `spec.registry` lists declarative entries (formats, representations, themes, presets, …)
   registered in order, without dependency resolution; registration is atomic (every conflict found before anything
   changes, one error listing them), counted (the same object again increments, a different object under a key is an
@@ -132,23 +132,23 @@ interface SeqViewerSpec {
 
 | Decision | Where |
 |---|---|
-| The spec's fields (registry, behaviors, bindings, config, ports, ui) | viewer › Composition |
-| Registry entries are pure data, keyed by name, the kinds | core › Registry entries |
-| Layer types and layouts are registry entries; tracks the one fixed fallback | core › The tracks layout is the one fixed fallback |
-| An export of a spec with errors draws what resolves, the errors in `<desc>`; past the bounds blank | core › Render › Export |
-| Ports are factories with ownership (`disposeWithViewer`); a manager or a bare reader | core › Ports |
-| The viewer's default port adapters | viewer › Ports |
-| Keys matched against the commands' shortcuts until a command manager | viewer › Input |
-| `theme.source` (`root`, `config`; headless reads the config) | viewer › Tokens |
-| `rested` and a signal named for the picture follows every cause | viewer › A signal named for the picture |
-| Behaviors: a provider and its params, after the registry; run-time registration and its undo | viewer › Extensions |
-| Config items as `[item, value]` pairs | viewer › Configuration |
+| The spec's fields (registry, behaviors, bindings, config, ports, ui) | viewer/composition › Composition |
+| Registry entries are pure data, keyed by name, the kinds | core/context › Registry entries |
+| Layer types and layouts are registry entries; tracks the one fixed fallback | core/context › The tracks layout is the one fixed fallback |
+| An export of a spec with errors draws what resolves, the errors in `<desc>`; past the bounds blank | core/render-rows › Export |
+| Ports are factories with ownership (`disposeWithViewer`); a manager or a bare reader | core/context › Ports |
+| The viewer's default port adapters | viewer/composition › Ports |
+| Keys matched against the commands' shortcuts until a command manager | viewer/behaviors › Input |
+| `theme.source` (`root`, `config`; headless reads the config) | viewer/composition › Tokens |
+| `rested` and a signal named for the picture follows every cause | viewer/composition › A signal named for the picture |
+| Behaviors: a provider and its params, after the registry; run-time registration and its undo | viewer/composition › Extensions |
+| Config items as `[item, value]` pairs | viewer/commands › Configuration |
 | Config items described with `ParamDefinition`, user settings, a settings form | design-only: not built (the defaults are a plain object; the form comes later) |
-| `createSeqViewer(spec, target?)` and its order; headless without a target | viewer › Composition |
-| Registration atomic, counted, undoable | core › Registry entries |
-| Defaults are a spec (`DefaultSeqViewerSpec`) | viewer › Composition |
-| Injected, opt in; lazy chunks | viewer › Injected, opt in |
-| Headless without a viewer (`createSeqContext`) | core › Context |
-| Disposal (`retire`) | viewer › Retire |
+| `createSeqViewer(spec, target?)` and its order; headless without a target | viewer/composition › Composition |
+| Registration atomic, counted, undoable | core/context › Registry entries |
+| Defaults are a spec (`DefaultSeqViewerSpec`) | viewer/composition › Composition |
+| Injected, opt in; lazy chunks | viewer/composition › Injected, opt in |
+| Headless without a viewer (`createSeqContext`) | core/context › Context |
+| Disposal (`retire`) | viewer/composition › Retire |
 | Inside a Mol\* plugin: a plugin behavior building the spec from the plugin's adapters | design-only: not built (no Mol\* plugin behavior yet) |
-| `linkStructure` beside the composition, a library not a port | viewer › Structure link |
+| `linkStructure` beside the composition, a library not a port | viewer/commands › Structure link |

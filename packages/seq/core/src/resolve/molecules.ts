@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Molecules, complexes and units resolved (_spec/README.md "Resolve", Systems; Molecules and units): a molecule's
+// Molecules, complexes and units resolved (_spec/resolve.md "Resolve", Systems; Molecules and units): a molecule's
 // residues and atoms as two systems joined by a group map that applies at a path's ends only, a unit as a system on
 // its molecule's positions over its range (its position i the molecule's `start + i`, so its steps up and down are the
 // paths' free unit steps), copies derived from equal `of` and range, a sequence's modified index. Pure functions of a
@@ -53,7 +53,7 @@ export interface AtomsEntry {
   readonly first: number;
 }
 
-/** A sequence's modified index (_spec/README.md "Resolve", Molecules and units): its sparse rows, sorted. */
+/** A sequence's modified index (_spec/resolve.md "Resolve", Molecules and units): its sparse rows, sorted. */
 export interface ModifiedIndex {
   /** Each row's position, in order; rows at one position are alternatives, the first giving the letter. */
   readonly position: Int32Array;
@@ -391,7 +391,7 @@ export function complexEntry(address: string, node: Node, units: readonly UnitEn
 }
 
 /**
- * A unit's two steps (_spec/README.md "Resolve", Paths): up to its molecule (position i to `start + i`) and down from
+ * A unit's two steps (_spec/resolve.md "Resolve", Paths): up to its molecule (position i to `start + i`) and down from
  * it, free in the search and under the copy rule (no path climbs to a molecule and down to another unit of it).
  */
 export function unitEdges(unit: UnitEntry): readonly [Edge, Edge] {

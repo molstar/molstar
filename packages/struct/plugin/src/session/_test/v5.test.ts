@@ -16,7 +16,7 @@ import { sessionTestPlugin } from './fixture.js';
 
 // The v5 translator (plugin › Session › v5): Mol* 5 sessions translated on open, what could not be said.
 const molx = readFileSync(
-  new URL('../../../../../plugin/core/src/state/transforms/data/_test/v5-session.molx', import.meta.url),
+  new URL('../../../../../engine/core/src/state/transforms/data/_test/v5-session.molx', import.meta.url),
 );
 const transformers = new Set(builtInTransformers().map((t) => t.id));
 let a: SceneTestPlugin;

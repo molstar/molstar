@@ -10,7 +10,7 @@ import { nodeKey } from './keys.js';
 import type { DynamicNode } from './protocol.js';
 import type { NodeEntry } from './store-types.js';
 
-// The data store's nodes (_spec/README.md "Data", Store, Nodes): held, not cached, by each data entry that carried
+// The data store's nodes (_spec/store.md "Data", Store, Nodes): held, not cached, by each data entry that carried
 // them, by their source's coverage and by `hold`; with no holder they go quietly.
 
 /** What the nodes ask of their store: a new version, a conflict said, whether a key is an old reading's. */

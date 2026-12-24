@@ -8,6 +8,7 @@
 import { pack_int_wgsl } from './chunks/common.wgsl.js';
 import { hiz_occlusion_wgsl } from './cell-cull.wgsl.js';
 import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
+import { level_dither_wgsl } from './chunks/level-dither.wgsl.js';
 import { lod_at_wgsl } from './chunks/lod.wgsl.js';
 import { size_wgsl } from './chunks/size.wgsl.js';
 import { sphere_shared_wgsl } from './chunks/sphere.wgsl.js';
@@ -19,13 +20,15 @@ import {
   SphereRasterWideChunksPerWorkgroup,
   SphereRasterWideSpheres,
 } from '../../compute/sphere-raster.js';
-import { CulledData } from '../../culled-data.js';
+import { CulledData, CulledRegionAnyLevel } from '../../culled-data.js';
 import { SegmentTexels } from '../../renderable/schema.js';
 
 /** What the kernels share (`SphereRasterParams` in `sphere-raster.ts`) */
 const sphere_raster_common_wgsl = /* wgsl */ `
 ${lod_at_wgsl}
 ${sphere_shared_wgsl}
+${level_dither_wgsl}
+
 
 /** whether level \`j\` fades and culls by distance (\`assign_lod_factor\`: a scale and a range) */
 fn levelActive(j: u32) -> bool {
@@ -69,8 +72,10 @@ fn slotTransform(slot: u32) -> mat4x4<f32> {
  */
 const sphere_raster_append_wgsl = /* wgsl */ `
 /** the chunks of \`count\` items from \`first\`, every \`stride\`-th (a level's), a chunk 64 of them */
-fn appendChunks(slot: u32, first: u32, count: u32, level: u32, stride: u32, instance: vec4<u32>) {
-    let levelStride = level | (stride << 2u);
+fn appendChunks(slot: u32, first: u32, count: u32, level: u32, stride: u32, instance: vec4<u32>, fade: u32, anyLevel: bool) {
+    let levelStride = level | (stride << 2u) | select(0u, ${CulledRegionAnyLevel}u, anyLevel);
+    // a chunk's count (at most 64, 7 bits) and its fade's code above (\`levelFadeCode\`: 25 bits)
+    let fadeBits = fade << 7u;
     // the rows asked for reserve them from one count, for both ends of the region: what is written never overlaps, and
     // each end's own count stays contiguous for the raster
     let object = u32(uParams.uObjectIndex) * ${SphereRasterCounterWords}u;
@@ -79,7 +84,7 @@ fn appendChunks(slot: u32, first: u32, count: u32, level: u32, stride: u32, inst
         if (atomicAdd(&counter[object + 4u], 1u) >= capacity) { return; }
         let single = atomicAdd(&counter[object + 1u], 1u);
         let c = (u32(uParams.uChunkBase) + u32(uParams.uChunkCapacity) - 1u - single) * 2u;
-        chunks[c] = vec4<u32>(slot, first, 1u, levelStride);
+        chunks[c] = vec4<u32>(slot, first, 1u | fadeBits, levelStride);
         chunks[c + 1u] = instance;
         return;
     }
@@ -91,7 +96,7 @@ fn appendChunks(slot: u32, first: u32, count: u32, level: u32, stride: u32, inst
     atomicAdd(&counter[object + 5u], count);
     for (var k = 0u; k < written; k++) {
         let c = (u32(uParams.uChunkBase) + base + k) * 2u;
-        chunks[c] = vec4<u32>(slot, first + k * 64u * stride, min(64u, count - k * 64u), levelStride);
+        chunks[c] = vec4<u32>(slot, first + k * 64u * stride, min(64u, count - k * 64u) | fadeBits, levelStride);
         chunks[c + 1u] = instance;
     }
 }
@@ -136,8 +141,19 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) grou
         let lod = uParams.uLevels[j];
         if (levelActive(j) && (d + dr < lod.x || d - dr > lod.y)) { continue; }
         let instance = vec4<u32>(aInstance, groupInstance, 0u, bitcast<u32>(lod.w));
-        appendChunks(slot, 0u, u32(uParams.uLevelCounts[j]), j, u32(uParams.uLevelStrides[j]), instance);
+        appendChunks(slot, 0u, u32(uParams.uLevelCounts[j]), j, u32(uParams.uLevelStrides[j]), instance, 0u, false);
     }
+}
+`;
+
+/**
+ * The least chunks an instance of `count` spheres at its level takes: those of the coarsest level's that has any
+ * (`coarsest` spheres, 0: none has), where these are fewer
+ */
+const sphere_raster_least_wgsl = /* wgsl */ `
+fn leastChunks(count: u32, coarsest: u32) -> u32 {
+    let n = (count + 63u) / 64u;
+    return select(n, min(n, (coarsest + 63u) / 64u), coarsest > 0u);
 }
 `;
 
@@ -152,10 +168,24 @@ fn main(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups) grou
 export const sphere_raster_regions_wgsl = /* wgsl */ `
 ${sphere_raster_common_wgsl}
 ${sphere_raster_append_wgsl}
+${sphere_raster_least_wgsl}
 ${CulledData.wgsl('data')}
 
 fn record(r: u32, word: u32) -> u32 {
     return records[r * u32(uParams.uRecordWords) + word];
+}
+
+/**
+ * Whether there is room for \`more\` chunks than an instance takes at the least: of those not kept for the least of
+ * every instance, the frame's drawn (\`counter\`, counted before: \`sphere-raster-blocks\`) and those a second phase may
+ * yet find, so each has room for these
+ */
+fn hasRoomFor(more: u32) -> bool {
+    let object = u32(uParams.uObjectIndex) * ${SphereRasterCounterWords}u;
+    let kept = max(u32(uParams.uLeastChunks), atomicLoad(&counter[object + 6u]));
+    let capacity = u32(uParams.uChunkCapacity);
+    let asked = atomicAdd(&counter[object + 7u], more);
+    return kept <= capacity && asked + more <= capacity - kept;
 }
 
 /** the workgroup's raster record (from the first, \`uRecordBase\`) */
@@ -182,12 +212,36 @@ fn main(@builtin(workgroup_id) wid: vec3u, @builtin(num_workgroups) groups: vec3
     let k = (w - blockFirsts[rr]) * WorkgroupSizeX + lid;
     if (k >= record(r, 1u)) { return; }
     let slot = record(r, u32(uParams.uRecordWords) - 1u) + k;
-    let j = rr / u32(uParams.uSegmentCount);
+    var j = rr / u32(uParams.uSegmentCount);
     // vertices and the first vertex (or index) of the quads, 6 a sphere
-    let count = record(r, 0u) / 6u;
+    var count = record(r, 0u) / 6u;
     // the first vertex id: an indexed record's base vertex (its first index 0, merged-culler.ts), else its first vertex
-    let first = select(record(r, 2u), record(r, 3u), u32(uParams.uRecordWords) == 5u) / 6u;
-    let i = indices[slot];
+    let firstWord = select(2u, 3u, u32(uParams.uRecordWords) == 5u);
+    var first = record(r, firstWord) / 6u;
+    // one without room in its own level's region: drawn at this one whatever its distance (\`CulledRegionAnyLevel\`)
+    let index = indices[slot];
+    var anyLevel = !culledPaged() && index >= ${CulledRegionAnyLevel}u;
+    let i = select(index, index & ${CulledRegionAnyLevel - 1}u, anyLevel);
+    // a page store's band (its entry's fade after the cull's slots, \`vLevelFade\`) as the chunks carry it
+    var fade = 0u;
+    if (culledPaged()) {
+        fade = levelFadeCode(bitcast<f32>(indices[arrayLength(&indices) / 2u + slot]));
+    }
+    // without room for its level's chunks: at the coarsest level whatever its distance, as one without in its region
+    // (the coarsest its segment has spheres at)
+    let segments = u32(uParams.uSegmentCount);
+    var last = u32(uParams.uRecordCount) / segments - 1u;
+    while (last > j && record(u32(uParams.uRecordBase) + last * segments + rr % segments, 0u) == 0u) { last--; }
+    let coarsest = u32(uParams.uRecordBase) + last * segments + rr % segments;
+    let least = leastChunks(count, record(coarsest, 0u) / 6u);
+    let chunkCount = (count + 63u) / 64u;
+    if (chunkCount > least && !hasRoomFor(chunkCount - least)) {
+        j = last;
+        count = record(coarsest, 0u) / 6u;
+        first = record(coarsest, firstWord) / 6u;
+        fade = 0u;
+        anyLevel = true;
+    }
     let segment = culledSegment(i);
     let aInstance = culledInstance(i);
     var scale = uParams.uLevels[0].w;
@@ -199,7 +253,7 @@ fn main(@builtin(workgroup_id) wid: vec3u, @builtin(num_workgroups) groups: vec3
         stride = u32(bitcast<f32>(segmentPage[o + 4u]));
     }
     let groupInstance = u32(segment.y + i32(aInstance) * segment.x);
-    appendChunks(i, first, count, j, stride, vec4<u32>(aInstance, groupInstance, u32(segment.z), bitcast<u32>(scale)));
+    appendChunks(i, first, count, j, stride, vec4<u32>(aInstance, groupInstance, u32(segment.z), bitcast<u32>(scale)), fade, anyLevel);
 }
 `;
 
@@ -346,9 +400,17 @@ fn sphereSize(i: u32, group: u32, e: vec4<u32>, slot: u32) -> f32 {
  * Writes the point sphere \`id\` (at view-space \`c\` of \`radius\`) shows at pixel \`px\`, if any: its front, or with
  * \`clipPixels\` its cap, its back or none (\`clipExit\`)
  */
-fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, clipPixels: bool) {
+fn rasterPixel(px: vec2<i32>, c: vec3<f32>, radius: f32, id: u32, flag: i32, clipPixels: bool, fade: u32) {
     let projection = uParams.uProjection;
     let viewport = uParams.uViewport;
+    // a band's: the other stage's pixel (as the fragments' \`fadeLevel\`, at the frame's pixel: \`uDitherOrigin\`, the
+    // view's top-left in its target and the target's height; \`uDitherFrame\`, the frame's rect and the view's offset)
+    if (fade != 0u) {
+        let o = uParams.uDitherOrigin;
+        let coord = vec2<f32>(f32(i32(o.x) + px.x) + 0.5, o.z - (f32(i32(o.y) + px.y) + 0.5)) +
+            uParams.uDitherFrame.xy + uParams.uDitherFrame.zw * 0.25;
+        if (isOtherLevel(ditherThresholdAt(coord), levelFadeOf(fade))) { return; }
+    }
     // the view ray through the pixel's center: from the eye (perspective), or along -z from the pixel's point on the
     // camera plane (orthographic, \`projection[2][3]\` not -1, as \`spherePixelBounds\`)
     let ndc = vec2<f32>((f32(px.x) + 0.5) / viewport.x * 2.0 - 1.0, 1.0 - (f32(px.y) + 0.5) / viewport.y * 2.0);
@@ -425,7 +487,7 @@ fn main(@builtin(workgroup_id) wid: vec3u, @builtin(local_invocation_index) lid:
         total = 0u;
         for (var k = 0u; k < ChunksPerWorkgroup; k++) {
             let c = chunkFirst + k;
-            counts[k] = select(0u, chunks[(u32(uParams.uChunkBase) + c) * 2u].z, c < chunkEnd);
+            counts[k] = select(0u, chunks[(u32(uParams.uChunkBase) + c) * 2u].z & 0x7fu, c < chunkEnd);
             total += counts[k];
         }
     }
@@ -469,9 +531,11 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
     let singleValid = singles && single < min(counter[objectWord + 1u], u32(uParams.uChunkCapacity));
     let chunk = select(u32(uParams.uChunkBase) + chunkIndex, u32(uParams.uChunkBase) + u32(uParams.uChunkCapacity) - 1u - single, singles);
     let e = select(vec4<u32>(0u), chunks[chunk * 2u], inChunk || singleValid);
+    // its band's fade (\`appendChunks\`; one by each part's distance resolved at its center below, \`levelCodeAt\`)
+    var fade = e.z >> 7u;
     // the chunk's level and stride: its \`j\`-th sphere is item \`e.y + j * stride\`
     let level = e.w & 3u;
-    let i = select(e.y + j * (e.w >> 2u), e.y, singles);
+    let i = select(e.y + j * ((e.w & ${CulledRegionAnyLevel - 1}u) >> 2u), e.y, singles);
     // the thread's sphere, drawn here where small, queued for the workgroup where large (no return before the barrier)
     var valid = inChunk || singleValid;
     let instance = chunks[chunk * 2u + 1u];
@@ -496,10 +560,25 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
     if (valid) { radius = sphereSize(i, group, instance, e.x) * poseScale * objectScale * uParams.uModelScale; }
     let scale = bitcast<f32>(instance.w);
     if (valid && levelActive(level)) {
-        let l = lodAt(cameraDistance(model), uParams.uLevels[level].xyz, scale);
-        if (l.culled) { valid = false; }
-        radius *= l.factor;
+        // spread by the instance's placement, as the vertex stage's (\`assign_lod_factor\`)
+        let spread = levelSpreadAt(vec3<f32>(rows[0].w, rows[1].w, rows[2].w));
+        // a merged member's own range of the level (its starts, as the vertex stage's \`memberLodRange\`), else the object's
+        var range = uParams.uLevels[level].xyz;
+        if (uParams.uLodView.w != 0.0) {
+            let starts = slotSegmentLevelStarts(u32(slotSegment(e.x).w));
+            if (starts[0] > 0.0) {
+                range = vec3<f32>(memberLodRange(starts, i32(level), uParams.uLodView.xy, uParams.uLodView.z), range.z);
+            }
+        }
+        let l = lodAt(cameraDistance(model) * spread, vec3<f32>(range.xy, levelOverlap(range.x, range.z)), scale);
+        // a page store's at the level its cull picked, at its scale (\`assign_lod_factor\`); one of any distance too
+        let picked = slotPaged() || e.w >= ${CulledRegionAnyLevel}u;
+        if (l.culled && !picked) { valid = false; }
+        radius *= select(l.factor, scale, picked);
     }
+    // a band side drawn at its size (\`levelSizeFactor\`), as the impostors'; a band by each part's at its center
+    fade = levelCodeAt(fade, cameraDistance(model));
+    radius *= levelSizeFactor(levelFadeOf(fade));
 
     // clipped per pixel only where the sphere reaches a clip object's surface
     var clipPixels = false;
@@ -514,7 +593,9 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
     var hi = vec2<i32>(-1);
     if (valid) {
         let b = spherePixelBounds(c, radius, uParams.uProjection, viewport);
-        if (rasterizesSphere(c, radius, uParams.uNear, b, uParams.uMaxRadius)) {
+        // (one at the coarsest level for want of room there however large: the impostors do not draw it)
+        let maxRadius = select(uParams.uMaxRadius, 1e9, e.w >= ${CulledRegionAnyLevel}u);
+        if (rasterizesSphere(c, radius, uParams.uNear, b, maxRadius)) {
             // the pixels whose centers lie within the bounds
             lo = max(vec2<i32>(ceil(b.xy - 0.5)), vec2<i32>(0));
             hi = min(vec2<i32>(floor(b.zw - 0.5)), vec2<i32>(viewport) - 1);
@@ -529,16 +610,16 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
             let q = WorkgroupSizeX - 1u - atomicAdd(&wgLargeCount, 1u);
             wgLargeSphere[q] = vec4<f32>(c, radius);
             wgLargeBounds[q] = vec4<i32>(lo, hi);
-            wgLargeInfo[q] = vec4<u32>(id, bitcast<u32>(flag), select(0u, 1u, clipPixels), 0u);
+            wgLargeInfo[q] = vec4<u32>(id, bitcast<u32>(flag), select(0u, 1u, clipPixels) | (fade << 1u), 0u);
         } else if (pixels > 1u) {
             // their pixels in a row (at most 64 * 4096: 25 bits)
             let packed = atomicAdd(&wgSharedCount, (1u << 25u) | pixels);
             let q = packed >> 25u;
             wgLargeSphere[q] = vec4<f32>(c, radius);
             wgLargeBounds[q] = vec4<i32>(lo, hi);
-            wgLargeInfo[q] = vec4<u32>(id, bitcast<u32>(flag), select(0u, 1u, clipPixels), packed & 0x1ffffffu);
+            wgLargeInfo[q] = vec4<u32>(id, bitcast<u32>(flag), select(0u, 1u, clipPixels) | (fade << 1u), packed & 0x1ffffffu);
         } else {
-            rasterPixel(lo, c, radius, id, flag, clipPixels);
+            rasterPixel(lo, c, radius, id, flag, clipPixels, fade);
         }
     }
 
@@ -558,7 +639,7 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
         let width = u32(bounds.z - bounds.x + 1);
         let k = p - info.w;
         let px = bounds.xy + vec2<i32>(i32(k % width), i32(k / width));
-        rasterPixel(px, sphere.xyz, sphere.w, info.x, bitcast<i32>(info.y), info.z != 0u);
+        rasterPixel(px, sphere.xyz, sphere.w, info.x, bitcast<i32>(info.y), (info.z & 1u) != 0u, info.z >> 1u);
     }
     let n = atomicLoad(&wgLargeCount);
     for (var l = 0u; l < n; l++) {
@@ -570,7 +651,7 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
         let total = width * u32(bounds.w - bounds.y + 1);
         for (var p = lid; p < total; p += WorkgroupSizeX) {
             let px = bounds.xy + vec2<i32>(i32(p % width), i32(p / width));
-            rasterPixel(px, sphere.xyz, sphere.w, info.x, bitcast<i32>(info.y), info.z != 0u);
+            rasterPixel(px, sphere.xyz, sphere.w, info.x, bitcast<i32>(info.y), (info.z & 1u) != 0u, info.z >> 1u);
         }
     }
 }
@@ -578,9 +659,11 @@ fn rasterRound(r: u32, lid: u32, local: u32, singles: bool, objectWord: u32, chu
 
 /**
  * A raster record's blocks of \`WorkgroupSizeX\` instances (\`uRecordCount\` records from \`uRecordBase\`; a record of no
- * region, its first none, none): what \`sphere-raster-regions\` dispatches a workgroup each
+ * region, its first none, none): what \`sphere-raster-regions\` dispatches a workgroup each; the chunks they take at the
+ * least counted (\`leastChunks\`)
  */
 export const sphere_raster_blocks_wgsl = /* wgsl */ `
+${sphere_raster_least_wgsl}
 @compute @workgroup_size(WorkgroupSizeX)
 fn main(@builtin(global_invocation_id) gid: vec3u) {
     let r = gid.x;
@@ -589,6 +672,12 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     let o = (u32(uParams.uRecordBase) + r) * words;
     let count = select(records[o + 1u], 0u, records[o + words - 1u] == 0xffffffffu);
     blocks[r] = (count + 63u) / 64u;
+    if (count == 0u) { return; }
+    let segments = u32(uParams.uSegmentCount);
+    var coarsest = (u32(uParams.uRecordBase + uParams.uRecordCount) - segments + r % segments) * words;
+    while (coarsest > o && records[coarsest] == 0u) { coarsest -= segments * words; }
+    let least = leastChunks(records[o] / 6u, records[coarsest] / 6u);
+    atomicAdd(&counter[u32(uParams.uObjectIndex) * ${SphereRasterCounterWords}u + 6u], count * least);
 }
 `;
 

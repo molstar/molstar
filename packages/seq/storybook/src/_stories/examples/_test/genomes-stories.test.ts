@@ -579,12 +579,12 @@ describe('Examples/Genomes, headless', () => {
     expect(lay.encoding).toBe('points');
     expect(lay.domain).toEqual([0, GenomeWide]);
     // both lines drawn, the dashed one at 7.3 (the domain's top, under the headroom) and the dotted at 5, each labelled
-    expect([...lay.ref.shown.slice(0, 2)]).toEqual([1, 1]);
+    expect([...lay.ref!.shown.slice(0, 2)]).toEqual([1, 1]);
     const y = (at: number) => lay.box.y + lay.box.height - (at / GenomeWide) * 0.9 * lay.box.height;
-    expect(lay.ref.y[0]).toBeCloseTo(y(GenomeWide), 3);
-    expect(lay.ref.y[1]).toBeCloseTo(y(Suggestive), 3);
-    expect([...lay.ref.labelShown.slice(0, 2)]).toEqual([1, 1]);
-    expect(lay.ref.text.slice(0, 2)).toEqual(['genome-wide · 7.3', 'suggestive · 5']);
+    expect(lay.ref!.y[0]).toBeCloseTo(y(GenomeWide), 3);
+    expect(lay.ref!.y[1]).toBeCloseTo(y(Suggestive), 3);
+    expect([...lay.ref!.labelShown.slice(0, 2)]).toEqual([1, 1]);
+    expect(lay.ref!.text.slice(0, 2)).toEqual(['genome-wide · 7.3', 'suggestive · 5']);
     // the dots, then the lines (over the data), then the labels, all before the hover and the cursor
     const data = recordDrawLists(v.frame!.lists, ['data']).split('\n');
     const dashed = data.map((l, i) => (/dash/.test(l) ? i : -1)).filter((i) => i >= 0);
@@ -594,7 +594,7 @@ describe('Examples/Genomes, headless', () => {
     expect(data.join('\n')).toContain('genome-wide');
     expect(recordDrawLists(v.frame!.lists, ['labels'])).not.toContain('genome-wide');
     // never hit: a point on the line hits the layer's position as anywhere on the well
-    expect(v.hit(lay.box.x + 10, lay.ref.y[0])?.position).toBeDefined();
+    expect(v.hit(lay.box.x + 10, lay.ref!.y[0])?.position).toBeDefined();
     await bothThemes(v);
   });
 

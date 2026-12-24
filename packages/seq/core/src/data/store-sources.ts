@@ -11,7 +11,7 @@ import { checkCoverage } from './seq-format.js';
 import { sidedName } from './store-wants.js';
 import { type SummarySettings, summariesBuilding, summaryBytes, withSummaries } from './summaries.js';
 
-// The data store's sources (_spec/README.md "Data", Store): each attached source checked and summarized, its systems'
+// The data store's sources (_spec/store.md "Data", Store): each attached source checked and summarized, its systems'
 // names, the nodes its coverage brought; a source's values channels made when a tile of one is read (Channels); and
 // what a new reading (Reattach) leaves of the old one's tiles: the keys they brought, kept by identity while held and
 // replaced when served again, removed when the tile that brought one is read without it.

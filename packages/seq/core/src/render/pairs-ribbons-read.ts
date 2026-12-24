@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge's reads of a source's pairs (_spec/README.md "Render", Bridges: what is read, and at which level): each side
+// A bridge's reads of a source's pairs (_spec/render-bridges.md "Render", Bridges: what is read, and at which level): each side
 // its own window at its own level, on the systems it shows (over assemblies, each block's own); the near side (the
 // finer) its `R`, the drawn-once rule's ranges by system; each side's pending stretches the hatch along its edge
 // (EC-169). Part of the bridge chunk.
@@ -181,7 +181,7 @@ function windowsOf(lay: RibbonsLay, state: NonNullable<(typeof BridgeHooks)['sta
 }
 
 /**
- * The drawn-once rule's ranges (_spec/README.md "Render", Bridges): the near side the finer (its coarsest read; items
+ * The drawn-once rule's ranges (_spec/render-bridges.md "Render", Bridges): the near side the finer (its coarsest read; items
  * finest), the bridge's `a` on a tie; `R` its windows (each system's as its read read them: `dataRegions`, sorted and
  * merged) widened outward to the far level's grid; the far side's windows. A few ranges a system (EC-33).
  */

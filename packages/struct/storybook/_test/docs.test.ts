@@ -157,7 +157,7 @@ describe('the Docs pages', () => {
     const bad: string[] = [];
     let found = 0;
     for (const f of pages)
-      for (const m of text(f).matchAll(/`([\w/.-]+\/_spec\/README\.md) › ([^`]+)`/g)) {
+      for (const m of text(f).matchAll(/`([\w/.-]+\/_spec\/[\w-]+\.md) › ([^`]+)`/g)) {
         found++;
         const chain = m[2].split(' › ');
         if (!hasChain(headings(m[1]), chain)) bad.push(`${f}: ${m[1]} › ${m[2]}`);
@@ -168,8 +168,8 @@ describe('the Docs pages', () => {
     const unparsed: string[] = [];
     for (const f of pages) {
       const t = text(f);
-      const mentions = t.match(/_spec\/README\.md/g)?.length ?? 0;
-      const cites = [...t.matchAll(/`([\w/.-]+\/_spec\/README\.md) › ([^`]+)`/g)].length;
+      const mentions = t.match(/_spec\/[\w-]+\.md/g)?.length ?? 0;
+      const cites = [...t.matchAll(/`([\w/.-]+\/_spec\/[\w-]+\.md) › ([^`]+)`/g)].length;
       if (mentions !== cites) unparsed.push(`${f}: ${mentions} mentions, ${cites} citations read`);
     }
     expect(unparsed).toEqual([]);

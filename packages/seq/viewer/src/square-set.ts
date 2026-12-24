@@ -6,7 +6,7 @@
 
 import type { SquareGripAxis, SquareNavigator } from '@molstar/seq-core/render/navigator-square';
 
-// The square over a set (_spec/README.md "Composition", Navigators, The square over a set): one section on both axes
+// The square over a set (_spec/composition.md "Composition", Navigators, The square over a set): one section on both axes
 // with `navigator.switch: include` (a ring's square), its window the blocks the section shows. The run's box is dragged
 // along the diagonal (a move) or by an edge or corner (a resize), snapped to whole blocks, drawn as a preview while it
 // runs and written once on release (one patch, one undo step); a click on a cell shows its pair, on a label its block,

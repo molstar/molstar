@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2017-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2017-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -29,6 +29,7 @@ import { assertUnreachable, type NumberArray } from '@molstar/core/util/type-hel
 import type { Euler } from './euler.js';
 import { Mat4 } from './mat4.js';
 import { clamp } from '../../interpolate.js';
+import { keyedUniform } from '@molstar/core/data/util/hash-functions';
 
 interface Quat extends Array<number> {
   [d: number]: number;
@@ -420,6 +421,20 @@ namespace Quat {
   export function fromBasis(out: Quat, x: Vec3, y: Vec3, z: Vec3) {
     Mat4.fromBasis(m4tmp, x, y, z);
     return fromMat4(out, m4tmp);
+  }
+
+  /**
+   * A uniformly distributed unit quaternion from the keyed draws `draw` to `draw + 2` (`keyedUniform`): the same for a
+   * seed and a key in any order. By Shoemake's subgroup method ("Uniform random rotations", Graphics Gems III, 1992):
+   * uniform components, normalized, would favour the rotations towards a cube's corners.
+   */
+  export function fromKeyedUniform(out: Quat, seed: number, key: number, draw = 0): Quat {
+    const u = keyedUniform(seed, key, draw);
+    const a = 2 * Math.PI * keyedUniform(seed, key, draw + 1);
+    const b = 2 * Math.PI * keyedUniform(seed, key, draw + 2);
+    const r = Math.sqrt(1 - u);
+    const s = Math.sqrt(u);
+    return set(out, r * Math.sin(a), r * Math.cos(a), s * Math.sin(b), s * Math.cos(b));
   }
 
   export function clone(a: Quat) {

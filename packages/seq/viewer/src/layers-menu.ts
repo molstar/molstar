@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Layers menu's two closing entries (_spec/README.md "Legends", A layer's eye; "Behaviors", Headers): a menu of
+// The Layers menu's two closing entries (_spec/commands.md "Legends", A layer's eye; "Behaviors", Headers): a menu of
 // several layers, the track header's and the legend's alike, ends with a separator, "Show all" and "Hide all". DOM-free,
 // so both menus read one rule: each is one command over the layers it lists (one patch, one undo step), disabled with
 // its reason when it would change nothing.

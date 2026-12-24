@@ -14,7 +14,8 @@ import { Button } from '@molstar/ui/components/button/button';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { Icon } from '@molstar/ui/components/icon/icon';
 import type { Child } from '@molstar/ui/dom';
-import { ViewEmpty, ViewHeading, ViewRow, ViewStack, ViewToolbar } from '@molstar/ui/shell/view-frame';
+import { ViewEmpty, ViewHeading, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { ViewRow } from '@molstar/ui/components/view/row';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { ActionBar, ActionToolbar, Docked, Hint, type MockAction, MockPage, mocks, Place, View } from './support.js';
 

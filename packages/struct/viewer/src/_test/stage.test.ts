@@ -17,9 +17,21 @@ import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge
 import { DefaultStagePaneBox } from '../spec.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
-import { defaultPlugin, ligandsCif, load1cbs, manualTimers, microtasks, mountViewer } from './fixture.js';
+import {
+  defaultPlugin,
+  holdStyles,
+  ligandsCif,
+  load1cbs,
+  manualTimers,
+  microtasks,
+  mountViewer,
+  labelsOf,
+  nowOf,
+} from './fixture.js';
 
 // The stage and its chrome (viewer › Stage): a test per row, F-SHELL-11…17.
+
+holdStyles();
 
 let plugin: StructPlugin;
 beforeAll(async () => {
@@ -54,14 +66,14 @@ describe('the stage and its chrome', () => {
     const status = m.viewer.status;
     await load1cbs(plugin);
     expect(status.current.value?.kind).toBe('success');
-    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Undo']);
-    status.current.value!.actions![0].run();
+    expect(labelsOf(plugin, status.current.value?.actions)).toEqual(['Undo']);
+    nowOf(plugin, status.current.value!.actions![0]).run!();
     await plugin.settle();
     await microtasks();
-    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Redo']);
+    expect(labelsOf(plugin, status.current.value?.actions)).toEqual(['Redo']);
     await run('data.load-url', { url: 'fixture:missing.cif' });
     expect(status.current.value?.kind).toBe('error');
-    expect(status.current.value?.actions?.map((a) => a.label)).toEqual(['Retry', 'Show']);
+    expect(labelsOf(plugin, status.current.value?.actions)).toEqual(['Retry', 'Show']);
     // a failed navigation shows too (every failure lands here); a successful one says nothing
     await run('view.open', { view: 'nope' });
     expect(status.current.value).toMatchObject({ kind: 'error' });
@@ -77,7 +89,7 @@ describe('the stage and its chrome', () => {
       ['error', 'data'],
     ]);
     // Show opens History, the Log under its steps at its problems
-    status.current.value!.actions![1].run();
+    nowOf(plugin, status.current.value!.actions![1]).run!();
     await microtasks();
     expect(m.viewer.shell.card.value).toBeUndefined();
     expect(findView(m.viewer.shell.layout.value, 'core.tab.history')?.group.active).toBe('core.tab.history');
@@ -191,8 +203,8 @@ describe('the stage and its chrome', () => {
     type T = { id: string; label: string; cancellable: boolean; started: number; holds?: boolean; progress?: unknown };
     const tasks = new State<T[]>([]);
     const fake = {
-      events: { command: new Subject() },
-      commands: { get: () => undefined, run: vi.fn() },
+      events: { command: new Subject(), history: new Subject() },
+      commands: { get: () => undefined, run: vi.fn(), outcomes: new Subject() },
       config: { reporting: { tasks: { showAfterMs: 500 } } },
       models: { tasks: { list: tasks, cancel } },
     } as unknown as StructPlugin;
@@ -463,7 +475,8 @@ describe('the stage and its chrome', () => {
     timers.runAll();
     await plugin.settle();
     const kept = () =>
-      (plugin.models.settings.group('layout').value as { panes?: Record<string, { floating: boolean }> }).panes;
+      (plugin.models.settings.group('layout').value as { shell?: { places?: Record<string, { floating: boolean }> } })
+        .shell?.places;
     expect(kept()?.['ext.pane.pae']).toMatchObject({ floating: true, rect: { x: 100, y: 40 } });
     expect((await run('view.dock', { pane: 'pae' })).ok).toBe(true);
     await microtasks();
@@ -539,6 +552,7 @@ describe('the stage and its chrome', () => {
     await run('view.pop-out', { pane: 'ext.pane.a' });
     expect(win('ext.pane.a')).toMatchObject({ x: inset, y: inset });
     // narrower than the box and its insets: the left and the right coincide, still the top row
+    await run('view.close', { pane: 'ext.pane.a' });
     shell.setArea(430, 700);
     await run('view.open', { view: 'ext.pane.b' });
     await run('view.pop-out', { pane: 'ext.pane.b' });

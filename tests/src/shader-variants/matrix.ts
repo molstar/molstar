@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Color } from '@molstar/core/util/color';
@@ -31,13 +32,13 @@ import { getGlslProgramNames } from '@molstar/graphics/gl/webgl/programs';
 import { isWebGPUContext, type WebGPUContext } from '@molstar/graphics/gl/contexts/webgpu';
 import { getWgslKernelNames } from '@molstar/graphics/gl/webgpu/shader/kernels';
 import { getWgslProgramNames } from '@molstar/graphics/gl/webgpu/shader/programs';
-import type { PluginContext } from '@molstar/plugin/context';
-import { createStructureRepresentationParams } from '@molstar/plugin/state/helpers/structure-representation-params';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
-import { getSnapshotsPrecompileList, getTreePrecompileList } from '@molstar/plugin/state/precompile';
+import type { PluginContext } from '@molstar/engine/context';
+import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
+import { getSnapshotsPrecompileList, getTreePrecompileList } from '@molstar/engine/state/precompile';
 import { uniqueSignatures as unique } from '@molstar/graphics/repr/signatures';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
 
 // The variants of the shaders that scenes reach: the precompile lists
 // (object signatures, `getTreePrecompileList`) and the canvas props of three sources, the default presets, the
@@ -116,9 +117,9 @@ export const MVSDocuments = [
   'data/examples/mvs/1h9t_domain_colors.mvsj',
   'data/examples/mvs/1h9t_domain_labels.mvsj',
   'data/examples/mvs/kinase-story.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/exosome.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/features.mvsj',
-  'packages/mvs/runtime/src/_test/fixtures/motm1.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/exosome.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/features.mvsj',
+  'packages/struct/mvs/runtime/src/_test/fixtures/motm1.mvsj',
 ] as const;
 
 /**
@@ -143,7 +144,7 @@ export async function getMVSSource(plugin: PluginContext, read: ReadFile): Promi
     } catch {
       // applying the first snapshot fails without its data; the snapshots are made by then
     }
-    const snapshots = plugin.managers.snapshot.state.entries.map((e) => e.snapshot).toArray();
+    const snapshots = plugin.managers.snapshot.state.entries.toArray().map((e) => e.snapshot);
     if (snapshots.length === 0) throw new Error(`no snapshots from '${name}'`);
     const derived = getSnapshotsPrecompileList(plugin, snapshots);
     signatures.push(...derived.list.objects);

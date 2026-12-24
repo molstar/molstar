@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The query forms' issue codes (_spec/README.md "Queries", Issues). Bounds, cancellation and deadlines use the
+// The query forms' issue codes (_spec/themes-and-queries.md "Queries", Issues). Bounds, cancellation and deadlines use the
 // tree's codes (`repr.tree.address.*`), as a selection does.
 
 import { defineIssues } from '@molstar/core/repr/tree';

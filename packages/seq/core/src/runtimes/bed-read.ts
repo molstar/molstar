@@ -46,7 +46,7 @@ const EmptyIntervals: Intervals = {
 };
 import { decodeText } from './internal/text.js';
 
-// What the BED family's whole and region reads share (_spec/README.md "Data", BED family): data lines into items or
+// What the BED family's whole and region reads share (_spec/data-formats.md "Data", BED family): data lines into items or
 // intervals, and the answer of a request from them, so a region read equals the whole read clipped.
 
 export const BedFormats = ['bed', 'bedgraph', 'bedpe', 'chrom-sizes'] as const;

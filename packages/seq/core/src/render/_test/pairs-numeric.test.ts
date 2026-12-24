@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A pairs node's numeric extra columns (_spec/README.md "Resolve", Pairs and grids; "Render", the pairs layer): kept as
+// A pairs node's numeric extra columns (_spec/resolve.md "Resolve", Pairs and grids; "Render", the pairs layer): kept as
 // numbers beside the text ones, read by the layer's color channel as numbers (a continuous scale over an occupancy).
 
 import { createSeqSpec, theme } from '@molstar/seq-core/lang';

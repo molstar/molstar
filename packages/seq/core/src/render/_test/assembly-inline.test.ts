@@ -15,7 +15,7 @@ import { recordDrawLists } from '../record.js';
 import { hitView } from '../tracks-hit.js';
 import { settle } from './helpers.js';
 
-// Inline pairs, grids and matrices over an assembly (_spec/README.md "Resolve", Assemblies: data over an assembly):
+// Inline pairs, grids and matrices over an assembly (_spec/resolve.md "Resolve", Assemblies: data over an assembly):
 // each row names its sequences (`a_name`/`b_name`, `x_name`/`y_name`, `name`) through the names rule, and draws as the
 // same rows given per sequence by a source.
 

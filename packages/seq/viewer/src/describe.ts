@@ -7,7 +7,7 @@
 import type { RangesList } from '@molstar/seq-core/data';
 import type { Key, Location } from '@molstar/seq-core/query';
 import { DefaultNumbering, findNumbering, numberingIds } from '@molstar/seq-core/query';
-import { extentText } from '@molstar/seq-core/render/accessibility';
+import { extentText, systemName } from '@molstar/seq-core/render/accessibility';
 import {
   type GridLay,
   layerSource,
@@ -44,9 +44,9 @@ import { liftedStrand, liftPlaces } from './describe-lift.js';
 import type { HoverCard, HoverCardRow } from './hover-card.js';
 import { ViewerIssues } from './issues.js';
 
-// What a place is, in words (_spec/README.md "Input", Announcements; "Hover card"): one description that the live
+// What a place is, in words (_spec/behaviors.md "Input", Announcements; "Hover card"): one description that the live
 // region says and the hover card shows. A place (the hover's record, the keyboard cursor's cell) goes through the
-// card's providers in order (_spec/README.md "Hover card", Providers: the registry's `card-provider` entries, the
+// card's providers in order (_spec/composition.md "Hover card", Providers: the registry's `card-provider` entries, the
 // built-ins `BuiltInCardProviders`); each adds its part: rows of the card (a label and a value) and its words in the
 // sentence. The card's `text` is the sentence the announcer says, so a reader of the canvas and a reader of the live
 // region are told the same things. One describer a viewer (`describerFor`, by its spec model): the announcer and the
@@ -71,7 +71,7 @@ export interface RectPlace {
 }
 
 /**
- * The keyboard cursor's place (_spec/README.md "Input", Announcements): its cell, on a section of two axes with its row
+ * The keyboard cursor's place (_spec/behaviors.md "Input", Announcements): its cell, on a section of two axes with its row
  * (the row's label, a grid cell's two positions), or its row's header (the row alone).
  */
 export interface CursorPlace {
@@ -147,7 +147,7 @@ class Words implements CardReads {
 
   /** The description of a place in the last frame; undefined when it is in none of its sections. */
   describe(place: Place): HoverCard | undefined {
-    // a header's part: its entry's words alone (the card a title alone; _spec/README.md "Behaviors", Headers)
+    // a header's part: its entry's words alone (the card a title alone; _spec/behaviors.md "Behaviors", Headers)
     const t = place.target;
     if (t === 'header-slot' || t === 'header-state' || t === 'header-label' || t === 'section-header') {
       const h = this.headers?.(place);
@@ -261,7 +261,8 @@ class Words implements CardReads {
   // ---- what the sections read ----
 
   systemName(system: string): string {
-    return this._src.view.model.value.systems.get(system)?.name ?? system;
+    const model = this._src.view.model.value;
+    return systemName(model, system, this._src.store.currentOverlay(model));
   }
 
   /** An item's places through a map read by region, when several (`describe-lift.ts`). */
@@ -583,7 +584,7 @@ export function describerFor(src: DescribeSource): Describer {
 }
 
 /**
- * An export's `card` titles from a describer (_spec/README.md "Hover card", Export titles): each item's card, its title
+ * An export's `card` titles from a describer (_spec/composition.md "Hover card", Export titles): each item's card, its title
  * and its rows as plain text, a line each, as the composed providers give it at the item's middle.
  */
 export function cardTitles(describer: Describer): ItemTitle {
@@ -606,7 +607,7 @@ export function cardTitles(describer: Describer): ItemTitle {
 }
 
 /**
- * A viewer's card composed from its registry (_spec/README.md "Hover card", Providers): its `card-provider` entries by
+ * A viewer's card composed from its registry (_spec/composition.md "Hover card", Providers): its `card-provider` entries by
  * order, then name, a later one under a name replacing; a registry listing none keeps the built-ins (a spec written
  * before providers keeps its card). A composition without `seq:item` or `seq:place`, the hover contract's floor, is
  * said (`seq.viewer.card.floor`); a provider that throws has its rows dropped, said once (`seq.viewer.card.provider`).

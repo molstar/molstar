@@ -24,7 +24,7 @@ import { sidedName } from '@molstar/seq-core/data';
 import { PairDatum, type PairsPrep } from './pairs-lay.js';
 import type { PairsReadOptions } from './pairs-reader.js';
 
-// Pairs read by region (_spec/README.md "Render", The pairs layer: by region): the reader's (`pairs-reader.ts`) over a source's
+// Pairs read by region (_spec/render-bridges.md "Render", The pairs layer: by region): the reader's (`pairs-reader.ts`) over a source's
 // pairs, as held pairs are read. Two reads: bins at a pixel's level (`pairs.binPx`), always; items as items tiles at the
 // finest level whose tiles fit, asked once the bin pairs with an end in view sum to at most `pairs.maxArcs` and kept
 // while the items in view stay within `pairs.itemsHysteresis` × it. Bins draw until the items land (EC-169: pending is
@@ -160,7 +160,7 @@ export function sourceOn(over: AssemblyRegion, system: string, side: 'a' | 'b' |
 }
 
 /**
- * A bridge's read of a side's `R` (_spec/README.md "Render", Bridges: drawn once): the regions by data system, at the
+ * A bridge's read of a side's `R` (_spec/render-bridges.md "Render", Bridges: drawn once): the regions by data system, at the
  * near side's own level (`undefined`: items), never coarser than the far level, no gate; `wants`, the layer's others
  * this frame (`R`'s are asked only when they fit beside them).
  */
@@ -353,7 +353,7 @@ export function keepRead(r: number[], mode: number, level: number, entries: read
 }
 
 /**
- * Whether a row of entry `k` is that entry's to take, by the anchor rule (_spec/README.md "Render", The pairs layer: by
+ * Whether a row of entry `k` is that entry's to take, by the anchor rule (_spec/render-bridges.md "Render", The pairs layer: by
  * region): a tile holds every row with an end on the layer's system in it, so a row is taken by the first loaded tile
  * (by start) that holds it; `as`, `ae` its `a` end when on the system (else NaN), `bs`, `be` its `b` end.
  */
@@ -558,7 +558,7 @@ function fromBins(entries: readonly Loaded[], level: number, region: PairsRegion
 
 /**
  * The layer's prep over the frame's pairs, its index by key, its elements made on hit: items read by region filtered by
- * the layer's base and filter as they land (_spec/README.md "Themes", Filters; its filter's rows counted); bins (a
+ * the layer's base and filter as they land (_spec/themes-and-queries.md "Themes", Filters; its filter's rows counted); bins (a
  * `level`) every one shown, a bin having no fields to read.
  */
 export function withData(

@@ -13,8 +13,8 @@ import { CustomStructureProperty } from '@molstar/model/props/common/custom-stru
 import { type ElementIndex, type EntityIndex, Model, Structure, Unit } from '@molstar/model/model/structure';
 import { Assembly, Symmetry } from '@molstar/model/model/structure/model/properties/symmetry';
 import { partitionUntransformedUnits } from '@molstar/model/model/structure/structure/util/unit-merging';
-import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/plugin/state/objects';
-import { PluginContext } from '@molstar/plugin/context';
+import { PluginStateObject as PSO, PluginStateTransform } from '@molstar/engine/state/objects';
+import { PluginContext } from '@molstar/engine/context';
 import { StateTransformer } from '@molstar/core/state/transformer';
 import { Task } from '@molstar/core/task';
 import { deepEqual } from '@molstar/core/util';

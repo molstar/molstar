@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A bridge laid out and drawn (_spec/README.md "Render", Bridges): its band between its sides, a ribbon a pair with its
+// A bridge laid out and drawn (_spec/render-bridges.md "Render", Bridges): its band between its sides, a ribbon a pair with its
 // ends at the data's positions, crossed by GA's rule (EC-206), a stub, an unplaced pair said, the hit closed form.
 
 import { describe, expect, it } from 'vitest';

@@ -4,8 +4,8 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { describe, expect, it } from 'vitest';
-import { countingSortIndices, radixSort, radixSortIndices } from '../sort.js';
+import { describe, expect, it, vi } from 'vitest';
+import { countingSortIndices, type RadixSortScratch, radixSort, radixSortIndices } from '../sort.js';
 
 function randomUints(n: number, max: number) {
   const data = new Uint32Array(n);
@@ -116,6 +116,56 @@ describe('radixSortIndices', () => {
     expect(Array.from(radixSortIndices(new Uint32Array(0)))).toEqual([]);
     expect(Array.from(radixSortIndices(Uint32Array.of(7)))).toEqual([0]);
     expect(Array.from(radixSortIndices(new Uint32Array(4)))).toEqual([0, 1, 2, 3]);
+  });
+
+  it('sorts as without its scratch, given one: its arrays reused, grown to the largest, none of the keys made', () => {
+    const scratch: RadixSortScratch = {};
+    // the small path (1 to 4 passes) and the bucket path, a smaller sort after a larger one, a too-small field grown
+    for (const [n, max] of [
+      [500, 2 ** 8],
+      [500, 2 ** 24],
+      [70_000, 2 ** 27],
+      [3000, 2 ** 21],
+      [70_000, 2 ** 31],
+      [80_000, 2 ** 20],
+    ]) {
+      const keys = keysOf(n, max);
+      expect(Array.from(radixSortIndices(keys, max - 1, scratch))).toEqual(Array.from(radixSortIndices(keys, max - 1)));
+    }
+    expect(scratch.out!.length).toBe(80_000);
+    scratch.indices = new Int32Array(10);
+    const keys = keysOf(70_000, 2 ** 27);
+    expect(Array.from(radixSortIndices(keys, 2 ** 27 - 1, scratch))).toEqual(
+      Array.from(radixSortIndices(keys, 2 ** 27 - 1)),
+    );
+    expect(scratch.indices.length).toBe(70_000);
+
+    // with the scratch at its largest: no array of the keys' size made, on either path
+    let made = 0;
+    class CountedInt32 extends Int32Array {
+      constructor(...args: [number]) {
+        super(...args);
+        if (this.length >= 3000) made++;
+      }
+    }
+    class CountedUint32 extends Uint32Array {
+      constructor(...args: [number]) {
+        super(...args);
+        if (this.length >= 3000) made++;
+      }
+    }
+    const small = keysOf(3000, 2 ** 21);
+    vi.stubGlobal('Int32Array', CountedInt32);
+    vi.stubGlobal('Uint32Array', CountedUint32);
+    try {
+      radixSortIndices(keys, 2 ** 27 - 1, scratch);
+      radixSortIndices(small, 2 ** 21 - 1, scratch);
+      expect(made).toBe(0);
+      radixSortIndices(small, 2 ** 21 - 1);
+      expect(made).toBe(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

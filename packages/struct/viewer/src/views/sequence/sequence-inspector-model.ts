@@ -20,7 +20,7 @@ import {
   type SequenceChain,
   type SequenceStyle,
   type StructSequenceModel,
-} from '@molstar/struct-plugin/default';
+} from '@molstar/struct-plugin/features/sequence/index';
 import { bandTrackList, followsState, sequenceFacts, showsEverything, toggledKinds } from './sequence-menu.js';
 
 export interface SequenceInspectorHost {

@@ -6,9 +6,9 @@
 
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PdbProvider } from '@molstar/plugin/state/formats/trajectory/pdb';
-import { MmcifProvider } from '@molstar/plugin/state/formats/trajectory/mmcif';
-import { DataFormatRegistry } from '@molstar/plugin/state/formats/registry';
+import { PdbProvider } from '@molstar/engine/state/formats/trajectory/pdb';
+import { MmcifProvider } from '@molstar/engine/state/formats/trajectory/mmcif';
+import { DataFormatRegistry } from '@molstar/engine/state/formats/registry';
 import type { StructPlugin } from '../../plugin.js';
 import type { LazyStructExtension } from '../../spec.js';
 import { testStructPlugin } from '../../testing.js';

@@ -10,6 +10,8 @@
 
 import { Camera } from './features/camera/index.js';
 import { Canvas } from './features/canvas/index.js';
+import { AntialiasingPart } from './features/canvas/parts/antialiasing.js';
+import { MultiSamplePart } from './features/canvas/parts/multi-sample.js';
 import { Component } from './features/component/index.js';
 import { Core } from './features/core/index.js';
 import { Data } from './features/data/index.js';
@@ -24,7 +26,10 @@ import { Structure } from './features/structure/index.js';
 import { Session } from './session/index.js';
 import type { StructPluginSpec } from './spec.js';
 
-/** What loads and draws a structure with nothing optional. The areas' minimal features join it at their merges. */
+/**
+ * What loads and draws a structure with nothing optional; of the canvas's parts, those that smooth the edges (plugin ›
+ * Canvas › Parts). The areas' minimal features join it at their merges.
+ */
 export function MinimalStructPluginSpec(): StructPluginSpec {
   // the read policy wraps the assets port and the settings are always there (plugin › Composition, Built-in features)
   return {
@@ -37,7 +42,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Structure,
       Component,
       Representation,
-      Canvas,
+      Canvas.with({ parts: [AntialiasingPart, MultiSamplePart] }),
       Camera,
       Export,
       Session,

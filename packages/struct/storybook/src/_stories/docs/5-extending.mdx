@@ -79,10 +79,10 @@ a config item) through a registrar that undoes everything when the extension goe
 Extensions are **trusted**: they are code the host chose, running in the page as the person, with no sandbox. What the
 plugin judges is what comes in as data (a file, a URL, a session, a link), never a composed part.
 
-Specs: `packages/struct/plugin/_spec/README.md › Extensions`,
-`packages/struct/plugin/_spec/README.md › Extensions › Engine hook`,
-`packages/struct/plugin/_spec/README.md › Extensions › Mount`,
-`packages/struct/plugin/_spec/README.md › Extensions › Trust`.
+Specs: `packages/struct/plugin/_spec/security.md › Extensions`,
+`packages/struct/plugin/_spec/security.md › Extensions › Engine hook`,
+`packages/struct/plugin/_spec/security.md › Extensions › Mount`,
+`packages/struct/plugin/_spec/security.md › Extensions › Trust`.
 
 ## The places
 
@@ -114,8 +114,8 @@ load **formats**, **tools** (a mode that takes the canvas), and **sequence track
 A part that fails never takes the shell down: a condition that throws leaves its entry out, a view whose mount throws
 draws nothing, each said once in the log.
 
-Specs: `packages/struct/viewer/_spec/README.md › Places`,
-`packages/struct/plugin/_spec/README.md › Extensions › Places`, `packages/struct/viewer/_spec/README.md › Composition`.
+Specs: `packages/struct/viewer/_spec/frame.md › Places`,
+`packages/struct/plugin/_spec/security.md › Extensions › Places`, `packages/struct/viewer/_spec/frame.md › Composition`.
 The stories: [Places › Every place](?path=/story/struct-viewer-places--every-place),
 [Places › Pane floating](?path=/story/struct-viewer-places--pane-floating).
 
@@ -148,8 +148,8 @@ chunks (`chunkView(() => import(...))`), so the start carries ids, labels and co
 Scene row shows as a placeholder with the part's state; a failed load keeps the stub, says why, and offers Retry. A
 chunk gone after a deploy says "A newer version is available: reload".
 
-Specs: `packages/struct/plugin/_spec/README.md › Extensions › Lazy`,
-`packages/struct/viewer/_spec/README.md › Composition`, `packages/extensions/zenodo/_spec/README.md › Plugin part`. The
+Specs: `packages/struct/plugin/_spec/security.md › Extensions › Lazy`,
+`packages/struct/viewer/_spec/frame.md › Composition`, `packages/extensions/zenodo/_spec/README.md › Plugin part`. The
 stories: the lazy extensions at each state,
 [Assembly symmetry › Row](?path=/story/struct-viewer-extensions-assembly-symmetry--row) (the stub's row, not loaded),
 [Fetching](?path=/story/struct-viewer-extensions-assembly-symmetry--fetching),
@@ -167,8 +167,8 @@ The same mechanisms change what is built in, without copying the default composi
   gesture does; a host may replace a behavior under its id.
 - **The viewer spec**: the order lists and overrides move, rename or remove a tab, a card or a toolbar button.
 
-Specs: `packages/struct/plugin/_spec/README.md › Composition › Parts`,
-`packages/struct/plugin/_spec/README.md › Behaviors › Composed`.
+Specs: `packages/struct/plugin/_spec/architecture.md › Composition › Parts`,
+`packages/struct/plugin/_spec/architecture.md › Behaviors › Composed`.
 
 ## Where next
 

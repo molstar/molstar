@@ -8,9 +8,9 @@
 // the engine's queries where it has them. A feature adds its own (`StructFeature.targets.keywords`). Read in any case
 // and number (`Ligands`, `ions`).
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
-import { all } from '@molstar/plugin/state/queries/structure/basic';
-import { disulfideBridges, nosBridges } from '@molstar/plugin/state/queries/structure/bond';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
+import { all } from '@molstar/engine/state/queries/structure/basic';
+import { disulfideBridges, nosBridges } from '@molstar/engine/state/queries/structure/bond';
 import {
   complement,
   covalentlyBonded,
@@ -20,8 +20,8 @@ import {
   surroundingLigands,
   surroundings,
   wholeResidues,
-} from '@molstar/plugin/state/queries/structure/manipulate';
-import { aromaticRing, nonStandardPolymer, ring } from '@molstar/plugin/state/queries/structure/residue';
+} from '@molstar/engine/state/queries/structure/manipulate';
+import { aromaticRing, nonStandardPolymer, ring } from '@molstar/engine/state/queries/structure/residue';
 import {
   backbone,
   beta,
@@ -29,7 +29,7 @@ import {
   sidechain,
   sidechainWithTrace,
   trace,
-} from '@molstar/plugin/state/queries/structure/structure';
+} from '@molstar/engine/state/queries/structure/structure';
 import {
   branched,
   coarse,
@@ -41,7 +41,7 @@ import {
   polymer,
   protein,
   water,
-} from '@molstar/plugin/state/queries/structure/type';
+} from '@molstar/engine/state/queries/structure/type';
 import type { ScriptExpression, TargetKeyword } from './types.js';
 
 const kw = (

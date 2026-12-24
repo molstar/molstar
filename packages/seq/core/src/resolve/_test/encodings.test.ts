@@ -207,6 +207,47 @@ describe('maps: codon (EC-15 to EC-18)', () => {
     expect(codonPairs('R', 'AGA', false, GeneticCodes[2])).toBe(false);
     expect(codonPairs('M', 'ATA', true, GeneticCodes[2])).toBe(true);
     expect(codonPairs('M', 'GTG', true, GeneticCodes[11])).toBe(true);
+    // the mold mitochondrial and mollicutes' code (4): TGA is W, TTA a start
+    expect(translateCodon('TGA', GeneticCodes[4])).toBe('W');
+    expect(codonPairs('W', 'TGA', false, GeneticCodes[4])).toBe(true);
+    expect(codonPairs('M', 'TTA', true, GeneticCodes[4])).toBe(true);
+    expect(codonPairs('M', 'TTA', true, GeneticCodes[1])).toBe(false);
+    // a codon each table changes, against NCBI's: yeast mitochondrial CTN threonine, ciliate TAA and TAG glutamine,
+    // echinoderm AAA asparagine, euplotid TGA cysteine, alternative yeast CTG serine, ascidian AGR glycine, alternative
+    // flatworm TAA tyrosine, Blepharisma TAG glutamine, chlorophycean TAG leucine, Scenedesmus TCA a stop,
+    // Thraustochytrium TTA a stop, Rhabdopleuridae AGG lysine, SR1 TGA glycine, Pachysolen CTG alanine, table 29's TAA
+    // tyrosine, peritrich TAA glutamate, Balanophoraceae TAG tryptophan, Cephalodiscidae TAA tyrosine
+    const changed: [number, string, string][] = [
+      [3, 'CTG', 'T'],
+      [5, 'AGG', 'S'],
+      [6, 'TAA', 'Q'],
+      [9, 'AAA', 'N'],
+      [10, 'TGA', 'C'],
+      [12, 'CTG', 'S'],
+      [13, 'AGA', 'G'],
+      [14, 'TAA', 'Y'],
+      [15, 'TAG', 'Q'],
+      [16, 'TAG', 'L'],
+      [21, 'ATA', 'M'],
+      [22, 'TCA', '*'],
+      [23, 'TTA', '*'],
+      [24, 'AGG', 'K'],
+      [25, 'TGA', 'G'],
+      [26, 'CTG', 'A'],
+      [27, 'TAG', 'Q'],
+      [28, 'TAA', 'Q'],
+      [29, 'TAA', 'Y'],
+      [30, 'TAA', 'E'],
+      [31, 'TAG', 'E'],
+      [32, 'TAG', 'W'],
+      [33, 'TAA', 'Y'],
+    ];
+    for (const [id, codon, aa] of changed) expect([id, translateCodon(codon, GeneticCodes[id])]).toEqual([id, aa]);
+    // every table NCBI lists, 64 codons each; none for the ids it never assigned
+    expect(Object.keys(GeneticCodes).map(Number)).toEqual([
+      1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,
+    ]);
+    for (const c of Object.values(GeneticCodes)) expect([c.aminoAcids.length, c.starts.length]).toEqual([64, 64]);
     expect(codonPairs('M', 'TTG', true)).toBe(true);
     expect(codonPairs('M', 'TTG', false)).toBe(false);
     expect(codonPairs('U', 'TGA', false)).toBe(true);

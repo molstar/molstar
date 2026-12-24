@@ -1,5 +1,5 @@
 /**
- * Copyright (c) 2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2025-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  */
@@ -22,23 +22,23 @@ import {
   StructureQuery,
 } from '@molstar/model/model/structure';
 import { atoms } from '@molstar/model/model/structure/query/queries/generators';
-import type { BuiltInTrajectoryFormat } from '@molstar/plugin/state/formats/trajectory/catalog';
+import type { BuiltInTrajectoryFormat } from '@molstar/engine/state/formats/trajectory/catalog';
 import {
   MultiStructureSelectionFromBundle,
   StructureSelectionFromBundle,
-} from '@molstar/plugin/state/transforms/structure/selection';
-import { ShapeRepresentation3D } from '@molstar/plugin/state/transforms/shape/representation';
-import { StructureRepresentation3D } from '@molstar/plugin/state/transforms/structure/representation';
-import { createPluginUI } from '@molstar/plugin-ui';
-import { useBehavior } from '@molstar/plugin-ui/hooks/use-behavior';
-import { renderReact18 } from '@molstar/plugin-ui/react18';
-import { DefaultPluginUISpec } from '@molstar/plugin-ui/default-spec';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginConfig } from '@molstar/plugin/config';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginSpec } from '@molstar/plugin/spec';
+} from '@molstar/engine/state/transforms/structure/selection';
+import { ShapeRepresentation3D } from '@molstar/engine/state/transforms/shape/representation';
+import { StructureRepresentation3D } from '@molstar/engine/state/transforms/structure/representation';
+import { createPluginUI } from '@molstar/plugin-ui-v5';
+import { useBehavior } from '@molstar/plugin-ui-v5/hooks/use-behavior';
+import { renderReact18 } from '@molstar/plugin-ui-v5/react18';
+import { DefaultPluginUISpec } from '@molstar/plugin-ui-v5/default-spec';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginConfig } from '@molstar/engine/config';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginSpec } from '@molstar/engine/spec';
 
-import '@molstar/plugin-ui/skin/light.scss';
+import '@molstar/plugin-ui-v5/skin/light.scss';
 import './index.html';
 import { Task } from '@molstar/core/task';
 import { computeContacts } from '@molstar/interactions-extension/compute';

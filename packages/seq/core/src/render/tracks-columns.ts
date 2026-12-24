@@ -13,12 +13,12 @@ import { columnsRoom, fitRowColumns, type RowColumn, rowColumnsOf } from './rows
 import type { LayoutInput, LayoutState } from './tracks-types.js';
 import { sectionLayoutName } from './tracks-axes.js';
 
-// The view's label column (_spec/README.md "Render", Configuration: `labelColumn`; The rows layer; Row columns): its
+// The view's label column (_spec/render.md "Render", Configuration: `labelColumn`; The rows layer; Row columns): its
 // measured width, what a rows layer's tree, numbers and row columns add to it and to the right gutter, and the track
 // labels cut to it.
 
 /**
- * The rows' header in the view's one label column (_spec/README.md "Render", The rows layer): a rows layer's tree in
+ * The rows' header in the view's one label column (_spec/render-rows.md "Render", The rows layer): a rows layer's tree in
  * tree order and its first residue numbers widen the label column by their width (the labels keep theirs), its last
  * numbers take a right gutter. The widest of a view's tracks sections, so every section's data starts at one x. Its
  * row columns (Row columns, in a text figure's too) widen the label column by the left ones and the right gutter by
@@ -77,7 +77,7 @@ export function viewColumns(view: ResolvedView): ReadonlyMap<string, readonly Ro
   return out;
 }
 
-/** The title row a rows track's layer with columns takes above its rows (_spec/README.md "Render", Row columns). */
+/** The title row a rows track's layer with columns takes above its rows (_spec/render-rows.md "Render", Row columns). */
 export function titleRowOf(track: ResolvedTrack, config: RenderConfig): number {
   for (const l of track.layers)
     if (l.type === 'rows' && Array.isArray(l.params.columns) && l.params.columns.length)
@@ -86,7 +86,7 @@ export function titleRowOf(track: ResolvedTrack, config: RenderConfig): number {
 }
 
 /**
- * The row columns' widths a view grants by layer (_spec/README.md "Render", Row columns: EC-107): what the view lacks
+ * The row columns' widths a view grants by layer (_spec/render-rows.md "Render", Row columns: EC-107): what the view lacks
  * for the data's least width at every column's own width is taken from the columns, right ones first, each down to a
  * floor and then hidden; and the room the widest layer's left and right columns take.
  */
@@ -152,7 +152,7 @@ export function widened(base: RenderConfig, extra: number): RenderConfig {
 }
 
 /**
- * The label column's width a view lays out with (_spec/README.md "Render", Configuration: `labelColumn`): the widest
+ * The label column's width a view lays out with (_spec/render.md "Render", Configuration: `labelColumn`): the widest
  * track label, between the column's least and most; `labelWidth` when the
  * column is not measured. What the viewer's data box starts after, before any layout (its subpath, off the barrel).
  */
@@ -186,7 +186,7 @@ function measureColumn(view: ResolvedView, config: RenderConfig, text: TextMetri
       const m = text.measure(config.labelFont, t.label) + (t.group ? config.header.groupIndentPx : 0);
       if (m > w) w = m;
     }
-  // a group's header: its chevron, label and folded count (_spec/README.md "Render", Track groups)
+  // a group's header: its chevron, label and folded count (_spec/render-tracks.md "Render", Track groups)
   for (const s of view.sections)
     for (const g of s.trackGroups ?? []) {
       // its count as drawn, at most what its strips leave out (every track a values strip past the cap)

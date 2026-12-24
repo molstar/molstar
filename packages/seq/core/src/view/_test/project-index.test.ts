@@ -5,13 +5,13 @@
  */
 
 // A projection's work is in its parts and their links, never in every system the view shows times every part
-// (_spec/README.md "Resolved view", Projection): a genome of 3,000 blocks on a ring and a row shows 3,000 systems, and a
+// (_spec/resolve.md "Resolved view", Projection): a genome of 3,000 blocks on a ring and a row shows 3,000 systems, and a
 // drag across 12 chromosomes projects 12 parts a frame. The view's systems and links are indexed once a resolved view;
 // what is carried equals the walk over every system (the oracle below, the rule as written).
 
 import { HalfOpenRanges } from '@molstar/core/data/int/half-open-ranges';
 import { assembly, createSeqSpec, genome } from '@molstar/seq-core/lang';
-import { EmptyLocation, type Location, type LocationPart, location } from '@molstar/seq-core/query';
+import { EmptyLocation, type Location, location } from '@molstar/seq-core/query';
 import { loadGenome, projectRanges, resolveSpec, type StaticModel } from '@molstar/seq-core/resolve';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { toyGenome } from '../../render/_test/genome-fixtures.js';

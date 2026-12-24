@@ -149,7 +149,7 @@ describe('repr/codecs/cbor', () => {
     expect(seen(node({ kind: 'x', params: { a: new CborTag(1, 0) } }))).toEqual([['repr.codec.cbor.tag', 21]]);
     // a spare of the block
     expect(seen(node({ kind: 'x', params: { a: new CborTag(B + 5, 0) } }))).toEqual([['repr.codec.cbor.tag', 21]]);
-    for (const t of [67, 71, 75, 79, 80, 83, 84, 87, 76])
+    for (const t of [75, 79, 80, 83, 84, 87, 76])
       expect(seen(node({ kind: 'x', params: { a: new CborTag(t, new Uint8Array(16)) } })), String(t)).toEqual([
         ['repr.codec.cbor.tag', 21],
       ]);

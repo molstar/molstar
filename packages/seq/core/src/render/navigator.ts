@@ -90,7 +90,7 @@ export class NavigatorRenderer extends NavigatorBase {
     }
     this.placeWindows(input.view);
     this.readReach();
-    // the zoom strip (_spec/README.md "Render", Navigators; made again when it comes or goes) at the box's bottom
+    // the zoom strip (_spec/render-layout.md "Render", Navigators; made again when it comes or goes) at the box's bottom
     // whatever the context's content; its viewport follows the span (laid out again)
     if (this.zoomFlips() || this.gapMoved()) {
       this.build();

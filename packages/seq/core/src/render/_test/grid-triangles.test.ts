@@ -18,7 +18,7 @@ import { twoSectionsSpec } from './grid-two-sections-fixtures.js';
 import { settle } from './helpers.js';
 import { letters } from './pairs-fixtures.js';
 
-// Triangles and reductions of grids across sections and on categorical axes (_spec/README.md "Render", The grid layer:
+// Triangles and reductions of grids across sections and on categorical axes (_spec/render-bridges.md "Render", The grid layer:
 // triangles; categorical axes): a triangle halves one system against itself along the diagonal as drawn (a categorical
 // axis's display order), never two sections or two systems; over one section of blocks a block pair is whole on its
 // side; a layer's reductions are its own (two layers on one grid build one each); the dot plot's bins honour `mirror`

@@ -15,6 +15,8 @@ import { ValueCell } from '@molstar/core/util';
 import { createComputeRenderable, type ComputeRenderable } from '@molstar/graphics/gl/renderable';
 import type { GraphicsContext } from '@molstar/graphics/gl/context';
 import { BlendState, type RenderState } from '@molstar/graphics/gl/render-state';
+import type { ComputeContext } from '@molstar/graphics/gl/compute';
+import type { PackedAtoms, PackedAtomStore } from '@molstar/graphics/gl/compute/packed-atoms';
 import type { Texture, TextureFilter, TextureFormat, TextureKind, TextureType } from '@molstar/graphics/gl/texture';
 import {
   computeGaussianDensity,
@@ -317,6 +319,59 @@ function calcGaussianDensityTexture2d(
   };
 }
 
+/** The density of `atoms` on their grid (`getGaussianDensityLayout`) with compute kernels */
+function computeDensityTexture3d(
+  graphics: GraphicsContext & { compute: ComputeContext },
+  atoms: Parameters<typeof computeGaussianDensity>[1],
+  { scale, expandedBox, dim }: ReturnType<typeof getGaussianDensityLayout>,
+  { smoothness, resolution }: GaussianDensityProps,
+  texture: Texture | undefined,
+  growTexture: boolean | undefined,
+): _GaussianDensityTextureData {
+  const { maxRadius } = atoms;
+  const radiusFactor = maxRadius * 2;
+  if (!texture) texture = graphics.resources.texture('volume-float16', 'rgba', 'fp16', 'linear');
+  computeGaussianDensity(
+    graphics.compute,
+    atoms,
+    { box: expandedBox, dim, resolution, smoothness, radiusFactor },
+    texture,
+    { growTexture },
+  );
+  return {
+    texture,
+    scale,
+    bbox: expandedBox,
+    gridDim: dim,
+    gridTexDim: growTexture ? Vec3.create(texture.getWidth(), texture.getHeight(), texture.getDepth()) : dim,
+    gridDataDim: dim,
+    gridTexScale: Vec2.create(1, 1),
+    radiusFactor,
+    resolution,
+    maxRadius,
+  };
+}
+
+/** As `GaussianDensityTexture3d` with compute kernels, of packed `atoms` (`preparePackedGaussianDensityGrid`) */
+export function PackedGaussianDensityTexture3d(
+  graphics: GraphicsContext & { compute: ComputeContext },
+  atoms: PackedAtoms,
+  box: Box3D,
+  maxRadius: number,
+  props: GaussianDensityProps,
+  store: PackedAtomStore | undefined,
+  texture?: Texture,
+  growTexture?: boolean,
+): GaussianDensityTextureData {
+  const layout = getGaussianDensityLayout(box, maxRadius, props.resolution);
+  const unit = { atoms, min: layout.expandedBox.min, z: 0, quadScale: [0, 0] as const };
+  const input = { count: atoms.count, maxRadius, units: [unit], store };
+  if (isTimingMode) graphics.timer.group('GaussianDensityTexture3d');
+  const data = computeDensityTexture3d(graphics, input, layout, props, texture, growTexture);
+  if (isTimingMode) graphics.timer.groupEnd('GaussianDensityTexture3d');
+  return finalizeGaussianDensityTexture(data);
+}
+
 function calcGaussianDensityTexture3d(
   graphics: GraphicsContext,
   position: PositionData,
@@ -339,32 +394,15 @@ function calcGaussianDensityTexture3d(
     radius,
     props,
   );
+
+  if (isComputeGaussianDensitySupported(graphics)) {
+    const atoms = { count: drawCount, positions, radii, groups, maxRadius };
+    return computeDensityTexture3d(graphics, atoms, { scale, expandedBox, dim }, props, texture, growTexture);
+  }
+
   const [dx, dy, dz] = dim;
   const gridTexScale = Vec2.create(1, 1);
   const radiusFactor = maxRadius * 2;
-
-  if (isComputeGaussianDensitySupported(graphics)) {
-    if (!texture) texture = resources.texture('volume-float16', 'rgba', 'fp16', 'linear');
-    computeGaussianDensity(
-      graphics.compute,
-      { count: drawCount, positions, radii, groups, maxRadius },
-      { box: expandedBox, dim, resolution, smoothness, radiusFactor },
-      texture,
-      { growTexture },
-    );
-    return {
-      texture,
-      scale,
-      bbox: expandedBox,
-      gridDim: dim,
-      gridTexDim: growTexture ? Vec3.create(texture.getWidth(), texture.getHeight(), texture.getDepth()) : dim,
-      gridDataDim: dim,
-      gridTexScale,
-      radiusFactor,
-      resolution,
-      maxRadius,
-    };
-  }
 
   const minDistTex = getTexture('min-dist-3d', graphics, 'volume-uint8', 'rgba', 'ubyte', 'nearest');
   minDistTex.define(dx, dy, dz);
@@ -448,7 +486,7 @@ export function prepareGaussianDensityGrid(
   box: Box3D,
   radius: (index: number) => number,
   props: GaussianDensityProps,
-) {
+): GaussianDensityGridData {
   const { drawCount, positions, radii, groups, scale, expandedBox, dim, maxRadius } = prepareGaussianDensityData(
     position,
     box,
@@ -457,9 +495,7 @@ export function prepareGaussianDensityGrid(
   );
   return {
     count: drawCount,
-    positions,
-    radii,
-    groups,
+    atoms: { positions, radii, groups },
     maxRadius,
     box: expandedBox,
     dim,
@@ -469,7 +505,53 @@ export function prepareGaussianDensityGrid(
   };
 }
 
-export type GaussianDensityGridData = ReturnType<typeof prepareGaussianDensityGrid>;
+/**
+ * As `prepareGaussianDensityGrid`, of packed `atoms` within `box`, read on the GPU alone: `maxRadius` the largest of
+ * their radii
+ */
+export function preparePackedGaussianDensityGrid(
+  atoms: PackedAtoms,
+  box: Box3D,
+  maxRadius: number,
+  props: GaussianDensityProps,
+  store: PackedAtomStore | undefined,
+): GaussianDensityGridData {
+  const { scale, expandedBox, dim } = getGaussianDensityLayout(box, maxRadius, props.resolution);
+  return {
+    count: atoms.count,
+    atoms: { packed: atoms, store },
+    maxRadius,
+    box: expandedBox,
+    dim,
+    resolution: props.resolution,
+    radiusFactor: maxRadius * 2,
+    transform: getTransform(scale, expandedBox),
+  };
+}
+
+export interface GaussianDensityGridData {
+  readonly count: number;
+  readonly atoms:
+    | { readonly positions: Float32Array; readonly radii: Float32Array; readonly groups: Float32Array }
+    | { readonly packed: PackedAtoms; readonly store: PackedAtomStore | undefined };
+  readonly maxRadius: number;
+  readonly box: Box3D;
+  readonly dim: Vec3;
+  readonly resolution: number;
+  readonly radiusFactor: number;
+  readonly transform: Mat4;
+}
+
+/** The grid of atoms within `box` of at most `maxRadius` */
+function getGaussianDensityLayout(box: Box3D, maxRadius: number, resolution: number) {
+  const pad = maxRadius * 2 + resolution * 4;
+  const expandedBox = Box3D.expand(Box3D(), box, Vec3.create(pad, pad, pad));
+  const scaledBox = Box3D.scale(Box3D(), expandedBox, 1 / resolution);
+  const dim = Box3D.size(Vec3(), scaledBox);
+  Vec3.ceil(dim, dim);
+  const scale = Vec3.create(resolution, resolution, resolution);
+  return { scale, expandedBox, dim };
+}
 
 function prepareGaussianDensityData(
   position: PositionData,
@@ -478,7 +560,6 @@ function prepareGaussianDensityData(
   props: GaussianDensityProps,
 ) {
   const { resolution, radiusOffset } = props;
-  const scaleFactor = 1 / resolution;
 
   const { indices, x, y, z, id } = position;
   const n = OrderedSet.size(indices);
@@ -503,14 +584,7 @@ function prepareGaussianDensityData(
     groups[i] = id ? id[i] : i;
   }
 
-  const pad = maxRadius * 2 + resolution * 4;
-  const expandedBox = Box3D.expand(Box3D(), box, Vec3.create(pad, pad, pad));
-  const scaledBox = Box3D.scale(Box3D(), expandedBox, scaleFactor);
-  const dim = Box3D.size(Vec3(), scaledBox);
-  Vec3.ceil(dim, dim);
-
-  const scale = Vec3.create(resolution, resolution, resolution);
-
+  const { scale, expandedBox, dim } = getGaussianDensityLayout(box, maxRadius, resolution);
   return { drawCount: n, positions, radii, groups, scale, expandedBox, dim, maxRadius };
 }
 

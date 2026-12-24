@@ -25,7 +25,7 @@ import { type CanvasEffect, EffectList } from '@molstar/graphics/canvas3d/effect
 import { ImageTiles } from '@molstar/graphics/canvas3d/passes/image-tiles';
 import { PassKinds, PassRegistry, type PassSet } from '@molstar/graphics/canvas3d/passes/pass-set';
 import type { ImagePixelsOptions } from '@molstar/graphics/canvas3d/passes/image';
-import type { CanvasHost } from '@molstar/plugin-headless/canvas-host';
+import type { CanvasHost } from '@molstar/engine-headless/canvas-host';
 import { applyProps } from './features/canvas/view-props.js';
 
 /** What the stand-in canvas draws, as a real one is composed (`Canvas3DOptions.effects`, the context's passes). */
@@ -119,7 +119,9 @@ export function standInCanvasHost(
           illumination: Object.assign(class extends Illumination {}, { getUnsupportedReason: () => g.illumination }),
         }
       : given;
-  const registry = passSet ? new PassRegistry(passSet) : undefined;
+  // a registry given with no device to answer for is the context's own: a pass added to it later is drawn
+  const registry =
+    options.passes instanceof PassRegistry && !g ? options.passes : passSet ? new PassRegistry(passSet) : undefined;
   const limit = (next: Canvas3DProps) => {
     if (!effects) return next;
     const pp = { ...next.postprocessing } as Record<string, any>;

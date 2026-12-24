@@ -1,9 +1,9 @@
 import { StructureElement, StructureProperties } from '@molstar/model/model/structure';
-import type { LociLabel } from '@molstar/plugin/state/manager/loci-label';
+import type { LociLabel } from '@molstar/engine/state/manager/loci-label';
 import { readTypeId, SbNcbrPartialChargesPropertyProvider, hasPartialChargesCategories } from './property.js';
 import { Loci } from '@molstar/model/model/loci';
-import { PluginContext } from '@molstar/plugin/context';
-import type { LociLabelProvider } from '@molstar/plugin/state/manager/loci-label';
+import { PluginContext } from '@molstar/engine/context';
+import type { LociLabelProvider } from '@molstar/engine/state/manager/loci-label';
 
 export function SbNcbrPartialChargesLociLabelProvider(ctx: PluginContext): LociLabelProvider {
   return {

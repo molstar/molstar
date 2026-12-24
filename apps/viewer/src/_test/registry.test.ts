@@ -8,16 +8,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { PluginContext } from '@molstar/plugin/context';
-import { DefaultFormats, DefaultRegistry } from '@molstar/plugin/default-registry';
-import { ParticlesRegistry } from '@molstar/plugin/particles-registry';
-import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
-import { DefaultPluginSpec } from '@molstar/plugin/default-spec';
+import { PluginContext } from '@molstar/engine/context';
+import { DefaultFormats, DefaultRegistry } from '@molstar/engine/default-registry';
+import { ParticlesRegistry } from '@molstar/engine/particles-registry';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
+import { DefaultPluginSpec } from '@molstar/engine/default-spec';
 import { ChromaticAberrationEffect, MotionBlurEffect, ScreenEffects } from '@molstar/screen-effects-extension';
 import { ShaderBackground } from '@molstar/shader-backgrounds-extension';
+import { VisualEffectTestEntry, VisualEffectTestPackProvider } from '@molstar/viewer-v5/visual-effect-test';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { getCanvas3DParams } from '@molstar/graphics/canvas3d/canvas3d';
-import { createViewerRegistry } from '@molstar/viewer/registry';
+import { createViewerRegistry } from '@molstar/viewer-v5/registry';
 
 const mmcif = DefaultFormats.formats!.find((f) => f.name === 'mmcif')!;
 
@@ -33,9 +34,20 @@ async function createPlugin(customFormats?: [string, DataFormatProvider.Unnamed]
 }
 
 describe('createViewerRegistry', () => {
-  it('lists DefaultRegistry, ParticlesRegistry, the screen effects and the shader background, then the custom formats', async () => {
+  it('lists DefaultRegistry, ParticlesRegistry, the screen effects, the shader background and the visual-effect testbed, then the custom formats', async () => {
     const { registry, plugin } = await createPlugin([['extra', customProvider('Custom extra')]]);
-    expect(registry.slice(0, -1)).toEqual([...DefaultRegistry, ...ParticlesRegistry, ScreenEffects, ShaderBackground]);
+    expect(registry.slice(0, -1)).toEqual([
+      ...DefaultRegistry,
+      // a pack's visuals the testbed's
+      ...ParticlesRegistry.map((e) =>
+        e.formats
+          ? { ...e, formats: e.formats.map((f) => (f.name === 'particle_pack' ? VisualEffectTestPackProvider : f)) }
+          : e,
+      ),
+      ScreenEffects,
+      ShaderBackground,
+      VisualEffectTestEntry,
+    ]);
     // particles, as the Viewer read them in 5.12
     expect(plugin.dataFormats.has('relion_star_particles')).toBe(true);
     expect(plugin.representation.particles.registry.list.length).toBeGreaterThan(0);

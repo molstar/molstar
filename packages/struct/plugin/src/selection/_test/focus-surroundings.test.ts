@@ -13,12 +13,13 @@ import { sessionFeatures, sessionTestPlugin, treeOf } from '../../session/_test/
 import type { StructFeature } from '../../spec.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { StateSelection } from '@molstar/core/state';
-import { StructureFocusRepresentation } from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { Interactions } from '@molstar/plugin/behavior/dynamic/custom-props/computed/interactions';
+import { StructureFocusRepresentation } from '@molstar/engine/behavior/dynamic/selection/structure-focus-representation';
+import { PluginSpec } from '@molstar/engine/spec';
+import { Interactions } from '@molstar/engine/behavior/dynamic/custom-props/computed/interactions';
 import { surroundingsChunk } from '../../features/focus/surroundings.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { checkArgs } from '@molstar/ui/commands/validate';
+import { paramFields } from '@molstar/ui/forms/param-fields';
 
 // The focus's surroundings (plugin › Focus › Surroundings): `focus.behavior.surroundings` on draws the focused part
 // and what is around it with the engine's focus representation, off nothing; its params and the focus's options reach
@@ -451,8 +452,8 @@ describe("the surroundings' defaults pass their own check", () => {
     const info = (await q.run<readonly BehaviorInfo[]>('behavior.list')).data!.find((b) => b.id === Id)!;
     return {
       type: (PD.getDefaultValues(defs) as { nciParams: { type: { name: string } } }).nciParams.type.name,
-      defaults: checkArgs(defs, PD.getDefaultValues(defs)),
-      resolved: checkArgs(defs, info.params),
+      defaults: checkArgs(paramFields(defs), PD.getDefaultValues(defs)),
+      resolved: checkArgs(paramFields(defs), info.params),
     };
   }
 

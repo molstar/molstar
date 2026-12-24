@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A track's well (_spec/README.md "Render", Shapes and Tracks layout): its data's band grown by its padding, a squircle
+// A track's well (_spec/render.md "Render", Shapes and Tracks layout): its data's band grown by its padding, a squircle
 // by the squircle rule over the well's height (`trackShape: 'square'`: a box), filled in the background and the clip of
 // its data. Its numbers go through `args` (a number passed to a call that is not inlined is boxed: nothing allocated
 // once warm).

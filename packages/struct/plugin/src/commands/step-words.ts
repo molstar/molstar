@@ -8,7 +8,7 @@
 // command that knows both (its run's `label`); the one module for them (reporting › Language).
 
 import { ColorNames } from '@molstar/core/util/color/names';
-import { nameToLabel } from '@molstar/ui/forms/labels';
+import { nameToLabel } from '@molstar/ui/text/labels';
 import type { Address, TargetInput } from '../selection/types.js';
 
 /**

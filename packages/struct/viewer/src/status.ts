@@ -12,14 +12,14 @@
 // What holds the app (a task that holds it: an export, an alignment) is the busy overlay's (F-SHELL-12).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ShellBusy } from '@molstar/ui/shell/shell-view';
+import type { Busy } from '@molstar/ui/components/busy/busy';
 import { StatusModel, type StatusTask, type StatusTimers } from '@molstar/ui/status/status-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { gestureWords } from './gesture-words.js';
 
 export interface StatusBridgeOptions {
-  /** Opens the Log at its problems (a failure's Show). */
-  showLog?(): void;
+  /** Opens the Log at its problems (a failure's Show), its entry (`text`, its words) read whole with the focus; `at`: what was pressed. */
+  showLog?(text: string, at?: HTMLElement): void;
   readonly timers?: StatusTimers;
   /** The busy overlay shows once a task that holds the app has run this long (`viewerSpec.busy.showAfterMs`, 1,000 ms). */
   readonly busyAfterMs?: number;
@@ -160,19 +160,35 @@ export function followMessageSeconds(plugin: StructPlugin, status: StatusModel):
 export function statusBridge(
   plugin: StructPlugin,
   options: StatusBridgeOptions = {},
-): { status: StatusModel; busy: ReadonlyState<ShellBusy | undefined>; dispose(): void } {
+): { status: StatusModel; busy: ReadonlyState<Busy | undefined>; dispose(): void } {
   const timers = options.timers ?? {
     setTimeout: (fn: () => void, ms: number) => setTimeout(fn, ms),
     clearTimeout: (id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>),
   };
   // its messages go into the plugin's one log (reporting: one log), as Messages (no source); a run's failure is the
   // runner's entry already (plugin › Reporting › Log), and a cancel logs nothing
-  const status = new StatusModel({ timers, log: plugin.models.log });
+  const status = new StatusModel({
+    timers,
+    log: plugin.models.log,
+    // a run shows once it lasted (ui's status §1, A task's wait), its parts with it
+    taskWaitMs: plugin.config.reporting.tasks.showAfterMs,
+  });
   const run = (id: string, args: object = {}) =>
     void (plugin.commands as unknown as UntypedRun).run(id, args, { origin: 'person' });
 
-  // a gesture's runs (a drag's sends) say one line: the same words again in the same gesture are not posted again
+  // a gesture's runs (a drag's sends) say one line, the last value's, once their step is made; one put back (a cancel)
+  // says nothing
+  let open: { readonly gesture: string; say(): void } | undefined;
+  // a gesture whose runs are steps of their own: the same words again are not posted again
   let said: { gesture: string; text: string } | undefined;
+  // the last gesture's run that failed
+  let broke: { gesture: string; id: string; code: string } | undefined;
+  const ended = plugin.events.history.subscribe((e) => {
+    if (e.kind !== 'committed' || !open || e.gesture !== open.gesture) return;
+    const { say } = open;
+    open = undefined;
+    say();
+  });
   // a gesture with words of its own where a run failed: its later successes say nothing (the failure stays the line)
   const failed = new Set<string>();
   const heard = plugin.events.command.subscribe((e) => {
@@ -187,24 +203,28 @@ export function statusBridge(
       const effect = def?.effect ?? 'commit';
       if (e.id === 'history.undo') {
         status.post(r.message ?? 'Undone', 'info', {
-          actions: [{ label: 'Redo', icon: 'redo-2', run: () => run('history.redo') }],
+          actions: [{ command: 'history.redo' }],
         });
       } else if (e.id === 'history.redo') {
         status.post(r.message ?? 'Redone', 'info', {
-          actions: [{ label: 'Undo', icon: 'undo-2', run: () => run('history.undo') }],
+          actions: [{ command: 'history.undo' }],
         });
       } else if (r.message && Recorded.has(effect)) {
         // a gesture that names what the person pressed (a parent's eye) says that, not each run's own words
         const words = e.gesture !== undefined ? gestureWords(plugin, e.gesture) : undefined;
         if (e.gesture !== undefined && words !== undefined && failed.has(e.gesture)) return;
         const text = words ?? r.message;
-        if (e.gesture !== undefined && said?.gesture === e.gesture && said.text === text) return;
+        if (e.gesture !== undefined && !e.gestureOpen) {
+          if (said?.gesture === e.gesture && said.text === text) return;
+        }
         said = e.gesture !== undefined ? { gesture: e.gesture, text } : undefined;
         const undo = effect === 'commit' && r.result.changed !== false;
+        // (it is there already: what the gesture did is said, and nothing when it did nothing)
+        if (e.gestureOpen && !undo) return;
         // a load that skipped what is loaded already offers a copy of those (EC-50), beside Undo when others committed
         const skipped = loadedAlready(r.value);
         const actions = [
-          ...(undo ? [{ label: 'Undo', icon: 'undo-2' as const, run: () => run('history.undo') }] : []),
+          ...(undo ? [{ command: 'history.undo' }] : []),
           ...(skipped.length
             ? [
                 {
@@ -218,12 +238,21 @@ export function statusBridge(
             : []),
         ];
         // a load or a removal is costly to redo: its message stays longer (ui's status §1)
-        status.post(text, undo ? 'success' : skipped.length ? 'info' : 'success', {
-          actions,
-          ...(Costly.test(e.id) ? { costly: true } : {}),
-        });
+        const say = () =>
+          status.post(text, undo ? 'success' : skipped.length ? 'info' : 'success', {
+            actions,
+            ...(Costly.test(e.id) ? { costly: true } : {}),
+          });
+        if (e.gestureOpen) open = { gesture: e.gesture!, say };
+        else say();
       }
       return;
+    }
+    if (e.gesture !== undefined && open?.gesture === e.gesture) open = undefined;
+    // a drag that fails says so at once, not again at each frame
+    if (e.gesture !== undefined) {
+      if (broke?.gesture === e.gesture && broke.id === e.id && broke.code === r.code) return;
+      broke = { gesture: e.gesture, id: e.id, code: r.code };
     }
     if (e.gesture !== undefined && gestureWords(plugin, e.gesture) !== undefined) failed.add(e.gesture);
     if (r.code === 'aborted') {
@@ -233,7 +262,9 @@ export function statusBridge(
     }
     const actions = [
       ...(r.code === 'failed' ? [{ label: 'Retry', icon: 'refresh-cw' as const, run: () => run(e.id, e.args) }] : []),
-      ...(options.showLog ? [{ label: 'Show', icon: 'scroll-text' as const, run: () => options.showLog?.() }] : []),
+      ...(options.showLog
+        ? [{ label: 'Show', icon: 'scroll-text' as const, run: (at?: HTMLElement) => options.showLog?.(r.message, at) }]
+        : []),
     ];
     status.post(r.message, r.code === 'blocked' ? 'warning' : 'error', {
       ...(r.hint ? { detail: r.hint } : {}),
@@ -243,20 +274,21 @@ export function statusBridge(
     });
   });
 
-  // Tasks: the roots running past the wait and their parts (a run's engine work, a host task's own), each with its
-  // progress and Cancel (the root's signal: plugin › Reporting › Tasks).
+  // a person's run refused before it started (it cannot run now, its values do not fit) is no run of the runner's: told
+  // by the manager (ui's commands §4.10), said here unless where it was asked says it; not the Log's: nothing ran
+  const refusals = plugin.commands.outcomes.subscribe((o) => {
+    if (o.kind === 'blocked' && !o.open) status.post(o.message, 'warning', { log: false });
+    else if (o.kind === 'failed' && o.code && !o.open) status.post(o.message, 'error', { log: false });
+  });
+
+  // Tasks: the roots and their parts (a run's engine work, a host task's own), each with its progress and Cancel (the
+  // root's signal: plugin › Reporting › Tasks); the status shows those past the wait.
   const tasks = plugin.models.tasks;
-  const showAfter = plugin.config.reporting.tasks.showAfterMs;
-  const seen = new Set<string>();
-  let timer: unknown;
   // the task on the busy overlay now (Busy, below): the overlay's, no longer the pill's
   const held = new State<string | undefined>(undefined);
   const mirror = () => {
     const list = tasks.list.value;
-    const live = new Set(list.map((t) => t.id));
-    for (const id of seen) if (!live.has(id)) seen.delete(id);
     const shown: StatusTask[] = [];
-    let waiting = false;
     const byId = new Map(list.map((t) => [t.id, t]));
     const rootOf = (t: (typeof list)[number]) => {
       let r = t;
@@ -272,11 +304,6 @@ export function statusBridge(
       else groups.set(r, [t]);
     }
     for (const t of list) {
-      // a root and its parts show once the root has run past the wait
-      if (!seen.has(rootOf(t).id)) {
-        waiting = true;
-        continue;
-      }
       const label = partLabel(t, t.parent !== undefined && byId.has(t.parent));
       if (label === undefined) continue;
       const p = t.progress;
@@ -302,18 +329,8 @@ export function statusBridge(
       });
     }
     status.setTasks(shown);
-    if (waiting && timer === undefined) {
-      timer = timers.setTimeout(() => {
-        timer = undefined;
-        for (const t of tasks.list.value) seen.add(t.id);
-        mirror();
-      }, showAfter);
-    }
   };
-  const watched = tasks.list.subscribe(() => {
-    if (showAfter <= 0) for (const t of tasks.list.value) seen.add(t.id);
-    mirror();
-  });
+  const watched = tasks.list.subscribe(mirror);
 
   // What holds the app (F-SHELL-12; viewer › Stage › Busy): a running root task that says so (`StructTask.holds`: its
   // command's or its run's choice, plugin › Reporting › Tasks), once it has run `busyAfterMs`: a short one never flashes
@@ -338,7 +355,7 @@ export function statusBridge(
     }
   });
   const heldShown = held.subscribe(() => mirror());
-  const busy = derive([tasks.list, held], (list, id): ShellBusy | undefined => {
+  const busy = derive([tasks.list, held], (list, id): Busy | undefined => {
     if (id === undefined) return undefined;
     // a holding task that ended while another runs: the overlay follows the one running now
     const t = list.find((x) => x.id === id) ?? list.find((x) => x.holds && !x.parent);
@@ -358,11 +375,12 @@ export function statusBridge(
     status,
     busy,
     dispose() {
+      ended.unsubscribe();
       heard.unsubscribe();
+      refusals.unsubscribe();
       watched.unsubscribe();
       holding.unsubscribe();
       heldShown.unsubscribe();
-      if (timer !== undefined) timers.clearTimeout(timer);
       if (holdTimer !== undefined) timers.clearTimeout(holdTimer);
       status.retire();
     },

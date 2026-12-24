@@ -1,15 +1,16 @@
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  * @author Tadej Satler <tadej.satler@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { BehaviorSubject } from 'rxjs';
 import { OrderedSet } from '@molstar/core/data/int';
-import { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
-import { setSubtreeVisibility } from '@molstar/plugin/behavior/static/state';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
+import { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { setSubtreeVisibility } from '@molstar/engine/behavior/static/state';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
 import { Volume } from '@molstar/model/model/volume';
 import { Structure, StructureElement, StructureProperties, Unit } from '@molstar/model/model/structure';
 import { Color } from '@molstar/core/util/color';

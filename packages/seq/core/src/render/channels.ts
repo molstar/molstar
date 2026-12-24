@@ -4,8 +4,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { CategoryColumn, type Column, issueOf } from '@molstar/core/repr/tree';
-import type { RangesField } from '@molstar/seq-core/data';
+import { CategoryColumn, issueOf } from '@molstar/core/repr/tree';
+import type { FieldColumn, RangesField } from '@molstar/seq-core/data';
 import {
   builtInSchemes,
   type Channel,
@@ -24,7 +24,7 @@ import {
 import { RenderIssues } from './issues.js';
 import type { LayoutContext } from './layer-type.js';
 
-// The channels a layer type reads (_spec/README.md "Render", Layer types; "Themes"): each compiled from its slot's body
+// The channels a layer type reads (_spec/render-layer-types.md "Render", Layer types; "Themes"): each compiled from its slot's body
 // once per token table, held domains and the reader's substitution, and kept in the layer's prepared form; a layer
 // reads a uniform channel once and an evaluated one per mark through a datum it keeps.
 
@@ -81,7 +81,7 @@ function blockOf(ctx: ChannelContext): Block | undefined {
 }
 
 /**
- * The built-in fields of a block's marks (_spec/README.md "Themes", Built-in fields; EC-218): `block` its label, `system`
+ * The built-in fields of a block's marks (_spec/themes-and-queries.md "Themes", Built-in fields; EC-218): `block` its label, `system`
  * its system's name, each a categorical domain known up front (the section's blocks in order; over an assembly its
  * names in its order before `include`), never by first occurrence.
  */
@@ -222,7 +222,7 @@ export class RowDatum implements ThemeDatum {
   end = 0;
   row = 0;
   private fields: readonly RangesField[] | undefined;
-  private readonly cols = new Map<string, Column | undefined>();
+  private readonly cols = new Map<string, FieldColumn | undefined>();
   /** The environments a channel over these rows compiles in, made once (a layout makes no closure to read a kept channel). */
   readonly env: Partial<ThemeEnv> = { numeric: (n: string) => this.numeric(n) };
   readonly radiusEnv: Partial<ThemeEnv> = { numeric: (n: string) => this.numeric(n), radius: true };
@@ -237,9 +237,9 @@ export class RowDatum implements ThemeDatum {
 
   /** The last column read and its name: a channel reads one field a mark, so most reads hit it. */
   private lastName = '';
-  private lastColumn: Column | undefined;
+  private lastColumn: FieldColumn | undefined;
 
-  column(name: string): Column | undefined {
+  column(name: string): FieldColumn | undefined {
     if (name === this.lastName) return this.lastColumn;
     let c = this.cols.get(name);
     if (c === undefined && !this.cols.has(name)) {

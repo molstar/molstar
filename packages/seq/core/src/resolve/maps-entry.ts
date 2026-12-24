@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A `map` node and a `numbering` node resolved (_spec/README.md "Resolve", Maps and Numberings): a map's linear part in
+// A `map` node and a `numbering` node resolved (_spec/resolve.md "Resolve", Maps and Numberings): a map's linear part in
 // its encoding, its priority and a structure map's facts; a numbering's labels, offset or runs, or a source's plan.
 // Apart from model.ts, which places them and keeps them by hash, so neither file grows past its size bound.
 

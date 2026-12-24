@@ -11,7 +11,7 @@
 // facts, eye, own-look dot and menu, every action a command run as the person's. The view draws it (`scene-view.tsx`).
 
 import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ContextMenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { Child } from '@molstar/ui/dom';
 import { Pending } from '@molstar/ui/components/button/pending';
 import {
@@ -50,7 +50,7 @@ export interface SceneTreeHost extends SceneOtherHost {
   /** The first children of a long list shown before Show all (default 8, EC-35). */
   readonly showAllAfter?: number;
   /** Extensions' rows of a node's menu, after its own (viewer › Places, Menu rows). */
-  rows?(node: SceneNode): ContextMenuItem[];
+  rows?(node: SceneNode): MenuItem[];
   /** Extensions' parts of a node's row, before its eye (viewer › Places, Scene row part). */
   parts?(node: SceneNode): Child;
   /** How long a node is pending before its row says "loading" (the status bridge's `busyAfterMs`, 1,000 ms). */
@@ -745,7 +745,7 @@ export class SceneTreeModel {
   }
 
   /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
-  menu(row: SceneRow): ContextMenuItem[] {
+  menu(row: SceneRow): MenuItem[] {
     if (row.type === 'focus') return this.focus?.menu(row) ?? [];
     if (row.type === 'density') return this.volumes.menu(row);
     if (row.type === 'group' && row.group === 'sequence')

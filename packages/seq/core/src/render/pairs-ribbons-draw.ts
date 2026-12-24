@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ribbons drawn and hit (_spec/README.md "Render", Bridges): each a closed path of two cubics with vertical
+// The ribbons drawn and hit (_spec/render-bridges.md "Render", Bridges): each a closed path of two cubics with vertical
 // tangents, clipped to the band; the density strips and the pending hatch along the edges; the lit outlined; the hit
 // closed form. Part of the bridge chunk.
 
@@ -234,7 +234,7 @@ export function drawEmphasis(lay: RibbonsLay, pass: PassName, out: PassWriter, e
 // ---- hit ----
 
 /**
- * The ribbon under a page point, closed form (_spec/README.md "Render", Bridges): at the point's height `u` each
+ * The ribbon under a page point, closed form (_spec/render-bridges.md "Render", Bridges): at the point's height `u` each
  * ribbon's sides are `x_a + (x_b − x_a)·S(u)`; the point is in it when its x lies between them (widened to
  * `pairs.hitPx` for a thin one), scanned last drawn first (the narrowest on top). Nothing allocated.
  */

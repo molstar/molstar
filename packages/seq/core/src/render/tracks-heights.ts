@@ -5,7 +5,7 @@
  */
 
 import { type Issue, issueOf } from '@molstar/core/repr/tree';
-import type { ResolvedLayer, ResolvedSection, ResolvedTrack } from '@molstar/seq-core/view';
+import { piecesTotal, type ResolvedLayer, type ResolvedSection, type ResolvedTrack } from '@molstar/seq-core/view';
 import type { RenderConfig } from './config.js';
 import { RenderIssues } from './issues.js';
 import type { LayerType } from './layer-type.js';
@@ -18,14 +18,17 @@ import {
   type LayerContent,
   type SizedTrack,
 } from './sizing.js';
+import { blockLength } from './layout/blocks.js';
+import { isRulerTrack } from './layout/strips.js';
 import { TracksLayout } from './layout/tracks.js';
 import type { SectionLayoutType } from './layout/types.js';
 import { RowHeight } from './rows-model.js';
+import { blockTickGap, ringRulerHeight, rulerLabelWidth } from './ruler.js';
 import type { LayoutInput, LayoutState, SizedHeights } from './tracks-types.js';
 import { ownPieces } from './tracks-axes.js';
 import { titleRowOf } from './tracks-columns.js';
 
-// A section's tracks' heights (_spec/README.md "Render", Track heights): the sizing over the tracks' contents, a
+// A section's tracks' heights (_spec/render-tracks.md "Render", Track heights): the sizing over the tracks' contents, a
 // track's own height and the host's port, kept while their key is; a rows track's height and the ruler a rail sits on.
 
 /** Two lists of the same tracks (by identity). */
@@ -36,7 +39,7 @@ function sameTracks(a: readonly ResolvedTrack[], b: readonly ResolvedTrack[]): b
 }
 
 /**
- * A section's tracks' heights (_spec/README.md "Render", Track heights): the section's `heights` sizing over its
+ * A section's tracks' heights (_spec/render-tracks.md "Render", Track heights): the section's `heights` sizing over its
  * tracks' content heights (a layout with heights of its own, text, keeps them), a track's own height over it, the
  * host's port over all. Kept in the state by the section (and `lead`, its leader's reading) while its key is: its
  * shown tracks, the px a position of its whole extent, the config, the layout, the metrics' version, the registry and
@@ -95,7 +98,11 @@ function sizeTracks(
   fit: number,
 ): SizedHeights {
   const byType = layout.heights?.(config) ?? config.heights;
-  const fixed = tracks.map((t) => trackHeight(t, config, byType));
+  const ring = layout.name === 'rings';
+  const fixed = tracks.map((t) => {
+    const h = trackHeight(t, config, byType);
+    return ring && t.height === undefined && isRulerTrack(t) ? Math.max(h, ringRuler(input, config, section, t)) : h;
+  });
   const base = {
     tracks: [...tracks],
     fit,
@@ -107,7 +114,6 @@ function sizeTracks(
     known: knownVersion(types),
   };
   if (layout.heights || !tracks.length) return { ...base, heights: fixed, contents: [], empties: [] };
-  const ring = layout.name === 'rings';
   const cap = ring ? config.rings.trackMaxPx : config.track.maxPx;
   const cctx = { config, text: input.text, fit, labelLane: layout === TracksLayout && !input.picture };
   const sized: SizedTrack[] = [];
@@ -211,6 +217,42 @@ function trackHeight(track: ResolvedTrack, config: RenderConfig, heights: Render
   let h = 0;
   for (const l of track.layers) h = Math.max(h, heights[l.type as keyof RenderConfig['heights']] ?? 0);
   return h || heights.ranges;
+}
+
+/**
+ * The height of a ruler's ring: what the widest label of its section's positions needs beside the ring's middle. In
+ * bases a label's digits are its step's, read at the largest ring there is (`rings.maxDiameter`: the finest step), so
+ * the height is one at every size and a resize moves no ring by a digit.
+ */
+function ringRuler(input: LayoutInput, config: RenderConfig, section: ResolvedSection, track: ResolvedTrack): number {
+  const bases = track.layers.some((l) => l.type === 'ruler' && l.params.units === 'bases');
+  const circ = Math.PI * config.rings.maxDiameter;
+  const gap = config.ruler.labelGap;
+  let width = 0;
+  const { blocks } = section;
+  if (blocks) {
+    let total = 0;
+    for (const b of blocks) total += blockLength(b);
+    for (const b of blocks) {
+      const end = lastOf(b.axis.ranges);
+      if (!end) continue;
+      const w = (circ * blockLength(b)) / total;
+      const scale = (circ * (b.scale ?? 1)) / total;
+      width = Math.max(width, rulerLabelWidth(input.text, end, bases, scale, blockTickGap(w, gap)));
+    }
+  } else {
+    const own = ownPieces(section, input.model, input.data);
+    const end = lastOf(own);
+    if (end) width = rulerLabelWidth(input.text, end, bases, circ / piecesTotal(own!), gap);
+  }
+  return width ? ringRulerHeight(width) : 0;
+}
+
+/** The end of the last position of `pieces` (0: none known). */
+function lastOf(pieces: readonly number[] | undefined): number {
+  let end = 0;
+  if (pieces) for (let i = 1; i < pieces.length; i += 2) end = Math.max(end, pieces[i]);
+  return end;
 }
 
 /** A layer's type: the first of its fallbacks drawn here (a loop: no array made a layer a frame). */

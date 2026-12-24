@@ -52,7 +52,7 @@ change: no lazy sequences, no `map`, no records. `Vector` has no iterator (its `
 
 - A transient has an owner token; a node made under it is written in place, every other node is copied first: CHAMP
   nodes, collision nodes, flat roots and vector leaves and tails alike. So deleting colliding keys never writes into a
-  node another version shares (the bug `TransientTree.renewOwner` works around in immutable.js, state `tree.md §2`).
+  node another version shares (a state tree's refs often have equal hashes).
 - A transient reads like the persistent collection: every read, cursors and iteration.
 - `asMutable()` on a transient returns itself. `asImmutable()` returns a new persistent collection sharing the
   transient's nodes, and the handle is dead: an edit, `asMutable()` or `asImmutable()` through it throws. Reads on a
@@ -130,17 +130,3 @@ removes.
 - The bundle: the entry minified, 28.2 kB (7.9 kB gzip; immutable.js 5.1.9's `immutable.min.js` 68.5 kB, 19.1 kB gzip),
   2026-11-18:
   `npx esbuild packages/core/src/data/immutable.ts --bundle --minify --format=esm --outfile=/tmp/immutable.min.js`.
-
-## 9. The `StateTree` spike
-
-`_test/state-tree-spike.ts` type-checks `StateTree`'s and `TransientTree`'s collection code against this API without
-changing the state tree. What does not fit, each a `@ts-expect-error` or a note there:
-
-- the interfaces: `ChildSet.map`; `forEach` returning immutable.js's count; `remove` (here `delete`); `_Map.get`
-  returning `T` (here `T | undefined`); `asImmutable()` on a persistent map;
-- behaviour: immutable.js's `forEach` passes the collection third and stops on `false`, ours neither; a transient has no
-  `withMutations` (immutable.js keeps a mutable collection mutable through it; ours would freeze the handle);
-- code: `dump` reads `keySeq()`/`valueSeq()` (here `keys()`/`values()`); `transient.ts` casts to `OrderedSet`.
-
-Restated on this API, the rest fits; `renewOwner` is not needed (§3), and the tree reassigns from each `asImmutable()`
-as it already does. Type-checked with the tests (`tsc -b` leaves `_test/` out).

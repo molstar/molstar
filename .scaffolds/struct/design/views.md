@@ -331,7 +331,7 @@ params form in a popover under the toolbar, `look.set`); then one virtual tree: 
 (when it has frames), Entities (lazy; its leaves a polymer's chains, a ligand's or glycan's residues per instance,
 label and auth ids both where they differ, `HEM 508 | B [auth A]`, a saccharide with its SNFG symbol), Sequence, Components (each with its representations), Other (unit cell, density
 streaming, extension rows); then Volumes, Particles, Shapes, Measurements. A row: icon, label, its facts muted on the
-label's line (one line, fading; visual-language.md, B6), the eye, "…"; a dot when it carries its own look. Below, a hairline apart (the shell's), the inspector of the picked row at a fixed height: header (title,
+label's line (one line, cut; visual-language.md, B6), the eye, "…"; a dot when it carries its own look. Below, a hairline apart (the shell's), the inspector of the picked row at a fixed height: header (title,
 renamable for components; its kind muted; eye), facts, the quick section (the type strip at full width and the color
 swatches, each under a caption naming its value; opacity, size), the full form (a select per choice with its params
 button), contributed sections.
@@ -353,7 +353,7 @@ commands `structure.*`, `component.*`, `representation.*`, `contents.*`, `volume
 │   ▸ Other                        │      │ ▾ 1CBS                 👁 … │
 │ ▸ Measurements (2)        👁     │      │ ▾ 1CBS (2) · Assembly 1 👁 … │
 ├──────────────────────────────────┤
-│ Polymer         Representation 👁│      long names fade: "Cellular retinoic acid-bi…"
+│ Polymer         Representation 👁│      long names cut: "Cellular retinoic…"
 │ Type  Cartoon                    │      with the full name as the tooltip
 │ [▣ | ▢ | ▢ | ▢ | ▢ ]             │      the inspector: visual-language.md, Defaults
 │ Color  Chain ID                  │
@@ -1142,12 +1142,12 @@ listed as view state in its view's spec section; everything else is a model, and
 
 | Decision | Where |
 |---|---|
-| the shell layout and the views' places | viewer › Layout |
+| the shell layout and the views' places | viewer/frame › Layout |
 | moving between views as `view.*` commands | viewer › Layout; plugin › Commands |
 | each view's models and commands | viewer › Views |
-| views as spec entries | viewer › Composition |
-| the models the views bind | plugin › Models |
-| Selection › Clipping: the kinds, New cuts, the handles' lifetime, the editor, one representations field | viewer › Selection › Panel › Clipping |
+| views as spec entries | viewer/frame › Composition |
+| the models the views bind | plugin/commands › Models |
+| Selection › Clipping: the kinds, New cuts, the handles' lifetime, the editor, one representations field | viewer/selection › Selection › Panel › Clipping |
 
 ## Open
 

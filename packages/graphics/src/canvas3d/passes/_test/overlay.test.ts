@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +10,7 @@ import { Sphere3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { RenderTarget } from '@molstar/graphics/gl/render-target';
+import { DrawFact, DrawRow, DrawState } from '@molstar/graphics/gl/draw-table';
 import type { Scene } from '@molstar/graphics/gl/scene';
 import type { Texture } from '@molstar/graphics/gl/texture';
 import { Camera } from '../../camera.js';
@@ -42,8 +44,15 @@ function setup(count = 1) {
     },
   } as unknown as Renderer;
 
+  // the rows of `count` visible opaque objects
+  const bits = new Uint32Array(count * DrawRow.Stride);
+  for (let i = 0; i < count; ++i) {
+    bits[i * DrawRow.Stride + DrawRow.State] = DrawState.Visible;
+    bits[i * DrawRow.Stride + DrawRow.Facts] = DrawFact.DrawCount | DrawFact.AlphaOne;
+  }
   const scene = {
     count,
+    table: { refresh: () => {}, version: 1, count, order: bits.map((_, i) => i), bits, objects: [] },
     renderables: [
       { state: { visible: true }, values: { boundingSphere: { ref: { value: Sphere3D.create(Vec3(), 10) } } } },
     ],

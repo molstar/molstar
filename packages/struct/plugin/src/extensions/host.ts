@@ -10,8 +10,8 @@
 // by the plugin only when its composition has extensions, or at the first `mount`.
 
 import { State } from '@molstar/core/reactive';
-import type { PluginContext } from '@molstar/plugin/context';
-import type { CommandDefinition, RunOutcome } from '@molstar/ui/commands/types';
+import type { PluginContext } from '@molstar/engine/context';
+import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { BehaviorRegistry } from '../behaviors/registry.js';
 import type { MenuHost } from '../commands/menu-host.js';
 import type { StructCommandManager } from '../commands/table.js';
@@ -32,7 +32,7 @@ import {
 import type { LabelProvider } from '../models/hover-labels.js';
 import { engineRegistration, registerEngine } from './registrar.js';
 import { SessionContributions } from './session.js';
-import { commandProblem, loadFailed, replayDefinition, type StubCommand, stubCommand, stubProblem } from './stub.js';
+import { commandProblem, loadFailed, type StubCommand, stubCommand, stubProblem } from './stub.js';
 import type { ExtensionInfo, ExtensionLoadResult, StructExtensions } from './types.js';
 
 type Def = CommandDefinition<StructCommandContext>;
@@ -45,8 +45,6 @@ export interface ExtensionHostPorts {
   /** `plugin.models.ext`: an extension's models by its id. */
   readonly ext: Record<string, Readonly<Record<string, object>>>;
   readonly commands: StructCommandManager;
-  /** The manager's run itself (no stub in front): what a stub's run replays through. */
-  run(id: string, args: object, options: object): Promise<RunOutcome>;
   /** A command as the manager's definition, its override applied (`undefined`: the override left it out). */
   define(command: StructCommand, owner: string): Def | undefined;
   /** A command with its override applied, as it runs (`undefined`: the override left it out). */
@@ -149,15 +147,6 @@ export class ExtensionHost implements StructExtensions {
   /** Whether `id` is an extension the host knows (composed or mounted). */
   has(id: string): boolean {
     return this.#entries.has(id);
-  }
-
-  /** The lazy owner of a stub command not loaded yet: a run of it loads that first. */
-  stubOwner(commandId: string): string | undefined {
-    for (const e of this.#entries.values()) {
-      const p = e.proxies.get(commandId);
-      if (p && !p.loaded) return e.id;
-    }
-    return undefined;
   }
 
   load(id: string): Promise<ExtensionLoadResult> {
@@ -279,7 +268,7 @@ export class ExtensionHost implements StructExtensions {
     const undo: Undo[] = [];
     try {
       for (const c of stub.stub.commands ?? []) {
-        const [def] = this.#stubDefinition(stub, entry, c);
+        const def = this.#stubDefinition(stub, entry, c);
         if (def) entry.proxies.set(c.id, stubCommand(def));
       }
       undo.push(p.commands.register([...entry.proxies.values()].map((x) => x.definition)));
@@ -297,46 +286,38 @@ export class ExtensionHost implements StructExtensions {
   }
 
   /**
-   * A stub command's definition: with a declared `effect`, the runner's own (its lane), whose run loads the part and
-   * runs the loaded command in place (one run, one outcome, the caller's signal); without, one that replays.
+   * A stub command's definition: as defined (an override's title and key, its needs in its `when`), with `load`, which
+   * every way in waits for before the run (ui's commands §4.2.1). Its own `run` is for what calls the definition itself:
+   * it loads too, then runs the loaded command.
    */
   #stubDefinition(
     stub: LazyStructExtension,
     entry: Entry,
     c: NonNullable<LazyStructExtension['stub']['commands']>[number],
-  ): [Def] | [] {
-    const p = this.#ports;
-    const load = () => this.load(stub.id);
-    if (c.effect) {
-      const def = p.define(
-        {
-          ...c,
-          effect: c.effect,
-          run: async (args, ctx, signal, options) => {
-            const r = await load();
-            if (!r.ok) throw loadFailed(r);
-            // cancelled while it loaded: nothing runs
-            if (signal.aborted) throw new Error('cancelled');
-            const loaded = entry.commands.get(c.id);
-            if (!loaded) throw loadFailed({ code: 'struct.extension.stub-mismatch', message: `No ${c.id}` });
-            const refused = loaded.check?.(args as never, ctx);
-            if (refused) throw new Error(typeof refused === 'string' ? refused : refused.message);
-            return loaded.run(args as never, ctx, signal, options);
-          },
-        } as StructCommand,
-        stub.id,
-      );
-      return def ? [def] : [];
-    }
-    const listed = p.define({ ...c, effect: 'view', run: async () => ({}) } as StructCommand, stub.id);
-    if (!listed) return [];
-    return [
-      replayDefinition(
-        { ...c, title: listed.title, ...(listed.shortcut !== undefined ? { shortcut: listed.shortcut } : {}) },
-        load,
-        (id, args, options) => p.run(id, args, options),
-      ),
-    ];
+  ): Def | undefined {
+    const load = async () => {
+      const r = await this.load(stub.id);
+      if (!r.ok) throw loadFailed(r);
+    };
+    const def = this.#ports.define(
+      {
+        ...c,
+        effect: c.effect ?? 'view',
+        run: async (args, ctx, signal, options) => {
+          await load();
+          // cancelled while it loaded: nothing runs
+          if (signal.aborted) throw new Error('cancelled');
+          const loaded = entry.commands.get(c.id);
+          if (!loaded) throw loadFailed({ code: 'struct.extension.stub-mismatch', message: `No ${c.id}` });
+          const refused = loaded.check?.(args as never, ctx);
+          if (refused) throw new Error(typeof refused === 'string' ? refused : refused.message);
+          return loaded.run(args as never, ctx, signal, options);
+        },
+      } as StructCommand,
+      stub.id,
+    );
+    if (def) def.load = load;
+    return def;
   }
 
   async #load(e: Entry): Promise<ExtensionLoadResult> {

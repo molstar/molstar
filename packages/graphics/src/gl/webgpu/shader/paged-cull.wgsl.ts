@@ -14,10 +14,25 @@ import {
   PagedEntryLevelShift,
   PagedEntryLevelsShift,
   PagedEntryPageMask,
+  PagedRelayArgs,
+  PagedRelayHeader,
+  PagedRelayoutSlack,
 } from '../../compute/paged-cull.js';
 import { PagedCopyShift, PagedSegmentMask } from '../../culled-data.js';
 import { hiz_occlusion_wgsl } from './cell-cull.wgsl.js';
 import { clip_storage_wgsl } from './chunks/clip.wgsl.js';
+import { level_band_wgsl } from './chunks/level-dither.wgsl.js';
+import { level_spread_wgsl } from './chunks/lod.wgsl.js';
+import { spacing_wgsl } from '../../lod-pixels.js';
+import {
+  paged_stages_wgsl,
+  StageFadeMask,
+  StageLargest,
+  StageNear,
+  StageObject,
+  StageReach,
+  StoreClasses,
+} from '../../compute/paged-stages.js';
 
 /** What the passes share: the store's constants */
 const common_wgsl = /* wgsl */ `
@@ -213,6 +228,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation
  * sphere and level, the selected entries (\`uSelectedBase\`: a header vec4, their count in x, then an entry a vec4: its x)
  */
 const entries_wgsl = /* wgsl */ `
+${level_spread_wgsl}
+${level_band_wgsl}
+${spacing_wgsl}
 /** active entry a's page word (two words an entry: its page and its levels, its copy) */
 fn activeWord(a: u32) -> u32 {
     return tables[u32(uParams.uActiveBase) + a / 2u][(a % 2u) * 2u];
@@ -279,9 +297,20 @@ fn inFrustum(s: vec4<f32>) -> bool {
 }
 
 /**
- * the coarse level copy c draws its template at (of \`levels\`, 0 the template whole): its template's spacing at its
- * center's distance in pixels (\`uCoarseScale\`), a level each halving below \`uCoarsePixels\`; not finer than its
- * least (\`copyLeastLevel\`: a copy whose leaf pages are not resident drawn at its first coarse level meanwhile)
+ * the largest error a template's coarse level may make at distance \`d\` (its own, the view's for orthographic) spread
+ * by \`spread\`: \`uCoarsePixels\` pixels of the Å a pixel covers there, none under \`uCoarseBase\` (an atom the
+ * pixel size across: a copy whole) (\`spacingAllowance\`)
+ */
+fn copyAllowance(d: f32, spread: f32) -> f32 {
+    let depth = select(max(d, 1e-3), 1.0, uParams.uCoarseOrtho != 0) * spread;
+    return spacingAllowance(depth / uParams.uCoarseScale, uParams.uCoarsePixels, uParams.uCoarseBase);
+}
+
+/**
+ * the coarse level copy c draws its template at (of \`levels\`, 0 the template whole): level l, of its sample's spacing
+ * its template's times 2^l (\`uCoarseScale\` pixels a unit), from its own distance, where that spacing is
+ * \`uCoarsePixels\` pixels (\`spacingHalvings\`), at its center's distance spread by its placement, \`uCoarseBias\`
+ * levels coarser from level 1 (a copy at level 0 whole under any bias); not finer than its least (\`copyLeastLevel\`: a copy whose leaf pages are not resident drawn at its first coarse level meanwhile)
  */
 fn copyLevel(c: u32, levels: u32) -> u32 {
     if (levels == 0u) {
@@ -293,23 +322,28 @@ fn copyLevel(c: u32, levels: u32) -> u32 {
     }
     let s = copySphere(c);
     let center = moved(vec4<f32>(s.xyz, s.w));
-    let d = select(max(dot(uParams.uCameraPlane.xyz, center.xyz) + uParams.uCameraPlane.w, 1e-3), 1.0,
-        uParams.uCoarseOrtho != 0);
-    let px = center.w * uParams.uCoarseScale / d;
-    if (!(px < uParams.uCoarsePixels)) {
-        return least;
-    }
-    return max(least, min(levels, u32(floor(log2(uParams.uCoarsePixels / max(px, 1e-9))))));
+    // spread by the copy's placement (\`levelSpreadAt\`): the copies at one distance change level over a range of
+    // distances
+    let allowance = copyAllowance(dot(uParams.uCameraPlane.xyz, center.xyz) + uParams.uCameraPlane.w,
+        levelSpreadAt(copyT(c)));
+    // a budget's bias (\`uCoarseBias\`): a copy at level 1 or coarser a level coarser a step, its coarsest at most; one
+    // at level 0 whole, split and wanting its leaves under any. Why: a copy filling the view drawn coarse is the error a
+    // budget must not make; the far copies hold most of the primitives
+    let l = spacingHalvings(center.w, allowance, levels);
+    return max(least, min(levels, select(l, l + u32(uParams.uCoarseBias), l > 0u)));
 }
 
 /**
- * whether point \`p\` of copy c (as drawn) is on level 0's side of a split copy (\`paged-cull-select\`): its template's
- * spacing at its own distance at least \`uCoarsePixels\` pixels, as \`copyLevel\` decides at the copy's center
+ * whether point \`p\` of copy c (as drawn) is on level 0's side of a split copy (\`paged-cull-select\`): its first
+ * coarse level's spacing, its template's twice, more than its own distance allows (\`copyAllowance\`, as
+ * \`copyLevel\` decides at the copy's center); its distance spread by the copy's factor (\`levelSpreadAt\` of \`copyT\`,
+ * as \`copyLevel\`'s), never a particle's: the leaves and the sample are other particles, each by its own factor a far
+ * leaf could be drawn by neither entry
  */
 fn isNear(c: u32, p: vec3<f32>) -> bool {
     let spacing = copySphere(c).w * uParams.uObjectScale;
-    let d = select(max(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w, 1e-3), 1.0, uParams.uCoarseOrtho != 0);
-    return !(spacing * uParams.uCoarseScale / d < uParams.uCoarsePixels);
+    let allowance = copyAllowance(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w, levelSpreadAt(copyT(c)));
+    return !(2.0 * spacing <= allowance);
 }
 
 fn outside(plane: vec4<f32>, p: vec3<f32>, r: f32) -> bool {
@@ -456,8 +490,8 @@ fn groupState(k: u32, local: u32) -> u32 {
 /**
  * A page store's particle culled (see `paged-cull.ts`): its page from the active pages, its run (its member and
  * scale) and its position as stored (8 B a particle on a grid, not its pose's 32: a pass of the store's particles a
- * little faster), culled by the frustum at its member's reach
- * times its scale, its level by its distance from the camera's plane
+ * little faster), its level by its distance from the camera's plane, culled by the frustum at its stage's corrected
+ * reach times its scale
  */
 const instance_wgsl = /* wgsl */ `
 ${hiz_occlusion_wgsl}
@@ -465,6 +499,7 @@ ${clip_storage_wgsl((i) => `bitcast<vec4<f32>>(tables[${i}])`, 'u32(uParams.uCli
 ${common_wgsl}
 ${entries_wgsl}
 ${phases_wgsl}
+${paged_stages_wgsl}
 
 fn poseFirst(page: u32) -> u32 {
     return tables[u32(uParams.uPoseFirstsBase) + page / 4u][page % 4u];
@@ -475,12 +510,22 @@ struct Instance {
     run: u32,
     /** at its level (\`level\`) */
     visible: bool,
-    /** the ghost's too (its member's region after the levels', \`uGhostBase\`) */
+    /** the ghost's too (its member's regions after the levels', \`uGhostBase\`) */
     ghost: bool,
-    /** drawn by the sphere raster: its level's raster region (\`uRasterBase\`), not the level's */
+    /** the ghost's second region: at its member's last stage (\`getGhostLevels\`) */
+    ghostFar: bool,
+    /** drawn by the sphere raster: its stage row's raster region (\`uRasterBase\` plus the row), not the stage's */
     raster: bool,
     member: u32,
     level: u32,
+    /**
+     * drawn at a second stage too (a band, \`Picked\`: NoIndex none), the raster's or not; each side's fade by its
+     * object's mode (\`levelFadeValue\`)
+     */
+    band: u32,
+    bandRaster: bool,
+    fade: f32,
+    bandFade: f32,
     /** its store index (its page's first and its index): its bit in \`occludedBits\` */
     index: u32,
     /** its pose's slot: what its regions hold (a copy's: its frame slot, its pose composed there by \`composeCopy\`) */
@@ -496,51 +541,168 @@ fn levelCount() -> u32 {
     return max(1u, u32(uParams.uLevelCount));
 }
 
-/** a member's levels: their least distances, their ends, their count (0: all at level 0), by its nearest point */
-struct MemberLevels {
-    mins: vec4<f32>,
-    maxs: vec4<f32>,
-    count: u32,
-    nearest: bool,
+/** a member's stage at a distance (\`pickStage\`): its index (NoIndex none), its row, where its level begins (unspread) */
+struct Picked {
+    stage: u32,
+    row: u32,
+    near: f32,
+    /**
+     * within the next stage's band (\`stageFade\`) where that is drawn by another stage than this one: the stage drawn
+     * there too (NoIndex none), its row, the band's start and the next stage's share of it (0 to 1)
+     */
+    band: u32,
+    bandRow: u32,
+    bandNear: f32,
+    fade: f32,
+    /**
+     * a band taken by each part's distance (\`stageBy\` not 0): the draws' (\`levelBandFade\`), its end unspread (the
+     * next stage's near end over the spread) and its share's 8 bits; \`fade\` not used
+     */
+    by: u32,
+    bandEnd: f32,
+    bandShare: u32,
 };
 
-fn memberLevels(member: u32) -> MemberLevels {
-    var l: MemberLevels;
-    if (uParams.uLevelRowsBase >= 0) {
-        // a row a member (\`PagedCuller.setLevelRows\`): a store's objects of ranges of their own
-        let b = u32(uParams.uLevelRowsBase) + member * 3u;
-        l.mins = bitcast<vec4<f32>>(tables[b]);
-        l.maxs = bitcast<vec4<f32>>(tables[b + 1u]);
-        let f = bitcast<vec4<f32>>(tables[b + 2u]);
-        l.count = u32(f.x);
-        l.nearest = f.y != 0.0;
-    } else {
-        let m = uParams.uLevels;
-        l.mins = vec4<f32>(m[0].x, m[1].x, m[2].x, m[3].x);
-        l.maxs = vec4<f32>(m[0].y, m[1].y, m[2].y, m[3].y);
-        l.count = u32(uParams.uLevelCount);
-        l.nearest = uParams.uLevelNearest != 0;
+/** the stage after stage \`s\` (not the last), none that ends where it starts */
+fn stageAfter(r: MemberRow, s: u32) -> u32 {
+    var n = s + 1u;
+    while (n + 1u < r.count && stageFloat(r.first + n + 1u, ${StageNear}u) <= stageFloat(r.first + n, ${StageNear}u)) {
+        n++;
     }
-    return l;
+    return n;
+}
+
+/** the stage before stage \`s\` (not the first) of the rows from \`first\`, none that ends where it starts */
+fn stageBefore(first: u32, s: u32) -> u32 {
+    let near = stageFloat(first + s, ${StageNear}u);
+    var b = s - 1u;
+    while (b > 0u && stageFloat(first + b, ${StageNear}u) >= near) {
+        b--;
+    }
+    return b;
+}
+
+/**
+ * member \`member\`'s stage at view depth \`depth\` of an instance of reach \`radius\` spread by \`spread\` (\`paged-stages.ts\`):
+ * by its nearest point where its row says (its levels draws of their own); the last stage whose near end it is past (a
+ * stage to the next's), none before the first's; a stage not made drawn by another (\`drawnStage\`)
+ */
+fn pickStage(member: u32, depth: f32, radius: f32, spread: f32) -> Picked {
+    var p: Picked;
+    p.stage = 0u;
+    p.near = 0.0;
+    p.band = NoIndex;
+    p.bandRow = 0u;
+    p.bandNear = 0.0;
+    p.fade = 0.0;
+    p.by = 0u;
+    p.bandEnd = 0.0;
+    p.bandShare = 0u;
+    let r = memberRow(member);
+    p.row = r.first;
+    if (r.count == 0u) {
+        return p;
+    }
+    var d = depth;
+    if ((r.flags & MemberNearest) != 0u) {
+        d = max(d - radius, 0.0);
+    }
+    d *= spread;
+    var s = NoIndex;
+    for (var i = 0u; i < r.count; i++) {
+        let near = stageFloat(r.first + i, ${StageNear}u);
+        if (!(d >= near)) {
+            break;
+        }
+        s = i;
+        p.near = near;
+    }
+    if (s == NoIndex) {
+        p.stage = NoIndex;
+        return p;
+    }
+    // a band taken by each part's distance (\`stageBy\`): by the copy's extent, its nearest point to its farthest (one
+    // copy across two bands drawn at the two of the nearer)
+    let dNear = max(depth - radius, 0.0) * spread;
+    let dFar = (depth + radius) * spread;
+    // its own stage's band, by part: its nearest point before the boundary (picked by its center past it) drawn at the
+    // stage before too
+    if (s > 0u && stageBy(r.first + s) != 0u) {
+        let own = r.first + s;
+        let share = stageFade(own);
+        let end = stageFloat(own, ${StageNear}u);
+        if (share > 0.0 && dNear < end) {
+            let before = stageBefore(r.first, s);
+            let finer = drawnStage(r, before);
+            let coarser = drawnStage(r, s);
+            if (coarser > finer && coarser < r.count) {
+                p.stage = finer;
+                p.row = r.first + finer;
+                p.near = stageFloat(r.first + before, ${StageNear}u);
+                setBand(&p, r.first, coarser, end, share, spread);
+                return p;
+            }
+        }
+    }
+    p.stage = drawnStage(r, s);
+    p.row = r.first + p.stage;
+    // the next stage's band before its near end: a copy there drawn by both, each fragment by one (by part: its
+    // farthest point within it)
+    if (s + 1u < r.count) {
+        let n = stageAfter(r, s);
+        let next = r.first + n;
+        let share = stageFade(next);
+        let end = stageFloat(next, ${StageNear}u);
+        let start = end * (1.0 - share);
+        let by = stageBy(next) != 0u;
+        if (share > 0.0 && select(d, dFar, by) >= start && end > start) {
+            let b = drawnStage(r, n);
+            if (b > p.stage && b < r.count) {
+                if (by) {
+                    setBand(&p, r.first, b, end, share, spread);
+                } else {
+                    p.band = b;
+                    p.bandRow = r.first + b;
+                    p.bandNear = start;
+                    // in the 14 bits the sphere raster carries it in (\`levelFadeCode\`): both sides' fade the same float
+                    p.fade = f32(u32(round(clamp((d - start) / (end - start), 0.0, 1.0) * 16383.0))) / 16383.0;
+                }
+            }
+        }
+    }
+    return p;
+}
+
+/** a band taken by each part's distance (\`Picked.by\`): at stage \`b\`, of near end \`end\` and share \`share\` */
+fn setBand(p: ptr<function, Picked>, first: u32, b: u32, end: f32, share: f32, spread: f32) {
+    (*p).band = b;
+    (*p).bandRow = first + b;
+    (*p).bandNear = end * (1.0 - share);
+    (*p).by = 1u;
+    (*p).bandEnd = end / spread;
+    (*p).bandShare = u32(round(share * ${StageFadeMask}.0));
 }
 
 
 /**
- * Whether the sphere raster draws an instance at \`p\` of reach \`radius\` (its scale \`scale\`) at \`level\` (uRasterRadius
- * above 0, as the merged culler's \`rasterized\`): in front of the near plane, its member's largest sphere at the level's
- * scale (the raster rows: a vec4 a member) at most uRasterRadius pixels across at its nearest point
+ * Whether the sphere raster draws an instance at \`p\` of reach \`radius\` (its scale \`scale\`) at its stage (\`picked\`,
+ * uRasterRadius above 0, as the merged culler's \`rasterized\`): in front of the near plane, its stage's largest sphere at
+ * its scale (its row's) at most uRasterRadius pixels across at its nearest point
  */
-fn rasterized(p: vec3<f32>, radius: f32, scale: f32, member: u32, level: u32) -> bool {
+fn rasterized(p: vec3<f32>, radius: f32, scale: f32, picked: Picked, spread: f32) -> bool {
     if (uParams.uRasterRadius <= 0.0) {
         return false;
     }
-    let r = scale * bitcast<vec4<f32>>(tables[u32(uParams.uRasterRowsBase) + member])[min(level, 3u)];
+    let r = scale * stageFloat(picked.row, ${StageLargest}u);
     if (!(r > 0.0)) {
         return false;
     }
-    // its spheres' centers at least at the level's minimum distance (closer ones the level culls) and in the instance
-    let d = max(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w - radius, memberLevels(member).mins[min(level, 3u)]);
-    if (d - r <= uParams.uRasterNear) {
+    // its spheres' centers at least at its level's least distance over its factor \`spread\` (closer ones another
+    // level) and in the instance
+    let d = max(dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w - radius, picked.near / spread);
+    // in front of the near plane by the camera's own plane (\`uRasterPlane\`: the levels' may be frozen), unclamped
+    let own = dot(uParams.uRasterPlane.xyz, p) + uParams.uRasterPlane.w - radius;
+    if (own - r <= uParams.uRasterNear) {
         return false;
     }
     // the tangents from the eye, as the raster's bounds; orthographic its radius (\`isRasterSize\`)
@@ -548,12 +710,37 @@ fn rasterized(p: vec3<f32>, radius: f32, scale: f32, member: u32, level: u32) ->
     return r * uParams.uRasterScale <= uParams.uRasterRadius * extent;
 }
 
-/** the region of a visible instance: its member's at its level, or its level's raster region's */
-fn regionOf(raster: bool, member: u32, level: u32) -> u32 {
-    if (raster) {
-        return u32(uParams.uRasterBase) + level * u32(uParams.uMemberCount) + member;
+/**
+ * the class region of stage \`level\` of \`member\` (\`stageClass\`: its object's, of its level and class, from
+ * \`uClassBase\`), NoIndex none
+ */
+fn classRegionOf(member: u32, level: u32) -> u32 {
+    let m = memberRow(member);
+    if (level >= max(1u, m.count)) {
+        return NoIndex;
     }
-    return member * levelCount() + level;
+    let row = m.first + level;
+    let c = stageClass(row);
+    if (c == 0u) {
+        return NoIndex;
+    }
+    let object = stageWord(row, ${StageObject}u);
+    let region = u32(uParams.uClassBase) + (object * levelCount() + level) * ${StoreClasses}u + c - 1u;
+    // past the regions (rows of classes the cull has none for): its own row's
+    return select(NoIndex, region, region < u32(uParams.uRegionCount));
+}
+
+/**
+ * the region of a visible instance: its stage row's (\`member * levels + stage\`), its class's where its stage is drawn
+ * by class (\`classRegionOf\`), or that row's raster region
+ */
+fn regionOf(raster: bool, member: u32, level: u32) -> u32 {
+    let row = member * levelCount() + level;
+    if (raster) {
+        return u32(uParams.uRasterBase) + row;
+    }
+    let c = classRegionOf(member, level);
+    return select(row, c, c != NoIndex);
 }
 
 // in the first phase an instance the pyramid occludes marked (occludedBits, its store index's bit) for the second,
@@ -564,7 +751,12 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     r.run = NoIndex;
     r.visible = false;
     r.ghost = false;
+    r.ghostFar = false;
     r.raster = false;
+    r.band = NoIndex;
+    r.bandRaster = false;
+    r.fade = 0.0;
+    r.bandFade = 0.0;
     r.copy = NoIndex;
     let k = g / PageSize;
     let a = selectedEntry(k);
@@ -605,10 +797,30 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     let s = moved(vec4<f32>(stored, md.w * scale));
     let p = s.xyz;
     let radius = s.w;
+    // its stage (\`pickStage\`: its member's ranges; none: drawn at none), by its distance spread by its own
+    // placement (\`levelSpreadAt\`; a copy's particle where its copy places it, without the transient transform): the
+    // particles of a copy at one distance (a membrane's lipids) change level over a range of distances too. By the
+    // member's reach; the frustum, the clips, the pyramid and the raster's size test by the stage's corrected reach (its
+    // larger spheres, \`getStageReach\`), the member's where the rows have none
+    let spread = levelSpreadAt(stored);
+    let picked = pickStage(member, dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w, radius, spread);
+    var reach = radius;
+    if (picked.stage < levelCount()) {
+        reach = max(radius, stageFloat(picked.row, ${StageReach}u) * scale * uParams.uObjectScale);
+    }
+    let banded = picked.band < levelCount();
+    if (banded) {
+        reach = max(reach, stageFloat(picked.bandRow, ${StageReach}u) * scale * uParams.uObjectScale);
+    }
 
-    if (outside(uParams.uPlane0, p, radius) || outside(uParams.uPlane1, p, radius) ||
-        outside(uParams.uPlane2, p, radius) || outside(uParams.uPlane3, p, radius) ||
-        outside(uParams.uPlane4, p, radius) || outside(uParams.uPlane5, p, radius)) {
+    if (outside(uParams.uPlane0, p, reach) || outside(uParams.uPlane1, p, reach) ||
+        outside(uParams.uPlane2, p, reach) || outside(uParams.uPlane3, p, reach) ||
+        outside(uParams.uPlane4, p, reach) || outside(uParams.uPlane5, p, reach)) {
+        return r;
+    }
+    // wholly before or past the object's distance range (\`uBand\`): its draws drop every fragment there
+    let d = dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w;
+    if (d + reach < uParams.uBand.x || d - reach > uParams.uBand.y) {
         return r;
     }
     // a split copy's (\`paged-cull-select\`): its leaves near, its first coarse level's sample beyond
@@ -620,41 +832,28 @@ fn instance(g: u32, pageOf: u32) -> Instance {
     // vertex stage clips instances)
     var clipClass = 0u;
     if (uParams.uClipObjectCount > 0) {
-        clipClass = clipSphereClass(p, radius, 0);
+        clipClass = clipSphereClass(p, reach, 0);
     }
     let centerClipped = uParams.uClipInstance != 0 && clipTest(p, 0);
-    // the ghost's (uGhost): reached by the clip objects (with none classified all), at the coarsest level, not by the
+    // the ghost's (uGhost): reached by the clip objects (with none classified all), at a level of its own, not by the
     // pyramid; in the first phase alone
     r.ghost = uParams.uGhost != 0 && firstPhase() && (uParams.uClipObjectCount == 0 || clipClass != 0u) &&
         (uParams.uClipInstance == 0 || centerClipped);
-    var visible = clipClass != 2u && !centerClipped;
-    // its level: the first whose distance range holds its center's (none: drawn at none)
-    var level = 0u;
-    let ranges = memberLevels(member);
-    if (visible && ranges.count > 0u) {
-        var d = dot(uParams.uCameraPlane.xyz, p) + uParams.uCameraPlane.w;
-        // a geometry of levels that are draws of their own: by its nearest point (an instance larger than a range's
-        // width, or with its center behind the view, is at the level of what is seen of it)
-        if (ranges.nearest) {
-            d = max(d - radius, 0.0);
-        }
-        level = NoIndex;
-        for (var k = 0u; k < min(ranges.count, 4u); k++) {
-            if (d >= ranges.mins[k] && d < ranges.maxs[k]) {
-                level = k;
-                break;
-            }
-        }
-        visible = level != NoIndex;
-    }
+    r.ghostFar = r.ghost && !banded && picked.stage + 1u == memberRow(member).count;
+    let unclipped = clipClass != 2u && !centerClipped;
+    var visible = unclipped && picked.stage < levelCount();
+    // clipped: level 0, as an instance not tested (the ghost's)
+    let level = select(0u, picked.stage, unclipped);
     // occluded: in the first phase by the last frame's pyramid (marked for the second), in the second the marked alone
-    // by the pyramid of the frame's depth so far; its bit its entry's particle's (a template's drawn once a copy)
+    // by the pyramid of the frame's depth so far; its bit its entry's particle's (a template's drawn once a copy). By
+    // its stage's corrected reach (\`levels-of-detail.md\` §8): a coarse stage's larger spheres poke out from behind
+    // an occluder its member's reach is hidden by
     let b = k * PageSize + j;
     let bit = 1u << (b % 32u);
     if (visible && secondPhase() && pageOf != 2u) {
         visible = k < u32(uParams.uBitsRoom) && (atomicLoad(&occludedBits[b / 32u]) & bit) != 0u;
     }
-    if (visible && uParams.uHiZ != 0u && k < u32(uParams.uBitsRoom) && occluded(vec4<f32>(p, radius))) {
+    if (visible && uParams.uHiZ != 0u && k < u32(uParams.uBitsRoom) && occluded(vec4<f32>(p, reach))) {
         if (firstPhase()) {
             atomicOr(&occludedBits[b / 32u], bit);
         }
@@ -664,7 +863,16 @@ fn instance(g: u32, pageOf: u32) -> Instance {
         return r;
     }
     r.visible = visible;
-    r.raster = visible && rasterized(p, radius, scale, member, level);
+    r.raster = visible && rasterized(p, reach, scale, picked, spread);
+    if (visible && banded && unclipped) {
+        var other = picked;
+        other.row = picked.bandRow;
+        other.near = picked.bandNear;
+        r.band = picked.band;
+        r.bandRaster = rasterized(p, reach, scale, other, spread);
+        r.fade = levelSideFade(stageMode(picked.row), picked, false);
+        r.bandFade = levelSideFade(stageMode(picked.bandRow), picked, true);
+    }
     r.member = member;
     r.level = level;
     r.index = index;
@@ -686,6 +894,13 @@ fn workgroupKey(r: Instance, first: u32) -> u32 {
     return select(WgKeys, key, key < WgKeys);
 }
 
+/** the stage row's region of a workgroup's key (\`member * levels + level\`): its run's member and its level */
+fn keyRow(first: u32, key: u32) -> u32 {
+    let k = key / 2u;
+    let run = tables[u32(uParams.uRunsBase) + first + k / levelCount()];
+    return run.z * levelCount() + k % levelCount();
+}
+
 /** the region of a workgroup's key: its run's member and its level, the raster's or not */
 fn keyRegion(first: u32, key: u32) -> u32 {
     let k = key / 2u;
@@ -697,9 +912,10 @@ fn keyRegion(first: u32, key: u32) -> u32 {
 /**
  * Per particle, the visible ones' pose slots written into their regions (a member and level,
  * \`member * levels + level\`; the raster's, the ghost's), a workgroup's by key first (its runs' and levels': one global
- * atomic a key). A region's slots its room (\`regions\`, laid out on the CPU by what culls needed, their rooms from
- * twice \`uRegionCount\`; a slot past it not written, its count still taken: read back, the room grown), a level's from
- * its first up, a raster region's from its end (\`regions\` of a raster region) down; in the second phase after the
+ * atomic a key). A region's slots its room (\`regions\`: the firsts from \`uFirstsBase\`, the rooms from
+ * \`uRoomsBase\`, laid out on the CPU by what culls needed; a slot past it not written, its count still taken: the
+ * regions laid out again by the counts and the cull run once more, \`paged-cull-relayout\`, then read back, the room
+ * grown), a level's from its first up, a raster region's from its end (its first) down; in the second phase after the
  * first's (\`regions\` from \`uRegionCount\`: the first phase's counts, copied there)
  */
 export const paged_cull_wgsl = /* wgsl */ `
@@ -741,26 +957,50 @@ fn isRaster(region: u32) -> bool {
 }
 
 /**
+ * a stage row's instances drawn by class (\`region\` its class's): counted on its own region too, of one slot and none
+ * written, what its record tells the wants (\`paged-cull-args\`: a member's finest level drawn)
+ */
+fn countClassed(region: u32, row: u32, c: u32) {
+    if (region >= u32(uParams.uClassBase) && region != row) {
+        atomicAdd(&counts[row], c);
+    }
+}
+
+/**
  * the first of \`c\` slots of \`region\` taken at its cursor \`at\`: a raster region's down from its end, the others' up;
  * in the second phase past the first's (\`regions\` from \`uRegionCount\`)
  */
 fn regionSlot(region: u32, at: u32, c: u32) -> u32 {
     let past = select(0u, regions[u32(uParams.uRegionCount) + region], uParams.uPhase == 1) + at;
+    let first = regions[u32(uParams.uFirstsBase) + region];
     if (isRaster(region)) {
-        return regions[region] - past - c;
+        return first - past - c;
     }
-    return regions[region] + past;
+    return first + past;
+}
+
+/** a band side's fade (\`levelFadeValue\`), by each part's distance where the band is (\`levelBandFade\`) */
+fn levelSideFade(mode: u32, picked: Picked, coarser: bool) -> f32 {
+    if (picked.by == 0u || mode == 1u) {
+        return levelFadeValue(mode, picked.fade, coarser);
+    }
+    return levelBandFade(picked.bandEnd, picked.bandShare, mode == 2u, coarser);
 }
 
 /**
- * pose slot v at index slot k of \`region\`: none past its room (\`regions\` from twice \`uRegionCount\`: a raster
- * region's below its end) nor past the indices' (the device's buffer limit)
+ * pose slot v at index slot k of \`region\`: none past its room (\`regions\` from \`uRoomsBase\`: a raster region's below
+ * its end) nor past the indices' (the device's buffer limit). Its first may be below 0 (wrapped: a second phase's laid
+ * out again, its first less the first phase's count, \`paged-cull-relayout\`): the difference alone compared
  */
-fn writeIndex(region: u32, k: u32, v: u32) {
-    let room = regions[2u * u32(uParams.uRegionCount) + region];
-    let lo = select(regions[region], regions[region] - room, isRaster(region));
-    if (k >= lo && k - lo < room && k < u32(uParams.uIndexRoom)) {
+fn writeIndex(region: u32, k: u32, v: u32, fade: f32) {
+    let room = regions[u32(uParams.uRoomsBase) + region];
+    let first = regions[u32(uParams.uFirstsBase) + region];
+    let lo = select(first, first - room, isRaster(region));
+    if (k - lo < room && k < u32(uParams.uIndexRoom)) {
         indices[k] = v;
+        // its fade after the room's slots (\`vLevelFade\`: 0 the whole instance, 1 + t the coarser stage's of a band,
+        // -1 - t the finer's)
+        indices[u32(uParams.uIndexRoom) + k] = bitcast<u32>(fade);
     }
 }
 
@@ -832,20 +1072,30 @@ fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) 
         let region = keyRegion(first, lid);
         wgSlots[lid] = regionSlot(region, atomicAdd(&counts[region], c), c);
         wgRegions[lid] = region;
+        countClassed(region, keyRow(first, lid), c);
     }
     workgroupBarrier();
     if (r.ghost) {
-        let region = u32(uParams.uGhostBase) + r.member;
-        writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot);
+        let region = u32(uParams.uGhostBase) + 2u * r.member + select(0u, 1u, r.ghostFar);
+        writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot, 0.0);
     }
     if (!r.visible) {
         return;
     }
+    let banded = r.band != NoIndex;
+    let fade = r.fade;
     if (key < WgKeys) {
-        writeIndex(wgRegions[key], wgSlots[key] + local, r.slot);
+        writeIndex(wgRegions[key], wgSlots[key] + local, r.slot, fade);
     } else {
         let region = regionOf(r.raster, r.member, r.level);
-        writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot);
+        writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot, fade);
+        countClassed(region, r.member * levelCount() + r.level, 1u);
+    }
+    // a band's: the coarser stage's region too, its fragments the complement of the finer's
+    if (banded) {
+        let region = regionOf(r.bandRaster, r.member, r.band);
+        writeIndex(region, regionSlot(region, atomicAdd(&counts[region], 1u), 1u), r.slot, r.bandFade);
+        countClassed(region, r.member * levelCount() + r.band, 1u);
     }
 }
 `;
@@ -916,6 +1166,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             if (outside(uParams.uPlane0, s.xyz, s.w) || outside(uParams.uPlane1, s.xyz, s.w) ||
                 outside(uParams.uPlane2, s.xyz, s.w) || outside(uParams.uPlane3, s.xyz, s.w) ||
                 outside(uParams.uPlane4, s.xyz, s.w) || outside(uParams.uPlane5, s.xyz, s.w)) {
+                return;
+            }
+            // wholly before or past the object's distance range (\`uBand\`): its draws drop every fragment there
+            let d = dot(uParams.uCameraPlane.xyz, s.xyz) + uParams.uCameraPlane.w;
+            if (d + s.w < uParams.uBand.x || d - s.w > uParams.uBand.y) {
                 return;
             }
             // a copy the pyramid hides whole: the first phase's left out, marked (\`uCopyMarksBase\`); the second
@@ -1102,19 +1357,205 @@ fn cullArgs() {
 `;
 
 /**
+ * The regions laid out again in the frame (`paged-cull-relayout`, after a phase's cull; `uStep`): a region past its
+ * room, its instances not written, would be left out until its count is read back. 0: a thread a region, a
+ * block's counts and those written summed; 1: one thread, where more fit than were written (the blocks' firsts, the
+ * dispatches of 2 and of the cull once more, else none); 2: each region by its count, one after another (the firsts
+ * and rooms from `uFirstsBase` and `uRoomsBase`), the phase's cursors set back. 3: a second phase's own layout, the
+ * first's copied (the first's records read theirs still). The first phase's over all of the indices; the second's
+ * without room alone, past the first's (`relay[RelayEnd]`), whose slots its draws read still. Each region a share more than its
+ * count (the second phase's, the fallback's), all less by one share where the indices are too few
+ */
+export const paged_cull_relayout_wgsl = /* wgsl */ `
+const RelayEnd = 0u;
+const RelayTotal = 1u;
+const RelaySpace = 2u;
+const RelayBase = 3u;
+const RelayCursors = 4u;
+const RelayArgs = ${PagedRelayArgs}u;
+const RelayBlocks = ${PagedRelayHeader}u;
+var<workgroup> wgNeed: atomic<u32>;
+var<workgroup> wgWritten: atomic<u32>;
+var<workgroup> wgNeeds: array<u32, WorkgroupSizeX>;
+
+/** the first phase's instances of a region, before this one's */
+fn pastOf(r: u32) -> u32 {
+    return select(0u, regions[u32(uParams.uRegionCount) + r], uParams.uSecond != 0);
+}
+fn isRaster(r: u32) -> bool {
+    return r >= u32(uParams.uRasterBase) && r < u32(uParams.uRasterEnd);
+}
+/** a stage row's drawn by class: one slot, its count its wants' alone (\`countClassed\`) */
+fn classed(r: u32) -> bool {
+    return layouts[2u * u32(uParams.uRegionCount) + r] != 0u;
+}
+/** its instances written where it is laid out (as \`paged-cull-args\` cuts its count) */
+fn writtenOf(r: u32) -> u32 {
+    if (classed(r)) {
+        return 1u;
+    }
+    let past = pastOf(r);
+    let room = regions[u32(uParams.uRoomsBase) + r];
+    let count = min(counts[r], room - min(room, past));
+    let base = regions[u32(uParams.uFirstsBase) + r];
+    let first = select(base + past, base - past - count, isRaster(r));
+    let indexRoom = u32(uParams.uIndexRoom);
+    return min(count, indexRoom - min(indexRoom, first));
+}
+/**
+ * whether laid out again: in the first phase all (over the slots of all), in the second those without room alone (the
+ * free slots few, the others' instances where they were)
+ */
+fn moves(r: u32) -> bool {
+    return uParams.uSecond == 0 || (!classed(r) && writtenOf(r) < counts[r]);
+}
+/** where the slots of the \`n\` instances before are laid out to: never fewer than \`n\` where all fit */
+fn placed(n: u32, total: u32, space: u32) -> u32 {
+    if (total > space) {
+        return min(space, u32(f32(n) * (f32(space) / f32(total)) * 0.9999));
+    }
+    // a quarter more (the culler's free slots count with it, \`PagedRelayoutSlack\`), at most half of what is free (the
+    // rest a second phase's)
+    let share = min(${PagedRelayoutSlack}, 0.49 * f32(space - total) / f32(max(1u, total)));
+    return n + u32(f32(n) * share);
+}
+
+@compute @workgroup_size(WorkgroupSizeX)
+fn main(@builtin(workgroup_id) wid: vec3<u32>, @builtin(local_invocation_index) lid: u32) {
+    let n = u32(uParams.uRegionCount);
+    let r = wid.x * WorkgroupSizeX + lid;
+    let block = RelayBlocks + 2u * wid.x;
+    if (uParams.uStep == 3) {
+        if (r < n) {
+            regions[u32(uParams.uFirstsBase) + r] = regions[r];
+            regions[u32(uParams.uRoomsBase) + r] = regions[2u * n + r];
+        }
+        return;
+    }
+    if (uParams.uStep == 1) {
+        if (lid == 0u) {
+            decide(n);
+        }
+        return;
+    }
+    let moved = r < n && moves(r);
+    var need = 0u;
+    if (moved) {
+        need = select(counts[r], 1u, classed(r));
+    }
+    if (uParams.uStep == 0) {
+        if (lid == 0u) {
+            atomicStore(&wgNeed, 0u);
+            atomicStore(&wgWritten, 0u);
+        }
+        workgroupBarrier();
+        if (moved) {
+            atomicAdd(&wgNeed, need);
+            atomicAdd(&wgWritten, writtenOf(r));
+        }
+        workgroupBarrier();
+        if (lid == 0u) {
+            relay[block] = atomicLoad(&wgNeed);
+            relay[block + 1u] = atomicLoad(&wgWritten);
+        }
+        return;
+    }
+    wgNeeds[lid] = need;
+    workgroupBarrier();
+    if (r >= n) {
+        return;
+    }
+    var before = relay[block];
+    for (var i = 0u; i < lid; i++) {
+        before += wgNeeds[i];
+    }
+    counts[r] = 0u;
+    if (r == 0u) {
+        counts[n] = relay[RelayCursors];
+        counts[n + 1u] = relay[RelayCursors + 1u];
+    }
+    if (!moved) {
+        return;
+    }
+    let total = relay[RelayTotal];
+    let space = relay[RelaySpace];
+    let start = relay[RelayBase] + placed(before, total, space);
+    let end = relay[RelayBase] + placed(before + need, total, space);
+    let past = pastOf(r);
+    regions[u32(uParams.uFirstsBase) + r] = select(start - past, end + past, isRaster(r));
+    // a classed row's one whatever the space: its record tells the wants it is drawn
+    regions[u32(uParams.uRoomsBase) + r] = past + max(end - start, select(0u, 1u, classed(r)));
+}
+
+fn decide(n: u32) {
+    let blocks = (n + WorkgroupSizeX - 1u) / WorkgroupSizeX;
+    var total = 0u;
+    var written = 0u;
+    for (var b = 0u; b < blocks; b++) {
+        let need = relay[RelayBlocks + 2u * b];
+        relay[RelayBlocks + 2u * b] = total;
+        total += need;
+        written += relay[RelayBlocks + 2u * b + 1u];
+    }
+    let base = select(0u, relay[RelayEnd], uParams.uSecond != 0);
+    let indexRoom = u32(uParams.uIndexRoom);
+    let space = indexRoom - min(indexRoom, base);
+    let again = min(total, space) > written;
+    relay[RelayTotal] = total;
+    relay[RelaySpace] = space;
+    relay[RelayBase] = base;
+    if (uParams.uSecond == 0) {
+        relay[RelayEnd] = select(u32(uParams.uIndexTotal), placed(total, total, space), again);
+    }
+    relay[RelayArgs + 0u] = select(0u, blocks, again);
+    relay[RelayArgs + 1u] = 1u;
+    relay[RelayArgs + 2u] = 1u;
+    // the cull's own dispatch
+    relay[RelayArgs + 3u] = select(0u, selectArgs[${PagedCullGroupArgs + 1}u], again);
+    relay[RelayArgs + 4u] = selectArgs[${PagedCullGroupArgs + 2}u];
+    relay[RelayArgs + 5u] = 1u;
+}
+`;
+
+/**
  * Per draw record (a level's, a member's: level-major, `j * segmentCount + s`), its instance count and first instance
  * from its region's count and first (`counts[s * levels + j]`, `bases`: a raster region's its end, its slots down from
  * it; the second phase's past the first's, `prior`; cut at its room, `bases` from `uRoomsBase`), the first its last
  * word; a member past the regions none. The
- * raster's records after the levels' (`uRasterLevels` blocks, their regions level-major after the levels'; a member
+ * raster's records after the levels' (`uRasterLevels` blocks, their regions by stage row after the levels'; a member
  * past the regions' first past all, as the raster finds a slot's record by the first), the ghost's after them
  */
 export const paged_cull_args_wgsl = /* wgsl */ `
 const NoIndex = 0xffffffffu;
+/** a region's count cut at its room and the indices' (none written past them) and its first, of a level's region */
+fn regionRange(region: u32) -> vec2<u32> {
+    let past = select(0u, prior[region], uParams.uSecond != 0);
+    let roomOf = bases[u32(uParams.uRoomsBase) + region];
+    let first = bases[u32(uParams.uFirstsBase) + region] + past;
+    let room = u32(uParams.uIndexRoom);
+    let count = min(min(counts[region], roomOf - min(roomOf, past)), room - min(room, first));
+    return vec2<u32>(count, first);
+}
+
 @compute @workgroup_size(WorkgroupSizeX)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let r = gid.x;
     if (r >= u32(uParams.uRecordCount)) {
+        // a class record (\`drawIndirect\`, 4 words, or \`drawIndexedIndirect\`, 5: its count, first index or vertex and
+        // base vertex the CPU's; its first instance the last word): a level's class region
+        let k = r - u32(uParams.uRecordCount);
+        if (k < u32(uParams.uClassRecords)) {
+            let stride = u32(uParams.uClassStride);
+            let o = u32(uParams.uClassWords) + k * stride;
+            // none culled into class regions: none drawn (not a cull before's)
+            if (uParams.uClassRegion < 0) {
+                args[o + 1u] = 0u;
+                return;
+            }
+            let range = regionRange(u32(uParams.uClassRegion) + k);
+            args[o + 1u] = range.x;
+            args[o + stride - 1u] = range.y;
+        }
         return;
     }
     let segments = u32(uParams.uSegmentCount);
@@ -1130,18 +1571,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if (s < members) {
         var region = s * levels + j;
         if (raster) {
-            region = members * levels + (j - levels) * members + s;
+            region = members * levels + s * levels + (j - levels);
         } else if (j >= levels) {
-            region = members * (levels + rasterLevels) + s;
+            // two a member, a block each
+            region = members * (levels + rasterLevels) + 2u * s + (j - levels - rasterLevels);
         }
         let past = select(0u, prior[region], uParams.uSecond != 0);
         // cut at the region's room (\`bases\` from \`uRoomsBase\`): none written past it
         let roomOf = bases[u32(uParams.uRoomsBase) + region];
         count = min(counts[region], roomOf - min(roomOf, past));
+        let base = bases[u32(uParams.uFirstsBase) + region];
         if (raster) {
-            first = bases[region] - min(past, roomOf) - count;
+            first = base - min(past, roomOf) - count;
         } else {
-            first = bases[region] + past;
+            first = base + past;
         }
         // cut at the indices' room: none written past it
         let room = u32(uParams.uIndexRoom);

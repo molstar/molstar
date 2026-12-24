@@ -15,7 +15,7 @@ import { type Node, visitTree } from '@molstar/core/repr/tree';
 import type { RunScope } from '../commands/types.js';
 import { Task } from '@molstar/core/task';
 import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import type { StructPluginConfig } from '../config.js';
 import { securityPartOf } from '../features/security/index.js';
 import { codedError } from '../reporting/errors.js';
@@ -115,6 +115,8 @@ export async function readSession(
     if (big) return { refused: refusal(big) };
     let value: unknown;
     try {
+      // not `parseJson`, which reads digits past 2^53 - 1 as a bigint: an engine param is a number, and the session's
+      // language types none of them (`any`), so it would reach the engine as one
       value = JSON.parse(text);
     } catch {
       return { refused: notASession('the text is not JSON') };

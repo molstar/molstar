@@ -197,7 +197,7 @@ export interface KinemageModel {
   readonly kinemages: ReadonlyState<readonly KinemageInfo[]>;
 }
 
-declare module '@molstar/struct-plugin' {
+declare module '@molstar/struct-plugin/commands/table' {
   interface StructCommandTable {
     /** The loaded kinemages: their views, frames, masters and groups, what each shows. */
     'kinemage.list': { args: Record<never, never>; result: { kinemages: readonly KinemageInfo[] } };

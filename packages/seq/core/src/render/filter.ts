@@ -4,9 +4,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Node, Value } from '@molstar/core/repr/tree';
+import type { Node } from '@molstar/core/repr/tree';
+import { operandFits } from '@molstar/seq-core/theme/ids';
 
-// A layer's data filter read row by row (_spec/README.md "Themes", Filters): the query's form after its annotation,
+// A layer's data filter read row by row (_spec/themes-and-queries.md "Themes", Filters): the query's form after its annotation,
 // as the query sublanguage evaluates it on items (`item` by `:id` or a field, `except`, `intersect`, `merge`), compiled once a
 // prepare to a predicate over a row's key and fields. A form it cannot read row by row filters nothing and is said.
 
@@ -20,22 +21,18 @@ export type RowFilter = (row: FilterRow) => boolean;
 
 const isNode = (v: unknown): v is Node => typeof v === 'object' && v !== null && !Array.isArray(v) && 'kind' in v;
 
-/** Whether a row's value fits a param: the same atom, or an atom a list param holds (the query's `item` rule). */
-function fits(v: Value, x: string | number | undefined): boolean {
-  if (x === undefined) return false;
-  if (Array.isArray(v)) return v.some((y) => Object.is(y, x));
-  return Object.is(v, x);
-}
-
 /** The predicate of a filter form; undefined for a form not read row by row (a location, a range). */
 export function compileRowFilter(form: Node): RowFilter | undefined {
   const params = form.params ?? {};
   switch (form.kind) {
     case 'item': {
-      const keys = Object.keys(params);
-      if (!keys.length) return undefined;
+      if (!Object.keys(params).length) return undefined;
+      const { id, ...fields } = params;
+      const key = id === undefined ? undefined : operandFits(id);
+      const fits = Object.keys(fields).map((k) => [k, operandFits(fields[k])] as const);
       return (row) => {
-        for (const k of keys) if (!fits(params[k], k === 'id' ? row.key : row.field(k))) return false;
+        if (key && !key(row.key)) return false;
+        for (const [k, f] of fits) if (!f(row.field(k))) return false;
         return true;
       };
     }

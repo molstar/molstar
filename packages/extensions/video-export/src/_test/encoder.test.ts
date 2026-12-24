@@ -88,7 +88,7 @@ it('adds frames on the GPU where the pass gives them and the session takes them,
   };
   // the first two frames from the canvas, then none: the rest read back
   f.params.pass.getVideoFrame = async (_ctx: unknown, _w: number, _h: number, _v: unknown, init: unknown) =>
-    given++ < 2 ? ({ init } as unknown as VideoFrame) : undefined;
+    given++ < 2 ? ({ init, displayWidth: 16, displayHeight: 16 } as unknown as VideoFrame) : undefined;
   const create = f.params.backend.create;
   f.params.backend = {
     ...f.params.backend,
@@ -134,6 +134,17 @@ it('releases the backend and restores playback and background on failure/abort',
     renderer: { backgroundColor: 0 },
     transparentBackground: true,
   });
+  expect(f.plugin.animationLoop.start).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a frame that is not the video's size, the backend released and playback restored", async () => {
+  const f = fixture();
+  f.params.pass.getImageData = async () => ({ data: new Uint8Array(8 * 16 * 4) });
+  await expect(encodeVideoAnimation(f.plugin as any, RuntimeContext.Synchronous, f.params)).rejects.toThrow(
+    'A frame is 512 bytes, not 16 × 16 RGBA',
+  );
+  expect(f.frames).toHaveLength(0);
+  expect(f.dispose).toHaveBeenCalledTimes(1);
   expect(f.plugin.animationLoop.start).toHaveBeenCalledTimes(1);
 });
 

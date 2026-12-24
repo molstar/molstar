@@ -8,12 +8,12 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import type { BandViewport } from '@molstar/seq-core/render';
 import type { Axis } from '@molstar/seq-core/view';
 
-// The view's bands (_spec/README.md "ViewModel", Bands): every band's own viewport by its track's address (a rows
+// The view's bands (_spec/models.md "ViewModel", Bands): every band's own viewport by its track's address (a rows
 // band's scroll, row zoom, folds and opened tree; session state), one map replaced on each change; a section's bands
 // as a frame reads them, kept while the map is the same; what names a band's rows (the viewer's rows layers).
 
 /**
- * Every band's own viewport by its track's address (_spec/README.md "ViewModel", Bands): a rows band's scroll
+ * Every band's own viewport by its track's address (_spec/models.md "ViewModel", Bands): a rows band's scroll
  * (`bandTop`, display rows below its pinned band, fractional), row zoom (`rowScale`, px a row) and folded clades
  * (`folds`, session state). One object, replaced on each change.
  */

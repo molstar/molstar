@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A spec with an error exported (_spec/README.md, Render, `renderSvg`): drawn as the canvas draws it, its errors in the
+// A spec with an error exported (_spec/render.md, Render, `renderSvg`): drawn as the canvas draws it, its errors in the
 // picture's `<desc>` (escaped, the first ten and a count); a clean spec unchanged; a spec past the bounds blank.
 
 import type { Issue, Node } from '@molstar/core/repr/tree';
@@ -50,7 +50,7 @@ describe('exportSvg of a spec with an error', () => {
     const future = spec();
     const newer: Node = {
       ...future,
-      params: { ...future.params, version: '0.13.0' },
+      params: { ...future.params, version: '0.15.0' },
       children: [...future.children!, { kind: 'from-the-future', id: 'x' }],
     };
     const r = await renderSvg(newer, { size });

@@ -15,6 +15,7 @@ import {
 } from '@molstar/core/repr/tree';
 import { type SequenceAlphabet, standardComponent, standardLetter } from '@molstar/core/util/sequence-constants';
 import type { DynamicNode, SystemInfo } from '@molstar/seq-core/data';
+import { measured } from '@molstar/seq-core/theme/ids';
 import { StructureIssues } from './issues.js';
 import type { StructureDescription } from './structure-description.js';
 import {
@@ -27,12 +28,12 @@ import {
   type StructureLimits,
 } from './structure-read.js';
 
-// A structure description into the dynamic nodes molecules are read as (_spec/README.md "Seq io"): a sequence per
+// A structure description into the dynamic nodes molecules are read as (_spec/store.md "Seq io"): a sequence per
 // polymer entity, a molecule per other entity, the compounds, and a complex of units with their `auth` numbering,
 // observed runs and links. Read first (`readStructure`: checked, bounded, keyed and ordered by the data's identifiers),
 // so every adapter of one structure gives equal nodes, and a row removed or moved changes nothing else.
 
-/** How a description is read: as the mmCIF runtime reads a file (_spec/README.md "Data", mmCIF). */
+/** How a description is read: as the mmCIF runtime reads a file (_spec/data-formats.md "Data", mmCIF). */
 export interface StructureNodesOptions {
   /** The address of the source the nodes are under: what a unit's `of` names its entity through. */
   readonly source: string;
@@ -310,7 +311,7 @@ function unitValues(
   for (const u of units) {
     const v = new Float32Array(u.entity.length).fill(Number.NaN);
     for (const [p, r] of u.residues) {
-      const x = col[r.row];
+      const x = measured(col[r.row]);
       if (typeof x === 'number') v[p] = x;
     }
     out.set(u.id, v);

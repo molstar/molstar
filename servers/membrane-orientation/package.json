@@ -1,11 +1,19 @@
 {
   "name": "@molstar/membrane-orientation-server",
-  "version": "6.0.0-dev.0",
+  "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Mol* membrane-orientation-server",
+  "description": "Server that computes membrane orientations with the ANVIL algorithm over HTTP",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/molstar/molstar.git",
+    "directory": "servers/membrane-orientation"
+  },
   "engines": {
     "node": ">=22.13.0"
+  },
+  "bin": {
+    "membrane-orientation-server": "./bin/membrane-orientation-server.mjs"
   },
   "exports": {
     "./*": {
@@ -15,6 +23,7 @@
     }
   },
   "files": [
+    "bin",
     "lib",
     "src",
     "!**/_test/**",
@@ -25,22 +34,33 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@molstar/anvil-extension": "workspace:^",
+    "@molstar/common-server": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@types/argparse": "catalog:",
+    "@types/compression": "catalog:",
+    "@types/express": "catalog:",
     "argparse": "catalog:",
     "compression": "catalog:",
     "express": "catalog:",
-    "tslib": "catalog:",
-    "@types/argparse": "catalog:",
-    "@types/express": "catalog:",
-    "@types/compression": "catalog:",
-    "@molstar/core": "workspace:*",
-    "@molstar/common-server": "workspace:*",
-    "@molstar/anvil-extension": "workspace:*",
-    "@molstar/io": "workspace:*",
-    "@molstar/model": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
-    "@types/webxr": "catalog:"
+    "@types/webxr": "catalog:",
+    "typescript": "catalog:"
+  },
+  "homepage": "https://molstar.org",
+  "bugs": {
+    "url": "https://github.com/molstar/molstar/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "tag": "dev"
   }
 }

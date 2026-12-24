@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// @molstar/seq-core/resolve: the static model (_spec/README.md "Resolve"): coordinate systems, maps in their
+// @molstar/seq-core/resolve: the static model (_spec/resolve.md "Resolve"): coordinate systems, maps in their
 // encodings, paths, projection and closure, sources bound to runtimes, annotations' access plans; the query forms'
 // model over a real spec. Named re-exports only.
 
@@ -111,6 +111,7 @@ export {
   type OverlayNode,
   type OverlayOptions,
 } from './overlay.js';
+export { itemWords } from './overlay-names.js';
 export { openedModel } from './opened.js';
 export { overlayQueryModel, type RowsSource } from './query-model.js';
 export {

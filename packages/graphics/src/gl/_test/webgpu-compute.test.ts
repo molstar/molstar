@@ -65,6 +65,11 @@ import {
 } from '../compute/scene-cells.js';
 import { CulledPosesKernel, CulledPosesSchema } from '../compute/culled-poses.js';
 import { U32RunsKernel, U32RunsSchema } from '../compute/u32-runs.js';
+import {
+  GatherAtomPositionsKernels,
+  GatherAtomQuadsKernels,
+  GatherAtomsKernels,
+} from '../compute/packed-atoms-gather.js';
 import { MolecularSurfaceDenseKernels, MolecularSurfaceKernels } from '../compute/molecular-surface.js';
 import { BlobClusteringKernels } from '../compute/blob-surface.js';
 import { PrefixSumKernels } from '../compute/prefix-sum.js';
@@ -125,7 +130,14 @@ const BuiltInKernels: [KernelCode, KernelSchema, { [k: string]: string | boolean
   [CulledPosesKernel, CulledPosesSchema, {}],
   [U32RunsKernel, U32RunsSchema, {}],
   // the prefix sum's kernels listed above
-  ...[...MolecularSurfaceKernels, ...MolecularSurfaceDenseKernels, ...BlobClusteringKernels]
+  ...[
+    ...MolecularSurfaceKernels,
+    ...MolecularSurfaceDenseKernels,
+    ...BlobClusteringKernels,
+    ...GatherAtomPositionsKernels,
+    ...GatherAtomsKernels,
+    ...GatherAtomQuadsKernels,
+  ]
     .filter((k) => !PrefixSumKernels.includes(k))
     .map((k) => [k.code, k.schema, k.defines ?? {}] as [KernelCode, KernelSchema, { [k: string]: string | boolean }]),
 ];

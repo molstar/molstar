@@ -8,7 +8,7 @@ import type { FieldInfo } from '../data/protocol.js';
 import type { VcfHeader } from './vcf-header.js';
 import type { VcfCauses } from './vcf-issues.js';
 
-// A VCF's samples held (_spec/README.md "Data", VCF: the matrix): what a source with samples lists at open (the matrix's
+// A VCF's samples held (_spec/data-formats.md "Data", VCF: the matrix): what a source with samples lists at open (the matrix's
 // states and value channels), apart from the matrix's reader (`vcf-genotypes.ts`, loaded on the first matrix request).
 
 /** The samples a source holds and the FORMAT keys a matrix serves as values. */

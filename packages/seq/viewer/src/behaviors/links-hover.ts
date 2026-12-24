@@ -10,7 +10,7 @@ import type { ResolvedView } from '@molstar/seq-core/view';
 import type { Emphasized } from '@molstar/seq-viewer/models';
 import type { BehaviorContext, BehaviorProvider } from '@molstar/seq-viewer/viewer-spec';
 
-// The `links.hover` behavior (_spec/README.md "Behaviors", Links hover): hovering a
+// The `links.hover` behavior (_spec/behaviors.md "Behaviors", Links hover): hovering a
 // molecule (a chip, a residue, an atom) lights the polymer positions its links reach; hovering a linked site lights
 // the molecule (its whole unit) or, on a link between two polymers (a disulfide), the other end. Written to a
 // highlight channel of its own (`linked`), cleared when the hover goes. Off by default: how events from different

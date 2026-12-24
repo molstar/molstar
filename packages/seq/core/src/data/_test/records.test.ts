@@ -30,7 +30,7 @@ import { checkCoverage, seqToValue } from '../seq-format.js';
 import { openSeq, SeqRuntime, SourceOpenError } from '../seq-runtime.js';
 import { checkAnswer } from '../tables.js';
 
-// The records runtime (_spec/README.md "Data", Records): the formats' conformance suite, one table in every encoding,
+// The records runtime (_spec/data.md "Data", Records): the formats' conformance suite, one table in every encoding,
 // the transform's property, typed columns kept by identity, each issue, fuzz without a throw, bounds before parsing.
 
 const signal = new AbortController().signal;

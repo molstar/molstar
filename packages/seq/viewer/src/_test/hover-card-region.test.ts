@@ -5,7 +5,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The hover card over data read by region (_spec/README.md "Hover card", By region): a matrix cell as its item, its
+// The hover card over data read by region (_spec/composition.md "Hover card", By region): a matrix cell as its item, its
 // state and its value, by the core's words; the card and the live region alike.
 
 import { createSeqSpec } from '@molstar/seq-core/lang';

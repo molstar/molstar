@@ -2,13 +2,14 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 // Screen effects of the canvas written outside graphics, on its public effect API (`ScreenEffect`,
 // `@molstar/graphics/canvas3d/effects/effect`; programs through `@molstar/graphics/gl/extend/*`): each a descriptor the
 // canvas lists (`Canvas3D.effects`, `Canvas3DOptions.effects`) and a plugin registry entry listing it
 
-import type { PluginRegistryEntry } from '@molstar/plugin/spec';
+import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { ChromaticAberrationEffect } from './chromatic-aberration/effect.js';
 import { ColorGradingEffect } from './color-grading/effect.js';
 import { ColorVisionEffect } from './color-vision/effect.js';

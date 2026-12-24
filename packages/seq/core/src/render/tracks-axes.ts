@@ -17,7 +17,7 @@ import { AxisTransform, type Viewport } from './axis.js';
 import type { RenderConfig } from './config.js';
 import type { StoreReader } from './layer-type.js';
 
-// A section's axis in the tracks layout (_spec/README.md "Render", Tracks layout): its own pieces, a follower's pieces
+// A section's axis in the tracks layout (_spec/render-tracks.md "Render", Tracks layout): its own pieces, a follower's pieces
 // and window from its leader's, a cyclic axis turned past its origin, and which layout and systems a section has.
 
 /**
@@ -48,7 +48,7 @@ function placedPieces(length: number): readonly number[] {
 }
 
 /**
- * A follower's pieces and window from its leader's view (_spec/README.md "Render", Tracks layout): the images of the
+ * A follower's pieces and window from its leader's view (_spec/render-tracks.md "Render", Tracks layout): the images of the
  * leader's window edges as offsets along the follower's own pieces (`followWindow`, as the viewer's follow), so a
  * follower moves with its leader and keeps its direction and breaks. A window over a cyclic follower's origin is drawn
  * over the arc's pieces (`followRange`).
@@ -91,7 +91,7 @@ function windowPositions(leader: AxisTransform, w: Viewport): number[] {
 const Twice = new WeakMap<readonly number[], readonly number[]>();
 
 /**
- * A cyclic axis's pieces under a window past its total (_spec/README.md "Render", Tracks layout: a linear view panned
+ * A cyclic axis's pieces under a window past its total (_spec/render-tracks.md "Render", Tracks layout: a linear view panned
  * across its origin): the whole system twice, so the window's units go on over the origin as the second turn's (two
  * runs, no break between); else the pieces as they are. Kept per pieces array (a pan makes none).
  */
@@ -109,7 +109,7 @@ export function turned(
 }
 
 /**
- * A following ring's window on its own axis (_spec/README.md "Render", Rings layout: a ring that follows a linear
+ * A following ring's window on its own axis (_spec/render-layout.md "Render", Rings layout: a ring that follows a linear
  * section has the leader's range as its window): the follow's window as it is, else the first piece of the image its
  * offsets on, as long as the image (over the origin: past the total).
  */
@@ -132,7 +132,7 @@ export function sectionLayoutName(section: ResolvedSection, view: ResolvedView):
   return section.layout ?? view.layout;
 }
 
-/** Whether a section's blocks are on more than one system (_spec/README.md "Render", Blocks: it neither follows nor leads). */
+/** Whether a section's blocks are on more than one system (_spec/render-tracks.md "Render", Blocks: it neither follows nor leads). */
 export function multiSystem(section: ResolvedSection): boolean {
   const b = section.blocks;
   if (!b) return false;

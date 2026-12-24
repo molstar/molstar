@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The ruler over declared numberings (_spec/README.md "Render", Layer types, `ruler`; Numberings from a source): a
+// The ruler over declared numberings (_spec/render-layer-types.md "Render", Layer types, `ruler`; Numberings from a source): a
 // heavy chain's Kabat and IMGT rulers draw their own labels, each the label of the position under its tick (insertion
 // codes and IMGT's out-of-order CDR3 among them), in the draw lists and the SVG alike; a numbering whose labels are a
 // records source's column draws nothing while they come, then its labels, and the query model reads them once held.

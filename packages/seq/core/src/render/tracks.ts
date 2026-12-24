@@ -91,7 +91,7 @@ export {
 } from './tracks-types.js';
 import { TooltipRender } from './tooltip-hooks.js';
 
-// The tracks layout (_spec/README.md "Render", Tracks layout): sections stacked, each with its axis transform from its
+// The tracks layout (_spec/render-tracks.md "Render", Tracks layout): sections stacked, each with its axis transform from its
 // system and range (a follower's from its leader's view), tracks with heights in px under one label column, each
 // track's layers in order over its box. Tracks below the page are not laid out: the draw lists are bounded by the
 // screen. The layout keeps each layer's last layout, so buffers and lanes carry over frame to frame. This module is the
@@ -200,7 +200,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const grants = fit?.grants;
   // a text section's lines leave the right columns their room (the text layout known by its registered name, as the
   // rows and grid ones below: never by the built-in's identity, which would bundle it into every composition)
-  const textWidth = input.size.width - (fit?.right ?? 0);
+  // (and the rail its slot: the last letter ends before it, _spec/render-layout.md "Render", Section scroll)
+  const textWidth = input.size.width - (fit?.right ?? 0) - (state.sectionSlot ? SlimRailPx : 0);
   const extents = new Map<string, [number, number]>();
   const theme: ThemeContext = viewTheme(
     input.view,
@@ -255,7 +256,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     return TracksLayout;
   };
   /**
-   * What a follower reads of its leader (_spec/README.md "Render", Section layouts): the leader's viewport as its layout
+   * What a follower reads of its leader (_spec/render-layout.md "Render", Section layouts): the leader's viewport as its layout
    * reads it (`followWindow`: a ring's window, a text's lines in view), else its transform's window (tracks).
    */
   const leaderWindow = (section: ResolvedSection, axis: AxisTransform): Viewport => {
@@ -313,7 +314,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
           ),
         );
       } else if (sameBlocks(section, leaderSection) && section.axis.system !== leaderSection.axis.system) {
-        // equal block lists follow by identity in units (_spec/README.md "Render", Blocks): the leader's window is the
+        // equal block lists follow by identity in units (_spec/render-tracks.md "Render", Blocks): the leader's window is the
         // follower's (a ring of the genome and its linear detail, two sections of one assembly)
         visiting.add(at);
         const leader = axisOf(leaderSection);
@@ -332,7 +333,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         (multiSystem(section) || multiSystem(leaderSection)) &&
         section.axis.system !== leaderSection.axis.system
       ) {
-        // which block's map a follow would carry is a figure's choice no rule makes (_spec/README.md "Render",
+        // which block's map a follow would carry is a figure's choice no rule makes (_spec/render-tracks.md "Render",
         // Blocks); a grid over a section of blocks is on the blocks' own units, its follow the identity ("The grid
         // layout", A grid over blocks)
         report(
@@ -377,7 +378,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   };
   for (const section of input.view.sections) axisOf(section);
   /**
-   * A grid's y (_spec/README.md "Render", The grid layout): x's pieces and window when it follows x on x's system; a
+   * A grid's y (_spec/render-tracks.md "Render", The grid layout): x's pieces and window when it follows x on x's system; a
    * leader's image through its path (x's own, or a section's); else its own window (`viewport.y`), all of it by default.
    */
   const yOf = (section: ResolvedSection, axis: AxisTransform | undefined): PlaceContext['y'] => {
@@ -418,7 +419,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const sections: SectionLayout[] = [];
   const used = new Set<string>();
   const showing = new Set<string>();
-  // what a section's reuse compares besides its own viewport and reads (_spec/README.md "Render", The key)
+  // what a section's reuse compares besides its own viewport and reads (_spec/render-rows.md "Render", The key)
   const stamp = viewStamp(input, config, dpr, overlay, state);
   const sinks: FrameSinks = { wants, report, theme, used, showing };
   const colors = defaultColors(input.view);
@@ -436,11 +437,11 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       if (railRowList(entry, false).includes('pinned')) pinnedAt.set(s.address, pinnedAt.size);
     }
   const pinnedPx = pinnedAt.size * SlimRailPx;
-  // a bridge's band above the section after it in the stack (_spec/README.md "Render", Bridges): its height and a gap
+  // a bridge's band above the section after it in the stack (_spec/render-bridges.md "Render", Bridges): its height and a gap
   const bridgeRoom = input.view.bridges && BridgeHooks.rooms?.(input.view, config);
   // the section before was folded to its line: two lines stack with no gap (F2: two folded sections `2 × section.line`)
   let prevLined = false;
-  // a section a reader can fold draws its header line, ▾ and its name (_spec/README.md "Render", Track groups, A folded
+  // a section a reader can fold draws its header line, ▾ and its name (_spec/render-tracks.md "Render", Track groups, A folded
   // section): the view holds one folded to its line, or its own `folded` is set
   let holdsLine = false;
   for (const s of input.view.sections)
@@ -453,7 +454,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     const collapsed = collapsedSection(section);
     const own = layoutOf(section);
     const viewport = input.viewports?.[section.address] ?? input.viewport;
-    // folded to its line (_spec/README.md "Render", Track groups, A folded section): a tracks or text section, laid out
+    // folded to its line (_spec/render-tracks.md "Render", Track groups, A folded section): a tracks or text section, laid out
     // as tracks; a ring, a plot or blocks have no line form (said below, once)
     const folded = !collapsed && (viewport?.folded ?? section.params.folded === true);
     const lineable = (own === TracksLayout || own.name === 'text') && !section.blocks;
@@ -475,7 +476,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       );
     const layout = lined ? TracksLayout : own;
     const lit = lined ? input.lit?.[section.address] : undefined;
-    // an unchanged section is not laid out again: its placement and lays are drawn again (_spec/README.md "Render",
+    // an unchanged section is not laid out again: its placement and lays are drawn again (_spec/render-rows.md "Render",
     // The key: per section)
     const kept = state.sections.get(section.address);
     // a grid's y: part of its key (a leader it follows may move it alone)
@@ -516,7 +517,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     // (a section with none shown takes `bottom`)
     const wanted = railOn ? railRowList(input.rails?.[section.address], input.figure === true) : NoRows;
     const topRail = wanted.includes('top');
-    // its header line above its first track, in a layout that draws track headers (_spec/README.md "Render", Track
+    // its header line above its first track, in a layout that draws track headers (_spec/render-tracks.md "Render", Track
     // headers)
     const sectionHeader =
       (layout === TracksLayout || foldable) && !collapsed && !lined
@@ -568,7 +569,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         shown.push(t);
       }
     }
-    // its groups folded (_spec/README.md "Render", Track groups): a folded group's tracks give way to its summary bands
+    // its groups folded (_spec/render-tracks.md "Render", Track groups): a folded group's tracks give way to its summary bands
     // (a section without groups calls nothing: its layout allocates nothing for them)
     const fold = section.trackGroups && !lined ? GroupsHooks.fold : undefined;
     const folding = fold
@@ -595,7 +596,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     const originals = bands?.originals;
     const leads = folding?.leads;
     // a section that cannot be placed and says why (its issue, not a section still waiting for its source): one row
-    // naming it, never a blank well per track (_spec/README.md "Render", Empty tracks)
+    // naming it, never a blank well per track (_spec/render-tracks.md "Render", Empty tracks)
     const said =
       !axis && layout === TracksLayout
         ? input.view.issues.find((i) => i.address === section.address && PlacedNowhere.test(i.code))
@@ -607,7 +608,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     let heights = sizedBands.heights as number[];
     const trackContents = sizedBands.contents;
     let trackEmpties = sizedBands.empties;
-    // each track's padding inside its well, `[top, bottom]` a track: its own, else the config's (_spec/README.md
+    // each track's padding inside its well, `[top, bottom]` a track: its own, else the config's (_spec/render-tracks.md
     // "Render", Tracks layout)
     const pads: number[] = [];
     let padded = false;
@@ -626,12 +627,12 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     const bottomRail = rows.includes('bottom');
     // the rail draws just below the ruler's bottom border: the ruler's well grows by the rail's row, so it never covers
     // the ticks or labels; only where a rail is drawn live (the canvas with rails on): an export has no row, a figure's
-    // rails (navigators included) lie on the border (_spec/README.md "Render", Navigators)
+    // rails (navigators included) lie on the border (_spec/render-layout.md "Render", Navigators)
     if (ruler >= 0 && input.figure !== true) {
       pads[2 * ruler + 1] += SlimRailPx;
       padded = true;
     }
-    // a rows band that fills (_spec/README.md "Render", The rows layer): the section's room left on the page, at least
+    // a rows band that fills (_spec/render-rows.md "Render", The rows layer): the section's room left on the page, at least
     // its default height (a figure, laid out for its content, takes the default)
     // a band of every row in a layout whose bands do not scroll (text: an alignment figure's lines repeat its rows)
     if (layout !== TracksLayout)
@@ -694,7 +695,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       if (layer.data) cache.addShowing(layer.data.address, layer.data.system);
       const edges = layer.path?.edges;
       if (edges) for (let e = 0; e < edges.length; e++) cache.addShowing(edges[e].from, edges[e].to);
-      // its wants refused together: "zoom in" over its band, said once (_spec/README.md "Render", Data)
+      // its wants refused together: "zoom in" over its band, said once (_spec/render-layer-types.md "Render", Data)
       // a want past its own tile bound at the coarsest level there is (`fittedLevel` found none that fits): the same
       const refused = mine.layerRefused?.(ctx.key) ?? (mine.wantRefused(ctx.key) ? 'tiles' : undefined);
       if (refused) {
@@ -736,7 +737,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       for (const l of t.layers)
         if (firstRows === undefined && l.type === 'rows' && l.placed && l.params.hidden !== true)
           firstRows = layerKey(t, l);
-    // the lays of a strip's bands (_spec/README.md "Render", Section layouts: the lay cache bounded by the strips in view);
+    // the lays of a strip's bands (_spec/render-layout.md "Render", Section layouts: the lay cache bounded by the strips in view);
     // a `section` layer is laid out once a section, after
     const layStrip = (placement: Placement, i: number, labels?: LabelSink): boolean => {
       let pill = false;
@@ -932,7 +933,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       for (let i = 0; i < placement.strips.n; i++) stripBreaks.push(placement.strips.axes[i].breaks([]));
       sectionLays = laySection(placement, axis);
     } else placement = pendingPlacement(top, sectionBox, heights, pads, config, leads);
-    // a section that scrolls past its cap (_spec/README.md "Render", Section scroll): its scrolled area
+    // a section that scrolls past its cap (_spec/render-layout.md "Render", Section scroll): its scrolled area
     const scrolls = placement.clip === true && placement.contentHeight > placement.box.height + 0.5;
     const scrollY = placement.scrollY ?? placement.box.y;
     const scrollEnd = placement.scrollEnd || placement.box.y + placement.box.height;
@@ -1061,7 +1062,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       }
     }
     const rail = rails?.[0];
-    // the section's own rail while its content scrolls inside its box (_spec/README.md "Render", Section scroll): in the
+    // the section's own rail while its content scrolls inside its box (_spec/render-layout.md "Render", Section scroll): in the
     // right gutter's rail slot (a rows band's rail inside it moves into its band); a band's rail only while its band
     // reaches the scrolled area
     let sectionRail: Rail | undefined;

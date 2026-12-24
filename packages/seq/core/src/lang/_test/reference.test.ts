@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A values layer's `reference` param (language 0.11.0; _spec/README.md "Render", Layer types, `values`): up to four
+// A values layer's `reference` param (language 0.11.0; _spec/render-layer-types.md "Render", Layer types, `values`): up to four
 // lines `{ at, label?, color?, style? }`, each checked by the description and by the layer's own rule for a color.
 
 import { parseJson, printJson } from '@molstar/core/repr/codecs/json';
@@ -31,8 +31,8 @@ function withReference(reference: unknown) {
 const codes = (reference: unknown) => checkSeqSpec(withReference(reference)).map((i) => [i.code, i.severity]);
 
 describe('a values layer’s reference lines (language 0.11.0)', () => {
-  it('is a param of the layer, in the version 0.11.0 (read at 0.12.0)', () => {
-    expect(SeqLanguageVersion).toBe('0.12.0');
+  it('is a param of the layer, in the version 0.11.0 (read at 0.14.0)', () => {
+    expect(SeqLanguageVersion).toBe('0.14.0');
     expect(Object.keys(SeqLanguage.kinds.layer.params)).toContain('reference');
   });
 

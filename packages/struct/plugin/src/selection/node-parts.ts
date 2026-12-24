@@ -12,7 +12,7 @@
 import type { StateObjectCell } from '@molstar/core/state';
 import { OrderedSet } from '@molstar/core/data/int/ordered-set';
 import type { Loci } from '@molstar/model/model/loci';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { EngineObjectTypes } from '../models/scene-kinds.js';
 import type { Granularity, IndexRanges, NodeKind, NodeLevel, NodePart, Ref, SelectionLevels } from './types.js';
 

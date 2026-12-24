@@ -11,8 +11,9 @@
 // animation a frame; the keys behavior's table changes them as every key.
 
 import { EasingParamDefinition, type EasingKind } from '@molstar/core/math/easing';
+import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { PluginState } from '@molstar/plugin/state';
+import type { PluginState } from '@molstar/engine/state';
 import type { Cmd, NoArgs } from '../../commands/table.js';
 import type { BehaviorParams, GestureLink, StructBehavior } from '../../behaviors/types.js';
 import type { StructCommand } from '../../commands/types.js';
@@ -424,12 +425,14 @@ export function snapshotCommands(ctx: StructFeatureContext, model: SnapshotsMode
   };
   const animation = () =>
     model.transitionDuration.value > 0 ? true : { message: 'No animation in this step', code: 'struct.snapshot.none' };
+  const plays = derive([model.playing, model.transitionPlaying], (a, b) => a || b);
   const togglePlay: StructCommand = {
     ...view,
     ...keyed(' '),
     id: 'snapshot.toggle-play',
     title: 'Play or pause the story',
     safe: true,
+    on: () => plays,
     when: () => {
       const has = some();
       if (has !== true) return has;

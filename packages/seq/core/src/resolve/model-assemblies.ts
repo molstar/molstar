@@ -4,18 +4,65 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The model's assemblies, the eager part (_spec/README.md "Resolve", Assemblies): with the genome chunk landed, its
+// The model's assemblies, the eager part (_spec/resolve.md "Resolve", Assemblies): with the genome chunk landed, its
 // `resolveAssemblies`; before it, each assembly pending (its sources named, nothing derived) and the chunk's load the
 // model waits on; a failed load said once, never retried by a resolve.
 
 import { refsAsText } from '@molstar/seq-core/lang';
-import { exactAddress, type Issue, issueOf, type Node, type Value } from '@molstar/core/repr/tree';
+import {
+  exactAddress,
+  type Issue,
+  isAddressAtom,
+  issueOf,
+  type Node,
+  parseAddress,
+  printAddress,
+  type Value,
+} from '@molstar/core/repr/tree';
 import type { Coverage } from '@molstar/seq-core/data';
 import { type AssemblyEntry, genomeLoaded, genomeLoadFailure, loadGenome, pendingAssembly } from './genome.js';
 import { ResolveIssues } from './issues.js';
 import type { Cached, Placed } from './model-molecules.js';
 import type { AnnotationEntry, Lengths, SystemEntry } from './model.js';
 import { statesSystemOf } from './model-region.js';
+
+/**
+ * The derived sequence a data node's target names (_spec/resolve.md "Resolve", Assemblies: a target on one derived
+ * sequence): by its form under the assembly (`/data/g/(sequence :name chr17)`, the name through the names rule: `17` is
+ * `chr17`) or by the assembly's `sequence` override (`/data/g/chr17`: its `name`, else its id). `pending` while the
+ * assembly is (its source not open, the genome chunk not landed); undefined when the target names no assembly's
+ * sequence, or one the assembly lacks or its `include` leaves out (the caller's `ref` then says it).
+ */
+export function derivedTarget(
+  target: Value | undefined,
+  assemblies: ReadonlyMap<string, AssemblyEntry>,
+  byAddress: ReadonlyMap<string, Placed>,
+  systems: ReadonlyMap<string, SystemEntry>,
+): { system: string; assembly: Placed } | 'pending' | undefined {
+  // a form step makes the address a pattern (never an exact one): its text parsed, one address, no subtree
+  const v = refsAsText(target);
+  const text = isAddressAtom(v) ? v.text : typeof v === 'string' ? v : undefined;
+  const parsed = text === undefined ? undefined : parseAddress(text);
+  const segments = parsed && !parsed.issues.length && !parsed.pattern?.subtree ? parsed.pattern?.segments : undefined;
+  if (!segments || segments.length < 2) return undefined;
+  const parent = printAddress(segments.slice(0, -1) as never);
+  const entry = assemblies.get(parent);
+  const assembly = byAddress.get(parent);
+  if (!entry || !assembly) return undefined;
+  const last = segments[segments.length - 1];
+  let name: Value | undefined;
+  if (typeof last === 'string') {
+    const child = assembly.node.children?.find((c) => c.kind === 'sequence' && c.id === last);
+    if (!child) return undefined;
+    name = p(child, 'name') ?? child.id;
+  } else if (last.kind === 'sequence') name = last.params?.name;
+  else return undefined;
+  if (entry.pending) return 'pending';
+  if (typeof name !== 'string' && typeof name !== 'number') return undefined;
+  const i = entry.find(String(name));
+  const system = i === undefined ? undefined : entry.systemAt[i];
+  return system !== undefined && systems.has(system) ? { system, assembly } : undefined;
+}
 
 /** A length's key: the system and the source node it was read from. */
 export const lengthKey = (system: string, sourceHash: string) => `${system}|${sourceHash}`;
@@ -74,7 +121,7 @@ export function assemblyLengths(
   genomeLoaded()?.assemblyLengths(assemblies, hashes, coverage, out, data);
 }
 
-/** The kinds of data read over an assembly by sequence (_spec/README.md "Resolve", Assemblies). */
+/** The kinds of data read over an assembly by sequence (_spec/resolve.md "Resolve", Assemblies). */
 const OverAssemblyKinds = new Set(['ranges', 'values', 'pairs', 'grid', 'matrix']);
 
 /** An assembly entry's identity as a cache key's part (a new entry, a new key). */

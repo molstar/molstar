@@ -60,7 +60,7 @@ describe('the shared reduction (pyramid)', () => {
   it('a block under 64 rows is its exact majority; a larger one the majority of majorities within its tolerance: the letter where the winner leads by more than 0.25, the share within 0.05 on average and 0.3 at worst (seeds 1 to 12)', () => {
     // a majority is not mergeable: a majority of majorities misses the letter in small blocks (measured on PCG32,
     // seeds 1 to 12: leads up to 0.41), so a block under `ExactMajorityRows` rows counts its cells; the recorded
-    // tolerance (_spec/README.md "Render", the rows layer) holds for the larger ones
+    // tolerance (_spec/render-rows.md "Render", the rows layer) holds for the larger ones
     expect(ExactMajorityRows).toBe(64);
     let sum = 0;
     let count = 0;

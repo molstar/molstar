@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginConfig } from '@molstar/plugin/config';
+import { PluginConfig } from '@molstar/engine/config';
 import { until } from '@molstar/test-harness/wait';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { StructPlugin, StructPluginInternals } from '../../plugin.js';

@@ -2,15 +2,16 @@
  * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { VideoEncoderUI } from '@molstar/video-export-extension/ui';
-import { PluginUIComponent } from '@molstar/plugin-ui/base';
-import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui/controls/collapsable';
-import { SectionHeader } from '@molstar/plugin-ui/controls/common';
-import { ParameterControls } from '@molstar/plugin-ui/controls/parameters';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { StructureMeasurementsControls } from '@molstar/plugin-ui/structure/measurements';
+import { PluginUIComponent } from '@molstar/plugin-ui-v5/base';
+import { CollapsableControls, type CollapsableState } from '@molstar/plugin-ui-v5/controls/collapsable';
+import { SectionHeader } from '@molstar/plugin-ui-v5/controls/common';
+import { ParameterControls } from '@molstar/plugin-ui-v5/controls/parameters';
+import { PluginCommands } from '@molstar/engine/commands';
+import { StructureMeasurementsControls } from '@molstar/plugin-ui-v5/structure/measurements';
 import type { MesoscaleExplorerState } from '@molstar/mesoscale-explorer/app';
 import { MesoscaleState } from '@molstar/mesoscale-explorer/data/state';
 import { EntityControls, FocusInfo, ModelInfo, SelectionInfo } from './entities.js';
@@ -25,7 +26,7 @@ import {
   ExplorerInfo,
 } from './states.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { TuneSvg } from '@molstar/plugin-ui/controls/icons';
+import { TuneSvg } from '@molstar/plugin-ui-v5/controls/icons';
 import { RendererParams } from '@molstar/graphics/gl/renderer';
 import { TrackballControlsParams } from '@molstar/graphics/canvas3d/controls/trackball';
 import { XRManagerParams } from '@molstar/graphics/canvas3d/helper/xr-manager';

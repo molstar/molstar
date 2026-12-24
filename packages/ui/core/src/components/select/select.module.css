@@ -1,0 +1,307 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+.select {
+  display: grid;
+  gap: var(--msui-space-1);
+  min-width: 0;
+}
+
+/* A row's height on its own (md); a control in a form row (sm, styles §4). Its text at the control inset (§5), the
+   chevron at its end: an indicator beside 12px text, so the small icon size (§4.1). */
+.button {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: flex;
+  align-items: center;
+  gap: var(--msui-icon-gap);
+  width: 100%;
+  min-width: 0;
+  height: var(--msui-row);
+  padding: 0 var(--msui-space-1) 0 var(--msui-control-inset);
+  border-radius: var(--msui-radius-md);
+  background: var(--msui-control);
+  /* Its edge where contrast matters (foundations, --msui-field-edge). */
+  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
+  color: var(--msui-text);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  text-align: left;
+
+  &[data-size="sm"] {
+    height: var(--msui-control-height);
+  }
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--msui-control-hover);
+  }
+
+  /* Inside the field: a field at a scrolling panel's edge would have a ring outside it cut off. */
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+}
+
+.label {
+  flex: 1;
+}
+
+.chevron {
+  flex: none;
+  color: var(--msui-text-muted);
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+/* The options: a quiet surface with a hairline edge (inline), raised over the field (floating); the current one checked.
+   Its indicators (the check, a fold's chevron) at the small icon size beside 12px text (styles §4.1). */
+.list {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  max-height: 240px;
+  border-radius: var(--msui-radius-lg);
+  background: color-mix(in oklab, var(--msui-control), transparent 40%);
+  /* A hairline: in a block of the same tone it would blend in otherwise. */
+  box-shadow: inset 0 0 0 1px var(--msui-line);
+}
+
+/* A long list with its search on top (`SearchFrom`): the field stays, the options scroll under it. */
+.withSearch {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: 276px;
+}
+
+.search {
+  display: grid;
+  padding: var(--msui-surface-pad) var(--msui-surface-pad) var(--msui-space-1);
+  box-shadow: 0 1px 0 var(--msui-line);
+}
+
+.listScroll {
+  min-height: 0;
+  max-height: 240px;
+}
+
+/* It pads by the surface's pad; its rows pad the rest of the control inset, so their text starts where the field's
+   does: over the field, the current option lies on the field's text. */
+.listContent {
+  display: grid;
+  /* its rows never wider than the list (a list at the window's width: a long name wraps, never past) */
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+}
+
+/* A list row (styles §4): 24px, text 12/16 at the field's control inset; the check where the field's chevron is (its
+   end a unit from the list's edge, as the chevron's from the field's). */
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--msui-space-2);
+  min-height: var(--msui-row);
+  padding-inline: calc(var(--msui-control-inset) - var(--msui-surface-pad))
+    calc(var(--msui-space-1) - var(--msui-surface-pad));
+  border-radius: var(--msui-radius-md);
+  color: var(--msui-text-muted);
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+    outline: none;
+  }
+
+  /* Marked by color and the check, not weight: over the field, its text keeps the field's glyphs. */
+  &[aria-selected="true"] {
+    color: var(--msui-accent-strong);
+  }
+
+  /* Cannot be picked now (its reason under the label, and the tooltip): greyed, no hover, the row as tall as its two
+     lines. */
+  &[aria-disabled="true"] {
+    color: var(--msui-text-subtle);
+    cursor: default;
+
+    &:hover {
+      background: none;
+      color: var(--msui-text-subtle);
+    }
+  }
+}
+
+/* A list of many (`OptionList`'s `selection`): a member takes the selected fill and nothing else, as a tree's row (tree
+   §1, styles §8.5): no accent text, no check; members next to each other one block (the corners square where they
+   meet). The focus is a ring inside the focused option, which a member's fill would hide as a hover fill. */
+[aria-multiselectable="true"] .option {
+  &[aria-selected="true"] {
+    background: var(--msui-control-active);
+    color: var(--msui-text);
+  }
+
+  /* its place in its run of members as shown (`data-block`, written by the list: a group's head, a closed group or a
+     search's misses between two members break the run, siblings or not) */
+  &[data-block="first"] {
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  &[data-block="middle"] {
+    border-radius: 0;
+  }
+
+  &[data-block="last"] {
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--msui-focus);
+    outline-offset: -2px;
+  }
+
+  & > .check {
+    display: none;
+  }
+}
+
+.optionLabel {
+  min-width: 0;
+}
+
+/* An option's label over its reason while it is unavailable (styles §2: the reason 11/16, subtle), a unit's padding in
+   its row then. */
+.optionText {
+  display: grid;
+  min-width: 0;
+
+  [aria-disabled="true"] > & {
+    padding-block: var(--msui-space-1);
+  }
+}
+
+.optionReason {
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+}
+
+/* A group: apart from the one before it (a rule and a gap), so a category never reads as an option. */
+.group {
+  display: grid;
+
+  & + &,
+  :not(.group) + & {
+    margin-top: var(--msui-space-1);
+    padding-top: var(--msui-space-1);
+    box-shadow: 0 -1px 0 var(--msui-line);
+  }
+}
+
+/* A group's fold: its name a small muted capital label where the options' text starts (all of a list's text in one
+   column, the field's: over the field, any option lies on its text), the chevron where the checks are, turned while it
+   is open. Shorter than an option and spaced, so the options under it read as its. */
+.groupHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--msui-space-2);
+  min-height: calc(5 * var(--msui-unit));
+  padding-inline: calc(var(--msui-control-inset) - var(--msui-surface-pad))
+    calc(var(--msui-space-1) - var(--msui-surface-pad));
+  border-radius: var(--msui-radius-md);
+  color: var(--msui-text-subtle);
+  font-size: var(--msui-text-xs);
+  line-height: var(--msui-leading-xs);
+  font-weight: var(--msui-weight-strong);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--msui-control-hover);
+    color: var(--msui-text);
+    outline: none;
+  }
+}
+
+.groupChevron {
+  flex: none;
+  transition: transform var(--msui-motion-fast) var(--msui-ease);
+
+  [aria-expanded="true"] > & {
+    transform: rotate(180deg);
+  }
+}
+
+/* Its options: indented under its head, so they read as the group's. */
+.groupBody {
+  display: grid;
+
+  & > .option {
+    padding-inline-start: calc(var(--msui-control-inset) - var(--msui-surface-pad) + var(--msui-space-2));
+  }
+}
+
+.check {
+  flex: none;
+  visibility: hidden;
+
+  [aria-selected="true"] > & {
+    visibility: visible;
+  }
+}
+
+/* Options in a floating part (`Floating`): their list opaque. */
+[data-floating] .option {
+  white-space: nowrap;
+}
+
+/* a name wraps only where the list met the window's width (its width is its content's otherwise: max-content) */
+[data-floating] .optionLabel {
+  white-space: normal;
+}
+
+[data-floating] > .list {
+  max-height: min(240px, var(--msui-floating-room));
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-overlay);
+}
+
+[data-floating] > .withSearch {
+  max-height: min(276px, var(--msui-floating-room));
+}
+
+/* A menu in a popover (`MenuPopover`): raised, as a select's floating options. */
+.menuPopover {
+  /* A menu's icons mark commands: the small size (styles §4.1). */
+  --msui-icon-size: var(--msui-icon-sm);
+
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  /* Taller than the window (sub-entries opened in place): it scrolls rather than run off it. */
+  max-height: var(--msui-float-height, 100vh);
+  overflow: hidden;
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-surface-raised);
+  box-shadow: var(--msui-overlay);
+  font-size: var(--msui-text-sm);
+}
+
+/* A surface (styles §5): its entries (rows padding --msui-inner) put their text on the inset, clear of the bar. */
+.menuEntries {
+  display: grid;
+  padding: var(--msui-space-1) var(--msui-surface-pad);
+}

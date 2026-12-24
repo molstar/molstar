@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The `hover` behavior (_spec/README.md "Behaviors"): pointer moves to the hover model, through the bindings. A small
+// The `hover` behavior (_spec/behaviors.md "Behaviors"): pointer moves to the hover model, through the bindings. A small
 // policy: what the hover gesture is bound to on the hit's target decides; a move over nothing, or a leave, clears
 // what this pointer owns and nothing else (EC-141). Per move it allocates nothing.
 

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A jump that waits for a node data makes (_spec/README.md "AddressModel", A focus that waits): the node is asked of
+// A jump that waits for a node data makes (_spec/models.md "AddressModel", A focus that waits): the node is asked of
 // its source, never guessed. A source that finds names (`findNames`) says where its key is, and the region there is
 // read through one wanter, so the node arrives even when nothing shows its region (it was evicted, or never read); a
 // source that finds none of the key says it has no such node, once a reading. A source that finds no names leaves the

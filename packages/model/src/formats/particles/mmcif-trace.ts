@@ -15,20 +15,23 @@ import { createStructureSiteTrace } from './site-trace.js';
 /**
  * The sites targets of an mmCIF's particles with their polymers' trace (`ParticleSites.trace`): a model built of the
  * file for it (the reader's sites are read without one), so asked for (`MmcifAssemblyParticleListOptions.traces`). A
- * target a model (`chains` undefined: PetWorld's, the target's id the model's index) or a chain of the first model
- * (`chains`: a target's `label_asym_id`). A target without polymers stays as it is
+ * target a chain of the first model (`chains`: a target's `label_asym_id`) or a model (PetWorld's: `modelNums`, a
+ * target's model number, its frame the first of that number; without, the target's id the frame's index). A target
+ * without polymers stays as it is
  */
 export async function addMmcifSiteTraces(
   ctx: RuntimeContext,
   cifFile: CifFile,
   block: CifBlock,
   targets: ReadonlyMap<number, ParticleTarget>,
-  chains: ReadonlyMap<number, string> | undefined,
+  of: { readonly chains?: ReadonlyMap<number, string>; readonly modelNums?: ReadonlyMap<number, number> },
 ): Promise<Map<number, ParticleTarget>> {
+  const { chains, modelNums } = of;
   const trajectory = await trajectoryFromMmCIF(block, cifFile).runInContext(ctx);
-  const getStructure = async (index: number) => {
-    if (index >= trajectory.frameCount) return undefined;
-    return Structure.ofModel(await Task.resolveInContext(trajectory.getFrameAtIndex(index), ctx));
+  const getFrame = (index: number) => Task.resolveInContext(trajectory.getFrameAtIndex(index), ctx);
+  const getStructure = async (index: number | undefined) => {
+    if (index === undefined || index >= trajectory.frameCount) return undefined;
+    return Structure.ofModel(await getFrame(index));
   };
   const out = new Map<number, ParticleTarget>();
   const withTrace = async (id: number, target: ParticleTarget, structure: Structure, units?: Unit[]) => {
@@ -58,9 +61,20 @@ export async function addMmcifSiteTraces(
       if (structure && chain !== undefined) await withTrace(id, target, structure, byChain.get(chain) ?? []);
     }
   } else {
+    // the frames are runs of a model number in file order, of every model: not the targets' ranks among the
+    // assembly's models
+    let frameOf: Map<number, number> | undefined;
+    if (modelNums) {
+      frameOf = new Map();
+      for (let i = 0; i < trajectory.frameCount; ++i) {
+        const { modelNum } = await getFrame(i);
+        if (!frameOf.has(modelNum)) frameOf.set(modelNum, i);
+      }
+    }
     for (const [id, target] of targets) {
       out.set(id, target);
-      const structure = await getStructure(id);
+      const num = modelNums?.get(id);
+      const structure = await getStructure(frameOf ? (num === undefined ? undefined : frameOf.get(num)) : id);
       if (structure) await withTrace(id, target, structure);
     }
   }

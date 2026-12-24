@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The bounds on what a spec sizes (_spec/README.md, Language, Bounds): each refused with its coded issue at the bound
+// The bounds on what a spec sizes (_spec/language.md, Language, Bounds): each refused with its coded issue at the bound
 // and one past it, nothing read past a bound, and the nesting depth refused the same way by the whole spec's check and
 // by a patch's incremental one.
 

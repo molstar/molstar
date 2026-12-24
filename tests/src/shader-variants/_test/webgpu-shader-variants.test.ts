@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { describe, expect, it } from 'vitest';
@@ -28,7 +29,7 @@ describe.skipIf(!OnDemand)('shader variants', () => {
   it('read every MolViewSpec document of the repository', () => {
     const documents = [
       ...listMVSDocuments('data/examples/mvs/'),
-      ...listMVSDocuments('packages/mvs/runtime/src/_test/fixtures/'),
+      ...listMVSDocuments('packages/struct/mvs/runtime/src/_test/fixtures/'),
     ];
     expect([...MVSDocuments].sort()).toEqual(documents.sort());
   });

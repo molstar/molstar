@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { Expression } from '@molstar/query-language/language/expression';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import type { Span } from './diagnostics.js';
 
 // The command IR (_spec §4): what to do in Mol* terms, whoever typed it. Both dialects compile to it; the host runs it.

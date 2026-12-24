@@ -25,6 +25,11 @@ export type ParamType =
        * string (`4.2nm`) the hook reads, which normalization makes a quantity.
        */
       readonly unit?: string;
+      /**
+       * An integer that is an id, to 2^64 - 1: a number while exact (to 2^53 - 1), a bigint past it (`integerId`).
+       * Without it an integer past the exact range is refused, never rounded.
+       */
+      readonly long?: boolean;
       /** Whether `+inf` and `-inf` pass where it is a list's item; a single number is read by its range alone. */
       readonly infinite?: boolean;
     }
@@ -210,7 +215,9 @@ type TypedArrayOf<C> = C extends 'int8'
               ? Float32Array
               : C extends 'float64'
                 ? Float64Array
-                : never;
+                : C extends 'uint64'
+                  ? BigUint64Array
+                  : never;
 
 /**
  * A column's value as TypeScript writes it: its typed array, or a plain array normalization types (a float column's
@@ -222,9 +229,11 @@ export type ColumnValue<T> = T extends { of: 'category'; missing: true }
     ? CategoryColumn | readonly string[]
     : T extends { of: 'float32' | 'float64' }
       ? TypedArrayOf<T['of']> | readonly (number | null)[]
-      : T extends { of: infer C }
-        ? TypedArrayOf<C> | readonly number[]
-        : never;
+      : T extends { of: 'uint64' }
+        ? BigUint64Array | readonly (number | bigint)[]
+        : T extends { of: infer C }
+          ? TypedArrayOf<C> | readonly number[]
+          : never;
 
 /**
  * A param's value as TypeScript writes it. `Q` is what a number with a `unit` may be: a number or a quantity (kept as
@@ -248,7 +257,9 @@ export type ParamValue<T, Q = number | Quantity, R = AddressAtom> = T extends {
           : T extends { type: 'number' | 'integer'; unit: string }
             ? Q
             : T extends { type: 'number' | 'integer' }
-              ? number
+              ? T extends { type: 'integer'; long: true }
+                ? number | bigint
+                : number
               : T extends { type: 'boolean' }
                 ? boolean
                 : T extends { type: 'list'; of: infer O }

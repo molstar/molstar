@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// User-defined refs (_spec/README.md, Language, Refs): a `ref` under the `refs` container names what an address, or a
+// User-defined refs (_spec/language.md, Language, Refs): a `ref` under the `refs` container names what an address, or a
 // set of addresses, names; `/refs/<id>` stands wherever an address does, a prefix of one too (`/refs/p53/(range :from
 // 1 :to 9)` when the ref names `/data/p53`). Following a ref is a rewrite of the address's leading ids, bounded by a
 // chain depth; a cycle, a chain past the bound and a set followed by more segments are refusals, never a guess.
@@ -149,7 +149,7 @@ export interface RefInput {
 }
 
 /**
- * Adding a ref as one patch (_spec/README.md, Language, Refs): an insert at the end of the `refs` container, or of the
+ * Adding a ref as one patch (_spec/language.md, Language, Refs): an insert at the end of the `refs` container, or of the
  * container with the ref in it when the spec has none; made against the root's revision, so a stale one is refused.
  */
 export function addRefPatch(root: Node, ref: RefInput): Patch {

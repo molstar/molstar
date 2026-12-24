@@ -15,7 +15,7 @@ import { manualClock } from '../../../engine/ports.js';
 import type { LoadResult } from '../../../load/types.js';
 import { createStructPlugin, type StructPluginInternals } from '../../../plugin.js';
 import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
-import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
+import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
 import { standInCanvasHost } from '../../canvas/_test/stand-in.js';
 import { Volume } from '../index.js';
 import { Focus } from '../../focus/index.js';

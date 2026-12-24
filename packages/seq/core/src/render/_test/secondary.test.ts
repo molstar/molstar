@@ -4,14 +4,14 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The secondary layer (_spec/README.md "Render", Layer types): blocks drawn against the data (a mark for every item in
+// The secondary layer (_spec/render-layer-types.md "Render", Layer types): blocks drawn against the data (a mark for every item in
 // view, every mark hit), the strand's arrowhead on the piece holding its C-terminal end whatever the direction, the
 // origin or the path, cut ends square, the copies of a chain drawn once (EC-130, EC-67), the fallback to ranges.
 
 import type { Node } from '@molstar/core/repr/tree';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { describe, expect, it } from 'vitest';
-import { hitView, recordDrawLists, type FrameInput, type SecondaryLay } from '../index.js';
+import { DefaultRenderConfig, hitView, recordDrawLists, type FrameInput, type SecondaryLay } from '../index.js';
 import { BigRuntime, GENE_EXONS, geneLetters, P53, SecondaryRows } from './fixtures.js';
 import { settle } from './helpers.js';
 import { frameWithout, layerLay } from './small-helpers.js';
@@ -73,7 +73,8 @@ describe('secondary: drawn against the data', () => {
       const f = await s.frame({ size: SIZE, ...(viewport ? { viewport } : {}) });
       const lay = layerLay<SecondaryLay>(f, 0);
       const box = f.layout.sections[0].tracks[0].box;
-      const pad = s.renderer.config.lanePadding;
+      // `settle` renders with the default config
+      const pad = DefaultRenderConfig.lanePadding;
       expect(pad).toBeGreaterThan(1);
       expect(lay.bandY - box.y).toBe(pad);
       expect(box.y + box.height - (lay.bandY + lay.bandH)).toBe(pad);

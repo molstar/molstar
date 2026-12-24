@@ -1,10 +1,11 @@
 /**
- * Copyright (c) 2021 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2021-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Sukolsak Sakshuwong <sukolsak@stanford.edu>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { GeometryExporterUI } from '@molstar/geo-export-extension/ui';
 
 export const GeometryExport = PluginBehavior.create<{}>({

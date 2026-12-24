@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The hover's model (_spec/README.md "HoverModel"): a method, never a command, run per pointer move. `set` copies the
+// The hover's model (_spec/models.md "HoverModel"): a method, never a command, run per pointer move. `set` copies the
 // hit into one reused record and moves a version, allocating nothing; one owner at a time, a stale owner's clear does
 // nothing (EC-141). The hover's Location and its projection onto each linked section are computed lazily, when a
 // section is drawn, once per version: closed first (a nucleotide lights its whole codon and its residue, EC-30,
@@ -19,7 +19,7 @@ import { DefaultViewerConfig, type ViewerConfig } from '@molstar/seq-viewer/conf
 import { moleculeOfSystem, type PlaceMolecule } from '@molstar/seq-viewer/describe-molecules';
 import type { ViewModel } from './view.js';
 
-/** What a hit's target is, for the gesture bindings (_spec/README.md "Bindings"): the granularity comes from the hit. */
+/** What a hit's target is, for the gesture bindings (_spec/behaviors.md "Bindings"): the granularity comes from the hit. */
 export type HitTarget =
   | 'cell'
   | 'item'
@@ -206,7 +206,7 @@ export class HoverModel extends ReactiveModel {
   }
 
   /**
-   * Hovers a Location with no hit for `owner` (_spec/README.md "HoverModel", A Location): drawn as a projected hover
+   * Hovers a Location with no hit for `owner` (_spec/models.md "HoverModel", A Location): drawn as a projected hover
    * on every section it reaches, with no card and no words (no layer, no system); cleared only by its owner, so a
    * pointer taking the hover takes it and a late clear of the Location's owner does nothing (EC-141). An empty
    * Location clears it. False when nothing changed (the same Location object, the same owner).
@@ -249,7 +249,7 @@ export class HoverModel extends ReactiveModel {
   }
 
   /**
-   * The molecule the hover is on (_spec/README.md "HoverModel", Molecules): a molecule's residue or atom, a unit of one,
+   * The molecule the hover is on (_spec/models.md "HoverModel", Molecules): a molecule's residue or atom, a unit of one,
    * a chip; its address, name, class and identifiers (what a host's card draws a structure from: a SMILES, a CCD
    * code). Undefined on a sequence or when nothing is hovered; computed when asked and kept for the version.
    */

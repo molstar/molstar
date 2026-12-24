@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The molecule node forms (_spec/README.md "Queries", Forms): `molecule` (by identifier, matched as a string, class or
+// The molecule node forms (_spec/themes-and-queries.md "Queries", Forms): `molecule` (by identifier, matched as a string, class or
 // entity id), `chain` (a complex's units by chain, operator, author chain) and `atoms` (a molecule's or a unit's atoms
 // system): Nodes, what `(section :of …)` takes. Positions are `elements`' (the author, 2026-11-20: "we should not
 // really have (atom), we should have (elements ....)"): `atom`, `entity` and `component` are gone. Seq* holds pointers
@@ -31,7 +31,7 @@ function atomsOf(v: Value | undefined): readonly Atom[] | undefined {
 /** Strings a param names (a list or one), or a form error. */
 function words(form: Node, key: string): readonly string[] | undefined {
   const v = atomsOf(param(form, key));
-  if (v && !v.every((x) => typeof x === 'string' || typeof x === 'number'))
+  if (v && !v.every((x) => typeof x === 'string' || typeof x === 'number' || typeof x === 'bigint'))
     fail('seq.query.form.param', `A form of kind ${form.kind} takes words for :${key}`);
   return v?.map(String);
 }

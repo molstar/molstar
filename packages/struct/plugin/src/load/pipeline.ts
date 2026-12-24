@@ -13,16 +13,16 @@
 import type { StateObjectSelector } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { Sniffable } from '@molstar/core/util/sniffable';
-import type { PluginContext } from '@molstar/plugin/context';
-import { PluginStateObject as SO } from '@molstar/plugin/state/objects';
-import type { DataFormatProvider } from '@molstar/plugin/state/formats/provider';
+import type { PluginContext } from '@molstar/engine/context';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import {
   CustomModelProperties,
   CustomStructureProperties,
   ModelFromTrajectory,
   StructureFromModel,
   TrajectoryFromModelAndCoordinates,
-} from '@molstar/plugin/state/transforms/structure/hierarchy';
+} from '@molstar/engine/state/transforms/structure/hierarchy';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import type { Model } from '@molstar/model/model/structure';
 import type { StructCommandManager, StructGroupScope } from '../commands/table.js';
@@ -176,6 +176,16 @@ function dataOf(ctx: LoadContext, source: { data: string | Uint8Array; binary?: 
   return source.data;
 }
 
+/**
+ * Text given for a binary format (a pasted map without Base64): refused in words before any reader sees it, as its
+ * reader would fail on the tree's text node with the engine's words (plugin › Loading › Formats).
+ */
+export function refuseTextForBinary(source: Source, format: RegisteredFormat): void {
+  if (!('data' in source) || typeof source.data !== 'string' || source.binary || !format.binary) return;
+  const code = 'struct.data.text-for-binary';
+  throw codedError(code, codeMessage(code, { format: format.label }), undefined, undefined, { format: format.id });
+}
+
 /** The data cell of a source, read through the engine (its asset manager, judged by the lane run's scope). */
 export async function dataCell(
   ctx: LoadContext,
@@ -204,6 +214,7 @@ export async function dataCell(
     const { name, bytes } = await fileBytes(source.file, maxBytesOf(ctx));
     return engine.builders.data.rawData({ data: bytes as Uint8Array<ArrayBuffer>, label: label ?? name });
   }
+  if (format) refuseTextForBinary(source, format);
   const data = dataOf(ctx, source);
   return engine.builders.data.rawData({
     data: data as string | Uint8Array<ArrayBuffer>,
@@ -517,6 +528,7 @@ export async function loadSource(
   const before = cellRefs(ctx.engine);
   const data = await dataCell(ctx, source, format, options.label);
   if (!format) format = ctx.formats.detect({ ...(name ? { name } : {}), head: headOf(data) });
+  refuseTextForBinary(source, format);
   format = await loadedFormat(ctx, format);
   if (commandOf(ctx, format)) {
     // sniffed as a format another command opens: its bytes go there, the cell read for it goes
@@ -550,9 +562,10 @@ export async function parsedBy(
   format: RegisteredFormat,
   reader: DataFormatProvider,
   data: Parameters<DataFormatProvider['parse']>[1],
+  params?: Parameters<DataFormatProvider['parse']>[2],
 ) {
   try {
-    return await reader.parse(ctx.engine, data);
+    return await reader.parse(ctx.engine, data, params);
   } catch (e) {
     // a cancel (or a coded refusal) is not the data being unreadable
     if (isCodedError(e) || ctx.signal.aborted) throw e;
@@ -560,7 +573,8 @@ export async function parsedBy(
   }
 }
 
-function unreadable(format: RegisteredFormat, reason: string, cause?: unknown) {
+/** `struct.data.unreadable`: the data is not the format (the reader's words, or what it lacked, are the detail). */
+export function unreadable(format: RegisteredFormat, reason: string, cause?: unknown) {
   const code = 'struct.data.unreadable';
   return codedError(code, codeMessage(code, { format: format.label }), reason, cause, { format: format.id, reason });
 }
@@ -736,7 +750,7 @@ export async function loadTrajectory(
   if (args.box) {
     const box = await trajectoryPart(ctx, args.box);
     const ref = (box.parsed as unknown as StateObjectSelector).ref;
-    const { attachPeriodicBoxes } = await import('@molstar/plugin/state/formats/coordinates/xsc');
+    const { attachPeriodicBoxes } = await import('@molstar/engine/state/formats/coordinates/xsc');
     if (ref) await attachPeriodicBoxes(engine, ref);
   }
   const structures = await buildHierarchy(ctx, trajectory as StateObjectSelector<SO.Molecule.Trajectory>, {

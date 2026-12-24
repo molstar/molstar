@@ -11,7 +11,7 @@ import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer, ResolvedView } from '@molstar/seq-core/view';
 import type { CardAt, CardParts } from './card-provider.js';
 
-// The spec's tooltips on the card (_spec/README.md "Hover card", Tooltips): the body of the built-in `seq:tooltips`
+// The spec's tooltips on the card (_spec/composition.md "Hover card", Tooltips): the body of the built-in `seq:tooltips`
 // provider (`card-providers.ts` holds its entry), over the core's `tooltipsAt`, loaded with the tooltips. It answers
 // only on drawn marks (an item, a pair, a cell, a letter, a value, a row's cell, or a density bin over its stretch),
 // never on an empty band or a gap (a gap letter, a missing value or cell, EC-254); it ignores `whole` (a note on 94 to

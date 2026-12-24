@@ -18,6 +18,9 @@ import {
   apply_occlusion_wgsl,
   check_transparency_wgsl,
   material_functions_wgsl,
+  fade_lod_wgsl,
+  lod_instance_distance_wgsl,
+  lod_instance_output_wgsl,
 } from './chunks/material.wgsl.js';
 import {
   depth_output_wgsl,
@@ -55,7 +58,8 @@ ${vertex_output_wgsl(`    // the cylinder's start and size, end and cap, the sam
     // 1 where the clip objects may cut the cylinder (\`clipSphereClass\` of its bounding sphere): its clip tests
     // skipped if 0
     @location(11) @interpolate(flat) vClipSome: u32,
-#endif`)}
+#endif
+    ${lod_instance_output_wgsl(12)}`)}
 
 /** The fragment's \`vClipSome\`: the clip objects may cut its cylinder, else its clip tests are skipped */
 var<private> clipSome: bool = true;
@@ -163,6 +167,7 @@ fn vertexMain(in: VertexInput) -> VertexOutput {
         }
     #endif
     ${clip_instance_wgsl}
+    ${lod_instance_distance_wgsl('transform')}
     return out;
 }
 
@@ -453,7 +458,8 @@ fn fragmentMain(in: VertexOutput) -> FragmentOutput {
     let fragmentDepth = h.depth;
     let interior = h.interior;
 
-    if (fadeLod(in.position, modelPosition)) {
+    ${fade_lod_wgsl('in.position', 'modelPosition')}
+    if (lodFaded) {
         discard;
     }
     if (!h.isCap && clipSome) {

@@ -8,7 +8,7 @@
 // by category under Select, each running `selection.set` with the group's shared Mode; a residue no structure holds
 // greyed with why, a query of the selection greyed while nothing is selected; a part's keywords under its title.
 
-import { MolScriptBuilder as MS } from '@molstar/query-language/language/builder';
+import { MolScriptBuilder as MS } from '@molstar/struct-query-language/language/builder';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Selection } from '../../features/selection/index.js';
 import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';

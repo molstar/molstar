@@ -52,24 +52,25 @@
     "dev": "node ../../scripts/esbuild/app.mjs apps/mesoscale-explorer --dev"
   },
   "dependencies": {
+    "@molstar/backgrounds-extension": "workspace:^",
+    "@molstar/core": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/engine-headless": "workspace:^",
+    "@molstar/plugin-ui-v5": "workspace:^",
+    "@molstar/video-export-extension": "workspace:^",
+    "@types/react": "catalog:",
     "react-markdown": "catalog:",
     "rxjs": "catalog:",
-    "@types/react": "catalog:",
-    "tslib": "catalog:",
-    "@molstar/video-export-extension": "workspace:*",
-    "@molstar/plugin": "workspace:*",
-    "@molstar/graphics": "workspace:*",
-    "@molstar/plugin-ui": "workspace:*",
-    "@molstar/core": "workspace:*",
-    "@molstar/model": "workspace:*",
-    "@molstar/backgrounds-extension": "workspace:*",
-    "@molstar/io": "workspace:*"
+    "tslib": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
     "@types/node": "catalog:",
     "@types/webxr": "catalog:",
-    "react": "catalog:"
+    "react": "catalog:",
+    "typescript": "catalog:"
   },
   "peerDependencies": {
     "react": ">=16.14.0"

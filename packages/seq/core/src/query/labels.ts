@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Labels (_spec/README.md "Queries", Numberings and labels): positions are 0-based half-open indices inside, labels
+// Labels (_spec/themes-and-queries.md "Queries", Numberings and labels): positions are 0-based half-open indices inside, labels
 // are inclusive names of positions at the edge, converted once where a form is read and never mixed in one table.
 // A label is an integer with an optional suffix: letters (an insertion code, `94A`) or `.n` (`100.1`); any other word
 // is a name (a numbering of names). Labels have one order, so a label a numbering lacks is still placed. A `.n` label
@@ -68,6 +68,7 @@ export type LabelRead = { readonly label: string } | { readonly error: 'syntax' 
  * 94, so the label `94`); a quoted label keeps its own (`"100.10"` is not `"100.1"`).
  */
 export function readLabel(value: unknown): LabelRead {
+  if (typeof value === 'bigint') return readLabel(Number(value));
   if (typeof value === 'number') {
     if (!Number.isInteger(value)) return { error: Number.isFinite(value) ? 'fraction' : 'syntax' };
     return Math.abs(value) > Int32Max ? { error: 'int32' } : { label: `${value}` };

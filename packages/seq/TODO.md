@@ -343,6 +343,16 @@ extension kinds.
   mounted element (its arrows and Shift+arrows bound to the `window.*` commands, `aria-valuetext` from `value`); text
   with rows (↑↓ through a line block's rows) waits for the rows layer.
 
+- The Legend part stays Seq\*'s, not `@molstar/ui`'s `Legend` (measured 2026-12-23, 200 rows open, in Chrome): a redraw
+  of all rows costs 3.8 ms against 18.4 (style and layout 1.1 against 8.8), allocates 0.11 to 0.18 MB against 0.63, is
+  first built in 2 to 7 ms against 13 to 16, and the library's is 12 kB more of the first load. The part draws whole on
+  each hover, pan and tile, so that cost is paid often. What would change it: the part drawing only what changed (a
+  hover the outline alone), then the library's entry lighter. Its open list keeps the browser's scroll bar for the same
+  reason (a `ScrollArea` would be made anew on each draw).
+- The items gate of the pairs reader decides on bins still arriving (`render/pairs-assembly.ts` `assemblyPairs`,
+  `render/pairs-region.ts` `regionPairs`: `itemsGate` while `binRead` waits): the first bins landed sum under the gate,
+  so the genome ring asks for the 674 item tiles of its assembly, stays pending past `settle`'s 10 s, and draws the bins
+  it had. Ask for items only once no bins' tile waits.
 - Legends: the Legend part's place in the default chrome (the host mounts it today); a legend entry's color picker
   (`theme.value-color` has no UI); the scheme picker as a menu (the stories' buttons stand in).
 
@@ -368,8 +378,7 @@ extension kinds.
 - Rings in the viewer: the matrix cells of a ring section and a block as binding tests; a drag-select longer than half
   the ring selects the other side (the shorter arc is taken: the drag's swept direction would say which); a reversed
   ring's arcs (`selection.ts` reads an arc on a forward axis only, `dir === 1`).
-- Touch pinch (two pointers); the `@molstar/ui` keymap and command manager, replacing the shortcut match scoped to the
-  container; `ParamDefinition`s for the config items.
+- Touch pinch (two pointers); `ParamDefinition`s for the config items.
 - An allocation tier for the viewer (`test:perf`: the Canvas2D draw, `store.overlay`, `_viewport`, `hover.set`, the
   bindings' resolve); an allocation check by hand of the canvas draw and hover loops.
 - Browser measurements: canvas frame times (draw included) and first paint; the Gene by region story rechecked in a
@@ -530,3 +539,10 @@ extension kinds.
   shared between identical copies. Profile the remaining microtask tails (~7.6, ~12 ms) first.
 - **A header's pressed state refreshes only on a header run** (CL10's report, the viewer spec): a host whose colouring
   changes outside a command is not seen until the next layout, hover change or header run.
+- **A section of blocks folds to its line** (`setSectionFolded` folds a section of tracks only): the blocks layout finds
+  its layers per block by track index, and the line's band is no track of the section; a stacked arrangement lays a row
+  per block against the line's one height. Designed (the line a section of tracks' line: its band the summary track's,
+  the blocks along it, the band's track index in place of `-1` so the per-block lookup holds); open for the authors:
+  what a stacked section's line shows (all blocks in one row, recommended; those in view; the first), its positions text
+  (the blocks' names in view, recommended, or the total length), whether a block's `include` and `direction` hold on the
+  line (recommended: yes). Trigger: a host folding an assembly's section.

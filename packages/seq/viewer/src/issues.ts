@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The viewer's codes (_spec/README.md "Bindings", "SpecModel").
+// The viewer's codes (_spec/behaviors.md "Bindings", "SpecModel").
 
 import { defineIssues } from '@molstar/core/repr/tree';
 

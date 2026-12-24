@@ -18,7 +18,7 @@ import { glycanCif, type GlycanParams } from './glycan.js';
 
 // Pins what `computeCarbohydrates` gives: elements (unit, residue, ring, alt id, component, geometry), links in order,
 // terminal links and partial elements, on 7qpd's glycans and synthetic polysaccharides (`glycan.ts`). The values were
-// recorded before the 05-model-structure P9 change (.v6/perf-audit/05-model-structure.md), which must keep them:
+// recorded before a performance change of the carbohydrate computation, which must keep them:
 // link order and the link directions, which later links overwrite, included.
 
 const examples = path.resolve(import.meta.dirname, '../../../../../../../../data/examples');

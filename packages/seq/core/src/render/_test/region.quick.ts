@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Region reads' allocation targets (_spec/README.md "Render", The grid layer: by region; The matrix layer; Rings
+// Region reads' allocation targets (_spec/render-bridges.md "Render", The grid layer: by region; The matrix layer; Rings
 // layout: images as runs): a warm draw of a region grid's store tiles, of a matrix's items and of its bins, and of a
 // ring of matrix states as runs, allocates nothing; a hit on a region grid's cell or a matrix cell allocates no hit
 // object. By hand, never in CI: `pnpm -C packages/seq/core test:perf`.

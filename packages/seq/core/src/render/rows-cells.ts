@@ -14,7 +14,7 @@ import { consensus, type HeldCells, upper } from './rows-model.js';
 import { inkOn, type SeqTokens } from './tokens.js';
 import type { RowsLay, RowsPrep } from './rows-lay.js';
 
-// The rows layer's cells in view (_spec/README.md "Render", The rows layer): rects (letters at the letters step), a
+// The rows layer's cells in view (_spec/render-rows.md "Render", The rows layer): rects (letters at the letters step), a
 // folded clade's consensus, or below 3 device px the shared reduction's image tiles.
 
 /**

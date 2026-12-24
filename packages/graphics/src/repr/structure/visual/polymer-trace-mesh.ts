@@ -29,7 +29,7 @@ import { isNucleic, SecondaryStructureType } from '@molstar/model/model/structur
 import { addSheet } from '@molstar/graphics/geo/geometry/mesh/builder/sheet';
 import { addTube } from '@molstar/graphics/geo/geometry/mesh/builder/tube';
 import { UnitsMeshParams, type UnitsVisual, UnitsMeshVisual, type UnitsMeshLevels } from '../units-visual.js';
-import { MaxMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
+import { DefaultMeshLodLevels } from '@molstar/graphics/geo/geometry/mesh/mesh-levels';
 import type { VisualUpdateState } from '../../util.js';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import { addRibbon } from '@molstar/graphics/geo/geometry/mesh/builder/ribbon';
@@ -332,7 +332,7 @@ export function getPolymerTraceError(props: PolymerTraceMeshProps, linearSegment
 const PolymerTraceLevels: UnitsMeshLevels<PolymerTraceParams> = {
   errors: (props) => {
     const errors: number[] = [];
-    for (let level = 1; level < MaxMeshLodLevels; ++level) {
+    for (let level = 1; level < DefaultMeshLodLevels; ++level) {
       const { linearSegments, radialSegments } = getPolymerTraceLevelSegments(props, level);
       errors.push(getPolymerTraceError(props, linearSegments, radialSegments));
     }

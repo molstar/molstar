@@ -12,7 +12,7 @@ import { DefaultOpenLimits, type OpenContext, type RangesList, type RegionAnswer
 import { type RecordsInput, RecordsRuntime, type RecordsSource, readMatrix, readRecords } from '../records.js';
 import { checkCoverage } from '../seq-format.js';
 
-// The records runtime's GFF3 preset and its matrix read (_spec/README.md "Data", Records).
+// The records runtime's GFF3 preset and its matrix read (_spec/data.md "Data", Records).
 
 const limits = DefaultOpenLimits;
 const signal = new AbortController().signal;

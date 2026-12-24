@@ -7,7 +7,7 @@
 import { defineIssues, issueOf } from '@molstar/core/repr/tree';
 import { Causes } from './internal/causes.js';
 
-// The GFF3 and GTF codes (_spec/README.md "Data", GFF3 and GTF): one issue a cause, with its count and its first ten
+// The GFF3 and GTF codes (_spec/data-formats.md "Data", GFF3 and GTF): one issue a cause, with its count and its first ten
 // places (EC-86), its severity the catalog's (EC-87). GFF3's under `seq.source.gff`, GTF's own under `seq.source.gtf`.
 
 export const GffIssues = defineIssues('seq.source.gff', {

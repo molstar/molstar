@@ -1,0 +1,4 @@
+{
+  "why": "The folders the module-size bound governs here: the readers this partial scaffold's works touch and the typed-array reads under them. Another folder joins when a work here builds in it.",
+  "checked": "^packages/io/src/(reader/(ccp4|cryoet)/.*|common/typed-array)\\.ts$"
+}

@@ -15,6 +15,11 @@ import { Spheres } from '@molstar/graphics/geo/geometry/spheres/spheres';
 import { SpheresBuilder } from '@molstar/graphics/geo/geometry/spheres/spheres-builder';
 import { Vec3 } from '@molstar/core/math/linear-algebra/3d/vec3';
 import { ParticleTargetRepresentationParams } from '@molstar/graphics/repr/particles/representation/target/common';
+import { MeshSchema } from '../renderable/mesh.js';
+import { PointsSchema } from '../renderable/points.js';
+import { SegmentSchema } from '../renderable/schema.js';
+import { SpheresSchema } from '../renderable/spheres.js';
+import { TextureMeshSchema } from '../renderable/texture-mesh.js';
 import { createSegmentedMdbList, LodView, type LodLevelsValue } from '../renderable.js';
 
 const Fov = Math.PI / 4;
@@ -82,6 +87,18 @@ describe('levels of detail by size on screen', () => {
     expect(uLod()[1]).toEqual([250, 1000, 0, 2]);
   });
 
+  it("only uniforms the drawn objects' schemas declare: WebGL in debug mode refuses any other", () => {
+    const names = (segmented: boolean) => {
+      const mdb = createSegmentedMdbList();
+      mdb.prepare(ValueCell.create(pixelLevels()), 1, segmented, { depthScale: 0.002, pixelSize: 0 });
+      return mdb.list[0].uniforms.map(([name]) => name);
+    };
+    for (const schema of [MeshSchema, PointsSchema, SpheresSchema, TextureMeshSchema]) {
+      expect(Object.keys(schema)).toEqual(expect.arrayContaining(names(false)));
+      expect(Object.keys({ ...schema, ...SegmentSchema })).toEqual(expect.arrayContaining(names(true)));
+    }
+  });
+
   it('a level of other uniforms (levels off or on) another object: a draw block is made once a level (WebGPU)', () => {
     const mdb = createSegmentedMdbList();
     const view = { depthScale: 0.002, pixelSize: 0 };
@@ -118,13 +135,17 @@ describe('levels of detail by size on screen', () => {
     const value = values.lodLevels.ref.value as LodLevelsValue;
     expect(value.pixelSize).toBe(3);
     // level j ends where its spheres (radius 1.7 Å times stride^(1 / scaleBias)) are 3 px across
-    const boundary = (j: number) => (2 * 1.7 * Math.pow(lodLevels[j].stride, 1 / lodLevels[j].scaleBias)) / 3;
+    const boundary = (j: number) => Spheres.getLodPixelBoundary(lodLevels[j], 3);
     expect(value.map((l) => [l[0], l[1]])).toEqual([
       [0, boundary(0)],
       [boundary(0), boundary(1)],
       [boundary(1), boundary(2)],
       [boundary(2), Infinity],
     ]);
+    for (const j of [0, 1, 2]) {
+      const l = lodLevels[j];
+      expect(boundary(j)).toBeCloseTo((2 * 1.7 * l.stride ** (1 / l.scaleBias)) / 3, 9);
+    }
 
     Spheres.Utils.updateValues(values, { ...props, lodPixelSize: 0 });
     const none = values.lodLevels.ref.value as LodLevelsValue;
@@ -170,8 +191,10 @@ describe('levels of detail by size on screen', () => {
   });
 
   it('coarse items (every 10th of a whole): each level drawn as its stride of the whole, the finer ones as the first', () => {
-    const whole = getLodPixelLevelsValue(1000, 3, 1);
-    const coarse = getLodPixelLevelsValue(100, 3, 1, undefined, 10);
+    // strides by 10: the coarse items' base one of them
+    const byTen = { strideStep: 10 };
+    const whole = getLodPixelLevelsValue(1000, 3, 1, undefined, 1, undefined, byTen);
+    const coarse = getLodPixelLevelsValue(100, 3, 1, undefined, 10, undefined, byTen);
     expect(coarse.base).toBe(10);
     // the ranges as the whole's: merged with whole members
     expect(coarse.map((l) => [l[0], l[1]])).toEqual(whole.map((l) => [l[0], l[1]]));
@@ -185,16 +208,19 @@ describe('levels of detail by size on screen', () => {
     // the finest level drawn as the stride 10's: its scale
     expect(coarse[0][3]).toBeCloseTo(whole[1][3], 12);
     for (let j = 1; j < 4; ++j) expect(coarse[j][3]).toBeCloseTo(whole[j][3], 12);
-    // the base above every stride: the coarsest's scale bias, every item at each level
+    // the base above every stride: the coarsest's scale (its overcover, the kept items' cube root), every item at each
+    // level; by default the volume kept (no overcover)
     const coarser = getLodPixelLevelsValue(1, 3, 1, undefined, 10_000);
     expect(coarser.map((l) => l[4])).toEqual([1, 1, 1, 1]);
-    expect(coarser[0][3]).toBeCloseTo(Math.pow(10_000, 1 / 2.3), 12);
+    expect(coarser[0][3]).toBeCloseTo(Math.cbrt(10_000), 12);
+    const own = getLodPixelLevelsValue(1, 3, 1, undefined, 10_000, undefined, { ...byTen, overcover: 1 });
+    expect(own[0][3]).toBeCloseTo(Math.pow(1000, 1 / 2.3 - 1 / 3) * Math.cbrt(10_000), 12);
   });
 
-  it('presets: pixel sizes of the chain of strides 1, 10, 100, 1000', () => {
+  it('presets: pixel sizes of the chain of strides 1, 7, 49, 343', () => {
     expect(Spheres.LodPixelPresets).toEqual({ performance: 6, balanced: 4, quality: 3, ultra: 1.5 });
     for (const pixelSize of Object.values(Spheres.LodPixelPresets)) {
-      expect(getLodPixelLevels(pixelSize).map((l) => l.stride)).toEqual([1, 10, 100, 1000]);
+      expect(getLodPixelLevels(pixelSize).map((l) => l.stride)).toEqual([1, 7, 49, 343]);
     }
     expect(getLodPixelLevels(0)).toEqual([]);
     // particles by size on screen by default, spheres without levels

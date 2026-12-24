@@ -2,6 +2,7 @@
  * Copyright (c) 2020-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { hashFnv32a } from '@molstar/core/data/util';
@@ -33,6 +34,7 @@ import { QuadPositions } from '@molstar/graphics/gl/compute/util';
 import { createEmptySubstance } from '../substance-data.js';
 import { createEmptyEmissive } from '../emissive-data.js';
 import { createEmptyWiggle } from '../wiggle-data.js';
+import { createNullTexture, type Texture } from '@molstar/graphics/gl/texture';
 
 const QuadIndices = new Uint32Array([0, 1, 2, 1, 3, 2]);
 
@@ -46,6 +48,16 @@ export const InterpolationTypes = {
 };
 export type InterpolationTypes = keyof typeof InterpolationTypes;
 export const InterpolationTypeNames = Object.keys(InterpolationTypes) as InterpolationTypes[];
+
+/**
+ * The most group instances an image's layers (overpaint and its kin) go by: 4 bytes each, 64 MB a layer (a 256³ grid's
+ * slice by cell); past it by instance, while the markers (a byte each) still go by group
+ */
+export const MaxLayerEntries = 1 << 24;
+
+function isLayerByInstance(instanceGranularity: boolean, groupCount: number, instanceCount: number) {
+  return instanceGranularity || groupCount * instanceCount > MaxLayerEntries;
+}
 
 export { Image };
 
@@ -66,6 +78,27 @@ interface Image {
 
   readonly isoLevel: ValueCell<number>;
 
+  /** What is drawn: the textures above, or a plane through a volume's grid texture (`Image.setVolumeSource`) */
+  readonly source: ValueCell<Image.Source>;
+  readonly uvBuffer: ValueCell<Float32Array>;
+  readonly gridPositionBuffer: ValueCell<Float32Array>;
+  readonly gridTexture: ValueCell<Texture>;
+  readonly gridDim: ValueCell<Vec3>;
+  readonly gridStrides: ValueCell<Vec3>;
+  readonly gridStepU: ValueCell<Vec3>;
+  readonly gridStepV: ValueCell<Vec3>;
+  readonly slabCount: ValueCell<number>;
+  readonly slabStep: ValueCell<Vec3>;
+  readonly slabAtCell: ValueCell<boolean>;
+  /** 0 the mean, 1 the greatest, 2 the least */
+  readonly slabAggregation: ValueCell<number>;
+
+  /**
+   * Whether every fragment drawn is as opaque as the object: no texel drawn has an alpha below 1, or an iso level cuts
+   * the image (its fragments then take the object's alpha). Said by what makes the image, never read from its texels (`geometry.md §2`)
+   */
+  readonly opaque: ValueCell<boolean>;
+
   /** Bounding sphere of the image */
   readonly boundingSphere: Sphere3D;
 
@@ -76,6 +109,66 @@ interface Image {
 }
 
 namespace Image {
+  export type Source = 'texels' | 'volume';
+
+  /**
+   * A plane through a volume's grid texture: the quad's corners, their places in the grid and in the lattice of the
+   * in-plane reads; a fragment draws the cell of the nearest grid point, its value read there, and nothing outside the
+   * box of the cells (`[-0.5, n - 0.5)` along each axis)
+   */
+  export type VolumeSource = {
+    readonly texture: Texture;
+    readonly dimensions: Vec3;
+    /** the grid point's index into the data: `x * sx + y * sy + z * sz` */
+    readonly strides: Vec3;
+    /** four, as the texels' quad: x and y in the plane */
+    readonly corners: Float32Array;
+    readonly gridPositions: Float32Array;
+    readonly uvs: Float32Array;
+    readonly stepU: Vec3;
+    readonly stepV: Vec3;
+    /** the values of a slab around the plane taken together (`getSlab`): 0 samples without one */
+    readonly slab: {
+      readonly count: number;
+      readonly step: Vec3;
+      readonly atCell: boolean;
+      readonly aggregation: 'mean' | 'max' | 'min';
+    };
+  };
+
+  /**
+   * Shows `source` in place of the texels, or moves the plane: the cells of the source and its level written, nothing
+   * else made again. The texture stays its owner's
+   */
+  export function setVolumeSource(image: Image, source: VolumeSource, isoLevel: number, trim: Trim) {
+    ValueCell.updateIfChanged(image.source, 'volume');
+    ValueCell.update(image.cornerBuffer, source.corners);
+    ValueCell.update(image.gridPositionBuffer, source.gridPositions);
+    ValueCell.update(image.uvBuffer, source.uvs);
+    ValueCell.updateIfChanged(image.gridTexture, source.texture);
+    if (!Vec3.exactEquals(image.gridDim.ref.value, source.dimensions)) {
+      ValueCell.update(image.gridDim, Vec3.copy(image.gridDim.ref.value, source.dimensions));
+    }
+    if (!Vec3.exactEquals(image.gridStrides.ref.value, source.strides)) {
+      ValueCell.update(image.gridStrides, Vec3.copy(image.gridStrides.ref.value, source.strides));
+    }
+    ValueCell.update(image.gridStepU, Vec3.copy(image.gridStepU.ref.value, source.stepU));
+    ValueCell.update(image.gridStepV, Vec3.copy(image.gridStepV.ref.value, source.stepV));
+    const { slab } = source;
+    ValueCell.updateIfChanged(image.slabCount, slab.count);
+    if (!Vec3.exactEquals(image.slabStep.ref.value, slab.step)) {
+      ValueCell.update(image.slabStep, Vec3.copy(image.slabStep.ref.value, slab.step));
+    }
+    ValueCell.updateIfChanged(image.slabAtCell, slab.atCell);
+    ValueCell.updateIfChanged(image.slabAggregation, SlabAggregationIndex[slab.aggregation]);
+    setTrim(image, trim);
+    ValueCell.updateIfChanged(image.isoLevel, isoLevel);
+    ValueCell.updateIfChanged(image.opaque, true);
+    return image;
+  }
+
+  const SlabAggregationIndex = { mean: 0, max: 1, min: 2 };
+
   export type Trim = {
     type: 0 | 1 | 2 | 3 | 4 | 5;
     center: Vec3;
@@ -96,10 +189,12 @@ namespace Image {
     trim: Trim,
     isoLevel: number,
     image?: Image,
+    /** `Image.opaque`: at alpha 1 drawn by the opaque pass alone */
+    opaque = false,
   ): Image {
     return image
-      ? update(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, image)
-      : fromData(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel);
+      ? update(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, opaque, image)
+      : fromData(imageTexture, corners, groupTexture, valueTexture, trim, isoLevel, opaque);
   }
 
   function hashCode(image: Image) {
@@ -113,6 +208,7 @@ namespace Image {
     valueTexture: TextureImage<Float32Array>,
     trim: Trim,
     isoLevel: number,
+    opaque: boolean,
   ): Image {
     const boundingSphere = Sphere3D();
     let currentHash = -1;
@@ -133,6 +229,19 @@ namespace Image {
       trimScale: ValueCell.create(trim.scale),
       trimTransform: ValueCell.create(trim.transform),
       isoLevel: ValueCell.create(isoLevel),
+      source: ValueCell.create<Source>('texels'),
+      uvBuffer: ValueCell.create(QuadUvs),
+      gridPositionBuffer: ValueCell.create(new Float32Array(4 * 3)),
+      gridTexture: ValueCell.create(NullGridTexture),
+      gridDim: ValueCell.create(Vec3.create(1, 1, 1)),
+      gridStrides: ValueCell.create(Vec3()),
+      gridStepU: ValueCell.create(Vec3()),
+      gridStepV: ValueCell.create(Vec3()),
+      slabCount: ValueCell.create(0),
+      slabStep: ValueCell.create(Vec3()),
+      slabAtCell: ValueCell.create(false),
+      slabAggregation: ValueCell.create(0),
+      opaque: ValueCell.create(opaque),
       get boundingSphere() {
         const newHash = hashCode(image);
         if (newHash !== currentHash) {
@@ -161,6 +270,7 @@ namespace Image {
     valueTexture: TextureImage<Float32Array>,
     trim: Trim,
     isoLevel: number,
+    opaque: boolean,
     image: Image,
   ): Image {
     const width = imageTexture.width;
@@ -171,16 +281,26 @@ namespace Image {
     ValueCell.update(image.cornerBuffer, corners);
     ValueCell.update(image.groupTexture, groupTexture);
     ValueCell.update(image.valueTexture, valueTexture);
+    ValueCell.updateIfChanged(image.source, 'texels');
+    ValueCell.updateIfChanged(image.uvBuffer, QuadUvs);
+    ValueCell.updateIfChanged(image.gridTexture, NullGridTexture);
 
+    setTrim(image, trim);
+    ValueCell.updateIfChanged(image.isoLevel, isoLevel);
+    ValueCell.updateIfChanged(image.opaque, opaque);
+    return image;
+  }
+
+  function setTrim(image: Image, trim: Trim) {
     ValueCell.updateIfChanged(image.trimType, trim.type);
     ValueCell.update(image.trimCenter, Vec3.copy(image.trimCenter.ref.value, trim.center));
     ValueCell.update(image.trimRotation, Quat.copy(image.trimRotation.ref.value, trim.rotation));
     ValueCell.update(image.trimScale, Vec3.copy(image.trimScale.ref.value, trim.scale));
     ValueCell.update(image.trimTransform, Mat4.copy(image.trimTransform.ref.value, trim.transform));
-
-    ValueCell.updateIfChanged(image.isoLevel, isoLevel);
-    return image;
   }
+
+  /** the texels' grid texture, a source's let go */
+  const NullGridTexture = createNullTexture();
 
   export function createEmpty(image?: Image): Image {
     const imageTexture = createTextureImage(0, 4, Uint8Array);
@@ -235,6 +355,7 @@ namespace Image {
     const wiggle = createEmptyWiggle();
 
     const counts = { drawCount: QuadIndices.length, vertexCount: QuadPositions.length / 3, groupCount, instanceCount };
+    const base = BaseGeometry.createValues(props, counts);
 
     const invariantBoundingSphere = Sphere3D.clone(image.boundingSphere);
     const boundingSphere = calculateTransformBoundingSphere(
@@ -256,11 +377,25 @@ namespace Image {
       ...clipping,
       ...wiggle,
       ...transform,
-      ...BaseGeometry.createValues(props, counts),
+      ...base,
+      uLayerInstanceGranularity: ValueCell.create(
+        isLayerByInstance(base.uInstanceGranularity.ref.value, groupCount, instanceCount),
+      ),
 
       aPosition: image.cornerBuffer,
-      aUv: ValueCell.create(QuadUvs),
+      aUv: image.uvBuffer,
       elements: ValueCell.create(QuadIndices),
+      dImageSource: image.source,
+      aGridPosition: image.gridPositionBuffer,
+      tGridTex: image.gridTexture,
+      uGridDim: image.gridDim,
+      uGridStrides: image.gridStrides,
+      uGridStepU: image.gridStepU,
+      uGridStepV: image.gridStepV,
+      uSlabCount: image.slabCount,
+      uSlabStep: image.slabStep,
+      uSlabAtCell: image.slabAtCell,
+      uSlabAggregation: image.slabAggregation,
 
       // aGroup is used as a vertex index here, group id is in tGroupTex
       aGroup: ValueCell.create(fillSerial(new Float32Array(4))),
@@ -282,6 +417,7 @@ namespace Image {
       uTrimTransform: image.trimTransform,
 
       uIsoLevel: image.isoLevel,
+      imageOpaque: image.opaque,
     };
   }
 
@@ -300,6 +436,14 @@ namespace Image {
   function updateValues(values: ImageValues, props: PD.Values<Params>) {
     BaseGeometry.updateValues(values, props);
     ValueCell.updateIfChanged(values.dInterpolation, props.interpolation);
+    ValueCell.updateIfChanged(
+      values.uLayerInstanceGranularity,
+      isLayerByInstance(
+        values.uInstanceGranularity.ref.value,
+        values.uGroupCount.ref.value,
+        values.instanceCount.ref.value,
+      ),
+    );
   }
 
   function updateBoundingSphere(values: ImageValues, image: Image) {
@@ -325,6 +469,7 @@ namespace Image {
 
   function createRenderableState(props: PD.Values<Params>): RenderableState {
     const state = BaseGeometry.createRenderableState(props);
+    // an opaque image's is in its values (`imageOpaque`): the props alone don't say it
     state.opaque = false;
     return state;
   }

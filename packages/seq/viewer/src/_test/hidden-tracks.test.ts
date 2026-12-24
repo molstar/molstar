@@ -17,7 +17,7 @@ import { type UiHistory, uiHistory } from '../ui-history.js';
 import { createSeqViewer, type SeqViewer } from '../viewer.js';
 import { type Frames, installFrames } from './frames.js';
 
-// The hidden tracks the application lists (_spec/README.md "Hidden tracks"): `viewer.hiddenTracks` from the spec in its
+// The hidden tracks the application lists (_spec/commands.md "Hidden tracks"): `viewer.hiddenTracks` from the spec in its
 // order with its change event, `track.show` of one, several or all in one patch, and `mountHiddenTracks`'s button.
 
 const A = '/views/main/one/a';
@@ -299,14 +299,14 @@ describe('mountHiddenTracks', () => {
     const off = mountHiddenTracks(v, el);
     expect(button(el).getAttribute('aria-disabled')).toBe('true');
     expect(button(el).getAttribute('aria-label')).toBe('Hidden tracks');
-    const badge = () => el.querySelector<HTMLElement>('.seq-hidden-tracks-badge')!;
-    expect([badge().textContent, badge().style.display]).toEqual(['', 'none']);
+    const badge = () => button(el).querySelector<HTMLElement>('.msui-toolbar-count')!;
+    expect([badge().textContent, badge().hidden]).toEqual(['', true]);
     await v.execute('track.hide', { address: A });
     await v.execute('track.hide', { address: C });
     expect(button(el).getAttribute('aria-disabled')).not.toBe('true');
-    expect(button(el).getAttribute('aria-label')).toBe('Hidden tracks (2): show');
+    expect(button(el).getAttribute('aria-label')).toBe('Hidden tracks: show (2)');
     // the count shows on the button
-    expect([badge().textContent, badge().style.display]).toEqual(['2', '']);
+    expect([badge().textContent, badge().hidden]).toEqual(['2', false]);
     // taken away by what it returns
     off();
     expect(el.childElementCount).toBe(0);

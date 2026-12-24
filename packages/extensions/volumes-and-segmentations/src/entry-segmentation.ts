@@ -1,17 +1,18 @@
 /**
- * Copyright (c) 2018-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2018-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Adam Midlik <midlik@gmail.com>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Volume } from '@molstar/model/model/volume';
-import { createVolumeRepresentationParams } from '@molstar/plugin/state/helpers/volume-representation-params';
-import { VolumeRepresentation3D } from '@molstar/plugin/state/transforms/volume/representation';
-import { Download } from '@molstar/plugin/state/transforms/data/fetch';
-import { ParseCif } from '@molstar/plugin/state/formats/cif';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
-import { VolumeFromSegmentationCif } from '@molstar/plugin/state/formats/volume/segmentation';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { createVolumeRepresentationParams } from '@molstar/engine/state/helpers/volume-representation-params';
+import { VolumeRepresentation3D } from '@molstar/engine/state/transforms/volume/representation';
+import { Download } from '@molstar/engine/state/transforms/data/fetch';
+import { ParseCif } from '@molstar/engine/state/formats/cif';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
+import { VolumeFromSegmentationCif } from '@molstar/engine/state/formats/volume/segmentation';
+import { PluginCommands } from '@molstar/engine/commands';
 import { Color } from '@molstar/core/util/color';
 
 import type { Segment } from '@molstar/volseg-api-extension/data';

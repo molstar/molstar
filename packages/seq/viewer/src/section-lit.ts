@@ -8,7 +8,7 @@ import type { ResolvedView } from '@molstar/seq-core/view';
 import { type Describer, describerFor } from './describe.js';
 import type { SeqViewer } from './viewer.js';
 
-// A folded section's lit item (_spec/README.md "ViewModel", Groups: a section's fold; core's "Render", Track groups, A
+// A folded section's lit item (_spec/models.md "ViewModel", Groups: a section's fold; core's "Render", Track groups, A
 // folded section): the hover card's title of the item hovered, else of the item the selection was made on, given to
 // the frame by section (`FrameInput.lit`) for each folded section on that item's system. One record while the words
 // hold: the frame's key is its identity.

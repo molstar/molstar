@@ -5,6 +5,7 @@
  */
 
 import { refsAsText } from '@molstar/seq-core/lang';
+import { measured } from '@molstar/seq-core/theme/ids';
 import type { ValuesTable } from '@molstar/seq-core/data';
 import type { StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';
@@ -42,7 +43,7 @@ import { sortArrayRange } from '@molstar/core/data/util/sort';
 import type { Channel } from '@molstar/seq-core/theme/index';
 import { channelForms, channelLegends, Extents, type LayerChannels, PlainDatum } from './channels.js';
 
-// The `values` layer type (_spec/README.md "Render", Layer types): bars of continuous data. A position of 4 CSS px or
+// The `values` layer type (_spec/render-layer-types.md "Render", Layer types): bars of continuous data. A position of 4 CSS px or
 // more is a bar (a 1 px gap, rounded tops); below, one stepped profile over the device columns' extents (a faint area
 // under a thin top line), from per-position values or a coarser level's bins (`values.aggregate`: `minmax`, so negative
 // extremes show, or `max`). The top tenth of the well is headroom, a hairline marks the baseline, and a missing value
@@ -331,7 +332,7 @@ function drawData(lay: ValuesLay, out: PassWriter) {
 }
 
 /**
- * The look of the bars (_spec/README.md "Render", Layer types, `values`): a stepped profile below `BarMinPx` CSS px a
+ * The look of the bars (_spec/render-layer-types.md "Render", Layer types, `values`): a stepped profile below `BarMinPx` CSS px a
  * value (an area at `FillAlpha` under a top line of `ProfileLine`), bars from it (a gap, rounded tops, at `BarAlpha`).
  * An alpha multiplies the series color's own (`(c & 0xffffff00) | (c & 255) * alpha / 255`, written out where a color
  * is stored: a color past a small integer is boxed in a local or an argument, an allocation a frame).
@@ -780,7 +781,7 @@ function yDomain(prep: ValuesPrep, ctx: LayoutContext, lay: ValuesLay): [number,
   if (!prep.scale) return own;
   // a layer with no value in view still gives its lines to the shared scale (two tracks on one scale agree)
   if (lay.n || lay.ref?.lines.length) ctx.theme.extent(prep.scale, own[0], own[1]);
-  const d = ctx.theme.scale(prep.scale)?.domain;
+  const d = ctx.theme.scale(prep.scale)?.domain?.map(measured);
   const held = ctx.theme.domain(prep.scale) ?? own;
   const lo = typeof d?.[0] === 'number' ? d[0] : held[0];
   const hi = typeof d?.[1] === 'number' ? d[1] : held[1];

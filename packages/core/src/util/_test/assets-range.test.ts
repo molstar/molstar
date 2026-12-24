@@ -46,6 +46,8 @@ interface Served {
   contentRange?: (a: number, b: number, total: number) => string;
   /** The response waits for this. */
   gate?: Promise<void>;
+  /** A page whose first byte is here breaks off after its headers, with this error. */
+  breaksOff?: { at: number; error: Error };
   /** Answers every range with 416. */
   refuse?: boolean;
   /** Sends no `Content-Range`, as a cross-origin server that does not expose it. */
@@ -89,7 +91,11 @@ function serve(routes: Record<string, Served>) {
     if (s.refuse || a >= size)
       return new Response('', { status: 416, headers: { ...meta, 'Content-Range': `bytes */${size}` } });
     const contentRange = s.contentRange?.(a, b, size) ?? `bytes ${a}-${b}/${size}`;
-    return new Response(s.body.slice(a, b + 1), {
+    const page =
+      s.breaksOff?.at === a
+        ? new ReadableStream<Uint8Array>({ pull: (c) => c.error(s.breaksOff!.error) })
+        : s.body.slice(a, b + 1);
+    return new Response(page, {
       status: 206,
       headers: {
         ...meta,
@@ -459,6 +465,57 @@ describe('range reads of a URL', () => {
       code: 'http-status',
       status: 404,
     });
+  });
+
+  it('a request no server answered, and a whole body broken off, are network errors', async () => {
+    const down = new TypeError('fetch failed');
+    vi.stubGlobal('fetch', () => Promise.reject(down));
+    await expect(open(new DefaultAssetManager(), Asset.Url(url))).rejects.toMatchObject({
+      code: 'network',
+      source: url,
+      cause: down,
+    });
+    const terminated = new TypeError('terminated');
+    const broken = new ReadableStream<Uint8Array>({ pull: (c) => c.error(terminated) });
+    vi.stubGlobal('fetch', async () => new Response(broken));
+    await expect(open(new DefaultAssetManager(), Asset.Url(url))).rejects.toMatchObject({
+      code: 'network',
+      cause: terminated,
+    });
+  });
+
+  it.each([
+    ['the first page', 0],
+    ['a later page', 2 * Page],
+  ])('%s (206) broken off is a network error, not kept', async (_, at) => {
+    const error = new TypeError('terminated');
+    const read = async (m: AssetManager) => {
+      const r = await open(m, Asset.Url(url));
+      try {
+        return (await r.read([{ offset: at, length: 10 }]))[0];
+      } finally {
+        r.dispose();
+      }
+    };
+    const m = new DefaultAssetManager();
+    const log = serve({ [url]: { body: data, breaksOff: { at, error } } });
+    await expect(read(m)).rejects.toMatchObject({ code: 'network', source: url, message: 'terminated', cause: error });
+    expect(log.at(-1)?.range).toBe(`bytes=${at}-${at + Page - 1}`);
+    serve({ [url]: { body: data } });
+    expect(await read(m)).toEqual(data.slice(at, at + 10));
+  });
+
+  it('a mistake in the call is not a network error: it fails as fetch does', async () => {
+    // the platform's own `fetch`, which refuses both before it connects
+    const failure = (asset: Asset) => open(new DefaultAssetManager(), asset).catch((e: unknown) => e);
+    const wrongUrl = await failure(Asset.Url('not a url'));
+    expect(wrongUrl).toBeInstanceOf(TypeError);
+    expect((wrongUrl as Error).message).toContain('not a url');
+    expect(wrongUrl).not.toHaveProperty('code', 'network');
+    const wrongHeader = await failure(Asset.Url(url, { headers: { 'not a name': 'x' } }));
+    expect(wrongHeader).toBeInstanceOf(TypeError);
+    expect((wrongHeader as Error).message).toContain('not a name');
+    expect(wrongHeader).not.toHaveProperty('code', 'network');
   });
 
   it('an aborted open rejects as aborted', async () => {

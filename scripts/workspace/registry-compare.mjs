@@ -4,12 +4,13 @@
  *
  * Acceptance comparison for the plugin-composition refactor: dumps what
  * the default spec and the Viewer register (`registry-dump.mjs`) and compares it with the step-0 baseline in
- * `.v6/baselines`. Providers must match by name and order, apart from the intentional differences of section 6.1, and
+ * `scripts/workspace/data/baselines`. Providers must match by name and order, apart from the intentional differences
+ * (`packages/engine/core/_spec/README.md` §1.6), and
  * the baseline transformer ids must all still be registered.
  *
  * Usage: node scripts/workspace/registry-compare.mjs
  *
- * Requires compiled library output (`pnpm build:lib`).
+ * Requires compiled library output (`npx tsc -b` is enough, as for `registry-dump.mjs`).
  *
  * @author David Sehnal <david.sehnal@gmail.com>
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
@@ -22,9 +23,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const baselineDir = join(root, '.v6/baselines');
+const baselineDir = join(root, 'scripts/workspace/data/baselines');
 
-/** Section 6.1: the differences the comparison allows. They are removed from the current dump before comparing. */
+/** The intentional differences (`packages/engine/core/_spec/README.md` §1.6): the differences the comparison allows. They are removed from the current dump before comparing. */
 const Allowed = {
   /** `external-structure` and `external-volume` are registered in all three scopes (as in 5.x); the prototype dropped them. */
   externalThemes: ['external-structure', 'external-volume'],
@@ -36,7 +37,7 @@ const Allowed = {
    */
   formats: ['xsc', 'splat', 'spz', 'sog', 'particle_pack'],
   /**
-   * Parsers take String, Binary and Response Data (`Download` and `ReadFile` give Response Data, `.v6/data-response`):
+   * Parsers take String, Binary and Response Data (`Download` and `ReadFile` give Response Data, `packages/engine/core/_spec/README.md` §2):
    * the data actions that list `Response Data` are taken out of the String and Binary Data lists of both dumps.
    */
   responseData: 'Response Data',
@@ -55,6 +56,8 @@ const Allowed = {
   ],
   /** Behaviors new in v6, the Viewer's: a particle tiles view following the camera, with particles */
   viewerBehaviors: ['ms-plugin.particle-tiles-follow-camera'],
+  /** The Viewer's test action of visual effects at the mesoscale, for as long as it is there */
+  viewerActions: ['action:Visual Effect (test)'],
 };
 /** The allowed entries registered with the particles only (`ParticlesRegistry`): present where they are composed */
 const ParticleOnly = new Set([
@@ -66,7 +69,7 @@ const ParticleOnly = new Set([
   'ms-plugin.particle-tiles-view',
 ]);
 
-/** Section 6.1, the response data row: the parsers the current dump lists for Response Data, out of both dumps. */
+/** The intentional differences, the Response Data row: the parsers the current dump lists for Response Data, out of both dumps. */
 function withoutResponseData(expected, current) {
   const e = structuredClone(expected);
   const c = structuredClone(current);
@@ -151,9 +154,10 @@ function withoutAllowed(target) {
   copy.formats = copy.formats.filter((n) => !Allowed.formats.includes(n));
   if (copy.behaviors) copy.behaviors = copy.behaviors.filter((n) => !Allowed.viewerBehaviors.includes(n));
   const data = copy.actions.data;
-  data.all = data.all.filter((id) => !Allowed.transforms.includes(id));
+  const isAllowed = (id) => Allowed.transforms.includes(id) || Allowed.viewerActions.includes(id);
+  data.all = data.all.filter((id) => !isAllowed(id));
   for (const [from, ids] of Object.entries(data.byFromType)) {
-    const kept = ids.filter((id) => !Allowed.transforms.includes(id));
+    const kept = ids.filter((id) => !isAllowed(id));
     if (kept.length) data.byFromType[from] = kept;
     else delete data.byFromType[from];
   }
@@ -219,6 +223,9 @@ try {
     for (const id of Allowed.viewerBehaviors) {
       if (viewer && !c.behaviors?.includes(id)) problems.push(`${target}.behaviors: expected '${id}'`);
     }
+    for (const id of Allowed.viewerActions) {
+      if (viewer && !c.actions.data.all.includes(id)) problems.push(`${target}.actions.data.all: expected '${id}'`);
+    }
     for (const id of Allowed.transforms) {
       // the particles' only where they are composed (the Viewer)
       if (ParticleOnly.has(id) && !viewer) continue;
@@ -237,8 +244,10 @@ try {
 }
 
 if (problems.length > 0) {
-  console.error('The registries differ from the step-0 baseline beyond the plan section 6.1 differences:');
+  console.error(
+    'The registries differ from the step-0 baseline beyond the intentional differences of the plugin spec §1.6:',
+  );
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log('Registries match the step-0 baseline apart from the plan section 6.1 differences.');
+console.log('Registries match the step-0 baseline apart from the intentional differences of the plugin spec §1.6.');

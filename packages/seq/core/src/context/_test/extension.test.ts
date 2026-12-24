@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Extensions (_spec/README.md "Context", Extensions; "Resolved view", Layer kinds): a namespaced layer type drawn by a
+// Extensions (_spec/context.md "Context", Extensions; "Resolved view", Layer kinds): a namespaced layer type drawn by a
 // composition that has it, its fallback by one without it (one draw list, so the canvas and the SVG alike), the issue
 // once a namespace, the shape it reads checked, a newer bare type drawn as its fallback, registration atomic over two
 // extensions, the version refused; and a spec with an extension reads, prints, patches and diffs the same with and
@@ -80,7 +80,7 @@ const DotsType: LayerType<DotsPrep, DotsLay> = {
 const Demo: SeqExtension = defineExtension({
   id: 'demo',
   version: '0.2.0',
-  requires: '0.12',
+  requires: '0.14',
   registry: [{ kind: 'layer-type', type: DotsType }],
   params: { 'demo:dots': { radius: { type: 'number', min: 0, doc: 'The dots’ radius, px.' } } },
 });
@@ -212,7 +212,7 @@ describe('extensions: a namespaced layer type', () => {
 });
 
 describe('extensions: registration', () => {
-  const other = defineExtension({ id: 'other', version: '1.0.0', requires: '0.12', registry: [] });
+  const other = defineExtension({ id: 'other', version: '1.0.0', requires: '0.14', registry: [] });
   const runtime = (name: string) => ({ name, formats: ['shared'], open: () => Promise.reject(new Error('none')) });
 
   it('checks a descriptor where it is defined: every offender in one error', () => {

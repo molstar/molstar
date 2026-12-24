@@ -28,14 +28,14 @@ import {
   type HeldCells,
   isGap,
   measureEntries,
-  numericValues,
+  orderValues,
   type RowColumn,
   RowMeasureFields,
   upper,
 } from './rows-model.js';
 import type { SeqTokens } from './tokens.js';
 
-// What a rows layer keeps frame to frame (_spec/README.md "Render", The rows layer): its prepared form, its held
+// What a rows layer keeps frame to frame (_spec/render-rows.md "Render", The rows layer): its prepared form, its held
 // cells, order, folds and display rows, the rows' transform (a row's y, the row under a y, a key's row and back), its
 // labels, the fields of its rows table and its cells' colors.
 
@@ -273,7 +273,7 @@ export class RowsLay {
   readonly ownBox = { x: 0, y: 0, width: 0, height: 0 };
 
   /**
-   * A field of the rows table at a data row (_spec/README.md "Render", Row columns): `label`, `first`, the rows' own
+   * A field of the rows table at a data row (_spec/render-rows.md "Render", Row columns): `label`, `first`, the rows' own
    * fields, the measures (`length`, `gaps`, `identity`), then the joined ones; undefined when missing.
    */
   fieldValue(row: number, field: string): string | number | undefined {
@@ -331,7 +331,7 @@ export class RowsLay {
 
   /**
    * The row at a band's top `top` (display rows below the pinned band) by its key, and the fraction of it scrolled
-   * past (_spec/README.md "Render", The rows layer: a kept window): a summary row's first shown row. Undefined past
+   * past (_spec/render-rows.md "Render", The rows layer: a kept window): a summary row's first shown row. Undefined past
    * the rows.
    */
   keyAt(top: number): { key: string; offset: number } | undefined {
@@ -364,7 +364,7 @@ export class RowsLay {
   }
 
   /**
-   * The rows system as an axis in display order (_spec/README.md "Render", The rows layer: Shift+click extends in
+   * The rows system as an axis in display order (_spec/render-rows.md "Render", The rows layer: Shift+click extends in
    * display order): the data rows as the order shows them (a pinned row in its place, a folded clade's rows at its
    * summary row, hidden rows out), consecutive rows one range. Made once a display.
    */
@@ -580,10 +580,10 @@ function fieldOrder(
   o: { readonly field: string; readonly direction: string },
 ): Int32Array {
   const n = held.rows;
-  const values: (string | number | undefined)[] = new Array(n);
+  const values: (string | number | bigint | undefined)[] = new Array(n);
   for (let i = 0; i < n; i++) values[i] = lay.fieldValue(i, o.field);
   // a field whose values all read as numbers orders by value (a `#=GS` TAXID, an untyped table's field)
-  const nums = numericValues(values.map((v) => v ?? null));
+  const nums = orderValues(values.map((v) => v ?? null));
   if (nums) for (let i = 0; i < n; i++) values[i] = nums[i] ?? undefined;
   const idx = Array.from({ length: n }, (_, i) => i);
   const sign = o.direction === 'descending' ? -1 : 1;
@@ -592,8 +592,12 @@ function fieldOrder(
     const y = values[b];
     if (x === undefined || y === undefined) return x === y ? a - b : x === undefined ? 1 : -1;
     const c =
-      typeof x === 'number' && typeof y === 'number'
-        ? x - y
+      typeof x !== 'string' && typeof y !== 'string'
+        ? x < y
+          ? -1
+          : x > y
+            ? 1
+            : 0
         : String(x) < String(y)
           ? -1
           : String(x) > String(y)

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Values as a line and as an area (_spec/README.md "Render", Layer types; EC-57): the line through the cells' centers,
+// Values as a line and as an area (_spec/render-layer-types.md "Render", Layer types; EC-57): the line through the cells' centers,
 // held flat over the half cells at its ends and at gaps, broken by missing values, its color changing halfway between
 // two positions, the area under it; the same over a tile edge, at the device-column step, and on a reversed, collapsed
 // axis.

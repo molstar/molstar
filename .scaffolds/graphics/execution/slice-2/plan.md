@@ -106,14 +106,14 @@ The copies' markers (`copy-markers.ts`: already counted, `markedCount`); marking
 
 MARK and PACE written; PACE's P3 written into its brief at GATE 1b.
 
-Re-planned 2026-12-12: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
+Re-planned: no fold-back at this slice's close; its `foldback.md` records the decision alone (the author:
 "i think we can skip foldbacks for this run; this is fairly routine stuff").
 
-Gate 0 answered 2026-12-12 as recommended, questions 1–4, the drafts agreed: the author, 2026-12-12: "yes, continue with all the work planned here; this should not need my supervision; i will go
+Gate 0 answered as recommended, questions 1–4, the drafts agreed: the author: "yes, continue with all the work planned here; this should not need my supervision; i will go
 though it in the end"). Each answer stands for the
 author's review at the end; a lane that finds a recommendation wrong records it in the findings and takes the
 smaller change.
 
-Re-planned 2026-12-12 at GATE 1b (the profile read, under the author's standing word): the longest span was the
+Re-planned at GATE 1b (the profile read, under the author's standing word): the longest span was the
 page writes (79 ms of 84 at 2M particles, 50 targets), not the first renderable (47 ms on Dawn, under 50): P3 yields
 between pages while nothing of the store is drawn; `merged.ts` grows no logic.

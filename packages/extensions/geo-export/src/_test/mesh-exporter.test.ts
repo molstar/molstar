@@ -7,14 +7,21 @@
 import { Box3D } from '@molstar/core/math/geometry';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { RuntimeContext } from '@molstar/core/task';
+import { Color } from '@molstar/core/util/color';
 import { packIntToRGBArray } from '@molstar/core/util/number-packing';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ValueCell } from '@molstar/core/util/value-cell';
 import { int32ToFloatBits } from '@molstar/graphics/geo/geometry/center-group';
 import { LineStride } from '@molstar/graphics/geo/geometry/lines/lines';
 import { sizeDataFactor } from '@molstar/graphics/geo/geometry/size-data';
-import type { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
-import { describe, expect, it } from 'vitest';
+import { ArenaSurface } from '@molstar/graphics/geo/geometry/arena-surface';
+import { addSphere } from '@molstar/graphics/geo/geometry/mesh/builder/sphere';
+import { Mesh } from '@molstar/graphics/geo/geometry/mesh/mesh';
+import { MeshBuilder } from '@molstar/graphics/geo/geometry/mesh/mesh-builder';
+import { createRenderObject } from '@molstar/graphics/gl/render-object';
+import { describe, expect, it, vi } from 'vitest';
 import { ObjExporter } from '../obj-exporter.js';
+import { StlExporter } from '../stl-exporter.js';
 
 describe('mesh exporter', () => {
   it('exports lines as cylinders each sized by its group (its bits in the line data)', async () => {
@@ -129,5 +136,122 @@ describe('mesh exporter', () => {
     // the finest level's geometry, drawn
     await add(levels([[0, 4, Whole, 1, 1, 0]]));
     expect(added.length).toBe(5);
+  });
+
+  it('writes an object as it was at the call though it is made anew into its own arrays meanwhile', async () => {
+    const build = (count: number, y: number, mesh?: Mesh) => {
+      const state = MeshBuilder.createState(64, 64, mesh);
+      state.currentGroup = 0;
+      for (let i = 0; i < count; ++i) addSphere(state, Vec3.create(i * 10, y, 0), 1, 1);
+      return MeshBuilder.getMesh(state);
+    };
+    const props = PD.getDefaultValues(Mesh.Params);
+    const object = (mesh: Mesh) =>
+      createRenderObject(
+        'mesh',
+        Mesh.Utils.createValuesSimple(mesh, props, Color(0xff0000), 1),
+        Mesh.Utils.createRenderableState(props),
+        1,
+      );
+    const write = async (count?: number) => {
+      const mesh = build(10, 0);
+      const objects = [object(build(1, 0)), object(mesh)];
+      const vertices = mesh.vertexBuffer.ref.value;
+      const exporter = new StlExporter(Box3D.create(Vec3(), Vec3()));
+      await exporter.addAll(objects, undefined as never, RuntimeContext.Synchronous, (i) => {
+        if (i !== 1 || count === undefined) return;
+        build(count, 100, mesh);
+        ValueCell.update(objects[1].values.drawCount, mesh.triangleCount * 3);
+        ValueCell.update(objects[1].values.uVertexCount, mesh.vertexCount);
+        // into the same array
+        expect(vertices[1]).toBeGreaterThan(50);
+      });
+      return (await exporter.getData()).stl;
+    };
+    const still = await write();
+    expect(Buffer.compare(await write(9), still)).toBe(0);
+    expect(Buffer.compare(await write(10), still)).toBe(0);
+  });
+
+  describe('surfaces in the vertex arena and textures', () => {
+    const create = () => {
+      const arena = new ArenaSurface('triangles');
+      ValueCell.update(arena.active, true);
+      const release = vi.fn();
+      const hold = vi.spyOn(arena, 'hold').mockImplementation(() => release);
+      const localIndices = new Uint32Array(3);
+      const vertices = new Float32Array(12);
+      vi.spyOn(arena, 'read').mockImplementation(
+        async () => ({ vertices, normals: vertices, groups: vertices, vertexCount: 3, localIndices }) as never,
+      );
+      const object = {
+        type: 'texture-mesh',
+        state: { visible: true },
+        values: {
+          drawCount: ValueCell.create(3),
+          instanceCount: ValueCell.create(1),
+          uIsoVertexCapacity: ValueCell.create(256),
+          meta: ValueCell.create({ arena }),
+          colorType: ValueCell.create('volume'),
+          tColorGrid: ValueCell.create({ name: 'grid' }),
+        },
+      };
+      return { arena, object, hold, release };
+    };
+    const graphics = {
+      compute: {},
+      resources: { pending: { whenReady: async () => {} } },
+      readTextureData: vi.fn(async () => ({ array: new Uint8Array(4), width: 1, height: 1 })),
+    };
+    const createExporter = () => {
+      const exporter = new ObjExporter('arena', Box3D.create(Vec3(), Vec3()));
+      const capacities: (number | undefined)[] = [];
+      (exporter as any).addMeshWithColors = async (input: any) => {
+        capacities.push(input.mesh.dataVertexCount);
+      };
+      return { exporter, capacities };
+    };
+
+    it('reads the color grids of all before the first is written', async () => {
+      const { exporter } = createExporter();
+      graphics.readTextureData.mockClear();
+      const all = exporter.addAll(
+        [create().object, create().object] as never,
+        graphics as never,
+        RuntimeContext.Synchronous,
+      );
+      expect(graphics.readTextureData).toHaveBeenCalledTimes(2);
+      await all;
+    });
+
+    it('writes a surface extracted again meanwhile with its values of then', async () => {
+      const { exporter, capacities } = createExporter();
+      const [a, b] = [create(), create()];
+      await exporter.addAll([a.object, b.object] as never, graphics as never, RuntimeContext.Synchronous, (i) => {
+        if (i === 0) ValueCell.update(a.object.values.uIsoVertexCapacity, 512);
+        if (i !== 1) return;
+        ValueCell.update(b.object.values.uIsoVertexCapacity, 512);
+        b.arena.reextracted();
+      });
+      expect(capacities).toEqual([256, 512]);
+    });
+
+    it('lets go of each once written, of all where the export is stopped', async () => {
+      const { exporter } = createExporter();
+      const all = [create(), create(), create()];
+      const stopped = exporter.addAll(
+        all.map((o) => o.object) as never,
+        graphics as never,
+        RuntimeContext.Synchronous,
+        (i) => {
+          if (i !== 1) return;
+          expect(all.map((o) => o.release.mock.calls.length > 0)).toEqual([true, false, false]);
+          throw new Error('stopped');
+        },
+      );
+      await expect(stopped).rejects.toThrow('stopped');
+      for (const { hold, release } of all)
+        expect(release.mock.calls.length).toBeGreaterThanOrEqual(hold.mock.calls.length);
+    });
   });
 });

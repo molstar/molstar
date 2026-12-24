@@ -9,20 +9,24 @@
 
 import { readFileSync } from 'node:fs';
 import type { CommandResult } from '@molstar/ui/commands/types';
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { definitionOf } from '../../commands/adapter.js';
 import type { StructCommand, StructModels } from '../../commands/types.js';
 import type { StructPluginConfigPatch } from '../../config.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import type { StructFeature } from '../../spec.js';
+import { Canvas } from '../../features/canvas/index.js';
+import { AllCanvasParts } from '../../features/canvas/parts/all.js';
 import { MinimalStructPluginSpec } from '../../spec-minimal.js';
 import { type ManualClock, testStructPlugin } from '../../testing.js';
 import type { AssetManagerProvider } from '../../engine/ports.js';
 
 /** The features these tests compose: the minimal spec's (the scene's). */
 export function sceneFeatures(): StructFeature[] {
-  return [...(MinimalStructPluginSpec().features as StructFeature[])];
+  // the canvas with every part: what these tests' looks and images draw with
+  const canvas = Canvas.with({ parts: AllCanvasParts });
+  return (MinimalStructPluginSpec().features as StructFeature[]).map((f) => (f.id === 'canvas' ? canvas : f));
 }
 
 export interface SceneTestPlugin {

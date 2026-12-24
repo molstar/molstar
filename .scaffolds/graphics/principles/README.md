@@ -3,7 +3,7 @@
 `@molstar/graphics` (`packages/graphics`) is Mol\*'s drawing layer: the canvas, its passes, the GL layer (WebGL and
 WebGPU), geometries, renderables and representations. `.scaffolds/graphics/` is its instance of the principles package,
 and this README is the manifest the `principles-router` skill reads. It governs `packages/graphics/` (its code, `_spec/`
-and tests) and `.scaffolds/graphics/`; the rest of the repository follows its root `AGENTS.md` and `.v6/`, which win
+and tests) and `.scaffolds/graphics/`; the rest of the repository follows its root `AGENTS.md`, which wins
 where both speak about the same thing. A change a work here needs in `@molstar/model` is built in that package's scaffold
 (`.scaffolds/model/`), and the work here waits for its merge.
 
@@ -52,24 +52,56 @@ them.
 - **Invariant from its hosts** {#graphics-host-invariant}: a need a host measured enters as the package's general
   mechanism, named for what it does, with its own test; no host's name, data, branch or folder in the code, tests,
   specs, designs or this scaffold. Why: the package is every app's, and a host's word in it is one every other app
-  reads around.
+  reads around. The particle packs measured are test data, not a host's: named in the scaffold's records, each
+  described by what it holds in the sources' "Test data" (the author: "A but also describe what they contain").
 - **On its own terms**: the designs say what the package is and does; a spec holds a rule and its reason, with no
   history and no host. A figure a host measured stays in the sources and the commit message; the test holds its own.
 - **Drawing shown where it must be** (tightens §performance-tested's tiers): what is shown by a pixel or a GPU buffer
   is a WebGPU case on Dawn (skipped without it, required in its CI job; the cases live in
-  `packages/plugin/headless/src/_test/webgpu-*.test.ts`, the package that holds the `webgpu` peer) or a native GL
-  case, the fewest cases; the rest
-  in the quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of
-  a second for one, so a drawing case is medium unless one case is its quick representative.
+  `packages/engine/headless/src/_test/webgpu-*.test.ts`, the package that holds the `webgpu` peer) or a native GL
+  case, the fewest cases; a change to a shader written for both (GLSL and WGSL) is drawn on both before its commit; the
+  rest in the quick lane; a time is `itWithin` (heavy with its bound). Why: a fresh device compiles its pipelines, a third of
+  a second for one, so a drawing case is medium unless one case is its quick representative; a change to a normal
+  passed on WebGL and failed on WebGPU.
 - **A leak's test counts what it holds** {#graphics-counted-resources}: a fix of a leak of GPU resources proves it by
   the device's creations minus destructions returning to their baseline over N cycles, on the backend that leaked.
   Why: a pass's resources are released by state another part sets; only the count shows a path that forgets it.
+  A test asserting that nothing is held has a graphics context of its own: a shared one holds what other tests left.
+- **A frame's time comes from the kept script** {#graphics-frame-times}: `scripts/frame-times.mjs` (finished frames, no
+  other loop drawing, one camera, levels settled, runs in turn); a time read otherwise says how, and figures of two
+  methods are never compared. Why: four other ways of timing each gave a wrong figure that was reported.
+- **An odd figure or a flaky test is explained first** {#graphics-explain-first}: its cause found (one change undone at
+  a time, what it shares counted), or it is written down as unexplained; it is called neither noise nor the product's
+  fault before that. Why: a real defect was taken for the script's fault, and the script's fault for a defect.
+- **A fix is seen where its defect was seen** {#graphics-fix-seen}: its test fails with the fix undone, and the defect's
+  own view (an app, a real frame) is looked at again; a fix without such a proof says so. Why: a fix passed its tests
+  and changed nothing in the app.
+- **A bound states the figures it stands between** {#graphics-bound-figures}: a test's threshold has beside it the
+  figure measured with the change and the one without. Why: three bounds had their passing figure nowhere (one set to
+  20 measured 1); a later failure then cannot be told from a narrow margin.
+- **On and off the page store alike** {#graphics-store-parity}: a change to how particle targets are drawn is made and
+  tested on both paths: the same features, comparable cost; a difference is explained and inherent to the method, or a
+  defect (the author). Why: compared at last, the two paths had five features' difference and a surface drawn wrong.
 - **A per-interaction cost is bounded by what changed** {#graphics-cost-by-change}: a hover, a mark, a member made or a
   value written costs what it touches, not the store's size; the lane's test proves it by a doubling of the store (the
   same call count or bytes touched) in the quick lane, and the time under the heavy lane. Why: a large store makes a
   pass over every slot a long task on every pointer move.
 - **Public API asked first**: a param, an event's field, an exported function or a changed meaning of one is a Gate 0
-  question with a recommendation; a v5 API changed is recorded in `.v6/plans/breaking-v6-changes.md` with the change.
+  question with a recommendation; a v5 API changed is recorded in the migration notes (`.changelogs/`) with the change.
+- **Parameters enable; defaults lean finer**: a new behaviour is a parameter whose default is judged by eye on the
+  representative data, not a tuned optimum; a default or an Auto value never coarsens quality to save levels, memory
+  or time without the author's word. Why: the aim is the behaviour shown useful, and the author wants extra quality.
+- **A lighter loop** (tightens the method's Gates, Stop and ask, and Each step): gates decide direction, not numbers
+  (a lane picks and measures its constants against the design's rule); a lane does not stop on a trade-off, it
+  finishes, puts the contested part on a side branch with its figures and reports; one review a lane, its fix round
+  not reviewed again; questions batched at the gate; short records (a findings row a lane, a brief under 400 words).
+  A lane still stops for a copy missing, a public API, a loosened check or a refused step. Why: the full loop was slow
+  and detailed at the wrong time; this one ran a whole work with no regression traced to it.
+- **Gates run what their stage reached** (tightens the method's Gates): a gate runs the checks its stage's changes
+  reach on the merged tree, widened to the consumers of a changed export; the full set (every package's quick lane,
+  the heavy lane, every Dawn file) runs once, at the close, slow suites split into parts run at once, each short of
+  CI's limit. A step made without a lane runs the file-size check and the budget tests it reaches at its close, as a
+  merge would. Why: the full runs at gates found nothing a scoped run missed, at hours a work.
 - **The checks' scope** (`--allow`, `file-size.json`): the folders the works touch (`repr/particles/`,
   `gl/compute/sphere-raster*`, the text shaders and geometry, `canvas3d/` controls, helper, marking, `canvas3d.ts`);
   another folder joins with a work that builds in it. Why: the scaffold is partial.
@@ -78,8 +110,9 @@ them.
 - **Lane models** (§model-per-task): the strong model for the page store, the sphere raster, marking and shaders and
   their reviews; the fast model for params, events and spec folds.
 - **A fold-back at every close** (tightens §reconcile-before-merge): every close writes `foldback.md` with the author's
-  decision on its own line. This run's slices close without one (the author, 2026-12-12: "i think we can skip foldbacks
-  for this run; this is fairly routine stuff"): their `foldback.md` records that decision alone, as "not merged".
+  decision on its own line. Slices closed before `slice-9` skipped it (the author: "i think we can skip
+  foldbacks for this run"): their `foldback.md` records that decision alone, as "not merged". From `slice-9` on, every
+  close writes one (the author: "lets do foldbacks from now on").
 
 ## Open items
 

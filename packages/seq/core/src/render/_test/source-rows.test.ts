@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `(row :key k)` on an alignment read from a source (_spec/README.md "Overlay", The query model): a row names its
+// `(row :key k)` on an alignment read from a source (_spec/resolve.md "Overlay", The query model): a row names its
 // position once the store holds the source's rows, as an inline alignment's labels do; before, the form waits
 // (`seq.query.row.pending`) and asks for the rows through whoever resolves (`RowsSource.want`), so no layer has to
 // read them first; a key no row has is unknown.

@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { PluginContext } from '@molstar/plugin/context';
+import type { PluginContext } from '@molstar/engine/context';
 import { describe, expect, it, vi } from 'vitest';
 import { CommandRunner } from '../commands/runner.js';
 import { manualClock } from '../engine/ports.js';

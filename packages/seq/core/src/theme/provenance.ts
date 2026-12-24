@@ -6,7 +6,7 @@
 
 import { ResidueSchemes } from '@molstar/core/util/color/residue-schemes';
 
-// Where each built-in scheme's colors come from (_spec/README.md "Themes", Schemes): what a picker and the docs show.
+// Where each built-in scheme's colors come from (_spec/themes-and-queries.md "Themes", Schemes): what a picker and the docs show.
 // Kept out of the schemes themselves, so drawing (headless, an export) carries no citation it never shows.
 
 const ColumnMeasureNote = 'needs the rows layer’s column measures';

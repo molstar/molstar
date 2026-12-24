@@ -12,11 +12,11 @@ import { rangesColorFallback } from './layer-color.js';
 import { withAlpha } from './tokens.js';
 import type { RangesLay, RangesPrep } from './ranges-lay.js';
 
-// A ranges layer's channels (_spec/README.md "Themes"): each item's fill, size and painted value through its table's
+// A ranges layer's channels (_spec/themes-and-queries.md "Themes"): each item's fill, size and painted value through its table's
 // row, a colourless layer's categorical default, a dictionary-coded column's colors once a table.
 
 /**
- * The items' channels (_spec/README.md "Themes"): each item's fill, size and painted value, read through its table's
+ * The items' channels (_spec/themes-and-queries.md "Themes"): each item's fill, size and painted value, read through its table's
  * row. The channels are compiled once a layout (kept while the tokens and held domains agree), by the first table's
  * declared column types; a field theme over a dictionary-coded column is a color per code, once a table.
  */
@@ -26,15 +26,20 @@ export function themeItems(lay: RangesLay, prep: RangesPrep, ctx: LayoutContext)
   const missing = ctx.tokens.colors['seq-missing'];
   datum.bind(rows.n ? rows.fields[0] : undefined);
   const extra = datum.env;
-  // a layer with no color: the next categorical color by its order in the view (_spec/README.md "Themes")
+  // a layer with no color: the next categorical color by its order in the view (_spec/themes-and-queries.md "Themes")
   const color = prep.channels.get('color', rangesColorFallback(ctx.colorIndex), ctx, extra);
   const size = prep.channels.get('size', 1, ctx, extra);
   const opacity = prep.channels.get('opacity', 1, ctx, extra);
   lay.color = color;
   lay.size = size;
   lay.extents.reset([color, size, opacity]);
-  const painted = color.legend?.kind === 'palette' ? color.legend.field : undefined;
   const cconst = color.constant;
+  const painted = color.legend?.kind === 'palette' ? color.legend.field : undefined;
+  // a continuous palette's number a item (a dense layer's themed strip takes a column's mean of them)
+  const valued =
+    cconst === undefined && color.legend?.kind === 'palette' && color.legend.palette.kind === 'continuous'
+      ? color.legend.field
+      : undefined;
   const sconst = size.constant;
   const oconst = opacity.constant;
   // the color groups a merged run takes its majority by: a palette's values in the legend's order, else distinct fills
@@ -82,6 +87,10 @@ export function themeItems(lay: RangesLay, prep: RangesPrep, ctx: LayoutContext)
         const v = datum.field(painted);
         lay.painted[j] = typeof v === 'string' ? v : undefined;
       }
+    }
+    if (valued !== undefined) {
+      const v = datum.field(valued);
+      lay.values[j] = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : Number.NaN;
     }
     if (lay.extents.any) lay.extents.add(datum);
     lay.fills[j] = fill;

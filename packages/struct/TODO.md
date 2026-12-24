@@ -10,10 +10,12 @@
   the plugin's keymap (`models.keys`), or ui takes several keys per command (slice-2).
 - **`@molstar/ui`'s `LogEntry` gains `code`, `context`, `action`, `count`**: then the plugin's extras map goes
   (slice-2).
+- **The app's extension stubs say what they take**: 41 of their 43 commands declare no `params` (nor the `when` of the
+  loaded one), so the first pick waits for the part before it asks, one that cannot run says so only then, and the
+  catalogue tells them `unloaded`. Each part's params move beside its stub; `apps/struct-viewer/src/_test/stubs.test.ts`
+  names the parts left.
 - **`struct.command.confirm-required`** back in the catalog once a destructive command raises it.
 - **Per-args `coalesce` keys** (`representation.update`: one undo step per ref and path).
-- **`@molstar/ui`'s commands pull 72 kB of `@molstar/core`** (linear algebra, color, zip) through `param-definition`: a
-  lighter import path in core, a slice-2 lane with its own measurement (slice-1's GATE 1).
 - **Selection followups (SEL)**: EC-261 (a hash-mismatched bundle in a measurement cell) first, then EC-277 (off-frame
   resolution with a task) and EC-272 (naming the extension); the focus surroundings drawn; a dev-mode assertion that the
   engine's selection matches the model; faster slow keywords (ligand, backbone, sidechain: precomputed per-residue flags
@@ -58,10 +60,9 @@
   registry of its own); `settings`, `labels`, `presets` and `loadActions` of a lazy or mounted extension (read once at
   creation: `struct.extension.not-applied`): the rule, slice 2: a lazy extension declares its settings area and label
   sources in its stub, or the composition refuses those parts on it; a menu model's field formats rebuilt when a part is
-  removed (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a stub command without a declared
-  `effect` reports two outcomes from the menu or a key (the stub's and the replay's); a mounted stub's generated
-  prefixes (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the
-  stub commands' `params` and `effect`.
+  removed (`MenuHost.remove` raises `version`, `onPart` is told only of additions); a mounted stub's generated prefixes
+  (declared only at creation); the code mocks' `owns` (the stub's `formats` and `session` in the code) and the stub
+  commands' `params` and `effect`.
 - **Places, the rest (EXTHOST)**: lazy viewer parts past Scene's other rows (stub places for the other kinds); the shell
   wired to the places model's `open`, `close`, `active`, `grouped`.
 - **A particle list can't be renamed** (PARTICLES, 2026-11-27): the engine's list cell has no label param; a rename
@@ -95,10 +96,9 @@
 - **The band's shell workarounds** (SEQUENCE, slice-5): the seamless join is viewer CSS; `@molstar/ui`'s shell should
   offer a seamless band view, replacing it (the hover label is the shell's band relay now).
 - **The shared parts Struct\* does not compose yet** (the shell's reconciliation): `view.expand` and `view.fullscreen`
-  stay the viewer's while the shell's take no `on`; the corner overlays stay `CornerOverlays` (`CornerStack` reverses a
-  bottom corner: its own chrome at the edge, "N more" farthest); a pane's toolbar button stays the viewer's
-  (`paneToggle` reveals the view, past the panes' open list and kept place); a band's kept size is mirrored to the
-  `layout` store while a band leaves the layout hidden.
+  stay the viewer's while the shell's take no `on`; a pane's toolbar button stays the viewer's (a toggle that reveals
+  the view, past the panes' open list and kept place); a band's kept size is mirrored to the `layout` store while a band
+  leaves the layout hidden.
 - **The Copies control** (SEQUENCE, slice-5; FIX-1, slice-6): an assembly's copies of a chain show as one row (`A ×60`)
   whose hover and selection reach every copy; a choice of one copy in the Sequence inspector is not built.
 - **A lazy part's settings** (EXT-DATA, slice-6): the host doesn't apply a lazy extension part's `settings` (PDBe's and
@@ -115,12 +115,11 @@
   not offered: a format of the built-in's or an extension's section, the author's call.
 - **PDB in model export** (the author, 2026-12-01: "we don't need now; maybe later"): the design lists it; v5's export
   offers mmCIF and BinaryCIF only.
-- **Edge cases not built, with no owner** (MEASURE, slice-6; `design/edge-cases.md` › Outcome): EC-3, 34, 41, 76, 122,
-  144, 161, 170, 186, 187, 208, 227, 247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the
-  doubtful ones: EC-332/333 swapped in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their
-  rows. EC-247's events are emitted (`canvas`: `resized`, `context-lost`, `context-restored`); a node that cannot draw
-  is not reported. EC-316 is built (`config.themes.palette.legacy` at an open without a palette). Slice-8's review sorts
-  them: built, owned or dropped.
+- **Edge cases not built, with no owner** (MEASURE, slice-6): EC-3, 34, 41, 76, 122, 144, 161, 170, 186, 187, 208, 227,
+  247, 254, 255, 269, 311, 316, 317, 322, 325, 351, 353, 360, 367, 379, 381; and the doubtful ones: EC-332/333 swapped
+  in `log.test.ts`, EC-327's numbering order, EC-165 and EC-340 dropped against their rows. EC-247's events are emitted
+  (`canvas`: `resized`, `context-lost`, `context-restored`); a node that cannot draw is not reported. EC-316 is built
+  (`config.themes.palette.legacy` at an open without a palette). Slice-8's review sorts them: built, owned or dropped.
 - **Config dropped until read** (PLUGIN-FIXES, slice-8: declared, read by nothing; a key comes back with what reads it):
   `reporting.toast.minSeverity` and `holdMs` (the viewer's toasts); `interaction.touch.holdMs` and `hover` (EC-325: a
   tap the click, a hold the label); `interaction.plot.click` (a plot's cell selects or marks);
@@ -155,18 +154,23 @@
   Export's Image starts with axes, scale and legend off while the canvas shows them; the phone sheet shows ~4 rows of
   the tree and ~3 of the inspector; Paste data's box in a proportional font. For the authors.
 - **`@molstar/ui`'s new components to adopt** (the authors' call): a legend that acts (an eye, a select and a menu per
-  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a grouped list (groups that fold, a row that
-  opens in place); a cascading eye (`cascadeShown`, for a parent row whose children are hidden); a changed view's mark
-  (`markChanged`, a dot on a view's rail button while something changed out of sight).
+  entry, a header: the canvas legend in `views/looks/stage-looks.tsx`); a cascading eye (`cascadeShown`, for a parent
+  row whose children are hidden); a changed view's mark (`markChanged`, a dot on a view's rail button while something
+  changed out of sight).
 - **A first-time user's notes on the viewer** (for its authors): the status toast's Undo goes in about 5 s, before a
   slow reader reaches it (History's Undo stays); a scene search's results show no parent (two "Ball & Stick" rows); the
   state tree shows "String", "CIF File"; Lighting's Shadow beside Illumination's Shadow enable, and Molecular Surface's
   two Opacity rows, read as duplicates; the command palette has no command to add a state snapshot; a second copy of a
   loaded structure is stacked over the first without a word; the inspector at 1024 × 768 shows about 250 px of a
   Molecular Surface's form.
-- **The plugin's `engine, default` size row fails** (`pnpm -C packages/struct/plugin size`): 1402.1 kB gzip against its
-  1393 kB bound on origin/master since graphics' modular render passes (`fa0d09748`; 1281.8 kB before): for graphics'
-  authors, a bound re-set or the passes' code trimmed.
+- **Auto-crop past what a format holds fails only as it is encoded**: the cropped size is known once the frame is
+  rendered, so an image over WebP's 16,383 px a side is refused after its render, not by the plan
+  (`features/export/plan.ts`, `pastFormat`).
+- **The minimal plugin is big**: 1,013 kB gzipped, 794 of it the engine (2026-12-24;
+  `packages/struct/_measure/sizes.mjs --without`). Antialiasing's tables (SMAA's) are 46. What else is left is named by
+  the renderer or the representations (`@molstar/graphics`): surfaces made on the GPU, merged and paged drawing,
+  volumes, labels. As parts or lazy loaders, as the canvas's are (plugin › Canvas › Parts), or all of the graphics after
+  the start (about 600).
 - **Element Symbol's legend says carbon grey while carbon is drawn by chain**: the theme's own legend
   (`@molstar/graphics` `theme/color/element-symbol.ts`, `legend: TableLegend(colorMap)`) lists every element in its
   color map, carbon's 0x909090 (0x999999 lightened), whatever `carbonColor` is (`chain-id` by default, so carbons draw
@@ -179,3 +183,14 @@
 - **The screen-effects extension in Struct\***: its effects and shader backgrounds are not in Struct\*'s Canvas settings
   (a generic effects section composed from the extension, and two app dependencies); origin/master's changelog says
   Struct\* shows shader backgrounds, not true on this line. For Struct\*'s authors (`@molstar/ui`'s slice-6, Gate 0).
+- **Reset layout takes the sequence strip away** though a structure is loaded (it is put there as one loads). Done when
+  a reset leaves the layout a load gives.
+- **`camera.frame` with no canvas aims at the old place** of a structure moved by a decorator (`frameSpheres` skips a
+  structure made of another; a volume's is right). Done when the last of a chain is framed, by a test.
+- **Commands that load their code inside their own run** (`lazyChunk`: data loads, volume, particles, MolViewSpec) do
+  not look at the signal while it loads, as `lazyRuns`' do. Done when a cancel in that time changes nothing, by a test.
+- **Own actions that are no commands**: Measure's bar, Illumination, the pane toggles: no key, not in the command menu.
+- **The axes and the scale line raised by wrapping the canvas's props** (`features/canvas/helper-raise.ts`) until the
+  canvas takes such an inset itself (`@molstar/graphics`').
+- **A built-in keyword asked again on a million atoms takes 16 ms**, its bound 0.5 (`selection/_test/scale.test.ts`, the
+  heavy lane): a lookup, or the bound says what it costs.

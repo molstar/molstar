@@ -12,7 +12,7 @@ import { LabelInset, LabelMinPx, minGlyphPx } from './range-labels.js';
 import { knownEmpty, knownLanes } from './known.js';
 import { mappedPieces, type RangesPrep } from './ranges-lay.js';
 
-// A ranges layer's content (_spec/README.md "Render", Track heights): the lanes its whole inline data packs into and
+// A ranges layer's content (_spec/render-tracks.md "Render", Track heights): the lanes its whole inline data packs into and
 // whether a label goes beside at the fit, kept by its prep, read before the layout sizes its track.
 
 /** A filter's row over an inline item: its key and its fields (`base`, the track's own rows). */

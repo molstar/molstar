@@ -14,11 +14,11 @@ import type { Structure } from '@molstar/model/model/structure';
 import {
   StructureFocusRepresentation,
   StructureFocusRepresentationTags,
-} from '@molstar/plugin/behavior/dynamic/selection/structure-focus-representation';
-import { VolumeStreaming } from '@molstar/plugin/behavior/dynamic/volume-streaming/behavior';
-import { PluginCommands } from '@molstar/plugin/commands';
-import { PluginSpec } from '@molstar/plugin/spec';
-import { CreateGroup } from '@molstar/plugin/state/transforms/misc/group';
+} from '@molstar/engine/behavior/dynamic/selection/structure-focus-representation';
+import { VolumeStreaming } from '@molstar/engine/behavior/dynamic/volume-streaming/behavior';
+import { PluginCommands } from '@molstar/engine/commands';
+import { PluginSpec } from '@molstar/engine/spec';
+import { CreateGroup } from '@molstar/engine/state/transforms/misc/group';
 import type { EngineLoop } from '../loop.js';
 import type { StructClock } from '../ports.js';
 import { createEngineHost, type EngineHost } from '../host.js';

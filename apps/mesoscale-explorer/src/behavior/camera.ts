@@ -1,15 +1,16 @@
 /**
- * Copyright (c) 2023-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2023-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Loci } from '@molstar/model/model/loci';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import { PluginBehavior } from '@molstar/plugin/behavior/behavior';
+import { PluginBehavior } from '@molstar/engine/behavior/behavior';
 import { ButtonsType, ModifiersKeys } from '@molstar/core/util/input/input-observer';
 import { Binding } from '@molstar/core/util/binding';
-import { PluginCommands } from '@molstar/plugin/commands';
+import { PluginCommands } from '@molstar/engine/commands';
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { StructureElement } from '@molstar/model/model/structure';
 

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import type { Renderbuffer } from '@molstar/graphics/gl/renderbuffer';
@@ -16,17 +17,22 @@ import { createRenderPassAttachments, type RenderPassAttachments } from '@molsta
 import type { Renderer } from '@molstar/graphics/gl/renderer';
 import type { Frame } from '@molstar/graphics/gl/renderable';
 
+/** `prepareLayerCulls` of the overlay alone: also of a pick's, where no frame draws it but it can be picked */
+export function prepareOverlayCull(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame) {
+  const { overlay } = helper;
+  renderer.update(overlay.getCamera(camera), overlay.scene, frame);
+  renderer.prepareCullView(overlay.scene);
+}
+
 /**
  * The overlay's and the screen layer's objects culled on the GPU (a merged object culled there draws no CPU lists) for
  * their cameras of `camera` (`Renderer.prepareCullView`), no pass open: before the layers are drawn or picked. A pick
- * of the drawn camera draws the draw's (the same planes), a ray's culls its own
+ * of the drawn camera draws the draw's (the same planes; `PickHelper` where the overlay is not drawn), a ray's culls its
+ * own (`picking`: also an overlay only picked)
  */
-export function prepareLayerCulls(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame) {
+export function prepareLayerCulls(renderer: Renderer, camera: ICamera, helper: Helper, frame: Frame, picking = false) {
   const { overlay, screen } = helper;
-  if (overlay.isEnabled) {
-    renderer.update(overlay.getCamera(camera), overlay.scene, frame);
-    renderer.prepareCullView(overlay.scene);
-  }
+  if (overlay.isEnabled || (picking && overlay.isPicked)) prepareOverlayCull(renderer, camera, helper, frame);
   if (screen.isEnabled) {
     screen.forEach(camera, (scene, screenCamera) => {
       renderer.update(screenCamera, scene, frame);

@@ -13,8 +13,8 @@ import {
   StructureSelection,
 } from '@molstar/model/model/structure';
 import { Script } from '@molstar/model/script/script';
-import { MolScriptBuilder as B } from '@molstar/query-language/language/builder';
-import type { Expression } from '@molstar/query-language/language/expression';
+import { MolScriptBuilder as B } from '@molstar/struct-query-language/language/builder';
+import type { Expression } from '@molstar/struct-query-language/language/expression';
 import type { LabelPart, Sel } from '../language/ir.js';
 import { isEmptyPart, selectionOn } from '../language/selection.js';
 
