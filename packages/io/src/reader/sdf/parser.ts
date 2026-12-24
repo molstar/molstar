@@ -45,33 +45,25 @@ function handleDataItems(tokenizer: Tokenizer): { dataHeader: Column<string>; da
   while (tokenizer.position < tokenizer.length) {
     Tokenizer.markLine(tokenizer);
     if (lineStartsWith(tokenizer, delimiter)) break;
-    if (tokenizer.tokenStart === tokenizer.tokenEnd) continue;
+    if (!lineStartsWith(tokenizer, '> ')) continue;
 
-    if (lineStartsWith(tokenizer, '> ')) {
-      TokenBuilder.add(dataHeader, tokenizer.tokenStart + 2, tokenizer.tokenEnd);
+    TokenBuilder.add(dataHeader, tokenizer.tokenStart + 2, tokenizer.tokenEnd);
 
+    // the value, which can be empty, ends at an empty line, or before the delimiter or the next header (not read here).
+    // Its first line can start as a header does (`> 100`)
+    const start = tokenizer.position;
+    let end = start;
+    while (tokenizer.position < tokenizer.length) {
+      const { position } = tokenizer;
       Tokenizer.markLine(tokenizer);
-      const start = tokenizer.tokenStart;
-      let end = tokenizer.tokenEnd;
-      let added = false;
-      while (tokenizer.position < tokenizer.length) {
-        Tokenizer.markLine(tokenizer);
-        if (
-          tokenizer.tokenStart === tokenizer.tokenEnd ||
-          lineStartsWith(tokenizer, delimiter) ||
-          lineStartsWith(tokenizer, '> ')
-        ) {
-          TokenBuilder.add(data, start, end);
-          added = true;
-          break;
-        }
-        end = tokenizer.tokenEnd;
+      if (tokenizer.tokenStart === tokenizer.tokenEnd) break;
+      if (lineStartsWith(tokenizer, delimiter) || (position > start && lineStartsWith(tokenizer, '> '))) {
+        tokenizer.position = position;
+        break;
       }
-
-      if (!added) {
-        TokenBuilder.add(data, start, end);
-      }
+      end = tokenizer.tokenEnd;
     }
+    TokenBuilder.add(data, start, end);
   }
 
   return {
