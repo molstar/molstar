@@ -74,6 +74,8 @@ vec2 clampToBounds(const in vec2 coords) {
 vec2 depthSize;
 vec2 invDepthSize;
 vec2 invTexSize;
+// from which window depth a pixel is what the near plane clips
+float nearClipDepth;
 
 // \`coords\` at the center of the full-resolution depth texel it falls in, the texel by \`floor\` as WebGPU's
 // \`textureLoad\`: a sample clamped half an SSAO texel into the view (\`clampToBounds\`) lies on a texel's edge, where the
@@ -281,11 +283,11 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
     // a side whose neighbour is no surface (the background, or what the near plane clips: its depth the plane's) is the
     // last choice, of two such the same one: their difference is not a slope, and which is the smaller changes with
     // the far plane (the background's depth is 0 whatever it is)
-    vec2 hNone = max(vec2(equal(H.xy, vec2(0.0))), step(vec2(SsaoNearClipDepth), H.xy));
-    vec2 vNone = max(vec2(equal(V.xy, vec2(0.0))), step(vec2(SsaoNearClipDepth), V.xy));
+    vec2 hNone = max(vec2(equal(H.xy, vec2(0.0))), step(vec2(nearClipDepth), H.xy));
+    vec2 vNone = max(vec2(equal(V.xy, vec2(0.0))), step(vec2(nearClipDepth), V.xy));
     // (one two pixels away that is no surface: not extrapolated from, the pixel's own depth in its place)
-    vec2 hFar = mix(H.zw, vec2(c), max(vec2(equal(H.zw, vec2(0.0))), step(vec2(SsaoNearClipDepth), H.zw)));
-    vec2 vFar = mix(V.zw, vec2(c), max(vec2(equal(V.zw, vec2(0.0))), step(vec2(SsaoNearClipDepth), V.zw)));
+    vec2 hFar = mix(H.zw, vec2(c), max(vec2(equal(H.zw, vec2(0.0))), step(vec2(nearClipDepth), H.zw)));
+    vec2 vFar = mix(V.zw, vec2(c), max(vec2(equal(V.zw, vec2(0.0))), step(vec2(nearClipDepth), V.zw)));
     vec2 he = mix(abs((2.0 * H.xy - hFar) - c), vec2(4.0), hNone);
     vec2 ve = mix(abs((2.0 * V.xy - vFar) - c), vec2(4.0), vNone);
 
@@ -322,6 +324,7 @@ void main(void) {
     invTexSize = 1.0 / uTexSize;
     depthSize = uTexSize / (2.0 * uSampleShift + 1.0);
     invDepthSize = 1.0 / depthSize;
+    nearClipDepth = getSsaoNearClipDepth(uProjection, uNear, uFar);
     // at the center of a full-resolution pixel (uSampleShift)
     vec2 selfCoords = (gl_FragCoord.xy + uSampleShift) * invTexSize;
     float selfDepth = getDepth(selfCoords, uTransparencyFlag);
@@ -334,11 +337,13 @@ void main(void) {
     vec3 selfViewPos = screenSpaceToViewSpace(vec3(selfCoords, selfDepth), uInvProjection);
     // the view z for the blur and the upsampling, linear in 24 bits (\`packSsaoViewZ\`): a constant view z precision,
     // unlike the window depth
-    vec3 selfPackedDepth = packSsaoViewZ(selfViewPos.z, uNear, uFar, selfDepth >= SsaoNearClipDepth);
+    vec3 selfPackedDepth = packSsaoViewZ(selfViewPos.z, uNear, uFar, selfDepth >= nearClipDepth);
 
     // the frame's rotation (uFrameOffset: a tile of an image's offset in it)
     vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy + uFrameOffset), 0.0);
-    vec3 tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
+    // a normal along the kernel's direction (both in the screen plane) leaves no tangent: the one across them
+    vec3 across = randomVec - selfViewNormal * dot(randomVec, selfViewNormal);
+    vec3 tangent = normalize(dot(across, across) < 1e-8 ? cross(selfViewNormal, vec3(0.0, 0.0, 1.0)) : across);
     vec3 bitangent = cross(selfViewNormal, tangent);
     mat3 TBN = mat3(tangent, bitangent, selfViewNormal);
 
@@ -385,7 +390,7 @@ void main(void) {
                         float sampleDepth = read.z;
                         if (!isBackground(sampleDepth)) {
                             vec2 z = surfaceZAtSample(read.xy, sampleDepth, sampleViewPos, planeGradient);
-                            sampleOcc = step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - z.y));
+                            sampleOcc = step(sampleViewPos.z + uSampleBias, z.x) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - z.y));
                         }
                 #ifdef dIllumination
                     }
@@ -395,7 +400,7 @@ void main(void) {
                     vec2 sampleDepthWithAlpha = readTransparent.zw;
                     if (!isBackground(sampleDepthWithAlpha.x))  {
                         vec2 za = surfaceZAtSample(readTransparent.xy, sampleDepthWithAlpha.x, sampleViewPos, planeGradient);
-                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, za.x) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - za.y)) * sampleDepthWithAlpha.y);
+                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + uSampleBias, za.x) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - za.y)) * sampleDepthWithAlpha.y);
                     }
                 #endif
 
@@ -424,7 +429,7 @@ void main(void) {
                     float sampleDepth = read.z;
                     if (!isBackground(sampleDepth)) {
                         vec2 z = surfaceZAtSample(read.xy, sampleDepth, sampleViewPos, planeGradient);
-                        sampleOcc = step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - z.y));
+                        sampleOcc = step(sampleViewPos.z + uSampleBias, z.x) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - z.y));
                     }
             #ifdef dIllumination
                 }
@@ -434,7 +439,7 @@ void main(void) {
                 vec2 sampleDepthWithAlpha = readTransparent.zw;
                 if (!isBackground(sampleDepthWithAlpha.x)) {
                     vec2 za = surfaceZAtSample(readTransparent.xy, sampleDepthWithAlpha.x, sampleViewPos, planeGradient);
-                    sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, za.x) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - za.y)) * sampleDepthWithAlpha.y);
+                    sampleOcc = max(sampleOcc, step(sampleViewPos.z + uSampleBias, za.x) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - za.y)) * sampleDepthWithAlpha.y);
                 }
             #endif
 
