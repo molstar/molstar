@@ -13,7 +13,7 @@ package's `_spec/`.
 | [design-architecture.md](design-architecture.md) | Mol\* 6.0: packages, ESM, and plugin composition | implemented (2026-10-10). |
 | [design-fasttypes.md](design-fasttypes.md) | Mol\* 6.0: npm/JSR distribution and deferred fast types | design; JSR and fast types deferred |
 | [design-summary.md](design-summary.md) | Mol\* 6.0: proposal summary | the v6 proposal, as agreed |
-| [plugin-size.md](plugin-size.md) | Plan: a smaller Struct\* plugin | Proposed |
+| [plugin-size.md](plugin-size.md) | Plan: a smaller Struct\* plugin | In progress |
 | [test-mount-cleanup.md](test-mount-cleanup.md) | Mounted UI disposed between tests | done. |
 | [workers.md](workers.md) | Plan: Web workers (the first in Mol\*) | Proposed |
 | [workspace-prototype.md](workspace-prototype.md) | Mol* v6 workspace prototype implementation plan | implemented and locally verified structural prototype (2026-10-01). |

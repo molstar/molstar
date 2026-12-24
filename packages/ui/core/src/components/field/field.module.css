@@ -614,6 +614,21 @@
   }
 }
 
+/* A note on where a row's value is (its code loading): it takes its room only after a moment, so a quick one never moves
+   the rows below. */
+.field > .fieldNote[role="status"] {
+  animation: note-in 1ms 300ms backwards;
+}
+
+@keyframes note-in {
+  from {
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
 /* A disabled row's controls are quiet; the label stays readable. */
 .field[data-disabled] .control {
   opacity: 0.5;

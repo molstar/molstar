@@ -745,7 +745,8 @@ export async function createStructPlugin(
       settle: (o) => (disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, settleSources)),
       views: views.asReadonly,
       attachCanvas: async (canvas, o) => {
-        const v = await host.views.attach(canvas, o);
+        const { backends } = (models as Partial<StructModels>).canvas ?? {};
+        const v = await host.views.attach(canvas, { ...o, ...(backends ? { backends } : {}) });
         return views.value.find((s) => s.id === v.id) ?? viewOf(v);
       },
       detachCanvas: (view) => host.views.detach(typeof view === 'string' || view === undefined ? view : view.id),

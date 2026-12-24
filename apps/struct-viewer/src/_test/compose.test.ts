@@ -179,7 +179,9 @@ describe('the app', () => {
     expect(appPluginSpec().config).toMatchObject({ security: { host: 'app' } });
     // the canvas's background follows the UI theme: the viewer spec's default (viewer › Themes)
     expect(appViewerSpec(readUrlOptions('')).backgroundFollowsTheme).toBe(true);
-    expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer' });
+    expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer', storage: expect.anything() });
+    // an embedded viewer keeps nothing, so several sit on one page
+    expect(Object.keys(appPorts({ embedded: true })).sort()).toEqual(['clock', 'media']);
     expect(appViewerSpec(readUrlOptions('')).layout?.mode).toBe('auto');
     expect(appViewerSpec(readUrlOptions('?embedded=1')).layout?.mode).toBe('embedded');
   });

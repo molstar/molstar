@@ -5,7 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { List } from 'immutable';
+import { Vector } from '@molstar/core/data/immutable';
 import { formatBytes, UUID } from '@molstar/core/util';
 import { PluginState } from '@molstar/engine/state';
 import { PluginConfig } from '@molstar/engine/config';
@@ -31,7 +31,7 @@ const StoredExtensions = /\.(mspk|gz|zip|png|jpe?g|webp|mp4|webm)$/i;
 interface StateManagerState {
   current?: UUID;
   currentAnimationTimeMs?: number;
-  entries: List<PluginStateSnapshotManager.Entry>;
+  entries: Vector<PluginStateSnapshotManager.Entry>;
   isPlaying: boolean;
   nextSnapshotDelayInMs: number;
 }
@@ -75,12 +75,13 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
   remove(id: string) {
     const e = this.entryMap.get(id);
     if (!e) return;
+    const idx = this.getIndex(e);
 
     if (e?.image) this.plugin.managers.asset.delete(e.image);
     this.entryMap.delete(id);
     this.updateState({
       current: this.state.current === id ? void 0 : this.state.current,
-      entries: this.state.entries.delete(this.getIndex(e)),
+      entries: idx < 0 ? this.state.entries : this.state.entries.remove(idx),
     });
     this.events.changed.next(void 0);
   }
@@ -93,12 +94,12 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
 
   replace(id: string, snapshot: PluginState.Snapshot, params?: PluginStateSnapshotManager.EntryParams) {
     const old = this.getEntry(id);
-    if (!old) return;
+    const idx = old ? this.getIndex(old) : -1;
+    if (!old || idx < 0) return;
 
     this.defaultSnapshotId = undefined;
 
     if (old?.image) this.plugin.managers.asset.delete(old.image);
-    const idx = this.getIndex(old);
     // The id changes here!
     const e = PluginStateSnapshotManager.Entry(snapshot, {
       key: params?.key ?? old.key,
@@ -119,6 +120,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     const e = this.getEntry(id);
     if (!e) return;
     const from = this.getIndex(e);
+    if (from < 0) return;
     let to = (from + dir) % len;
     if (to < 0) to += len;
     const f = this.state.entries.get(to)!;
@@ -161,7 +163,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
       if (e?.image) this.plugin.managers.asset.delete(e.image);
     });
     this.entryMap.clear();
-    this.updateState({ current: void 0, entries: List<PluginStateSnapshotManager.Entry>() });
+    this.updateState({ current: void 0, entries: Vector.empty<PluginStateSnapshotManager.Entry>() });
     this.events.changed.next(void 0);
   }
 
@@ -268,7 +270,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     for (const e of snapshot.entries) PluginState.validateSnapshotTransformers(e.snapshot);
 
     this.clear();
-    const entries = List<PluginStateSnapshotManager.Entry>().asMutable();
+    const entries = Vector.empty<PluginStateSnapshotManager.Entry>().asMutable();
     for (const e of snapshot.entries) {
       this.entryMap.set(e.snapshot.id, e);
       entries.push(e);
@@ -346,7 +348,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
     descriptionFormat?: PluginStateSnapshotManager.DescriptionFormat;
     params?: PluginState.SnapshotParams;
   }): Promise<{ entries: PluginStateSnapshotManager.Entry[]; current: UUID | undefined }> {
-    const entries = this.state.entries.valueSeq().toArray();
+    const entries = this.state.entries.toArray();
     const isEmpty = entries.length === 0;
     const canReplace =
       entries.length === 1 &&
@@ -380,7 +382,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
       ({ entries, current } = await this.syncedCopy(options));
     } else {
       await this.syncCurrent(options);
-      entries = this.state.entries.valueSeq().toArray();
+      entries = this.state.entries.toArray();
       current = this.state.current;
     }
     for (let i = 0; i < entries.length; i++) {
@@ -622,7 +624,7 @@ class PluginStateSnapshotManager extends StatefulPluginComponent<StateManagerSta
   constructor(private plugin: PluginContext) {
     super({
       current: void 0,
-      entries: List(),
+      entries: Vector.empty<PluginStateSnapshotManager.Entry>(),
       isPlaying: false,
       nextSnapshotDelayInMs: PluginStateSnapshotManager.DefaultNextSnapshotDelayInMs,
     });

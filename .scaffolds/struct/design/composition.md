@@ -553,7 +553,7 @@ export function MinimalStructPluginSpec(): StructPluginSpec {
       Look.with({ presets: [PolymerCartoonPreset, AtomicDetailPreset] }),
       Component,                                              // Representation draws components: it depends on it
       Representation.with({ types: [CartoonRepr, BallAndStickRepr] }),
-      Canvas,
+      Canvas.with({ parts: [AntialiasingPart, MultiSamplePart] }), // smooth edges, no other effect
       Camera,                                                 // depends on the canvas feature
     ],
   };

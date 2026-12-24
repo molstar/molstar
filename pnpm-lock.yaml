@@ -477,9 +477,6 @@ importers:
       http-server:
         specifier: 'catalog:'
         version: 14.1.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
-      immutable:
-        specifier: 'catalog:'
-        version: 5.1.9
       io-ts:
         specifier: 'catalog:'
         version: 2.2.22(fp-ts@2.16.11)
@@ -1975,9 +1972,6 @@ importers:
       '@types/node':
         specifier: 22.20.1
         version: 22.20.1
-      immutable:
-        specifier: 'catalog:'
-        version: 5.1.9
       mutative:
         specifier: 'catalog:'
         version: 1.3.0
@@ -1994,6 +1988,9 @@ importers:
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
+      immutable:
+        specifier: 'catalog:'
+        version: 5.1.9
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -2018,9 +2015,6 @@ importers:
       '@types/webxr':
         specifier: 'catalog:'
         version: 0.5.24
-      immutable:
-        specifier: 'catalog:'
-        version: 5.1.9
       rxjs:
         specifier: 'catalog:'
         version: 7.8.2
@@ -3169,9 +3163,6 @@ importers:
       '@molstar/struct-query-language':
         specifier: workspace:^
         version: link:../struct/query-language
-      immutable:
-        specifier: 'catalog:'
-        version: 5.1.9
       tslib:
         specifier: 'catalog:'
         version: 2.8.1
@@ -3719,9 +3710,6 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 18.3.7(@types/react@18.3.31)
-      immutable:
-        specifier: 'catalog:'
-        version: 5.1.9
       react-markdown:
         specifier: 'catalog:'
         version: 10.1.0(@types/react@18.3.31)(react@18.3.1)(supports-color@10.2.2)

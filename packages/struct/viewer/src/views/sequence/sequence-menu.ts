@@ -20,7 +20,7 @@ import {
   type SequenceBand,
   type SequenceStyle,
   type StructSequenceModel,
-} from '@molstar/struct-plugin/default';
+} from '@molstar/struct-plugin/features/sequence/index';
 
 /** Runs a command as the person's. */
 export type SequenceRun = (id: string, args?: object) => Promise<StructResult>;

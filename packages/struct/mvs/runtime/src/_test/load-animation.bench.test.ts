@@ -143,7 +143,7 @@ describe.skipIf(!Enabled)('MVS animation load bench', () => {
       let nOwnParams = 0;
       const distinct = new Set<object>();
       let distinctJson = 0;
-      for (const entry of plugin.managers.snapshot.state.entries) {
+      for (const entry of plugin.managers.snapshot.state.entries.toArray()) {
         const base = new Map(entry.snapshot.data?.tree.transforms.map((t) => [t.ref, t.params]));
         for (const frame of entry.snapshot.transition?.frames ?? []) {
           nFrames++;

@@ -12,6 +12,7 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "sideEffects": false,
   "exports": {
     ".": {
       "molstar-src": "./src/index.ts",

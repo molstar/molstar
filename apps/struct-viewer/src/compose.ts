@@ -40,9 +40,29 @@ import { VideoExportViews } from '@molstar/video-export-extension/struct-viewer'
 import { Wwpdb } from '@molstar/wwpdb-extension/struct-plugin';
 import { Zenodo } from '@molstar/zenodo-extension/struct-plugin';
 import { ZenodoViews } from '@molstar/zenodo-extension/struct-viewer';
-import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import { Canvas } from '@molstar/struct-plugin';
+import { AllLazyBackends } from '@molstar/struct-plugin/features/canvas/backends/lazy';
+import { OcclusionPart } from '@molstar/struct-plugin/features/canvas/parts/occlusion';
+import { BloomPart } from '@molstar/struct-plugin/features/canvas/parts/bloom';
+import { AntialiasingPart } from '@molstar/struct-plugin/features/canvas/parts/antialiasing';
+import { WboitPart } from '@molstar/struct-plugin/features/canvas/parts/wboit';
+import { ToneMappingPart } from '@molstar/struct-plugin/features/canvas/parts/tone-mapping';
+import { VolumePart } from '@molstar/struct-plugin/features/canvas/parts/volume';
+import { MultiSamplePart } from '@molstar/struct-plugin/features/canvas/parts/multi-sample';
+import {
+  LazyClipGhost,
+  LazyDepthOfField,
+  LazyDpoit,
+  LazyGlowLight,
+  LazyIllumination,
+  LazyOutline,
+  LazyShadow,
+  LazySharpening,
+} from '@molstar/struct-plugin/features/canvas/parts/lazy';
+import { FullStructPluginSpec } from '@molstar/struct-plugin/spec-full';
 import { State } from '@molstar/core/reactive';
 import {
+  browserStorage,
   createStructViewer,
   DefaultStructViewerSpec,
   domPorts,
@@ -65,6 +85,29 @@ import type { DomCanvasOptions } from '@molstar/struct-viewer';
 import { defineStructViewerElement } from '@molstar/struct-viewer/element';
 import { readUrlOptions, reportUrl, runUrlLoads, type UrlOptions } from './url.js';
 
+/** The canvas's parts: what the first picture draws with in the start, the rest fetched when it is turned on. */
+const AppCanvas = Canvas.with({
+  // WebGPU where it has WebGL2's features, else WebGL: fetched as it is tried
+  backends: AllLazyBackends,
+  parts: [
+    OcclusionPart,
+    BloomPart,
+    AntialiasingPart,
+    WboitPart,
+    VolumePart,
+    MultiSamplePart,
+    LazyOutline,
+    LazyShadow,
+    LazyGlowLight,
+    LazyDepthOfField,
+    ToneMappingPart,
+    LazySharpening,
+    LazyDpoit,
+    LazyClipGhost,
+    LazyIllumination,
+  ],
+});
+
 /** The look's secondary mark tone in the app (red; the engine's default is a brown). */
 const MarkSecondaryColor = 0xe5001a;
 
@@ -76,7 +119,7 @@ const MarkSecondaryColor = 0xe5001a;
  * until first use).
  */
 export function appPluginSpec(): StructPluginSpec {
-  const spec = DefaultStructPluginSpec();
+  const spec = FullStructPluginSpec(AppCanvas);
   return {
     ...spec,
     extensions: [
@@ -107,9 +150,12 @@ export function appPluginSpec(): StructPluginSpec {
   };
 }
 
-/** The app's ports: the page's, and its persistence key (the layout and the preferences are the app's to keep). */
-export function appPorts(): StructPluginOptions {
-  return { ...domPorts(), persistKey: 'struct-viewer' };
+/**
+ * The app's ports: the page's, the browser's storage and the app's key in it (the settings, the layout and what the
+ * person saved are the app's to keep). An embedded viewer keeps nothing: several sit on one page.
+ */
+export function appPorts(url: Partial<Pick<UrlOptions, 'embedded'>> = {}): StructPluginOptions {
+  return url.embedded ? domPorts() : { ...domPorts(), storage: browserStorage(), persistKey: 'struct-viewer' };
 }
 
 /**
@@ -198,7 +244,11 @@ function followTheme(viewer: StructViewer, store: ThemeStore, keep: boolean, kep
   };
   list();
   // after the keeping (subscribed first): what is kept now
-  const listed = picked.subscribe(list);
+  const listed = picked.subscribe((t) => {
+    // the layout forgotten or read again without one (another tab's Forget): this key would bring it back
+    if (keep && !t) store.forget();
+    list();
+  });
   const dispose = viewer.dispose;
   viewer.dispose = async () => {
     sub.unsubscribe();
@@ -218,7 +268,7 @@ export async function composeApp(
   options: ComposeOptions = {},
 ): Promise<{ plugin: StructPlugin; viewer: StructViewer; loaded: Promise<boolean> }> {
   const url = readUrlOptions(search);
-  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts());
+  const plugin = await createStructPlugin(hostPluginSpec(appPluginSpec(), url.options), options.ports ?? appPorts(url));
   const store = themeStore(ThemeStorageKey, options.themeStorage);
   let viewer: StructViewer | undefined;
   try {

@@ -53,6 +53,7 @@ The reconciler's shortcuts rely on these; a change that breaks one must change t
   trees decides what to evaluate.
 - **Versions decide, not params.** A node is evaluated again when its version differs from its cell's; the reconciler
   never compares params. Cheap and exact, provided a change of params comes with a new version (tree.md §3).
-- **Immutable.js is the persistent map.** It keeps a commit O(edits · log n) and a snapshot free; its lookups (string
-  hashing in JS) are most of the cost of walking a whole tree.
+- **`@molstar/core/data/immutable` is the persistent map** (`HashMap`, a child set an `OrderedHashSet`). It keeps a
+  commit O(edits · log n) and a snapshot free; its lookups (string hashing in JS) are most of the cost of walking a
+  whole tree.
 - **Two states in a plugin, one reconciler.** The behaviors' state is a `State` like the data's: the same rules apply.

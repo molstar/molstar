@@ -156,6 +156,11 @@ export const CanvasCodes = {
     message: 'No look item "{item}"',
     when: '`canvas.set`',
   },
+  'struct.canvas.part-failed': {
+    class: 'failed',
+    message: '{part} could not be loaded: {message}',
+    when: 'a lazy canvas part whose code does not load, for the view (its setting says so) or for an image that needs it; setting it again, or the next image, fetches it again',
+  },
   'struct.export.bad-size': {
     class: 'invalid',
     message: 'No image size "{size}"',

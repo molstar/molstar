@@ -24,6 +24,7 @@ export const classes = {
   'intervalValue': 'msui-field-intervalValue',
   'knob': 'msui-field-knob',
   'label': 'msui-field-label',
+  'note-in': 'msui-field-note-in',
   'number': 'msui-field-number',
   'numberWithUnit': 'msui-field-numberWithUnit',
   'numeric': 'msui-field-numeric',
@@ -555,6 +556,19 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
   .msui-field-field > :is(.msui-field-fieldError, .msui-field-fieldNote), .msui-field-row > .msui-field-fieldNote {
     grid-column: 1 / -1;
     margin-inline-start: calc(var(--msui-form-level, 0) * var(--msui-form-indent));
+  }
+}
+
+.msui-field-field > .msui-field-fieldNote[role="status"] {
+  animation: 1ms .3s backwards msui-field-note-in;
+}
+
+@keyframes msui-field-note-in {
+  from {
+    visibility: hidden;
+    height: 0;
+    margin: 0;
+    overflow: hidden;
   }
 }
 

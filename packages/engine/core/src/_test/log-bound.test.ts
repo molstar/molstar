@@ -11,16 +11,17 @@ import { PluginContext } from '@molstar/engine/context';
 const LogSize = 1000;
 
 describe('the plugin log', () => {
-  it('keeps the last 1000 entries (LogSize in context.ts)', async () => {
+  it('keeps the last 1000 entries, at most a quarter more (LogSize, LogSlack in context.ts)', async () => {
     const plugin = new PluginContext({ behaviors: [] });
     await plugin.init();
     try {
-      const n = LogSize + 50;
+      const n = 3 * LogSize + 50;
       for (let i = 0; i < n; i++) plugin.log.info(`entry ${i}`);
       const { entries } = plugin.log;
-      expect(entries.size).toBe(LogSize);
+      expect(entries.size).toBeGreaterThanOrEqual(LogSize);
+      expect(entries.size).toBeLessThanOrEqual(1.25 * LogSize);
       expect(entries.last()!.message).toBe(`entry ${n - 1}`);
-      expect(entries.first()!.message).toBe(`entry ${n - LogSize}`);
+      expect(entries.first()!.message).toBe(`entry ${n - entries.size}`);
     } finally {
       plugin.dispose();
     }

@@ -73,8 +73,7 @@ The contract `StateTree`'s `TransientTree` relies on:
   and cursors. `MutableHashMap extends` the read interface.
 - **Edits happen in place** under the transient's owner token. Every node checks the owner before it is written, collision
   nodes and compacted entries included. A node not made under the token is copied first. Regression case: deleting
-  from colliding keys must not write into a node another version shares (the bug `TransientTree.renewOwner` works
-  around in immutable.js).
+  from colliding keys must not write into a node another version shares.
 - **`asMutable()` on a transient returns itself.**
 - **`asImmutable()` returns a new persistent collection sharing the transient's nodes, and the transient handle is dead**
   (N-9): any edit or `asImmutable()` through it afterwards throws, a programmer error, not an issue. One small
@@ -267,9 +266,6 @@ namespace HashMap {
 
 ## Not in this slice
 
-- **Moving Mol\*'s state tree, `@molstar/model`'s custom properties and the plugin's uses off immutable.js**: a later,
-  separate PR, with `ChildSet.map`'s change recorded as a v6 break then. The custom properties' `OrderedMap` used
-  mutably is a native `Map` there.
 - **The persistent ref index, the RRB vector, sorted maps, and nodes holding persistent collections**: each when its
   trigger is met.
 
@@ -293,5 +289,5 @@ of the four the check reads), so their rows say where there.
 | Configuration: hash and equality only, the rest fixed | immutable › 6. Configuration |
 | `update` and absent values | immutable › 7. `update` and absent values |
 | The API, the folder and the entry | immutable › 1. Surface |
-| Tests, measurements, the `StateTree` spike | immutable › 8. Tests and measurements |
-| Moving Mol\*'s state tree off immutable.js; the RRB vector, sorted maps, nodes holding collections | design-only: not built (later work, each on its trigger) |
+| Tests, measurements | immutable › 8. Tests and measurements |
+| The RRB vector, sorted maps, nodes holding collections | design-only: not built (later work, each on its trigger) |

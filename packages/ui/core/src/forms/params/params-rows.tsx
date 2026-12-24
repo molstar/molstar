@@ -44,7 +44,7 @@ import {
 } from './params-place.js';
 import { type ParamsSearch, searchRest } from './params-search.js';
 import { ObjectListRow } from './params-list.js';
-import { drawEditor, withDisabled, withError } from './params-row-wrap.js';
+import { drawEditor, withDisabled, withError, withNote } from './params-row-wrap.js';
 import { PresetsButton, presetIndex } from './presets.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
 
@@ -279,7 +279,7 @@ function ParamRow(props: {
   // row. The label's text has an id: the row's control is labelled by it (every field has a name).
   const labelId = uniqueId('msui-field');
   const { head, block } = rowHead(label, labelId);
-  const wrap = (row: Child) => withDisabled(withError(wrapper(row, block), place, labelId), place);
+  const wrap = (row: Child) => withNote(withDisabled(withError(wrapper(row, block), place, labelId), place), place);
   switch (param.type) {
     case 'mapped':
       return wrap(

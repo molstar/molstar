@@ -6,7 +6,7 @@
  */
 
 import { produce } from '@molstar/core/util/produce';
-import { List } from 'immutable';
+import { Vector } from '@molstar/core/data/immutable';
 import { merge, type Observable, skip, Subscription } from 'rxjs';
 import { debounceTime, filter, take, throttleTime } from 'rxjs/operators';
 import {
@@ -19,7 +19,6 @@ import { EffectList } from '@molstar/graphics/canvas3d/effects/effect-list';
 import { ExtensionProviders } from '@molstar/engine/extension-kinds';
 import { getLightMode, type LightMode, lightModeProps } from '@molstar/graphics/canvas3d/light-mode';
 import { PassRegistry } from '@molstar/graphics/canvas3d/passes/pass-set';
-import { getDefaultGraphicsBackends } from '@molstar/graphics/gl/backends/default';
 import type { GraphicsBackendDescriptor } from '@molstar/graphics/gl/backend';
 import { resizeCanvas } from '@molstar/graphics/canvas3d/util';
 import { Vec2 } from '@molstar/core/math/linear-algebra';
@@ -95,10 +94,12 @@ export type PluginInitializedState = { kind: 'no' } | { kind: 'yes' } | { kind: 
 const REMOVED_SPEC_KEYS = ['actions', 'animations', 'customFormats'] as const;
 
 /**
- * The entries `log.entries` keeps, the last ones: every evaluated transform logs its timing, so an unbounded log grew by
+ * The entries `log.entries` keeps at least, the last ones: every evaluated transform logs its timing, so an unbounded log grew by
  * tens of MB over a long session (perf-audit-2 12/B3). The classic Log shows the last 10.
  */
 const LogSize = 1000;
+/** What the log grows past `LogSize` before it is cut back: a cut copies what it keeps, so not one an entry. */
+const LogSlack = 250;
 
 export class PluginContext {
   runTask = <T>(task: Task<T>, params?: { useOverlay?: boolean }) => this.managers.task.run(task, params);
@@ -607,7 +608,10 @@ export class PluginContext {
       if (this.spec.layout && this.spec.layout.initial) this.layout.setProps(this.spec.layout.initial);
 
       if (!canvas3dContext) {
-        const backends = this.config.get(PluginConfig.General.GraphicsBackends) ?? getDefaultGraphicsBackends();
+        // the default ones' code is fetched where none are given: a bundle that gives its own never carries it
+        const backends =
+          this.config.get(PluginConfig.General.GraphicsBackends) ??
+          (await import('@molstar/graphics/gl/backends/default')).getDefaultGraphicsBackends();
         this._graphicsBackends = backends;
         canvas3dContext = await Canvas3DContext.create(
           canvas,
@@ -708,7 +712,7 @@ export class PluginContext {
   };
 
   readonly log = {
-    entries: List<LogEntry>(),
+    entries: Vector.empty<LogEntry>(),
     entry: (e: LogEntry) => this.events.log.next(e),
     error: (msg: string) => this.events.log.next(LogEntry.error(msg)),
     message: (msg: string) => this.events.log.next(LogEntry.message(msg)),
@@ -922,7 +926,7 @@ export class PluginContext {
       this.subs.push(
         this.events.log.subscribe((e) => {
           const entries = this.log.entries.push(e);
-          this.log.entries = entries.size > LogSize ? entries.shift() : entries;
+          this.log.entries = entries.size > LogSize + LogSlack ? Vector.of(entries.toArray().slice(-LogSize)) : entries;
         }),
       );
 

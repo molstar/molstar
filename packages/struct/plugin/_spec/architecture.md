@@ -12,6 +12,8 @@ Part of the specification indexed in [README.md](README.md).
   implementation's internals (`host`, `runner`, `log`) are the plugin's own modules' and its tests'.
 - **Entries**: `@molstar/struct-plugin` (the root, `src/index.ts`: plugin › The plugin › Names),
   `@molstar/struct-plugin/default` (`src/default.ts`: the default spec and every built-in feature),
+  `@molstar/struct-plugin/spec-full` (every built-in with the canvas given),
+  `@molstar/struct-plugin/features/canvas/parts/*` (the canvas's parts and their loaders: plugin › Canvas › Parts),
   `@molstar/struct-plugin/loci` (`toLoci`), `@molstar/struct-plugin/session-io` (`sessionCodecs`, `translateV5`),
   `@molstar/struct-plugin/testing` (Node: `testStructPlugin`, `fixtureAssets`, `manualClock`),
   `@molstar/struct-plugin/testing-canvas` (a view with no GPU: `standInCanvasHost`, `fakeImagePass`),
@@ -123,11 +125,13 @@ section names its own models as they land.
 are `history.undo`, `history.redo`, `history.go`. `DefaultStructPluginSpec()` and `MinimalStructPluginSpec()` list the
 built-ins as they land (each area adds its feature at its merge); each its own module, `spec-default.ts` and
 `spec-minimal.ts`, beside `spec.ts` (the types and helpers, no feature); the root exports the minimal one and its
-features, `@molstar/struct-plugin/default` the default one and every feature (plugin › The plugin › Names). Why: a
-bundle of the minimal spec never reaches the optional features and the code their lazy chunks share. `security` (the
-read policy's seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` (`models.settings`, the
-stores, `settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there.
-A built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
+features, `@molstar/struct-plugin/default` the default one and every feature (plugin › The plugin › Names). The default
+is `FullStructPluginSpec(canvas)` (`@molstar/struct-plugin/spec-full`: every built-in, the canvas as given) with every
+canvas part in the start; the minimal's canvas has the two that smooth edges (plugin › Canvas › Parts). Why: a bundle of
+the minimal spec never reaches the optional features and the code their lazy chunks share. `security` (the read policy's
+seam over the assets port, the link guard, `models.hostsPrompt`) and `settings` (`models.settings`, the stores,
+`settings.*` and `storage.*`) follow `core` in both specs: the read policy and the preferences are always there. A
+built-in's `assets(ctx)` gives a read seam, made before the engine (`StructAssetsContext`: the config, and the log and
 run scope bound once the runner exists); the seams compose in the spec's order over the host's `readSeam`. A built-in's
 context lists the composed built-ins (`composed`): the settings areas are their `settings` params, and every composed
 part's label lines (`labels`) and tools (`tools`), and the pointer input's one hover registration

@@ -5,7 +5,7 @@
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  */
 
-import { OrderedMap } from 'immutable';
+import { OrderedHashMap } from '@molstar/core/data/immutable';
 import * as React from 'react';
 import { PluginCommands } from '@molstar/engine/commands';
 import { PluginConfig } from '@molstar/engine/config';
@@ -164,7 +164,7 @@ export class LocalStateSnapshots extends PluginUIComponent<
 
 function invalidateSnapshotKey(plugin: PluginContext, key: string | undefined, currentId?: string) {
   if (!key) return false;
-  return plugin.managers.snapshot.state.entries.some(
+  return !!plugin.managers.snapshot.state.entries.find(
     (e) => (!currentId || e.snapshot.id !== currentId) && e.key === key,
   );
 }
@@ -432,7 +432,7 @@ export type RemoteEntry = {
 };
 export class RemoteStateSnapshots extends PluginUIComponent<
   { listOnly?: boolean },
-  { params: PD.Values<RemoteStateSnapshots['Params']>; entries: OrderedMap<string, RemoteEntry>; isBusy: boolean }
+  { params: PD.Values<RemoteStateSnapshots['Params']>; entries: OrderedHashMap<string, RemoteEntry>; isBusy: boolean }
 > {
   Params = {
     name: PD.Text(),
@@ -443,7 +443,11 @@ export class RemoteStateSnapshots extends PluginUIComponent<
     }),
   };
 
-  state = { params: PD.getDefaultValues(this.Params), entries: OrderedMap<string, RemoteEntry>(), isBusy: false };
+  state = {
+    params: PD.getDefaultValues(this.Params),
+    entries: OrderedHashMap.empty<string, RemoteEntry>(),
+    isBusy: false,
+  };
 
   ListOnlyParams = {
     options: PD.Group(
@@ -486,7 +490,7 @@ export class RemoteStateSnapshots extends PluginUIComponent<
         return a.isSticky ? -1 : 1;
       });
 
-      const entries = OrderedMap<string, RemoteEntry>().asMutable();
+      const entries = OrderedHashMap.empty<string, RemoteEntry>().asMutable();
       for (const e of json) {
         entries.set(e.id, {
           ...e,
@@ -499,7 +503,7 @@ export class RemoteStateSnapshots extends PluginUIComponent<
     } catch (e) {
       console.error(e);
       this.plugin.log.error('Error fetching remote snapshots');
-      if (this._mounted) this.setState({ entries: OrderedMap(), isBusy: false });
+      if (this._mounted) this.setState({ entries: OrderedHashMap.empty<string, RemoteEntry>(), isBusy: false });
     }
   };
 
@@ -541,7 +545,7 @@ export class RemoteStateSnapshots extends PluginUIComponent<
     if (!id) return;
     const entry = this.state.entries.get(id);
     if (!entry) return;
-    this.setState({ entries: this.state.entries.remove(id) });
+    this.setState({ entries: this.state.entries.delete(id) });
 
     try {
       await fetch(entry.removeUrl);
@@ -608,7 +612,7 @@ export class RemoteStateSnapshots extends PluginUIComponent<
 
 class RemoteStateSnapshotList extends PurePluginUIComponent<
   {
-    entries: OrderedMap<string, RemoteEntry>;
+    entries: OrderedHashMap<string, RemoteEntry>;
     serverUrl: string;
     isBusy: boolean;
     fetch: (e: React.MouseEvent<HTMLElement>) => void;
@@ -633,7 +637,7 @@ class RemoteStateSnapshotList extends PurePluginUIComponent<
   render() {
     return (
       <ul style={{ listStyle: 'none', marginTop: '10px' }} className="msp-state-list">
-        {this.props.entries.valueSeq().map((e) => (
+        {Array.from(this.props.entries.values(), (e) => (
           <li key={e!.id} className="msp-flex-row">
             <Button
               data-id={e!.id}

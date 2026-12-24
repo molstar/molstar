@@ -51,6 +51,9 @@ number field without a params model are the field spec's (field §1, §2), the r
   follows a change while open. One that cannot apply here at all is left out (`choiceWhen`). The form's only: `set`,
   `load`, a command or a session still take such a value (the command checks it). Why: a label with a reason in it reads
   as another choice, and a reason seen is a step the person can take (video export's Story: add a step).
+- **A row's note** (`ParamsFormModel.note`): one line under the row saying where its value is now (its code loading, or
+  that it could not be), a polite status, the controls as they are; it takes its room after 300 ms. Why: a value whose
+  drawing loads is set already, so its row is neither disabled nor in error, and a quick load must not move the rows.
 
 - **A text field commits on `change`** (blur; Enter in one line), a number's too (field §2): what is typed before is a
   draft. **A draft owns Escape**: it puts the committed value back and keeps the focus, the field claiming the key while

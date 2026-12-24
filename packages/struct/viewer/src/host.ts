@@ -22,7 +22,7 @@ import {
   type StructPluginSpec,
   type StructResult,
 } from '@molstar/struct-plugin';
-import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
+import type {} from '@molstar/struct-plugin/default';
 import type { ControlsDisplay, PanelState } from './commands.js';
 import { type DomCanvasOptions, domCanvasHost } from './dom-canvas-host.js';
 import { domPorts } from './ports.js';
@@ -148,6 +148,14 @@ export function hostPluginSpec(spec: StructPluginSpec, o: StructHostOptions): St
     config.settings = {
       ...config.settings,
       overrides: { ...overrides, device: { ...overrides.device, ...device } },
+    };
+  }
+  // this visit's: over the theme a store kept, never kept itself
+  if (o.theme !== undefined) {
+    const overrides = config.settings?.overrides ?? {};
+    config.settings = {
+      ...config.settings,
+      overrides: { ...overrides, layout: { ...overrides.layout, theme: o.theme } },
     };
   }
   if (o.debug) config.reporting = { ...config.reporting, log: { ...config.reporting?.log, debug: true } };
@@ -355,10 +363,9 @@ export async function createStructViewerHost(
   const element = typeof target === 'string' ? document.getElementById(target) : target;
   if (!element) throw new Error(`No element with the id "${target}"`);
   const o = init.options ?? {};
-  const plugin = await createStructPlugin(
-    hostPluginSpec(init.pluginSpec ?? DefaultStructPluginSpec(), o),
-    init.ports ?? domPorts(),
-  );
+  // loaded only where none is given: a host with its own composition never carries the default's code
+  const spec = init.pluginSpec ?? (await import('@molstar/struct-plugin/default')).DefaultStructPluginSpec();
+  const plugin = await createStructPlugin(hostPluginSpec(spec, o), init.ports ?? domPorts());
   let viewer: StructViewer;
   try {
     const canvasHost = init.canvasHost === undefined ? hostCanvasHost(o) : init.canvasHost;

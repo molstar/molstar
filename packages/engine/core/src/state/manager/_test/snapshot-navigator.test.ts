@@ -65,7 +65,7 @@ describe("the snapshot manager's navigator", () => {
     for (const key of ['a', 'b', 'c']) {
       manager.add(PluginStateSnapshotManager.Entry(plugin.state.getSnapshot({ camera: false }), { key, name: key }));
     }
-    const ids = manager.state.entries.map((e) => e.snapshot.id).toArray();
+    const ids = manager.state.entries.toArray().map((e) => e.snapshot.id);
     press('ArrowUp');
     press('ArrowDown');
     expect(navigator.applyId.mock.calls).toEqual([[ids[0]], [ids[2]]]);

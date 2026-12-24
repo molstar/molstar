@@ -50,14 +50,34 @@ export function lookSectionShown(drawn: CanvasDrawn | undefined, section: Canvas
   return !drawn || !f || composed(drawn, f);
 }
 
+/** Rows drawn with a feature that no row of their own names: by section and row, or by device path. */
+const LookNotes: Partial<Record<CanvasLookSection, readonly [row: string, id: string]>> = {
+  clipping: ['ghost', 'clipGhost'],
+};
+const DeviceNotes: Readonly<Record<string, readonly string[]>> = {
+  transparency: ['wboit', 'dpoit'],
+  volumeResolutionScale: ['volume'],
+};
+
+/** Where the code of the features `ids` is (a lazy canvas part, plugin › Canvas › Parts): none once it is in. */
+function noteOf(drawn: CanvasDrawn | undefined, ids: readonly string[]): string | undefined {
+  if (ids.some((id) => drawn?.loading?.includes(id))) return 'Loading…';
+  if (ids.some((id) => drawn?.failed?.[id] !== undefined))
+    return 'Could not be loaded. Turn it off and on to try again.';
+  return undefined;
+}
+
 /**
  * Disables a look section's row where the device cannot draw it: its effect's row, illumination's switch row (its rows
- * are behind the switch).
+ * are behind the switch). A part still loading, or that could not be, is a note under the row, the row as it is.
  */
 export function disableLookSection(form: ParamsFormModel, drawn: CanvasDrawn | undefined, section: CanvasLookSection) {
+  const note = LookNotes[section];
+  if (note) form.note(note[0], noteOf(drawn, [note[1]]));
   const f = LookFeatures[section];
   if (!f) return;
   form.disable(section, drawn ? reasonOf(drawn, f) : undefined);
+  form.note(section, noteOf(drawn, ['effect' in f ? f.effect : f.pass]));
 }
 
 /** The reason Illumination's device rows (its budget and pace) give while it is off. */
@@ -82,6 +102,15 @@ export function deviceParamsOf(params: PD.Params, drawn: CanvasDrawn | undefined
         out[key] = { ...group, params: { ...group.params, [row]: { ...group.params[row], isHidden: true } } };
     }
   }
+  // the backends the plugin's canvas may be made with; a choice of one is none
+  const { backend } = out;
+  const offered = drawn.backends;
+  if (backend && offered)
+    out.backend = {
+      ...backend,
+      options: (backend as PD.Select<string>).options.filter(([id]) => (offered as readonly string[]).includes(id)),
+      ...(offered.length <= 2 ? { isHidden: true } : {}),
+    } as PD.Any;
   return out;
 }
 
@@ -90,7 +119,8 @@ const IlluminationRows: ReadonlySet<string> = new Set(['illuminationBudget', 'il
 
 /**
  * Disables a device form's rows the device cannot draw, with why (enabled again where it can); `illuminationOn` false:
- * Illumination's budget and pace too (`IlluminationOff`), the device's reason first.
+ * Illumination's budget and pace too (`IlluminationOff`), the device's reason first. A part's loading is a note, as in
+ * `disableLookSection`.
  */
 export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefined, illuminationOn = true) {
   const params = form.params as PD.Params;
@@ -98,7 +128,10 @@ export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefi
     if (!(path.split('/')[0] in params)) continue;
     const off = !illuminationOn && IlluminationRows.has(path) ? IlluminationOff : undefined;
     form.disable(path, (drawn ? reasonOf(drawn, f) : undefined) ?? off);
+    if ('effect' in f) form.note(path, noteOf(drawn, [f.effect]));
+    else if (path === 'multiSample') form.note(path, noteOf(drawn, [f.pass]));
   }
+  for (const [path, ids] of Object.entries(DeviceNotes)) if (path in params) form.note(path, noteOf(drawn, ids));
 }
 
 /**
@@ -108,7 +141,8 @@ export function disableDevice(form: ParamsFormModel, drawn: CanvasDrawn | undefi
 export function drawnParamsKey(drawn: CanvasDrawn | undefined): string {
   if (!drawn) return '';
   const order = Object.keys((drawn.order as PD.Group<PD.Params> | undefined)?.params ?? {});
-  return JSON.stringify([drawn.effects, drawn.passes, order]);
+  // sorted: a lazy part that loaded changes its place in the canvas's list, not the rows
+  return JSON.stringify([[...drawn.effects].sort(), [...drawn.passes].sort(), order.sort(), drawn.backends ?? []]);
 }
 
 /**

@@ -15,12 +15,14 @@
 //
 // Rows:
 // - the bare engine (`@molstar/engine`) with its minimal spec (`engine-minimal.ts`) and its default spec
-//   (`engine-default.ts`): gzipped, against the size measured with room (1,092.2 and 1,518.9 kB). Graphics
-//   is most of it: every pass and its shaders for two backends, the particles' levels of detail (54 of the default);
+//   (`engine-default.ts`): gzipped, against the size measured with room (794.1 and 1,239.9 kB). Graphics
+//   is most of it: every pass and its shaders in both languages, the particles' levels of detail (54 of the default);
 // - the plugin's minimal and default entries (`plugin-minimal.ts`, `plugin-default.ts`): the growth over the engine's
-//   matching row, gzipped (+283.2 and +21.4 kB measured). Half of the minimal's (about 390 of 790 kB minified) is
-//   graphics' passes, effects and their shaders, which the minimal engine is without and the plugin's canvas and Export
-//   name; the plugin's own code and ui's models are the rest.
+//   matching row, gzipped (+218.8 and +270.6 kB measured; the default plugin has both graphics backends in its start,
+//   the engine fetches its own). The minimal composition names two canvas parts, antialiasing and
+//   multi-sampling (50 kB); the minimal engine none;
+// - every feature with the canvas's parts as lazy loaders (`plugin-lazy.ts`): 111.0 kB under the default engine, which has
+//   them all in its start.
 //
 // The entries sit outside any package, so `@molstar/*` is resolved from a package that depends on the engine
 // (`packages/engine/headless`), `@molstar/struct-plugin` from its own package (its exports, by name), then from the
@@ -46,14 +48,15 @@ const pad = (s, n) => String(s).padEnd(n);
 
 /** The engine's rows: a bound on the gzipped size (bytes). */
 const Engine = [
-  { name: 'engine, minimal', entry: 'engine-minimal.ts', bound: 1_134_000 },
-  { name: 'engine, default', entry: 'engine-default.ts', bound: 1_550_000 },
+  { name: 'engine, minimal', entry: 'engine-minimal.ts', bound: 840_000 },
+  { name: 'engine, default', entry: 'engine-default.ts', bound: 1_300_000 },
 ];
 
 /** The plugin's rows: a bound on the gzipped growth over the engine's row `over` (bytes). */
 const Plugin = [
-  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 290_000 },
-  { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 55_000 },
+  { name: 'plugin, minimal', entry: 'plugin-minimal.ts', over: 'engine-minimal.ts', growth: 235_000 },
+  { name: 'plugin, lazy parts', entry: 'plugin-lazy.ts', over: 'engine-default.ts', growth: -95_000 },
+  { name: 'plugin, default', entry: 'plugin-default.ts', over: 'engine-default.ts', growth: 290_000 },
 ];
 
 const all = [...Engine, ...Plugin];

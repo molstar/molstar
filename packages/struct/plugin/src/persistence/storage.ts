@@ -27,6 +27,8 @@ export interface StructStorage {
    * Optional: a storage without it is one tab's.
    */
   watch?(prefix: string, onChange: (key: string) => void): () => void;
+  /** The page may be about to go (hidden, closed, reloaded): the stores write at once what waits for its debounce. */
+  onLeave?(fn: () => void): () => void;
   /** False: nothing outlives the visit (memory). A browser's or a host's store keeps (absent: true). */
   readonly keepsBetweenVisits?: boolean;
 }

@@ -143,8 +143,11 @@ export class StructStores {
   private readonly migrations: StoreMigrations;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly pending = new Map<PreferenceStore, { value: unknown; cancel: () => void }>();
+  /** Preferences past their debounce, their turn in the queue not come: the last value of each. */
+  private readonly unwritten = new Map<PreferenceStore, unknown>();
   private readonly listeners = new Set<(store: StoreName, id?: string) => void>();
   private unwatch: (() => void) | undefined;
+  private stopLeave: (() => void) | undefined;
   private inMemory = false;
   private disposed = false;
   private readonly persistKey: string | undefined;
@@ -182,6 +185,7 @@ export class StructStores {
     this.claimed = true;
     if (this.config.crossTab === 'reread' && this.storage.watch && !this.inMemory)
       this.unwatch = this.storage.watch(this.prefix, (k) => this.external(k));
+    this.stopLeave = this.storage.onLeave?.(() => this.leave());
   }
 
   private claimed = false;
@@ -208,6 +212,7 @@ export class StructStores {
   async read<T>(store: PreferenceStore | 'restore'): Promise<T | undefined> {
     const pending = store !== 'restore' ? this.pending.get(store) : undefined;
     if (pending) return pending.value as T;
+    if (store !== 'restore' && this.unwritten.has(store)) return this.unwritten.get(store) as T;
     return this.readKey<T>(store);
   }
 
@@ -292,6 +297,20 @@ export class StructStores {
       void this.putPreference(store, p.value);
     }
     await this.queue;
+  }
+
+  /**
+   * The page may go: every preference not yet written is, all at once. Not by the queue: it starts a write once the one
+   * before is done, and by then the page is gone.
+   */
+  private leave() {
+    for (const [store, p] of this.pending) {
+      p.cancel();
+      this.unwritten.set(store, p.value);
+    }
+    this.pending.clear();
+    const writes = Promise.all([...this.unwritten.keys()].map((store) => this.writeNow(store)));
+    void this.enqueue(() => writes);
   }
 
   /**
@@ -393,6 +412,7 @@ export class StructStores {
     if (this.disposed) return this.released;
     this.disposed = true;
     this.unwatch?.();
+    this.stopLeave?.();
     this.listeners.clear();
     // the key is free once what is pending is written: a plugin made again at once does not race the last writes
     const key = this.claimed ? this.persistKey : undefined;
@@ -413,25 +433,32 @@ export class StructStores {
   }
 
   private putPreference(store: PreferenceStore, value: unknown): Promise<void> {
-    return this.enqueue(async () => {
-      const bytes = sizeOf(value);
-      const budget = preferenceBudget(this.config, store);
-      if (bytes > budget) {
-        this.report({
-          code: 'struct.storage.full',
-          severity: 'warning',
-          message: `The ${store} are not kept: ${bytes} bytes, more than ${budget}`,
-        });
-        return;
-      }
-      await this.safely(() =>
-        this.storage.set(this.key(store), {
-          version: this.versions[store],
-          time: this.now(),
-          value,
-        } satisfies Envelope),
-      );
-    });
+    this.unwritten.set(store, value);
+    return this.enqueue(() => this.writeNow(store));
+  }
+
+  /** Writes the store's last value, unless one before it did. */
+  private async writeNow(store: PreferenceStore) {
+    if (!this.unwritten.has(store)) return;
+    const value = this.unwritten.get(store);
+    this.unwritten.delete(store);
+    const bytes = sizeOf(value);
+    const budget = preferenceBudget(this.config, store);
+    if (bytes > budget) {
+      this.report({
+        code: 'struct.storage.full',
+        severity: 'warning',
+        message: `The ${store} are not kept: ${bytes} bytes, more than ${budget}`,
+      });
+      return;
+    }
+    await this.safely(() =>
+      this.storage.set(this.key(store), {
+        version: this.versions[store],
+        time: this.now(),
+        value,
+      } satisfies Envelope),
+    );
   }
 
   private async readKey<T>(store: StoreName, id?: string): Promise<T | undefined> {

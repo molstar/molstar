@@ -52,7 +52,7 @@ export class Toasts extends PluginUIComponent {
   render() {
     const state = this.plugin.managers.toast.state;
 
-    if (!state.entries.count()) return null;
+    if (!state.entries.size) return null;
 
     const entries: PluginToastManager.Entry[] = [];
     state.entries.forEach((t, k) => entries.push(t!));

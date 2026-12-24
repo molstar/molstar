@@ -114,7 +114,7 @@ ancestors and the removed subtrees (and, to sort several roots or removed nodes,
 parent where their paths part); any other update walks both trees (O(n)), plus the evaluated subtrees, and a tree passed
 in syncs every cell's state flags. With many objects in the state (hundreds of structures), the whole-tree diff on every
 commit made loading O(n²) (perf-audit 14). Per evaluated node: the transformer, three status events, `params(a)`, and
-Immutable.js lookups (README, Decisions).
+persistent map lookups (README, Decisions).
 
 ## Decisions
 

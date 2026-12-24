@@ -60,11 +60,24 @@ describe('PluginStateSnapshotManager.setStateSnapshot', () => {
     );
 
     expect(manager.state).toBe(before);
-    expect(manager.state.entries.map((e) => e.snapshot.id).toArray()).toEqual(['old-1', 'old-2']);
+    expect(manager.state.entries.toArray().map((e) => e.snapshot.id)).toEqual(['old-1', 'old-2']);
     expect(manager.getEntry('old-1')).toBeDefined();
     expect(manager.getEntry('new-1')).toBeUndefined();
     expect(changed).not.toHaveBeenCalled();
     expect(setSnapshot).not.toHaveBeenCalled();
+    manager.dispose();
+  });
+
+  it('an entry replaced and named by its old id changes no other entry', async () => {
+    const { manager } = create();
+    await manager.setStateSnapshot(stateSnapshot(snapshot('a', Valid), snapshot('b', Valid)));
+    manager.replace('a', snapshot('a2', Valid));
+    const ids = () => manager.state.entries.toArray().map((e) => e.snapshot.id);
+    expect(ids()).toEqual(['a2', 'b']);
+    manager.replace('a', snapshot('a3', Valid));
+    manager.move('a', 1);
+    manager.remove('a');
+    expect(ids()).toEqual(['a2', 'b']);
     manager.dispose();
   });
 });
