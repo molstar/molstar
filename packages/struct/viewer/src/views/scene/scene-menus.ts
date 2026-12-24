@@ -104,6 +104,7 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Men
       const colors = themes
         ? themes.catalog.value.filter((t) => !structure || themes.appliesNow([structure], t.name) !== 'none')
         : [];
+      const empty = tree.host.plugin.models.selection.summary.value.empty;
       const modify: MenuItem[] = has('selection.set')
         ? (
             [
@@ -116,6 +117,8 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Men
             label,
             icon,
             separated: i === 0,
+            // greyed with why, as the canvas's menu's
+            ...(empty ? { reason: 'Nothing is selected' } : {}),
             run: run('component.modify', { ref: n.id, by, target: 'selection' }),
           }))
         : [];
@@ -198,7 +201,12 @@ export function nodeMenu(tree: SceneTreeModel, n: SceneNode, row: SceneRow): Men
     case 'particles-representation':
       return tree.particles.menu(row);
     case 'shape':
-      return move;
+      return [
+        ...move,
+        ...(has('shape.remove')
+          ? [{ id: 'remove', label: 'Remove', icon: 'trash-2' as const, run: run('shape.remove', { ref: n.id }) }]
+          : []),
+      ];
     case 'measurement':
       return has('measurement.remove')
         ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('measurement.remove', { ref: n.id }) }]
@@ -230,7 +238,10 @@ function legendItem(tree: SceneTreeModel, n: SceneNode): MenuItem[] {
   ];
 }
 
-/** Whether a row has a "…" menu: by its kind, without making the menu (`has`: the plugin has the command). */
+/**
+ * Whether a row has items of the viewer's own in its "…": by its kind, without making the menu (`has`: the plugin has
+ * the command).
+ */
 export function rowHasMenu(row: SceneRow, has: (command: string) => boolean): boolean {
   if (row.type === 'focus') return row.focus !== 'recent-fold';
   if (row.type === 'density') return true;
@@ -254,7 +265,7 @@ export function rowHasMenu(row: SceneRow, has: (command: string) => boolean): bo
     case 'particles-representation':
       return has('particles.remove');
     case 'shape':
-      return has('move.start');
+      return has('move.start') || has('shape.remove');
     case 'measurement':
       return has('measurement.remove');
     default:

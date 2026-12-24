@@ -8,7 +8,7 @@
 
 // Scene's inspector (viewer › Scene › Inspector): the part under the tree, a node's view, its header's eye.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { LegendView } from '@molstar/ui/components/legend/color-legend';
 import { Button, passFocus } from '@molstar/ui/components/button/button';
@@ -70,12 +70,15 @@ const nodeRow = (n: { id: string; kind: SceneRow['kind'] }): SceneRow => ({
 /**
  * The inspector header's eye (viewer › Scene › Inspector): the node's row's state and press, as the tree's. A parent's
  * (a component, a volume, a particle list) is the cascade's: hidden while anything under it is, a press showing all of
- * them, else hiding all; a leaf's its own node's, pressed through the inspector (it flips in the flush it is pressed).
+ * them, else hiding all; a density channel's is its stream's; a leaf's its own node's, pressed through the inspector (it
+ * flips in the flush it is pressed). Its name is the row's eye's: what it hides, never the header's title (a
+ * representation's is its component's).
  */
-function headerEye(tree: SceneTreeModel, i: NodeInspector, name: ReadonlyState<string>) {
+function headerEye(tree: SceneTreeModel, i: NodeInspector) {
   const n = i.node.value;
   const row = nodeRow(n);
-  if (!inCascade(n.kind, undefined))
+  const name = tree.eyeName(row);
+  if (!inCascade(n.kind, undefined) && n.kind !== 'density-channel')
     return <Eye visible={derive(i.node, (x) => x.visible)} name={name} onClick={() => i.toggleVisible()} />;
   // its busy state kept while its row is folded away or filtered out (the tree keeps only the rows it shows)
   onCleanup(tree.pending.hold(row.key));
@@ -167,7 +170,7 @@ function NodeView(props: {
               )}
             </Show>
           ) : null}
-          {headerEye(props.tree, i, title)}
+          {headerEye(props.tree, i)}
         </>
       }
     />

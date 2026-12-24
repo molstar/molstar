@@ -10,11 +10,13 @@
 // format another command opens (a session, MolViewSpec) goes to that command. Loaded at the first load: a plugin that
 // never loads carries none of it.
 
-import type { StateObjectSelector } from '@molstar/core/state';
+import type { StateBuilder, StateObject, StateObjectSelector, StateTransformer } from '@molstar/core/state';
+import { Task } from '@molstar/core/task';
 import { Asset } from '@molstar/core/util/assets';
 import { Sniffable } from '@molstar/core/util/sniffable';
 import type { PluginContext } from '@molstar/engine/context';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
+import { Download, DownloadBlob } from '@molstar/engine/state/transforms/data/fetch';
 import type { DataFormatProvider } from '@molstar/engine/state/formats/provider';
 import {
   CustomModelProperties,
@@ -28,6 +30,7 @@ import type { Model } from '@molstar/model/model/structure';
 import type { StructCommandManager, StructGroupScope } from '../commands/table.js';
 import type { StructRunOptions } from '../commands/types.js';
 import type { StructPluginConfig } from '../config.js';
+import { engineMessage } from '../engine/errors.js';
 import type { StructSceneModel } from '../models/scene.js';
 import type { Ref } from '../models/scene-types.js';
 import { codeMessage } from '../reporting/codes.js';
@@ -153,19 +156,56 @@ export function readRefusal(config: StructPluginConfig, options: StructRunOption
   return codedError(j.code, `${redactLocation(url)}: ${j.reason}`, undefined, undefined, { reason: j.reason });
 }
 
-/**
- * A cell the engine could not make (a read that failed): the load fails with what the engine said; a read stopped at the
- * policy's bound (its reverted node says nothing) with the bound's reason, as the policy worded it.
- */
-function checked<S extends StateObjectSelector>(ctx: LoadContext, s: S | undefined, url?: string): S {
-  const cell = s?.cell;
-  if (s && cell && cell.status !== 'error' && cell.obj) return s;
-  const stopped =
-    url !== undefined && !cell?.errorText ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
-  if (stopped) throw codedError(stopped.code, redactText(stopped.message));
+/** `struct.data.load-failed` with what was read and why it failed (addresses redacted). */
+function loadFailed(what: string | undefined, why: string) {
   const code = 'struct.data.load-failed';
-  throw codedError(code, codeMessage(code, { message: redactText(cell?.errorText ?? 'nothing was read') }));
+  return codedError(code, codeMessage(code, { message: redactText(what ? `${what}: ${why}` : why) }));
 }
+
+/** A read outside a cell that failed, as the load's: a refusal keeps its code, a cancel is no failure. */
+const readFailed = (ctx: LoadContext, what: string) => (e: unknown) => {
+  throw isCodedError(e) || Task.isAbort(e) || ctx.signal.aborted ? e : loadFailed(what, engineMessage(e));
+};
+
+/** What a read is called in its failure: its label, else its file's name, never the query. */
+const calledOf = (url: string, label?: string) => label || nameOf({ url })?.split('/').pop() || url;
+
+/**
+ * A cell that reads (a download) committed: the engine takes back one that fails, and why with it, so the reason is
+ * heard as the cell fails. A failure is the load's, naming what was read; a read stopped at the policy's bound says the
+ * bound's reason, as the policy worded it.
+ */
+async function read<T extends StateObject>(
+  ctx: LoadContext,
+  cell: StateBuilder.To<T, any>,
+  what: string,
+  url?: string,
+): Promise<StateObjectSelector<T>> {
+  let why: string | undefined;
+  const heard = ctx.engine.state.data.events.cell.stateUpdated.subscribe((e) => {
+    if (e.ref === cell.ref && e.cell.status === 'error') why = e.cell.errorText;
+  });
+  let s: StateObjectSelector<T>;
+  try {
+    s = await cell.commit({ revertOnError: true });
+  } finally {
+    heard.unsubscribe();
+  }
+  if (s?.cell && s.cell.status !== 'error' && s.cell.obj) return s;
+  const stopped = url !== undefined ? securityPartOf(ctx.config)?.assets?.refusalOf(url) : undefined;
+  if (stopped) throw codedError(stopped.code, redactText(stopped.message));
+  // the engine's text of an error carries its class ("HttpStatusError: Download failed …")
+  throw loadFailed(what, why?.replace(/^(?:\w*Error: )+/, '') || 'nothing was read');
+}
+
+/** The engine's download as the tree's root child (its data builder's), read as above. */
+const download = (ctx: LoadContext, params: StateTransformer.Params<Download>, url: string) =>
+  read<SO.Data.Binary | SO.Data.String | SO.Data.Response>(
+    ctx,
+    ctx.engine.state.data.build().toRoot().apply(Download, params),
+    calledOf(url, params.label),
+    url,
+  );
 
 const maxBytesOf = (ctx: LoadContext) => ctx.config.security.bounds.dataFileBytes;
 
@@ -200,13 +240,9 @@ export async function dataCell(
     const refused = refusalOf(ctx, source.url);
     if (refused) throw refused;
     const isBinary = source.binary === true || ((source.binary ?? 'auto') === 'auto' && !!format?.binary);
-    return checked(
+    return download(
       ctx,
-      await engine.builders.data.download({
-        url: Asset.Url(source.url),
-        isBinary,
-        ...(label !== undefined ? { label } : {}),
-      }),
+      { url: Asset.Url(source.url), isBinary, ...(label !== undefined ? { label } : {}) },
       source.url,
     );
   }
@@ -232,15 +268,15 @@ export async function downloadCell(
 ): Promise<StateObjectSelector<SO.Data.Binary | SO.Data.String | SO.Data.Response>> {
   const refused = refusalOf(ctx, args.url);
   if (refused) throw refused;
-  return checked(
+  return download(
     ctx,
-    await ctx.engine.builders.data.download({
+    {
       url: Asset.Url(args.url),
       ...(args.label ? { label: args.label } : {}),
       ...(args.isBinary !== undefined ? { isBinary: args.isBinary } : {}),
       ...(args.asResponse !== undefined ? { asResponse: args.asResponse } : {}),
       ...(args.decompress !== undefined ? { decompress: args.decompress } : {}),
-    }),
+    },
     args.url,
   );
 }
@@ -259,17 +295,11 @@ export async function boundedUrlCell(
   const refused = refusalOf(ctx, url);
   if (refused) throw refused;
   const asset = Asset.Url(url);
-  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes }));
+  const held = await ctx.engine
+    .runTask(ctx.engine.managers.asset.resolve(asset, 'binary', { maxBytes }))
+    .catch(readFailed(ctx, calledOf(url, label)));
   try {
-    return checked(
-      ctx,
-      await ctx.engine.builders.data.download({
-        url: asset,
-        isBinary: true,
-        ...(label !== undefined ? { label } : {}),
-      }),
-      url,
-    );
+    return await download(ctx, { url: asset, isBinary: true, ...(label !== undefined ? { label } : {}) }, url);
   } finally {
     held.dispose();
   }
@@ -618,7 +648,9 @@ export { HierarchyPresets };
 export async function indexedUrl(ctx: LoadContext, url: string, field: string, id: string): Promise<string> {
   const refused = refusalOf(ctx, url);
   if (refused) throw refused;
-  const held = await ctx.engine.runTask(ctx.engine.managers.asset.resolve(Asset.Url(url), 'json'));
+  const held = await ctx.engine
+    .runTask(ctx.engine.managers.asset.resolve(Asset.Url(url), 'json'))
+    .catch(readFailed(ctx, id));
   try {
     const info = held.data as unknown;
     const found = Array.isArray(info) ? (info[0] as Record<string, unknown> | undefined)?.[field] : undefined;
@@ -626,8 +658,7 @@ export async function indexedUrl(ctx: LoadContext, url: string, field: string, i
   } finally {
     held.dispose();
   }
-  const code = 'struct.data.load-failed';
-  throw codedError(code, codeMessage(code, { message: `no entry '${id}'` }));
+  throw loadFailed(undefined, `no entry '${id}'`);
 }
 
 /**
@@ -669,7 +700,7 @@ export async function archiveFiles(
 export async function loadAsTrajectory(
   ctx: LoadContext,
   scope: StructGroupScope,
-  files: readonly { readonly url: string; readonly binary: boolean }[],
+  files: readonly { readonly url: string; readonly binary: boolean; readonly label?: string }[],
   options: StructureLoadOptions,
 ): Promise<LoadResult> {
   for (const f of files) {
@@ -678,10 +709,17 @@ export async function loadAsTrajectory(
   }
   const { engine } = ctx;
   const before = cellRefs(engine);
-  const blob = await engine.builders.data.downloadBlob({
-    sources: files.map((f, i) => ({ id: `${i}`, url: Asset.Url(f.url), isBinary: f.binary })),
-    maxConcurrency: 6,
-  });
+  const blob = await read(
+    ctx,
+    engine.state.data
+      .build()
+      .toRoot()
+      .apply(DownloadBlob, {
+        sources: files.map((f, i) => ({ id: `${i}`, url: Asset.Url(f.url), isBinary: f.binary })),
+        maxConcurrency: 6,
+      }),
+    files.map((f) => calledOf(f.url, f.label)).join(', '),
+  );
   const trajectory = await engine.builders.structure.parseTrajectory(blob, {
     formats: files.map((_, i) => ({ id: `${i}`, format: 'cif' as const })),
   });

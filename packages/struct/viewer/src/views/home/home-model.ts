@@ -31,7 +31,7 @@ export interface HomeWell {
   setOpen(open: boolean): void;
   /** A load of this well is in flight. */
   readonly busy: ReadonlyState<boolean>;
-  /** Runs the action; a check on what is typed that fails stays at the field and nothing runs. */
+  /** Runs the action; a check on what is typed that fails stays at the field and nothing runs; a failed load is said there. */
   run(): Promise<StructResult | undefined>;
 }
 
@@ -75,6 +75,8 @@ export class HomeModel {
   readonly #made = new Map<string, { well: HomeWell; signature: string }>();
   /** What the person opened or folded, by well key (a well made again keeps it). */
   readonly #opened = new Map<string, boolean>();
+  /** Takes a well's failed load off its field, by well key: at its next run, or a person's load that made something. */
+  readonly #failed = new Map<string, () => void>();
   #stops: (() => void)[] = [];
 
   /**
@@ -97,7 +99,10 @@ export class HomeModel {
     this.#stops.push(listen(plugin.models.loadActions, refresh), listen(plugin.models.formats, refresh));
     // A load a person made while Home is shown brings Scene up (F-HOME-3): not a no-op, not another origin.
     const loaded = plugin.events.loaded.subscribe((e) => {
-      if (e.origin === 'person' && e.made.length && host.shows()) host.openScene();
+      if (e.origin !== 'person' || !e.made.length) return;
+      // the status line's Retry worked: the field's failure is over too
+      for (const clear of [...this.#failed.values()]) clear();
+      if (host.shows()) host.openScene();
     });
     this.#stops.push(() => loaded.unsubscribe());
     refresh();
@@ -168,7 +173,20 @@ export class HomeModel {
           form.setError(bad.path, bad.message);
           return;
         }
-        return this.#run(busy, action.command, { ...action.args, ...spec.args(v, plugin) });
+        this.#failed.get(key)?.();
+        const r = await this.#run(busy, action.command, { ...action.args, ...spec.args(v, plugin) });
+        // a failure stays at the field that names what was asked for (the status line's goes), unless it was typed over
+        const path = spec.source?.(v);
+        if (path && r && !r.ok && (r.code === 'failed' || r.code === 'invalid') && form.values.value === v) {
+          const { message } = r;
+          const at = form;
+          at.setError(path, message);
+          this.#failed.set(key, () => {
+            this.#failed.delete(key);
+            if (at.errors.value[path] === message) at.setError(path, undefined);
+          });
+        }
+        return r;
       },
     };
     if (Object.keys(params).length) {

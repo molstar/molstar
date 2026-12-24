@@ -32,7 +32,7 @@ import {
   toCameraState,
 } from './model.js';
 import { lazyCommands } from '../../commands/lazy.js';
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { derive, type ReadonlyState } from '@molstar/core/reactive';
 
 export { CameraModel, type CameraState, type SavedView } from './model.js';
 
@@ -304,8 +304,12 @@ export function cameraCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     view: true,
     safe: true,
-    when,
-    whenChanged: ctx.views,
+    // greyed with why until a move was remembered (a key pressed then is the page's)
+    when: () => {
+      const view = when();
+      return view === true && !model.history().value.length ? 'No earlier camera' : view;
+    },
+    whenChanged: derive([ctx.views, model.history()], (views, moves) => ({ views, moves })),
     params: () => viewParam,
     async run(args) {
       const c = canvas(args);

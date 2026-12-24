@@ -130,6 +130,16 @@ describe('Scene', () => {
     expect(rowEye().getAttribute('aria-pressed')).toBe('true');
   });
 
+  it("a representation's header eye is named as its row's: what it hides, not its component", async () => {
+    await open();
+    const repr = nodeOf('representation');
+    await pick(repr.id);
+    const name = (root: HTMLElement) => root.querySelector('[data-eye]')!.getAttribute('aria-label');
+    const { label, parent } = S.plugin.models.scene.get(repr.id)!;
+    expect(name(inspector())).toBe(`Visibility of ${label}, ${S.plugin.models.scene.get(parent!)!.label}`);
+    expect(name(inspector())).toBe(name(rowOfNode(repr.id)));
+  });
+
   it("the inspector header's eye shows its run busy with its row folded away", async () => {
     await open();
     const comp = nodeOf('component');

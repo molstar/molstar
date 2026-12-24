@@ -78,7 +78,8 @@ export const SequenceBandView: ViewRenderer<StructViewContext> = {
 
 /**
  * The band alone on any element (viewer › Sequence): the followed structure's sequences,
- * linked to the plugin's hover, selection and focus; `dispose()` takes it away.
+ * linked to the plugin's hover, selection and focus; `dispose()` takes it away. Escape on it is the plugin's
+ * (`focus.escape`), as in the viewer, whose root it has none of.
  */
 export function mountSequenceBand(plugin: StructPlugin, element: HTMLElement): { dispose(): void } {
   let gone = false;
@@ -86,9 +87,17 @@ export function mountSequenceBand(plugin: StructPlugin, element: HTMLElement): {
   void loadSequenceBand().then((m) => {
     if (!gone) unmount = m.mountBand(plugin, element);
   });
+  const escape = (e: KeyboardEvent) => {
+    // with nothing to clear the key is the page's (a dialog around it)
+    const { focus, selection } = plugin.models;
+    if (e.key !== 'Escape' || (!focus?.current.value && (selection?.summary.value.empty ?? true))) return;
+    if (plugin.commands.handleKey(e)) e.preventDefault();
+  };
+  element.addEventListener('keydown', escape);
   return {
     dispose() {
       gone = true;
+      element.removeEventListener('keydown', escape);
       unmount?.();
     },
   };

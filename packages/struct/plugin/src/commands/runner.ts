@@ -118,8 +118,10 @@ export class CommandRunner {
   #finish: ((signal: AbortSignal) => Promise<void>)[] = [];
   #serial = 0;
   #lane: Lane | undefined;
-  /** Lane runs started, ever: a check beside the lane reads whether one started while it ran. */
+  /** Lane runs started and document moves begun or ended, ever: a check beside the lane reads whether one was meanwhile. */
   #laneEpoch = 0;
+  /** Runs beside the lane that change the document under way (an undo, a snapshot step, a restore). */
+  #moving = 0;
   /** The runs in flight, each with what stops it (the plugin's `dispose`) and its end. */
   readonly #inFlight = new Map<
     number,
@@ -524,7 +526,7 @@ export class CommandRunner {
     frame: RunFrame,
   ): Promise<StructCommandReturn<unknown>> {
     const before = this.history.lastMove.value;
-    const result = await def.run(args, ctx, signal, options);
+    const result = await this.#moves(() => def.run(args, ctx, signal, options));
     const move = this.history.lastMove.value;
     if (move && move !== before && this.observer?.wants('history'))
       this.observer.emit(
@@ -617,6 +619,18 @@ export class CommandRunner {
     return outcome.value;
   }
 
+  /** Work beside the lane that changes the document by right: told to the runs checked meanwhile. */
+  async #moves<T>(work: () => Promise<T>): Promise<T> {
+    this.#moving++;
+    this.#laneEpoch++;
+    try {
+      return await work();
+    } finally {
+      this.#moving--;
+      this.#laneEpoch++;
+    }
+  }
+
   /** A run beside the lane: what it changed checked against its effect (development builds). */
   async #beside(
     def: StructCommand,
@@ -627,17 +641,17 @@ export class CommandRunner {
   ): Promise<StructCommandReturn<unknown>> {
     if (def.replacesData) {
       // viewing that rebuilds the data level (a snapshot step): one transaction, no effect check, redo dropped
-      const result = await this.#transaction(() => def.run(args, ctx, signal, options));
+      const result = await this.#moves(() => this.#transaction(() => def.run(args, ctx, signal, options)));
       this.dropRedo();
       return result;
     }
-    if (def.restores) return this.#restoring(def, args, ctx, signal, options);
+    if (def.restores) return this.#moves(() => this.#restoring(def, args, ctx, signal, options));
     const check = this.#options.config.commands.checkEffects && !this.#lane;
     const epoch = this.#laneEpoch;
     const before = check ? this.revision() : undefined;
     const result = await def.run(args, ctx, signal, options);
-    // A lane run that started meanwhile changes the document itself: nothing to say about this run.
-    if (before && !this.#lane && epoch === this.#laneEpoch && !sameRevision(before, this.revision())) {
+    // A lane run, an undo or another move of the document meanwhile changed it itself: nothing to say about this run.
+    if (before && !this.#lane && !this.#moving && epoch === this.#laneEpoch && !sameRevision(before, this.revision())) {
       const code = 'struct.command.effect';
       this.#options.log.report(
         { code, severity: 'warning', message: codeMessage(code, { id: def.id, effect: def.effect }), source: def.id },

@@ -56,12 +56,13 @@ export const CommonThemes: readonly string[] = [
 export const VolumeTypes: readonly string[] = ['isosurface', 'direct-volume', 'slice', 'dot'];
 export const VolumeThemes: readonly string[] = ['uniform', 'volume-value'];
 
-/** A node kind's word on the header's right. */
+/** A node kind's words on the header's line. */
 const KindWords: Partial<Record<string, string>> = {
   structure: 'Structure',
   component: 'Component',
   representation: 'Representation',
   volume: 'Volume',
+  'density-channel': 'Density channel',
   'volume-representation': 'Representation',
   measurement: 'Measurement',
   entity: 'Entity',
@@ -71,8 +72,10 @@ const KindWords: Partial<Record<string, string>> = {
   'particles-representation': 'Particle representation',
   'particles-cell': 'Unit cell',
 };
+/** An extension's node has none (its name says what it is). */
 export const kindWord = (n: SceneNode) =>
-  KindWords[n.kind] ?? (n.kind.startsWith('ext:') ? 'Extension' : n.kind.charAt(0).toUpperCase() + n.kind.slice(1));
+  KindWords[n.kind] ??
+  (n.kind.startsWith('ext:') ? '' : n.kind.charAt(0).toUpperCase() + n.kind.slice(1).replace(/-/g, ' '));
 
 /** The kinds the full form edits, and the command each edits through (`{ ref, path, value }`). */
 const Updates: Partial<Record<string, string>> = {

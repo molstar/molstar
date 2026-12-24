@@ -739,13 +739,28 @@ export class SceneTreeModel {
 
   // --- menus ---
 
-  /** Whether the row has a "…" menu: by its kind, without making the menu (a 2,000-row list draws it per row). */
+  /**
+   * Whether the row has a "…" menu now: by its kind, without making the menu (a 2,000-row list draws it per row); a kind
+   * with no items of its own (an extension's), by the rows the extensions add to it.
+   */
   hasMenu(row: SceneRow): boolean {
-    return rowHasMenu(row, (id) => this.#has(id));
+    if (row.type === 'place') return this.other.rows?.hasMenu(row).value ?? false;
+    if (rowHasMenu(row, (id) => this.#has(id))) return true;
+    const n = row.type === 'node' ? this.#get(row.id!) : undefined;
+    return !!n && !!this.host.rows?.(n).length;
   }
 
-  /** The row's "…" menu: each item runs its command (the structure menu: views' Scene). */
+  /** `hasMenu`, followed: undefined for a row that always has one (its kind's). */
+  menuShown(row: SceneRow): ReadonlyState<boolean> | undefined {
+    if (rowHasMenu(row, (id) => this.#has(id))) return undefined;
+    if (row.type !== 'node') return new State(this.hasMenu(row));
+    // an extension loaded later adds its rows: the places' version
+    return derive([this.node(row.id!), this.host.places?.version ?? new State(0)], () => this.hasMenu(row));
+  }
+
+  /** The row's menu, its "…"'s and a right-click's: each item runs its command (the structure menu: views' Scene). */
   menu(row: SceneRow): MenuItem[] {
+    if (row.type === 'place') return this.other.rows?.menu(row) ?? [];
     if (row.type === 'focus') return this.focus?.menu(row) ?? [];
     if (row.type === 'density') return this.volumes.menu(row);
     if (row.type === 'group' && row.group === 'sequence')

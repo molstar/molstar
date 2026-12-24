@@ -485,7 +485,7 @@ function OtherInspector(props: { rows: OtherRows; row: SceneRow; ctx: StructView
   if (!part)
     return (
       <PinnedHeader header={header}>
-        <ViewEmpty>Its extension is not loaded yet.</ViewEmpty>
+        <ViewEmpty>Its details show here once it has loaded.</ViewEmpty>
       </PinnedHeader>
     );
   return (

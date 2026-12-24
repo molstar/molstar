@@ -130,6 +130,9 @@ change (a feature's `init`, a runtime).
   Volumes); a particle list's read params are the load's `params` (plugin › Particles).
 - **A lazy owner's format** loads its owner first, then the file (F-LOAD-10, EC-54); an owner that cannot load fails the
   file `struct.data.lazy-format` naming the owner and why, nothing made; a later file retries.
+- **A read that fails** is `struct.data.load-failed` saying what was asked for (the entry's label, else the file's name)
+  and why ("PDBe: 9xyz: Download failed with status code 404"): the engine reverts the cell and its reason with it, so
+  the load hears the reason as the cell fails (`read`, `src/load/pipeline.ts`).
 
 ### MolViewSpec
 
@@ -205,17 +208,19 @@ and SeqViewSpec loading work with no UI (a host, a test).
   double-click on a residue unbound, its own clicks never fall back to a set), its unobserved residues inert
   (`selection.unobserved: inert`: no hover, no drag paint; nothing was modeled there), what Seq\* selects itself (a
   drag, a key) as `selection.set` (`selection.clear` when it clears), its jumps to a Location as `focus.set`, each run
-  as `person`; into Seq\*: the hover model's current hover (not the `sequence` surface's), the selection's atoms of the
-  structure, the focus in it. Echoes are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none,
-  so a selection cleared and made again in 3D lights the band. The marks (Interaction › Channels) light the band too:
-  the side's `onChannel` gives the union of every owner's marks of a tone in the structure, as Seq\*'s highlight
-  channels `struct-mark-primary` and `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone
-  a residue, as in 3D), named by the marks' `name` ("Aligned range") in its legend when every mark of the tone carries
-  the same one (owners that differ, or a mark with none: the loci are all theirs), else "Marked (primary)" and "Marked
-  (secondary)", each in its tone (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again
-  when a tone changes. A frame rebinds; only a scene change (a structure added or removed) walks the structures again
-  for an unlinked SeqViewSpec. Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a
-  hover's lookup 1.3 µs (3D to the band) and 0.7 µs (back).
+  as `person`; its Escape unbound but a drag's (`view.keys`: `selection.clear` none), so the key is the plugin's
+  (`focus.escape`, plugin › Focus › Escape: the focus goes before the selection there too); into Seq\*: the hover
+  model's current hover (not the `sequence` surface's), the selection's atoms of the structure, the focus in it. Echoes
+  are the link's to drop (by value, Seq\*'s `linkStructure`); the side filters none, so a selection cleared and made
+  again in 3D lights the band. The marks (Interaction › Channels) light the band too: the side's `onChannel` gives the
+  union of every owner's marks of a tone in the structure, as Seq\*'s highlight channels `struct-mark-primary` and
+  `struct-mark-secondary` (`MarkChannels`), the secondary less the primary (one tone a residue, as in 3D), named by the
+  marks' `name` ("Aligned range") in its legend when every mark of the tone carries the same one (owners that differ, or
+  a mark with none: the loci are all theirs), else "Marked (primary)" and "Marked (secondary)", each in its tone
+  (`CanvasModel.markTones`, the engine's defaults without the canvas feature), sent again when a tone changes. A frame
+  rebinds; only a scene change (a structure added or removed) walks the structures again for an unlinked SeqViewSpec.
+  Measured at 50,000 residues (20 chains): described in 5.5 ms, the table in 3.3 ms, a hover's lookup 1.3 µs (3D to the
+  band) and 0.7 µs (back).
 - **Size gate**: Seq\*'s (`config.sequence.syncLimits.hover`, `select`: its `DefaultSyncLimits`) on the band's
   positions, and the same limits again on what reaches the structure, every copy counted (`lociOfTarget`: 100 positions
   of a row standing for 60 copies are 6,000 residues; past them whole chains, or nothing with `skip`). Why: the limit is

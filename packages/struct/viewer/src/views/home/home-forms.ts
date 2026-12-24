@@ -24,6 +24,8 @@ export interface WellSpec {
   readonly signature?: (plugin: StructPlugin) => string;
   params(plugin: StructPlugin): PD.Params;
   check?(values: Record<string, any>): FieldCheck | undefined;
+  /** The path of the field that names what is loaded: a failed load is said there too. */
+  source?(values: Record<string, any>): string;
   args(values: Record<string, any>, plugin: StructPlugin): object;
 }
 
@@ -242,6 +244,9 @@ function volumeForm(plugin: StructPlugin): PD.Params {
 const UrlMain = ['url', 'format', 'binary', 'visuals'];
 const DataMain = ['data', 'format'];
 
+/** The path of the map's id field for the source picked. */
+const volumeIdPath = (v: Values) => `source:${(v.source as { name: string }).name}/provider/id`;
+
 /** The built-in actions by command: each its command's params, arranged as v5's action (plugin › Loading › Params). */
 export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-entry': {
@@ -253,6 +258,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
       const ids = source.params.provider ? source.params.provider.id : source.params.id;
       return text(ids) ? undefined : { path, message: 'Enter an entry id, for example 1cbs; several: 1cbs 4hhb.' };
     },
+    source: entryIdPath,
     args: entryArgs,
   },
   'data.load-files': {
@@ -269,10 +275,10 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     label: 'Download',
     params: (plugin) => volumeForm(plugin),
     check: (v) => {
-      const source = v.source as { name: string; params: Values };
-      const path = `source:${source.name}/provider/id`;
-      return text(source.params.provider?.id) ? undefined : { path, message: 'Enter an entry id.' };
+      const source = v.source as { params: Values };
+      return text(source.params.provider?.id) ? undefined : { path: volumeIdPath(v), message: 'Enter an entry id.' };
     },
+    source: volumeIdPath,
     args: (v) => {
       const source = v.source as { name: string; params: Values };
       const { provider, options, ...rest } = source.params;
@@ -287,6 +293,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     signature: formatSignature,
     params: (plugin) => arranged(commandParams(plugin, 'data.load-url'), UrlMain),
     check: (v) => (urlOf(v.url) ? undefined : { path: 'url', message: 'Enter the address of a file.' }),
+    source: () => 'url',
     args: (v, plugin) => {
       const out = arrangedArgs({ ...v, url: urlOf(v.url) }, plugin, 'data.load-url', UrlMain);
       if (out.format === 'auto') delete out.format;
@@ -346,6 +353,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     // asResponse, decompress
     params: (plugin) => drawn(commandParams(plugin, 'data.download')),
     check: (v) => (urlOf(v.url) ? undefined : { path: 'url', message: 'Enter the address of a file.' }),
+    source: () => 'url',
     args: (v, plugin) => {
       const params = drawn(commandParams(plugin, 'data.download'));
       const out: Values = { url: urlOf(v.url) };
@@ -362,6 +370,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     signature: formatSignature,
     params: (plugin) => arranged(commandParams(plugin, 'data.load-data'), DataMain),
     check: required('data', 'Paste the data to load.'),
+    source: () => 'data',
     args: (v, plugin) => ({ ...arrangedArgs(v, plugin, 'data.load-data', DataMain), data: String(v.data) }),
   },
 };

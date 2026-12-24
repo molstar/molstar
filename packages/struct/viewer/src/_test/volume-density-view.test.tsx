@@ -348,6 +348,22 @@ describe('Density streaming in Scene', () => {
     await pickDensity();
   });
 
+  it("a channel's header eye is its stream's, as its row's: off and on again; its kind in words", async () => {
+    await until(() => row('2Fo-Fc'));
+    await click(row('2Fo-Fc'));
+    await until(() => inspector().textContent?.includes('Density channel'));
+    const eye = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-eye]')!;
+    const both = () => [eye(inspector()), eye(row('2Fo-Fc'))].map((e) => e.getAttribute('aria-pressed'));
+    expect(both()).toEqual(['true', 'true']);
+    await click(eye(inspector()));
+    await until(() => both().every((x) => x === 'false'));
+    expect((await channel('2fo-fc')) as object).toMatchObject({ on: false });
+    await click(eye(inspector()));
+    await until(() => both().every((x) => x === 'true'));
+    // the Density picked again: the tests run in any order
+    await pickDensity();
+  });
+
   it("the header's eye is Scene's: named by its thing, pressed while streaming, off and on again by a press", async () => {
     await pickDensity();
     const eye = () => inspector().querySelector<HTMLButtonElement>('[data-eye]')!;

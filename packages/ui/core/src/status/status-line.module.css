@@ -152,6 +152,11 @@
 /* The actions and the ✕ stay on a message's first line. */
 .pill:has(> .main > .message) {
   align-items: flex-start;
+
+  /* a control's height in a row-high line: centred on the first line's text, as the ✕ (a row high) is */
+  & > :is(.timed, .pillAction) {
+    margin-block-start: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
+  }
 }
 
 /* The detail, the text's muted second part (what to do; how long it took): wrapped and cut with the text. The stage may

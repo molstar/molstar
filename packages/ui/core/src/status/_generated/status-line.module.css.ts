@@ -166,6 +166,10 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 
 .msui-status-status-line-pill:has( > .msui-status-status-line-main > .msui-status-status-line-message) {
   align-items: flex-start;
+
+  & > :is(.msui-status-status-line-timed, .msui-status-status-line-pillAction) {
+    margin-block-start: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
+  }
 }
 
 .msui-status-status-line-detail {

@@ -137,7 +137,7 @@ export class SequenceRuntime {
         { provider: HoverProvider },
         { provider: NavigateProvider },
         // a click on a residue is the plugin's to decide (`clicks: 'pick'`, told to the side's `pick`): one click model
-        // for the canvas and the band (plugin › Events › Bindings); drags and keys stay Seq*'s
+        // for the canvas and the band (plugin › Events › Bindings); drags and keys but Escape stay Seq*'s
         { provider: SelectProvider, params: { clicks: 'pick' } },
         { provider: AddressingProvider },
         { provider: EditingProvider },
@@ -173,6 +173,9 @@ export class SequenceRuntime {
         [viewerItem('pointer.verticalWheel'), 'page'],
         // no hover and no drag paint on an unobserved residue: nothing was modeled there (plugin › Sequence, Link)
         [viewerItem('selection.unobserved'), 'inert'],
+        // Escape is the plugin's (`focus.escape`: the focus first, then the selection; plugin › Focus › Escape): Seq*'s
+        // own clear took it first. A drag's Escape stays Seq*'s
+        [viewerItem('view.keys'), { 'selection.clear': [] }],
       ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks

@@ -359,8 +359,10 @@ export class SelectionBarModel {
         id: 'add',
         label: 'Add to selection',
         icon: 'plus',
-        command: 'selection.add',
-        values: { target },
+        // with nothing to add to it would be Select, the row above
+        ...(this.#host.plugin.models.selection.summary.value.empty
+          ? { reason: 'Nothing is selected', run: () => {} }
+          : { command: 'selection.add', values: { target } }),
       },
       has('focus.set') && { id: 'focus', label: 'Focus', icon: 'focus', command: 'focus.set', values: { target } },
       has('focus.set') && {

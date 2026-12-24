@@ -472,8 +472,9 @@ the view draws it.
 - **Running** a well: the check on what is typed first (`check`): a failure stays at its field (`form.setError`, one
   line under it, `aria-invalid`), nothing runs and nothing is posted, typing clears it (visual-language B9); then the
   command as the person's (`origin: 'person'`), the well's button busy. A failed or cancelled load is the status line's
-  (Retry, the hint), the form keeps its values (EC-51). Why: one place for failures, and a field check is about the
-  field.
+  (Retry, the hint), the form keeps its values (EC-51). A failed one is also said at the field that names what was asked
+  for (`WellSpec.source`: the ids, the URL, the data), until it is typed in, run again or a load of the person's makes
+  something (Retry). Why: the status line goes away, and a person corrects the id where they typed it.
 - **An entry loaded already** (EC-50): the load skips it and the status line says so with **Load a copy**, which runs
   the same command with `copy: true` (`statusBridge`: any load result whose `skipped` says "loaded already").
 - **Open files**: the form's `PD.FileList` is the picker and a drop target (`dropTarget`, `@molstar/ui/dom`): choosing

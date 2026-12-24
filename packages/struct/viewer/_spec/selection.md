@@ -291,12 +291,13 @@ off the canvas is forgotten; the menu's first row takes the focus on every path)
 (`@molstar/ui`'s `longPress`: iOS sends no `contextmenu`; a touch's `contextmenu` is left to it), listened once a canvas
 (attached again, it moves), asks `scene.pick` at the point (CSS px from the canvas's top-left; no view, none): on
 something whose atom under the pointer is selected, the selection's menu (above); on something else, the atom menu,
-titled by its label (the route's `title`): Select, Add to selection, Focus, Show surroundings (`focus.set` without
-framing), Color… (a swatch per color, `picture`), Show as…, Measure from here (the atom under the pointer, picked again
-at `element`: the next pick of the measurement running, its kind kept; else the tool on at its last kind, this its first
-pick), Make a component, Copy address (`targets.print`, the clipboard where there is one); on nothing, the canvas menu:
-Reset camera, Back, Select all, Clear selection (greyed when empty), Hide legends or Show legends (`view.legends`),
-Screenshot (`view.export`). Each row runs its command.
+titled by its label (the route's `title`): Select, Add to selection (greyed when nothing is selected: it would be
+Select), Focus, Show surroundings (`focus.set` without framing), Color… (a swatch per color, `picture`), Show as…,
+Measure from here (the atom under the pointer, picked again at `element`: the next pick of the measurement running, its
+kind kept; else the tool on at its last kind, this its first pick), Make a component, Copy address (`targets.print`, the
+clipboard where there is one); on nothing, the canvas menu: Reset camera, Back (greyed with no earlier camera), Select
+all, Clear selection (greyed when empty), Hide legends or Show legends (`view.legends`), Screenshot (`view.export`).
+Each row runs its command.
 
 ## Looks
 

@@ -93,7 +93,19 @@ describe('the camera commands', () => {
       expect((await p.run('camera.frame', { target: 'ligand' })).changed).toBe(false);
       expect((await p.run('camera.back')).changed).toBe(true);
       expect(Vec3.distance(canvas.camera.getSnapshot().target, before.target)).toBeLessThan(1e-6);
-      expect((await p.run('camera.back')).changed).toBe(false);
+      // nothing earlier: refused with why, asked again as the history changes
+      const back = p.plugin.commands.get('camera.back')!;
+      expect(p.plugin.commands.describe('camera.back')).toMatchObject({
+        available: false,
+        reason: 'No earlier camera',
+      });
+      let told = 0;
+      const sub = back.whenChanged!.listen(() => told++);
+      await p.run('camera.frame', { target: 'ligand' });
+      expect(told).toBeGreaterThan(0);
+      expect(p.plugin.commands.describe('camera.back')).toMatchObject({ available: true });
+      await p.run('camera.back');
+      sub();
       await expect(p.run('camera.frame', { target: 'A:9999' })).rejects.toMatchObject({
         code: 'struct.target.not-found',
       });

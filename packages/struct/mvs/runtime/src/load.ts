@@ -62,7 +62,11 @@ import { Clip } from '@molstar/core/util/clip';
 import { ScratchMemory } from '@molstar/core/util/int-buffer';
 import { SchemaSelectionScratch } from '@molstar/model/model/structure/structure/element/schema-selection/scratch';
 import { MVS_BEHAVIOR_ID } from './behavior-id.js';
-import { createPluginStateSnapshotCamera, modifyCanvasProps, resetCanvasProps } from '@molstar/mvs/camera';
+import {
+  createPluginStateSnapshotCamera,
+  createPluginStateSnapshotCanvasProps,
+  resetCanvasProps,
+} from '@molstar/mvs/camera';
 import { MVSAnnotationsProvider } from '@molstar/mvs/components/annotation-prop';
 import { MVSAnnotationStructureComponent } from '@molstar/mvs/components/annotation-structure-component';
 import { MVSAnnotationTooltipsProvider } from '@molstar/mvs/components/annotation-tooltips-prop';
@@ -415,7 +419,7 @@ function molstarTreeToEntry(
     resetContext: MolstarLoadingContext.reset,
   });
   snapshot.canvas3d = {
-    props: plugin.canvas3d ? modifyCanvasProps(plugin.canvas3d.props, context.canvas, animation) : undefined,
+    props: createPluginStateSnapshotCanvasProps(plugin, context.canvas, animation),
   };
   const snapshotDurationMs =
     metadata.duration_ms ?? metadata.linger_duration_ms ?? SnapshotMetadata.Defaults.duration_ms;

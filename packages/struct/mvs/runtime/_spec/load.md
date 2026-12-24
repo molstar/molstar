@@ -11,7 +11,9 @@ committed: the snapshot manager applies it later.
 2. **Load** (`loadTreeVirtual`): a DFS over the Molstar tree runs the loading action of each node kind
    (`MolstarLoadingActions`) and the loading extensions, which add transforms through `UpdateTarget`; then serialize.
 3. **Entry** (`molstarTreeToEntry`): camera (from `camera`/`focus` nodes), canvas props, duration. A frame keeps only
-   its state tree, plus camera and canvas with `include_camera` / `include_canvas`.
+   its state tree, plus camera and canvas with `include_camera` / `include_canvas`. With no canvas attached the entry
+   holds them all the same, for a canvas attached later: the camera over the default one, and only the groups of canvas
+   props a document writes. The runtime does not apply them at the attach (a step shown after it does).
 
 An animated snapshot and its frames go through the memos of §4; a snapshot without an animation does not.
 

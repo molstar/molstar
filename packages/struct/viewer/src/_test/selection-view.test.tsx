@@ -849,8 +849,13 @@ describe('the atom and canvas menus (A5)', () => {
       'Copy address',
     ]);
     expect(items[4].items?.[0].picture).toEqual({ color: '#e15759' });
+    // nothing selected: Add would be Select
+    await plugin.api.selection.clear();
+    const add = () => b.atomMenu(target).find((i) => i.id === 'add')!;
+    expect(add().reason).toBe('Nothing is selected');
     nowOf(plugin, items[0]).run!();
     await settle();
+    expect(add()).toMatchObject({ command: 'selection.add', values: { target } });
     expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
     items[6].run!();
     await settle();

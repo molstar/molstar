@@ -221,6 +221,26 @@ describe('a URL read is bounded by the read policy, in the asset manager every l
   });
 });
 
+describe('a failed load says what was asked for and why', () => {
+  it('an entry its id, a URL its file, the reason the read gave; nothing left in the tree', async () => {
+    const q = await make();
+    const why = /fixture/i;
+    for (const [r, what] of [
+      [await q.api.data.loadEntry({ ids: '9xyz' }), '9xyz'],
+      [await q.api.data.loadUrl({ url: 'fixture:missing.cif' }), 'missing.cif: '],
+      [await q.api.data.download({ url: 'fixture:missing.cif' }), 'missing.cif: '],
+    ] as const) {
+      if (r.ok) throw new Error('loaded');
+      expect(r.message).toContain(what);
+      expect(r.message).toMatch(why);
+      expect(r.message).not.toMatch(/nothing was read|Error:/);
+      expect(r.detail).toMatchObject({ code: 'struct.data.load-failed' });
+    }
+    expect((q as StructPluginInternals).host.engine.state.data.cells.size).toBe(1);
+    expect(q.models.history.steps.value).toHaveLength(0);
+  });
+});
+
 describe('data.load-url', () => {
   it('reads through the read policy with its run’s origin: a host a person may read, a URL parameter may not', async () => {
     // the person's policy lists files.test, the URL parameters' lists nothing

@@ -360,7 +360,9 @@ describe('a load from Home (F-LOAD-1, F-HOME-3, EC-50, EC-51)', () => {
     // the well is the same element, its class unchanged (its height is the pane's look, not jsdom's)
     expect(well('data.load-entry')).toBe(w);
     expect(w.className).toBe(cls);
-    expect(w.querySelector('[aria-invalid="true"]')).toBeNull();
+    // said at the ids field too, which outlasts the status line
+    expect(idsField().getAttribute('aria-invalid')).toBe('true');
+    expect(w.textContent).toContain('9xyz (updated cif): ');
     // Retry runs it again, with the same ids
     const retry = status()!.actions!.find((a) => a.label === 'Retry')!;
     retry.run();

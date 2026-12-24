@@ -188,14 +188,14 @@ A `view` command that declares `replacesData` (showing a snapshot step) rebuilds
 transaction, is not checked against its effect, and drops the redo list (a redo would restore onto a scene it was not
 taken against); it is no step. `commit` (the document; one step), `view`, `transient`, `read`, `output` (beside the lane
 or in it, ui's §4.7), `history` (undo, redo: refused while the lane is busy, EC-130). A `view`, `transient`, `read` or
-`output` run is checked against what it changed while no lane run started meanwhile (`config.commands.checkEffects`, on
-unless a production build): a change of the engine's data tree or of a checkpoint level's revision is logged as
-`struct.command.effect` (warning). Why: a misdeclared effect breaks undo and concurrency silently. An `output` that
-declares `restores` (a video playing a story or a trajectory) is put back by the runner: History's checkpoint (the tree,
-every level) taken before it and restored after it, on every outcome, outside History (no step; a restore that fails is
-`struct.command.restore-failed`, a warning); it is not checked. The lane holds every commit asked for meanwhile, so the
-restore never undoes another run's commit. Why: a story step sets more than the tree (the look, the behaviors, the
-levels); one checkpoint puts all of it back, as an undo does.
+`output` run is checked against what it changed while no lane run started and no undo, snapshot step or restore ran
+meanwhile (`config.commands.checkEffects`, on unless a production build): a change of the engine's data tree or of a
+checkpoint level's revision is logged as `struct.command.effect` (warning). Why: a misdeclared effect breaks undo and
+concurrency silently. An `output` that declares `restores` (a video playing a story or a trajectory) is put back by the
+runner: History's checkpoint (the tree, every level) taken before it and restored after it, on every outcome, outside
+History (no step; a restore that fails is `struct.command.restore-failed`, a warning); it is not checked. The lane holds
+every commit asked for meanwhile, so the restore never undoes another run's commit. Why: a story step sets more than the
+tree (the look, the behaviors, the levels); one checkpoint puts all of it back, as an undo does.
 
 ### Ids
 

@@ -236,7 +236,18 @@ describe('a load from a well (F-LOAD-1)', () => {
     expect(r?.ok).toBe(false);
     expect(idOf(m)).toBe('9xyz');
     expect(well.form!.valueOf('source:pdb/options/assembly').value).toBe('2');
+    // said at the id field too: which id, and why; typing clears it
+    expect(well.form!.errors.value[IdPath]).toBe(r?.ok === false ? r.message : '');
+    expect(well.form!.errors.value[IdPath]).toMatch(/9xyz.*: .*9xyz_updated\.cif/);
+    well.form!.setAt(IdPath, '9xy');
     expect(well.form!.errors.value).toEqual({});
+    // so does a load that made something (the status line's Retry)
+    well.form!.setAt(IdPath, '9xyz');
+    await well.run();
+    expect(well.form!.errors.value[IdPath]).toBeDefined();
+    await plugin.commands.run('data.load-entry', { ids: '1grm' }, { origin: 'person' });
+    expect(well.form!.errors.value).toEqual({});
+    await plugin.commands.run('session.clear', { confirm: true });
     expect(plugin.models.scene.roots.value).toHaveLength(0);
     expect(m.busy.value).toBe(false);
   });

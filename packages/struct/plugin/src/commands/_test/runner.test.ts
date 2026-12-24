@@ -281,6 +281,39 @@ describe('the runner', () => {
     expect(effects.map((e) => e.context?.command)).toEqual(['test.sneaky']);
   });
 
+  it('struct.command.effect: an undo that overlaps a `read` run is not laid at its door', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const slow: StructFeature = {
+      id: 'slow-read',
+      title: 'Slow read',
+      commands: () => [
+        {
+          id: 'test.slow-read',
+          title: 'Slow read',
+          category: 'Test',
+          effect: 'read' as const,
+          async run() {
+            await held;
+            return {};
+          },
+        },
+      ],
+    };
+    const p = (await testStructPlugin({ features: [testFeature(), slow] })) as StructPluginInternals;
+    try {
+      await p.commands.run('test.bump', { by: 1 });
+      const read = p.commands.run('test.slow-read' as never);
+      expect((await p.commands.run('history.undo')).ok).toBe(true);
+      release();
+      expect((await read).ok).toBe(true);
+      p.log.model.flush();
+      expect(p.log.entries.value.filter((e) => e.code === 'struct.command.effect')).toEqual([]);
+    } finally {
+      await p.dispose();
+    }
+  });
+
   it('`restores`: an output the runner puts back (the tree, every level), never checked (a video playing a story)', async () => {
     const restoring: StructFeature = {
       id: 'restoring',

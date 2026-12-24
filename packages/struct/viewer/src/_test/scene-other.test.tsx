@@ -200,6 +200,21 @@ describe("Scene's other rows", () => {
     const more = () => button(placeRow('core.other.unit-cell'), 'More for Unit cell');
     const hasMore = () => !!more() && !more()!.hidden;
     expect(hasMore()).toBe(true);
+    // a right-click and Shift+F10 open what "…" opens
+    const items = () =>
+      [...m!.el.querySelectorAll('[role="menu"] [role="menuitem"]')].map((e) => e.textContent?.trim());
+    const cellRow = placeRow('core.other.unit-cell');
+    cellRow.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+    await settle();
+    expect(items()).toEqual(['Remove']);
+    key(document.activeElement as HTMLElement, 'Escape');
+    await settle();
+    expect(items()).toEqual([]);
+    key(cellRow, 'F10', { shiftKey: true });
+    await settle();
+    expect(items()).toEqual(['Remove']);
+    key(document.activeElement as HTMLElement, 'Escape');
+    await settle();
     await click(more()!);
     const remove = [...m!.el.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (e) => e.textContent?.trim() === 'Remove',
@@ -345,14 +360,14 @@ describe("Scene's other rows", () => {
     expect(stub.textContent).toContain('Marker');
     expect(stub.textContent).toContain('Loads when opened');
     await click(stub);
-    expect(inspector().textContent).toContain('Its extension is not loaded yet.');
+    expect(inspector().textContent).toContain('Its details show here once it has loaded.');
     // the pick was its first use: its plugin part loads (awaited here), its viewer part waits on the gate
     expect(lazyPlugin.extensions.list.value.find((e) => e.id === 'marker')?.state).not.toBe('stub');
     expect(await lazyPlugin.extensions.load('marker')).toEqual({ ok: true });
     await settle();
     // the plugin part in, the viewer part not yet: the stub stays, picked, "Loading…"
     expect(placeRow('marker.row.main', lazyPlugin).textContent).toContain('Loading…');
-    expect(inspector().textContent).toContain('Its extension is not loaded yet.');
+    expect(inspector().textContent).toContain('Its details show here once it has loaded.');
     release();
     await settle();
     const row = placeRow('marker.row.main', lazyPlugin);

@@ -265,7 +265,7 @@ describe('a key edited in Help is right in every tip', () => {
     expect(keys()).toEqual(before);
     // greyed with why while no view draws (no engine here), asked again as views come and go
     expect(Keyed['camera.reset']()!.getAttribute('aria-description')).toBe('No view is attached');
-    for (const id of ['camera.reset', 'camera.orient', 'camera.reset-axes', 'camera.back'])
+    for (const id of ['camera.reset', 'camera.orient', 'camera.reset-axes'])
       expect(plugin.commands.get(id)!.whenChanged?.value, id).toEqual([]);
     await plugin.commands.run('history.undo');
     await settle();

@@ -53,9 +53,6 @@ function Mark(props: { icon: IconName; tip: string }) {
   );
 }
 
-/** A row with no menu: its "…" slot kept empty. */
-const NoMenu = new State(false).asReadonly;
-
 /** The menu at a point, over the viewer's root (the row's "…" and its right-click). */
 function menuAt(model: SceneTreeModel, row: SceneRow, anchor: HTMLElement, at: MenuAt) {
   const items = model.menu(row);
@@ -106,7 +103,7 @@ function rowView(model: SceneTreeModel, row: SceneRow): TreeRowView {
       {/* the "…" (ui's RowMore): its slot kept on a row without a menu, so every row's eye is in one column */}
       <RowMore
         label={derive(label, (l) => `More for ${l}`)}
-        when={model.hasMenu(row) ? undefined : NoMenu}
+        when={model.menuShown(row)}
         open={(el, at) => menuAt(model, row, el, at)}
       />
     </span>

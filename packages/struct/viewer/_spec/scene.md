@@ -64,8 +64,9 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   leaf's eye are their own cell's. The pointer over a row runs `hover.set { target: '@<node>', surface: 'scene' }` (a
   representation: its component's), leaving it `hover.clear`: one pointer listener for the tree, the row found by the
   key its trailing part carries (no listener a row). Its kind icon follows the node (a representation's type). "…" is
-  decided by the kind, without making the menu. The actions show on hover for a fine pointer, always on a coarse one and
-  on the picked row (`@molstar/ui`'s row, styles §8.5).
+  decided by the kind, without making the menu; a kind with no items of its own (an extension's node) has it while the
+  extensions' `node-menu` rows give it any (`menuShown`, followed). The actions show on hover for a fine pointer, always
+  on a coarse one and on the picked row (`@molstar/ui`'s row, styles §8.5).
 - **Picking** is the view's state (`SceneTreeModel.picked`, per Scene view): a click picks, a second click on the picked
   row unpicks it once no second click follows (`DoubleClickMs`: a double-click on it activates and keeps it picked, its
   inspector kept; Space shows or hides a row with an eye, toggles the pick of one without; Enter picks only, as a click
@@ -87,12 +88,14 @@ action is a command run as the person's (`viewer.run`); a view writes no model.
   chain or residue: Focus, Add to the focus (while something is focused: `focus.set` with `add`, v5's shift-click),
   Select; a volume: Add representation ›, Move…, Clip this…, Slab through this… (a map loaded alone is cut too), Remove;
   a volume representation: Remove; a structure's Density: Stream density, Stop streaming or Retry (Volume); a particle
-  list: Add representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…; a
-  measurement: Remove. A structure's and a component's Focus focuses the selection (`focus.set` of `selection`) where
-  the node holds part of it (`holdsSelection`, read when it runs), else the node, as the canvas's selection menu; a
-  click or a double-click stays on the row's own target (the authors). Assembly, Crystal symmetry, the model index and
-  the hierarchy presets are the structure and trajectory lanes'; a preset's preview, the mode, thumbnails and Save look
-  as preset are the menu's Preset group (Looks); Undo is History's.
+  list: Add representation ›, Focus, Move…, Remove; a particle representation: Remove (Particles); a shape: Move…,
+  Remove (`shape.remove`); a measurement: Remove; an extension's row (Other rows, the Unit cell's too): Remove, Hide
+  while they apply. A right-click and Shift+F10 open what "…" opens, on every row (one `menu(row)`). Include, Subtract
+  and Intersect are greyed while nothing is selected. A structure's and a component's Focus focuses the selection
+  (`focus.set` of `selection`) where the node holds part of it (`holdsSelection`, read when it runs), else the node, as
+  the canvas's selection menu; a click or a double-click stays on the row's own target (the authors). Assembly, Crystal
+  symmetry, the model index and the hierarchy presets are the structure and trajectory lanes'; a preset's preview, the
+  mode, thumbnails and Save look as preset are the menu's Preset group (Looks); Undo is History's.
 - **Lazy rows** (an entity, a chain, a residue) are no scene model nodes: the tree reads them from their lists
   (`node(id)`).
 - **Search** (F-SCENE-4) takes the toolbar's place: the matches by label in tree order, flat, over every node and the
@@ -205,7 +208,8 @@ row has them.
   fewer" (Long lists) stay rows, drawn as links (ui tree §2, `link`: the action's color, no eye, no menu), a click
   paging the list. Why: they page the tree and act on no data.
 - **A lazy part's stub** (Composition): its label, "Loads when opened" (then "Loading…", or "Could not load: …" with
-  Retry); picked or opened, it loads (its first use); its loaded row then takes its place.
+  Retry); picked or opened, it loads (its first use); its loaded row then takes its place. Its inspector until then: the
+  row and "Its details show here once it has loaded.", no word of extensions or parts.
 
 ### Inspector
 
@@ -238,12 +242,13 @@ row has them.
   loaded, draws at once (`LazyVolume`). Why: an empty frame between two rows is a state that never existed (picking
   channel A then B flashed "Pick a row").
 - **Header**: the node's title (a representation's is its component's, "Polymer"; its type is the caption below, B3),
-  its kind muted, Rename (a component), Reset before the eye while a param differs from its default (the type, the color
-  theme and what decides the drawing kept: a volume's isoValue, `What`: a look paints with its own palette; one gesture,
-  one undo step; `inspector-reset.ts`), the eye (an entity's or chain's: `contents.set-visibility`). A structure shows
-  its facts as plain rows. A volume's, a volume representation's and a Density's are Volume's; a measurement's is
-  Selection's. The header (with Rename's field) stays while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never
-  a sticky row of Scene's.
+  its kind muted in a person's words (none for an extension's node: its name says it), Rename (a component), Reset
+  before the eye while a param differs from its default (the type, the color theme and what decides the drawing kept: a
+  volume's isoValue, `What`: a look paints with its own palette; one gesture, one undo step; `inspector-reset.ts`), the
+  eye (an entity's or chain's: `contents.set-visibility`), named as its row's (`eyeName`: "Cartoon, Polymer"), what it
+  hides and never the title's component. A structure shows its facts as plain rows. A volume's, a volume
+  representation's and a Density's are Volume's; a measurement's is Selection's. The header (with Rename's field) stays
+  while the body scrolls: ui's `PinnedHeader` (ui shell §3.1), never a sticky row of Scene's.
 - **Source** (a structure's, v5's Source panel: `scene-source.ts`): its type, the structure cell's own definition's
   (`scene.read-node`: the model, its assemblies by id, symmetry mates, symmetry by indices or by assembly), the model of
   several (1-based, `trajectory.get`), and the custom properties that apply (`structure.list-properties`, its rows the
@@ -291,9 +296,10 @@ row has them.
   header's eye reads its row's state and presses as the row's eye (`headerEye`; its busy state held, `Pending.hold`,
   while its row is folded away or filtered out; the header's line says "some hidden" as the row's does): a parent's (a
   component, a volume, a particle list) is the cascade's, hidden while anything under it is, its press the tree's one
-  gesture; a leaf's is `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is
-  pressed (the inspector takes the node at once and reads its params after). Why: a header reading its node alone said
-  shown beside a row that said hidden.
+  gesture; a density channel's is its stream's (Volume), the row's press; a leaf's is
+  `models.scene.edit(ref, 'visible')`: the tree's row and the header flip in the flush it is pressed (the inspector
+  takes the node at once and reads its params after). Why: a header reading its node alone said shown beside a row that
+  said hidden.
 - **Following**: a change from elsewhere loads into the forms at once, committed ⊕ pending, sharing what is equal
   (`keepSame`), so only the changed rows render (the representative: a representation's full form, over 100 controls
   open at three levels, renders in one frame; an edit typed into a field renders that one row, with at most two writes);
@@ -542,7 +548,8 @@ code: `@molstar/struct-plugin/testing-picks`).
 - **The toolbar's Sequence item** (More): Scene opened at `sequence` (`view.open { section: 'sequence' }`), the band's
   structure's Sequence row picked (else the first shown), its inspector below (the author, 2026-11-30).
 - **`mountSequenceBand(plugin, element)`**: the band alone on any element (Parts a custom UI can mount alone), its chunk
-  loaded at the mount; `dispose()`.
+  loaded at the mount; `dispose()`. Escape on it runs the plugin's (`focus.escape`) while something is focused or
+  selected.
 
 ## Trajectory
 

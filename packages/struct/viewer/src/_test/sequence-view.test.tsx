@@ -21,7 +21,7 @@ import { loadSequenceBand, loadGroupInspectors, mountSequenceBand } from '../vie
 import { sequenceMenu } from '../views/sequence/sequence-menu.js';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { testStructPlugin } from '@molstar/struct-plugin/testing';
-import { crowdedCif, defaultPlugin, holdStyles, load1cbs, microtasks, mountViewer } from './fixture.js';
+import { crowdedCif, defaultPlugin, holdStyles, key, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // The sequence band and the Sequence node's inspector in the viewer (viewer › Sequence): the band a pane of the split
 // stage above the canvas (no header), Seq*'s canvas in it, gone with no band to show (EC-124); the Sequence row's
@@ -479,10 +479,45 @@ describe('the band', () => {
     const part = mountSequenceBand(plugin, el);
     await plugin.settle();
     await microtasks();
-    expect(el.querySelector('[role="application"]')).not.toBeNull();
+    const app = el.querySelector<HTMLElement>('[role="application"]')!;
+    expect(app).not.toBeNull();
+    // Escape on it is the plugin's; with nothing to clear, the page's
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    expect(key(app, 'Escape').defaultPrevented).toBe(true);
+    await plugin.settle();
+    expect(plugin.models.selection.summary.value.empty).toBe(true);
+    expect(key(app, 'Escape').defaultPrevented).toBe(false);
     part.dispose();
     expect(el.children).toHaveLength(0);
     el.remove();
+  });
+
+  it('Escape in the band: the tool, then the focus, then the selection, one a press', async () => {
+    stubCanvas();
+    m = await mountViewer(plugin);
+    await load1cbs(plugin);
+    await settle();
+    await settle();
+    await plugin.api.selection.set({ target: 'A:10-17' });
+    await plugin.commands.run('focus.set', { target: 'A:30' });
+    await plugin.api.tool.set({ tool: 'measure' });
+    await settle();
+    const app = band()!.querySelector<HTMLElement>('[role="application"]')!;
+    const state = () => [
+      !!plugin.models.tool.value,
+      !!plugin.models.focus.current.value,
+      !plugin.models.selection.summary.value.empty,
+    ];
+    expect(state()).toEqual([true, true, true]);
+    for (const after of [
+      [false, true, true],
+      [false, false, true],
+      [false, false, false],
+    ]) {
+      expect(key(app, 'Escape').defaultPrevented).toBe(true);
+      await settle();
+      expect(state()).toEqual(after);
+    }
   });
 });
 

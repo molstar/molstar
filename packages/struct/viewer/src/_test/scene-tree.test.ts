@@ -9,7 +9,8 @@ import { resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { State } from '@molstar/core/reactive';
 import type { SceneNode, StructPlugin } from '@molstar/struct-plugin';
-import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
+import { type SceneRow, type SceneTreeHost, SceneTreeModel } from '../views/scene/scene-tree.js';
+import { kindWord } from '../views/scene/scene-inspector.js';
 import { crowdedCif, defaultPlugin, load1cbs } from './fixture.js';
 
 // Scene's tree model (viewer › Scene › Tree), headless: no DOM, a real plugin. F-SCENE-1 (the tree), F-SCENE-2 (eyes),
@@ -39,16 +40,32 @@ const tick = async () => {
   await new Promise((r) => setTimeout(r, 0));
 };
 
-function make(showAllAfter?: number) {
+function make(showAllAfter?: number, rows?: SceneTreeHost['rows']) {
   model = new SceneTreeModel({
     plugin,
     showAllAfter,
+    rows,
     run: (id, args = {}) => {
       ran.push({ id, args });
       return (plugin.commands as unknown as { run(id: string, args: object): Promise<never> }).run(id, args);
     },
   });
   return model;
+}
+
+/** A shape drawn (a unit cell's) as a node of `kind`, as an extension's scene kind makes one; the kind's removal. */
+async function addShape(kind: 'shape' | 'ext:test') {
+  const { scene } = plugin.models;
+  const off = scene.registerKind({
+    kind,
+    match: (c) => c.objectType === 'Shape 3D',
+    parent: () => undefined,
+    label: () => 'Test',
+  });
+  await load1cbs(plugin);
+  await plugin.commands.run('structure.show-unit-cell', { structure: scene.roots.value[0].id, visible: true });
+  await tick();
+  return { ref: scene.roots.value.find((n) => n.kind === kind)!.id, off };
 }
 
 /** The rows as "level label · facts" lines. */
@@ -350,6 +367,41 @@ describe('the scene tree', () => {
     for (const r of m.rows.value) expect(m.hasMenu(r)).toBe(m.menu(r).length > 0);
   });
 
+  it("a shape's menu: Move… and Remove, which takes it away", async () => {
+    const m = make();
+    const { ref, off } = await addShape('shape');
+    try {
+      const row = m.rows.value.find((r) => r.id === ref)!;
+      expect(m.menu(row).map((i) => i.id)).toEqual(['move', 'remove']);
+      expect(m.hasMenu(row)).toBe(true);
+      m.menu(row).at(-1)!.run();
+      await tick();
+      expect(ran.at(-1)).toEqual({ id: 'shape.remove', args: { ref } });
+      expect(plugin.models.scene.get(ref)).toBeUndefined();
+    } finally {
+      off();
+    }
+  });
+
+  it('an extension\'s node: a "…" while the extensions add rows to its menu, the rows a right-click opens', async () => {
+    let added = false;
+    const m = make(undefined, () => (added ? [{ id: 'test.row', label: 'Test row', run: () => {} }] : []));
+    const { ref, off } = await addShape('ext:test');
+    try {
+      m.search('test'); // no section lists its kind: found by a search
+      const row = m.rows.value.find((r) => r.id === ref)!;
+      expect(row.kind).toBe('ext:test');
+      expect([m.hasMenu(row), m.menuShown(row)!.value, m.menu(row)]).toEqual([false, false, []]);
+      added = true;
+      expect([m.hasMenu(row), m.menuShown(row)!.value]).toEqual([true, true]);
+      expect(m.menu(row).map((i) => i.id)).toEqual(['test.row']);
+      // its inspector's header says no internal word for its kind
+      expect(kindWord(plugin.models.scene.get(ref)!)).toBe('');
+    } finally {
+      off();
+    }
+  });
+
   it('Preset and Styles act on the picked structure, or all when none is picked', async () => {
     const m = make();
     await load1cbs(plugin);
@@ -431,6 +483,8 @@ describe('the scene tree', () => {
       .items!.find((i) => i.id === 'color:uniform')!
       .run();
     expect(ran.at(-1)).toEqual({ id: 'representation.color-by', args: { target: `@${comp.id}`, theme: 'uniform' } });
+    // greyed with why while nothing is selected
+    expect(item('modify:subtract').reason).toBe('Nothing is selected');
     item('modify:subtract').run();
     expect(ran.at(-1)).toEqual({ id: 'component.modify', args: { ref: comp.id, by: 'subtract', target: 'selection' } });
     m.menu(m.rows.value[0])
