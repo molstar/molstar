@@ -138,9 +138,11 @@ is composed. Occlusion is where a surface is; nothing else takes any, and nothin
 - **Two depths are no surface, and no surface's depth is theirs**: the background (all bytes 0, `isSsaoBackground`) and
   what the near plane clips (all bytes 1, `isSsaoNearClip`); a surface's view z is clamped between them. Why: a marker
   that was also a depth left a contour without occlusion on every surface crossing it. What the plane clips is told by
-  the window depth, not the packed one: from `SsaoNearClipDepth` (1 − 1e-5) on, since the impostors' interiors are drawn
-  1e-7 / radius (spheres) and 2e-7 / radius (cylinders) off the plane, and a surface is that near only within 1e-5 of
-  the plane's distance.
+  the window depth, not the packed one, from a depth that follows the projection (`getSsaoNearClipDepth`): the
+  impostors' interiors are drawn 1e-7 / radius (spheres) and 2e-7 / radius (cylinders) of the depth off the plane, a
+  mesh's cap 1e-4 of the plane's distance behind it with its depth 1e-4 towards its face's. That is within 2e-4 of the
+  near distance with a perspective and 1e-4 of the far one without; the threshold is a quarter beyond. Why not a
+  constant depth: a distance behind the plane is another depth for another near and far.
 - **What the near plane clips takes no occlusion**, and neither it nor the background is blurred or blurred from (both
   blur passes return at once). Why: a cut is not a surface in the scene; the exit also skips most of a frame.
 - **The normal is of the pixel and its adjacent pixels of the full depth**, not of the pass's texels (two pixels apart
@@ -162,10 +164,21 @@ is composed. Occlusion is where a surface is; nothing else takes any, and nothin
 - **A kernel for each multi-sample that draws its own occlusion** (`SsaoPass.kernel`: another slice of the vectors,
   turned): their noise averages, 16 samples of 32 as 256. Kernel 0 for a frame of its own, for a canvas that reuses its
   occlusion across samples (`reuseOcclusion`, its default) and under illumination. A kernel is a uniform: no new
-  program.
+  program. The vectors are the same in whatever order sample counts are asked for (a vector's candidates by its place in
+  the table): a noise figure does not depend on what drew before.
+- **Every length of the pass follows the camera's scale**: the radius, the blur's depth bias, and how far in front of a
+  sample a surface is to occlude it (`SampleBias`, 0.025 Å, against the depth's rounding on a flat surface).
 - **The sample count is a define.** Why, against section 1's rule for kernels: it does not follow the frame's size, and
   a loop bound at run time cost 2 to 4% a frame, a new pipeline 40 to 70 ms once a value.
 - **A sample past the viewport reads the border's depth** (clamped), on the canvas; an image has its band (section 2).
-  Why: a band costs pixels every frame, and any other read there is as much a guess.
+  That depth is taken to the sample along the pixel's tangent plane as any other, over the whole way from the border: a
+  flat surface that leaves the view stays unoccluded at its edge. Why: a band costs pixels every frame, and any other
+  read there is as much a guess.
+- **The packed depth's step is the range's 2⁻²⁴**, and the weights of the upsampling and the blur are by that depth's
+  difference: with a far plane at 1,000,000 Å (a step of 0.06 Å) some 40 values of a 128² frame differ from a near
+  range's by more than 8 of 255, at the atoms' edges (`webgpu-occlusion-near-contour` bounds it). Why it stays: a floor
+  of the step under the upsampling's weight (0.001 Å otherwise) softened every edge (204 values, 565 at four steps), and
+  rounding the pixel's depth as the texel's was worse too (140).
 - **The shaders are written twice** (GLSL, WGSL) and compute the same: a change is drawn on both, each backend with a
-  test of its own for the near plane and a flat surface (`webgl-occlusion`, `webgpu-occlusion-*`).
+  test of its own for the near plane and a flat surface (`webgl-occlusion`, `webgpu-occlusion-*`), and the visual tests
+  compare the two (`postprocessing/occlusion/**`, with a cut by the near plane and a flat surface at a slant).

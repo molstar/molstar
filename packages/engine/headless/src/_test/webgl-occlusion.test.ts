@@ -27,10 +27,17 @@ try {
 const Size = 128;
 
 /**
- * A structure as spacefill of `color` without light on black (the interiors of clipped atoms red), atoms `sizeFactor`
- * times their radius: `image` draws an image, `setOcclusion` the occlusion (the default one)
+ * A structure as `type` (spacefill by default) of `color` without light on black (what the near plane cuts open red:
+ * the interiors of atoms, a surface's cap), atoms `sizeFactor` times their radius: `image` draws an image,
+ * `setOcclusion` the occlusion (the default one)
  */
-async function createScene(source: string, format: 'mmcif' | 'pdb', color: Color, sizeFactor: number) {
+async function createScene(
+  source: string,
+  format: 'mmcif' | 'pdb',
+  color: Color,
+  sizeFactor: number,
+  type: 'spacefill' | 'molecular-surface' = 'spacefill',
+) {
   const plugin = await HeadlessPluginContext.create({ gl: glModule! }, DefaultPluginSpec(), {
     width: Size,
     height: Size,
@@ -43,12 +50,13 @@ async function createScene(source: string, format: 'mmcif' | 'pdb', color: Color
     const model = await plugin.builders.structure.createModel(trajectory);
     const structure = await plugin.builders.structure.createStructure(model);
     await plugin.builders.structure.representation.addRepresentation(structure, {
-      type: 'spacefill',
+      type,
       color: 'uniform',
       colorParams: { value: color },
       typeParams: {
         ignoreLight: true,
-        sizeFactor,
+        // a mesh is cut open as an impostor is with its cap drawn
+        ...(type === 'molecular-surface' ? { solidInterior: true } : { sizeFactor }),
         interior: {
           color: Color(0xff0000),
           colorStrength: 1,
@@ -133,6 +141,47 @@ describe.skipIf(!glModule)('occlusion on WebGL', () => {
       // a few pixels; some 1000 with the marker unpacking to a depth off the near plane
       expect(occluded).toBeLessThan(0.05 * interior);
       expect(surfaceSum / surface).toBeGreaterThan(16);
+    } finally {
+      plugin.dispose();
+    }
+  });
+
+  // a mesh's cap is drawn farther behind the near plane than an impostor's interior: the depth from which a pixel is
+  // what the plane clips follows the projection (`getSsaoNearClipDepth`)
+  it('leaves the cap of a clipped surface unoccluded', { tags: ['medium'] }, async () => {
+    const source = readFileSync(new URL('../../../../../data/examples/1cbs_updated.cif', import.meta.url), 'utf8');
+    const { plugin, canvas, image, setOcclusion } = await createScene(
+      source,
+      'mmcif',
+      Color(0x00ff00),
+      1,
+      'molecular-surface',
+    );
+    try {
+      const { center } = canvas.boundingSphere;
+      canvas.camera.setState(
+        {
+          target: Vec3.clone(center),
+          position: Vec3.add(Vec3(), center, Vec3.create(0, 0, 20)),
+          up: Vec3.create(0, 1, 0),
+        },
+        0,
+      );
+      canvas.camera.setFixedClip({ near: 12, far: 50 });
+      const occluded = await image();
+      setOcclusion(false);
+      const plain = await image();
+      let cap = 0;
+      let changed = 0;
+      for (let i = 0; i < plain.length; i += 4) {
+        if (plain[i] > 40 && plain[i + 1] < plain[i] / 2) {
+          ++cap;
+          if (Math.abs(occluded[i] - plain[i]) > 2) ++changed;
+        }
+      }
+      expect(cap).toBeGreaterThan(10000);
+      // 36 pixels of 14263; 273 with the depth of an impostor's interior
+      expect(changed).toBeLessThan(0.005 * cap);
     } finally {
       plugin.dispose();
     }

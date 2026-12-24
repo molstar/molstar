@@ -149,10 +149,6 @@ float unpackRGToUnitInterval(const in vec2 enc) {
 // of the range, 1.5 Å of 100000) were coarser than the blur's depth bias in large scenes
 const float SsaoDepthMax = 16777215.0;
 
-// the window depth (reversed: the near plane at 1) from which a pixel is what the near plane clips: the interiors are
-// drawn 1e-7 / radius off it (the sphere impostors), 2e-7 / radius (the cylinder ones): a radius from 0.02 on. A
-// surface is that near only within 1e-5 of the near plane's distance of it (effects.md §3)
-const float SsaoNearClipDepth = 1.0 - 1e-5;
 
 // the texel's depth of a surface at \`viewZ\`, the near plane's with \`nearClip\`
 vec3 packSsaoViewZ(const in float viewZ, const in float near, const in float far, const in bool nearClip) {
@@ -249,6 +245,17 @@ float depthToClipZ(const in float depth) {
     #else
         return depth * 2.0 - 1.0;
     #endif
+}
+
+// the window depth (reversed: the near plane at 1) from which a pixel is what the near plane clips. The interiors are
+// drawn close behind the plane: 1e-7 / radius of the depth off it (the sphere impostors), 2e-7 / radius (the cylinder
+// ones), a mesh's cap 1e-4 of the plane's distance behind it and its depth 1e-4 towards its face's (which of two caps
+// is in front). That is within 2e-4 of the near distance of the plane with a perspective, 1e-4 of the far one without:
+// the depth a quarter beyond (effects.md §3)
+float getSsaoNearClipDepth(const in mat4 projection, const in float near, const in float far) {
+    float dist = near + 1.25e-4 * (projection[3][3] == 1.0 ? far : 2.0 * near);
+    vec4 clip = projection * vec4(0.0, 0.0, -dist, 1.0);
+    return clipZToDepth(clip.z / clip.w);
 }
 
 vec3 screenSpaceToViewSpace(const in vec3 ssPos, const in mat4 invProjection) {
