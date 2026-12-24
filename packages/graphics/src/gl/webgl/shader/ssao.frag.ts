@@ -279,17 +279,15 @@ void main(void) {
     vec2 selfCoords = (gl_FragCoord.xy + uSampleShift) * invTexSize;
     float selfDepth = getDepth(selfCoords, uTransparencyFlag);
     if (isBackground(selfDepth)) {
-        gl_FragColor = vec4(packUnitIntervalToRG(1.0), packUnitIntervalToRG(0.0));
+        gl_FragColor = vec4(1.0, SsaoBackgroundDepth);
         return;
     }
 
     vec3 selfViewNormal = viewNormalAtPixelPositionAccurate(selfCoords, uTransparencyFlag);
     vec3 selfViewPos = screenSpaceToViewSpace(vec3(selfCoords, selfDepth), uInvProjection);
-    // linear depth for the blur, reversed (the near plane at 1, the far plane and the background at 0): 16-bit fixed
-    // point keeps a constant view z precision, unlike the window depth; the near plane as the bytes (255, 255), which
-    // no other depth packs to (the blur tests them: \`isNearClipPacked\`)
-    float selfLinearDepth = (uFar + selfViewPos.z) / (uFar - uNear);
-    vec2 selfPackedDepth = selfLinearDepth >= 1.0 ? vec2(1.0) : packUnitIntervalToRG(clamp(selfLinearDepth, 0.0, 65534.0 / 65536.0));
+    // the view z for the blur and the upsampling, linear in 24 bits (\`packSsaoViewZ\`): a constant view z precision,
+    // unlike the window depth
+    vec3 selfPackedDepth = packSsaoViewZ(selfViewPos.z, uNear, uFar, selfDepth >= SsaoNearClipDepth);
 
     // the frame's rotation (uFrameOffset: a tile of an image's offset in it)
     vec3 randomVec = vec3(getKernelRotation(gl_FragCoord.xy + uFrameOffset), 0.0);
@@ -386,8 +384,6 @@ void main(void) {
     #endif
     occlusion = 1.0 - (uBias * occlusion);
 
-    vec2 packedOcclusion = packUnitIntervalToRG(clamp(occlusion, 0.01, 1.0));
-
-    gl_FragColor = vec4(packedOcclusion, selfPackedDepth);
+    gl_FragColor = vec4(clamp(occlusion, 0.01, 1.0), selfPackedDepth);
 }
 `;

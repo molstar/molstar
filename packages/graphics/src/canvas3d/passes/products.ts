@@ -31,8 +31,8 @@ export type FrameProductKind = 'color' | 'depth' | 'normal' | 'id' | 'data';
  * - `depth-float`: a depth texture
  * - `depth-packed-rgba8`: depth packed into rgba8 (`packDepthToRGBA`), where there are no depth textures
  * - `depth-alpha-packed-rgba8`: depth and alpha packed into rgba8 (`packDepthWithAlphaToRGBA`)
- * - `ssao-packed-rgba8`: the occlusion packed into rg and the linear view depth (0 near, 1 far) into ba
- *   (`packUnitIntervalToRG`)
+ * - `ssao-packed-rgba8`: the occlusion in r and the view z in gba, 24 bits linear from the far plane (0, the
+ *   background) to the near plane (`packSsaoViewZ`)
  */
 export type FrameProductEncoding =
   | 'premultiplied-rgba8'

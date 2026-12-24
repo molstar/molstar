@@ -13,21 +13,7 @@ ${packing_wgsl}
 ${quad_vert_wgsl}
 ${texture_read_wgsl('tSsaoDepth')}
 
-// the packed depth is linear and reversed (see the SSAO pass)
-fn getViewZ(depth: f32) -> f32 {
-    return depth * (uObject.uFar - uObject.uNear) - uObject.uFar;
-}
-
-// the background (far plane) at 0, packed as (0, 0); the near plane at 1, which the SSAO pass stores as (1, 1) in the
-// uint8 target, bytes no other depth has (packUnitIntervalToRG of 1 gives (0, 1), the bytes of the depth 255/256: a
-// contour of a surface there would count as clipped), so the packed bytes are tested
-fn isBackgroundPacked(packedDepth: vec2<f32>) -> bool {
-    return packedDepth.x == 0.0 && packedDepth.y == 0.0;
-}
-
-fn isNearClipPacked(packedDepth: vec2<f32>) -> bool {
-    return packedDepth.x == 1.0 && packedDepth.y == 1.0;
-}
+// the texels packed as the SSAO pass writes them (the packing chunk's packed SSAO texel)
 
 fn outsideBounds(p: vec2<f32>) -> bool {
     let b = uObject.uBounds;
@@ -47,19 +33,18 @@ fn getPixelSize(viewZ: f32) -> f32 {
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let coords = fragmentUv(in.position, uObject.uTexSize);
     let selfSsaoDepth = read_tSsaoDepth(coords);
-    let packedDepth = selfSsaoDepth.zw;
+    let packedDepth = selfSsaoDepth.yzw;
 
     if (outsideBounds(coords)) {
-        return vec4<f32>(packUnitIntervalToRG(1.0), packedDepth);
+        return vec4<f32>(1.0, packedDepth);
     }
 
-    let selfDepth = unpackRGToUnitInterval(packedDepth);
     // (if background and if second pass) or if near clip
-    if ((isBackgroundPacked(packedDepth) && uObject.uBlurDirectionY != 0.0) || isNearClipPacked(packedDepth)) {
-        return vec4<f32>(packUnitIntervalToRG(1.0), packedDepth);
+    if ((isSsaoBackground(packedDepth) && uObject.uBlurDirectionY != 0.0) || isSsaoNearClip(packedDepth)) {
+        return vec4<f32>(1.0, packedDepth);
     }
 
-    let selfViewZ = getViewZ(selfDepth);
+    let selfViewZ = unpackSsaoViewZ(packedDepth, uObject.uNear, uObject.uFar);
     let pixelSize = getPixelSize(selfViewZ);
 
     let offset = vec2<f32>(uObject.uBlurDirectionX, uObject.uBlurDirectionY) / uObject.uTexSize;
@@ -84,19 +69,18 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         }
 
         let sampleSsaoDepth = read_tSsaoDepth(sampleCoords);
-        let sampleDepth = unpackRGToUnitInterval(sampleSsaoDepth.zw);
-        if (isBackgroundPacked(sampleSsaoDepth.zw) || isNearClipPacked(sampleSsaoDepth.zw)) {
+        if (isSsaoBackground(sampleSsaoDepth.yzw) || isSsaoNearClip(sampleSsaoDepth.yzw)) {
             continue;
         }
 
-        let sampleViewZ = getViewZ(sampleDepth);
+        let sampleViewZ = unpackSsaoViewZ(sampleSsaoDepth.yzw, uObject.uNear, uObject.uFar);
         // the bias grows with the tap's distance on sloped surfaces (\`uBlurDepthSlope\`, multi-scale)
         if (abs(selfViewZ - sampleViewZ) >= max(uObject.uBlurDepthBias, uObject.uBlurDepthSlope * abs(fi) * pixelSize)) {
             continue;
         }
 
         let kernel = exp(-f32(i * i) * invTwoSigmaSq);
-        let sampleValue = unpackRGToUnitInterval(sampleSsaoDepth.xy);
+        let sampleValue = sampleSsaoDepth.x;
 
         sum += kernel * sampleValue;
         kernelSum += kernel;
@@ -105,6 +89,6 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     if (kernelSum == 0.0) {
         return selfSsaoDepth;
     }
-    return vec4<f32>(packUnitIntervalToRG(sum / kernelSum), packedDepth);
+    return vec4<f32>(sum / kernelSum, packedDepth);
 }
 `;

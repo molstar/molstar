@@ -21,7 +21,7 @@ const Size = 128;
 /**
  * 1cbs as spacefill (green, the interiors of its clipped atoms red) at `Size`, seen from 20 Å of its center, the near
  * plane 8 Å in front of the center (through the atoms): a frame with occlusion and the far plane at 50 Å (`near`), at
- * 110 Å (`far`), and one without occlusion (`plain`)
+ * 110 Å (`far`) and at 1000000 Å (`huge`), and one without occlusion (`plain`)
  */
 async function drawFrames() {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
@@ -114,13 +114,15 @@ async function drawFrames() {
       },
       0,
     );
+    canvas.camera.setFixedClip({ near: 12, far: 1e6 });
+    const huge = await frames(3);
     canvas.camera.setFixedClip({ near: 12, far: 110 });
     const far = await frames(3);
     canvas.camera.setFixedClip({ near: 12, far: 50 });
     const near = await frames(3);
     setOcclusion(false);
     const plain = await frames(3);
-    return { near, far, plain };
+    return { near, far, huge, plain };
   } finally {
     plugin.dispose();
   }
@@ -131,15 +133,27 @@ let drawn: ReturnType<typeof drawFrames> | undefined;
 const getFrames = () => (drawn ??= drawFrames());
 
 describe.skipIf(!WebGPU.module)('occlusion on a surface close to the near plane on WebGPU', () => {
-  // the blur reads a linear depth packed in two bytes, the near plane's a marker for the clipped (no occlusion): a
-  // surface at the depth 255/256 of the range once packed to the same bytes, a thin unoccluded line along it, at
-  // another place for another far plane. The surface is occluded the same wherever the far plane is
+  // the blur reads the packed view z, the near plane's a marker for the clipped (no occlusion): a surface at a depth
+  // that packs to the marker (once 255/256 of the range) has a thin unoccluded line along it, at another place for
+  // another far plane. The surface is occluded the same wherever the far plane is
   it('is occluded the same for any far plane', async () => {
     const { near, far } = await getFrames();
     expect(new Set(near).size).toBeGreaterThan(16);
     let max = 0;
     for (let i = 0; i < near.length; ++i) max = Math.max(max, Math.abs(near[i] - far[i]));
     expect(max).toBeLessThan(16);
+  });
+
+  // the blur and the upsampling compare view z by the packed depth's steps: 24 bits, 0.06 Å of a range of 1000000 Å
+  // (16 bits: 15 Å, the occlusion blurred across the atoms and past their edges)
+  it('is occluded the same in a scene of 100 µm', async () => {
+    const { near, huge } = await getFrames();
+    let count = 0;
+    for (let i = 0; i < near.length; ++i) {
+      if (Math.abs(near[i] - huge[i]) > 8) ++count;
+    }
+    // about 20 values of the frame, the largest 32; 16 bits: 2300, the largest 164
+    expect(count).toBeLessThan(200);
   });
 
   // the interiors of the atoms the near plane clips (red) are not occluded, the atoms' surfaces (green) are: the blur
@@ -162,7 +176,7 @@ describe.skipIf(!WebGPU.module)('occlusion on a surface close to the near plane 
     }
     expect(interior).toBeGreaterThan(1000);
     expect(surface).toBeGreaterThan(1000);
-    // about 30 pixels; some 900 with the near plane's depth off by 1/256 of the range, 1000 with its texels blurred
+    // about 30 pixels; some 900 with the marker unpacking to a depth off the near plane, 1000 with its texels blurred
     expect(occluded).toBeLessThan(0.05 * interior);
     expect(surfaceSum / surface).toBeGreaterThan(16);
   });
