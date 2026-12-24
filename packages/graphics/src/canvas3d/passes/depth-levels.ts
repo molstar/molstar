@@ -100,15 +100,15 @@ export class DepthLevels {
    * Plans the levels' copies from `depth` (`width` × `height`, as `setSize`), its first texel `offset` texels from the
    * frame's (whole: a tile's in its frame, from the target's first texel; none for a whole frame): level `j`'s texel
    * `i` the frame's cell `i + floor(offset / 2^j)`, the depth's pixel at its center (`pixelScale`: the depth's pixels
-   * a texel)
+   * a texel); the first `count` levels only (the ones read: the others keep what they held)
    */
-  plan(b: PassBuilder, depth: Texture, offset: ArrayLike<number> = [0, 0], pixelScale = 1) {
+  plan(b: PassBuilder, depth: Texture, offset: ArrayLike<number> = [0, 0], pixelScale = 1, count = MaxDepthLevels) {
     const { graphics } = this.targets;
     const copy = (this.copy ??= createCopyRenderable(graphics, createNullTexture(), this.packDepth));
     ValueCell.updateIfChanged(copy.values.tColor, depth);
     copy.update();
     const { rects, height: atlasHeight } = this._layout;
-    for (let j = 1; j <= rects.length; ++j) {
+    for (let j = 1; j <= Math.min(count, rects.length); ++j) {
       const [x, y, w, h] = rects[j - 1];
       // the level's texel i at the depth's (i + 0.5) * 2^j - (offset mod 2^j), the center of its cell in the frame, read
       // at that pixel's center (`pixelScale`: the depth's pixels a texel; on a texels' boundary which one a nearest read

@@ -168,6 +168,39 @@ export function getCssPixels(
 }
 
 /**
+ * How many levels of the depth pyramid the samples of a kernel of `radius` (view space) can read, of `count`: a sample
+ * `d` texels from its pixel reads level `floor(log2(d / SsaoLevelTexels))` past `2 * SsaoLevelTexels`. A sample is at
+ * most `radius` from a surface, which is at `near` or farther: on screen at most `radius * sqrt(1 + t^2) / (near -
+ * radius)` focal lengths away (`t`: the tangent of the widest angle off the axis), a view space distance of `radius`
+ * with an orthographic projection. All of them where the kernel reaches the camera. Zoomed out none: the pyramid is
+ * not built then (`DepthLevels.plan`)
+ */
+export function getLevelsInReach(
+  projection: ArrayLike<number>,
+  near: number,
+  radius: number,
+  texWidth: number,
+  texHeight: number,
+  count: number,
+) {
+  // texels a unit of the projection plane: the larger of the axes'
+  const focal = Math.max((Math.abs(projection[0]) * texWidth) / 2, (Math.abs(projection[5]) * texHeight) / 2);
+  let texels: number;
+  if (projection[15] !== 0) {
+    texels = focal * radius;
+  } else {
+    if (near <= radius * 1.01) return count;
+    const tx = (1 + Math.abs(projection[8])) / Math.abs(projection[0]);
+    const ty = (1 + Math.abs(projection[9])) / Math.abs(projection[5]);
+    texels = (focal * radius * Math.sqrt(1 + tx * tx + ty * ty)) / (near - radius);
+  }
+  // a margin for the sample's shift to a texel's center and rounding
+  texels = texels * 1.05 + 2;
+  if (!(texels > 2 * SsaoLevelTexels)) return 0;
+  return Math.min(count, Math.floor(Math.log2(texels / SsaoLevelTexels)));
+}
+
+/**
  * How many lattice radii, `spacing` octaves apart, fit into the widest window (`getLevelWindow`: the smallest near
  * threshold, the tallest frame, or the least width): the levels a pixel runs, those outside a narrower window skipped
  * by their weight
@@ -286,12 +319,15 @@ export class SsaoPass {
   }
 
   /** the levels of a pass of `gw` × `gh` texels (fractional at the far edges), their rectangles in the atlases */
+  /** the levels the samples can read (`getLevelsInReach`): the ones built and the shader's last */
+  private levelsInReach = MaxDepthLevels;
+
   private updateLevels(gw: number, gh: number) {
     this.levels.setSize(gw, gh);
     this.levelsTransparent.setSize(gw, gh);
     const v = this.renderable.values;
     setLevelRects(v.uLevelRects, this.levels.layout);
-    ValueCell.updateIfChanged(v.uLevelCount, this.levels.count);
+    ValueCell.updateIfChanged(v.uLevelCount, Math.min(this.levels.count, this.levelsInReach));
     ValueCell.update(
       v.uLevelsSize,
       Vec2.set(v.uLevelsSize.ref.value, this.levels.layout.width, this.levels.layout.height),
@@ -587,6 +623,21 @@ export class SsaoPass {
     );
     ValueCell.updateIfChanged(this.renderable.values.uPixelScale, texelsPerCssPixel);
 
+    // the levels of the depth pyramid in reach of the kernel: the others are not built (multi-scale: its radii follow
+    // the size on screen, every level in reach)
+    const [texWidth, texHeight] = this.renderable.values.uTexSize.ref.value;
+    this.levelsInReach = multiScale
+      ? MaxDepthLevels
+      : getLevelsInReach(
+          camera.projection,
+          camera.near,
+          props.distance * camera.scale,
+          texWidth,
+          texHeight,
+          MaxDepthLevels,
+        );
+    ValueCell.updateIfChanged(this.renderable.values.uLevelCount, Math.min(this.levels.count, this.levelsInReach));
+
     if (props.multiScale.name === 'on') {
       const mp = getMultiScaleProps(props.multiScale.params);
       const levelCount = getLevelCount(mp.reach, mp.spacing);
@@ -651,9 +702,15 @@ export class SsaoPass {
 
     // the depth pyramids (`DepthLevels`) the far samples read, the viewports their levels'
     if (timing) graphics.timer.group('SSAO.levels');
-    this.levels.plan(b, this.getDepthTexture(), this.levelOffset, 1 / this.ssaoScale);
+    this.levels.plan(b, this.getDepthTexture(), this.levelOffset, 1 / this.ssaoScale, this.levelsInReach);
     if (includeTransparent)
-      this.levelsTransparent.plan(b, this.getTransparentDepthTexture(), this.levelOffset, 1 / this.ssaoScale);
+      this.levelsTransparent.plan(
+        b,
+        this.getTransparentDepthTexture(),
+        this.levelOffset,
+        1 / this.ssaoScale,
+        this.levelsInReach,
+      );
     if (timing) graphics.timer.groupEnd('SSAO.levels');
 
     // restore full-scale viewport for SSAO + blur passes
