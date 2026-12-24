@@ -186,6 +186,11 @@ export class SsaoPass {
    * canvas, so that an image looks as the canvas does whatever its size and the device's pixel ratio
    */
   screenScale = 1;
+  /**
+   * which kernel the pass samples with (`getSamples`), 0 the frame's: multi-sampling gives each of its samples one of
+   * its own, so that what it accumulates has the noise of as many times the samples, not of one frame's
+   */
+  kernel = 0;
   static isEnabled(props: PostprocessingProps) {
     return isSsaoEnabled(props);
   }
@@ -223,6 +228,7 @@ export class SsaoPass {
   private readonly blurSecondPassRenderable: SsaoBlurRenderable;
 
   private nSamples: number;
+  private samplesKernel = 0;
   /**
    * a depth bias of 0 turns the blur off, its passes skipped: single scale it would blur nothing (no tap within it),
    * multi-scale the bias is only the least under the one that grows with the slope
@@ -531,8 +537,13 @@ export class SsaoPass {
       needsUpdateSsao = true;
 
       this.nSamples = Math.min(props.samples, MaxSamples);
-      ValueCell.update(this.renderable.values.uSamples, getSamples(this.nSamples));
+      this.samplesKernel = this.kernel;
+      ValueCell.update(this.renderable.values.uSamples, getSamples(this.nSamples, this.kernel));
       ValueCell.updateIfChanged(this.renderable.values.dNSamples, this.nSamples);
+    } else if (this.samplesKernel !== this.kernel) {
+      // a uniform: no new program
+      this.samplesKernel = this.kernel;
+      ValueCell.update(this.renderable.values.uSamples, getSamples(this.nSamples, this.kernel));
     }
 
     const multiScale = props.multiScale.name === 'on';
@@ -1001,16 +1012,29 @@ function getRandomHemisphereVectors(count: number): Vec3[] {
   return _RandomHemisphereVectors;
 }
 
-function getSamples(nSamples: number): number[] {
-  const rhv = getRandomHemisphereVectors(nSamples);
+/** the golden ratio's fraction: its multiples are spread evenly over a turn, however many */
+const GoldenFraction = 0.6180339887498949;
+
+/**
+ * The kernel `kernel` of `nSamples`, 0 the one a frame alone samples with. Another is other vectors of the blue noise
+ * (the next `nSamples` of `MaxSamples`, around), turned about the normal: the shader turns the kernel by a sixteenth
+ * of a turn a pixel (`getKernelRotation`), so a kernel is turned by a whole number of sixteenths (7 a kernel: every
+ * pixel takes every angle in 16) and a fraction of one (the golden one: the angles of the kernels never line up).
+ */
+function getSamples(nSamples: number, kernel = 0): number[] {
+  const rhv = getRandomHemisphereVectors(kernel === 0 ? nSamples : MaxSamples);
+  const turn = (((kernel * 7) % 16) + ((kernel * GoldenFraction) % 1)) / 16;
+  const c = Math.cos(2 * Math.PI * turn);
+  const s = Math.sin(2 * Math.PI * turn);
   const samples = [];
   for (let i = 0; i < nSamples; i++) {
     let scale = (i * i + 2.0 * i + 1) / (nSamples * nSamples);
     scale = 0.1 + scale * (1.0 - 0.1);
 
-    samples.push(rhv[i][0] * scale);
-    samples.push(rhv[i][1] * scale);
-    samples.push(rhv[i][2] * scale);
+    const v = rhv[(kernel * nSamples + i) % rhv.length];
+    samples.push((v[0] * c - v[1] * s) * scale);
+    samples.push((v[0] * s + v[1] * c) * scale);
+    samples.push(v[2] * scale);
   }
 
   return samples;

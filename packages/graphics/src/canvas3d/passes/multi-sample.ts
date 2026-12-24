@@ -277,6 +277,8 @@ export class MultiSamplePass {
       // render scene
       if (i === 0 || !props.multiSample.reuseOcclusion) {
         drawPass.postprocessing.setOcclusionOffset(0, 0);
+        // its own occlusion: with a kernel of its own, the samples' noise averages out
+        drawPass.postprocessing.occlusionKernel = i;
       } else {
         drawPass.postprocessing.setOcclusionOffset(offset[0] / width, offset[1] / height);
       }
@@ -294,6 +296,7 @@ export class MultiSamplePass {
     }
 
     drawPass.postprocessing.setOcclusionOffset(0, 0);
+    drawPass.postprocessing.occlusionKernel = 0;
     if (b.drawing) {
       clearJitter(camera);
       // every sample drawn again: what another view drew is replaced (`invalidateInput`)
@@ -402,6 +405,8 @@ export class MultiSamplePass {
         // the first, unjittered sample is the seed's frame: these reuse its occlusion where asked to
         if (!props.multiSample.reuseOcclusion) {
           drawPass.postprocessing.setOcclusionOffset(0, 0);
+          // its own occlusion: with a kernel of its own, the samples' noise averages out
+          drawPass.postprocessing.occlusionKernel = sampleIndex;
         } else {
           drawPass.postprocessing.setOcclusionOffset(offset[0] / width, offset[1] / height);
         }
@@ -427,6 +432,7 @@ export class MultiSamplePass {
     }
 
     drawPass.postprocessing.setOcclusionOffset(0, 0);
+    drawPass.postprocessing.occlusionKernel = 0;
     if (b.drawing) {
       clearJitter(camera);
       this.current.inputStale = false;

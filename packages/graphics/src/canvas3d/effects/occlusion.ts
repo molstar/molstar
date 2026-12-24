@@ -98,6 +98,8 @@ export const OcclusionProducer: ComposeProducer<OcclusionProps> = {
         colorSpace = io.renderer.props.colorSpace;
         // the canvas's CSS pixels in an image's (`PostprocessingPass.screenScale`)
         ssao.screenScale = drawPass.postprocessing.screenScale;
+        // multi-sampling: a kernel a sample (the input of illumination is one frame)
+        ssao.kernel = io.path === 'illumination' ? 0 : drawPass.postprocessing.occlusionKernel;
         // a tile of an image reads the frame's context past it
         ssao.frameContext = drawPass.frameContext;
         if (io.path === 'illumination') {

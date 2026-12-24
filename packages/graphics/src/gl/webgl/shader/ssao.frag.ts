@@ -69,13 +69,18 @@ vec2 clampToBounds(const in vec2 coords) {
     }
 #endif
 
+// the full depth's size in pixels and a pixel's and an SSAO texel's size in uv, set once a fragment (\`main\`): a
+// sample's texel centre without a division
+vec2 depthSize;
+vec2 invDepthSize;
+vec2 invTexSize;
+
 // \`coords\` at the center of the full-resolution depth texel it falls in, the texel by \`floor\` as WebGPU's
 // \`textureLoad\`: a sample clamped half an SSAO texel into the view (\`clampToBounds\`) lies on a texel's edge, where the
 // texture unit's rounding picks one by the target's size (a tile's other than the whole frame's: the image's edges
 // differ); the texels \`uTexSize\` / scale, the scale \`2 · uSampleShift + 1\`
 vec2 depthTexel(const in vec2 coords) {
-    vec2 size = uTexSize / (2.0 * uSampleShift + 1.0);
-    return (floor(coords * size) + 0.5) / size;
+    return (floor(coords * depthSize) + 0.5) * invDepthSize;
 }
 
 float getDepth(const in vec2 uv, const in int transparentFlag) {
@@ -160,6 +165,14 @@ vec2 getLevelTexel(const in vec2 cell, const in int level) {
         return !isInTile(((getLevelCell(coords, level) + 0.5) * k - uLevelOffset) / uTexSize);
     }
 
+    // the tile's uv of the centre of the context's texel that \`getContextDepth\` reads at the context's \`uv\`
+    vec2 getContextReadCoords(const in vec2 uv, const in int level) {
+        float k = exp2(float(getContextLevel(level)));
+        vec2 center = (floor(uv * uContextSize / k) + 0.5) * k / uContextSize;
+        vec2 frame = (center - uContextUv.zw) / uContextUv.xy;
+        return frame * (uFrameBounds.zw - uFrameBounds.xy) + uFrameBounds.xy;
+    }
+
     float getContextDepth(const in vec2 uv, const in int level) {
         int c = getContextLevel(level);
         if (c > 0) {
@@ -183,34 +196,44 @@ vec2 getLevelTexel(const in vec2 cell, const in int level) {
     #endif
 #endif
 
-// a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a tile
-// with the frame's context, the context's past the tile
-float getSampleDepth(const in vec2 coords, const in vec2 selfCoords) {
-    int level = getSampleLevel(coords, selfCoords);
+// a sample's opaque depth (z): of the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a
+// tile with the frame's context, the context's past the tile. With the uv of the centre of the texel read (xy): the
+// full depth's pixel, the level's cell (it holds the pixel at its centre) or the context's texel
+vec3 readSampleDepth(const in vec2 coords, const in int level) {
     #ifdef dFrameContext
-        if (readsContext(coords, level)) return getContextDepth(frameUv(coords), level);
+        if (readsContext(coords, level)) {
+            vec2 uv = frameUv(coords);
+            return vec3(getContextReadCoords(uv, level), getContextDepth(uv, level));
+        }
     #endif
     if (level > 0) {
         vec4 rect;
         LEVEL_RECT(uLevelRects, level, rect);
-        return getLevelDepth(loadLevel(tDepthLevels, rect, uLevelsSize, getLevelTexel(getLevelCell(coords, level), level)));
+        vec2 cell = getLevelCell(coords, level);
+        float depth = getLevelDepth(loadLevel(tDepthLevels, rect, uLevelsSize, getLevelTexel(cell, level)));
+        return vec3(((cell + 0.5) * exp2(float(level)) - uLevelOffset) * invTexSize, depth);
     }
-    return getDepth(coords, 0);
+    return vec3(depthTexel(coords), getDepth(coords, 0));
 }
 
 #if defined(dIncludeTransparent)
-    // a sample's transparent depth and alpha, as \`getSampleDepth\`
-    vec2 getSampleDepthTransparentWithAlpha(const in vec2 coords, const in vec2 selfCoords) {
-        int level = getSampleLevel(coords, selfCoords);
+    // a sample's transparent depth and alpha (zw) and where it is read (xy), as \`readSampleDepth\`
+    vec4 readSampleDepthTransparentWithAlpha(const in vec2 coords, const in int level) {
         #ifdef dFrameContext
-            if (readsContext(coords, level)) return getContextDepthTransparentWithAlpha(frameUv(coords), level);
+            if (readsContext(coords, level)) {
+                vec2 uv = frameUv(coords);
+                return vec4(getContextReadCoords(uv, level), getContextDepthTransparentWithAlpha(uv, level));
+            }
         #endif
         if (level > 0) {
             vec4 rect;
             LEVEL_RECT(uLevelRects, level, rect);
-            return unpackRGBAToDepthWithAlpha(loadLevel(tDepthLevelsTransparent, rect, uLevelsSize, getLevelTexel(getLevelCell(coords, level), level)));
+            vec2 cell = getLevelCell(coords, level);
+            vec4 texel = loadLevel(tDepthLevelsTransparent, rect, uLevelsSize, getLevelTexel(cell, level));
+            vec2 center = ((cell + 0.5) * exp2(float(level)) - uLevelOffset) * invTexSize;
+            return vec4(center, unpackRGBAToDepthWithAlpha(texel));
         }
-        return getDepthTransparentWithAlpha(coords);
+        return vec4(depthTexel(coords), getDepthTransparentWithAlpha(coords));
     }
 #endif
 
@@ -266,11 +289,16 @@ vec3 viewNormalAtPixelPositionAccurate(const in vec2 vpos, const in int transpar
     return viewNormal;
 }
 
-// the z of \`screenSpaceToViewSpace\`: the inverse projection's rows of z and w alone (a sample needs no more)
-float getViewZ(const in vec2 coords, const in float depth) {
-    vec3 p = vec3(coords * 2.0 - 1.0, depthToClipZ(depth));
-    mat4 m = uInvProjection;
-    return (m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]) / (m[0][3] * p.x + m[1][3] * p.y + m[2][3] * p.z + m[3][3]);
+
+// the view z of the surface read for a sample as it would be at the sample (x), and as read (y): the depth is read at
+// its texel's centre, up to half a texel off the sample, where a surface of the pixel's slope (\`planeGradient\`: its
+// tangent plane's z by x and y) is nearer or farther by that slope. Without it a flat surface occludes itself once a
+// pixel is about 1 Å. A level's texel is read up to half of it off the sample, many pixels and as likely another
+// surface: \`levelGradient\`, the plane at most 45° (steeper, the occlusion follows where the level's cells lie: a
+// tile's edge, an image's size)
+vec2 surfaceZAtSample(const in vec2 readCoords, const in float depth, const in vec3 sampleViewPos, const in vec2 planeGradient) {
+    vec3 p = screenSpaceToViewSpace(vec3(readCoords, depth), uInvProjection);
+    return vec2(p.z - dot(planeGradient, p.xy - sampleViewPos.xy), p.z);
 }
 
 float getPixelSize(const in vec2 coords, const in float depth) {
@@ -281,7 +309,9 @@ float getPixelSize(const in vec2 coords, const in float depth) {
 
 // StarCraft II Ambient Occlusion by [Filion and McNaughton 2008]
 void main(void) {
-    vec2 invTexSize = 1.0 / uTexSize;
+    invTexSize = 1.0 / uTexSize;
+    depthSize = uTexSize / (2.0 * uSampleShift + 1.0);
+    invDepthSize = 1.0 / depthSize;
     // at the center of a full-resolution pixel (uSampleShift)
     vec2 selfCoords = (gl_FragCoord.xy + uSampleShift) * invTexSize;
     float selfDepth = getDepth(selfCoords, uTransparencyFlag);
@@ -301,6 +331,12 @@ void main(void) {
     vec3 tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
     vec3 bitangent = cross(selfViewNormal, tangent);
     mat3 TBN = mat3(tangent, bitangent, selfViewNormal);
+
+    // the tangent plane's z by x and y, at most 8 (83°): past it a pixel's normal is not its surface's
+    vec2 gradient = -selfViewNormal.xy / max(selfViewNormal.z, 1e-6);
+    float steepness = max(length(gradient), 1e-6);
+    vec2 pixelGradient = gradient * min(1.0, 8.0 / steepness);
+    vec2 levelGradient = gradient * min(1.0, 1.0 / steepness);
 
     float occlusion = 0.0;
     #ifdef dMultiScale
@@ -327,25 +363,29 @@ void main(void) {
                 offset = uProjection * offset;
                 offset.xyz = (offset.xyz / offset.w) * 0.5 + 0.5;
                 offset.xy = clampToBounds(offset.xy);
+                int sampleLevel = getSampleLevel(offset.xy, selfCoords);
+                vec2 planeGradient = sampleLevel > 0 ? levelGradient : pixelGradient;
 
                 // get sample depth:
                 float sampleOcc = 0.0;
                 #ifdef dIllumination
                     if (uTransparencyFlag == 1) {
                 #endif
-                        float sampleDepth = getSampleDepth(offset.xy, selfCoords);
+                        vec3 read = readSampleDepth(offset.xy, sampleLevel);
+                        float sampleDepth = read.z;
                         if (!isBackground(sampleDepth)) {
-                            float sampleViewZ = getViewZ(offset.xy, sampleDepth);
-                            sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZ));
+                            vec2 z = surfaceZAtSample(read.xy, sampleDepth, sampleViewPos, planeGradient);
+                            sampleOcc = step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - z.y));
                         }
                 #ifdef dIllumination
                     }
                 #endif
                 #if defined(dIncludeTransparent)
-                    vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords);
+                    vec4 readTransparent = readSampleDepthTransparentWithAlpha(offset.xy, sampleLevel);
+                    vec2 sampleDepthWithAlpha = readTransparent.zw;
                     if (!isBackground(sampleDepthWithAlpha.x))  {
-                        float sampleViewZWithAlpha = getViewZ(offset.xy, sampleDepthWithAlpha.x);
-                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
+                        vec2 za = surfaceZAtSample(readTransparent.xy, sampleDepthWithAlpha.x, sampleViewPos, planeGradient);
+                        sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, za.x) * smootherstep(0.0, 1.0, levelRadius / abs(selfViewPos.z - za.y)) * sampleDepthWithAlpha.y);
                     }
                 #endif
 
@@ -363,24 +403,28 @@ void main(void) {
             offset = uProjection * offset;
             offset.xyz = (offset.xyz / offset.w) * 0.5 + 0.5;
             offset.xy = clampToBounds(offset.xy);
+            int sampleLevel = getSampleLevel(offset.xy, selfCoords);
+            vec2 planeGradient = sampleLevel > 0 ? levelGradient : pixelGradient;
 
             float sampleOcc = 0.0;
             #ifdef dIllumination
                 if (uTransparencyFlag == 1) {
             #endif
-                    float sampleDepth = getSampleDepth(offset.xy, selfCoords);
+                    vec3 read = readSampleDepth(offset.xy, sampleLevel);
+                    float sampleDepth = read.z;
                     if (!isBackground(sampleDepth)) {
-                        float sampleViewZ = getViewZ(offset.xy, sampleDepth);
-                        sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZ));
+                        vec2 z = surfaceZAtSample(read.xy, sampleDepth, sampleViewPos, planeGradient);
+                        sampleOcc = step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - z.y));
                     }
             #ifdef dIllumination
                 }
             #endif
             #if defined(dIncludeTransparent)
-                vec2 sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(offset.xy, selfCoords);
+                vec4 readTransparent = readSampleDepthTransparentWithAlpha(offset.xy, sampleLevel);
+                vec2 sampleDepthWithAlpha = readTransparent.zw;
                 if (!isBackground(sampleDepthWithAlpha.x)) {
-                    float sampleViewZWithAlpha = getViewZ(offset.xy, sampleDepthWithAlpha.x);
-                    sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - sampleViewZWithAlpha)) * sampleDepthWithAlpha.y);
+                    vec2 za = surfaceZAtSample(readTransparent.xy, sampleDepthWithAlpha.x, sampleViewPos, planeGradient);
+                    sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, za.x) * smootherstep(0.0, 1.0, uRadius / abs(selfViewPos.z - za.y)) * sampleDepthWithAlpha.y);
                 }
             #endif
 

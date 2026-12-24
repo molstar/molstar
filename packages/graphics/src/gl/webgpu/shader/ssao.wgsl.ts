@@ -177,6 +177,14 @@ fn getLevelTexel(cell: vec2<f32>, level: i32) -> vec2<f32> {
         return !isInTile(((getLevelCell(coords, level) + 0.5) * k - uObject.uLevelOffset) / uObject.uTexSize);
     }
 
+    /** the tile's uv of the centre of the context's texel that \`getContextDepth\` reads at the context's \`uv\` */
+    fn getContextReadCoords(uv: vec2<f32>, level: i32) -> vec2<f32> {
+        let k = exp2(f32(getContextLevel(level)));
+        let center = (floor(uv * uObject.uContextSize / k) + 0.5) * k / uObject.uContextSize;
+        let frame = (center - uObject.uContextUv.zw) / uObject.uContextUv.xy;
+        return frame * (uObject.uFrameBounds.zw - uObject.uFrameBounds.xy) + uObject.uFrameBounds.xy;
+    }
+
     fn getContextDepth(uv: vec2<f32>, level: i32) -> f32 {
         let c = getContextLevel(level);
         if (c > 0) {
@@ -198,50 +206,53 @@ fn getLevelTexel(cell: vec2<f32>, level: i32) -> vec2<f32> {
     #endif
 #endif
 
+// the full depth's size in pixels and a pixel's and an SSAO texel's size in uv, set once a fragment: a sample's texel
+// centre without a division
+var<private> depthSize: vec2<f32>;
+var<private> invDepthSize: vec2<f32>;
+var<private> invTexSize: vec2<f32>;
+
 /**
- * a sample's opaque depth: the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a tile
- * with the frame's context, the context's past the tile
+ * a sample's opaque depth (z): of the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a
+ * tile with the frame's context, the context's past the tile. With the uv of the centre of the texel read (xy): the
+ * full depth's pixel, the level's cell (it holds the pixel at its centre) or the context's texel
  */
-fn getSampleDepth(coords: vec2<f32>, selfCoords: vec2<f32>) -> f32 {
-    let level = getSampleLevel(coords, selfCoords);
+fn readSampleDepth(coords: vec2<f32>, level: i32) -> vec3<f32> {
     #if defined(dFrameContext)
         if (readsContext(coords, level)) {
-            return getContextDepth(frameUv(coords), level);
+            let uv = frameUv(coords);
+            return vec3<f32>(getContextReadCoords(uv, level), getContextDepth(uv, level));
         }
     #endif
     if (level > 0) {
-        let t = getLevelTexel(getLevelCell(coords, level), level);
-        return getLevelDepth(load_tDepthLevels(uObject.uLevelRects[level - 1], t));
+        let cell = getLevelCell(coords, level);
+        let depth = getLevelDepth(load_tDepthLevels(uObject.uLevelRects[level - 1], getLevelTexel(cell, level)));
+        return vec3<f32>(((cell + 0.5) * exp2(f32(level)) - uObject.uLevelOffset) * invTexSize, depth);
     }
-    return getDepth(coords, 0);
+    return vec3<f32>((floor(coords * depthSize) + 0.5) * invDepthSize, getDepth(coords, 0));
 }
 
 #if defined(dIncludeTransparent)
-    /** a sample's transparent depth and alpha, as \`getSampleDepth\` */
-    fn getSampleDepthTransparentWithAlpha(coords: vec2<f32>, selfCoords: vec2<f32>) -> vec2<f32> {
-        let level = getSampleLevel(coords, selfCoords);
+    /** a sample's transparent depth and alpha (zw) and where it is read (xy), as \`readSampleDepth\` */
+    fn readSampleDepthTransparentWithAlpha(coords: vec2<f32>, level: i32) -> vec4<f32> {
         #if defined(dFrameContext)
             if (readsContext(coords, level)) {
-                return getContextDepthTransparentWithAlpha(frameUv(coords), level);
+                let uv = frameUv(coords);
+                return vec4<f32>(getContextReadCoords(uv, level), getContextDepthTransparentWithAlpha(uv, level));
             }
         #endif
         if (level > 0) {
-            let t = getLevelTexel(getLevelCell(coords, level), level);
-            return unpackRGBAToDepthWithAlpha(load_tDepthLevelsTransparent(uObject.uLevelRects[level - 1], t));
+            let cell = getLevelCell(coords, level);
+            let texel = load_tDepthLevelsTransparent(uObject.uLevelRects[level - 1], getLevelTexel(cell, level));
+            let center = ((cell + 0.5) * exp2(f32(level)) - uObject.uLevelOffset) * invTexSize;
+            return vec4<f32>(center, unpackRGBAToDepthWithAlpha(texel));
         }
-        return getDepthTransparentWithAlpha(coords);
+        return vec4<f32>((floor(coords * depthSize) + 0.5) * invDepthSize, getDepthTransparentWithAlpha(coords));
     }
 #endif
 
 fn viewPos(coords: vec2<f32>, depth: f32) -> vec3<f32> {
     return screenSpaceToViewSpace(vec3<f32>(coords, depth), uObject.uInvProjection);
-}
-
-// the z of \`viewPos\`: the inverse projection's rows of z and w alone (a sample needs no more)
-fn viewPosZ(coords: vec2<f32>, depth: f32) -> f32 {
-    let p = vec3<f32>(coords.x * 2.0 - 1.0, 1.0 - coords.y * 2.0, depth);
-    let m = uObject.uInvProjection;
-    return (m[0][2] * p.x + m[1][2] * p.y + m[2][2] * p.z + m[3][2]) / (m[0][3] * p.x + m[1][3] * p.y + m[2][3] * p.z + m[3][3]);
 }
 
 // adapted from https://gist.github.com/bgolus/a07ed65602c009d5e2f753826e8078a0
@@ -304,24 +315,36 @@ fn projectToWindow(p: vec3<f32>) -> vec2<f32> {
 }
 
 /** occlusion of a sample, from opaque and (with dIncludeTransparent) transparent depth */
-fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2<f32>, selfViewZ: f32, radius: f32, bias: f32) -> f32 {
+// the view z of the surface read for a sample as it would be at the sample (x), and as read (y): the depth is read at its texel's centre,
+// up to half a texel off the sample, where a surface of the pixel's slope (\`planeGradient\`: its tangent plane's z by
+// x and y) is nearer or farther by that slope. Without it a flat surface occludes itself once a pixel is about 1 Å.
+// A level's texel is read up to half of it off the sample, many pixels and as likely another surface: \`levelGradient\`,
+// the plane at most 45° (steeper, the occlusion follows where the level's cells lie: a tile's edge, an image's size)
+fn surfaceZAtSample(readCoords: vec2<f32>, depth: f32, sampleViewPos: vec3<f32>, planeGradient: vec2<f32>) -> vec2<f32> {
+    let p = viewPos(readCoords, depth);
+    return vec2<f32>(p.z - dot(planeGradient, p.xy - sampleViewPos.xy), p.z);
+}
+
+fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2<f32>, selfViewZ: f32, radius: f32, bias: f32, pixelGradient: vec2<f32>, levelGradient: vec2<f32>) -> f32 {
     var sampleOcc = 0.0;
+    let level = getSampleLevel(coords, selfCoords);
+    let planeGradient = select(pixelGradient, levelGradient, level > 0);
     #if defined(dIllumination)
         if (uObject.uTransparencyFlag == 1) {
     #endif
-            let sampleDepth = getSampleDepth(coords, selfCoords);
-            if (!isBackground(sampleDepth)) {
-                let sampleViewZ = viewPosZ(coords, sampleDepth);
-                sampleOcc = step(sampleViewPos.z + 0.025, sampleViewZ) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - sampleViewZ)) * bias;
+            let read = readSampleDepth(coords, level);
+            if (!isBackground(read.z)) {
+                let z = surfaceZAtSample(read.xy, read.z, sampleViewPos, planeGradient);
+                sampleOcc = step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - z.y)) * bias;
             }
     #if defined(dIllumination)
         }
     #endif
     #if defined(dIncludeTransparent)
-        let sampleDepthWithAlpha = getSampleDepthTransparentWithAlpha(coords, selfCoords);
-        if (!isBackground(sampleDepthWithAlpha.x)) {
-            let sampleViewZWithAlpha = viewPosZ(coords, sampleDepthWithAlpha.x);
-            sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, sampleViewZWithAlpha) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - sampleViewZWithAlpha)) * bias * sampleDepthWithAlpha.y);
+        let readTransparent = readSampleDepthTransparentWithAlpha(coords, level);
+        if (!isBackground(readTransparent.z)) {
+            let z = surfaceZAtSample(readTransparent.xy, readTransparent.z, sampleViewPos, planeGradient);
+            sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - z.y)) * bias * readTransparent.w);
         }
     #endif
     return sampleOcc;
@@ -330,6 +353,9 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
 @fragment
 fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // at the center of a full-resolution pixel (uSampleShift)
+    depthSize = uObject.uTexSize / (2.0 * uObject.uSampleShift + 1.0);
+    invDepthSize = 1.0 / depthSize;
+    invTexSize = 1.0 / uObject.uTexSize;
     let selfCoords = (in.position.xy + uObject.uSampleShift) / uObject.uTexSize;
     let selfDepth = getDepth(selfCoords, uObject.uTransparencyFlag);
     if (isBackground(selfDepth)) {
@@ -349,6 +375,12 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let bitangent = cross(selfViewNormal, tangent);
     let TBN = mat3x3<f32>(tangent, bitangent, selfViewNormal);
 
+    // the tangent plane's z by x and y, at most 8 (83°): past it a pixel's normal is not its surface's
+    let gradient = -selfViewNormal.xy / max(selfViewNormal.z, 1e-6);
+    let steepness = max(length(gradient), 1e-6);
+    let planeGradient = gradient * min(1.0, 8.0 / steepness);
+    let levelGradient = gradient * min(1.0, 1.0 / steepness);
+
     var occlusion = 0.0;
     #if defined(dMultiScale)
         // the levels are radii of a lattice, \`uBaseRadius * 2^(k * uSpacing)\` for any integer k; the \`oLevels\` from
@@ -367,7 +399,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
             for (var i = 0; i < oNSamples; i++) {
                 let sampleViewPos = selfViewPos + (TBN * uObject.uSamples[i]) * radius;
                 let coords = projectToWindow(sampleViewPos);
-                levelOcclusion += sampleOcclusion(sampleViewPos, coords, selfCoords, selfViewPos.z, radius, 1.0);
+                levelOcclusion += sampleOcclusion(sampleViewPos, coords, selfCoords, selfViewPos.z, radius, 1.0, planeGradient, levelGradient);
             }
             levelOcclusion /= f32(oNSamples);
             occlusion = max(occlusion, weight * levelOcclusion);
@@ -376,7 +408,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
         for (var i = 0; i < oNSamples; i++) {
             let sampleViewPos = selfViewPos + (TBN * uObject.uSamples[i]) * uObject.uRadius;
             let coords = projectToWindow(sampleViewPos);
-            occlusion += sampleOcclusion(sampleViewPos, coords, selfCoords, selfViewPos.z, uObject.uRadius, 1.0);
+            occlusion += sampleOcclusion(sampleViewPos, coords, selfCoords, selfViewPos.z, uObject.uRadius, 1.0, planeGradient, levelGradient);
         }
         occlusion /= f32(oNSamples);
     #endif
