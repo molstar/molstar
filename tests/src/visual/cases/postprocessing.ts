@@ -33,7 +33,14 @@ import { SsaoParams } from '@molstar/graphics/canvas3d/passes/ssao';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { type VisualTestCase } from '../framework/test-case.js';
-import { meshBackdrop, meshDistanceLadder, meshPrimitives, shapeRepr, sphereGrid } from '../scenes/primitives.js';
+import {
+  meshBackdrop,
+  meshBox,
+  meshDistanceLadder,
+  meshPrimitives,
+  shapeRepr,
+  sphereGrid,
+} from '../scenes/primitives.js';
 import { exampleStructure, structureRepr } from '../scenes/structure.js';
 import type { SceneContext } from '../framework/test-case.js';
 import { BallAndStickRepresentationProvider } from '@molstar/graphics/repr/structure/representation/ball-and-stick';
@@ -124,6 +131,49 @@ function multiScaleLadderCase(step: number): VisualTestCase {
     ],
   };
 }
+
+/**
+ * Spheres and a solid box in a slab of the scene, cut by the near plane: what the plane cuts (the spheres' interiors,
+ * the box's cap) is not occluded, the surfaces behind are
+ */
+const nearPlaneCase: VisualTestCase = {
+  id: 'postprocessing/occlusion/near-plane',
+  canvasProps: { postprocessing: { occlusion: { name: 'on', params: ssao } } },
+  requires: Impostor,
+  camera: { radius: 1.5, radiusMax: 1.5 },
+  scene: async () => [
+    await shapeRepr('spheres', sphereGrid(3, 2.5), { size: 1.4 }),
+    await shapeRepr('box', meshBox(4), {
+      colors: [Color(0x999999)],
+      transforms: [Mat4.fromTranslation(Mat4(), Vec3.create(7, 0, 0))],
+      props: { solidInterior: true },
+    }),
+  ],
+};
+
+/**
+ * A slab of 4000 Å seen at 60° to its normal, 9 Å a pixel, and a box on it: the slab does not occlude itself (a depth
+ * is read up to half a pixel off its sample, nearer by the slope), the box occludes it
+ */
+const flatSlantCase: VisualTestCase = {
+  id: 'postprocessing/occlusion/flat-slant',
+  canvasProps: { postprocessing: { occlusion: { name: 'on', params: ssao } } },
+  size: { width: 384, height: 384 },
+  camera: {
+    position: Vec3.create(4000 * Math.sin(Math.PI / 3), 0, 4000 * Math.cos(Math.PI / 3)),
+    target: Vec3.create(0, 0, 0),
+    up: Vec3.create(0, 1, 0),
+    radius: 3000,
+    radiusMax: 3000,
+  },
+  scene: async () => [
+    await shapeRepr('slab', meshBackdrop(4000, 0), { colors: [Color(0xeeeeee)] }),
+    await shapeRepr('box', meshBox(400), {
+      colors: [Color(0x999999)],
+      transforms: [Mat4.fromTranslation(Mat4(), Vec3.create(0, 0, 200))],
+    }),
+  ],
+};
 
 async function primitivesScene() {
   return [
@@ -306,6 +356,8 @@ export const PostprocessingCases: VisualTestCase[] = [
   multiScaleLadderCase(3),
   // a depth bias of 0 blurs nothing: the blur passes are skipped
   pp('occlusion/no-blur', { occlusion: { name: 'on', params: { ...ssao, blurDepthBias: 0 } } }),
+  nearPlaneCase,
+  flatSlantCase,
   pp('occlusion/transparent', { occlusion: { name: 'on', params: ssao } }, transparentScene, { requires: Impostor }),
   pp('shadow/default', { shadow: { name: 'on', params: { ...shadow, steps: 4 } } }),
   pp('outline/default', { outline: { name: 'on', params: outline } }, primitivesScene, { tags: ['smoke'] }),

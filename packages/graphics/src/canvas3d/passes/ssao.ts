@@ -57,6 +57,12 @@ const BlurMaxDistance = 0.8;
 /** a blur bound that bounds nothing */
 const MaxBlurBound = 1e30;
 
+/**
+ * How far in front of a sample a surface is to occlude it (Å, scaled as the kernel's radius is by the camera's scale):
+ * against the depth's rounding on a flat surface
+ */
+const SampleBias = 0.025;
+
 /** max. multi-scale levels a pixel runs, see `getLevelCount` */
 const MaxLevels = 16;
 
@@ -593,6 +599,7 @@ export class SsaoPass {
       ValueCell.updateIfChanged(this.renderable.values.uRadius, props.distance * camera.scale);
     }
     ValueCell.updateIfChanged(this.renderable.values.uBias, props.bias);
+    ValueCell.updateIfChanged(this.renderable.values.uSampleBias, SampleBias * camera.scale);
 
     this.resolutionScale = props.resolutionScale;
     const ssaoScale = this.calcSsaoScale(props.resolutionScale);
@@ -805,6 +812,8 @@ export const SsaoSchema = {
 
   uRadius: UniformSpec('f'),
   uBias: UniformSpec('f'),
+  /** how far in front of a sample a surface is to occlude it (view space, `SampleBias` at the camera's scale) */
+  uSampleBias: UniformSpec('f'),
 
   dMultiScale: DefineSpec('boolean'),
   /** the levels a pixel runs (`getLevelCount`), of the lattice `uBaseRadius * 2^(k * uSpacing)` */
@@ -902,6 +911,7 @@ function getSsaoRenderable(
 
     uRadius: ValueCell.create(Math.pow(2, 5)),
     uBias: ValueCell.create(0.8),
+    uSampleBias: ValueCell.create(SampleBias),
 
     dMultiScale: ValueCell.create(false),
     dLevels: ValueCell.create(4),
@@ -1030,13 +1040,16 @@ function getRandomHemisphereVector(): Vec3 {
   return v;
 }
 
+/**
+ * `out` grown to `count` vectors, each the farthest from the ones before it of some candidates: how many by the
+ * vector's place, not by `count`, so that the vectors are the same in whatever steps they are asked for
+ */
 function generateBlueNoiseVectors(count: number, out: Vec3[]) {
   if (out.length >= count) return out;
   if (out.length === 0) out.push(getRandomHemisphereVector());
 
-  const candidateCount = Math.max(10, Math.min(30, Math.floor(count / 10)));
-
   for (let i = out.length; i < count; i++) {
+    const candidateCount = Math.max(10, Math.min(30, Math.floor((i + 1) / 10)));
     let bestCandidate: Vec3;
     let bestDistance = -1;
 
@@ -1079,6 +1092,22 @@ const GoldenFraction = 0.6180339887498949;
  * pixel takes every angle in 16) and a fraction of one (the golden one: the angles of the kernels never line up).
  */
 function getSamples(nSamples: number, kernel = 0): number[] {
+  // a multi-sample asks for its kernel every frame
+  const key = kernel * (MaxSamples + 1) + nSamples;
+  let samples = _Samples.get(key);
+  if (samples === undefined) {
+    if (_Samples.size >= MaxKernels) _Samples.clear();
+    samples = createSamples(nSamples, kernel);
+    _Samples.set(key, samples);
+  }
+  return samples;
+}
+
+/** the kernels kept (`getSamples`): the multi-samples of a frame at a few sample counts */
+const MaxKernels = 256;
+const _Samples = new Map<number, number[]>();
+
+function createSamples(nSamples: number, kernel: number): number[] {
   const rhv = getRandomHemisphereVectors(kernel === 0 ? nSamples : MaxSamples);
   const turn = (((kernel * 7) % 16) + ((kernel * GoldenFraction) % 1)) / 16;
   const c = Math.cos(2 * Math.PI * turn);
