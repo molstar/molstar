@@ -173,7 +173,7 @@ export function getCssPixels(
  * most `radius` from a surface, which is at `near` or farther: on screen at most `radius * sqrt(1 + t^2) / (near -
  * radius)` focal lengths away (`t`: the tangent of the widest angle off the axis), a view space distance of `radius`
  * with an orthographic projection. All of them where the kernel reaches the camera. Zoomed out none: the pyramid is
- * not built then (`DepthLevels.plan`)
+ * not built then (`DepthLevels.plan`; `effects.md` §3)
  */
 export function getLevelsInReach(
   projection: ArrayLike<number>,
