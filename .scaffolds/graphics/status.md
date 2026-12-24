@@ -21,7 +21,7 @@ questions (the public API ones among them).
 
 Covered: the areas above. Not covered yet, each to join when a work builds in it: the GL layer as a whole (contexts,
 resources, the WebGL and WebGPU backends beyond the shaders named), the renderer and the scene, the other passes
-(draw, post-processing, effects), geometries other than text, the representations other than particles,
+(draw, post-processing and effects but for occlusion's artefacts, `slice-13`: no design yet), geometries other than text, the representations other than particles,
 `packages/graphics/_spec/` beyond `effects.md` (the spec files the designs name are written by the lanes that build
 them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the root table's alone).
 
@@ -37,6 +37,7 @@ them), the package's `AGENTS.md` (none exists; the scaffold's pointer is the roo
 | `slice-7` (at Gate 0) | the canvas and its images as their settings say (G12–G17) | `execution/slice-7/` |
 | `slice-11` (a draft plan, before Gate 0) | levels of color: a copy's coloring by the metric its visuals change by; the cost of caps on cut surfaces | `execution/slice-11/` |
 | `slice-12` (a draft plan, after `slice-11`) | ball & stick for particle targets (G43 in part) | `execution/slice-12/` |
+| `slice-13` (built; an independent review, then the last gate) | occlusion without artefacts: the near plane's line, the packed texel's depth, a flat surface's self-occlusion, the normal, the depth levels in reach | `execution/slice-13/` |
 
 Placed in other scaffolds, by their `status.md`: `@molstar/core`'s `slice-5` (C1 a Ritter mode of the boundary helper, C2 bytes across
 realms, G8 the input observer's wheel and pinch: `InputObserver` is core's), `../core/execution/slice-5/`;
