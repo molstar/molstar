@@ -3,6 +3,7 @@
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Himanshu Raj <himanshuraj6771@gmail.com>
+ * @author Mikhail Nezhinsky <103121580+Nezhinskiy@users.noreply.github.com>
  */
 
 import type { ElementSymbol } from '../../types.js';
@@ -180,9 +181,9 @@ export const ElementVdwRadii: { [e: number]: number | undefined } = {
   46: 2.05,
   47: 2.1,
   48: 2.2,
-  49: 2.2,
-  50: 1.93,
-  51: 2.17,
+  49: 1.93,
+  50: 2.17,
+  51: 2.06,
   52: 2.06,
   53: 1.98,
   54: 2.16,
