@@ -1,0 +1,58 @@
+data_3CWH
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.pdbx_PDB_ins_code
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.occupancy
+_atom_site.B_iso_or_equiv
+_atom_site.pdbx_formal_charge
+_atom_site.auth_seq_id
+_atom_site.auth_comp_id
+_atom_site.auth_asym_id
+_atom_site.auth_atom_id
+_atom_site.pdbx_PDB_model_num
+ATOM   2783 N  N    . GLU A 1 181 ? 18.840  38.075 47.790 1.00  11.00 ? 181  GLU A N    1
+ATOM   2784 C  CA   . GLU A 1 181 ? 17.505  38.559 47.329 1.00  11.02 ? 181  GLU A CA   1
+ATOM   2785 C  C    . GLU A 1 181 ? 16.693  39.080 48.505 1.00  10.20 ? 181  GLU A C    1
+ATOM   2786 O  O    . GLU A 1 181 ? 16.302  38.327 49.426 1.00  8.91  ? 181  GLU A O    1
+ATOM   2787 C  CB   . GLU A 1 181 ? 16.735  37.358 46.742 1.00  11.10 ? 181  GLU A CB   1
+ATOM   2788 C  CG   . GLU A 1 181 ? 15.327  37.697 46.225 1.00  12.18 ? 181  GLU A CG   1
+ATOM   2789 C  CD   . GLU A 1 181 ? 14.636  36.651 45.425 1.00  13.51 ? 181  GLU A CD   1
+ATOM   2790 O  OE1  . GLU A 1 181 ? 15.349  35.695 45.062 1.00  13.11 ? 181  GLU A OE1  1
+ATOM   2791 O  OE2  . GLU A 1 181 ? 13.440  36.816 45.151 1.00  14.42 ? 181  GLU A OE2  1
+ATOM   2792 D  D    . GLU A 1 181 ? 18.909  37.191 48.208 1.00  10.30 ? 181  GLU A D    1
+ATOM   2793 H  HA   . GLU A 1 181 ? 17.650  39.279 46.556 1.00  10.40 ? 181  GLU A HA   1
+ATOM   2794 H  HB2  . GLU A 1 181 ? 17.305  36.950 45.921 1.00  11.32 ? 181  GLU A HB2  1
+ATOM   2795 H  HB3  . GLU A 1 181 ? 16.638  36.602 47.508 1.00  11.82 ? 181  GLU A HB3  1
+ATOM   2796 H  HG2  . GLU A 1 181 ? 14.706  37.922 47.079 1.00  12.63 ? 181  GLU A HG2  1
+ATOM   2797 H  HG3  . GLU A 1 181 ? 15.404  38.583 45.611 1.00  13.77 ? 181  GLU A HG3  1
+HETATM 5971 C  C1   . XUL B 2 .   ? 9.454   33.907 47.028 1.00  31.37 ? 401  XUL A C1   1
+HETATM 5972 C  C2   . XUL B 2 .   ? 10.840  33.950 46.324 1.00  32.11 ? 401  XUL A C2   1
+HETATM 5973 C  C3   . XUL B 2 .   ? 11.720  32.727 45.993 1.00  31.25 ? 401  XUL A C3   1
+HETATM 5974 C  C4   . XUL B 2 .   ? 13.235  33.017 45.818 1.00  29.77 ? 401  XUL A C4   1
+HETATM 5975 C  C5   . XUL B 2 .   ? 14.022  31.681 45.920 1.00  29.53 ? 401  XUL A C5   1
+HETATM 5976 O  O1   . XUL B 2 .   ? 8.926   35.189 47.416 1.00  30.25 ? 401  XUL A O1   1
+HETATM 5977 O  O2   . XUL B 2 .   ? 11.417  35.101 45.938 1.00  31.84 ? 401  XUL A O2   1
+HETATM 5978 O  O3   . XUL B 2 .   ? 11.188  32.062 44.811 1.00  31.58 ? 401  XUL A O3   1
+HETATM 5979 O  O4   . XUL B 2 .   ? 13.622  33.564 44.522 1.00  27.82 ? 401  XUL A O4   1
+HETATM 5980 O  O5   . XUL B 2 .   ? 14.303  31.275 47.273 1.00  29.12 ? 401  XUL A O5   1
+HETATM 5981 D  D11  . XUL B 2 .   ? 8.749   33.454 46.337 1.00  30.21 ? 401  XUL A D11  1
+HETATM 5982 D  D12  . XUL B 2 .   ? 9.595   33.338 47.942 1.00  32.06 ? 401  XUL A D12  1
+HETATM 5983 D  D3   . XUL B 2 .   ? 11.674  32.062 46.877 1.00  31.27 ? 401  XUL A D3   1
+HETATM 5984 D  D4   . XUL B 2 .   ? 13.497  33.736 46.599 1.00  30.42 ? 401  XUL A D4   1
+HETATM 5985 D  D51  . XUL B 2 .   ? 14.972  31.801 45.399 1.00  28.98 ? 401  XUL A D51  1
+HETATM 5986 D  D52  . XUL B 2 .   ? 13.394  30.906 45.484 1.00  28.31 ? 401  XUL A D52  1
+HETATM 5987 D  DO1  . XUL B 2 .   ? 9.509   35.865 47.114 1.00  31.14 ? 401  XUL A DO1  1
+HETATM 5988 D  DO3  . XUL B 2 .   ? 10.593  31.346 45.077 1.00  28.85 ? 401  XUL A DO3  1
+HETATM 5989 D  DO4  . XUL B 2 .   ? 14.436  34.077 44.615 1.00  28.87 ? 401  XUL A DO4  1
+#

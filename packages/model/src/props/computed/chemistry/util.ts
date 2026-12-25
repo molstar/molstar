@@ -9,6 +9,7 @@ import type { StructureElement } from '@molstar/model/model/structure/structure'
 import type { Elements } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { BondType } from '@molstar/model/model/structure/model/types';
 import { SortedArray } from '@molstar/core/data/int';
+import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
 
 export function typeSymbol(unit: Unit.Atomic, index: StructureElement.UnitIndex) {
   return unit.model.atomicHierarchy.atoms.type_symbol.value(unit.elements[index]);
@@ -67,6 +68,19 @@ export function bondToElementCount(
   let count = 0;
   eachBondedAtom(structure, unit, index, (unit: Unit.Atomic, index: StructureElement.UnitIndex) => {
     if (typeSymbol(unit, index) === element) count += 1;
+  });
+  return count;
+}
+
+/** Number of bonded hydrogens, counting deuterium and tritium as hydrogen */
+export function bondToHydrogenCount(
+  structure: Structure,
+  unit: Unit.Atomic,
+  index: StructureElement.UnitIndex,
+): number {
+  let count = 0;
+  eachBondedAtom(structure, unit, index, (unitB: Unit.Atomic, indexB: StructureElement.UnitIndex) => {
+    if (isHydrogen(getElementIdx(typeSymbol(unitB, indexB)))) count += 1;
   });
   return count;
 }

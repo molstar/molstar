@@ -10,7 +10,8 @@
 import { type Structure, type StructureElement, Unit, Bond } from '@molstar/model/model/structure';
 import { Elements, isMetal } from '@molstar/model/model/structure/model/properties/atomic/types';
 import { AtomGeometry, assignGeometry } from './geometry.js';
-import { bondCount, typeSymbol, formalCharge, bondToElementCount } from './util.js';
+import { bondCount, typeSymbol, formalCharge, bondToElementCount, bondToHydrogenCount } from './util.js';
+import { getElementIdx, isHydrogen } from '@molstar/model/model/structure/structure/unit/bonds/common';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { RuntimeContext } from '@molstar/core/task';
 import { isDebugMode } from '@molstar/core/util/debug';
@@ -108,7 +109,7 @@ export function calculateHydrogensCharge(
   props: ValenceModelProps,
   hasExplicitH: boolean,
 ) {
-  const hydrogenCount = bondToElementCount(structure, unit, index, Elements.H);
+  const hydrogenCount = bondToHydrogenCount(structure, unit, index);
   const element = typeSymbol(unit, index);
   let charge = formalCharge(unit, index);
 
@@ -323,7 +324,7 @@ function calcUnitValenceModel(structure: Structure, unit: Unit.Atomic, props: Va
   let hasExplicitH = false;
   for (let i = 0; i < n; ++i) {
     const j = (hasParent ? mapping![i] : i) as StructureElement.UnitIndex;
-    if (typeSymbol(unit, j) === Elements.H) {
+    if (isHydrogen(getElementIdx(typeSymbol(unit, j)))) {
       hasExplicitH = true;
       break;
     }
