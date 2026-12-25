@@ -217,18 +217,18 @@ export function handlePropertiesBlock(tokenizer: Tokenizer): {
   while (tokenizer.position < tokenizer.length) {
     const { position: s } = tokenizer;
 
-    Tokenizer.trim(tokenizer, s + 3, s + 6);
-    const propertyType = Tokenizer.getTokenString(tokenizer);
+    // a line can end before the columns of its type: the text of an atom alias (`A  nnn`) is a line of its own
+    const line = Tokenizer.readLine(tokenizer);
+    const propertyType = line.substring(3, 6).trim();
 
     if (propertyType === 'END') break;
-    Tokenizer.eatLine(tokenizer);
 
     switch (propertyType) {
       case 'CHG':
         handleFormalCharges(tokenizer, s, _formalCharges);
         break;
       case 'APO':
-        attachmentPoints = handleAttachmentPoints(Tokenizer.getTokenString(tokenizer).substring(3));
+        attachmentPoints = handleAttachmentPoints(line.substring(6));
         break;
       default:
         break;

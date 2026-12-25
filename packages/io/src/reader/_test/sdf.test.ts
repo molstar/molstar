@@ -558,6 +558,51 @@ describe('sdf reader', () => {
     expect(compound2.dataItems.data.rowCount).toBe(0);
   });
 
+  describe('molecules after a short line or an empty value', () => {
+    const molecule = (title: string, rest: string) => `${title}
+  test
+
+  2  1  0  0  0  0            999 V2000
+    0.0000    0.0000    0.0000 C   0  0
+    1.5000    0.0000    0.0000 C   0  0
+  1  2  1  0
+${rest}`;
+
+    async function read(text: string) {
+      const parsed = await parseSdf(text).run();
+      if (parsed.isError) throw new Error(parsed.message);
+      return parsed.result.compounds.map(({ molFile, dataItems }) => ({
+        title: molFile.title,
+        items: Array.from(dataItems.dataHeader.toArray()).map((h, i) => [h, dataItems.data.value(i)]),
+      }));
+    }
+
+    const last = molecule('last', 'M  END\n> <ID>\n2\n\n$$$$\n');
+    const lastRead = { title: 'last', items: [['<ID>', '2']] };
+
+    it.each(['R', 'Ph', 'OXT1', ''])('atom alias %j', async (alias) => {
+      const text = molecule('first', `A    2\n${alias}\nM  END\n> <ID>\n1\n\n$$$$\n`) + last;
+      const expected = [{ title: 'first', items: [['<ID>', '1']] }, lastRead];
+      expect(await read(text)).toEqual(expected);
+      expect(await read(text.replaceAll('\n', '\r\n'))).toEqual(expected);
+    });
+
+    it.each([
+      ['an empty value', '> <A>\n\n> <B>\n1\n\n$$$$\n', ['', '1']],
+      ['an empty last value', '> <A>\n1\n\n> <B>\n\n$$$$\n', ['1', '']],
+      ['no line for the last value', '> <A>\n1\n\n> <B>\n$$$$\n', ['1', '']],
+      ['no empty line after a value', '> <A>\n1\n2\n> <B>\n3\n$$$$\n', ['1\n2', '3']],
+      ['a value that starts as a header', '> <A>\n> 100\n\n> <B>\n1\n\n$$$$\n', ['> 100', '1']],
+    ])('%s', async (_, rest, [a, b]) => {
+      const text = molecule('first', `M  END\n${rest}`) + last;
+      const items = [
+        ['<A>', a],
+        ['<B>', b],
+      ];
+      expect(await read(text)).toEqual([{ title: 'first', items }, lastRead]);
+    });
+  });
+
   it('parses the same from a string and from its bytes', async () => {
     for (const text of [SdfString, V3000SdfString]) {
       const fromString = await parseSdf(text).run();
