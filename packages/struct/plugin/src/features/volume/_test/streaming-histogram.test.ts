@@ -68,7 +68,7 @@ describe("a streamed region's histogram", () => {
       { origin: 'person' },
     );
     await plugin.settle();
-    // shown beside the structure: the camera stays (graphics canvas.md, `addition`)
+    // shown beside the structure: the camera stays (graphics › Canvas, `addition`)
     const drawn = [...plugin.host.engine.state.data.cells.values()].filter((c) =>
       c.transform.transformer.id.endsWith('volume-streaming-visual'),
     );

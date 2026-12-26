@@ -7,7 +7,7 @@ nothing; `toMVS` read back says the same but for a focus, which it lists as lost
 the new validation refuse the same, and `requiredArguments` would refuse none. No saved 5.x state is in the repository to try.
 
 1. A test that is no test is taken: `'residue-test': MS.ammp('auth_seq_id')`, `5`, `'x'` or `G.all()`, and `'group-by': 'zz'`: ok, no issue.
-2. A wrong type gives the engine's words: "v[0](...).has is not a function", "inner.structures is not iterable", "Cannot read properties of undefined (reading 'kind')"; a radius `'5'` "no such place".
+2. A wrong type gives the engine's words: `v[0](...).has is not a function`, "inner.structures is not iterable", "Cannot read properties of undefined (reading 'kind')"; a radius `'5'` "no such place".
 3. A cyclic expression or one 100,000 deep throws RangeError at the call (`checkCalled`); one 3,000 deep is an issue without its part's line.
 4. A regex with `g` keeps its place between residues: `^.*$` with `g` selects 611 of 1,213 atoms.
 5. `MS.ammp('nope')` throws "_ammp[p3] is not a function" in the builder, before any part.

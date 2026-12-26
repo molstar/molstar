@@ -32,7 +32,6 @@
 - [x] WAITING: a load by id or URL reads beside the lane: one way (`before`), a row "1TQN · loading" with Cancel, landing in the order asked; designed 2026-12-25, built after the sessions' review
 - [x] WAITING: ✕ on a load stops it (the author, 1JJ2: it did not), one sign for one load and no raw address in it
 - [x] **STATE-TREE** (normal) the section in Scene, its button a part, the pick both ways, Back to the row; kept layouts read
-- [ ] GATE 1: 1TQN, 9ZZZ, 4V6X; every row clicked, in light and dark, wide and on a phone
 
 <!-- Stage 3: the pointer -->
 - [x] **MENUS** (normal) the canvas's menu by mode and selection; a menu for volumes, shapes, particles and the band; two more places
@@ -57,6 +56,7 @@
 - [x] **LOOKS** (normal) the inspectors of Density, Focus and a representation; the empty start's first step (2026-12-25)
 - [x] LOOKS: rows and forms that move under the pointer (WALK-23 to 25); WALK-34 to 38 (the size of a measurement's
       label: for the author)
+- [ ] GATE 1: 1TQN, 9ZZZ, 4V6X; every row clicked, in light and dark, wide and on a phone
 - [ ] **the novice pass** its five tasks, once
 - [ ] the fix lane: its failures; its polish listed for the gate
 - [ ] the measurements against the plan's budgets

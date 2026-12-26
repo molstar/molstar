@@ -257,7 +257,7 @@ describe('structure.show-unit-cell (F-STRUCT-4)', () => {
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(true);
     const cell = p.models.scene.roots.value.find((n) => n.kind === 'shape');
     expect(cell?.visible).toBe(true);
-    // shown beside the structure: the camera stays (graphics canvas.md, `addition`)
+    // shown beside the structure: the camera stays (graphics › Canvas, `addition`)
     const { repr } = p.engine.state.data.cells.get(cell!.id)!.obj!.data as { repr: { state: object } };
     expect(repr.state).toMatchObject({ addition: true });
     expect((await p.run('structure.show-unit-cell', { structure: one.structure, visible: true })).changed).toBe(false);

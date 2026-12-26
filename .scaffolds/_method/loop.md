@@ -15,15 +15,13 @@ maintainer whoever decides (the principles' "author"). Read `state.md` and `chec
 | **normal** | a feature, or a fix with a rule of its own                               | one lane in a worktree, a brief of at most a page, one review, one fix round                                           |
 | **core**   | what later lanes build on, or a public API                               | a short design the maintainer agrees first, then as normal, by strong agents                                           |
 
-Small ones are batched under one merge check; one that grows becomes normal. The plan names its core lanes. Why: else
-a one-line fix costs a feature.
+Small ones are batched under one merge check; one that grows becomes normal. The plan names its core lanes.
 
 ## Design
 
 A part starts from what already works: the base libraries, the sibling apps and the sources are read for what is reused,
 adapted or written. Needs with one cause are one design. What is drawn is agreed from a played mock, a public API from
-types that compile. A core design is reviewed, revised, its revision reviewed once more. Why: else what exists is
-rebuilt, worse.
+types that compile. A core design is reviewed, revised, its revision reviewed once more.
 
 ## Research
 
@@ -33,13 +31,11 @@ source: what others do, what a field needs, whether an approach holds; not what 
 - **Who**: an agent that only reads, beside the building.
 - **What**: one page for a person with little time ([research.md](research.md)): the answer first, pictures, references,
   what we could take and what we leave, open questions with a recommendation.
-- **Our own code is run, not read**: a claim on what it does or cannot do names the run. Why: a page written from the
-  code was wrong in two rows of ten.
+- **Our own code is run, not read**: a claim on what it does or cannot do names the run.
 - **What follows**: a page decides nothing. Its questions go to a gate; what is agreed becomes an item, a design or a
   later plan, never quietly scope.
 
-Pages live in the scaffold's `research/`, by topic, outliving the work; a project that publishes its designs
-shows them beside those.
+Pages live in the scaffold's `research/`, by topic, outliving the work.
 
 ## Checks, each once
 
@@ -52,13 +48,21 @@ shows them beside those.
 - **A check that passes where something changed is a finding**: a merge names the test or picture that shows its change,
   or adds it.
 
-Why: one pass on the lane, the review and the merge proves one thing three times. A slow check is not run.
-
 ## Measuring
 
 Green is the exit code (§green-is-exit-code). A figure is read on a quiet machine, its load beside it, and a flagged one
 again against its base the same day before it is a regression. A bound is raised with headroom and its cause, never met
 by changing what it measures (§performance-tested).
+
+## Commits
+
+- **The go on a plan covers commits on the work's own branch**, never a push. A session that commits only when asked
+  asks for this once, before the first item.
+- **When**: each item once its check is green, each lane at its merge, each gate; by topic, its record with it.
+- **Never past a day or 50 files uncommitted**: work stops until it is committed.
+- **A work begins with its own `loop.md` and branch**; added scope is a checklist item first.
+
+Why: a branch without them had 2,374 uncommitted files in two days.
 
 ## Reviews
 
@@ -74,8 +78,7 @@ that changes; of a limit or option, that a test forces its ends. It asks for no 
 - **A kind seen twice** is not patched a third time: its cause gets one design, or it is listed.
 - **The novice pass**: a fresh agent does a few tasks, each with what good looks like, from what a newcomer has (the
   app, or the specs and entries of a library). It runs <n> times (1, at most 3), after the last lane that changes what a
-  person meets; then its failures are fixed once, and the gate follows, whatever the last pass found. Why: a fresh
-  reader always finds something: one work ran 16 rounds, and the maintainer found in minutes what they missed.
+  person meets; then its failures are fixed once, and the gate follows, whatever the last pass found.
 - **Raised unasked**: a fix lane whose review finds as much as it fixed; a stage's second fix lane; a lane three times
   over its size. The orchestrator stops, says what does not converge, and recommends.
 
@@ -88,8 +91,7 @@ is evidence, reading code is not. Why: faults of composition pass every part's o
 ## The maintainer's words
 
 A rule, a complaint or a wish becomes an item of `findings.md` the same turn, quoted; said "in general", a rule of the
-design. A brief that changes behaviour reads the design's sentence on it first. Why: what is not written is said
-twice, and a guessed cure can undo a design.
+design. A brief that changes behaviour reads the design's sentence on it first.
 
 ## Gates
 
@@ -112,7 +114,7 @@ behaviour.
 - A package the work does not own is not edited: the need is a row in <the upstream list>, with its evidence.
 - At most <n> agents (3), one wide or slow command at a time: `check` holds its lock, and has a limit;
   a lane waiting over ten minutes says so. Hourly the orchestrator looks at a long lane, and reports one that mostly
-  waits. Why: together they make flakes look real.
+  waits.
 - Two lanes never write one file. The orchestrator alone writes <the hot files>. No `git stash`: worktrees share it.
 - No push, pull request, download or fetch without the maintainer's word; a refused permission goes to them.
 - What was started here (an agent, a server, a worktree, a watcher, always with a limit) is stopped and removed here; nothing

@@ -11,7 +11,6 @@
 - [x] SHELL-FIRST: disposed while the canvas is made; no graphics, with a retry; the `[Breaking]` note
 - [x] **SPLASH** (small) LOAD-4 gone at the shell, no floor
 - [x] the specs: `architecture.md` (Lifecycle), `panels.md` (The splash), `plugin-size.md`'s claim
-- [ ] GATE 1: the deployed page, cold and warm
 
 <!-- Stage 2: less to wait for -->
 - [x] **LATE** (normal) particles late, 212 kB gzipped less at the start: CellPack `.cif`, `.star`, a session, a plain `.cif` that does not wait, a chunk that fails
@@ -22,6 +21,7 @@
 - [x] Reload keeps the scene, or asks first (MERGE's review, 7 to 10)
 - [x] BAND and Reload reviewed, mended (`reviews/code-band-reload.md`)
 - [x] The mends read by the same reader; its last finding (a record not used says so) mended
+- [ ] GATE 1: the deployed page, cold and warm
 - [ ] **RETURN** LOAD-6 measured again; the service worker only if it still asks for one
 - [ ] the measurements against the plan's budgets
 - [ ] GATE: last

@@ -6,7 +6,7 @@
 
 // @module-tag medium
 
-// The camera a document names, on the canvas that frames by itself (`canvas.md §1`): Dawn's Node bindings
+// The camera a document names, on the canvas that frames by itself (graphics › Canvas): Dawn's Node bindings
 // (`pnpm test:native -- webgpu`), skipped without. The rule's cases are `@molstar/graphics`' `placed-camera.test.ts`.
 
 import { readFileSync } from 'node:fs';

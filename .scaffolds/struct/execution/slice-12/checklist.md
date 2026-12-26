@@ -13,7 +13,6 @@
 - [x] **CANVAS** (normal, after slice-11's SHELL-FIRST) `createStructCanvas`, its entry, its size
 - [x] **DOCS** (normal) the pages, the examples `struct-canvas`, `struct-react-panel`, `struct-less-tabs`, each built and tested
 - [x] DOCS: a storybook group `Embedding`, a page a way to embed, each in a stand-in host page with its code beside it, run from the example's own source
-- [ ] GATE 1: the three examples followed from the docs alone
 
 <!-- Stage 2: the middle -->
 - [x] **PARTS** (core, after slice-10's ACTIONS) sections, inspector blocks, actions as entries; one override, three places
@@ -22,6 +21,7 @@
 - [ ] MOUNT, next ([drafts/mount-next.md](drafts/mount-next.md), reviewed): PANELS, SELECTION-ALONE, VALUE, CONTROL, SCENE-ALONE, ONE HOST done
 - [x] ONE HOST: its fresh review: `reviews/code-panels-alone.md`
 - [x] A session keeps what was loaded from every format: kinds taken from the registered formats, 34 swept, read and closed (2026-12-25): `reviews/code-sessions.md`
+- [ ] GATE 1: the three examples followed from the docs alone
 - [ ] PARTS, MOUNT: their pages in `Embedding`: a part left out, added, replaced; a panel alone, several in one page
 - [ ] **REACT** (normal) `/react`; the Vite example
 - [ ] **SCRIPT** (normal) the script-tag build in the distribution, its page tested

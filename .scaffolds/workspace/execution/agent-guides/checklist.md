@@ -27,7 +27,6 @@
 - [x] CDN-CALL redrawn from composable parts (the author) and from what is built, read by a fresh reviewer:
       [reviews/cdn-and-call-2.md](reviews/cdn-and-call-2.md); its points are mended as it is built
 - [ ] TEACHING-APP: `drafts/teaching-app.md`, the lesson, its exam, the look, how its prompts are kept; reviewed
-- [ ] GATE 1: the three drafts (the author)
 
 ## Stage 3: building
 
@@ -124,6 +123,7 @@
 - [x] GUIDES: the CI checks: the names exist (`scripts/workspace/guides.mjs`, in `pnpm lint` and so `check:publish`),
       the code is the examples' (`ExampleCode`, `ReadmeCode`), nothing public is left off the map
       (`scripts/view-map.mjs`)
+- [ ] GATE 1: the three drafts (the author)
 - [ ] GUIDES: the rule's last sentence in `AGENTS.md` taken out (the author's file)
 
 ## Stage 4: the tasks again (later, apart from this branch)
