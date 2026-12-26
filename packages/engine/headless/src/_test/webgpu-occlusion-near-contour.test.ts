@@ -19,11 +19,12 @@ import { WebGPU } from './webgpu-module.js';
 const Size = 128;
 
 /**
- * 1cbs as spacefill (green, the interiors of its clipped atoms red) at `Size`, seen from 20 Å of its center, the near
- * plane 8 Å in front of the center (through the atoms): a frame with occlusion and the far plane at 50 Å (`near`), at
- * 110 Å (`far`) and at 1000000 Å (`huge`), and one without occlusion (`plain`)
+ * 1cbs as `type` (green, what the near plane cuts open red: the interiors of its atoms, a surface's cap) at `Size`,
+ * seen from 20 Å of its center, the near plane 8 Å in front of the center (through the atoms): a frame with occlusion
+ * and the far plane at 50 Å (`near`) and at 110 Å (`far`); with `all` also at 1000000 Å (`huge`) and one without
+ * occlusion (`plain`)
  */
-async function drawFrames() {
+async function drawFrames(type: 'spacefill' | 'molecular-surface', all: boolean) {
   const plugin = await createWebGPUPlugin(DefaultPluginSpec(), { width: Size, height: Size });
   // Node has no `ImageData` (`readDrawingBuffer` returns one); the setup restores stubbed globals after the file
   if (typeof ImageData === 'undefined') {
@@ -46,10 +47,12 @@ async function drawFrames() {
     const model = await plugin.builders.structure.createModel(trajectory);
     const structure = await plugin.builders.structure.createStructure(model);
     await plugin.builders.structure.representation.addRepresentation(structure, {
-      type: 'spacefill',
+      type,
       color: 'uniform',
       colorParams: { value: Color(0x00ff00) },
       typeParams: {
+        // a mesh is cut open as an impostor is with its cap drawn
+        ...(type === 'molecular-surface' ? { solidInterior: true } : {}),
         interior: {
           color: Color(0xff0000),
           colorStrength: 1,
@@ -114,30 +117,49 @@ async function drawFrames() {
       },
       0,
     );
+    const empty = new Uint8ClampedArray(0);
     canvas.camera.setFixedClip({ near: 12, far: 1e6 });
-    const huge = await frames(3);
+    const huge = all ? await frames(3) : empty;
     canvas.camera.setFixedClip({ near: 12, far: 110 });
     const far = await frames(3);
     canvas.camera.setFixedClip({ near: 12, far: 50 });
     const near = await frames(3);
     setOcclusion(false);
-    const plain = await frames(3);
+    const plain = all ? await frames(3) : empty;
     return { near, far, huge, plain };
   } finally {
     plugin.dispose();
   }
 }
 
-/** the frames, drawn once for the file's tests */
+/** the frames of the atoms, drawn once for the file's medium tests (the quick one draws its two) */
 let drawn: ReturnType<typeof drawFrames> | undefined;
-const getFrames = () => (drawn ??= drawFrames());
+const getFrames = () => (drawn ??= drawFrames('spacefill', true));
+
+/** of `plain`'s pixels cut open (red) how many `occluded` changes, and how much darker the surface (green) is in it */
+function getCut(occluded: Uint8ClampedArray, plain: Uint8ClampedArray) {
+  let interior = 0;
+  let changed = 0;
+  let surface = 0;
+  let surfaceSum = 0;
+  for (let i = 0; i < plain.length; i += 4) {
+    if (plain[i] > 40 && plain[i + 1] < plain[i] / 2) {
+      ++interior;
+      if (Math.abs(occluded[i] - plain[i]) > 2) ++changed;
+    } else if (plain[i + 1] > 40 && plain[i] < plain[i + 1] / 2) {
+      ++surface;
+      surfaceSum += plain[i + 1] - occluded[i + 1];
+    }
+  }
+  return { interior, changed, surface, darker: surface > 0 ? surfaceSum / surface : 0 };
+}
 
 describe.skipIf(!WebGPU.module)('occlusion on a surface close to the near plane on WebGPU', () => {
   // the blur reads the packed view z, the near plane's a marker for the clipped (no occlusion): a surface at a depth
   // that packs to the marker (once 255/256 of the range) has a thin unoccluded line along it, at another place for
   // another far plane. The surface is occluded the same wherever the far plane is
   it('is occluded the same for any far plane', async () => {
-    const { near, far } = await getFrames();
+    const { near, far } = await drawFrames('spacefill', false);
     expect(new Set(near).size).toBeGreaterThan(16);
     let max = 0;
     for (let i = 0; i < near.length; ++i) max = Math.max(max, Math.abs(near[i] - far[i]));
@@ -146,38 +168,40 @@ describe.skipIf(!WebGPU.module)('occlusion on a surface close to the near plane 
 
   // the blur and the upsampling compare view z by the packed depth's steps: 24 bits, 0.06 Å of a range of 1000000 Å
   // (16 bits: 15 Å, the occlusion blurred across the atoms and past their edges)
-  it('is occluded the same in a scene of 100 µm', async () => {
+  it('is occluded the same in a scene of 100 µm', { tags: ['medium'] }, async () => {
     const { near, huge } = await getFrames();
     let count = 0;
     for (let i = 0; i < near.length; ++i) {
       if (Math.abs(near[i] - huge[i]) > 8) ++count;
     }
-    // about 20 values of the frame, the largest 32; 16 bits: 2300, the largest 164
+    // about 40 values of the frame, the largest 32, at the atoms' edges: the upsampling and the blur weigh a texel by
+    // its depth's difference, which a step of 0.06 Å rounds. 16 bits: 2300, the largest 164
     expect(count).toBeLessThan(200);
   });
 
   // the interiors of the atoms the near plane clips (red) are not occluded, the atoms' surfaces (green) are: the blur
   // skips the near plane's texels, and the upsampling takes them for a pixel at the near plane (their depth unpacks to
   // it). A few pixels at an interior's edge take a surface's texel (the occlusion at half the size)
-  it('leaves the interiors of clipped atoms unoccluded', async () => {
+  it('leaves the interiors of clipped atoms unoccluded', { tags: ['medium'] }, async () => {
     const { near, plain } = await getFrames();
-    let interior = 0;
-    let occluded = 0;
-    let surface = 0;
-    let surfaceSum = 0;
-    for (let i = 0; i < plain.length; i += 4) {
-      if (plain[i] > 40 && plain[i + 1] < plain[i] / 2) {
-        ++interior;
-        if (Math.abs(near[i] - plain[i]) > 2) ++occluded;
-      } else if (plain[i + 1] > 40 && plain[i] < plain[i + 1] / 2) {
-        ++surface;
-        surfaceSum += plain[i + 1] - near[i + 1];
-      }
-    }
+    const { interior, changed, surface, darker } = getCut(near, plain);
     expect(interior).toBeGreaterThan(1000);
     expect(surface).toBeGreaterThan(1000);
-    // about 30 pixels; some 900 with the marker unpacking to a depth off the near plane, 1000 with its texels blurred
-    expect(occluded).toBeLessThan(0.05 * interior);
-    expect(surfaceSum / surface).toBeGreaterThan(16);
+    // about 60 pixels; some 900 with the marker unpacking to a depth off the near plane, 1000 with its texels blurred
+    expect(changed).toBeLessThan(0.05 * interior);
+    expect(darker).toBeGreaterThan(16);
+  });
+
+  // a mesh's cap is drawn farther behind the near plane than an impostor's interior (1e-4 of its distance, its depth
+  // 1e-4 towards its face's): the depth from which a pixel is what the plane clips follows the projection
+  // (`getSsaoNearClipDepth`). With an impostor's depth for it the cap takes the occlusion of the surface at its edges
+  it('leaves the cap of a clipped surface unoccluded', { tags: ['medium'] }, async () => {
+    const { near, plain } = await drawFrames('molecular-surface', true);
+    const { interior, changed, surface, darker } = getCut(near, plain);
+    expect(interior).toBeGreaterThan(10000);
+    expect(surface).toBeGreaterThan(300);
+    // 18 pixels of 14263; 258 with the depth of an impostor's interior
+    expect(changed).toBeLessThan(0.005 * interior);
+    expect(darker).toBeGreaterThan(12);
   });
 });

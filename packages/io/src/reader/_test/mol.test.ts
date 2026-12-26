@@ -195,6 +195,18 @@ describe('mol reader', () => {
     expect(atoms.formal_charge.value(2)).toBe(0);
     expect(atoms.formal_charge.value(3)).toBe(0);
   });
+  it('charges after an atom alias', async () => {
+    const text = MolStringWithPropertyBlockCharge.replace('M  CHG', 'A    1\nR\nM  CHG');
+    const parsed = await parseMol(text).run();
+    if (parsed.isError) throw new Error(parsed.message);
+    const { formalCharges } = parsed.result;
+    const original = await parseMol(MolStringWithPropertyBlockCharge).run();
+    if (original.isError) throw new Error(original.message);
+
+    expect(formalCharges.atomIdx.rowCount).toBeGreaterThan(0);
+    expect(plainResult(parsed)).toEqual(plainResult(original));
+  });
+
   it('APO property', async () => {
     const parsed = await parseMol(MolStringWithAPOProperty).run();
     if (parsed.isError) {

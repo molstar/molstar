@@ -212,6 +212,8 @@ fn getLevelTexel(cell: vec2<f32>, level: i32) -> vec2<f32> {
 var<private> depthSize: vec2<f32>;
 var<private> invDepthSize: vec2<f32>;
 var<private> invTexSize: vec2<f32>;
+// from which window depth a pixel is what the near plane clips
+var<private> nearClipDepth: f32;
 
 /**
  * a sample's opaque depth (z): of the level of its distance (\`getSampleLevel\`, 0 the full depth), its frame's cell; in a
@@ -298,7 +300,7 @@ fn viewNormalAtPixelPositionAccurate(vpos: vec2<f32>, transparentFlag: i32) -> v
     // a side whose neighbour is no surface (the background, or what the near plane clips: its depth the plane's) is the
     // last choice, of two such the same one: their difference is not a slope, and which is the smaller changes with
     // the far plane (the background's depth is 0 whatever it is)
-    let clip = vec2<f32>(SsaoNearClipDepth);
+    let clip = vec2<f32>(nearClipDepth);
     let none = vec2<f32>(4.0);
     // (one two pixels away that is no surface: not extrapolated from, the pixel's own depth in its place)
     let hFar = select(H.zw, vec2<f32>(c), (H.zw == vec2<f32>(0.0)) | (H.zw >= clip));
@@ -346,7 +348,7 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
             let read = readSampleDepth(coords, level);
             if (!isBackground(read.z)) {
                 let z = surfaceZAtSample(read.xy, read.z, sampleViewPos, planeGradient);
-                sampleOcc = step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - z.y));
+                sampleOcc = step(sampleViewPos.z + uObject.uSampleBias, z.x) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - z.y));
             }
     #if defined(dIllumination)
         }
@@ -355,7 +357,7 @@ fn sampleOcclusion(sampleViewPos: vec3<f32>, coords: vec2<f32>, selfCoords: vec2
         let readTransparent = readSampleDepthTransparentWithAlpha(coords, level);
         if (!isBackground(readTransparent.z)) {
             let z = surfaceZAtSample(readTransparent.xy, readTransparent.z, sampleViewPos, planeGradient);
-            sampleOcc = max(sampleOcc, step(sampleViewPos.z + 0.025, z.x) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - z.y)) * readTransparent.w);
+            sampleOcc = max(sampleOcc, step(sampleViewPos.z + uObject.uSampleBias, z.x) * smootherstep(0.0, 1.0, radius / abs(selfViewZ - z.y)) * readTransparent.w);
         }
     #endif
     return sampleOcc;
@@ -366,6 +368,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     // the sizes the samples' reads share, once a fragment
     depthSize = uObject.uTexSize / (2.0 * uObject.uSampleShift + 1.0);
     invDepthSize = 1.0 / depthSize;
+    nearClipDepth = getSsaoNearClipDepth(uObject.uProjection, uObject.uNear, uObject.uFar);
     invTexSize = 1.0 / uObject.uTexSize;
     // at the center of a full-resolution pixel (uSampleShift)
     let selfCoords = (in.position.xy + uObject.uSampleShift) / uObject.uTexSize;
@@ -378,12 +381,14 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4<f32> {
     let selfViewPos = viewPos(selfCoords, selfDepth);
     // the view z for the blur and the upsampling, linear in 24 bits (\`packSsaoViewZ\`): a constant view z precision,
     // unlike the window depth
-    let selfPackedDepth = packSsaoViewZ(selfViewPos.z, uObject.uNear, uObject.uFar, selfDepth >= SsaoNearClipDepth);
+    let selfPackedDepth = packSsaoViewZ(selfViewPos.z, uObject.uNear, uObject.uFar, selfDepth >= nearClipDepth);
 
     // the pattern of the GLSL program, from pixels with a bottom-left origin, the frame's (uFrameOffset: a tile of an
     // image's offset in it)
     let randomVec = vec3<f32>(getKernelRotation(vec2<f32>(in.position.x, ceil(uObject.uTexSize.y) - in.position.y) + uObject.uFrameOffset), 0.0);
-    let tangent = normalize(randomVec - selfViewNormal * dot(randomVec, selfViewNormal));
+    // a normal along the kernel's direction (both in the screen plane) leaves no tangent: the one across them
+    let across = randomVec - selfViewNormal * dot(randomVec, selfViewNormal);
+    let tangent = normalize(select(across, cross(selfViewNormal, vec3<f32>(0.0, 0.0, 1.0)), dot(across, across) < 1e-8));
     let bitangent = cross(selfViewNormal, tangent);
     let TBN = mat3x3<f32>(tangent, bitangent, selfViewNormal);
 

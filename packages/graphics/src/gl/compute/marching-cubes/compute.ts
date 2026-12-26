@@ -2,7 +2,6 @@
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
- * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Vec3 } from '@molstar/core/math/linear-algebra';
@@ -146,7 +145,7 @@ export const McArenaAllocateSchema = {
   uPageShift: UniformSpec('i'),
   uTableBase: UniformSpec('i'),
   table: StorageBufferSpec('u32', 'read-write'),
-  free: StorageBufferSpec('atomic<u32>', 'read-write'),
+  free: StorageBufferSpec('u32', 'read-write'),
   /** per page its index in its surface's table, written where assigned (`VertexArena.pageIndex`) */
   pageIndex: StorageBufferSpec('u32', 'read-write'),
   drawArgs: StorageBufferSpec('u32', 'read-write'),
@@ -178,7 +177,7 @@ export const McArenaEmitOutput = {
 export const McArenaFreeSchema = {
   uTableBase: UniformSpec('i'),
   table: StorageBufferSpec('u32', 'read-write'),
-  free: StorageBufferSpec('atomic<u32>', 'read-write'),
+  free: StorageBufferSpec('u32', 'read-write'),
 };
 
 export const McArenaTailSchema = {
@@ -200,7 +199,7 @@ export const McArenaAllocateSegmentsSchema = {
   uItemVertices: UniformSpec('i'),
   uPageShift: UniformSpec('i'),
   table: StorageBufferSpec('u32', 'read-write'),
-  free: StorageBufferSpec('atomic<u32>', 'read-write'),
+  free: StorageBufferSpec('u32', 'read-write'),
   pageIndex: StorageBufferSpec('u32', 'read-write'),
 };
 
@@ -218,7 +217,7 @@ export const McArenaResetSegmentsSchema = {
 export const McArenaPushSchema = {
   uFirst: UniformSpec('i'),
   uCount: UniformSpec('i'),
-  free: StorageBufferSpec('atomic<u32>', 'read-write'),
+  free: StorageBufferSpec('u32', 'read-write'),
 };
 
 export type IsosurfaceInput =

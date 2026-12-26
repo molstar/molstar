@@ -361,12 +361,15 @@ fn main(
  * instance count the render item's; of triangles indexed, the range's first index); the box of the positions, the
  * range's first triangle and the vertex capacity into the table
  */
-/**
- * The allocation of a surface (\`mc-arena-allocate\`, of each unit of a batch), its drawn count returned. The free stack
- * by atomics (all its kernels bind it): the units of a batch pop it in a loop, whose plain read of \`free[0]\` Apple's
- * Metal compiler lifts out (units then share pages: \`wgsl-conventions.md\`, Control flow and loops)
- */
+/** The allocation of a surface (\`mc-arena-allocate\`, of each unit of a batch), its drawn count returned */
 const mc_arena_allocate_table_wgsl = /* wgsl */ `
+/**
+ * the free stack's size (\`free[0]\`), read once before the first unit and written once after the last: not through the
+ * buffer from one unit to the next, where Metal's compiler (macOS 26, Apple M4) reads the size of before the loop: each
+ * unit then took the pages of the first again (two surfaces in one page), those a unit returned lost
+ */
+var<private> gFreeCount: u32;
+
 fn allocateTable(
     vertexCapacity: u32,
     // its range of the arena's triangle buffer (reserved on the CPU), not the buffer's length
@@ -384,16 +387,16 @@ fn allocateTable(
     let needVertices = min(wantedVertices, vertexCapacity);
     var status = select(0u, 1u, wantedVertices > vertexCapacity || triangleCount > triangleCapacity);
     var haveVertices = table[tableBase() + TablePages];
-    var freeCount = atomicLoad(&free[0]);
+    var freeCount = gFreeCount;
     // the surplus back first
     for (var i = needVertices; i < haveVertices; i++) {
         freeCount += 1u;
-        atomicStore(&free[freeCount], table[tableBase() + TableHeader + i]);
+        free[freeCount] = table[tableBase() + TableHeader + i];
     }
     haveVertices = min(haveVertices, needVertices);
     let takeVertices = min(needVertices - haveVertices, freeCount);
     for (var i = 0u; i < takeVertices; i++) {
-        let page = atomicLoad(&free[freeCount - i]);
+        let page = free[freeCount - i];
         table[tableBase() + TableHeader + haveVertices + i] = page;
         // the inverse of the table: a vertex's index in its surface from its slot (\`iso_local_index_wgsl\`)
         pageIndex[page] = haveVertices + i;
@@ -403,7 +406,7 @@ fn allocateTable(
     if (haveVertices < needVertices) {
         status = 1u;
     }
-    atomicStore(&free[0], freeCount);
+    gFreeCount = freeCount;
     let itemVertices = u32(uParams.uItemVertices);
     var drawn = min(triangleCount, triangleCapacity) * itemVertices;
     if (haveVertices < wantedVertices) {
@@ -437,6 +440,7 @@ ${mc_arena_allocate_table_wgsl}
 @compute @workgroup_size(1)
 fn main() {
     let triangleBase = u32(uParams.uTriangleBase);
+    gFreeCount = free[0];
     let drawn = allocateTable(
         u32(uParams.uVertexCapacity),
         triangleBase,
@@ -444,6 +448,7 @@ fn main() {
         uParams.uBoxMin,
         uParams.uBoxStep,
     );
+    free[0] = gFreeCount;
     // triangles drawn indexed (count, instances, first index, base vertex, first instance), lines unindexed (count,
     // instances, first vertex, first instance)
     drawArgs[0] = drawn;
@@ -469,6 +474,7 @@ fn tableWord(i: u32) -> u32 {
 @compute @workgroup_size(1)
 fn main() {
     let itemVertices = u32(uParams.uItemVertices);
+    gFreeCount = free[0];
     for (var s = 0u; s < u32(uParams.uSegments); s++) {
         gTableBase = segmentWord(s, SegTable);
         if (gTableBase == SegNoTable) {
@@ -488,6 +494,7 @@ fn main() {
         }
         table[out + SegmentOutFirstIndex] = select(0u, triangleBase * 3u, itemVertices == 3u);
     }
+    free[0] = gFreeCount;
 }
 `;
 
@@ -814,13 +821,13 @@ ${mc_arena_common_wgsl}
 
 @compute @workgroup_size(1)
 fn main() {
-    var freeCount = atomicLoad(&free[0]);
+    var freeCount = free[0];
     let vertexPages = table[tableBase() + TablePages];
     for (var i = 0u; i < vertexPages; i++) {
         freeCount += 1u;
-        atomicStore(&free[freeCount], table[tableBase() + TableHeader + i]);
+        free[freeCount] = table[tableBase() + TableHeader + i];
     }
-    atomicStore(&free[0], freeCount);
+    free[0] = freeCount;
     table[tableBase() + TableCount] = 0u;
     table[tableBase() + TablePages] = 0u;
     table[tableBase() + TableStatus] = 0u;
@@ -902,11 +909,11 @@ fn main(
 export const mc_arena_push_wgsl = /* wgsl */ `
 @compute @workgroup_size(1)
 fn main() {
-    var freeCount = atomicLoad(&free[0]);
+    var freeCount = free[0];
     for (var i = 0u; i < u32(uParams.uCount); i++) {
         freeCount += 1u;
-        atomicStore(&free[freeCount], u32(uParams.uFirst) + i);
+        free[freeCount] = u32(uParams.uFirst) + i;
     }
-    atomicStore(&free[0], freeCount);
+    free[0] = freeCount;
 }
 `;
