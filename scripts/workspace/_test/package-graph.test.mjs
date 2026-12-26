@@ -16,6 +16,7 @@ function published(name, path, extra = {}) {
     name,
     version,
     description: name,
+    keywords: ['molstar'],
     license: 'MIT',
     repository: { type: 'git', url: RepositoryUrl, directory: path },
     engines: { node: NodeEngine },
@@ -91,7 +92,11 @@ describe('release rules', () => {
       [
         'viewer',
         'app',
-        { dependencies: { peered: InternalRange }, publishConfig: { access: 'public', tag: 'latest' } },
+        {
+          dependencies: { peered: InternalRange },
+          publishConfig: { access: 'public', tag: 'latest' },
+          keywords: ['protein'],
+        },
       ],
     ]);
     const errors = check(graph).join('\n');
@@ -102,6 +107,7 @@ describe('release rules', () => {
     expect(errors).toContain('ext: plugin is a library an extension plugs into');
     expect(errors).toContain('viewer: depends on peered, which takes core as a peer; declare core too');
     expect(errors).toContain('viewer: publishConfig.tag should be dev');
+    expect(errors).toContain('viewer: keywords should have molstar');
   });
 
   it('refuses a dependency cycle of any kind, one closed by a dev dependency too', () => {

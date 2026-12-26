@@ -22,8 +22,12 @@ coverage/
 .claude/
 
 # Generated from the code (command-language's src/_test/scope-spec.test.ts)
+packages/extensions/command-language/_spec/chimerax.md
 packages/extensions/command-language/_spec/pymol.md
 packages/extensions/command-language/_spec/vmd.md
 
 # Seq*: the development scaffold is agent context, never formatted.
 .scaffolds/
+
+# Pages of other projects, byte for byte (smoke/pages/README.md)
+smoke/pages/*.html

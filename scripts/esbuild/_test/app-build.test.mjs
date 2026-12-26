@@ -5,7 +5,8 @@
  */
 
 // A fixture app built by `app.mjs` (a fixture workspace by `--root`): a module worker whose library is a lazy chunk of
-// its own, a classic worker beside it, a dependency's `.wasm` copied, and the third-party licences listed.
+// its own, a classic worker beside it, a dependency's `.wasm` copied, and the third-party licences listed. And one whose
+// start is merged.
 
 import { spawnSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
@@ -14,6 +15,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startFiles } from '../start-closure.mjs';
 
 const script = path.resolve(import.meta.dirname, '../app.mjs');
 // (module (func (export "add") (param i32 i32) (result i32) local.get 0 local.get 1 i32.add))
@@ -37,7 +39,13 @@ beforeAll(async () => {
   root = await realpath(await mkdtemp(path.join(tmpdir(), 'molstar-app-build-')));
   await files(root, {
     'version.json': { version: '0.0.0-fixture' },
-    'scripts/workspace/inventory.json': { packages: [{ name: 'fixture-app', path: 'apps/fixture', kind: 'app' }] },
+    'scripts/workspace/inventory.json': {
+      packages: [
+        { name: 'fixture-app', path: 'apps/fixture', kind: 'app' },
+        { name: 'merged-app', path: 'apps/merged', kind: 'app' },
+        { name: '@fixture/late', path: 'packages/late', kind: 'library' },
+      ],
+    },
     'apps/fixture/package.json': {
       name: 'fixture-app',
       dependencies: { 'fixture-lib': '1.0.0', 'fixture-wasm': '1.0.0' },
@@ -48,6 +56,45 @@ beforeAll(async () => {
         copy: { 'add.wasm': 'fixture-wasm/add.wasm' },
       },
     },
+    'apps/merged/package.json': {
+      name: 'merged-app',
+      molstar: { format: 'esm', filename: 'index.js', mergeStart: true },
+    },
+    'apps/merged/tsconfig.json': { compilerOptions: { target: 'es2022' } },
+    // `a` for both lazy parts, `b` for one, `c` for the start alone: three chunks where they are not merged; `a` and `b`
+    // import each other
+    'apps/merged/src/index.ts': `import { b } from './b.js';
+import { c } from './c.js';
+const said: string[] = (globalThis as any).said;
+said.push('index', b(), c());
+export const both = async () => [(await import('./one.js')).one, (await import('./two.js')).default, (await import('./old.cjs')).default.old];
+`,
+    'apps/merged/src/a.ts':
+      "import { b } from './b.js';\n(globalThis as any).said.push('a');\nexport const a = { n: 1 };\nexport const viaB = () => b();\n",
+    'apps/merged/src/b.ts':
+      "import { a } from './a.js';\n(globalThis as any).said.push('b');\nexport const b = () => `b${a.n}`;\n",
+    'apps/merged/src/c.ts': "(globalThis as any).said.push('c');\nexport const c = () => 'c1';\n",
+    'apps/merged/src/one.ts': "import { a } from './a.js';\nexport const one = ++a.n;\n",
+    'apps/merged/src/two.ts':
+      "import { a } from './a.js';\nimport { b } from './b.js';\nexport default `${a.n} ${b()}`;\n",
+    'apps/merged/src/old.cjs': "module.exports = { old: 'cjs' };\n",
+    // a library with a small entry of a CDN's, whose one late module is what is merged
+    'packages/late/package.json': {
+      name: '@fixture/late',
+      molstar: {
+        entry: 'src/index.ts',
+        format: 'esm',
+        filename: 'late.js',
+        mergeStart: 'src/draw.ts',
+        bareAddress: 'any-address.js',
+      },
+    },
+    'packages/late/tsconfig.json': { compilerOptions: { target: 'es2022' } },
+    'packages/late/src/index.ts': "export const draw = async () => (await import('./draw.js')).draw();\n",
+    'packages/late/src/draw.ts':
+      "import { a } from './a.js';\nexport const draw = async () => [a.n, (await import('./more.js')).more];\n",
+    'packages/late/src/a.ts': 'export const a = { n: 1 };\n',
+    'packages/late/src/more.ts': "import { a } from './a.js';\nexport const more = ++a.n;\n",
     'apps/fixture/tsconfig.json': { compilerOptions: { target: 'es2022' } },
     'apps/fixture/src/shared.ts': 'export const twice = (x: number) => 2 * x;\n',
     'apps/fixture/src/index.ts':
@@ -140,5 +187,102 @@ describe("an app's worker and a dependency's binary, built beside its entries", 
     expect(licences).toContain(
       'fixture-wasm 1.0.0\nLicence: Apache-2.0\nShipped: copied as add.wasm\n\n--- LICENSE ---\nThe fixture binary licence.',
     );
+  });
+});
+
+describe('an app whose start is merged (viewer › The app › The start)', { tags: ['medium'] }, () => {
+  it('its static code is one chunk beside the entry, evaluated in order, shared with its lazy parts', async () => {
+    const args = [script, 'apps/merged', '--prd', '--metafile', '--root', root];
+    const run = spawnSync(process.execPath, args, { encoding: 'utf8' });
+    expect(run.status, run.stderr).toBe(0);
+    const out = path.join(root, 'apps/merged/build');
+    const meta = JSON.parse(await readFile(path.join(out, 'index.meta.json'), 'utf8'));
+    const start = startFiles(meta, 'apps/merged/build/index.js');
+    const withSources = start.filter((f) => Object.keys(meta.outputs[f].inputs).some((i) => i.startsWith('apps/')));
+    expect(withSources).toHaveLength(1);
+    expect(Object.keys(meta.outputs[withSources[0]].inputs).sort()).toEqual(
+      ['a', 'b', 'c', 'index'].map((n) => `apps/merged/src/${n}.ts`),
+    );
+
+    await writeFile(path.join(out, 'package.json'), '{ "type": "module" }');
+    globalThis.said = [];
+    try {
+      const { both } = await import(/* @vite-ignore */ pathToFileURL(path.join(out, 'index.js')).href);
+      expect(globalThis.said).toEqual(['a', 'b', 'c', 'index', 'b1', 'c1']);
+      // one instance of `a`, the start's: what a lazy part changes, all see
+      expect(await both()).toEqual([2, '2 b2', 'cjs']);
+      expect(globalThis.said).toHaveLength(6);
+    } finally {
+      delete globalThis.said;
+    }
+  });
+
+  const merged = (...more) =>
+    spawnSync(process.execPath, [script, 'apps/merged', '--prd', '--root', root, ...more], { encoding: 'utf8' });
+  const source = (name) => path.join(root, 'apps/merged', name);
+  const built = async () => (await readdir(source('build/chunks'))).sort();
+  /** Runs `then` with the fixture's files as `changed`, and puts them back. */
+  const withFiles = async (changed, then) => {
+    const was = {};
+    for (const name of Object.keys(changed)) was[name] = await readFile(source(name), 'utf8').catch(() => undefined);
+    await files(source('.'), changed);
+    try {
+      return await then();
+    } finally {
+      for (const [name, text] of Object.entries(was))
+        await (text === undefined ? rm(source(name)) : writeFile(source(name), text));
+    }
+  };
+
+  it('a change of the start renames the start alone, one of a lazy part it and the start', async () => {
+    expect(merged().status).toBe(0);
+    const before = await built();
+    const gone = async () => {
+      expect(merged().status).toBe(0);
+      const after = await built();
+      expect(after).toHaveLength(before.length);
+      return before.filter((f) => !after.includes(f)).map((f) => f.replace(/-[^-]+$/, ''));
+    };
+    const c = "(globalThis as any).said.push('c');\nexport const c = () => 'c2';\n";
+    expect(await withFiles({ 'src/c.ts': c }, gone)).toEqual(['chunk']);
+    const two = "import { a } from './a.js';\nimport { b } from './b.js';\nexport default `${b()} ${a.n}`;\n";
+    expect((await withFiles({ 'src/two.ts': two }, gone)).sort()).toEqual(['chunk', 'two']);
+  });
+
+  it('refuses a start that awaits at its top level: a lazy part it awaits would wait for it', async () => {
+    const c = "export const c = () => 'c1';\nexport const late = await import('./one.js');\n";
+    const run = await withFiles({ 'src/c.ts': c }, () => merged());
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('a module of the start has a top-level await');
+  });
+
+  it("refuses a module worker that shares a lazy module with the page: the page's start would run in it", async () => {
+    const manifest = JSON.parse(await readFile(source('package.json'), 'utf8'));
+    manifest.molstar.workers = { 'worker.js': { entry: 'src/worker.ts', type: 'module' } };
+    const run = await withFiles(
+      { 'package.json': JSON.stringify(manifest), 'src/worker.ts': "self.onmessage = () => import('./one.js');\n" },
+      () => merged(),
+    );
+    expect(run.status).not.toBe(0);
+    expect(run.stderr).toContain('build/worker.js shares a lazy module with the page');
+  });
+});
+
+describe('a small entry that loads the rest late (`@molstar/mvs-stories`, The element)', { tags: ['medium'] }, () => {
+  it('its start is itself, the late module one chunk; the bare address imports it by its whole path', async () => {
+    const args = [script, 'packages/late', '--prd', '--metafile', '--root', root];
+    const run = spawnSync(process.execPath, args, { encoding: 'utf8' });
+    expect(run.status, run.stderr).toBe(0);
+    const out = path.join(root, 'packages/late/build');
+    const { outputs } = JSON.parse(await readFile(path.join(out, 'late.meta.json'), 'utf8'));
+    expect(startFiles({ outputs }, 'packages/late/build/late.js')).toEqual(['packages/late/build/late.js']);
+    const sources = Object.values(outputs).map((o) => Object.keys(o.inputs).sort());
+    expect(sources).toContainEqual(['packages/late/src/a.ts', 'packages/late/src/draw.ts']);
+    expect(await readFile(path.join(out, 'any-address.js'), 'utf8')).toBe(
+      "import 'https://cdn.jsdelivr.net/npm/@fixture/late@0.0.0-fixture/build/late.js';\n",
+    );
+    await writeFile(path.join(out, 'package.json'), '{ "type": "module" }');
+    const { draw } = await import(/* @vite-ignore */ pathToFileURL(path.join(out, 'late.js')).href);
+    expect(await draw()).toEqual([1, 2]);
   });
 });

@@ -145,7 +145,9 @@ for (const pkg of publicPackages) {
       const tsx = tsxBehindTsWildcard(manifest.exports ?? {}, sources);
       for (const found of tsx) errors.push(tsxExportMessage(pkg.name, found));
       const reported = new Set(tsx.map((found) => found.key));
-      for (const [key, value] of Object.entries(expandExports(manifest.exports ?? {}, files))) {
+      // a bundle for a CDN (`build/`) is the app build's, after this: the pack reads it (`pack.mjs`)
+      const own = Object.entries(manifest.exports ?? {}).filter(([, target]) => target !== './build/*');
+      for (const [key, value] of Object.entries(expandExports(Object.fromEntries(own), files))) {
         if (reported.has(key)) continue;
         for (const target of exportTargets(value)) validateExport(pkg, key, target, fromSource);
       }

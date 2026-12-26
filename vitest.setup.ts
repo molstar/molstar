@@ -56,6 +56,7 @@ type DomBaseline = {
   root: Map<string, string>;
   body: Map<string, string>;
   head: Set<Node>;
+  own: Set<PropertyKey>;
   matchMedia: PropertyDescriptor | undefined;
 };
 const DomBaselineKey = Symbol.for('molstar.test.domBaseline');
@@ -67,6 +68,7 @@ const domBaseline = (): DomBaseline | undefined => {
     root: attributes(document.documentElement),
     body: attributes(document.body),
     head: new Set(document.head.childNodes),
+    own: new Set(Reflect.ownKeys(document)),
     matchMedia: Object.getOwnPropertyDescriptor(window, 'matchMedia'),
   };
   return g[DomBaselineKey];
@@ -107,9 +109,11 @@ function restoreAttributes(el: Element, base: Map<string, string>) {
 /**
  * The shared document as the worker's first file found it: the root's and the body's attributes (a theme, a class, an
  * inline style and its custom properties, color-scheme), the body emptied, the head's nodes a file added (a `<style>`,
- * a `<link>`), the focus, a `matchMedia` set by hand. Not the UI's styles: `@molstar/ui`'s registry counts who adopted
- * them (`adoptStyles`, `releaseStyles`; its `<style data-msui-styles>` and its adopted sheet), and a view disposed above
- * releases its own; taken away here, the registry would think them still there.
+ * a `<link>`) taken out and those it took out put back (the rule that shows a popover: without it no menu takes the
+ * focus), what it defined on the document itself (`hidden`), the focus, a `matchMedia` set by hand. Not the UI's
+ * styles: `@molstar/ui`'s registry counts who adopted them (`adoptStyles`, `releaseStyles`; its
+ * `<style data-msui-styles>` and its adopted sheet), and a view disposed above releases its own; taken away here, the
+ * registry would think them still there.
  */
 function resetDocument() {
   const base = domBaseline();
@@ -119,6 +123,8 @@ function resetDocument() {
   restoreAttributes(document.body, base.body);
   for (const node of [...document.head.childNodes])
     if (!base.head.has(node) && !(node instanceof Element && node.hasAttribute('data-msui-styles'))) node.remove();
+  for (const node of base.head) if (node.parentNode !== document.head) document.head.append(node);
+  for (const name of Reflect.ownKeys(document)) if (!base.own.has(name)) Reflect.deleteProperty(document, name);
   (document.activeElement as HTMLElement | null)?.blur?.();
   if (base.matchMedia) Object.defineProperty(window, 'matchMedia', base.matchMedia);
   else delete (window as { matchMedia?: unknown }).matchMedia;

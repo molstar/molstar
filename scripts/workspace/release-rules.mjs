@@ -16,8 +16,9 @@
  *    (`peerDependenciesMeta`) is the dependent's choice: an extension's Struct* entry.
  * 6. A public package's external runtime ranges are ranges, not exact versions (`catalog:` read from
  *    `pnpm-workspace.yaml`), unless `ExactPins` says why: a consumer's copy is shared with ours.
- * 7. Every public package carries what npm shows and needs: a description, `MIT`, `repository.directory`, `engines.node`,
- *    `publishConfig` (`access: public`, the version's dist-tag), a README and a LICENSE.
+ * 7. Every public package carries what npm shows and needs: a description, keywords (`molstar` among them), `MIT`,
+ *    `repository.directory`, `engines.node`, `publishConfig` (`access: public`, the version's dist-tag), a README and a
+ *    LICENSE.
  * 8. No cycle among the dependencies of any kind, dev ones too: a test that needs a package above its own lives in that
  *    package (or in one above both), unless `DevCycles` says why.
  */
@@ -142,6 +143,7 @@ export function checkReleaseRules(graph, options) {
 
     // 7. what npm shows and needs
     if (!manifest.description) errors.push(`${node.name}: no description`);
+    if (!manifest.keywords?.includes('molstar')) errors.push(`${node.name}: keywords should have molstar`);
     if (manifest.license !== 'MIT') errors.push(`${node.name}: license should be MIT (found ${manifest.license})`);
     const repository = manifest.repository;
     if (!repository || repository.url !== RepositoryUrl || repository.directory !== node.path)

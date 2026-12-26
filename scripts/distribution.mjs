@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as sass from 'sass';
 import { sassPlugin } from 'esbuild-sass-plugin';
+import { buildView } from './view-distribution.mjs';
 import { resolveExport as resolveExportMap } from './workspace/exports.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -278,4 +279,5 @@ const classicViewerCss = path.join(root, 'apps/viewer/build/molstar.css');
 if (!(await exists(path.join(esmDestination, 'viewer.css'))) && (await exists(classicViewerCss))) {
   await fs.copyFile(classicViewerCss, path.join(esmDestination, 'viewer.css'));
 }
+await buildView({ root, outDir: path.join(destination, 'view') });
 console.log(`Staged Viewer and MVS Stories plus browser ESM into ${path.relative(root, destination)}.`);

@@ -5,12 +5,20 @@ on:
     branches: master
     paths:
       - apps/docs/**
+      # the sources its pages quote
+      - examples/struct-*/src/**
+      - examples/*-in-page/src/**
+      - distributions/molstar/README.md
       - pnpm-workspace.yaml
       - '.github/workflows/docs.yml'
   pull_request:
     branches: master
     paths:
       - apps/docs/**
+      # the sources its pages quote
+      - examples/struct-*/src/**
+      - examples/*-in-page/src/**
+      - distributions/molstar/README.md
       - pnpm-workspace.yaml
       - '.github/workflows/docs.yml'
 

@@ -1358,6 +1358,36 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "packages/{core,io,model,graphics}/src/**",
+        "packages/engine/core/src/**",
+        "packages/struct/{plugin,viewer,mvs}/**/src/**",
+        "packages/struct/{plugin,viewer}/src/**",
+        "!**/_test/**",
+        "!**/_stories/**",
+        "!packages/core/src/util/assets-conformance.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "An address may be a stranger's (a session's, a document's): read it through the asset manager, which the read policy judges (`plugin.managers.asset`, `plugin.fetch`).",
+                  "XMLHttpRequest": "Read it through the asset manager, which the read policy judges.",
+                  "Image": "An image's address is a read: resolve it through the asset manager, then decode its bytes.",
+                  "Audio": "A sound's address is a read: resolve it through the asset manager.",
+                  "WebSocket": "No read of an address goes past the asset manager.",
+                  "EventSource": "No read of an address goes past the asset manager."
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "javascript": {

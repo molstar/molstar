@@ -20,6 +20,12 @@
       "port": 1338
     },
     {
+      "name": "struct-viewer",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["scripts/esbuild/app.mjs", "apps/struct-viewer", "--dev", "--port", "1339"],
+      "port": 1339
+    },
+    {
       "name": "docs",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@molstar/docs", "dev", "--port", "4321"],
@@ -42,6 +48,12 @@
       "runtimeExecutable": "python3",
       "runtimeArgs": ["-m", "http.server", "1350", "--directory", "distributions/molstar/build"],
       "port": 1350
+    },
+    {
+      "name": "examples",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "1351", "--directory", "examples"],
+      "port": 1351
     },
     {
       "name": "deploy",

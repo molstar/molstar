@@ -16,7 +16,8 @@ import { sassPlugin } from 'esbuild-sass-plugin';
 import { getBackendSetAlias, getBackendSetPlugin } from './backend-sets.mjs';
 import { sourceJsExtensionPlugin } from './source-js-extension.mjs';
 import { squeezedStylesPlugin } from './squeezed-styles.mjs';
-import { startBytes } from './start-closure.mjs';
+import { checkMergedStart, lazyModules, mergedStartPlugin, steadyNames } from './merged-start.mjs';
+import { startBytes, startFiles, withPreloadLinks } from './start-closure.mjs';
 import { resolveCopy } from './copy.mjs';
 import { collectLicences, formatLicences, LicencesFile } from './licences.mjs';
 import { getOutputFile } from './outputs.mjs';
@@ -114,10 +115,12 @@ const pkgInfo = (p) => {
 /** the browser apps and examples by how they build: esbuild here, or their own builder (`molstar.builder`) */
 const browserPackages = (builder) =>
   (inventory.packages ?? []).filter((p) => {
-    if (!['app', 'example'].includes(p.kind) || (kind && p.kind !== kind)) return false;
+    if (kind && p.kind !== kind) return false;
     const manifestPath = path.join(root, p.path, 'package.json');
     if (!fs.existsSync(manifestPath)) return false;
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    // (a library with a build of its own for a CDN says so by its `molstar.entry`)
+    if (!['app', 'example'].includes(p.kind) && !manifest.molstar?.entry) return false;
     return manifest.molstar?.platform !== 'node' && (manifest.molstar?.builder ?? undefined) === builder;
   });
 const apps = browserPackages(undefined);
@@ -201,6 +204,19 @@ function entryFor(pkg, config) {
   if (fs.existsSync(raw + 'x')) return raw + 'x';
   throw new Error(`${pkg.name}: configured entry does not exist: ${path.relative(root, raw)}`);
 }
+/**
+ * The sources of `molstar.preload`: modules an esm app imports dynamically at every start (`<package>/<subpath>`), asked
+ * for with its start and counted in it. The list is the app's: what a part loads lazily may be every start's here.
+ */
+function preloadSources(pkg) {
+  return (pkg.config.preload ?? []).map((specifier) => {
+    const owner = [...packagesByName.values()].find((p) => specifier.startsWith(`${p.name}/`));
+    const base = owner && `${owner.path}/src/${specifier.slice(owner.name.length + 1)}`;
+    const source = base && [`${base}.ts`, `${base}.tsx`].find((f) => fs.existsSync(path.join(root, f)));
+    if (!source) throw new Error(`${pkg.name}: molstar.preload: no module ${specifier}`);
+    return source;
+  });
+}
 /** `variant`: a name of `molstar.variants`, whose value is the backend set the build keeps (see `backend-sets.mjs`) */
 async function buildPackage(rawPkg, variant) {
   const pkg = pkgInfo(rawPkg),
@@ -214,6 +230,9 @@ async function buildPackage(rawPkg, variant) {
   // `format: "esm"` (the Struct* viewer, viewer › The app): an ES module entry with lazy chunks beside it, loaded by
   // `<script type="module">`; the default is one IIFE file with a global.
   const esm = cfg.format === 'esm';
+  const ahead = preloadSources(pkg);
+  if (ahead.length && !esm) throw new Error(`${pkg.name}: molstar.preload is an esm app's`);
+  if (cfg.mergeStart && !esm) throw new Error(`${pkg.name}: molstar.mergeStart is an esm app's`);
   if (esm && cfg.themes?.length) throw new Error(`${pkg.name}: themes are built as IIFE files; an esm app takes none`);
   // `workers`: output names to entries, each a worker's script beside the app (`workers.mjs`), found by its URL from the
   // page as `images/` are. A classic one is a build of its own (below); a module one (`{ entry, type: 'module' }`, an esm
@@ -296,13 +315,44 @@ async function buildPackage(rawPkg, variant) {
     contexts.push(ctx);
   } else {
     // a production build's metafile always: an ESM entry's budget is on its start closure (below), and the licences
-    const result = built(await esbuild.build({ ...options, metafile: true }));
+    let result;
+    // `molstar.mergeStart`: the start one chunk; a first build, not written, says what is lazy. A source's path: the
+    // start of that module, which a small entry loads late, is the one chunk
+    if (cfg.mergeStart) {
+      const quiet = { ...options, metafile: true, write: false, logLevel: 'error' };
+      const { metafile: first } = await esbuild.build(quiet);
+      const late = typeof cfg.mergeStart === 'string' ? path.resolve(dir, cfg.mergeStart) : undefined;
+      const merged = late ?? entry;
+      const lazy = lazyModules(first, root, [entry, merged, ...moduleWorkers.map((w) => w.in)]);
+      result = await esbuild.build({ ...quiet, plugins: [...options.plugins, mergedStartPlugin(merged, lazy)] });
+      const keyOf = (file) => path.relative(root, file).split(path.sep).join('/');
+      const texts = new Map(result.outputFiles.map((f) => [keyOf(f.path), f.text]));
+      const source = keyOf(merged);
+      const scripts = moduleWorkers.map((w) => `${keyOf(path.join(outdir, w.out))}.js`);
+      await checkMergedStart(result.metafile, texts, source, scripts, esbuild.transform);
+      const steady = late
+        ? { texts, meta: result.metafile }
+        : steadyNames(result.metafile, texts, source, keyOf(outfile));
+      for (const [file, text] of steady.texts) {
+        await fs.promises.mkdir(path.dirname(path.join(root, file)), { recursive: true });
+        await fs.promises.writeFile(path.join(root, file), text);
+      }
+      result = built({ ...result, metafile: steady.meta });
+    } else result = built(await esbuild.build({ ...options, metafile: true }));
     if (metafile)
       await fs.promises.writeFile(
         path.join(outdir, `${path.basename(filename, '.js')}.meta.json`),
         JSON.stringify(result.metafile),
       );
     if (esm) startMeta = result.metafile;
+    // the start's chunks asked for by the page itself (viewer › The app › The start)
+    if (cfg.preload) {
+      const page = path.join(outdir, 'index.html');
+      const files = startFiles(startMeta, path.relative(root, outfile), ahead)
+        .map((f) => path.relative(outdir, path.join(root, f)).split(path.sep).join('/'))
+        .filter((f) => f !== filename);
+      await fs.promises.writeFile(page, withPreloadLinks(await fs.promises.readFile(page, 'utf8'), files));
+    }
   }
   // `single` (the single-file Struct* viewer, viewer › The app): one more entry built as one ES module, its lazy parts inlined
   // (no splitting: esbuild bundles dynamic imports into the file), so a page imports it with no other request.
@@ -350,7 +400,8 @@ async function buildPackage(rawPkg, variant) {
     }
   }
   // Size budgets (app.md §1): a production build fails when a file outgrows its budget (bytes: the app's `budgets.json`,
-  // else `molstar.budgets`). An ESM entry's budget is on what loads at start: the entry (a stub of imports) and every chunk it imports statically.
+  // else `molstar.budgets`). An ESM entry's budget is on what loads at start: the entry, every chunk it imports
+  // statically and what `molstar.preload` names.
   if (!dev) {
     // stale maps of a dev build removed, the build's own kept with `--sourcemap`
     if (!sourcemap) {
@@ -358,7 +409,7 @@ async function buildPackage(rawPkg, variant) {
     }
     const sizeOf = (file) =>
       startMeta && file === filename
-        ? startBytes(startMeta, path.relative(root, path.join(outdir, file)))
+        ? startBytes(startMeta, path.relative(root, path.join(outdir, file)), ahead)
         : fs.statSync(path.join(outdir, file)).size;
     // `budgets.json` beside the manifest (one key per output file; a lane raises its entry in its own commit, so merges
     // do not conflict on the manifest), else `molstar.budgets`
@@ -402,6 +453,12 @@ async function buildPackage(rawPkg, variant) {
       await ctx.watch();
       contexts.push(ctx);
     } else built(await esbuild.build({ ...themeOptions, metafile: true }));
+  }
+  // `bareAddress`: the file a CDN answers a package's bare address with, in place, so a relative import in it would miss:
+  // it imports the entry by its whole address, at this version
+  if (cfg.bareAddress) {
+    const at = `https://cdn.jsdelivr.net/npm/${pkg.name}@${version}/build/${filename}`;
+    await fs.promises.writeFile(path.join(outdir, cfg.bareAddress), `import '${at}';\n`);
   }
   // `copy`: output names to `<package>/<path>`, a dependency's file (a library's `.wasm`) beside the entries under
   // that name (`copy.mjs`): a page or a worker reaches it at a stable URL, as it does a worker's

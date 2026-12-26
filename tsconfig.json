@@ -95,10 +95,52 @@
       "path": "./examples/slim-plugin"
     },
     {
+      "path": "./examples/struct-canvas"
+    },
+    {
+      "path": "./examples/struct-in-page"
+    },
+    {
+      "path": "./examples/struct-less-tabs"
+    },
+    {
+      "path": "./examples/struct-parts"
+    },
+    {
+      "path": "./examples/struct-react-panel"
+    },
+    {
+      "path": "./examples/struct-own-look"
+    },
+    {
+      "path": "./examples/struct-own-words"
+    },
+    {
+      "path": "./examples/struct-density"
+    },
+    {
+      "path": "./examples/struct-mutants"
+    },
+    {
+      "path": "./examples/struct-notebook"
+    },
+    {
+      "path": "./examples/struct-panel"
+    },
+    {
       "path": "./examples/standalone"
     },
     {
       "path": "./examples/ui-react"
+    },
+    {
+      "path": "./examples/parts-in-page"
+    },
+    {
+      "path": "./examples/script-in-page"
+    },
+    {
+      "path": "./examples/view-in-page"
     },
     {
       "path": "./examples/volume-tools"
@@ -146,6 +188,12 @@
       "path": "./packages/extensions/command-language"
     },
     {
+      "path": "./packages/extensions/parts"
+    },
+    {
+      "path": "./distributions/molstar"
+    },
+    {
       "path": "./packages/extensions/model-archive"
     },
     {
@@ -156,6 +204,9 @@
     },
     {
       "path": "./packages/struct/mvs/runtime"
+    },
+    {
+      "path": "./packages/struct/mvs/stories"
     },
     {
       "path": "./packages/extensions/pdbe"
@@ -255,6 +306,9 @@
     },
     {
       "path": "./apps/struct-viewer"
+    },
+    {
+      "path": "./apps/stories-viewer"
     },
     {
       "path": "./packages/seq/examples"
