@@ -375,6 +375,29 @@ describe('the sequence feature', () => {
     expect([v.moving, going() < whole / 2]).toEqual([false, true]);
   });
 
+  it('another structure’s band is a cut to it, also where a focus is there: never a sweep from the last one’s window', async () => {
+    const q = await make();
+    const a = await load1tup(q);
+    const b = (await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1crn.cif')] }))).structures[0];
+    await ok(q.commands.run('sequence.show', { structure: a }));
+    const v = viewerOf(q);
+    v.resize(1000);
+    await v.settle();
+    v.draw();
+    const { address } = v.view.resolved.value!.sections[0];
+    await ok(
+      q.commands.run('focus.set', { target: { select: { address: 'E:120', numbering: 'label' }, structures: [a] } }),
+    );
+    await vi.waitFor(() => expect(v.moving).toBe(false));
+    await ok(q.commands.run('sequence.show', { structure: b }));
+    v.draw();
+    await ok(q.commands.run('sequence.show', { structure: a }));
+    v.draw();
+    const at = v.view.get(address)!;
+    expect(at.end - at.start).toBeLessThan(100);
+    expect([v.moving, v.drawnViewports[address].start]).toEqual([false, at.start]);
+  });
+
   it('a focus cleared returns the band to where it was; one that moved off the structure too; one lost moves nothing', async () => {
     const q = await make();
     const ref = await load1tup(q);

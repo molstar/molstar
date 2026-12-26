@@ -172,6 +172,12 @@ export class ViewerMotion {
     this._request = { request, plan, ...(jumps !== undefined ? { jumps } : {}) };
   }
 
+  /** Another document: what was drawn was the last one's, so its first view is a cut (the sections' names may be the same). */
+  forget(): void {
+    this.end();
+    this.drawnViews.clear();
+  }
+
   /** Ends a running motion where the model is (no frame left over it). */
   end(): void {
     if (!this._request) return;

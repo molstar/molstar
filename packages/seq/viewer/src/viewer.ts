@@ -610,6 +610,7 @@ export class SeqViewer extends ReactiveModel {
     if (this.over) throw new Error('A viewer over another shows its document: load it there');
     // a new document: the story step shown was the old one's (and a full-state step refuses a whole root)
     this.spec.leaveStep();
+    this._motion.forget();
     this._setRoot(root);
     this.view.show(options.view);
     this._checkView(options.view);

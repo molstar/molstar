@@ -146,7 +146,8 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   the model's, requested of the animation port over `view.jumpMs` (240): each section its own view channel, eased in and
   out, its width and letter size geometric and its centre along, a ring's window round its shortest arc (`cyclic` totals
   of the sections that wrap). A host that enters no story step lists the transitions alone (`motion: MotionPart`, in the
-  headless entry). The view is unsettled while it runs; the model is there at once, and hits read the frame drawn.
+  headless entry). A loaded document's first view is a cut (its sections may have the last one's addresses, whose window
+  is no way to it). The view is unsettled while it runs; the model is there at once, and hits read the frame drawn.
   Pointer input (a press, a click, a double-click but of a motion its own second click began, a wheel) first stops a
   motion, a jump's or a story's, or a host's frame, where it is drawn (`stopMotion`: each leading section takes the
   viewport drawn, `setViewport`, the state's spec is shown, and a frame is drawn), so what it hits, the pointer's offset
