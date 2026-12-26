@@ -5,6 +5,8 @@
  */
 
 import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StateTransform } from '@molstar/core/state';
 import { setFSModule } from '@molstar/core/util/data-source';
@@ -333,7 +335,7 @@ describe('failures and order', () => {
   it('a file that cannot be read is said, the rest is there; it is read again when asked', async () => {
     const loud = quiet();
     const plugin = await make();
-    const missing = `/private/tmp/mvs-document-${process.pid}.cif`;
+    const missing = path.join(fs.realpathSync(os.tmpdir()), `mvs-document-${process.pid}.cif`);
     const bad = structure(`file://${missing}`, [show(residue(1))]);
     const good = structure(Files.crn, [show(residue(1))]);
     // in a transaction, as a command runs it: the failed node does not take the rest back
