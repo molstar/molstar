@@ -61,11 +61,13 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
 - `Coordinates` (`coordinates/coordinates.ts`): frames of `x/y/z` with optional cell, velocities, forces and a time:
   each frame's own from the file, never rebuilt from the first interval (runs pause, are joined, change stride), in `ps`
   (DCD, XTC, TRR, NetCDF) or, where the file has no time, in `step` (LAMMPS dumps); `step` when the file says which
-  simulation step a frame is (DCD, LAMMPS dumps), to match box files by: `coordinatesWithXsc`
-  (`formats/structure/namd-xsc.ts`) gives frames a NAMD `.xsc`/`.xst` file's boxes, the last entry at or before their
-  step, the corner the file's center less half of a + b + c.
+  simulation step a frame is (DCD, LAMMPS dumps), to match box files by; a frame's model has both (`Model.FrameTime`,
+  dynamic); `coordinatesWithXsc` (`formats/structure/namd-xsc.ts`) gives frames a NAMD `.xsc`/`.xst` file's boxes, the
+  last entry at or before their step, the corner the file's center less half of a + b + c.
 - `Topology` (`topology/topology.ts`): `BasicData` plus bonds as index pairs; combined with coordinates into a
-  trajectory whose frames share one `IndexPairBonds`.
+  trajectory whose frames share one `IndexPairBonds`, limited by the elements' distances, or for a coarse-grained model
+  (`Model.isCoarseGrained`) by 10 Å: beads are bonded further apart than atoms, and a limit keeps the bonds of a
+  molecule split by the box from being drawn across it.
 - **Periodic frames** (`model/periodic.ts`): `Model.PeriodicBox` (dynamic) is a frame's simulation box, set only by
   readers of simulation output (frames from coordinates with a cell or a `Frame.box`, GRO, LAMMPS); a crystal's cell
   (`ModelSymmetry`) is never one, so no crystal or NMR model is moved. `ModelPeriodicity.makeWhole(frame)` moves each
