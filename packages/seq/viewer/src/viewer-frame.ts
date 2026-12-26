@@ -8,7 +8,9 @@ import { validRowsZoom } from './config.js';
 import { clampSectionTops } from './section-scroll.js';
 import type { SectionLit } from './section-lit.js';
 import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { DomHost } from '@molstar/ui/dom/host';
 import type { Issue } from '@molstar/core/repr/tree';
+import type { Wanter } from '@molstar/seq-core/data';
 import { type Frame, type FrameInput, type Placement, Renderer } from '@molstar/seq-core/render';
 import type { SeqTokens } from '@molstar/seq-core/render';
 import type { ResolvedView } from '@molstar/seq-core/view';
@@ -26,6 +28,12 @@ import type { ViewerViewports } from './viewer-viewports.js';
 // the store for what the layout wants, follows the content's height, re-hits a resting pointer, and the Canvas2D
 // backend draws what changed. One reused input record: a warm frame allocates nothing.
 
+const NoWants: readonly never[] = [];
+/** How often a frame is laid out again for what came from memory as it was asked for. */
+const MemoryRounds = 2;
+/** How long a band waits before it says so, ms: a word there and gone again flickers. */
+export const LoadingMs = 250;
+
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export class ViewerFrame {
@@ -35,10 +43,15 @@ export class ViewerFrame {
   /** The backend draws the base passes again on the next frame (a new backend, a token table). */
   private _baseDirty = true;
   private readonly _rendererFor: unknown[] = [];
-  private _wanter: { want(w: readonly any[]): void; dispose(): void } | undefined;
+  private _wanter: Wanter | undefined;
   private _contentHeight = 0;
+  /** What the last layout wants was let go of (`_letGo`): asked for again by the next frame, laid out or not. */
+  private _asksAgain = false;
   private readonly _size = { width: 0, height: 0 };
   private readonly _input = { size: this._size } as Mutable<FrameInput>;
+  /** The turn that says the picture's bands wait, while they do, and whether it has come. */
+  private _waitsTimer: unknown;
+  private _waitsLong = false;
   private _lit: SectionLit | undefined;
   private _litLoading: Promise<void> | undefined;
   /** Bumped after every frame drawn: a navigator redraws over it. */
@@ -100,6 +113,7 @@ export class ViewerFrame {
 
   /** Lets go of what the store was asked for (the viewer retired). */
   dispose(): void {
+    DomHost.clearTimeout(this._waitsTimer);
     this._wanter?.dispose();
   }
 
@@ -115,15 +129,22 @@ export class ViewerFrame {
     } finally {
       this.clock.applying = false;
     }
+    // over another viewer: its colors by the first's held domains, its images in the first's cache
+    const over = viewer.over;
+    const lent = over?.viewer.renderer;
     // the model the view is resolved over (a source's complexes in it: core's _spec "Overlay", Opened sources)
     const model = viewer.view.model.value;
     const resolved = viewer.view.resolved.value;
-    if (!resolved || viewer.width <= 0) return undefined;
+    if (!resolved || viewer.width <= 0) {
+      this._letGo();
+      this._waits(false);
+      return undefined;
+    }
     const config = viewer.config;
     const store = viewer.store;
     const context = viewer.context;
     const rr = this._rendererFor;
-    if (!this._renderer || rr[0] !== model || rr[1] !== resolved) {
+    if (!this._renderer || rr[0] !== model || rr[1] !== resolved || rr[2] !== lent || rr[3] !== context.renderConfig) {
       this._renderer = new Renderer({
         model,
         view: resolved,
@@ -137,11 +158,18 @@ export class ViewerFrame {
         layouts: viewer.layouts,
         sizings: context.sizings,
         ...(context.trackSizing ? { trackSizing: context.trackSizing } : {}),
+        ...(lent ? { images: lent.images, domains: { state: lent.layoutState, map: this._viewKey } } : {}),
       });
       rr[0] = model;
       rr[1] = resolved;
-      this._wanter?.dispose();
-      this._wanter = store.store.wanter();
+      rr[2] = lent;
+      // another radius of the theme's is another layout (`SeqContext._round`)
+      rr[3] = context.renderConfig;
+      if (viewer.ambient) this._wanter = viewer.ambient;
+      else {
+        this._wanter?.dispose();
+        this._wanter = store.store.wanter();
+      }
     }
     const renderer = this._renderer;
     const dpr =
@@ -174,7 +202,7 @@ export class ViewerFrame {
     // what each leading section showed: where the next motion starts (a motion is not settled while it runs)
     this.motion.laid(vp, viewports);
     input.dpr = dpr;
-    input.settled = this.clock.quiet && store.store.settled.value;
+    input.settled = this.clock.quiet && viewer.settled.value;
     input.emphasis = this.emphasis.emphasis;
     input.cvdSafe = viewer.legends.cvdSafe.value;
     // a folded section's lit item (core's "Render", Track groups, A folded section): its words, one record while they hold
@@ -190,28 +218,49 @@ export class ViewerFrame {
     else input.fillHeight = viewer.fillHeight;
     if (viewer.textDensity === 'compact') input.textDensity = 'compact';
     else delete input.textDensity;
+    // the host's ruler numbering, its first viewer's for a lens (`setRulerNumbering`)
+    const numbering = (viewer.over?.viewer ?? viewer).rulerNumbering.value;
+    if (numbering !== undefined) input.rulerNumbering = numbering;
+    else if (input.rulerNumbering !== undefined) delete input.rulerNumbering;
     // the header entries' parts (the `headers` behavior's, by name: a viewer without it bundles none of it)
     const headers = viewer.behaviors.get('headers')?.partsOf;
     if (headers) input.headers = headers;
     else if (input.headers) delete input.headers;
     // tier 2: the store's dynamic nodes (its version is part of the frame's key)
-    input.overlay = store.overlay(viewer.spec.model.value, resolved, context);
+    input.overlay = viewer.overlays.overlay(viewer.spec.model.value, resolved, context);
+
+    input.quietLoading = !this._waitsLong;
 
     let frame = renderer.frame(input);
     let rebuilt = frame.rebuilt;
-    if (!fixed) {
-      const last = frame.layout.sections.at(-1);
-      const content = last
-        ? Math.ceil(last.y + last.height + context.renderConfig.inset + (frame.layout.pinnedPx ?? 0))
-        : 32;
-      if (content !== this._contentHeight) {
-        this._contentHeight = content;
-        size.height = Math.min(config.canvas.maxHeight, Math.max(content, 32));
-        frame = renderer.frame(input);
-        rebuilt ||= frame.rebuilt;
+    let laid = rebuilt;
+    const again = this._asksAgain;
+    for (let round = 0; ; round++) {
+      if (!fixed) {
+        const last = frame.layout.sections.at(-1);
+        const content = last
+          ? Math.ceil(last.y + last.height + context.renderConfig.inset + (frame.layout.pinnedPx ?? 0))
+          : 32;
+        if (content !== this._contentHeight) {
+          this._contentHeight = content;
+          size.height = Math.min(config.canvas.maxHeight, Math.max(content, 32));
+          frame = renderer.frame(input);
+          laid ||= frame.rebuilt;
+        }
       }
+      rebuilt ||= laid;
+      if (!laid && !this._asksAgain) break;
+      const answers = store.store.answersNow;
+      this._want(frame.wants);
+      // what is in memory is in already: laid out again now, not a frame later (_spec/composition.md "Composition", In
+      // memory); what that layout wants more, twice at most, the rest in the frame the store's change asks for
+      if (round === MemoryRounds || store.store.answersNow === answers) break;
+      input.overlay = viewer.overlays.overlay(viewer.spec.model.value, resolved, context);
+      frame = renderer.frame(input);
+      laid = frame.rebuilt;
     }
     viewer.height = size.height;
+    if (rebuilt || again) viewer.overlays.holdShown(frame.layout.shown);
     if (rebuilt) {
       viewer.counts.layouts++;
       // what the models read of the placement (a text's lines in view) follows the frame
@@ -221,18 +270,16 @@ export class ViewerFrame {
       // a section's stored scroll kept within its content (its tracks hidden or shrunk while scrolled)
       clampSectionTops(viewer.view, frame.layout);
       if (!this.clock.restDue) this.clock.changed();
-      this._wanter?.want(frame.wants);
       this.issues.set(frame.layout.issues);
       // legends at each still frame (a pan's frames derive none), compared structurally; one of the values in view waits
       // for its own layers' data, never for another's (_spec/commands.md "Legends")
-      if (this.clock.quiet)
+      if (this.clock.quiet && !over)
         viewer.legends.update(
           frame.layout,
           viewer.view.resolved.value,
           // read again: this very layout may have asked for tiles
           store.store.settled.value ? undefined : this._coming(frame.wants),
         );
-      store.holdShown(frame.layout.shown);
     }
     this._frame = frame;
     // the layout placed the view (its width): a rail that went idle or live with it is drawn so now (the window pass
@@ -258,6 +305,7 @@ export class ViewerFrame {
       }
     }
 
+    this._waits(frame.layout.waits === true);
     const backend = this._backend;
     if (backend) {
       backend.fonts.setStacks(renderer.tokens.fonts);
@@ -277,6 +325,46 @@ export class ViewerFrame {
     this.clock.drawn();
     return frame;
   }
+
+  /** Times a wait: past `LoadingMs` a frame of its own says it, whatever else changes meanwhile. */
+  private _waits(on: boolean): void {
+    if (on === (this._waitsTimer !== undefined)) return;
+    DomHost.clearTimeout(this._waitsTimer);
+    this._waitsTimer = on ? DomHost.setTimeout(this._saysWaits, LoadingMs) : undefined;
+    this._waitsLong = false;
+  }
+
+  private readonly _saysWaits = (): void => {
+    this._waitsLong = true;
+    this.viewer.schedule();
+  };
+
+  /** A layer's key as the first viewer's view says it (made once: a closure in `draw` is a context a frame). */
+  private readonly _viewKey = (key: string): string => this.viewer.over?.viewKey?.(key) ?? key;
+
+  /** Asks the store for what a layout wants: at once, or as the view it stands over is asked (`SeqViewerOver.ask`). */
+  private _want(wants: Frame['wants'], now = false): void {
+    this._asksAgain = false;
+    const over = this.viewer.over;
+    if (over?.ask) over.ask(this._wanter!, wants, now);
+    else this._wanter?.want(wants);
+  }
+
+  /** Asks at once for what the last layout wants, where the asking waits (`SeqViewerOver.ask`). */
+  askNow(): void {
+    if (this._frame && this.viewer.over?.ask) this._want(this._frame.wants, true);
+  }
+
+  /** Over another viewer and showing nothing: it wants nothing, and asks again for the picture it kept. */
+  private _letGo(): void {
+    const { over, ambient, overlays } = this.viewer;
+    if (!over || !ambient || this._asksAgain || !this._renderer) return;
+    this._asksAgain = true;
+    if (over.ask) over.ask(ambient, NoWants, true);
+    else ambient.want(NoWants);
+    overlays.holdShown(NoWants);
+  }
+
   /** The layers whose data in view are still coming: a source not open yet, a tile asked and not answered. */
   private _coming(wants: Frame['wants']): ReadonlySet<string> {
     const { store } = this.viewer.store;

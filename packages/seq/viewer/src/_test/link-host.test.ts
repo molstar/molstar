@@ -8,12 +8,12 @@
 // arrays of item ids (one Location to many items, many items to one Location), `same` by the arrays' content; one test
 // a guarantee (H3): the hover's owner and echoes both ways, a stale hover dropped by `at`, the size gate read by
 // `toHost` from `limits`, a pending target held and sent again on the store's `nodeVersion`, one selection message a
-// frame, the clearing at the disposer and at the side's signal.
+// frame, the end at the disposer and at the side's signal, a link made again.
 
 import type { Node } from '@molstar/core/repr/tree';
 import { seqToValue } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
-import { type Location, location, locationsEqual } from '@molstar/seq-core/query';
+import { isEmptyLocation, type Location, location, locationsEqual } from '@molstar/seq-core/query';
 import { linkHost as headlessLinkHost, linkStructure as headlessLinkStructure } from '@molstar/seq-viewer/headless';
 import { linkHost as entryLinkHost } from '@molstar/seq-viewer/link-host';
 import { linkStructure } from '@molstar/seq-viewer/link-structure';
@@ -186,6 +186,19 @@ describe('linkHost over a fake host’s items', () => {
     expect(side.told[1]).toEqual({ kind: 'highlight', target: null });
   });
 
+  it('a link made again under a resting pointer says its hover again; one with no pointer on the view says nothing', async () => {
+    const { v, side, dispose } = await make();
+    expect(side.told).toEqual([]);
+    hoverX(v, 1);
+    dispose();
+    side.told.length = 0;
+    const next = linkHost(v, side, itemsMap({ ready: true }));
+    // (the pointer has not moved: its next message is no new hover)
+    hoverX(v, 1);
+    expect(side.told).toEqual([{ kind: 'highlight', target: ['a'] }]);
+    next();
+  });
+
   it('hover in: an item of two ranges drawn as the link’s hover, never sent back; the pointer takes it (EC-141)', async () => {
     const { v, side } = await make();
     side.hover(['c']);
@@ -272,28 +285,52 @@ describe('linkHost over a fake host’s items', () => {
     expect(side.told).toEqual([{ kind: 'select', target: ['a', 'b', 'c', 'd'] }]);
   });
 
-  describe('clearing at each end once: highlight and select null, the link’s hover dropped, listeners off', () => {
-    const ends: [string, (x: { side: FakeSide; dispose: () => void }) => void][] = [
-      ['the disposer', (x) => x.dispose()],
-      ['the side’s signal', (x) => x.side.abort.abort()],
+  describe('the end, once: the hover goes at both ends, the selection left, listeners off', () => {
+    // a selection message waiting for its frame: told by a link that ends, gone with a viewer or a side that goes
+    const told = { kind: 'select', target: ['c'] };
+    const ends: [string, (x: { side: FakeSide; dispose: () => void }) => void, object[]][] = [
+      ['the disposer', (x) => x.dispose(), [told]],
+      ['the side’s signal', (x) => x.side.abort.abort(), []],
     ];
-    for (const [name, end] of ends)
+    for (const [name, end, selected] of ends)
       it(name, async () => {
         const x = await make();
-        x.side.hover(['a']);
-        // a selection message waiting for its frame is dropped with the link
+        hoverX(x.v, 1);
+        const lit = x.side.told.splice(0);
+        expect(lit).toEqual([{ kind: 'highlight', target: ['a'] }]);
         select(x.v, onX(10, 11));
         end(x);
         x.frames.flush();
-        expect(x.side.told).toEqual([
-          { kind: 'highlight', target: null },
-          { kind: 'select', target: null },
-        ]);
+        expect(x.side.told).toEqual([...selected, { kind: 'highlight', target: null }]);
         expect(x.side.listeners).toBe(0);
-        expect(x.v.hover.active).toBe(false);
+        expect(isEmptyLocation(x.v.selection.value.value.shown)).toBe(false);
         x.dispose();
         x.side.abort.abort();
-        expect(x.side.told).toHaveLength(2);
+        expect(x.side.told).toHaveLength(selected.length + 1);
       });
+
+    it('no hover sent: nothing told; the side’s own hover dropped here', async () => {
+      const x = await make();
+      x.side.hover(['a']);
+      x.dispose();
+      expect(x.side.told).toEqual([]);
+      expect(x.v.hover.active).toBe(false);
+    });
+  });
+
+  it('linked again over a selection: the side’s shown at once, nothing sent back, the view where it was', async () => {
+    const { v, side, dispose, frames, host } = await make();
+    dispose();
+    const reveal = vi.spyOn(v.addresses, 'revealLocation');
+    const again = linkHost(v, { ...side, onSelect: (fn) => (fn(['b']), side.onSelect!(fn)) }, itemsMap(host));
+    frames.flush();
+    const shown = v.selection.value.value.shown;
+    expect(isEmptyLocation(shown)).toBe(false);
+    side.click(['b']);
+    expect(reveal).not.toHaveBeenCalled();
+    side.click(['c']);
+    expect(reveal).toHaveBeenCalledTimes(1);
+    expect(side.told).toEqual([]);
+    again();
   });
 });

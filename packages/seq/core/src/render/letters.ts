@@ -22,7 +22,15 @@ import type { AxisTransform } from './axis.js';
 import { type DensityStep, densityStep, fontSize, letterSize, type RenderConfig } from './config.js';
 import { drawPass, grown, type PassName, type PassWriter } from './draw-lists.js';
 import { RenderIssues } from './issues.js';
-import { dataRegions, type LayerSource, layerSource, mergeNear, placeholderSpans, readTiles } from './layer-data.js';
+import {
+  dataRegions,
+  type LayerSource,
+  layerSource,
+  nearRegions,
+  placeholderSpans,
+  readTiles,
+  type TileRead,
+} from './layer-data.js';
 import {
   type Box,
   type Emphasis,
@@ -200,6 +208,16 @@ function throughOf(src: LayerSource | undefined): Through {
 const Refused =
   'Letters through this path are not drawn: a nucleotide on a protein’s axis is a third of a residue and an intron or UTR nucleotide has no place there; a many-to-one path gives a cell several letters';
 
+/** The entries' letters tables, by their start. */
+function lettersOf(entries: TileRead['entries']): LettersTable[] {
+  if (entries.length === 1) {
+    const t = entries[0].tables.letters;
+    return t ? [t] : [];
+  }
+  const tables = entries.map((e) => e.tables.letters).filter((t): t is LettersTable => !!t);
+  return tables.sort((a, b) => a.start - b.start);
+}
+
 export const LettersType: LayerType<LettersPrep, LettersLay> = {
   name: 'letters',
 
@@ -333,7 +351,7 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
     // a chip's cells are always laid out (its pill is its first cell's fill), however many positions share its slot
     const step = lay.isChip && (fine === 'bars' || fine === 'density') ? 'cells' : fine;
     lay.step = step;
-    const vis = axis.visible([]);
+    const vis = axis.inView();
     // the positions in view exactly (walked one by one), read merged across near gaps (one read over short pieces)
     const regions = prep.through === 'own' ? vis : dataRegions(src, axis, false, false);
     if (step === 'bars' || step === 'density') {
@@ -351,15 +369,12 @@ export const LettersType: LayerType<LettersPrep, LettersLay> = {
     const missing = tokens.colors['seq-missing'];
     // a unit's unobserved positions in the no-data grey, when the host asks (`letters.unobserved`)
     const observed = config.letters.unobserved === 'missing' ? prep.observedOf?.(axis.system) : undefined;
-    const read = readTiles(ctx, data, src, mergeNear(regions), 1);
-    const tables = read.entries.map((e) => e.tables.letters).filter((t): t is LettersTable => !!t);
-    tables.sort((a, b) => a.start - b.start);
+    const read = readTiles(ctx, data, src, nearRegions(regions), 1);
+    const tables = lettersOf(read.entries);
     // the section's own letters, for each codon's status: nothing said before they are held
     const own =
       prep.sectionSrc && step !== 'dots'
-        ? readTiles(ctx, data, prep.sectionSrc, mergeNear(vis), 1)
-            .entries.map((e) => e.tables.letters)
-            .filter((t): t is LettersTable => !!t)
+        ? lettersOf(readTiles(ctx, data, prep.sectionSrc, nearRegions(vis), 1).entries)
         : undefined;
     let count = 0;
     for (let i = 0; i + 1 < regions.length; i += 2) count += (regions[i + 1] - regions[i]) * (width === 3 ? 3 : 1);

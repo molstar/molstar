@@ -197,6 +197,26 @@ describe('the mounted viewer', () => {
     expect(svg.svg.toLowerCase()).toContain('#010203');
   });
 
+  it('the corners follow the surface’s radius, laid out again: square at 0, less under a CSS squircle', async () => {
+    document.documentElement.dataset.msuiTheme = 'light';
+    css.light = {};
+    css.dark = { '--msui-radius-lg': '0' };
+    const v = await mount();
+    const rounded = async () => (await v.renderSvg()).svg.match(/<path[^>]*C[^>]*>/g)?.length ?? 0;
+    expect(v.context.renderConfig.squircleMax).toBe(8);
+    const round = await rounded();
+    document.documentElement.dataset.msuiTheme = 'dark';
+    await tick();
+    frames.flush();
+    expect(v.context.renderConfig.squircleMax).toBe(0);
+    expect(await rounded()).toBeLessThan(round);
+    css.dark = { '--msui-radius-lg': '12px', '--msui-corner-shape': 'squircle' };
+    expect(readThemeTokens(document.body).radius).toBe(8);
+    // no unit: people write a bare 0; another number is no length
+    css.dark = { '--msui-radius-lg': '5' };
+    expect(readThemeTokens(document.body).radius).toBe(8);
+  });
+
   it('an unchanged theme keeps the version and asks for no frame', async () => {
     document.documentElement.dataset.msuiTheme = 'dark';
     css.dark = {};

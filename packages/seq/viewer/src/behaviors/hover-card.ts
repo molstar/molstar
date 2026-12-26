@@ -17,6 +17,7 @@ import {
   cardHasLink,
   cutItems,
   type HoverCard,
+  type HoverCardLens,
   type HoverCardPlace,
   type HoverCardPort,
   type HoverCardPortFactory,
@@ -69,6 +70,11 @@ export interface HoverCardBehavior {
   framed(relaid: boolean): void;
   /** The viewer is composed: a linked card's links run through it. */
   composed(viewer: SeqViewer): void;
+  /**
+   * A lens in the card's surface, placed again by the same call, taken out by none (`HoverCardPort.lens`). False: the
+   * port draws no lens.
+   */
+  lens(lens: HoverCardLens | undefined): boolean;
   /** The mounted canvas's element: the port's adapter is made over it. */
   attach(container: HTMLElement): () => void;
   /** The port's lazy chunk while one is asked for (`settle` waits for it). */
@@ -264,6 +270,7 @@ function hoverCardBehavior(context: BehaviorContext, params: HoverCardParams = {
   // the port, made once (Ports, Hover card): at the mount, or headless at the first card; `made` says it was asked
   let port: HoverCardPort | undefined;
   let made = false;
+  let mounted: HTMLElement | undefined;
   // the pointer: NaN while it is off the canvas (kept in an array: a number written to a closure's variable is boxed)
   const at = new Float64Array([Number.NaN, Number.NaN]);
   let dragging = false;
@@ -464,7 +471,12 @@ function hoverCardBehavior(context: BehaviorContext, params: HoverCardParams = {
         showCursor();
         return;
       }
-      if (!relaid || showing === 'none' || showing === 'rect') return;
+      if (!relaid || showing === 'rect') return;
+      if (showing === 'none') {
+        // the same place of another model, its data in this very frame: the hover never left it, a new one all the same
+        if (hover.active && !sameHit.update(hover.current, context.spec.model.value)) arm();
+        return;
+      }
       // the view or the data moved under the card: the cursor's is placed again; a hover's goes until it rests again
       if (showing === 'cursor') showCursor();
       else {
@@ -472,13 +484,29 @@ function hoverCardBehavior(context: BehaviorContext, params: HoverCardParams = {
         arm();
       }
     },
+    lens(lens) {
+      // with the card off (`hover.card`) the surface is the lens's alone
+      if (lens && !made && mounted) {
+        made = true;
+        port = params.port?.(mounted);
+      }
+      if (lens && !port?.lens) return false;
+      port?.lens?.(lens);
+      return true;
+    },
     attach(container) {
-      if (!config.hover.card) return () => {};
+      mounted = container;
+      if (!config.hover.card)
+        return () => {
+          mounted = undefined;
+          release();
+        };
       // made once: a card shown before the mount (headless) gives its port up first
       if (made) release();
       made = true;
       port = params.port?.(container);
       return () => {
+        mounted = undefined;
         hide();
         release();
       };

@@ -32,6 +32,9 @@ export function themeItems(lay: RangesLay, prep: RangesPrep, ctx: LayoutContext)
   const opacity = prep.channels.get('opacity', 1, ctx, extra);
   lay.color = color;
   lay.size = size;
+  // the same rows through the same channels (a pan within its tiles): as they were
+  const was = lay.themedBy;
+  if (was && was.read === rows.read && was.color === color && was.size === size && was.opacity === opacity) return;
   lay.extents.reset([color, size, opacity]);
   const cconst = color.constant;
   const painted = color.legend?.kind === 'palette' ? color.legend.field : undefined;
@@ -104,6 +107,8 @@ export function themeItems(lay: RangesLay, prep: RangesPrep, ctx: LayoutContext)
     }
     lay.group[j] = g;
   }
+  // (with an open domain, each layout tells its extents again)
+  lay.themedBy = rows.read && !lay.extents.any ? { read: rows.read, color, size, opacity } : undefined;
   lay.extents.flush(ctx.theme);
 }
 

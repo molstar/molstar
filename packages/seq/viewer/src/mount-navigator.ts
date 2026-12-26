@@ -9,6 +9,7 @@ import { modifiersOf } from '@molstar/seq-viewer/bindings';
 import { CanvasBackend, type CanvasLike, FontCache } from '@molstar/seq-viewer/canvas';
 import { createDragSession } from './drag-session.js';
 import { isSquareNavigator } from '@molstar/seq-core/render/navigator-square-kind';
+import { FitControl, fitControlTitle } from './mount-fit-control.js';
 import { type NavigatorModel, ReadoutLinePx } from './navigator.js';
 import type { SeqViewer } from './viewer.js';
 
@@ -36,6 +37,11 @@ export function mountNavigator(
 /** `mountNavigator`'s options: `hint: false` leaves the square's line of gestures out (default `navigator.squareHint`). */
 export interface MountNavigatorOptions {
   readonly hint?: boolean;
+  /**
+   * The fit control (_spec/composition.md "Composition", The fit control) at the start of the readout's line, while a
+   * section it binds is zoomed: for a host whose canvas has none (`ui.fitControl`). False by default.
+   */
+  readonly fitControl?: boolean;
 }
 
 /** What the square says of its gestures (_spec/composition.md "Composition", Navigators, The square's hint). */
@@ -117,6 +123,30 @@ function mountModel(
     hint.textContent = nav!.switch === 'include' ? SquareHint : SquareHintBase;
     if (!hint.isConnected) element.append(hint);
   };
+  // the fit control, beside the slider and never in it (a slider holds no button), over the readout line's start
+  const fits = options.fitControl
+    ? new FitControl(
+        doc,
+        fitControlTitle(viewer),
+        () => {
+          for (const s of model.navigator?.of ?? [])
+            if (!viewer.view.isFitted(s)) viewer.runCommand('view.fit', { section: s });
+        },
+        container,
+      )
+    : undefined;
+  const fitsAt = fits && doc.createElement('div');
+  if (fits && fitsAt) {
+    Object.assign(fitsAt.style, { position: 'relative', height: '0', zIndex: '1' });
+    fitsAt.append(fits.element);
+    element.insertBefore(fitsAt, container);
+  }
+  const syncFit = () => {
+    const of = model.navigator?.of;
+    let zoomed = false;
+    for (let i = 0; of && i < of.length; i++) if (!viewer.view.isFitted(of[i])) zoomed = true;
+    fits?.show(zoomed);
+  };
   const backend = new CanvasBackend(
     base as unknown as CanvasLike,
     overlay as unknown as CanvasLike,
@@ -160,7 +190,9 @@ function mountModel(
   };
   say();
   syncHint();
+  syncFit();
   const unsubscribe = [
+    ...(fits ? [viewer.drawn.listen(syncFit)] : []),
     model.version.listen(schedule),
     viewer.drawn.listen(schedule),
     model.values.listen(say),
@@ -265,6 +297,8 @@ function mountModel(
     if (frame !== undefined) cancelFrameCallback(frame);
     container.remove();
     hint.remove();
+    fits?.dispose();
+    fitsAt?.remove();
   };
 }
 
@@ -370,7 +404,7 @@ export function railToggleMount(viewer: SeqViewer, target: HTMLElement): () => v
     color: 'var(--msui-text-muted, gray)',
     background: 'var(--msui-bg, transparent)',
     border: '1px solid var(--msui-line, currentColor)',
-    borderRadius: '3px',
+    borderRadius: 'var(--msui-radius-sm, 3px)',
     cursor: 'pointer',
   });
   const say = () => {

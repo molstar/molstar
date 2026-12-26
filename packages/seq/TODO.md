@@ -337,11 +337,10 @@ extension kinds.
   (the viewer's config reads them).
 - **A records source's row issues** (`RecordsSource.issues`: rows left out, clipped, ragged) are not reported: the store
   model keeps one issue a source address, its opening's refusal; the opened source's warnings to join `issues`.
-- Layouts: a leader's cyclic window wraps only where its layout `wraps` (a ring); a tracks leader over the origin (two
-  runs, as a follower's) is not drawn, so its window stays within the axis; a click on a window is the ring's own (its
-  hit must carry the position under it, and the selection's clicks take the `window` target); the window's slider is a
-  mounted element (its arrows and Shift+arrows bound to the `window.*` commands, `aria-valuetext` from `value`); text
-  with rows (↑↓ through a line block's rows) waits for the rows layer.
+- Layouts: a click on a window is the ring's own (its hit must carry the position under it, and the selection's clicks
+  take the `window` target); the window's slider is a mounted element (its arrows and Shift+arrows bound to the
+  `window.*` commands, `aria-valuetext` from `value`); text with rows (↑↓ through a line block's rows) waits for the
+  rows layer.
 
 - The Legend part stays Seq\*'s, not `@molstar/ui`'s `Legend` (measured 2026-12-23, 200 rows open, in Chrome): a redraw
   of all rows costs 3.8 ms against 18.4 (style and layout 1.1 against 8.8), allocates 0.11 to 0.18 MB against 0.63, is

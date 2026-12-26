@@ -95,7 +95,9 @@ export interface SeqTokens {
   readonly fonts: FontStacks;
   /** `seq-logo-chroma`: the floor of a logo glyph's Oklab chroma (a number, not a color). */
   readonly logoChroma: number;
-  /** A hash of the colors and fonts: equal tables have equal versions. */
+  /** The most a corner is rounded, CSS px (`squircleMax`, where the composition sets none); 0: square. */
+  readonly radius: number;
+  /** A hash of the colors, the fonts and the radius: equal tables have equal versions. */
   readonly version: number;
 }
 
@@ -109,22 +111,26 @@ export const DefaultFonts: FontStacks = {
 export const LightLogoChroma = 0.12;
 export const DarkLogoChroma = 0.1;
 
+/** The most a corner is rounded with `@molstar/ui`'s own radii (`--msui-radius-lg`). */
+export const DefaultRadius = 8;
+
 /** A token table from colors as CSS hex strings; a token left out, or not a hex color, is an error. */
 export function createTokens(
   theme: string,
   colors: Record<SeqTokenName, string>,
   fonts = DefaultFonts,
   logoChroma = theme === 'dark' ? DarkLogoChroma : LightLogoChroma,
+  radius = DefaultRadius,
 ): SeqTokens {
   const out = {} as Record<SeqTokenName, number>;
-  let key = `${theme}|${fonts.sans}|${fonts.mono}|${logoChroma}`;
+  let key = `${theme}|${fonts.sans}|${fonts.mono}|${logoChroma}|${radius}`;
   for (const name of SeqTokenNames) {
     const c = parseColor(colors[name]);
     if (c === undefined) throw new Error(`The token ${name} is not a hex color: ${colors[name]}`);
     out[name] = c;
     key += `|${c}`;
   }
-  return { theme, colors: out, fonts, logoChroma, version: hashString(key) >>> 0 };
+  return { theme, colors: out, fonts, logoChroma, radius, version: hashString(key) >>> 0 };
 }
 
 // The built-in tables follow `@molstar/ui`'s light and dark themes (`--msui-bg`, `--msui-fg`, `--msui-accent`); the

@@ -93,7 +93,7 @@ describe('Hover and select', () => {
     expect(log.value).toEqual(['→ select Item 1', '← select Item 1', '← select Item 1, Item 3']);
   });
 
-  it('the link’s end clears the list’s marks', async () => {
+  it('the link’s end puts out its highlight; the list keeps its selection', async () => {
     const { v, host } = open();
     hover(v, 6);
     const loc = onSeq(24, 25);
@@ -103,6 +103,6 @@ describe('Hover and select', () => {
     link!.dispose();
     link = undefined;
     expect(host.lit.value).toEqual([]);
-    expect(host.selected.value).toEqual([]);
+    expect(host.selected.value).toEqual(['item-4']);
   });
 });

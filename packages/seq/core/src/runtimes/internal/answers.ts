@@ -8,9 +8,9 @@ import { issueOf } from '@molstar/core/repr/tree';
 import { SourceIssues } from '../../data/issues.js';
 import type { Issue } from '@molstar/core/repr/tree';
 import {
-  abortError,
   type Coverage,
   type FailureKind,
+  inMemory,
   type OpenedSource,
   type RegionAnswer,
   type RegionRequest,
@@ -56,16 +56,13 @@ export function wholeSource(
   return {
     coverage,
     issues,
-    read(request, signal) {
-      if (signal.aborted) return Promise.reject(abortError());
-      return Promise.resolve(
-        !coverage.systems.some((s) => s.name === request.system)
-          ? failure('not-served', `No sequence ${request.system}`)
-          : !coverage.levels.includes(request.level)
-            ? failure('not-served', `No level ${request.level}`)
-            : answer(request),
-      );
-    },
+    ...inMemory((request) =>
+      !coverage.systems.some((s) => s.name === request.system)
+        ? failure('not-served', `No sequence ${request.system}`)
+        : !coverage.levels.includes(request.level)
+          ? failure('not-served', `No level ${request.level}`)
+          : answer(request),
+    ),
     dispose() {},
   };
 }

@@ -8,7 +8,8 @@
 // of one layout (EC-113), each move's arithmetic its section's layout's (`SectionNav`, through the placement the last
 // frame gave it), follows through the resolved view's follow path (EC-113, EC-114), a move asked of a follower carried back
 // to its leader (`follow.followerMoves`: `lead`), viewports kept across updates (EC-111) and moves before a width kept
-// as intents (EC-112), and the view's history of jumps (back and forward). Session state: never in the spec or its
+// as intents (EC-112), and the view's history of jumps (back and forward), and
+// the home a host's cleared focus returns to. Session state: never in the spec or its
 // history. This module holds the moves and the publish; beside it, the scroll groups across updates (`view-groups.ts`),
 // the bands (`view-bands.ts`), the follows' arithmetic (`view-follow.ts`) and the history's steps (`view-history.ts`).
 
@@ -61,6 +62,8 @@ import {
 } from './view-follow.js';
 import { DetachedPrefix, type Group, groupSections, rangeOf, type SectionState } from './view-groups.js';
 import {
+  chosenBlocks,
+  type Home,
   type JumpKind,
   type JumpOutcome,
   JumpSteps,
@@ -125,6 +128,8 @@ export interface LayoutSource {
 export class ViewModel extends ReactiveModel {
   private readonly _view = new State<string | undefined>(undefined);
   private readonly _viewports = new KeyedState<string, Viewport>();
+  /** Whether each section shows all it can (`fitted`). */
+  private readonly _fitted = new KeyedState<string, boolean>();
   private _sections = new Map<string, SectionState>();
   private _groups = new Map<string, Group>();
   /** Sections in an order where each leader comes before its followers. */
@@ -165,6 +170,18 @@ export class ViewModel extends ReactiveModel {
   /** Where the last jump left the view, while no hand moved it: the step a jump pushes keeps its Location. */
   private _landed: Snapshot | undefined;
   private _lastJump: LastJump | undefined;
+  /** The view before a host's focuses in a row, what a cleared one returns to (_spec/models.md "ViewModel", Home). */
+  private _home: Home | undefined;
+  /** The view before the last focus made here: the home, when a link tells that focus to its host (`focusSent`). */
+  private _ownFocus: Home | undefined;
+  /** The moves a hand made, counted where they are published: never read from the ranges, which a resize changes too. */
+  private _hands = 0;
+  /** Above 0: what moves now is no hand's (`automatic`). */
+  private _automatic = 0;
+  /** A publish wrote another viewport. */
+  private _moved = false;
+  /** The fit in progress showed every block of an opened ring again: a cut, its step recorded with the blocks. */
+  private _uncut = false;
 
   /** Where a section's placement comes from: its moves are then its layout's arithmetic (`setLayoutSource`). */
   private _layouts: LayoutSource | undefined;
@@ -174,26 +191,32 @@ export class ViewModel extends ReactiveModel {
 
   /**
    * `overlay`: the store's overlay over the spec's model (the viewer's, one a node version); a section of a source's
-   * complex resolves over it, and reflows when it moves. None: the spec's model alone.
+   * complex resolves over it, and reflows when it moves. None: the spec's model alone. `given`: the view shown and the
+   * model it is resolved over, made elsewhere (a viewer over another's document); `show` then changes nothing.
    */
   constructor(
     spec: SpecModel,
     config: ViewerConfig = DefaultViewerConfig,
     kinds: LayerKinds = BuiltInLayerKinds,
     overlay?: ReadonlyState<Overlay>,
+    given?: { readonly model: ReadonlyState<StaticModel>; readonly resolved: ReadonlyState<ResolvedView | undefined> },
   ) {
     super();
     this._spec = spec;
     this.config = config;
     this._kinds = new State(kinds);
     // a spec with no section of a source's complex never reads the overlay: no view resolved again a node version
-    this.model = overlay
-      ? derive([spec.model, overlay], (m, o) => (opensComplexes(m) ? openedModel(m, o) : m))
-      : spec.model;
+    this.model = given
+      ? given.model
+      : overlay
+        ? derive([spec.model, overlay], (m, o) => (opensComplexes(m) ? openedModel(m, o) : m))
+        : spec.model;
     // a source-backed system's length is the model's once its source opened (`SpecModel.setLengths`)
-    this.resolved = derive([this.model, this._view, this._kinds], (model, address, k) =>
-      address === undefined ? resolveViews(model, k)[0] : resolveView(model, address, k),
-    );
+    this.resolved = given
+      ? given.resolved
+      : derive([this.model, this._view, this._kinds], (model, address, k) =>
+          address === undefined ? resolveViews(model, k)[0] : resolveView(model, address, k),
+        );
     this._update(this.resolved.value);
     this.listenPermanently(this.resolved, (v) => this._update(v));
   }
@@ -242,6 +265,20 @@ export class ViewModel extends ReactiveModel {
     return this._viewports.get(section) ?? BridgeView.parts?.get(this, section);
   }
 
+  /**
+   * Whether a section shows all it can (_spec/models.md "ViewModel", Fitted): `fit` would move nothing. A follower's is
+   * its leaders'; a detached one, a grid with a y window of its own and a ring opened by a cut are not fitted. Undefined
+   * for a section not in the view.
+   */
+  fitted(section: string): ReadonlyState<boolean | undefined> {
+    return this._fitted.key(section);
+  }
+
+  /** `fitted` now, for a frame (no state made); true for a section not in the view. */
+  isFitted(section: string): boolean {
+    return this._fitted.get(section) ?? true;
+  }
+
   /** The sections sharing a section's viewport (itself included); a follower's is its own. */
   groupOf(section: string): readonly string[] {
     const s = this._sections.get(section);
@@ -276,7 +313,7 @@ export class ViewModel extends ReactiveModel {
     const s = this._sections.get(section);
     if (!s || s.top === top || !Number.isFinite(top)) return;
     s.top = top;
-    this._publish();
+    this._publish(true);
   }
 
   /**
@@ -299,7 +336,7 @@ export class ViewModel extends ReactiveModel {
     });
     const s = this._sections.get(section);
     if (s && v.top !== undefined && Number.isFinite(v.top)) s.top = v.top;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -325,7 +362,7 @@ export class ViewModel extends ReactiveModel {
       g.end = e;
       g.fitted = false;
     }
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -341,7 +378,7 @@ export class ViewModel extends ReactiveModel {
     const next = this._navOf(g.layout).reveal(c, rangeOf(g), Math.min(start, end), Math.max(start, end));
     if (next.start === g.start && next.end === g.end) return false;
     this._take(g, next);
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -376,7 +413,7 @@ export class ViewModel extends ReactiveModel {
     g.start += delta;
     g.end += delta;
     g.fitted = false;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -411,7 +448,7 @@ export class ViewModel extends ReactiveModel {
     const c = g && this._navContext(section, g);
     if (!g || !c) return dx ? this.pan(section, (dx * (v.end - v.start)) / v.width) : this._canMove(section);
     this._take(g, this._navOf(g.layout).pan(c, rangeOf(g), dx, dy, x));
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -456,7 +493,7 @@ export class ViewModel extends ReactiveModel {
       g.end = a + (g.end - a) / factor;
       g.fitted = false;
     }
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -469,8 +506,9 @@ export class ViewModel extends ReactiveModel {
     if (!s) return false;
     if (s.y) {
       delete s.y;
-      this._publish();
+      this._publish(true);
     }
+    if (this._unopen(s)) return true;
     if (s.section.follow) {
       const attached = this.attach(section) || this.isFollowing(section);
       // a grid whose moves lead fits what it shows: its x's leader and its y's (`0` over the plot fits the plot)
@@ -492,7 +530,7 @@ export class ViewModel extends ReactiveModel {
       else delete g.scale;
     }
     g.fitted = true;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -502,7 +540,7 @@ export class ViewModel extends ReactiveModel {
     if (!s?.section.follow || s.group === undefined) return false;
     this._groups.delete(s.group);
     s.group = undefined;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -538,12 +576,98 @@ export class ViewModel extends ReactiveModel {
    */
   jump(move: () => boolean, record = true, kind: JumpKind = 'move', location?: Location): JumpOutcome {
     const before = this._snapshot();
+    const pushed = this._steps.pushed;
+    const home = this._home && this._home.hands === this._hands ? this._home : undefined;
+    this._uncut = false;
     if (!move()) return 'none';
+    if (this._uncut) {
+      this._uncut = false;
+      return 'moved';
+    }
     const after = this._snapshot();
     if (snapshotsEqual(before, after)) return 'same';
-    if (record) this.record(before as unknown as ViewSnapshot);
+    // a focus in a row with a host's keeps that row's home
+    if (kind === 'focus')
+      this._ownFocus = home
+        ? { ...home, hands: this._hands }
+        : { view: this._named(before), hands: this._hands, pushed };
+    if (record) this._record(before);
     this._jumped(kind, location, after);
     return 'moved';
+  }
+
+  // ---- a host's focus, and the way back from it (_spec/models.md "ViewModel", Home) ----
+
+  /**
+   * Runs moves no hand makes, so a cleared focus still returns: a host's focus and reveal, a linked reveal
+   * (`reveal.linked`), a scroll kept within its content after a layout, a motion stopped where it is drawn. Every other
+   * move counts as a hand's: a pan, a zoom, a drag, a fold, a story step, `view.fit`, back and forward.
+   */
+  automatic(move: () => void): void {
+    this._automatic++;
+    try {
+      move();
+    } finally {
+      this._automatic--;
+    }
+  }
+
+  /**
+   * Runs a host's focus: the view before the first in a row is kept as the home; a hand's move between begins a row.
+   * `by`: whose focus it is, of several links on one view (only the last one's clearing returns it).
+   */
+  hostFocus(move: () => void, by?: object): void {
+    const now = this._hands;
+    const row = this._home?.hands === now ? this._home : undefined;
+    const { view, pushed } = row ?? { view: this._named(this._snapshot()), pushed: this._steps.pushed };
+    this._home = { view, hands: now, pushed, by };
+    this.automatic(move);
+  }
+
+  /** The last jump, a focus made here, was told to a host: its view before is the home, as a host's own focus's. */
+  focusSent(by?: object): void {
+    if (this._ownFocus?.hands === this._hands) this._home = { ...this._ownFocus, by };
+  }
+
+  /** The focus is gone with what it was on (a structure removed, a model switched): the home dropped, nothing moved. */
+  dropHome(by?: object): void {
+    if (this._othersHome(by)) return;
+    this._home = this._ownFocus = undefined;
+  }
+
+  /** A link ended: the home of its focus is any link's to return to (a link made again over the same view). */
+  leaveHome(by: object): void {
+    if (this._home?.by === by) this._home = { ...this._home, by: undefined };
+  }
+
+  /** The focus is another link's now: this one's clearing is not the view's. */
+  private _othersHome(by: object | undefined): boolean {
+    return by !== undefined && this._home?.by !== undefined && this._home.by !== by;
+  }
+
+  /**
+   * The host's focus was cleared: the view returns `back` to the home (or shows the whole, `fit`), the steps since it
+   * taken away with it (Back would focus them again). Nothing moves with no home, a hand's move since, or `keep`; the
+   * home is dropped whatever it does. True when the view moved.
+   */
+  focusCleared(to: 'back' | 'fit' | 'keep' = 'back', by?: object): boolean {
+    if (this._othersHome(by)) return false;
+    const home = this._home;
+    this.dropHome();
+    if (!home || home.hands !== this._hands || to === 'keep') return false;
+    this._steps.drop(this._steps.pushed - home.pushed);
+    const before = this._snapshot();
+    this.automatic(() => {
+      if (to === 'back') this._restore(home.view);
+      else for (const s of this._order) if (!this.isFollowing(s)) this.fit(s);
+    });
+    const after = this._snapshot();
+    if (snapshotsEqual(before, after)) return false;
+    // no Location: another link would focus what it names. The view keeps its name for the step a later jump pushes
+    this._jumped(to, undefined, after);
+    if (to === 'fit') this._record(home.view);
+    else if (home.view.location) this._landed = { ...after, location: home.view.location };
+    return true;
   }
 
   /** A jump landed (`after`: where it left the view): the last jump told, then the count moved; `after` kept with its Location. */
@@ -568,12 +692,23 @@ export class ViewModel extends ReactiveModel {
     return this._snapshot(options?.includes) as ViewSnapshot;
   }
 
+  /** The view as a snapshot has it, no hand's move and no step back: a host brings back what it showed. */
+  restore(snapshot: ViewSnapshot): void {
+    this.automatic(() => this._restore(snapshot as unknown as Snapshot));
+  }
+
   /**
    * Pushes a snapshot taken earlier as a step back (the forward steps dropped), unless the view is there now: a gesture's
    * one step, pushed when it ends. False when nothing was pushed.
    */
   record(snapshot: ViewSnapshot): boolean {
-    const kept = snapshot as unknown as Snapshot;
+    const pushed = this._record(snapshot as unknown as Snapshot);
+    // a gesture's step, its move the blocks shown (an `include`) where no viewport moved
+    if (pushed && !this._automatic) this._hands++;
+    return pushed;
+  }
+
+  private _record(kept: Snapshot): boolean {
     const now = this._snapshot(!!kept.includes);
     if (snapshotsEqual(kept, now) && !includesDiffer(kept, now)) return false;
     const named = this._named(kept);
@@ -588,10 +723,30 @@ export class ViewModel extends ReactiveModel {
    * What writes a section's `include` again when a step back or forward restores one that kept it (the viewer's:
    * `section.include`, one step of the spec's history); undefined `include`: every block.
    */
-  setIncludeWriter(write: ((section: string, include: unknown) => void) | undefined): void {
+  setIncludeWriter(write: ((section: string, include: unknown) => unknown) | undefined): void {
     this._writeInclude = write;
   }
-  private _writeInclude: ((section: string, include: unknown) => void) | undefined;
+  private _writeInclude: ((section: string, include: unknown) => unknown) | undefined;
+
+  /** Whether a section is a ring opened by a cut: one nobody follows that shows chromosomes chosen by name. */
+  private _opened(s: SectionState): boolean {
+    return (
+      !!s.section.blocks &&
+      this._idleRing(s.section.address) &&
+      chosenBlocks(this._spec.root.value, s.section.address) === 'list'
+    );
+  }
+
+  /** Shows every block of an opened ring again, one step of the view's history (as the ring's zoom out); else false. */
+  private _unopen(s: SectionState): boolean {
+    if (!this._writeInclude || !this._opened(s)) return false;
+    const before = this._snapshot(true) as ViewSnapshot;
+    const done = this._writeInclude(s.section.address, undefined);
+    if (done instanceof Promise) void done.then(() => this.record(before));
+    else this.record(before);
+    this._uncut = true;
+    return true;
+  }
 
   /** What names the bands' rows for the history (the viewer's rows layers); none: a band kept as its `bandTop`. */
   setBandRows(rows: BandRows | undefined): void {
@@ -614,12 +769,16 @@ export class ViewModel extends ReactiveModel {
    * kept by the next jump's step (a bulk fold runs through `jump`).
    */
   setBand(track: string, band: Partial<BandViewport>): void {
+    const was = this._bands.value;
     this._bands.set(track, band);
+    if (this._bands.value !== was && !this._automatic) this._hands++;
   }
 
   /** A band as it was before a gesture (its cancel): its viewport, or none when it had none. */
   restoreBand(track: string, band: BandViewport | undefined): void {
+    const was = this._bands.value;
     this._bands.restore(track, band);
+    if (this._bands.value !== was && !this._automatic) this._hands++;
   }
 
   /** The bands of a section's tracks (by track address), as a frame reads them; undefined when none has one. */
@@ -660,7 +819,7 @@ export class ViewModel extends ReactiveModel {
     }
     this._foldsLoading.delete(section);
     if (!this._sectionFolds.set(section, folded)) return false;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -675,7 +834,7 @@ export class ViewModel extends ReactiveModel {
    */
   setFoldedGroups(section: string, ids: readonly string[] | undefined): boolean {
     if (!this._folds.set(section, ids)) return false;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -707,6 +866,7 @@ export class ViewModel extends ReactiveModel {
   clearHistory(): void {
     this._steps.clear();
     this._landed = undefined;
+    this.dropHome();
   }
 
   private _step(forward: boolean): boolean {
@@ -723,8 +883,7 @@ export class ViewModel extends ReactiveModel {
       (t) => {
         location = t.location;
         const shown = t.includes && includesOf(this._sections, this._spec.root.value);
-        restoreInto(t, this._groups, this._sections, this._bands, own, this._folds, this._sectionFolds);
-        this._publish();
+        this._restore(t);
         // the blocks shown then, written again (the window above fits them once they are)
         if (t.includes && shown)
           for (const [address, include] of t.includes)
@@ -732,8 +891,18 @@ export class ViewModel extends ReactiveModel {
               this._writeInclude?.(address, include);
       },
     );
-    if (moved) this._jumped(forward ? 'forward' : 'back', location, this._snapshot());
+    if (moved) {
+      if (!this._automatic) this._hands++;
+      this._jumped(forward ? 'forward' : 'back', location, this._snapshot());
+    }
     return moved;
+  }
+
+  /** The view as a step kept it, published in one go. */
+  private _restore(t: Snapshot): void {
+    const own = (address: string) => this._ownY(address);
+    restoreInto(t, this._groups, this._sections, this._bands, own, this._folds, this._sectionFolds);
+    this._publish();
   }
 
   /** Each group's range now, with its axis's signature, its centre as a position and its members. */
@@ -799,8 +968,8 @@ export class ViewModel extends ReactiveModel {
       // anchor keeps within the axis
       cyclic: s.section.axis.cyclic && this._layoutOf(g?.layout ?? s.section.layout).wraps === true,
       maxScale: this.config.viewport.maxPxPerPosition,
-      ...(minScale !== undefined ? { minScale } : {}),
-      ...(placement ? { placement } : {}),
+      minScale,
+      placement,
     };
   }
 
@@ -904,7 +1073,7 @@ export class ViewModel extends ReactiveModel {
     const from = Math.min(Math.max(start, 0), r.total - width);
     r.s.y = from === 0 && width === r.total ? undefined : { start: from, end: from + width };
     if (!r.s.y) delete r.s.y;
-    this._publish();
+    this._publish(true);
     return true;
   }
 
@@ -988,13 +1157,20 @@ export class ViewModel extends ReactiveModel {
       // a patch or an undo of a section's `folded` shows: the session's fold of it dropped
       this._sectionFolds.resolved(view?.sections ?? []);
       for (const address of [...this._viewports.values.keys()])
-        if (!sections.has(address)) this._viewports.delete(address);
+        if (!sections.has(address)) {
+          this._viewports.delete(address);
+          this._fitted.delete(address);
+        }
       this._publish();
     });
   }
 
-  /** Clamps each group where it can be placed, then writes every section's viewport, leaders before followers. */
-  private _publish(): void {
+  /**
+   * Clamps each group where it can be placed, then writes every section's viewport, leaders before followers. `hand`: a
+   * move asked for, counted as a hand's when a viewport changed (_spec/models.md "ViewModel", Home).
+   */
+  private _publish(hand = false): void {
+    this._moved = false;
     batch(() => {
       const { maxPxPerPosition } = this.config.viewport;
       for (const g of this._groups.values()) {
@@ -1037,8 +1213,32 @@ export class ViewModel extends ReactiveModel {
           this._set(address, g.start, g.end, s, pending, undefined, undefined, g.scale);
         } else this._follow(s);
       }
+      for (const address of this._order) this._fitted.set(address, this._fits(address));
       this._stopFree = false;
+      if (hand && this._moved && !this._automatic) this._hands++;
     });
+  }
+
+  /** Whether a section shows all it can (`fitted`): its group's, an attached follower's leaders'. */
+  private _fits(section: string, depth = 0): boolean {
+    const s = this._sections.get(section);
+    if (!s || depth > MaxFollowDepth) return true;
+    if (s.y || this._opened(s)) return false;
+    const { follow, y } = s.section;
+    if (follow && s.group !== undefined) return false;
+    if (follow) return this._fits(follow.leader, depth + 1) && (!y?.follow || this._fits(y.follow.leader, depth + 1));
+    const g = this._groupOf(s);
+    return !g || g.fitted || this._fitsBlock(g);
+  }
+
+  /** Under `navigate.acrossBlocks: stop`: whether a group's window is the whole of the block it is kept in. */
+  private _fitsBlock(g: Group): boolean {
+    if (this.config.navigate.acrossBlocks !== 'stop') return false;
+    const k = this._stopBlock.get(g.members[0]);
+    const b = k && this._sections.get(g.members[0])?.section.blocks?.[k.index];
+    if (!b || b.copy !== k.copy) return false;
+    const lo = b.offset ?? 0;
+    return g.start <= lo + 1e-9 && g.end >= lo + blockSpan(b) - 1e-9;
   }
 
   /**
@@ -1099,10 +1299,8 @@ export class ViewModel extends ReactiveModel {
     scale?: number,
   ): void {
     const p = this._viewports.get(address);
-    if (
-      p &&
-      p.start === start &&
-      p.end === end &&
+    const only =
+      !!p &&
       p.top === s.top &&
       p.width === s.width &&
       p.pending === pending &&
@@ -1111,9 +1309,11 @@ export class ViewModel extends ReactiveModel {
       p.y === s.y &&
       p.groups === this._folds.get(address) &&
       p.folded === this._sectionFolds.value.get(address) &&
-      piecesEqual(p.pieces, pieces)
-    )
-      return;
+      piecesEqual(p.pieces, pieces);
+    if (only && p.start === start && p.end === end) return;
+    // a zoom at its limit, its window clamped back, is off by a rounding: no move of a hand's
+    const eps = 1e-6 * (end - start);
+    if (!only || Math.abs(p.start - start) > eps || Math.abs(p.end - end) > eps) this._moved = true;
     const groups = this._folds.get(address);
     const folded = this._sectionFolds.value.get(address);
     this._viewports.set(address, {

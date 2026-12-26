@@ -6,7 +6,7 @@
  */
 
 import type { SeqRegistryEntry } from '@molstar/seq-core/context';
-import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seq-core/data';
+import { type FormatRuntime, type OpenedSource, readWithNow, type RegionRequest } from '@molstar/seq-core/data';
 import { type Frame, type RangesLay, recordDrawLists } from '@molstar/seq-core/render';
 import type { ExampleView } from '@molstar/seq-examples';
 import { PackageFolder } from '@molstar/seq-examples/node-assets';
@@ -179,11 +179,17 @@ function watchOpens(
                 on === 'opens' || on === 'real'
                   ? o
                   : Object.assign(Object.create(o) as OpenedSource, {
-                      read: (request: RegionRequest, signal: AbortSignal) => {
-                        const r = o.read(request, signal);
-                        opens.push(r);
-                        return r;
-                      },
+                      // (what is in memory is answered at once, as on the page)
+                      read: readWithNow(
+                        {
+                          read(request: RegionRequest, signal: AbortSignal) {
+                            const r = o.read(request, signal);
+                            opens.push(r);
+                            return r;
+                          },
+                        },
+                        o.read.now,
+                      ),
                     }),
               );
               opens.push(p);

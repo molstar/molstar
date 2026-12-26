@@ -45,6 +45,13 @@ Part of the specification indexed in [README.md](README.md).
   too, so an edit while it is being opened or attached is never lost. A source read once (a file) has no `changes`. Why:
   one source, one open and one parse serve every channel; a host's edit is a new reading of the same source, not a new
   source.
+- **In memory** (`RegionRead.now(request)`, optional, on the `read` function itself): the source holds its data, and
+  this is `read`'s answer without a wait; undefined: this one is read (a pyramid's level, made in slices). On the
+  function, so a wrapper that gives its own `read` is never passed by; one that passes it on says so
+  (`readWithNow(source, now)`, the source and not its `read`, whose `this` it keeps). `inMemory(answer)` makes both from
+  one answer; an inline node, a file read whole and a channel or summary over one have it, a source read by region and
+  `delayedSource` do not. Why: a promise alone puts what is at hand a frame late, and nobody can tell it from a remote
+  read.
 - **Conformance**: every adapter passes one suite (`data/_test/conformance.ts`): a well-formed coverage whose nodes the
   language takes; each listed shape read whole at level 1 an answer in the protocol's shape (a region shape served,
   never failed: a grid read by both axes, a sided system on its side), with a channel asked or not; an aborted read an

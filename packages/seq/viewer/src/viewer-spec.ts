@@ -14,6 +14,7 @@ import type { LegendModel } from './legends.js';
 import type { SeqNavigatorsPart } from './navigators.js';
 import type { SeqStoryPart } from './story.js';
 import type { SeqViewer, ViewerCommand } from './viewer.js';
+import type { SeqViewerOver } from './viewer-over.js';
 import type {
   AddressModel,
   HighlightModel,
@@ -122,6 +123,12 @@ export interface SeqViewerUI {
    * never the spec. For a viewer embedded in a host's cell, where its room is the reader's.
    */
   readonly railToggle?: ToolbarMount;
+  /**
+   * A button over the canvas that shows the whole sequence, there only while the view is zoomed (`fitControlMount` of
+   * `@molstar/seq-viewer/mount-fit-control`): at the end of a section's rail, or in a ring's or a grid's corner. On in
+   * the standalone viewer.
+   */
+  readonly fitControl?: ToolbarMount;
 }
 
 /**
@@ -144,6 +151,13 @@ export interface SeqViewerExtension extends SeqExtension {
 }
 
 export interface SeqViewerSpec {
+  /**
+   * Stands over another viewer's document (_spec/composition.md "Composition", Over another viewer): its context, spec,
+   * store, selection and highlights are the first's, never retired by this one, its settings the first's with this
+   * spec's over them; its view, hover, cursor, input and frames are its own. `registry`, `extensions`, `ports`,
+   * `history` and `story` are then the first's and not read here.
+   */
+  readonly over?: SeqViewerOver;
   /**
    * Registry entries, in order: what the viewer can read, compute and draw (the core's kinds), and its header entries
    * (`header-action`, the `headers` behavior's).

@@ -25,11 +25,14 @@ const text = [
   `chr1\t10\t.\tA\tC,G\t.\t.\t.\tGT\t${Calls.join('\t')}`,
 ].join('\n');
 
-async function matrix() {
-  const s = await VcfRuntime.open(
+const opened = () =>
+  VcfRuntime.open(
     { address: '/data/s', format: 'vcf', uri: 'f' },
     { assets: memoryAssets({ f: `${text}\n` }), signal, limits: DefaultOpenLimits },
   );
+
+async function matrix() {
+  const s = await opened();
   const r: RegionRequest = { system: 'chr1', start: 0, end: 100, level: 1, shapes: ['matrix'] };
   const a = (await s.read(r, signal)) as RegionAnswer & { ok: true };
   return a.tables.matrix as MatrixItems;
@@ -90,4 +93,16 @@ describe('the genotype card says the call', () => {
     expect(callWords('0|1|1|0')).toBe('0|1|1|0 (heterozygous)');
     expect(callWords('.')).toBe('. (no call)');
   });
+});
+
+it('a file read whole answers at once what it answers as a read (_spec/data.md "Data", In memory)', async () => {
+  const s = await opened();
+  const r: RegionRequest = { system: 'chr1', start: 0, end: 100, level: 1, shapes: ['ranges'] };
+  expect(s.read.now?.(r)).toMatchObject({ ok: true });
+  expect(s.read.now?.(r)).toEqual(await s.read(r, signal));
+  // the matrix once its reader is loaded, which the first read of one does
+  const m: RegionRequest = { ...r, shapes: ['ranges', 'matrix'] };
+  const read = await s.read(m, signal);
+  expect(s.read.now?.(m)).toEqual(read);
+  expect(s.read.now?.({ ...r, system: 'chr9' })).toMatchObject({ ok: false, kind: 'not-served' });
 });

@@ -96,6 +96,16 @@ export interface FrameInput {
   readonly fillHeight?: number;
   /** A text section's density: `compact` shorter lines (its bands and gaps tighter); `regular` when absent. In the key. */
   readonly textDensity?: 'regular' | 'compact';
+  /**
+   * The numbering the host has the rulers count by (its id: `author`), where a ruler names none of its own and its
+   * system has it; elsewhere ordinals, with no issue (_spec/render-layer-types.md "Render", Layer types).
+   */
+  readonly rulerNumbering?: string;
+  /**
+   * The bands that wait for all they show do not say "Loading" yet: a short wait's word would flicker
+   * (`ViewLayout.waits` tells the caller there is one). Outside the key: it draws the data again, no layout.
+   */
+  readonly quietLoading?: boolean;
   /** Draws the windows a figure leaves out by default (a ring's, in an export: `export.window`). */
   readonly windows?: boolean;
   /**
@@ -127,8 +137,8 @@ export interface FrameInput {
 }
 
 /**
- * A frame's lists, layout and key. Valid until the next `frame` call: the lists are the renderer's, reused, and an
- * emphasis redraw returns one kept record, its fields set again (a hover makes no object). Copy what you keep.
+ * A frame's lists, layout and key. Valid until the next `frame` call: the lists are the renderer's, reused, and
+ * so is the record, its fields set again (a hover makes no object). Copy what you keep.
  */
 export interface Frame {
   readonly lists: DrawLists;
@@ -165,6 +175,7 @@ class KeyParts {
   figure = false;
   fillHeight = Number.NaN;
   compact = false;
+  rulerNumbering: string | undefined = undefined;
   windows = false;
   folds: FrameInput['folds'] = undefined;
   groups: FrameInput['groups'] = undefined;
@@ -199,6 +210,7 @@ class KeyParts {
       // undefined asked first: a number field compared with undefined is boxed
       (input.fillHeight === undefined ? Number.isNaN(this.fillHeight) : this.fillHeight === input.fillHeight) &&
       this.compact === (input.textDensity === 'compact') &&
+      this.rulerNumbering === input.rulerNumbering &&
       this.windows === (input.windows ?? false) &&
       this.folds === input.folds &&
       this.groups === input.groups &&
@@ -231,6 +243,7 @@ class KeyParts {
     this.figure = input.figure ?? false;
     this.fillHeight = input.fillHeight ?? Number.NaN;
     this.compact = input.textDensity === 'compact';
+    this.rulerNumbering = input.rulerNumbering;
     this.windows = input.windows ?? false;
     this.rails = input.rails;
     this.rowsZoom = input.rowsZoom;
@@ -260,6 +273,7 @@ class KeyParts {
       this.figure ? 'figure' : '',
       Number.isNaN(this.fillHeight) ? '' : `fill:${this.fillHeight}`,
       this.compact ? 'compact' : '',
+      this.rulerNumbering ? `ruler:${this.rulerNumbering}` : '',
       this.windows ? 'windows' : '',
       this.rails ? `rails:${Object.keys(this.rails).sort().join(',')}` : '',
       this.rowsZoom ? `rows:${this.rowsZoom.minPx}:${this.rowsZoom.maxPx}:${this.rowsZoom.enabled}` : '',
@@ -300,18 +314,54 @@ function refusedImages(layout: ViewLayout): void {
   }
 }
 
-/** A frame the renderer returns again on each emphasis redraw (a hover makes no object). */
+/** A frame the renderer returns again: one for its layouts, one for its emphasis redraws. */
 interface ReusedFrame {
   lists: DrawLists;
   layout: ViewLayout;
-  key: string;
+  readonly key: string;
   rebuilt: boolean;
   base: boolean;
   wants: readonly Want[];
 }
 
-/** What a frame's input spreads without an export's `groups`: one object, none allocated a frame. */
-const NoGroups = Object.freeze({});
+/**
+ * What a layout read, each once with what was read last, its lists kept from layout to layout: a map cleared and filled
+ * again makes its table again each time.
+ */
+class ReadLog<T> {
+  readonly keys: string[] = [];
+  readonly values: T[] = [];
+  n = 0;
+  /** Where a key was last put: in this layout's lists only while it is there still. */
+  private readonly at = new Map<string, number>();
+  begin(): void {
+    this.n = 0;
+    if (this.at.size > 1024 + 4 * this.keys.length) this.at.clear();
+  }
+  set(key: string, value: T): void {
+    const i = this.at.get(key);
+    if (i !== undefined && i < this.n && this.keys[i] === key) {
+      this.values[i] = value;
+      return;
+    }
+    if (i !== this.n) this.at.set(key, this.n);
+    this.keys[this.n] = key;
+    this.values[this.n++] = value;
+  }
+}
+
+function reusedFrame(lists: DrawLists, layout: ViewLayout, rebuilt: boolean): ReusedFrame {
+  return {
+    lists,
+    layout,
+    get key() {
+      return lists.key;
+    },
+    rebuilt,
+    base: rebuilt,
+    wants: [],
+  };
+}
 
 export class Renderer {
   tokens: SeqTokens;
@@ -345,16 +395,12 @@ export class Renderer {
   private readonly configKey: string;
   private layout: ViewLayout | undefined;
   private readonly parts = new KeyParts();
-  private readonly reads = new Map<string, number>();
-  private readonly coverages = new Map<string, Coverage | undefined>();
+  private readonly reads = new ReadLog<number>();
+  private readonly coverages = new ReadLog<Coverage | undefined>();
   /** The store's refusals when laid out (`StoreReader.refusals`): a change lays the view out again. */
   private refusals: number | undefined;
-  /** The last layout's reads as arrays: the check walks them with no iterator. */
-  private readKeys: string[] = [];
-  private readVersions: number[] = [];
-  private coverageKeys: string[] = [];
-  private coverageValues: (Coverage | undefined)[] = [];
   private emphasisFrame: ReusedFrame | undefined;
+  private builtFrame: ReusedFrame | undefined;
   /** The selection the base passes were last drawn with (its tint under the data). */
   private baseSelection: unknown;
   private baseProjected: unknown;
@@ -394,17 +440,21 @@ export class Renderer {
     };
   }
 
+  private theme: LayoutInput['theme'];
+  /** The options' theme with the reader's substitution, one while that holds. */
+  private themeOf(cvdSafe: boolean): LayoutInput['theme'] {
+    if (this.theme?.cvdSafe !== cvdSafe) this.theme = { ...this.options.theme, cvdSafe };
+    return this.theme;
+  }
+
   /** Whether the entries and coverages the last layout read are as they were. */
   private readsHold(): boolean {
     const data = this.options.data;
-    const keys = this.readKeys;
-    const versions = this.readVersions;
-    for (let i = 0; i < keys.length; i++) if ((data.get(keys[i])?.version ?? -1) !== versions[i]) return false;
-    const sources = this.coverageKeys;
-    const coverages = this.coverageValues;
-    for (let i = 0; i < sources.length; i++) {
-      const s = sources[i];
-      if (coverageRead(data, s, data.coverage(s)) !== coverages[i]) return false;
+    const { reads, coverages } = this;
+    for (let i = 0; i < reads.n; i++) if ((data.get(reads.keys[i])?.version ?? -1) !== reads.values[i]) return false;
+    for (let i = 0; i < coverages.n; i++) {
+      const s = coverages.keys[i];
+      if (coverageRead(data, s, data.coverage(s)) !== coverages.values[i]) return false;
     }
     if (data.refusals !== this.refusals) return false;
     return true;
@@ -422,11 +472,14 @@ export class Renderer {
     if (this.layout && parts.equals(this, input) && this.readsHold()) {
       // the tints under the data are in the background pass: a changed selection or highlight draws the base again
       const e = input.emphasis;
+      const quiet = input.quietLoading === true;
       const base =
-        this.config.emphasis.selectionPlace === 'under' &&
-        (e?.selection !== this.baseSelection ||
-          e?.projected?.selection !== this.baseProjected ||
-          e?.highlights !== this.baseHighlights);
+        (this.layout.waits === true && this.layout.quietLoading !== quiet) ||
+        (this.config.emphasis.selectionPlace === 'under' &&
+          (e?.selection !== this.baseSelection ||
+            e?.projected?.selection !== this.baseProjected ||
+            e?.highlights !== this.baseHighlights));
+      if (base) this.layout.quietLoading = quiet;
       if (base) {
         this.baseSelection = e?.selection;
         this.baseProjected = e?.projected?.selection;
@@ -434,31 +487,21 @@ export class Renderer {
       }
       railsActive(this.layout, input.railsActive);
       drawView(this.layout, this.lists, e, base ? BaseAndEmphasisPasses : EmphasisPasses);
-      let f = this.emphasisFrame;
-      if (!f)
-        f = this.emphasisFrame = {
-          lists: this.lists,
-          layout: this.layout,
-          key: '',
-          rebuilt: false,
-          base: false,
-          wants: [],
-        };
+      const f = (this.emphasisFrame ??= reusedFrame(this.lists, this.layout, false));
       f.base = base;
       f.layout = this.layout;
-      f.key = this.lists.key;
       f.wants = this.layout.wants;
       return f;
     }
-    this.reads.clear();
-    this.coverages.clear();
+    this.reads.begin();
+    this.coverages.begin();
     const layout = layoutView(
       {
         model,
         view,
         size: input.size,
-        ...(input.viewport ? { viewport: input.viewport } : {}),
-        ...(input.viewports ? { viewports: input.viewports } : {}),
+        viewport: input.viewport,
+        viewports: input.viewports,
         dpr,
         tokens: this.tokens,
         text: this.options.text,
@@ -468,21 +511,22 @@ export class Renderer {
         settled: input.settled ?? false,
         types: this.options.types,
         layouts: this.options.layouts,
-        ...(this.options.sizings ? { sizings: this.options.sizings } : {}),
-        ...(this.options.trackSizing ? { trackSizing: this.options.trackSizing } : {}),
-        ...(this.options.picture ? { picture: true } : {}),
-        theme: { ...this.options.theme, cvdSafe: input.cvdSafe ?? false },
-        ...(input.figure ? { figure: true } : {}),
-        ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
-        ...(input.textDensity === 'compact' ? { textDensity: 'compact' as const } : {}),
-        ...(input.windows ? { windows: true } : {}),
-        ...(input.folds ? { folds: input.folds } : {}),
-        ...(input.groups ? { groups: input.groups } : NoGroups),
-        ...(input.lit ? { lit: input.lit } : NoGroups),
-        ...(input.rails ? { rails: input.rails } : {}),
-        ...(input.rowsZoom ? { rowsZoom: input.rowsZoom } : {}),
-        ...(input.headers ? { headers: input.headers } : {}),
-        ...(this.options.domains ? { domains: this.options.domains } : {}),
+        sizings: this.options.sizings,
+        trackSizing: this.options.trackSizing,
+        picture: this.options.picture ? true : undefined,
+        theme: this.themeOf(input.cvdSafe ?? false),
+        figure: input.figure ? true : undefined,
+        fillHeight: input.fillHeight,
+        textDensity: input.textDensity === 'compact' ? 'compact' : undefined,
+        rulerNumbering: input.rulerNumbering,
+        windows: input.windows ? true : undefined,
+        folds: input.folds,
+        groups: input.groups,
+        lit: input.lit,
+        rails: input.rails,
+        rowsZoom: input.rowsZoom,
+        headers: input.headers,
+        domains: this.options.domains,
         images: this.images,
       },
       this.state,
@@ -490,21 +534,28 @@ export class Renderer {
     this.layout = layout;
     parts.set(this, input);
     railsActive(layout, input.railsActive);
+    layout.waits = false;
+    layout.quietLoading = input.quietLoading === true;
     drawView(layout, this.lists, input.emphasis);
     refusedImages(layout);
     this.baseSelection = input.emphasis?.selection;
     this.baseProjected = input.emphasis?.projected?.selection;
     this.baseHighlights = input.emphasis?.highlights;
-    const reads = [...this.reads].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-    let sig = '';
-    for (const [k, v] of reads) sig += `${k}=${v};`;
-    sig += `refusals=${this.options.data.refusals ?? 0};`;
-    this.readKeys = reads.map((r) => r[0]);
-    this.readVersions = reads.map((r) => r[1]);
-    this.coverageKeys = [...this.coverages.keys()];
-    this.coverageValues = [...this.coverages.values()];
     this.refusals = this.options.data.refusals;
-    this.lists.key = `${parts.toString(this.configKey)}|${(hashString(sig) >>> 0).toString(16)}`;
-    return { lists: this.lists, layout, key: this.lists.key, rebuilt: true, base: true, wants: layout.wants };
+    this.lists.keyOf = this.keyText;
+    const f = (this.builtFrame ??= reusedFrame(this.lists, layout, true));
+    f.layout = layout;
+    f.wants = layout.wants;
+    return f;
   }
+
+  /** The last layout's key as text (`DrawLists.key`): what its parts and its reads were. */
+  private readonly keyText = (): string => {
+    const { reads } = this;
+    let sig = '';
+    for (const line of Array.from({ length: reads.n }, (_, i) => `${reads.keys[i]}=${reads.values[i]};`).sort())
+      sig += line;
+    sig += `refusals=${this.refusals ?? 0};`;
+    return `${this.parts.toString(this.configKey)}|${(hashString(sig) >>> 0).toString(16)}`;
+  };
 }

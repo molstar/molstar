@@ -9,7 +9,7 @@
 // structure's author numbering with gaps and `52A`). Both are arithmetic: nothing per position is held.
 
 import { isColumn, type Value } from '@molstar/core/repr/tree';
-import { type Numbering, sequentialNumbering } from '@molstar/seq-core/query';
+import { type Numbering, type NumberingRun, sequentialNumbering } from '@molstar/seq-core/query';
 import { strings } from '@molstar/seq-core/lang/check-maps';
 
 /** A numbering of `length` positions, position `i` labelled `i + by`. */
@@ -22,7 +22,7 @@ export function offsetNumbering(id: string, length: number, by: number): Numberi
  * (`52A`); a position in no run has no label. Labels need no order, so it has no `snap`: the forms scan.
  */
 export function segmentsNumbering(id: string, length: number, table: Record<string, Value> | undefined): Numbering {
-  const runs: { start: number; end: number; first: number; code: string }[] = [];
+  const runs: NumberingRun[] = [];
   if (table && isColumn(table.start) && isColumn(table.end) && isColumn(table.first)) {
     const start = table.start as ArrayLike<number>;
     const end = table.end as ArrayLike<number>;
@@ -52,6 +52,7 @@ export function segmentsNumbering(id: string, length: number, table: Record<stri
   return {
     id,
     length,
+    runs,
     labelAt,
     indexOf: (label) => {
       const m = /^(-?\d+)([A-Za-z]*)$/.exec(label);

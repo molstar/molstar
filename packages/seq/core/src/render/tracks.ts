@@ -18,7 +18,15 @@ import {
 import { AxisTransform, type Viewport } from './axis.js';
 import { DefaultRenderConfig, fontSize, type RenderConfig } from './config.js';
 import { RenderIssues } from './issues.js';
-import { type Box, EmptyOverlay, type LabelSink, type LayerType, type LayoutContext, sectionId } from './layer-type.js';
+import {
+  type Box,
+  boxOf,
+  EmptyOverlay,
+  type LabelSink,
+  type LayerType,
+  type LayoutContext,
+  sectionId,
+} from './layer-type.js';
 import type { LettersLay } from './letters.js';
 import type { ThemeContext } from './channels.js';
 import { colorKey, defaultColors, viewTheme } from './layer-color.js';
@@ -202,7 +210,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   // rows and grid ones below: never by the built-in's identity, which would bundle it into every composition)
   // (and the rail its slot: the last letter ends before it, _spec/render-layout.md "Render", Section scroll)
   const textWidth = input.size.width - (fit?.right ?? 0) - (state.sectionSlot ? SlimRailPx : 0);
-  const extents = new Map<string, [number, number]>();
+  // (its maps and sets are made when something is put in them: most frames of a pan put nothing in most)
+  let extents: Map<string, [number, number]> | undefined;
   const theme: ThemeContext = viewTheme(
     input.view,
     input.theme,
@@ -210,8 +219,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       ? (key) => input.domains!.state.domains.get(input.domains!.map(key))
       : (key) => state.domains.get(key),
     (key, lo, hi) => {
-      const e = extents.get(key);
-      if (!e) extents.set(key, [lo, hi]);
+      const e = extents?.get(key);
+      if (!e) (extents ??= new Map()).set(key, [lo, hi]);
       else {
         if (lo < e[0]) e[0] = lo;
         if (hi > e[1]) e[1] = hi;
@@ -224,17 +233,17 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const { width, height } = input.size;
   const wants: Want[] = [];
   const issues: Issue[] = [];
-  const seen = new Set<string>();
+  let seen: Set<string> | undefined;
   const report = (i: Issue) => {
     const k = `${i.code}|${i.address ?? ''}`;
-    if (seen.has(k)) return;
-    seen.add(k);
+    if (seen?.has(k)) return;
+    (seen ??= new Set()).add(k);
     issues.push(i);
   };
   const dataX = config.inset + config.labelWidth + config.labelGap;
   const dataW = Math.max(1, width - dataX - config.inset - right);
   // axes first, leaders before their followers (a follower may come first in the view)
-  const bySection = new Map(input.view.sections.map((s) => [s.address, s]));
+  const bySection = sectionsOf(input.view);
   const layouts = input.layouts ?? NoLayouts;
   /** A section's layout: its name's in the layouts given, else tracks (a layout not given is said, once). */
   const layoutOf = (section: ResolvedSection) => {
@@ -285,12 +294,12 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       text: input.text,
       heights,
       pads,
-      ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
-      ...(input.textDensity ? { textDensity: input.textDensity } : {}),
+      ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : NoProps),
+      ...(input.textDensity ? { textDensity: input.textDensity } : NoProps),
     });
   };
   const axes = new Map<string, AxisTransform | undefined>();
-  const visiting = new Set<string>();
+  let visiting: Set<string> | undefined;
   /** A following ring's window: its leader's range on its own axis (made when a ring follows). */
   let followed: Map<string, Viewport> | undefined;
   const axisOf = (section: ResolvedSection): AxisTransform | undefined => {
@@ -299,8 +308,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     let made: { pieces: readonly number[]; viewport?: Viewport } | undefined;
     if (section.follow) {
       const leaderSection = bySection.get(section.follow.leader);
-      if (visiting.has(at) || !leaderSection) {
-        const cycle = visiting.has(at);
+      if (visiting?.has(at) || !leaderSection) {
+        const cycle = visiting?.has(at) === true;
         const code = cycle ? 'seq.render.follow.cycle' : 'seq.render.follow.leader';
         report(
           issueOf(
@@ -316,7 +325,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       } else if (sameBlocks(section, leaderSection) && section.axis.system !== leaderSection.axis.system) {
         // equal block lists follow by identity in units (_spec/render-tracks.md "Render", Blocks): the leader's window is the
         // follower's (a ring of the genome and its linear detail, two sections of one assembly)
-        visiting.add(at);
+        (visiting ??= new Set()).add(at);
         const leader = axisOf(leaderSection);
         visiting.delete(at);
         const own = ownPieces(section, input.model, input.data);
@@ -343,7 +352,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
           }),
         );
       } else {
-        visiting.add(at);
+        (visiting ??= new Set()).add(at);
         const leader = axisOf(leaderSection);
         visiting.delete(at);
         const own = ownPieces(section, input.model, input.data);
@@ -418,7 +427,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   const labelSize = fontSize(config.labelFont);
   const sections: SectionLayout[] = [];
   const used = new Set<string>();
-  const showing = new Set<string>();
+  // the nodes shown, only where the overlay holds some (`nodes.holdShown`)
+  const showing = config.nodes.holdShown && overlay.nodes.length ? new Set<string>() : undefined;
   // what a section's reuse compares besides its own viewport and reads (_spec/render-rows.md "Render", The key)
   const stamp = viewStamp(input, config, dpr, overlay, state);
   const sinks: FrameSinks = { wants, report, theme, used, showing };
@@ -428,15 +438,15 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
   let anyShown = false;
   // the pinned rails (`pinned`): a slim row each at the visible frame's foot, the first section's lowest, outside every
   // section's rows (a live canvas only: an export has none); their rows are kept free of the fill band
-  const pinnedAt = new Map<string, number>();
+  let pinnedAt: Map<string, number> | undefined;
   if (input.rails && input.figure !== true)
     for (const s of input.view.sections) {
       const entry = input.rails[s.address];
       if (entry === undefined || collapsedSection(s) || layoutOf(s) !== TracksLayout) continue;
       if (s.blocks && s.params.arrange === 'stack') continue;
-      if (railRowList(entry, false).includes('pinned')) pinnedAt.set(s.address, pinnedAt.size);
+      if (railRowList(entry, false).includes('pinned')) (pinnedAt ??= new Map()).set(s.address, pinnedAt.size);
     }
-  const pinnedPx = pinnedAt.size * SlimRailPx;
+  const pinnedPx = (pinnedAt?.size ?? 0) * SlimRailPx;
   // a bridge's band above the section after it in the stack (_spec/render-bridges.md "Render", Bridges): its height and a gap
   const bridgeRoom = input.view.bridges && BridgeHooks.rooms?.(input.view, config);
   // the section before was folded to its line: two lines stack with no gap (F2: two folded sections `2 × section.line`)
@@ -495,7 +505,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       continue;
     }
     // the kept layout's placement, read before the cache starts again
-    const prevPlacement = kept?.layout?.layout === layout ? kept.layout.placement : undefined;
+    const was = kept?.layout?.layout === layout ? kept.layout : undefined;
+    const prevPlacement = was?.placement;
     const cache = kept ?? new SectionCache();
     cache.begin(input.data, sinks);
     const mine = cache.reads;
@@ -534,12 +545,15 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     const top = topRail ? headed + SlimRailPx : headed;
     // a template is expanded here, over the overlay, into a track per node it selects; its source's region in view is
     // wanted, so the nodes it brings arrive
-    const shown: ResolvedTrack[] = [];
+    // (a section of no template and no group shows its tracks as they are: no list made)
+    const indices = indicesOf(section);
+    const plain = indices.plain && !section.trackGroups && !lined && axis !== undefined;
+    const shown = plain ? (section.tracks as ResolvedTrack[]) : [];
     // each shown track's index in the section's (a template's instance: −1), what a block's layers are kept by, and
     // the section's track it came from (an instance's template)
-    const trackOf: number[] = [];
-    const sourceOf: ResolvedTrack[] = [];
-    for (let ti = 0; ti < section.tracks.length; ti++) {
+    const trackOf: number[] = plain ? indices.trackOf : [];
+    const sourceOf: ResolvedTrack[] = plain ? shown : [];
+    for (let ti = 0; !plain && ti < section.tracks.length; ti++) {
       const track = section.tracks[ti];
       if (!track.template) {
         trackOf[shown.length] = ti;
@@ -610,17 +624,22 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     let trackEmpties = sizedBands.empties;
     // each track's padding inside its well, `[top, bottom]` a track: its own, else the config's (_spec/render-tracks.md
     // "Render", Tracks layout)
-    const pads: number[] = [];
+    // (its lists made at their length: a list grown from nothing takes room for seventeen)
+    const pads: number[] = new Array(2 * shown.length);
     let padded = false;
-    for (const t of shown) {
-      const p = t.padding ?? config.trackPadding;
-      pads.push(p.top, p.bottom);
+    for (let j = 0; j < shown.length; j++) {
+      const p = shown[j].padding ?? config.trackPadding;
+      pads[2 * j] = p.top;
+      pads[2 * j + 1] = p.bottom;
       if (p.top > 0 || p.bottom > 0) padded = true;
     }
     const ruler = wanted.includes('ruler') ? rulerTrack(shown, heights) : -1;
     // the rows drawn: a `ruler` rail with no ruler shown takes the `bottom` row, then duplicates dropped
-    const rows: RailRow[] = [];
-    for (const r of wanted) {
+    // (one row where it stands: the list as it is)
+    const asked = wanted.length === 0 || (wanted.length === 1 && (wanted[0] !== 'ruler' || ruler >= 0));
+    const rows: RailRow[] = asked ? (wanted as RailRow[]) : [];
+    for (let r0 = 0; !asked && r0 < wanted.length; r0++) {
+      const r = wanted[r0];
       const row = r === 'ruler' && ruler < 0 ? 'bottom' : r;
       if (!rows.includes(row)) rows.push(row);
     }
@@ -671,7 +690,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       trackEmpties = ['note'];
     }
     const nb = shown.length;
-    const lays: LayerLayout[][] = [];
+    const lays: LayerLayout[][] = axis && layout === TracksLayout && !section.blocks ? new Array(nb) : [];
     const stripBreaks: number[][] = [];
     // one layer's layout into its kept lay (its cache key: the layer's, by strip where a layout has several)
     const layOne = (
@@ -689,7 +708,6 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       if (source !== layer && layer.params.lanes === 'one') prep = oneLane(prep);
       const keptLay = state.lays.get(cacheKey);
       const lay = type.layout(prep, ctx, mine, overlay, keptLay?.type === type ? keptLay.lay : undefined);
-      state.lays.set(cacheKey, { type, lay });
       cache.addUsed(cacheKey);
       // what a shown layer draws and goes through (a node, an item system)
       if (layer.data) cache.addShowing(layer.data.address, layer.data.system);
@@ -711,9 +729,16 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
             },
           ),
         );
-        return { key: ctx.key, layer, type, lay, zoomIn: true };
+        const zoomIn = { key: ctx.key, layer, type, lay, zoomIn: true };
+        state.lays.set(cacheKey, zoomIn);
+        return zoomIn;
       }
-      return { key: ctx.key, layer, type, lay };
+      // the record too, while it says the same
+      if (keptLay && keptLay.lay === lay && keptLay.layer === layer && keptLay.key === ctx.key && !keptLay.zoomIn)
+        return keptLay;
+      const out = { key: ctx.key, layer, type, lay };
+      state.lays.set(cacheKey, out);
+      return out;
     };
     /** A layer's type: the first of its fallbacks drawn here; none is said. */
     const typeOf = (layer: ResolvedLayer, key: string): LayerType<any, any> | undefined => {
@@ -749,7 +774,10 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       const span = stripSpan(strips, i);
       for (let j = 0; j < nb; j++) {
         const k = i * nb + j;
-        const out: LayerLayout[] = [];
+        // the band's last list while it holds the same layers' lays
+        const before = was?.lays[k];
+        let out = NoSectionLays;
+        let n = 0;
         lays[k] = out;
         strips.used[k] = 0;
         const h = strips.bandH[k];
@@ -758,7 +786,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         const track = shown[j];
         const band = bandOf(track);
         if (trackContents[j]) labelLaneOf(j).reset();
-        const box: Box = { x: a.x0, y: strips.bandY[k], width: a.width, height: h };
+        const box = boxOf(was?.boxes[k], a.x0, strips.bandY[k], a.width, h);
         const layers = block && trackOf[j] >= 0 ? block.layers[trackOf[j]] : track.layers;
         for (const layer of layers) {
           if (!layer.placed || layer.params.hidden === true) continue; // a hidden layer is not drawn
@@ -791,29 +819,29 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
             want,
             report: sectionReport,
             viewWidth: width,
-            ...(colorIndex !== undefined ? { colorIndex } : {}),
-            ...(trackContents[j] ? { content: trackContents[j], labelLane: labelLaneOf(j) } : {}),
+            rulerNumbering: input.rulerNumbering,
+            colorIndex,
+            content: trackContents[j],
+            labelLane: trackContents[j] ? labelLaneOf(j) : undefined,
             strip: i,
+            // (every member named, none spread in: a record built by spreads is made over as it grows)
             span: Array.isArray(layer.params.across) ? acrossSpan(strips, i, shown, layer.params.across) : span,
             place: placement,
             labels: labels ?? 'inside',
-            ...(band ? { bandTop: band.bandTop } : {}),
-            ...(band?.rowScale !== undefined ? { rowScale: band.rowScale } : {}),
+            bandTop: band?.bandTop,
+            rowScale: band?.rowScale,
             rowsZoom: input.rowsZoom,
-            ...(band?.folds !== undefined
-              ? { folds: band.folds }
-              : input.folds?.[track.address]
-                ? { folds: input.folds[track.address] }
-                : {}),
-            ...(input.images ? { images: input.images } : {}),
-            ...(strips.ys[i] ? { axisY: strips.ys[i] } : {}),
+            folds: band?.folds ?? input.folds?.[track.address],
+            images: input.images,
+            axisY: strips.ys[i],
             // a chip's pill: its label elided to its slot (its positions' px on its strip: the whole chip's)
-            ...(block && strips.chip[i]
-              ? { chip: chipText(input.text, config, block.label, a.scale * blockLength(block)) }
-              : {}),
-            ...(grants && type.name === 'rows' && grants.has(key) ? { rowColumns: grants.get(key)! } : {}),
-            ...(narrow && narrow.tree !== header.tree && type.name === 'rows' ? { treePx: narrow.tree } : {}),
-            ...(narrow?.lacks && band?.tree && type.name === 'rows' ? { treeOpen: true } : {}),
+            chip:
+              block && strips.chip[i]
+                ? chipText(input.text, config, block.label, a.scale * blockLength(block))
+                : undefined,
+            rowColumns: type.name === 'rows' ? grants?.get(key) : undefined,
+            treePx: narrow && narrow.tree !== header.tree && type.name === 'rows' ? narrow.tree : undefined,
+            treeOpen: narrow?.lacks && band?.tree && type.name === 'rows' ? true : undefined,
           };
           // kept by the strip's first unit, and its block's (a stack's blocks all start at 0)
           let at = block ? `${key}#${strips.block[i]}@${strips.first[i]}` : `${key}@${strips.first[i]}`;
@@ -822,12 +850,18 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
           const l = layOne(track, layer, type, keyed ? at : key, ctx);
           const u = type.used ? type.used(l.lay) : h;
           if (u > strips.used[k]) strips.used[k] = u;
-          out.push(l);
+          if (n >= 0 && before && before[n] === l) n++;
+          else {
+            if (out === NoSectionLays) lays[k] = out = n > 0 ? before!.slice(0, n) : [];
+            n = -1;
+            out.push(l);
+          }
           if (type.name === 'letters' && strips.chip[i]) {
             const ll = l.lay as LettersLay;
             if (ll.isChip && ll.chip !== '' && ll.n > 0) pill = true;
           }
         }
+        if (n > 0) lays[k] = n === before!.length ? (before as LayerLayout[]) : before!.slice(0, n);
       }
       return pill;
     };
@@ -889,12 +923,13 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
           return true;
         }
       : undefined;
-    const sectionBox: Box = {
-      x: dataX,
-      y: top,
-      width: Math.max(1, width - dataX - config.inset - right),
-      height: Math.max(0, height - top),
-    };
+    const sectionBox = (cache.box = boxOf(
+      cache.box,
+      dataX,
+      top,
+      Math.max(1, width - dataX - config.inset - right),
+      Math.max(0, height - top),
+    ));
     let placement: Placement;
     let sectionLays: LayerLayout[] = NoSectionLays;
     if (axis) {
@@ -910,23 +945,25 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
         axis,
         bands: shown,
         heights,
-        ...(padded ? { pads } : {}),
-        ...(leads ? { leads } : NoProps),
+        pads: padded ? pads : undefined,
+        leads,
         layStrip,
         bandEmpty,
         report: sectionReport,
-        ...(input.figure ? { figure: true } : {}),
-        ...(input.fillHeight !== undefined ? { fillHeight: input.fillHeight } : {}),
-        ...(input.textDensity ? { textDensity: input.textDensity } : {}),
-        ...(input.windows ? { windows: true } : {}),
-        ...(layout.window &&
-        !(
-          (windowActive(section.address, followed, input) || config.rings.window === 'always') &&
-          (!input.figure || input.windows === true)
-        )
-          ? { windowless: true }
-          : {}),
-        ...(gridY ? { y: gridY } : {}),
+        figure: input.figure ? true : undefined,
+        fillHeight: input.fillHeight,
+        textDensity: input.textDensity,
+        rulerNumbering: input.rulerNumbering,
+        windows: input.windows ? true : undefined,
+        windowless:
+          layout.window &&
+          !(
+            (windowActive(section.address, followed, input) || config.rings.window === 'always') &&
+            (!input.figure || input.windows === true)
+          )
+            ? true
+            : undefined,
+        y: gridY,
       };
       placement = layout.place(line ? line.section : section, ctx, viewport, prevPlacement);
       if (layout.window) setWindow(layout, placement, section.address, viewport, followed, input, config);
@@ -939,7 +976,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     const scrollEnd = placement.scrollEnd || placement.box.y + placement.box.height;
     const fixedBands = placement.fixed ?? 0;
     // the section's tracks as bands of its first strip (on the page: tracks)
-    const tracks: TrackLayout[] = [];
+    const tracks: TrackLayout[] = new Array(nb);
     const strips = placement.strips;
     let by = top;
     for (let j = 0; j < nb; j++) {
@@ -953,15 +990,16 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       if (stacked && strips.n) while (at + 1 < strips.n && strips.bandH[at * nb + j] <= 0) at++;
       const pt = plot ? plot.padTop : strips.n ? strips.padT[at * nb + j] : pads[2 * j];
       const pb = plot ? plot.padBottom : strips.n ? strips.padB[at * nb + j] : pads[2 * j + 1];
-      const box: Box = {
-        x: dataX,
-        y: plot ? plot.plotTop : strips.n ? strips.bandY[at * nb + j] + strips.dy[at] : by + pt,
-        width: sectionBox.width,
+      const kept = was?.tracks[j];
+      const box = boxOf(
+        kept?.box,
+        dataX,
+        plot ? plot.plotTop : strips.n ? strips.bandY[at * nb + j] + strips.dy[at] : by + pt,
+        sectionBox.width,
         // a layout of two axes overlays its bands on the plot
-        height: plot ? plot.plotHeight : heights[j],
-      };
-      const well: Box =
-        pt > 0 || pb > 0 ? { x: box.x, y: box.y - pt, width: box.width, height: box.height + pt + pb } : box;
+        plot ? plot.plotHeight : heights[j],
+      );
+      const well = pt > 0 || pb > 0 ? boxOf(kept?.well, box.x, box.y - pt, box.width, box.height + pt + pb) : box;
       by += pt + heights[j] + pb;
       const layers = lays[j] ?? NoLays;
       // its header's line: its states (the "n filtered" chip among them) and slots; the label's room what its states
@@ -979,25 +1017,43 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       // a layer naming its rows in the column (a matrix's states) leaves it to them: no track label over the names
       const labelText =
         namesRows(layers) || inFolded ? '' : elidedLabel(state, input.text, config.labelFont, track.label, room);
-      tracks.push({
+      const labelWidth = input.text.measure(config.labelFont, labelText);
+      // a track where it was, its header none: its record as it was (a pan of a view with no label column)
+      if (
+        kept &&
+        !head &&
+        !kept.header &&
+        !indent &&
+        !kept.indent &&
+        kept.track === track &&
+        kept.box === box &&
+        kept.well === well &&
+        kept.layers === layers &&
+        kept.labelText === labelText &&
+        kept.labelWidth === labelWidth
+      ) {
+        tracks[j] = kept;
+        continue;
+      }
+      tracks[j] = {
         track,
         box,
         well,
         labelText,
-        labelWidth: input.text.measure(config.labelFont, labelText),
+        labelWidth,
         // centred on its well (its padding with it), not on its data
         labelY: head ? head.labelY : well.y + well.height / 2 + labelSize * 0.35,
         layers,
         // a header under the fixed head or past the box is neither drawn nor hit (its line wholly in the scrolled area)
-        ...(head &&
-        (!scrolls ||
-          j < fixedBands ||
-          (head.header.line.y >= scrollY && head.header.line.y + head.header.line.height <= scrollEnd))
-          ? { header: head.header }
-          : NoProps),
-        // last: a track outside a group builds its record as before groups
-        ...(indent ? { indent } : NoProps),
-      });
+        header:
+          head &&
+          (!scrolls ||
+            j < fixedBands ||
+            (head.header.line.y >= scrollY && head.header.line.y + head.header.line.height <= scrollEnd))
+            ? head.header
+            : undefined,
+        indent: indent || undefined,
+      };
     }
     y = top + placement.box.height;
     // the slim rail's row, under the tracks
@@ -1009,23 +1065,20 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     for (const t of tracks) if (t.box.y < height) bandEnd = Math.max(bandEnd, t.box.y + t.box.height);
     const first = tracks[0]?.box;
     const band =
-      first && bandEnd > first.y
-        ? { x: first.x, y: first.y, width: first.width, height: bandEnd - first.y }
-        : undefined;
+      first && bandEnd > first.y ? boxOf(was?.band, first.x, first.y, first.width, bandEnd - first.y) : undefined;
     // each band's box and each strip's band column, in the strip's frame (tracks: its first strip's are the page's)
-    const boxes: Box[] = [];
-    const columns: (Box | undefined)[] = [];
+    const boxes: Box[] = new Array(strips.n * nb);
+    const columns: (Box | undefined)[] = new Array(strips.n);
     for (let i = 0; i < strips.n; i++) {
       const a = strips.axes[i];
       for (let j = 0; j < nb; j++) {
         const k = i * nb + j;
-        boxes.push(
+        boxes[k] =
           i === 0 && layout.fillBands && !layout.axesY
             ? tracks[j].box
-            : { x: a.x0, y: strips.bandY[k], width: a.width, height: strips.bandH[k] },
-        );
+            : boxOf(was?.boxes[k], a.x0, strips.bandY[k], a.width, strips.bandH[k]);
       }
-      columns.push(i === 0 && layout.fillBands && !layout.axesY ? band : stripColumn(strips, i, height));
+      columns[i] = i === 0 && layout.fillBands && !layout.axesY ? band : stripColumn(strips, i, height);
     }
     const text = tracks.length && !lined ? directionMark(section, config) : undefined;
     const mark = text
@@ -1051,7 +1104,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
           row === 'top'
             ? headed
             : row === 'pinned'
-              ? height - SlimRailPx * ((pinnedAt.get(section.address) ?? 0) + 1)
+              ? height - SlimRailPx * ((pinnedAt?.get(section.address) ?? 0) + 1)
               : bottomTop,
           viewport,
           config,
@@ -1160,20 +1213,21 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       id: sectionId(section),
       layout,
       placement,
-      ...(axis ? { axis } : {}),
-      ...(band ? { band } : {}),
-      ...(rail ? { rail, rails } : {}),
-      ...(rowsRails ? { rowsRails } : {}),
-      ...(lanesRails ? { lanesRails } : {}),
-      ...(sectionRail ? { sectionRail } : {}),
+      axis,
+      band,
+      rail,
+      rails,
+      rowsRails,
+      lanesRails,
+      sectionRail,
       y: sectionTop,
       height: y - sectionTop,
       tracks,
       empties: trackEmpties,
       note: said?.message,
-      ...(sectionHeader ? { header: sectionHeader } : {}),
+      header: sectionHeader,
       breaks: axis && band ? (stripBreaks[0] ?? NoBreaks) : NoBreaks,
-      ...(mark ? { mark } : {}),
+      mark,
       lays,
       stripBreaks,
       boxes,
@@ -1182,9 +1236,8 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
       pageHeight: height,
       tokens: input.tokens,
       config,
-      // last: a section without groups builds its record as before them
-      ...(groups ? { groups } : NoProps),
-      ...(lineHeader ? { line: lineHeader } : NoProps),
+      groups,
+      line: lineHeader,
     };
     sections.push(sectionLayout);
     cache.layout = sectionLayout;
@@ -1205,24 +1258,24 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     for (const k of [...state.sections.keys()]) if (!here.has(k)) state.sections.delete(k);
   }
   // a layer gone from the view lets its last layout go
-  for (const key of [...state.lays.keys()]) if (!used.has(key)) state.lays.delete(key);
+  for (const key of state.lays.keys()) if (!used.has(key)) state.lays.delete(key);
   // open scales: settled, the union of this layout's extents is held (laid out once more with it where it moved);
   // moving, a scale seen for the first time takes this layout's extent for the next frame
   if (input.domains) {
     // the domains are another layout's: none held here
   } else if (input.settled) {
-    let moved = extents.size !== state.domains.size;
-    for (const [k, e] of extents) {
+    let moved = (extents?.size ?? 0) !== state.domains.size;
+    for (const [k, e] of extents ?? NoExtents) {
       const h = state.domains.get(k);
       if (!h || h[0] !== e[0] || h[1] !== e[1]) moved = true;
     }
     if (moved) {
-      state.domains = extents;
+      state.domains = extents ?? new Map();
       state.domainsVersion++;
       if (!again) return layoutView(input, state, true);
     }
   } else
-    for (const [k, e] of extents)
+    for (const [k, e] of extents ?? NoExtents)
       if (!state.domains.has(k)) {
         state.domains.set(k, e);
         state.domainsVersion++;
@@ -1241,7 +1294,7 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     state.sectionSlot = slot;
     if (!again) return layoutView(input, state, true);
   }
-  const shownNodes = config.nodes.holdShown && overlay.nodes.length ? overlay.holds(showing) : [];
+  const shownNodes = showing ? overlay.holds(showing) : NoNodes;
   return {
     width,
     height,
@@ -1252,13 +1305,35 @@ export function layoutView(input: LayoutInput, state = new LayoutState(), again 
     wants,
     issues,
     shown: shownNodes,
-    ...(narrow ? { narrow } : {}),
-    ...(pinnedPx > 0 ? { pinnedPx } : {}),
+    narrow,
+    pinnedPx: pinnedPx > 0 ? pinnedPx : undefined,
     bridges,
   };
 }
 
 const NoBreaks: readonly number[] = [];
+const NoNodes: ViewLayout['shown'] = Object.freeze([]);
+const NoExtents: ReadonlyMap<string, [number, number]> = new Map();
+
+/** A view's sections by address, once a view (a view is immutable). */
+const Sections = new WeakMap<LayoutInput['view'], ReadonlyMap<string, ResolvedSection>>();
+function sectionsOf(view: LayoutInput['view']): ReadonlyMap<string, ResolvedSection> {
+  let m = Sections.get(view);
+  if (!m) Sections.set(view, (m = new Map(view.sections.map((s) => [s.address, s]))));
+  return m;
+}
+
+/** What a section's own tracks are shown by, once a section: each its index, in order. */
+const Indices = new WeakMap<ResolvedSection, { readonly plain: boolean; readonly trackOf: number[] }>();
+function indicesOf(section: ResolvedSection) {
+  let i = Indices.get(section);
+  if (!i)
+    Indices.set(
+      section,
+      (i = { plain: !section.tracks.some((t) => t.template), trackOf: section.tracks.map((_, j) => j) }),
+    );
+  return i;
+}
 /** The view's issues that say a section is placed nowhere (an unrelated issue at its address changes nothing). */
 const PlacedNowhere = /^seq\.view\.section\.(system|complex)$/;
 

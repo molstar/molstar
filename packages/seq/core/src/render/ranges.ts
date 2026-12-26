@@ -14,6 +14,7 @@ import { drawPass, grown, type PassName, type PassWriter, Round } from './draw-l
 import {
   beginItems,
   describeItems,
+  itemAt,
   itemExtents,
   itemHit,
   itemsUsed,
@@ -49,6 +50,9 @@ import { connect, connectorAt, startConnectors } from './ranges-connector.js';
 import { RangesDraws, growWave, WaveStep } from './ranges-draw.js';
 import { densityStrip, themedStrip } from './ranges-density.js';
 import { themeItems } from './ranges-theme.js';
+
+/** The fields its items read (one list: `collectItems` knows its rows by it). */
+const ItemFields: readonly string[] = ['category'];
 
 export { addToStrip, paintStrip, resetStrip, type StripBuffers } from './ranges-density.js';
 export { LineStyles, type RangesLay, type RangesPrep, ThinStripShare } from './ranges-lay.js';
@@ -243,7 +247,7 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
     lay.style = lineStyle(prep.line, ctx);
     lay.arrow = prep.arrow;
     // the items in view and in the stretches its breaks hide (an item there is its break's tick)
-    const densities = readItems(lay, ctx, data, src, ['category']);
+    const densities = readItems(lay, ctx, data, src, ItemFields);
     const step = lay.step;
     const rows = lay.rows;
     lay.items = rows.n;
@@ -502,6 +506,7 @@ export const RangesType: LayerType<RangesPrep, RangesLay> = {
   },
 
   items: describeItems,
+  itemAt,
 
   hit(lay, at): Hit | undefined {
     const x = at[0];

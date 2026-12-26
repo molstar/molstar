@@ -66,6 +66,11 @@ export interface RenderConfig {
    * clipped to it (`squircle`, the default), or a square box (`square`).
    */
   readonly trackShape: 'squircle' | 'square';
+  /**
+   * What a view stands on (_spec/render.md "Render", Shapes): the `page`, filled with its color (`msui-bg`, the
+   * default), or `none`: nothing is filled and what it is put on shows through (a lens on a card's surface).
+   */
+  readonly ground: 'page' | 'none';
   /** A track's height when the spec gives none: the largest of its layers' types'. */
   readonly heights: {
     readonly letters: number;
@@ -504,6 +509,7 @@ export const DefaultRenderConfig: RenderConfig = {
   sectionGap: 20,
   trackPadding: { top: 0, bottom: 0 },
   trackShape: 'squircle',
+  ground: 'page',
   heights: {
     letters: 20,
     ranges: 36,
@@ -726,13 +732,13 @@ export function renderConfig(over: RenderConfigOverrides = {}): RenderConfig {
 export function densityStep(cssPx: number, dpr: number, config: RenderConfig): DensityStep {
   const t = config.density;
   const u = config.densityUnits;
-  const at = (k: keyof DensityThresholds) => (u[k] === 'css' ? cssPx : cssPx * dpr);
   const minLetters = (config.letterSizes[0] ?? 0) * config.monoAdvance + 2;
   const letters = u.letters === 'css' ? Math.max(t.letters, minLetters) : Math.max(t.letters, minLetters * dpr);
-  if (at('letters') >= letters) return 'letters';
-  if (at('cells') >= t.cells) return 'cells';
-  if (at('dots') >= t.dots) return 'dots';
-  if (at('bars') >= t.bars) return 'bars';
+  const device = cssPx * dpr;
+  if ((u.letters === 'css' ? cssPx : device) >= letters) return 'letters';
+  if ((u.cells === 'css' ? cssPx : device) >= t.cells) return 'cells';
+  if ((u.dots === 'css' ? cssPx : device) >= t.dots) return 'dots';
+  if ((u.bars === 'css' ? cssPx : device) >= t.bars) return 'bars';
   return 'density';
 }
 

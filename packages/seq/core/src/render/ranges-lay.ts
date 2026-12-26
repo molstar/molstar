@@ -128,6 +128,8 @@ export interface RangesLay extends ItemsBase {
   /** How far past a hit mark a point still hits it, px: a device pixel at `bars` (a run's gaps), else 0. */
   hslack: number;
   index: LaneIndex;
+  /** What its items' colours and sizes were last made for (`themeItems`). */
+  themedBy?: { readonly read: unknown; readonly color: Channel; readonly size: Channel; readonly opacity: Channel };
   /** `mergeRuns`'s scratch: the marks' order and their fields in it (and the radii of the marks), kept while large enough. */
   merge: {
     order: Int32Array;

@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { State } from '@molstar/core/reactive';
 import type { Node as SpecNode } from '@molstar/core/repr/tree';
 import {
   BlockPlacement,
@@ -47,6 +48,7 @@ import type {
 } from '@molstar/seq-viewer/behaviors';
 import { isDragSelect } from '@molstar/seq-viewer/behaviors/select';
 import { trackOfLayer } from '@molstar/seq-viewer/behaviors/two-axes';
+import { FingerHold } from './finger-hold.js';
 import { coveringArc, overBand, pastEdge, railDrawn, upright } from './input-geometry.js';
 import { RingCut } from './ring-cut.js';
 import { SectionRailGesture, SectionWheel, scrolledSection } from './section-scroll.js';
@@ -200,6 +202,20 @@ export class ViewerInput {
   private _edge: { frame: number; t: number } | undefined;
   /** A drag moved before the button went up: the click the platform sends after it is not one. */
   private _suppressClick = false;
+  /** A finger held still (the lenses'): its slide a hover. */
+  readonly hold = new FingerHold();
+  /**
+   * The unobserved position under the pointer that the host keeps inert (`selection.unobserved`): nothing hovers there,
+   * a lens is over it (_spec/models.md "Lenses"). One record, reused: `inertMoved` says it changed.
+   */
+  readonly inert = {
+    on: false,
+    section: '',
+    system: '',
+    position: 0,
+    layer: undefined as string | undefined,
+  };
+  readonly inertMoved = new State(0);
   /** Space was held while a drag began: its release is no tap (no toggle). */
   private _spaceUsed = false;
 
@@ -356,6 +372,14 @@ export class ViewerInput {
     return undefined;
   }
 
+  /** Where the pointer is on the canvas, px; NaN: off it. */
+  get pointerX(): number {
+    return this._x;
+  }
+  get pointerY(): number {
+    return this._y;
+  }
+
   /** Whether the pointer is over the canvas. */
   get resting(): boolean {
     return !Number.isNaN(this._x);
@@ -494,7 +518,7 @@ export class ViewerInput {
    * frame: a host's twin waiting for the release).
    */
   private _hoverBack(): void {
-    if (this.resting) this.hoverBehavior?.move(this._hoverable(this._hitAt(this._x, this._y)), this._mods);
+    if (this.resting) this._hover(this._hitAt(this._x, this._y));
     this.viewer.schedule();
   }
 
@@ -586,12 +610,13 @@ export class ViewerInput {
     this._x = x;
     this._y = y;
     this._touch = e.pointerType === 'touch';
+    this.hold.moved(x, y);
     const mods = this._modifiers(e);
     const d = this._drag;
     if (d && !d.moved && Math.max(Math.abs(x - d.x0), Math.abs(y - d.y0)) >= DragSlop) {
       d.moved = true;
       // a drag-select hovers nothing while it runs (its hover goes now, comes back on release)
-      if (d.select) this.hoverBehavior?.leave();
+      if (d.select) this._unhover();
     }
     if (d?.select && d.moved) {
       this._dragSelectMove(d, x, y);
@@ -628,7 +653,7 @@ export class ViewerInput {
         this.navigateBehavior?.drag(d.section, dx, mods, d.target, dy, units);
       }
     }
-    this.hoverBehavior?.move(this._hoverable(hit), mods);
+    this._hover(hit);
     // the card is told where the pointer is (two numbers): it shows on rest, hides while a drag runs
     // in an array: two fractional numbers passed to a call that is not inlined are boxed (a move allocates nothing)
     const card = this.cardBehavior;
@@ -657,20 +682,84 @@ export class ViewerInput {
     }
   }
 
-  /** What the hover model (and so the card and the data hover) takes of a hit: a rail's is the rail's own, none. */
-  private _hoverable(hit: Hit | undefined): Hit | undefined {
-    // a unit's unobserved position the host keeps inert (`selection.unobserved`): no hover, no card
+  /** The hover follows a hit, and `inert` with it: written before the hover changes, told after. */
+  private _hover(hit: Hit | undefined): void {
+    const inert = hit !== undefined && this._isInert(hit);
+    const moved = this._setInert(inert ? hit : undefined);
+    this.hoverBehavior?.move(inert ? undefined : this._hoverable(hit), this._mods);
+    if (moved) this.inertMoved.set(this.inertMoved.value + 1);
+  }
+
+  private _unhover(): void {
+    const moved = this._setInert(undefined);
+    this.hoverBehavior?.leave();
+    if (moved) this.inertMoved.set(this.inertMoved.value + 1);
+  }
+
+  private _setInert(hit: Hit | undefined): boolean {
+    const at = this.inert;
+    const section = hit && (hit.section ?? this.viewer.hover.sectionOf(hit.layer));
+    if (!hit || section === undefined || hit.system === undefined) {
+      const was = at.on;
+      at.on = false;
+      return was;
+    }
+    const position = Math.floor(hit.position!);
     if (
-      hit &&
+      at.on &&
+      at.position === position &&
+      at.system === hit.system &&
+      at.section === section &&
+      at.layer === hit.layer
+    )
+      return false;
+    at.on = true;
+    at.section = section;
+    at.system = hit.system;
+    at.position = position;
+    at.layer = hit.layer;
+    return true;
+  }
+
+  /** A unit's unobserved position the host keeps inert (`selection.unobserved`): no hover, no card. */
+  private _isInert(hit: Hit): boolean {
+    return (
       !hit.element &&
       hit.position !== undefined &&
       this.viewer.config.selection.unobserved === 'inert' &&
       isUnobserved(unobservedRanges(this.viewer.spec.model.value, hit.system), Math.floor(hit.position))
-    )
-      return undefined;
+    );
+  }
+
+  /** What the hover model (and so the card and the data hover) takes of a hit: a rail's is the rail's own, none. */
+  private _hoverable(hit: Hit | undefined): Hit | undefined {
     if (hit?.target !== 'window') return hit;
     const n = hit.navigator;
     return n === 'rail' || upright(n) ? undefined : hit;
+  }
+
+  private _interrupt(): void {
+    this.cardBehavior?.interrupt();
+    this.viewer.interrupted.set(this.viewer.interrupted.value + 1);
+  }
+
+  /** The focus left the canvas. */
+  blur(): void {
+    this.setSpace(false);
+    this.leave();
+    this._interrupt();
+  }
+
+  /** A finger was held where it went down: its press ends with no effect, and it hovers from there. */
+  private _held(x: number, y: number): boolean {
+    const d = this._drag;
+    if (this.viewer.retired || d?.window) return false;
+    if (d?.select) this.selectBehavior?.cancelDrag();
+    this._drag = undefined;
+    this._suppressClick = true;
+    this.hold.held = true;
+    this.move(x, y, { pointerType: 'touch' });
+    return true;
   }
 
   /** The pointer left the canvas: the hover it owned goes, and no re-hit follows. */
@@ -678,7 +767,7 @@ export class ViewerInput {
     this._x = this._y = Number.NaN;
     // a rail never stays lit (grown) without a pointer over it or its drag running
     this._windowHover(undefined);
-    this.hoverBehavior?.leave();
+    this._unhover();
     this.cardBehavior?.leave();
   }
 
@@ -689,7 +778,7 @@ export class ViewerInput {
   rehit(): boolean {
     if (this.viewer.retired || !this.resting || this._drag) return false;
     const before = this.viewer.hover.version.value;
-    this.hoverBehavior?.move(this._hoverable(this._hitAt(this._x, this._y)), this._mods);
+    this._hover(this._hitAt(this._x, this._y));
     return this.viewer.hover.version.value !== before;
   }
 
@@ -699,12 +788,14 @@ export class ViewerInput {
     // a jump's motion stops where it is drawn: the input reads one picture
     this.viewer.stopMotion();
     // a press may begin a drag: the card goes until the hover rests again
-    this.cardBehavior?.interrupt();
+    this._interrupt();
     // a new press: a click after it is its own
     this._suppressClick = false;
     this._railClick = undefined;
     this._rowsRailClick = undefined;
     this._touch = e.pointerType === 'touch';
+    if (this._touch) this.hold.start(x, y, () => this._held(x, y));
+    else this.hold.stop();
     const inSection = this.sectionAt(y);
     const section = inSection ?? this._band(y);
     if (section === undefined) return false;
@@ -795,6 +886,8 @@ export class ViewerInput {
    * then `lostpointercapture`): only the call that ends a drag touches what follows it.
    */
   up(): void {
+    // a held finger lifted: what it was over goes with it, and it is no click
+    if (this.hold.lift()) return this.leave();
     const d = this._drag;
     if (!d) return;
     this.cardBehavior?.released();
@@ -843,6 +936,9 @@ export class ViewerInput {
     if (d.select && d.moved) this._hoverBack();
   }
 
+  /** When the last click came (`DomHost.now`): what a double click may still take back is not said yet. */
+  clickedAt = Number.NEGATIVE_INFINITY;
+
   /**
    * A click at (x, y) through the bindings (select, extend, toggle, clear): what was hit is the granularity. The click
    * that ends a drag, and the second click of a double-click, are not clicks. True when a binding took it.
@@ -851,6 +947,7 @@ export class ViewerInput {
     if (this.viewer.retired) return false;
     // a jump's motion stops where it is drawn: the input reads one picture
     this.viewer.stopMotion();
+    this.clickedAt = DomHost.now();
     // what a click cleared is kept for that click's double-click only: any click but a double-click's second drops it
     if ((e.detail ?? 1) <= 1) this._cleared = undefined;
     // a rail's click: outside its window it centres there (a jump, its own step); its second a double-click's
@@ -1045,7 +1142,7 @@ export class ViewerInput {
     if (this.viewer.retired) return false;
     // a jump's motion stops where it is drawn: the input reads one picture
     this.viewer.stopMotion();
-    this.cardBehavior?.interrupt();
+    this._interrupt();
     const section = this.sectionAt(y) ?? this._band(y);
     const nav = this.navigateBehavior;
     if (section === undefined || !nav) return false;
@@ -1366,7 +1463,7 @@ export class ViewerInput {
   key(e: KeyState & { key: string }): boolean {
     if (this.viewer.retired) return false;
     // Esc hides the card (whatever else it does)
-    if (e.key === 'Escape') this.cardBehavior?.interrupt();
+    if (e.key === 'Escape') this._interrupt();
     // Esc during a drag-select cancels it: the selection before it comes back, and the click after it is none
     // Esc during a window's drag puts the view back where the press found it
     if (e.key === 'Escape' && this._drag?.window) {

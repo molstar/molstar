@@ -85,6 +85,11 @@ export function location(input: {
   readonly parts?: readonly PartInput[];
   readonly rects?: readonly RectInput[];
 }): Location {
+  // one part (a hovered cell's): nothing to merge
+  if (input.parts?.length === 1 && !input.rects?.length) {
+    const p = part(input.parts[0].system, input.parts[0].ranges);
+    return p.ranges.length ? Object.freeze({ parts: Object.freeze([p]), rects: EmptyLocation.rects }) : EmptyLocation;
+  }
   const parts = normalizeParts(input.parts ?? []);
   const rects: LocationRect[] = [];
   for (const r of input.rects ?? []) {
@@ -93,6 +98,17 @@ export function location(input: {
     if (a.ranges.length && b.ranges.length) rects.push(Object.freeze({ a, b }));
   }
   return freeze(parts, sortedUnique(rects));
+}
+
+/** The last one-position Location made: viewers that show one hover ask for the same (a view and the lenses over it). */
+let lastCell: Location = EmptyLocation;
+
+/** One position of a system: what a hovered cell is. */
+export function positionLocation(system: string, position: number): Location {
+  const p = lastCell.parts[0];
+  if (p === undefined || p.system !== system || p.ranges[0] !== position)
+    lastCell = rangesLocation(system, [position, position + 1]);
+  return lastCell;
 }
 
 /** One system's ranges. */

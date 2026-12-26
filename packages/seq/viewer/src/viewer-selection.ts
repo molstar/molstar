@@ -14,8 +14,8 @@ import type { SeqViewer } from './viewer.js';
 
 /**
  * A selection made elsewhere (another section, a link, a structure) scrolls each section that shows none of it to its
- * first part (_spec/composition.md "Composition", `reveal.linked`): text sections by default, as a move by hand (no
- * step of the history). Not the section the selection is being made in (a drag's, the cursor's): it shows it already.
+ * first part (_spec/composition.md "Composition", `reveal.linked`): text sections by default, as a move
+ * with no step of the history, no hand's. Not the section the selection is being made in (a drag's, the cursor's): it shows it already.
  */
 export function revealLinked(viewer: SeqViewer, projector: Projector): void {
   const mode = viewer.config.reveal.linked;
@@ -42,7 +42,10 @@ export function revealLinked(viewer: SeqViewer, projector: Projector): void {
       if (hi > v.start && lo < v.end) shownNow = true;
       first = Math.min(first, lo);
     }
-    if (!shownNow && Number.isFinite(first)) viewer.view.reveal(s.address, first, first + 1);
+    if (!shownNow && Number.isFinite(first)) {
+      const at = first;
+      viewer.view.automatic(() => viewer.view.reveal(s.address, at, at + 1));
+    }
   }
 }
 

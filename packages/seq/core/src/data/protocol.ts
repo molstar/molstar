@@ -437,6 +437,19 @@ export interface OpenContext {
   readonly limits: OpenLimits;
 }
 
+/** How a source reads a region. */
+export interface RegionRead {
+  /** Rejects with an `AbortError` when `signal` aborts; any other rejection is a `failed` answer. */
+  (request: RegionRequest, signal: AbortSignal): Promise<RegionAnswer>;
+  /**
+   * Optional: the source's data is in memory, and this is the answer without a wait (undefined: this one must be read).
+   * The store takes it as it asks, so what a view shows of it is in that view's frame (_spec/data.md "Data", Protocol:
+   * In memory; `inMemory` makes both from one answer). It is the function's own, so a `read` put over another's never
+   * leaves the other's answers behind.
+   */
+  now?(request: RegionRequest): RegionAnswer | undefined;
+}
+
 export interface OpenedSource {
   readonly coverage: Coverage;
   /**
@@ -444,8 +457,8 @@ export interface OpenedSource {
    * address: whoever opens it reports them with the source's own issues.
    */
   readonly issues?: readonly Issue[];
-  /** Rejects with an `AbortError` when `signal` aborts; any other rejection is a `failed` answer. */
-  read(request: RegionRequest, signal: AbortSignal): Promise<RegionAnswer>;
+  /** Reads a region (`RegionRead`): a method, or `inMemory`'s of a source that holds its data. */
+  read: RegionRead;
   /**
    * Optional: tells `fn` when the data changed (a host edited its structure), until the returned unsubscribe is called;
    * a change since the source was opened and before `fn` was given is told too, once, soon after. Whoever attached the source opens it again and reattaches it in place (the viewer's source sync, coalesced a frame:
@@ -486,6 +499,28 @@ export function abortError(): Error {
   const e = new Error('The read was aborted');
   e.name = 'AbortError';
   return e;
+}
+
+/**
+ * A source's `read` with what it answers without a wait, when something does (a wrapper's: the inner `read.now`). It
+ * takes the source, not its `read`: a `read` that is a method of a class keeps its `this`.
+ */
+export function readWithNow(source: Pick<OpenedSource, 'read'>, now: RegionRead['now']): RegionRead {
+  const read = (request: RegionRequest, signal: AbortSignal) => source.read(request, signal);
+  return now ? Object.assign(read, { now }) : read;
+}
+
+/** The `read` of a source that holds its data: one answer, a promise of it or as it is. */
+export function inMemory(answer: (request: RegionRequest) => RegionAnswer): Pick<OpenedSource, 'read'> {
+  const read = (request: RegionRequest, signal: AbortSignal): Promise<RegionAnswer> => {
+    if (signal.aborted) return Promise.reject(abortError());
+    try {
+      return Promise.resolve(answer(request));
+    } catch (e) {
+      return Promise.reject(e);
+    }
+  };
+  return { read: readWithNow({ read }, answer) };
 }
 
 export function isAbortError(e: unknown): boolean {

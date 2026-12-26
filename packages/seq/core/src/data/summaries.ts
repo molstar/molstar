@@ -12,6 +12,7 @@ import {
   type Coverage,
   type DynamicNode,
   type OpenedSource,
+  readWithNow,
   type RegionAnswer,
   type RegionRequest,
   type PairsBins,
@@ -267,6 +268,14 @@ export function withSummaries(
     return v?.form === 'positions' ? binValues(v, level, end, start) : failure('no values at level 1');
   };
 
+  /** What needs no summary, from a source in memory: a pyramid's level is made in slices, so it is read. */
+  const now = (request: RegionRequest): RegionAnswer | undefined => {
+    if (request.level === 1 || !levels.includes(request.level)) return inner.read.now!(request);
+    if (request.items) return inner.read.now!({ ...request, level: 1, items: undefined });
+    for (const s of request.shapes) if (s === 'values' || s === 'pairs' || s === 'grid') return undefined;
+    return inner.read.now!({ ...request, level: 1 });
+  };
+
   const read = async (request: RegionRequest, signal: AbortSignal): Promise<RegionAnswer> => {
     if (request.level === 1 || !levels.includes(request.level)) return inner.read(request, signal);
     // an items tile at any level: the level-1 items of that tile (_spec/data.md "Data", Protocol: items tiles)
@@ -330,10 +339,10 @@ export function withSummaries(
       return pairs?.building ?? grid?.building ?? building.values().next().value;
     },
     ...(inner.readCost && { readCost: (r: RegionRequest) => inner.readCost!(r) }),
-    read(request, signal) {
-      if (signal.aborted) return Promise.reject(abortError());
-      return read(request, signal);
-    },
+    read: readWithNow(
+      { read: (request, signal) => (signal.aborted ? Promise.reject(abortError()) : read(request, signal)) },
+      inner.read.now && now,
+    ),
     dispose() {
       reading.abort();
       pyramids.clear();

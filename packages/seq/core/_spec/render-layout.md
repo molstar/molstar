@@ -51,8 +51,8 @@ way, over a straight axis and a box, in every layout; a layout knows strips, ban
   the viewport it is given (two moves before a layout add up): what the viewer calls instead of doing arithmetic of its
   own. Tracks: the window by px, clamped at `width / maxScale` within the axis, a reveal panning to the nearer edge,
   `up` and `down` none (one line: the cursor crosses sections); with `cyclic` a window wraps, never clamped at the
-  total. The viewer sets `cyclic` for a cyclic axis whose layout `wraps` (draws a window over the origin: a ring); a
-  tracks leader's transform ends at its total, so the tracks layout does not (TODO: a leader's wrap as two runs).
+  total. The viewer sets `cyclic` for a cyclic axis whose layout `wraps` (draws a window over the origin: a ring;
+  tracks, as two runs, Tracks layout).
 - **Chrome**: a layout's own marks a pass (`chrome`: once a section, then once a band before its layers) and their hits
   (`hitChrome`, before the bands' layers): tracks its label column, text its gutters, rings their guides, labels and a
   window.
@@ -400,6 +400,23 @@ made as a view, `navigatorBox`, `NavigatorWindow`, `windowText`: split by what c
   widths (row columns ungranted too, whatever the frame), so a navigator reading them beside the canvas never flips with
   the columns it caused to shrink. A view with a tracks section has it. Why the order: a miniature before names, names
   before data.
+
+### Lens
+
+`render/lens-picture.ts` (`LensPicture`, `TracksLensPicture`, `resolveLensPicture`, `lensTracks`): what a small view
+over a place of another view draws, by the navigator pictures' contract: spec tracks, resolved off the spec.
+
+- `picture(ctx)` answers with tracks, `undefined` (the next is asked) or `null` (no lens here). A track node of the
+  section's as it stands is that track: named by its address (`tracks`), colored by the view's held domains (`viewKey`),
+  its height the lens's (`LensRows`: letters and ruler 20 px, a track 26, 18 when there are several), so the lens keeps
+  its size as it moves. Another node is the picture's own.
+- The result is one view of one section on the place's own system (a block's, else the section's) with the place's axis
+  (its direction, its pieces), in the tracks layout whatever the section's is. It stands for the block
+  (`ResolvedSection.stands`), so a color by `block` or `system` is the same in both.
+- The built-in, `tracks`: the ruler, the letters (the section's, else the system's own), then the tracks the application
+  chose of those a lens can draw (`lensTracks`): none with a second axis (rows, a grid), no arcs (`pairs`), whose other
+  end is elsewhere; none that a block has nothing of. With no letters and no tracks it answers `undefined`: never an
+  empty box.
 
 ### Rings layout
 

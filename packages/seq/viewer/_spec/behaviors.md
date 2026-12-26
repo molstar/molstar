@@ -25,6 +25,7 @@ binding table; per move one hit record and one modifiers record are reused.
   still end the view's drag. Why: the overlays live in the container (its tokens, its place) so their events bubble to
   its listeners; a press on a menu item over the data began the view's drag and captured the pointer, so its click went
   to the container (the item never ran) and selected what was under it.
+- **A press that closes a menu does nothing else** (ui popover §4): its click is not told to the view (`mount.ts`).
 - **A window's part under the pointer** (a ring's, a rail's) is lit (`windowHit`, drawn as the emphasis's hover; outside
   a window its place, the rail's mark, a change at every move along it, so the mark follows the pointer and goes when it
   leaves), and the window being dragged grows its rail wherever the pointer goes (`dragHit`, `Emphasis.drag`); the
@@ -183,24 +184,25 @@ binding table; per move one hit record and one modifiers record are reused.
   the cell's two positions and value: `Describer.describe({ cursor })`); the hover's when it rests (`restMs`, 500 ms: a
   pointer crossing the picture says nothing; the item's label and extent, else the cell's place, with its label in the
   numbering the section's layers show, the first naming one: `kabat, h 13 (kabat 82B), letter Q`); a selection's change
-  once (`Selected 6 positions, p 3–8`, `Selection cleared`; the same selection again says nothing). One rate limit for
-  all (`minGapMs`, 700 ms): a message never follows another sooner, the latest one waiting its turn (a held arrow key
-  says where it is each gap, not each key). A message is a token (a counter and its text), so equal words are said
-  again: a cursor key that leaves the cursor in place (the end of its axis) is announced (`viewer.commandRan` moves
-  after every command, with its message when it ran at once); another command that moved the keyboard cursor says its
-  own message (an extension's walk, `rondo:partner`'s: where, and why there); a part's state is said through
-  `viewer.notify(text)` (`viewer.notice`, a token too), at a priority of its own over the hover's (a hover never
-  replaces it, the pointer leaving never drops it; a ring's "Loading links…", once: the part decides when). A message
-  waiting its turn is replaced only by one of the same or a higher priority (selection over cursor over a notice over
-  hover), and the pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say nothing
-  and the selection says its end once, after the drag. Why one region and a limit: a live region queues what it is given
-  and a reader hears the queue after the cursor moved on. A navigator slider's value is its own (`aria-valuetext`),
-  never this region's. The highlight legend's Clear buttons and the legend's entries are real buttons and options in the
-  page's tab order, so they need nothing here. **The search's words** (Search; `viewer.notify`, a notice, the commands'
-  messages the same): a run's end ("14 hits for GAATTC on 2 sequences", "No hits for GAATTC", "10,000 of 182,331 hits
-  held for GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering,
-  the hover card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once,
-  after a second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
+  once (`Selected 6 positions, p 3–8`, `Selection cleared`; the same selection again says nothing; a click's when it
+  rests, `restMs`, so a double click, whose second click takes back the first's, says neither). One rate limit for all
+  (`minGapMs`, 700 ms): a message never follows another sooner, the latest one waiting its turn (a held arrow key says
+  where it is each gap, not each key). A message is a token (a counter and its text), so equal words are said again: a
+  cursor key that leaves the cursor in place (the end of its axis) is announced (`viewer.commandRan` moves after every
+  command, with its message when it ran at once); another command that moved the keyboard cursor says its own message
+  (an extension's walk, `rondo:partner`'s: where, and why there); a part's state is said through `viewer.notify(text)`
+  (`viewer.notice`, a token too), at a priority of its own over the hover's (a hover never replaces it, the pointer
+  leaving never drops it; a ring's "Loading links…", once: the part decides when). A message waiting its turn is
+  replaced only by one of the same or a higher priority (selection over cursor over a notice over hover), and the
+  pointer leaving drops a waiting hover. While a gesture is dragged the cursor and the hover say nothing and the
+  selection says its end once, after the drag. Why one region and a limit: a live region queues what it is given and a
+  reader hears the queue after the cursor moved on. A navigator slider's value is its own (`aria-valuetext`), never this
+  region's. The highlight legend's Clear buttons and the legend's entries are real buttons and options in the page's tab
+  order, so they need nothing here. **The search's words** (Search; `viewer.notify`, a notice, the commands' messages
+  the same): a run's end ("14 hits for GAATTC on 2 sequences", "No hits for GAATTC", "10,000 of 182,331 hits held for
+  GAATTC"), a step ("Hit 2 of 14: pUC19 396 to 401, minus strand": the system's label, its ordinal numbering, the hover
+  card's words for a place; ", wrapped to the first hit" when it wraps), stale results once; progress once, after a
+  second; a cancelled run says nothing. Why once: a count read out per chunk drowns the reader.
 - **Forced colors** (`forced-colors: active`, whatever the `theme.source`: the root's CSS tokens through `themeTables`,
   a configured theme's table through `forcedColorTokens` over `readSystemColors`; `theme-tokens.ts`): `themeTables`
   reads the system colors (`Canvas`, `CanvasText`, `Highlight`, `GrayText`, resolved by a probe element's computed
@@ -318,18 +320,18 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   `.toggle` changes nothing and is told on the selection's `picked` (`pick`: what it picks as drawn, `pickOf(hit)`: a
   group's label its members' union, an item its extent, else its positions, a grid's cell its rect; the modifiers held,
   `PickModifiers`; its `count`, 2 for a double-click's second click, which the input tells only then); a hit that picks
-  nothing is nothing, never the grammar's own set. A click on nothing, drags and keys stay the grammar's. Why: a host
-  whose selection the viewer mirrors (a structure viewer's, through the link) decides a click as it decides its own
-  surfaces' (one click model, its double-click too), and Seq\*'s own value would only race the host's coming back.
-  **Copy** (`selection.copy-letters`, `selection.copyLetters` in the design; Cmd/Ctrl+C in `view.keys`, scoped to the
-  canvas): the selection's letters as a section shows them: the cursor's section, else the first the selection projects
-  onto with a `letters` layer; in its reading order (display order, a reversed section's too), complemented as drawn,
-  only the positions shown (a collapsed stretch's are not), a run of consecutive units a line, a section of several
-  letters rows as FASTA lines (`>label`, then the row's letters); `stored: true` copies the stored letters of the
-  selection's span on that system instead. Letters not held are loaded first (three rounds at most). The text goes
-  through the behavior's `write` (`SelectProvider`'s param; the platform's clipboard when there is one); the message is
-  a count ("Copied 393 letters"): a message is shown and announced, never a sequence. Why what is shown: what a reader
-  selected is what they saw (the author's decision).
+  nothing is nothing, never the grammar's own set; a click on nothing is told with an empty place. Drags and keys stay
+  the grammar's. Why: a host whose selection the viewer mirrors (a structure viewer's, through the link) decides a click
+  as it decides its own surfaces' (one click model, its double-click too), and Seq\*'s own value would only race the
+  host's coming back. **Copy** (`selection.copy-letters`, `selection.copyLetters` in the design; Cmd/Ctrl+C in
+  `view.keys`, scoped to the canvas): the selection's letters as a section shows them: the cursor's section, else the
+  first the selection projects onto with a `letters` layer; in its reading order (display order, a reversed section's
+  too), complemented as drawn, only the positions shown (a collapsed stretch's are not), a run of consecutive units a
+  line, a section of several letters rows as FASTA lines (`>label`, then the row's letters); `stored: true` copies the
+  stored letters of the selection's span on that system instead. Letters not held are loaded first (three rounds at
+  most). The text goes through the behavior's `write` (`SelectProvider`'s param; the platform's clipboard when there is
+  one); the message is a count ("Copied 393 letters"): a message is shown and announced, never a sequence. Why what is
+  shown: what a reader selected is what they saw (the author's decision).
 - **The cursor on track headers** (the `headers` behavior's, `behaviors/header-cursor.ts`: it takes the `cursor`
   behavior's moves over once composed, so a viewer without it carries none of it): `cursor.prev` at a section's first
   position goes onto its first track's header (`part: 'header'`, `track` its address; the section's line its section's
@@ -427,29 +429,31 @@ rows' commands) reads the last frame's rows layers through the behavior context'
   however many moves come, the card made then, never per move (the input tells it the pointer in a reused array: a move
   allocates nothing). Hidden at a press, a wheel, Esc, while a drag runs, on leave and at the next hover's change (a
   re-hit of the same element, cell or target under a resting pointer, a zoom's or a pan's, is no change: a cursor's card
-  stays); a press, a wheel, Esc and a leave also clear the rest waiting (no card follows them). A key that moves the
-  keyboard cursor shows the card at its cell (on rows its row's cell or header, on a grid its cell) after the next frame
-  (`framed`, the viewer's, each frame: the one that drew the cursor, a reveal's scroll included). No card outlives what
-  it describes: a frame laid out again (a zoom, a pan, an edit, a load, data or a source's labels arriving) places the
-  cursor's card again at its cell and sends a hover's away until the hover rests again. A rectangle dragged on a grid
-  shows its summary while it is dragged (`gridSummary`: the cells counted, their mean, least and greatest value), at
-  most once a 50 ms. **The enterable card** (EC-166's bridge): a card with a link (a tooltip's `!seq-…`) waits
-  `BridgeMs` (300) after the hover leaves its anchor or the pointer leaves the canvas, so the pointer can cross the gap
-  to it; entered (the adapter's `enter`), it stays while the pointer is over it, the hover frozen; its `leave` hides it
-  and arms the next rest; the grace ended without an entry, it goes. Esc, a press and a drag hide it at once. Why: a
-  link a reader cannot reach is no link; a card with none never takes the pointer. `hover.card` is read at composition
-  (the configuration is read-only after it): off, no card is shown and no port made. **A transcript's card** (core's
-  `canonical` field, GFF3 and GTF): an item whose source row has a `canonical` value has a `Transcript` row, `Canonical`
-  or `MANE Select` (`canonicalOf`), and its sentence ends `, canonical` or `, mane select`; none says nothing. **A
-  variant allele's card** (the genome formats' matrix row "a variant allele"): an item whose source row holds `ref` and
-  `alt` (a VCF's, core's Data, VCF) is titled by its id `pos:ref>alt` (an allele past 32 letters, hashed in the id, as
-  its first letters and its length: `7674964:GAGGCT… 469 bp>G`, `alleleTitle`), never its record's ID, with its
-  Category, its record's `ID`, `QUAL` and `FILTER`, and its INFO fields with a value (every field not in core's VCF
-  `FixedFields`, the source's order, the first 8, then `INFO: +k more`; a value past 40 characters cut with an ellipsis;
-  an integer written as it is: an id is never grouped). Its words are read once a hover (`alleleOf` keeps a list's last,
-  a weak map: 0 B a held hover, the storybook's `allele-card.quick.ts`). A behavior's part over the canvas is
-  `BehaviorHandle.attach(container, viewer)` (`viewer-spec.ts`): `mountCanvas` calls it for every behavior that has one,
-  and the function it returns takes the part away.
+  stays; the same place of another model is one, its data in the same frame or not); a press, a wheel, Esc and a leave
+  also clear the rest waiting (no card follows them). A key that moves the keyboard cursor shows the card at its cell
+  (on rows its row's cell or header, on a grid its cell) after the next frame (`framed`, the viewer's, each frame: the
+  one that drew the cursor, a reveal's scroll included). No card outlives what it describes: a frame laid out again (a
+  zoom, a pan, an edit, a load, data or a source's labels arriving) places the cursor's card again at its cell and sends
+  a hover's away until the hover rests again. A rectangle dragged on a grid shows its summary while it is dragged
+  (`gridSummary`: the cells counted, their mean, least and greatest value), at most once a 50 ms. **The enterable card**
+  (EC-166's bridge): a card with a link (a tooltip's `!seq-…`) waits `BridgeMs` (300) after the hover leaves its anchor
+  or the pointer leaves the canvas, so the pointer can cross the gap to it; entered (the adapter's `enter`), it stays
+  while the pointer is over it, the hover frozen; its `leave` hides it and arms the next rest; the grace ended without
+  an entry, it goes. Esc, a press and a drag hide it at once. Why: a link a reader cannot reach is no link; a card with
+  none never takes the pointer. A lens is drawn in the card's surface (`lens(…)`, composition.md, A lens), with
+  `hover.card` false too. `hover.card` is read at composition (the configuration is read-only after it): off, no card is
+  shown and no port made. **A transcript's card** (core's `canonical` field, GFF3 and GTF): an item whose source row has
+  a `canonical` value has a `Transcript` row, `Canonical` or `MANE Select` (`canonicalOf`), and its sentence ends
+  `, canonical` or `, mane select`; none says nothing. **A variant allele's card** (the genome formats' matrix row "a
+  variant allele"): an item whose source row holds `ref` and `alt` (a VCF's, core's Data, VCF) is titled by its id
+  `pos:ref>alt` (an allele past 32 letters, hashed in the id, as its first letters and its length:
+  `7674964:GAGGCT… 469 bp>G`, `alleleTitle`), never its record's ID, with its Category, its record's `ID`, `QUAL` and
+  `FILTER`, and its INFO fields with a value (every field not in core's VCF `FixedFields`, the source's order, the first
+  8, then `INFO: +k more`; a value past 40 characters cut with an ellipsis; an integer written as it is: an id is never
+  grouped). Its words are read once a hover (`alleleOf` keeps a list's last, a weak map: 0 B a held hover, the
+  storybook's `allele-card.quick.ts`). A behavior's part over the canvas is `BehaviorHandle.attach(container, viewer)`
+  (`viewer-spec.ts`): `mountCanvas` calls it for every behavior that has one, and the function it returns takes the part
+  away.
 - `keysPanel` (`KeysPanelProvider`, in the default spec): `help.keys` (`?` in `view.keys`; the toolbar's button) opens
   `@molstar/ui`'s card (`FloatingCard`: its head, fold, Close and scroll area) in the canvas's corner, with the
   library's list of bindings (`BindingGroups`) of what the view answers to: `keyBindings(viewer)`, the library's form of

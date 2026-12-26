@@ -559,7 +559,8 @@ export function rowsBehavior(
             if (stored === undefined || stored === 0 || lay(track)) continue;
             const lanes = x.lay as RangesLay;
             const max = lanes.scrolls ? lanes.scrollMax : 0;
-            if (stored > max) view.setBand(track, { bandTop: max });
+            // a clamp, no hand's move (_spec/models.md "ViewModel", Home)
+            if (stored > max) view.automatic(() => view.setBand(track, { bandTop: max }));
           }
     },
     dispose() {

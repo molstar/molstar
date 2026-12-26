@@ -741,13 +741,34 @@ export function railRows(
   return out;
 }
 
+/** A host's list as its rows, once a list. */
+const RowLists = new WeakMap<object, readonly RailRow[]>();
+const OneRow: Readonly<Record<RailRow, readonly RailRow[]>> = {
+  top: ['top'],
+  ruler: ['ruler'],
+  bottom: ['bottom'],
+  pinned: ['pinned'],
+};
+
 /**
  * The rows a section's rail entry names (`FrameInput.rails`: `true`, one row, or a list), figure-safe: a figure has no
  * row above its tracks (its `top` is the `bottom`) and no pinned one; duplicates dropped.
  */
 export function railRowList(entry: unknown, figure: boolean): readonly RailRow[] {
+  // one row (the usual entry): its list, one for all
+  if (!Array.isArray(entry) && !figure)
+    return entry === 'top'
+      ? OneRow.top
+      : entry === 'bottom'
+        ? OneRow.bottom
+        : entry === 'pinned'
+          ? OneRow.pinned
+          : OneRow.ruler;
+  const known = !figure && Array.isArray(entry) ? RowLists.get(entry) : undefined;
+  if (known) return known;
   const raw: readonly unknown[] = Array.isArray(entry) ? entry : [entry];
   const out: RailRow[] = [];
+  if (!figure && Array.isArray(entry)) RowLists.set(entry, out);
   for (const r of raw) {
     let row: RailRow = r === 'top' || r === 'bottom' || r === 'pinned' ? r : 'ruler';
     if (figure && row === 'top') row = 'bottom';

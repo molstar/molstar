@@ -134,9 +134,12 @@ export function clampSectionTops(view: ViewModel, layout: ViewLayout): void {
     const stored = view.get(a)?.top;
     if (stored === undefined || stored === 0) continue;
     const max = sectionMax(s);
-    if (stored > max) view.setTop(a, max);
+    if (stored > max) clampTop(view, a, max);
   }
 }
+
+/** A clamp is no hand's move (_spec/models.md "ViewModel", Home); its closure made only when it clamps. */
+const clampTop = (view: ViewModel, section: string, max: number) => view.automatic(() => view.setTop(section, max));
 
 /** The section rail's gesture: a drag on its window scrolls by the px the pointer travelled along it. */
 export class SectionRailGesture {

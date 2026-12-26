@@ -10,6 +10,7 @@ import {
   abortError,
   type DynamicNode,
   type FormatRuntime,
+  inMemory,
   isAbortError,
   type OpenContext,
   type OpenedSource,
@@ -154,10 +155,7 @@ export function openSeq(data: SeqData): OpenedSource {
   const findNames = nodeKeys(data);
   return {
     coverage: data.coverage,
-    read(request, signal) {
-      if (signal.aborted) return Promise.reject(abortError());
-      return Promise.resolve(answer(request));
-    },
+    ...inMemory(answer),
     ...(findNames ? { findNames } : {}),
     dispose() {},
   };

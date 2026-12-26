@@ -89,8 +89,8 @@ export function structureMap(
 
 /**
  * Links a viewer to a structure viewer's side both ways (_spec/commands.md "Structure link"): `linkHost` over
- * `structureMap`; returns the disposer. The disposer, the side's `signal` or the viewer retiring clears both ends once
- * (`highlight(null)`, `select(null)` for the directions sent, the link's hover dropped) and ends the link.
+ * `structureMap`; returns the disposer. The disposer, the side's `signal` or the viewer retiring ends the link once, as the
+ * host link: the hover goes at both ends, the selection and the focus stay.
  */
 export function linkStructure(viewer: SeqViewer, side: StructureSide, options: LinkStructureOptions = {}): () => void {
   return linkHost(viewer, side, structureMap(viewer, options), options);

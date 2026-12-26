@@ -107,11 +107,33 @@ export function cardHasLink(card: HoverCard): boolean {
   return card.rows.some((r) => r.rich !== undefined && has(r.rich));
 }
 
+/** The lens at the pointer (`createLenses`): the first part of the card's surface, the card's rows the second. */
+export interface HoverCardLens {
+  /** Its picture and its line; the surface holds it and never makes, sizes or reads it. */
+  readonly element: HTMLElement;
+  /**
+   * Where the surface goes at its size, in the window's CSS px, and on which side of what is pointed at (above it, the
+   * lens is the surface's last part, so its picture is next to the data either way). `lens`: the lens's own height in it.
+   */
+  place(size: { readonly width: number; readonly height: number; readonly lens: number }): {
+    readonly x: number;
+    readonly y: number;
+    readonly side: 'above' | 'below';
+    /** The most height there: the rows are cut to it, the lens never. */
+    readonly room: number;
+  };
+}
+
 /** What the viewer asks of the port. */
 export interface HoverCardPort {
   /** Shows the card at its place (one card: a show replaces the last). */
   show(card: HoverCard, place: HoverCardPlace, options?: HoverCardShowOptions): void;
   hide(): void;
+  /**
+   * Puts a lens in the surface, or places it again (each move; the same `lens`), or takes it out. The surface shows while
+   * it has either part. Absent: this port draws a card and no lens (said once, `seq.viewer.lens.port`).
+   */
+  lens?(lens: HoverCardLens | undefined): void;
   /** Its DOM's lazy chunk while one is asked for (`settle` waits for it). */
   loaded?(): Promise<void>;
   /** False: the host owns it (one adapter shared by several viewers), and the viewer leaves it. */

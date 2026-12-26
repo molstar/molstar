@@ -25,6 +25,11 @@ export const ViewerIssues = defineIssues('seq.viewer', {
     description: 'A gesture needs a behavior the viewer spec does not list; the gesture does nothing',
     hint: 'List the behavior in the viewer spec (the default spec has it)',
   },
+  'seq.viewer.view.missing': {
+    severity: 'warning',
+    description: 'The view `load` was asked for is not in the spec: nothing is drawn',
+    hint: 'Give a view’s address, like /views/main, or none for the first',
+  },
   'seq.viewer.binding.scope': {
     severity: 'error',
     description:
@@ -76,6 +81,11 @@ export const ViewerIssues = defineIssues('seq.viewer', {
     severity: 'warning',
     description: 'The view declares navigators and the viewer lists none: they are not drawn, the ruler rails stay',
     hint: 'List `NavigatorsPart` of `@molstar/seq-viewer/navigators` in the viewer spec (`navigators`), as the default spec does',
+  },
+  'seq.viewer.lens.port': {
+    severity: 'warning',
+    description: 'The hover card’s port draws no lens (`HoverCardPort.lens`): none is shown at the pointer',
+    hint: 'Give the port a `lens`, or place the lens in an element of the page (`lensIn`)',
   },
   'seq.viewer.card.floor': {
     severity: 'warning',

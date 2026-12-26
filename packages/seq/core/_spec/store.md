@@ -22,8 +22,8 @@ This file continues "Data", which begins in [data.md](data.md).
   is `tileBins` bins (1,024) at the level's width; a want is clipped to the system's length when known and snaps to
   whole tiles; an unlisted level falls back to the coarsest listed no wider (EC-170). A want over `maxTilesPerWant`
   tiles is `seq.store.too_many_tiles` and not asked, and `keysOf` lists none of its tiles (a reader reads it as pending,
-  never as empty): work is bounded before it starts, a key a tile included. A tile is asked for every shape its system
-  serves: the key has no shapes.
+  never as empty; its list is the store's own, read-only): work is bounded before it starts, a key a tile included. A
+  tile is asked for every shape its system serves: the key has no shapes.
 - **Sources** are checked on `attach`: a malformed coverage is an issue and the source unavailable. `detach` cancels its
   requests, drops its entries, releases its holds and clears its reports. `named()` lists the attached sources by
   address, as attached: what `findNames` asks (a locus box's fallback to a name).
@@ -35,6 +35,14 @@ This file continues "Data", which begins in [data.md](data.md).
   whole set it needs now. They merge by best priority, so an export requests and waits without touching the view's wants
   (EC-125). Tiles are deduped, ordered by best priority (view, margin, prefetch) then first want (EC-172), at most
   `maxInFlight` (6) in flight.
+- **In memory**: a tile whose source answers at once (`read.now`) is in when `want` returns, never pending; `answersNow`
+  moves with each, so who asked for what it lays out lays it out again in the same frame. A turn takes `nowMs` (8 ms) of
+  them, by rank, at least one, however often it asks (a frame asks for each layout it makes, its navigators and lenses
+  too); the rest follow in turns of as much each, `maxBytes` kept throughout. They take no slot of `maxInFlight` and
+  wait for none. Why: the tiles are computed here, and a wide view's would hold the page. `isAtHand(want)`: its source
+  is in memory or its tiles are here, so nothing need wait to ask for it. `bring(wants)` takes in what is in memory with
+  nobody holding it, at once, before what waits for a turn (true only when some was kept): a card's letter in a view too
+  far out to draw one.
 - **Leaving the set**: a request in flight is cancelled after `graceMs` (a jitter back keeps it), or at once, oldest
   stale first, when view work waits for a slot (EC-173); a tile not yet asked for or evicted is dropped; an answered one
   stays in the cache; one in backoff or cooldown keeps its timer and its attempts, so going away and back neither resets
@@ -55,6 +63,11 @@ This file continues "Data", which begins in [data.md](data.md).
   building (`summariesBuilding`: a pyramid's build goes on after the read that started it is let go), kept on every
   transition and again when a build ends; `whenSettled(timeout?)` resolves `false` on a timeout. Why: what a build makes
   is drawn after, and an export must not stop before it (EC-125).
+- **A set's own `settled`** (`Wanter.settled`, a state): none of its tiles pending, no source it wants of building. Made
+  when first read. Why: a second view over one store (a lens) must not wait for what another asked for.
+- **Ambient sets** (`wanter({ ambient: true })`): what only they want is left out of the store's `settled`; a tile
+  another set wants too counts as ever. Why: a lens follows a pointer, and its reads would hold the view it stands over,
+  its legends and its rest unsettled at every move.
 - **Nodes** are held, not cached: by each data entry that carried them, by their source's coverage while attached, and
   by `hold`; with no holder they go quietly. A re-answer takes in its nodes before releasing the old ones. The same key
   with other content keeps the held node (`seq.store.node_conflict`). `nodes` lists the entries held now and

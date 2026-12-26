@@ -6,13 +6,15 @@
 
 import { derive, type Listenable, ReactiveModel, type ReadonlyState, State } from '@molstar/core/reactive';
 import { createSeqSpec } from '@molstar/seq-core/lang';
-import type { Issue, Node } from '@molstar/core/repr/tree';
+import { type Issue, issueOf, type Node } from '@molstar/core/repr/tree';
+import { quoted } from '@molstar/core/repr/schema';
 import {
   composeSeqContext,
   type SeqContext,
   type SeqExtension,
   type SeqRegistryEntry,
 } from '@molstar/seq-core/context';
+import type { Wanter } from '@molstar/seq-core/data';
 import {
   type Emphasis,
   type Frame,
@@ -30,9 +32,10 @@ import { labelColumnWidth } from '@molstar/seq-core/render/tracks';
 import { locationOfResult } from '@molstar/seq-core/query';
 import { EmptyOverlay, type Lengths, sourceLengths } from '@molstar/seq-core/resolve';
 import { mapsEqual } from '@molstar/core/util/map';
+import { nearest } from '@molstar/core/util/nearest';
 import type { SeqTokens } from '@molstar/seq-core/render';
 import type { StepViewport, TransitionPlan } from '@molstar/seq-core/story';
-import { opensComplexes, type ResolvedView } from '@molstar/seq-core/view';
+import { opensComplexes, type ResolvedView, resolveViews } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import { DomHost } from '@molstar/ui/dom/host';
 import { bindingTable, DefaultActions, type BindingTable, BindingPresets } from '@molstar/seq-viewer/bindings';
@@ -42,6 +45,7 @@ import {
   AddressModel,
   HighlightModel,
   HoverModel,
+  type OverlaySlot,
   SelectionModel,
   SpecModel,
   sameIssues,
@@ -59,6 +63,7 @@ import { LegendModel } from './legends.js';
 import { BridgeView } from './models/bridge-hooks.js';
 import { type HiddenTrackEntry, hiddenTracksState } from './models/hidden-tracks.js';
 import { type RowSortEntry, rowSortState } from './models/row-sort.js';
+import { ViewerIssues } from './issues.js';
 import { modelIssuesState } from './model-issues.js';
 import type {
   BehaviorContext,
@@ -74,10 +79,12 @@ import type { NavigatorDef, NavigatorModel } from './navigator.js';
 import { behaviorOf, createBehaviors, listedActions } from './viewer-behaviors.js';
 import { FrameClock } from './viewer-clock.js';
 import { ViewerEmphasis } from './viewer-emphasis.js';
+import { markElement } from './sequence-call.js';
 import { snapOfCodons } from './models/snap-codons.js';
 import { ViewerFrame } from './viewer-frame.js';
 import { ViewerViewports } from './viewer-viewports.js';
 import { ViewerMotion } from './viewer-motion.js';
+import { borrowedConfig, borrowedContext, type SeqViewerOver } from './viewer-over.js';
 import { ViewerRails } from './viewer-rails.js';
 import { holdSelection, revealLinked } from './viewer-selection.js';
 
@@ -93,7 +100,7 @@ import { holdSelection, revealLinked } from './viewer-selection.js';
 const NeverAborted = new AbortController().signal;
 
 /** The registry's kinds the viewer reads itself (the rest the core's context composes). */
-const ViewerKinds: ReadonlySet<string> = new Set(['header-action', 'card-provider']);
+const ViewerKinds: ReadonlySet<string> = new Set(['header-action', 'card-provider', 'lens-picture']);
 
 /** A command a behavior provides, with the context it runs in. */
 export type ViewerCommand = CommandDefinition<any>;
@@ -109,6 +116,8 @@ export interface CommandRan {
 }
 
 export class SeqViewer extends ReactiveModel {
+  /** What it stands over (`SeqViewerSpec.over`): the first viewer, whose document this one shows. */
+  readonly over: SeqViewerOver | undefined;
   readonly context: SeqContext;
   /** The spec's registry as listed: the core's entries and the viewer's own kinds (header entries). */
   readonly registry: readonly SeqViewerRegistryEntry[];
@@ -164,6 +173,10 @@ export class SeqViewer extends ReactiveModel {
    * key did when the state it moves stays (the announcements: a cursor key at the end of its axis).
    */
   readonly commandRan: ReadonlyState<CommandRan>;
+  /** Moves at a press, the wheel, Esc and the focus leaving the canvas: what floats at the pointer goes. */
+  readonly interrupted = new State(0);
+  /** The canvas's element while it is mounted (`mountCanvas`): what a part over the canvas is put in. */
+  readonly element = new State<HTMLElement | undefined>(undefined);
   /**
    * A part's state said once, politely (`notify`: a ring's links loading, why they failed): each a new record, so equal
    * words are said again; the announcer says it (_spec/behaviors.md "Input", Announcements).
@@ -175,6 +188,18 @@ export class SeqViewer extends ReactiveModel {
   /** The token table the frames and the SVG are drawn with: the context's, or the root's CSS when mounted. */
   tokens: SeqTokens;
   private _ownTokens: SeqTokens | undefined;
+
+  /**
+   * Whether what this viewer's picture reads has arrived: the store's own state, or over another viewer its own wants'
+   * alone (_spec/composition.md "Composition", Over another viewer).
+   */
+  readonly settled: ReadonlyState<boolean>;
+  /** Its part of the store's overlay (`StoreModel.overlaySlot`). @internal */
+  readonly overlays: Pick<OverlaySlot, 'overlay' | 'holdShown'>;
+  /** Over another viewer: its one want set, left out of the store's settled state. @internal */
+  readonly ambient: Wanter | undefined;
+  /** A backend draws it: its tokens are read from the page. */
+  private _drawnTo = false;
 
   /** The canvas's size in CSS px (the data's width and the content's height by default). */
   width = 0;
@@ -240,24 +265,31 @@ export class SeqViewer extends ReactiveModel {
     const ended = new AbortController();
     this.retiredSignal = ended.signal;
     const schedule = () => this.schedule();
-    const config = (this.config = viewerConfigOf(viewerSpec.config));
+    // over another viewer: the document, its data and the session are the first's (`viewer-over.ts`)
+    const over = (this.over = viewerSpec.over);
+    const first = over?.viewer;
+    const config = (this.config = first
+      ? borrowedConfig(first.config, viewerSpec.config)
+      : viewerConfigOf(viewerSpec.config));
     // the headless pieces first: the registry, the configuration and the ports
     // the registry as listed: what the canvas and the SVG draw (_spec/composition.md "Composition", Injected, opt in)
     // extensions (_spec/composition.md "Composition", Extensions): the core's checks and entries the context's, the viewer's
     // kinds after the spec's own
-    const exts = (viewerSpec.extensions ?? []) as readonly SeqViewerExtension[];
+    const exts = (first ? [] : (viewerSpec.extensions ?? [])) as readonly SeqViewerExtension[];
     // each one's viewer parts added by its maker (`defineViewerExtension`; `defineExtension` refuses viewer parts)
     for (const e of exts) viewerSpec = e.composeViewer?.(viewerSpec) ?? viewerSpec;
-    this.registry = viewerSpec.registry ?? [];
-    const context = (this.context = composeSeqContext({
-      // the core's kinds (the viewer's own, the header entries, are its behaviors')
-      ...(viewerSpec.registry
-        ? { registry: viewerSpec.registry.filter((e): e is SeqRegistryEntry => !ViewerKinds.has(e.kind)) }
-        : {}),
-      extensions: exts,
-      ...(viewerSpec.config ? { config: viewerSpec.config } : {}),
-      ...(viewerSpec.ports ? { ports: viewerSpec.ports } : {}),
-    }));
+    this.registry = first?.registry ?? viewerSpec.registry ?? [];
+    const context = (this.context = first
+      ? borrowedContext(first.context, viewerSpec.config)
+      : composeSeqContext({
+          // the core's kinds (the viewer's own, the header entries, are its behaviors')
+          ...(viewerSpec.registry
+            ? { registry: viewerSpec.registry.filter((e): e is SeqRegistryEntry => !ViewerKinds.has(e.kind)) }
+            : {}),
+          extensions: exts,
+          ...(viewerSpec.config ? { config: viewerSpec.config } : {}),
+          ...(viewerSpec.ports ? { ports: viewerSpec.ports } : {}),
+        }));
     onRetire(() => context.retire());
     const clock = (this._clock = new FrameClock(this));
     const rails = (this._rails = new ViewerRails(this, viewerSpec.navigators, this._behaviorIssues, onRetire));
@@ -267,33 +299,56 @@ export class SeqViewer extends ReactiveModel {
     this.commandRan = this._ran.asReadonly;
     this.notice = this._notice.asReadonly;
     this.tokensVersion = this._tokensVersion.asReadonly;
+    // a lens's rulers count as its viewer's do: drawn again when those change
+    if (first) listen(first.rulerNumbering, schedule);
     this.railsShown = rails.shown;
-    this.tokens = context.tokens;
+    this.tokens = first?.tokens ?? context.tokens;
 
-    const spec = (this.spec = new SpecModel(
-      createSeqSpec().build(),
-      { runtimes: context.runtimes, config: context.resolveConfig },
-      config,
-      false,
-      this._lengths.asReadonly,
-      viewerSpec.story ? { story: viewerSpec.story } : {},
-    ));
-    const store = (this.store = new StoreModel(config, { removed: (gone) => this.selection.dropGone(gone) }));
+    const spec = (this.spec =
+      first?.spec ??
+      new SpecModel(
+        createSeqSpec().build(),
+        { runtimes: context.runtimes, config: context.resolveConfig },
+        config,
+        false,
+        this._lengths.asReadonly,
+        viewerSpec.story ? { story: viewerSpec.story } : {},
+      ));
+    const store = (this.store =
+      first?.store ?? new StoreModel(config, { removed: (gone) => this.selection.dropGone(gone) }));
+    if (first) {
+      const slot = store.overlaySlot();
+      onRetire(() => slot.dispose());
+      const wanter = store.store.wanter({ ambient: true });
+      onRetire(() => wanter.dispose());
+      this.overlays = slot;
+      this.ambient = wanter;
+      this.settled = wanter.settled;
+    } else {
+      this.overlays = store;
+      this.ambient = undefined;
+      this.settled = store.store.settled;
+    }
     // a section of a source's complex is resolved over the store's overlay, one a node version (core's _spec
     // "Overlay", Opened sources); a spec without one reads none
     // keyed as the frame's overlay: the node version and the runtimes (a late extension's)
     store.setRuntimes(context.runtimes);
-    const overlay = derive([spec.model, store.store.nodeVersion, store.runtimes], (m) =>
-      opensComplexes(m) ? store.overlayOf(m) : EmptyOverlay,
-    );
-    const view = (this.view = new ViewModel(spec, config, context.kinds, overlay));
+    const overlay = first
+      ? undefined
+      : derive([spec.model, store.store.nodeVersion, store.runtimes], (m) =>
+          opensComplexes(m) ? store.overlayOf(m) : EmptyOverlay,
+        );
+    const view = (this.view = new ViewModel(
+      spec,
+      config,
+      context.kinds,
+      overlay,
+      over && { model: over.viewer.view.model, resolved: over.view },
+    ));
     // a step back or forward over a change of the blocks shown writes them again (one step of the spec's history)
-    view.setIncludeWriter((address, include) => {
-      void this.execute(
-        'section.include',
-        include === undefined || include === null ? { address } : { address, include },
-      );
-    });
+    view.setIncludeWriter((address, include) =>
+      this.execute('section.include', include === undefined || include === null ? { address } : { address, include }),
+    );
     // a section's moves are its layout's arithmetic over its placement in the last frame (_spec/models.md "ViewModel")
     view.setLayoutSource({
       placement: (section) => this.placementOf(section),
@@ -303,27 +358,29 @@ export class SeqViewer extends ReactiveModel {
       },
       minScale: textMinScale(context.renderConfig),
     });
-    const hover = (this.hover = new HoverModel(view, config, store.regions));
-    this.modelIssues = modelIssuesState(this);
-    this.hiddenTracks = hiddenTracksState(spec.model);
-    this.rowSort = rowSortState(spec.model);
+    const hover = (this.hover = new HoverModel(view, config, store.regions, over?.lights === 'position'));
+    this.modelIssues = first?.modelIssues ?? modelIssuesState(this);
+    this.hiddenTracks = first?.hiddenTracks ?? hiddenTracksState(spec.model);
+    this.rowSort = first?.rowSort ?? rowSortState(spec.model);
     // an element selected by an address and then toggled is drawn by its extent, resolved over what is shown
-    const selection = (this.selection = new SelectionModel(
-      (els) => locationOfResult(spec.shown.value, this.addresses.queryModel(), { type: 'keys', keys: els }).location,
-      {
-        extendScope: config.selection.extendScope,
-        acrossBreaks: config.selection.acrossBreaks,
-        // a drag over nucleotides snaps to whole codons through the view's codon maps (EC-149)
-        snap: snapOfCodons(() => view),
-        // a unit's unobserved positions, when the host keeps them inert (`selection.unobserved`)
-        ...(config.selection.unobserved === 'inert'
-          ? { inert: (system: string) => unobservedRanges(spec.model.value, system) }
-          : {}),
-      },
-    ));
+    const selection = (this.selection =
+      first?.selection.shared() ??
+      new SelectionModel(
+        (els) => locationOfResult(spec.shown.value, this.addresses.queryModel(), { type: 'keys', keys: els }).location,
+        {
+          extendScope: config.selection.extendScope,
+          acrossBreaks: config.selection.acrossBreaks,
+          // a drag over nucleotides snaps to whole codons through the view's codon maps (EC-149)
+          snap: snapOfCodons(() => view),
+          // a unit's unobserved positions, when the host keeps them inert (`selection.unobserved`)
+          ...(config.selection.unobserved === 'inert'
+            ? { inert: (system: string) => unobservedRanges(spec.model.value, system) }
+            : {}),
+        },
+      ));
     const emphasis = (this._emphasis = new ViewerEmphasis(this));
-    const highlight = (this.highlight = new HighlightModel());
-    const legends = (this.legends = new LegendModel(config.theme.cvdSafe));
+    const highlight = (this.highlight = first?.highlight ?? new HighlightModel());
+    const legends = (this.legends = first?.legends ?? new LegendModel(config.theme.cvdSafe));
     const addresses = (this.addresses = new AddressModel(
       spec,
       view,
@@ -333,10 +390,16 @@ export class SeqViewer extends ReactiveModel {
       highlight,
       config,
       context.renderConfig.maxNumberingPositions,
+      first !== undefined,
     ));
-    for (const m of [addresses, highlight, selection, store, hover, view, spec]) onRetire(() => m.retire());
+    for (const m of first
+      ? [addresses, selection, hover, view]
+      : [addresses, highlight, selection, store, hover, view, spec])
+      onRetire(() => m.retire());
     // the host's history, through Seq*'s port: the spec takes part in it (none headless unless the spec gives one)
-    const history = viewerSpec.history ?? (target && viewerSpec.ui?.history ? viewerSpec.ui.history() : undefined);
+    const history = first
+      ? undefined
+      : (viewerSpec.history ?? (target && viewerSpec.ui?.history ? viewerSpec.ui.history() : undefined));
     if (history) spec.attachHistory(history);
 
     const bind = (vs: SeqViewerSpec) =>
@@ -378,15 +441,27 @@ export class SeqViewer extends ReactiveModel {
     }
 
     // what moves the picture asks for a frame
-    listen(spec.model, (model) => {
-      // what the model no longer opens goes at once: no frame before the sync reads an edited source's old file
-      store.detachStale(model);
-      this._sync();
-    });
+    if (first) {
+      // its colors are read from the first's settled domains and, until it is drawn to a page, the first's tokens
+      listen(first.rested, schedule);
+      listen(first.tokensVersion, () => {
+        if (!this._drawnTo) this.setTokens(first.tokens);
+      });
+    } else
+      listen(spec.model, (model) => {
+        // what the model no longer opens goes at once: no frame before the sync reads an edited source's old file
+        store.detachStale(model);
+        this._sync();
+      });
+    // a new version of the spec may be shorter: nothing past its ends stays hovered
+    listen(spec.model, (model) => hover.cut(model));
     listen(hover.version, schedule);
     listen(selection.value, () => {
-      holdSelection(this);
-      revealLinked(this, emphasis.projector);
+      // (over another viewer: the first holds the nodes, and a view over a place stays on it)
+      if (!first) {
+        holdSelection(this);
+        revealLinked(this, emphasis.projector);
+      }
       this.schedule();
     });
     listen(selection.cursor, schedule);
@@ -395,12 +470,12 @@ export class SeqViewer extends ReactiveModel {
     listen(legends.cvdSafe, schedule);
     // a band's own scroll, row zoom and folds (a rows band's)
     listen(view.bands, schedule);
-    listen(hover.version, () => legends.updateHover(this._frame?.frame?.layout, hover.current));
+    if (!first) listen(hover.version, () => legends.updateHover(this._frame?.frame?.layout, hover.current));
     listen(store.store.version, () => {
       this._readLengths();
       this.schedule();
     });
-    listen(store.store.settled, schedule);
+    listen(this.settled, schedule);
     // the animation port (_spec/composition.md "Ports", Animation): the application's clock, the page's frames by default
     const motion = (this._motion = new ViewerMotion(
       this,
@@ -425,9 +500,11 @@ export class SeqViewer extends ReactiveModel {
     // a jump animates from the windows drawn to the model's (the model is there at once: hits read the frame drawn)
     listen(view.jumps, (n) => motion.jumped(n));
     // an edit, an undo or a load under a frame that changes the spec ends it: the frame was made from the old root
-    listen(spec.head, () => motion.headMoved());
-    // a story step entered by a command or a host is a transition too (its view is a snapshot's: a jump)
-    listen(spec.step, () => motion.stepChanged());
+    if (!first) {
+      listen(spec.head, () => motion.headMoved());
+      // a story step entered by a command or a host is a transition too (its view is a snapshot's: a jump)
+      listen(spec.step, () => motion.stepChanged());
+    }
     let resolvedFor = spec.model.value;
     listen(view.resolved, () => {
       this._followViewports();
@@ -457,10 +534,19 @@ export class SeqViewer extends ReactiveModel {
       throw e;
     }
     const ui = viewerSpec.ui;
+    if (target && !first)
+      onRetire(
+        markElement(
+          target,
+          () => this,
+          (o) => this.describe(o),
+        ),
+      );
     if (target && ui?.toolbar) onRetire(ui.toolbar(this, target));
     if (target && ui?.canvas) onRetire(mountCanvas(this, target));
     if (target && ui?.navigators) onRetire(ui.navigators(this, target));
     if (target && ui?.railToggle) onRetire(ui.railToggle(this, target));
+    if (target && ui?.fitControl) onRetire(ui.fitControl(this, target));
     if (target && ui?.legends) onRetire(ui.legends(this, target));
     // registered last, so it runs first: everything after it (the UI's teardown, the behaviors, the models) is disposed
     // while the viewer is retired, and none of it asks for a frame
@@ -473,6 +559,12 @@ export class SeqViewer extends ReactiveModel {
       for (const u of this._viewportListeners) u();
       this._viewportListeners.length = 0;
     });
+    // ends with the first: while its models still stand
+    if (first) {
+      const end = () => this.retire();
+      first.retiredSignal.addEventListener('abort', end, { once: true });
+      onRetire(() => first.retiredSignal.removeEventListener('abort', end));
+    }
   }
 
   /**
@@ -513,22 +605,67 @@ export class SeqViewer extends ReactiveModel {
    * `view`: the view's address (the first by default).
    */
   async load(root: Node, options: { view?: string } = {}): Promise<void> {
+    if (this.over) throw new Error('A viewer over another shows its document: load it there');
     // a new document: the story step shown was the old one's (and a full-state step refuses a whole root)
     this.spec.leaveStep();
-    // a new root syncs the sources through the model's own listener: once
-    const refused = this.spec.apply(root);
-    if (refused === 'out-of-bounds')
-      throw Object.assign(new Error('The spec is past the configured bounds'), {
-        issues: this.spec.boundsIssues.value,
-      });
+    this._setRoot(root);
     this.view.show(options.view);
+    this._checkView(options.view);
     this.legends.forget();
     // a new document: the view's history was the old one's (an edit of the same spec keeps it)
     this.view.clearHistory();
     await this._syncing;
   }
 
+  /**
+   * Shows a new version of the spec shown (a host's description made again): as `load`, but the document is the same, so
+   * the view, its zoom and history, and the legends stay as they are (_spec/models.md "SpecModel", Whole roots).
+   * It replaces the whole root, a person's edits included: a host that keeps them puts them in `root` (`SeqPatchOptions`).
+   * With a history, it is a change outside it: the steps before stay listed and an undo of one is refused, saying why
+   * (`unsafe`), as each would bring back the root before; a host whose own steps restore its description says so by its
+   * port (`isActive`). A shown view the new root lacks is an issue until a root has it again.
+   */
+  async update(root: Node): Promise<void> {
+    if (this.over) throw new Error('A viewer over another shows its document: update it there');
+    this._setRoot(root);
+    this._checkView(this.view.view.value);
+    await this._syncing;
+  }
+
+  private _setRoot(root: Node): void {
+    // a new root syncs the sources through the model's own listener: once
+    const refused = this.spec.apply(root);
+    if (refused === 'frozen-step') throw new Error('A story step of a full state is shown: leave it first');
+    if (refused === 'out-of-bounds') {
+      const issues = this.spec.boundsIssues.value;
+      const why = issues[0] ? `: ${issues[0].message}${issues[0].hint ? `. ${issues[0].hint}` : ''}` : '';
+      throw Object.assign(new Error(`The spec is not loaded${why}`), { issues });
+    }
+  }
+
+  /** Says a view asked for that the spec does not have: nothing is drawn (an earlier document's is taken back). */
+  private _checkView(asked: string | undefined): void {
+    const code = 'seq.viewer.view.missing';
+    const others = this._behaviorIssues.value.filter((i) => i.code !== code);
+    if (others.length !== this._behaviorIssues.value.length) this._behaviorIssues.set(others);
+    if (asked === undefined || this.view.resolved.value) return;
+    const views = resolveViews(this.spec.model.value).map((v) => v.address!);
+    // an id alone is a common slip: it is matched with the end of an address
+    const near =
+      views.find((v) => v.endsWith(`/${asked}`)) ?? nearest(asked.startsWith('/') ? asked : `/views/${asked}`, views);
+    const meant = near === undefined ? '' : `: did you mean ${quoted(near)}?`;
+    const hint = views.length ? views.slice(0, 20).join(', ') : 'The spec has no view';
+    this.report(
+      issueOf(ViewerIssues, code, `${quoted(asked)} is no view of the spec, so nothing is drawn${meant}`, { hint }),
+    );
+  }
+
   private _sync(): Promise<void> {
+    // the sources are the first's: what this view asks the model to build is opened by its sync
+    if (this.over) {
+      if (!this._retired) this._applyWidths();
+      return (this._syncing = this.over.viewer._sync());
+    }
     if (this._retired) return this._syncing;
     this._applyWidths();
     this._syncing = this._syncing.then(() =>
@@ -547,7 +684,7 @@ export class SeqViewer extends ReactiveModel {
    * (_spec/models.md "SpecModel"); an equal set of lengths is no change.
    */
   private _readLengths(): void {
-    if (this._retired) return;
+    if (this._retired || this.over) return;
     // a coverage only from the source the model names as it is now (an edited source's old file gives none)
     const model = this.spec.model.value;
     this._lengths.set(sourceLengths(model, (s) => this.store.openedCoverage(model, s)));
@@ -585,8 +722,9 @@ export class SeqViewer extends ReactiveModel {
     for (let round = 0; round < 8; round++) {
       const frame = this.draw();
       if (!frame) return true;
+      this._frame.askNow();
       const left = Math.max(0, until - DomHost.now());
-      if (!(await this.store.store.whenSettled(left))) return false;
+      if (!(await (this.ambient ?? this.store.store).whenSettled(left))) return false;
       if (!this.draw()?.rebuilt && !frame.rebuilt) break;
     }
     this.draw();
@@ -606,6 +744,7 @@ export class SeqViewer extends ReactiveModel {
 
   /** Attaches the Canvas2D backend (mounted UI), or none: the viewer then lays out and hit-tests without drawing. */
   useBackend(backend: CanvasBackend | undefined): void {
+    this._drawnTo = backend !== undefined;
     this._frame.useBackend(backend);
     this.schedule();
   }
@@ -619,6 +758,7 @@ export class SeqViewer extends ReactiveModel {
     this._ownTokens = own;
     if (this._retired || tokens.version === this.tokens.version) return false;
     this.tokens = tokens;
+    this.context._round(tokens.radius);
     this._frame.setTokens(tokens);
     this._tokensVersion.set(tokens.version);
     this.schedule();
@@ -770,6 +910,23 @@ export class SeqViewer extends ReactiveModel {
     this.schedule();
   }
 
+  private readonly _rulerNumbering = new State<string | undefined>(undefined);
+  /**
+   * The numbering the host has the rulers count by (_spec/composition.md "Composition", The host's ruler numbering):
+   * a numbering's id; undefined: ordinals (the default).
+   */
+  readonly rulerNumbering: ReadonlyState<string | undefined> = this._rulerNumbering.asReadonly;
+
+  /**
+   * Has the rulers that name no numbering of their own count by a numbering of their system's (`author`), every lens's
+   * with them; a system without one keeps its ordinals. The view's, never the document's: in no spec, no history.
+   */
+  setRulerNumbering(id: string | undefined): void {
+    if (id === this._rulerNumbering.value) return;
+    this._rulerNumbering.set(id);
+    this.schedule();
+  }
+
   /** The emphasis the last frame drew (the selection, the highlights, the cursor): what a navigator's marks read. */
   get emphasis(): Emphasis {
     return this._emphasis.emphasis;
@@ -823,6 +980,7 @@ export class SeqViewer extends ReactiveModel {
    * registering late is rare, and a composition that never does bundles none of it.
    */
   async extend(extension: SeqExtension | SeqViewerExtension): Promise<() => void> {
+    if (this.over) return this.over.viewer.extend(extension);
     const { extendViewer } = await import('./viewer-extend.js');
     return extendViewer(this, extension as SeqViewerExtension, this._ext);
   }
@@ -843,10 +1001,23 @@ export class SeqViewer extends ReactiveModel {
     if (text && !this.retired) this._notice.set({ n: this._notice.value.n + 1, text });
   }
 
+  /** Says an issue of a part made over the viewer, once (`behaviorIssues`). @internal */
+  report(issue: Issue): void {
+    const all = this._behaviorIssues.value;
+    if (!all.some((i) => i.code === issue.code && i.address === issue.address))
+      this._behaviorIssues.set([...all, issue]);
+  }
+
   /** Runs a command; its message, at once for a command that runs at once, else when it has run. */
   execute(id: string, context: unknown): string | Promise<string> {
     const c = this.commands.find((x) => x.id === id);
-    if (!c) return `No command ${id}`;
+    if (!c) {
+      const near = nearest(
+        id,
+        this.commands.map((x) => x.id),
+      );
+      return `No command "${id}"${near === undefined ? '' : `: did you mean "${near}"?`}`;
+    }
     const can = c.when?.(context);
     if (can !== undefined && can !== true) return typeof can === 'string' ? can : 'Not available';
     const r = c.run({}, context as never, NeverAborted);
@@ -864,14 +1035,33 @@ export class SeqViewer extends ReactiveModel {
     return this.behavior<AddressingBehavior>('addressing')?.runLink(text);
   }
 
+  /**
+   * What is shown and what is wrong, as text (_spec/commands.md "Describing"); `{ can: true }`: what there is instead,
+   * `{ can: 'track' }`: that of it. Its code is fetched when it is called; never a rejection.
+   */
+  async describe(
+    options?: { readonly can?: boolean | string },
+    /** @internal Asked by `mountSequence`'s view. */
+    isMounted?: boolean,
+  ): Promise<string> {
+    if (this._retired) return 'Disposed: nothing is shown';
+    try {
+      return (await import('./viewer-describe.js')).describeSeq(this, options, isMounted);
+    } catch (e) {
+      return `Not described: ${(e as Error).message}`;
+    }
+  }
+
   // ---- export ----
 
   /**
    * The picture as an SVG string: the same view, size and window through the context's ports and this viewer's store
    * (data already loaded is shared), at the device pixel ratio of the last frame: the density steps are in device
    * pixels, so this is the picture the canvas shows (`dpr: 1` for a device independent export), never in forced colors.
+   * A viewer over another exports the first's: its own view is a reader's tool, in no spec.
    */
   renderSvg(options: Partial<RenderSvgOptions> = {}): Promise<RenderSvgResult> {
+    if (this.over) return this.over.viewer.renderSvg(options);
     const resolved = this.view.resolved.value;
     const viewports = resolved ? this._viewports.all(resolved, false) : undefined;
     // a section that scrolls inside its box (a text's, as its layout placed it) exports every line (the figure): the
@@ -901,6 +1091,7 @@ export class SeqViewer extends ReactiveModel {
       // over what it holds, and projects it onto the linked sections), else as its Location; the highlight channels
       ...this._emphasis.svgEmphasis(),
       // the headers' states as the canvas draws them (a figure lays out no slots)
+      ...(this.rulerNumbering.value !== undefined ? { rulerNumbering: this.rulerNumbering.value } : {}),
       ...(this.behaviors.get('headers') ? { headers: this.behaviors.get('headers').partsOf } : {}),
       // `card` titles (the view's `export.titles`, or asked): the card its providers compose, an item each
       cardTitle: cardTitles(

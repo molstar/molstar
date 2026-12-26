@@ -261,9 +261,10 @@ describe('linkStructure', () => {
     frames.flush();
     expect(v.selection.value.value.shown).toBe(EmptyLocation);
     expect(side.told).toEqual([]);
-    // a click on nothing stays the grammar's (clears)
+    // a click on nothing is told too, with no target
     expect(select.click(UpSection, undefined, none)).toBe(true);
-    expect(picks).toHaveLength(2);
+    expect(picks).toHaveLength(3);
+    expect(picks.pop()!.target).toBeNull();
     // a double-click's second click: told with its count (the side's double-click decides it)
     expect(select.click(UpSection, hit, none, 2)).toBe(true);
     expect(picks.map((x) => x.count)).toEqual([1, 1, 2]);
@@ -376,30 +377,31 @@ describe('linkStructure', () => {
     expect(kinds(side)).toEqual(['focus']);
   });
 
-  describe('clearing at each end: highlight and select null once, the link’s hover dropped', () => {
-    const ends: [string, (x: { v: SeqViewer; side: RecordingSide; dispose: () => void; frames: Frames }) => void][] = [
-      ['the disposer', (x) => x.dispose()],
-      ['the side’s signal', (x) => x.side.abort.abort()],
-      ['the viewer retiring', (x) => x.v.retire()],
+  describe('the end, once: the link’s hover dropped, the selection left', () => {
+    const ends: [
+      string,
+      (x: { v: SeqViewer; side: RecordingSide; dispose: () => void; frames: Frames }) => void,
+      string[],
+    ][] = [
+      ['the disposer', (x) => x.dispose(), ['select']],
+      ['the side’s signal', (x) => x.side.abort.abort(), []],
+      ['the viewer retiring', (x) => x.v.retire(), []],
     ];
-    for (const [name, end] of ends)
+    for (const [name, end, told] of ends)
       it(name, async () => {
         const x = await make();
         x.side.hover(onChains(10, 11, ['A']));
-        // a selection message waiting for its frame is dropped with the link
+        // a selection message waiting for its frame: told by a link that ends, gone with a viewer or a side that goes
         const loc = onUp(EntStart + 10, EntStart + 20);
         x.v.selection.set({ elements: x.v.selection.value.value.elements, location: loc, shown: loc });
         end(x);
         x.frames.flush();
-        expect(x.side.told).toEqual([
-          { kind: 'highlight', target: null },
-          { kind: 'select', target: null },
-        ]);
+        expect(kinds(x.side)).toEqual(told);
         expect(x.side.listeners).toBe(0);
         expect(x.v.hover.active).toBe(false);
         x.dispose();
         x.side.abort.abort();
-        expect(x.side.told).toHaveLength(2);
+        expect(kinds(x.side)).toEqual(told);
       });
   });
 

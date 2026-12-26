@@ -102,7 +102,7 @@ describe('block labels on the ruler line', () => {
     expect(p.contentHeight).toBeLessThan(before.contentHeight);
   });
 
-  it('a chip’s label: in its pill at any slot, else on the line over its tick, no number under it', async () => {
+  it('a chip’s label: in its pill at any slot, else on the line in its slot’s middle, no tick or number under it', async () => {
     const chips = (letters: boolean) => {
       const b = createSeqSpec({ title: 'ligand' });
       const a = b.data.sequence('a', { alphabet: 'protein', letters: 'ACDEFGHIKL'.repeat(13) });
@@ -130,7 +130,8 @@ describe('block labels on the ruler line', () => {
       const chip = p.strips.axes[1];
       const [x0, x1] = [p.rulerLabels[2], p.rulerLabels[3]];
       const lay = rulerLays(g)[1];
-      expect((x0 + x1) / 2).toBeCloseTo(lay.x[0], 3);
+      expect((x0 + x1) / 2).toBeCloseTo(chip.x0 + chip.width / 2, 3);
+      expect(lay.n).toBe(0);
       expect(x0).toBeGreaterThanOrEqual(chip.x0);
       expect(x1).toBeLessThanOrEqual(chip.x0 + chip.width);
       expect(tickLabels(lay)).toEqual([]);

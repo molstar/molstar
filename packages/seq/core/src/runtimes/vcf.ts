@@ -4,14 +4,22 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { abortError, type FormatRuntime, type OpenContext, type SourceEntry } from '../data/protocol.js';
+import {
+  abortError,
+  type FormatRuntime,
+  type OpenContext,
+  readWithNow,
+  type RegionAnswer,
+  type RegionRequest,
+  type SourceEntry,
+} from '../data/protocol.js';
 import { wholeLevel } from '../data/seq-format.js';
 import { failure, IndexHint, refuse } from './internal/answers.js';
 import { textBytes } from './internal/text.js';
 import { wholeLines } from './internal/whole-lines.js';
 import { readVcfHeader } from './vcf-header.js';
 import { VcfCauses } from './vcf-issues.js';
-import { vcfAnswer } from './vcf-answer.js';
+import { vcfAnswer, vcfAnswerNow } from './vcf-answer.js';
 import { parseLine, type VcfRows, VcfRowsBuilder } from './vcf-parse.js';
 import {
   coverageOf,
@@ -110,18 +118,27 @@ async function openWhole(o: VcfOpened): Promise<VcfSource> {
   const coverage = coverageOf(names, lengths, schema, whole > 1 ? [1, whole] : [1], genotypes);
   const answer = { maxRows, genotypes, matrix: { maxBytes: options.maxMatrixBytes }, density: false };
   const served = new Set(names);
+  const refusal = (r: RegionRequest): RegionAnswer | undefined =>
+    !served.has(r.system)
+      ? failure('not-served', `No sequence ${r.system}`)
+      : !coverage.levels.includes(r.level)
+        ? failure('not-served', `No level ${r.level}`)
+        : undefined;
   return {
     coverage,
     issues: [...causes.issues(at), ...refusedIssues(at, refused)],
     header,
-    async read(r, signal) {
-      if (signal.aborted) throw abortError();
-      if (!served.has(r.system)) return failure('not-served', `No sequence ${r.system}`);
-      if (!coverage.levels.includes(r.level)) return failure('not-served', `No level ${r.level}`);
-      const a = await vcfAnswer(rows.get(r.system), schema, r, answer);
-      if (signal.aborted) throw abortError();
-      return a;
-    },
+    read: readWithNow(
+      {
+        async read(r, signal) {
+          if (signal.aborted) throw abortError();
+          const a = refusal(r) ?? (await vcfAnswer(rows.get(r.system), schema, r, answer));
+          if (signal.aborted) throw abortError();
+          return a;
+        },
+      },
+      (r) => refusal(r) ?? vcfAnswerNow(rows.get(r.system), schema, r, answer),
+    ),
     dispose() {},
   };
 }

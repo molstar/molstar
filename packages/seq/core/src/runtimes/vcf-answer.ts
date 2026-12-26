@@ -43,12 +43,26 @@ export async function vcfAnswer(
   request: RegionRequest,
   options: VcfAnswerOptions,
 ): Promise<RegionAnswer> {
+  if (asksMatrix(request, options)) Matrix.of ??= (await import('./vcf-genotypes.js')).matrixAnswer;
+  return vcfAnswerNow(rows, schema, request, options)!;
+}
+
+/** The matrix's reader, loaded on the first matrix request. */
+const Matrix: { of?: typeof matrixAnswer } = {};
+
+const asksMatrix = (request: RegionRequest, options: VcfAnswerOptions): boolean =>
+  request.shapes.includes('matrix') && options.genotypes !== undefined;
+
+/** `vcfAnswer` without a wait; undefined while the matrix's reader it needs is not here. */
+export function vcfAnswerNow(
+  rows: VcfRows | undefined,
+  schema: VcfSchema,
+  request: RegionRequest,
+  options: VcfAnswerOptions,
+): RegionAnswer | undefined {
   const ranges = request.shapes.includes('ranges');
-  const matrix = request.shapes.includes('matrix') && options.genotypes !== undefined;
-  // the matrix's reader loaded on the first matrix request
-  const matrixOf: typeof matrixAnswer | undefined = matrix
-    ? (await import('./vcf-genotypes.js')).matrixAnswer
-    : undefined;
+  const matrix = asksMatrix(request, options);
+  if (matrix && !Matrix.of) return undefined;
   if (!ranges && !matrix) return failure('not-served', 'A VCF source serves ranges, and a matrix with samples');
   const got = rows ? rowsIn(rows, request.start, request.end) : [];
   if (got.length > options.maxRows) return failure('too-large', `${got.length} rows in one region`);
@@ -58,7 +72,7 @@ export async function vcfAnswer(
     tables.ranges = options.density && request.level > 1 && !request.items ? densityOf(list, request, true) : list;
   }
   if (matrix) {
-    const m = matrixOf!(rows, got, options.genotypes!, request, options.matrix);
+    const m = Matrix.of!(rows, got, options.genotypes!, request, options.matrix);
     if (!m.ok) return m;
     tables.matrix = m.tables.matrix;
   }

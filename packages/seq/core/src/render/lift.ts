@@ -420,7 +420,7 @@ function copyRows(from: ItemRows, to: ItemRows) {
 /** What a projection through a region map reads of the store: the tiles held now, never a want. */
 export interface RegionReader {
   coverage(source: string): { readonly levels?: readonly number[] } | undefined;
-  keysOf(want: Want): string[];
+  keysOf(want: Want): readonly string[];
   get(key: string): DataEntry | undefined;
 }
 

@@ -15,6 +15,8 @@ import {
   type SourceEntry,
   type SystemInfo,
   type Tables,
+  inMemory,
+  type RegionAnswer,
 } from '../data/protocol.js';
 import { wholeLevel } from '../data/seq-format.js';
 import { GenbankCauses } from './genbank-issues.js';
@@ -344,12 +346,10 @@ async function open(source: SourceEntry, ctx: OpenContext, options: GenbankOptio
     coverage,
     issues: causes.issues(at),
     records,
-    read(request, signal) {
-      if (signal.aborted) return Promise.reject(abortError());
+    ...inMemory((request): RegionAnswer => {
       const sys = systems.get(request.system);
-      if (!sys) return Promise.resolve(failure('not-served', `No sequence ${request.system}`));
-      if (!coverage.levels.includes(request.level))
-        return Promise.resolve(failure('not-served', `No level ${request.level}`));
+      if (!sys) return failure('not-served', `No sequence ${request.system}`);
+      if (!coverage.levels.includes(request.level)) return failure('not-served', `No level ${request.level}`);
       const tables: { -readonly [K in keyof Tables]: Tables[K] } = {};
       const letters = sys.h.record.letters;
       // letters at level 1 only; a coarse level's tile is its ranges
@@ -360,14 +360,13 @@ async function open(source: SourceEntry, ctx: OpenContext, options: GenbankOptio
       }
       if (request.shapes.includes('ranges')) {
         const got = rowsIn(sys.items, request.start, request.end);
-        if (got.length / 3 > maxRows)
-          return Promise.resolve(failure('too-large', `${got.length / 3} rows in one region`));
+        if (got.length / 3 > maxRows) return failure('too-large', `${got.length / 3} rows in one region`);
         tables.ranges = rangesOf(sys.items, got, fields);
       }
       if (!tables.letters && !tables.ranges)
-        return Promise.resolve(failure('not-served', 'The GenBank source serves letters and ranges'));
-      return Promise.resolve({ ok: true as const, tables });
-    },
+        return failure('not-served', 'The GenBank source serves letters and ranges');
+      return { ok: true as const, tables };
+    }),
     findNames(text, opts, signal) {
       if (signal.aborted) return Promise.reject(abortError());
       return Promise.resolve(index.find(text, Math.max(0, Math.floor(opts.max ?? 20)), opts.prefix ?? false));

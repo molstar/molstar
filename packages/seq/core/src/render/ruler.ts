@@ -6,7 +6,14 @@
 
 import { issueOf } from '@molstar/core/repr/tree';
 import { formatGenomic } from '@molstar/core/util/genomic';
-import { findNumbering, type Numbering, type NumberingOf, parseLabel, type QuerySystem } from '@molstar/seq-core/query';
+import {
+  findNumbering,
+  type Numbering,
+  type NumberingOf,
+  type NumberingRun,
+  parseLabel,
+  type QuerySystem,
+} from '@molstar/seq-core/query';
 import type { NumberingEntry, StaticModel } from '@molstar/seq-core/resolve';
 import type { ResolvedLayer } from '@molstar/seq-core/view';
 import type { AxisTransform } from './axis.js';
@@ -84,8 +91,13 @@ export interface RulerPrep {
   readonly fallback?: NumberingOf;
   /** A `fallbackNumbering` the system does not have: reported, and `mark` is used. */
   readonly unknownFallback?: string;
-  /** The note's text with the track label it was made for (made once a label, at layout: a patch of the label remakes it). */
+  /** The layer names no numbering: the host's is used where the system has it (`LayoutContext.rulerNumbering`). */
+  readonly unnamed?: boolean;
+  /** The host's numbering of the system, found once an id. */
+  host?: { readonly id: string; readonly of: NumberingOf | undefined };
+  /** The note's text with the track label and the numbering it was made for (made once a label, at layout: a patch of the label remakes it). */
   noteLabel?: string;
+  noteId?: string;
   note?: string;
 }
 
@@ -149,6 +161,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       ...(entry?.source ? { source: { model, entry } } : {}),
       ...(system ? { system } : {}),
       bases: layer.params.units === 'bases',
+      ...(id === p ? {} : { unnamed: true }),
       unnumbered: layer.params.unnumbered === 'fallback' ? 'fallback' : 'mark',
       ...(fallback ? { fallback } : {}),
       ...(named && !fallback ? { unknownFallback: named } : {}),
@@ -217,13 +230,19 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
         })
       : undefined;
     const fromSource = read?.status === 'held' ? read.numbering : undefined;
+    // the host's, where the layer names none and the system has it; a system without it counts its ordinals, no issue
+    const host = prep.unnamed && ctx.rulerNumbering !== undefined ? hostNumbering(prep, ctx.rulerNumbering) : undefined;
+    const id = host ? host.numbering.id : prep.id;
     // only where the group labels print this ruler's numbering (the text's: its first layer naming one, else ordinals)
     if (
       lay.grouped &&
-      (prep.numbering || fromSource ? prep.id : 'ordinal') !== textNumberingId(ctx.section, prep.system)
+      (host || prep.numbering || fromSource ? id : 'ordinal') !==
+        textNumberingId(ctx.section, prep.system, ctx.rulerNumbering)
     )
       lay.grouped = '';
-    if (read?.status === 'pending') {
+    // a part of one position on a row of parts (an ion, a ligand's chip) is counted by nobody: no number, no tick
+    const one = !!ctx.section.blocks && prep.system?.length === 1;
+    if (one || read?.status === 'pending') {
       fit(lay, ctx, undefined, warp);
       return lay;
     }
@@ -237,6 +256,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
         }),
       );
     const numbering =
+      host ??
       prep.numbering ??
       (fromSource ? { numbering: fromSource, shift: 0 } : undefined) ??
       (prep.system ? findNumbering(prep.system, 'ordinal') : undefined);
@@ -254,7 +274,7 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
     const gap = ctx.section.blocks ? blockTickGap(axis.width * shrink, config.ruler.labelGap) : config.ruler.labelGap;
     // positions are whole: a short system wide on screen (a 5-residue chain) steps by 1, never 0.2 (1.2, 1.79999…)
     const step = Math.max(1, labelStep(axis.scale * shrink, gap));
-    const ranges = axis.visible([]);
+    const ranges = axis.inView();
     const bases = prep.bases === true;
     // a numbering of its own (not a built-in, which labels every position) may not reach the whole system: the head
     // and the tail past its labelled extent are unnumbered
@@ -267,9 +287,9 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
     const hi = own && extent ? extent[1] + 1 + own.shift : Number.POSITIVE_INFINITY;
     const unnumbered = (from: number, to: number) => {
       if (to <= from) return;
-      if (fallback) tickRange(lay, fallback, from, to, step, false, true);
+      if (fallback) tickRange(lay, fallback, from, to, step, false, true, true);
       else {
-        lay.note = noteFor(prep, ctx);
+        lay.note = noteFor(prep, ctx, id);
         unnumberedRun(lay, from, to);
       }
     };
@@ -277,11 +297,12 @@ export const RulerType: LayerType<RulerPrep, RulerLay> = {
       const a = ranges[r];
       const b = ranges[r + 1];
       if (!own) {
-        tickRange(lay, numbering, a, b, step, bases, false);
+        tickRange(lay, numbering, a, b, step, bases, false, true);
         continue;
       }
       unnumbered(a, Math.min(b, lo));
-      tickRange(lay, numbering, Math.max(a, lo), Math.min(b, hi), step, bases, false);
+      // the host's counts beside the sequence it is over: an insertion code there is read on the residue, never a tick
+      tickRange(lay, numbering, Math.max(a, lo), Math.min(b, hi), step, bases, false, !host);
       unnumbered(Math.max(a, hi), b);
     }
     fit(lay, ctx, rulerLabelsOf(lay, ctx), warp);
@@ -314,14 +335,28 @@ function rulerLabelsOf(lay: RulerLay, ctx: LayoutContext): typeof RulerLabels | 
   return RulerLabels;
 }
 
-/** The numbering id a text section's numbers print: its first layer naming one the system has, else `ordinal`. */
-function textNumberingId(section: LayoutContext['section'], system: QuerySystem | undefined): string {
+/** The host's numbering of a ruler's system, found once an id (a layout allocates nothing for it). */
+function hostNumbering(prep: RulerPrep, id: string): NumberingOf | undefined {
+  if (prep.host?.id !== id) prep.host = { id, of: prep.system ? findNumbering(prep.system, id) : undefined };
+  return prep.host.of;
+}
+
+/**
+ * The numbering id a text section's numbers print: its first layer naming one the system has; the host's where none
+ * names one; else `ordinal`.
+ */
+function textNumberingId(
+  section: LayoutContext['section'],
+  system: QuerySystem | undefined,
+  host: string | undefined,
+): string {
   for (const t of section.tracks)
     for (const l of t.layers) {
       const id = l.params.numbering;
       if (typeof id !== 'string' || !id || id === 'ordinal') continue;
       return system && findNumbering(system, id) ? id : 'ordinal';
     }
+  if (host !== undefined && system && findNumbering(system, host)) return host;
   return 'ordinal';
 }
 
@@ -384,6 +419,13 @@ const Extents = new WeakMap<Numbering, readonly [number, number] | null>();
 function labelledExtent(n: Numbering): readonly [number, number] | undefined {
   let e = Extents.get(n);
   if (e === undefined) {
+    if (n.runs) {
+      // by run: the first one's start, the last one's end
+      const last = Math.min(n.runs.length ? n.runs[n.runs.length - 1].end : 0, n.length) - 1;
+      e = last >= 0 ? [n.runs[0].start, last] : null;
+      Extents.set(n, e);
+      return e ?? undefined;
+    }
     let first = 0;
     while (first < n.length && n.labelAt(first) === undefined) first++;
     let last = n.length - 1;
@@ -395,12 +437,13 @@ function labelledExtent(n: Numbering): readonly [number, number] | undefined {
 }
 
 /** The note over an unnumbered run: names the numbering where the ruler's track label does not (made once a label). */
-function noteFor(prep: RulerPrep, ctx: LayoutContext): string {
+function noteFor(prep: RulerPrep, ctx: LayoutContext, id: string): string {
   let label = '';
   for (const t of ctx.section.tracks) if (t.layers.some((l) => l.address === ctx.key)) label = t.label;
-  if (prep.note === undefined || prep.noteLabel !== label) {
+  if (prep.note === undefined || prep.noteLabel !== label || prep.noteId !== id) {
     prep.noteLabel = label;
-    prep.note = label.toLowerCase().includes(prep.id.toLowerCase()) ? Note : `${Note} by ${prep.id}`;
+    prep.noteId = id;
+    prep.note = label.toLowerCase().includes(id.toLowerCase()) ? Note : `${Note} by ${id}`;
   }
   return prep.note;
 }
@@ -467,7 +510,8 @@ function genomicLabel(n: number, step: number): string {
 
 /**
  * The ticks of the positions `[a, b)` in view (one piece): the labels that are multiples of the step, the insertions;
- * with `bases`, an `ordinal` ruler's labels in bp, kb or Mb by the step (another numbering keeps its own labels).
+ * with `bases`, an `ordinal` ruler's labels in bp, kb or Mb by the step (another numbering keeps its own labels);
+ * without `codes`, no insertion's.
  */
 function tickRange(
   lay: RulerLay,
@@ -477,14 +521,22 @@ function tickRange(
   step: number,
   bases: boolean,
   muted: boolean,
+  codes: boolean,
 ) {
   if (!of || b <= a) return;
   const { numbering, shift } = of;
+  // an insertion code (100A, 111.1) a minor tick from MinorScale, never in the step's count: the step holds across
+  // insertions, and an insertion never stands in for a round value the numbering lacks (an IMGT gap)
+  const minors = codes && lay.axis.scale >= MinorScale;
+  if (numbering.runs) {
+    runTicks(lay, numbering.runs, a, Math.min(b, numbering.length + shift), shift, step, muted, minors);
+    return;
+  }
   const builtIn = numbering.id === 'ordinal' || numbering.id === 'index';
   if (b - a > LoopLimit || builtIn) {
     // labels by number: every multiple of the step between the piece's first and last label
-    const l0 = parseLabel(numbering.labelAt(a - shift) ?? '').int;
-    const l1 = parseLabel(numbering.labelAt(b - 1 - shift) ?? '').int;
+    const l0 = labelNumber(numbering.labelAt(a - shift), builtIn);
+    const l1 = labelNumber(numbering.labelAt(b - 1 - shift), builtIn);
     if (l0 === undefined || l1 === undefined) return;
     const lo = Math.min(l0, l1);
     const hi = Math.max(l0, l1);
@@ -498,9 +550,6 @@ function tickRange(
     }
     return;
   }
-  // an insertion code (100A, 111.1) a minor tick from MinorScale, never in the step's count: the step holds across
-  // insertions, and an insertion never stands in for a round value the numbering lacks (an IMGT gap)
-  const minors = lay.axis.scale >= MinorScale;
   for (let p = a; p < b; p++) {
     const label = numbering.labelAt(p - shift);
     if (label === undefined) continue;
@@ -510,6 +559,49 @@ function tickRange(
       if (parsed.int % step === 0) tickAt(lay, p, label, true, muted);
     } else if (minors) tickAt(lay, p, label, false, muted);
   }
+}
+
+/**
+ * The ticks of a numbering's runs over the positions `[a, b)`: in each run the multiples of the step it has, so a jump
+ * between two runs is never counted across, and a system of any length costs its runs in view and its ticks.
+ */
+function runTicks(
+  lay: RulerLay,
+  runs: readonly NumberingRun[],
+  a: number,
+  b: number,
+  shift: number,
+  step: number,
+  muted: boolean,
+  minors: boolean,
+) {
+  // the first run that ends past `a`
+  let k = 0;
+  let to = runs.length;
+  while (k < to) {
+    const mid = (k + to) >> 1;
+    if (runs[mid].end + shift <= a) k = mid + 1;
+    else to = mid;
+  }
+  for (; k < runs.length && runs[k].start + shift < b; k++) {
+    const r = runs[k];
+    // the number of a position `p` in the run is `p + by`
+    const by = r.first - r.start - shift;
+    const from = Math.max(a, r.start + shift);
+    const end = Math.min(b, r.end + shift);
+    if (r.code) {
+      if (minors) for (let p = from; p < end; p++) tickAt(lay, p, `${p + by}${r.code}`, false, muted);
+      continue;
+    }
+    for (let n = Math.ceil((from + by) / step) * step; n - by < end; n += step)
+      tickAt(lay, n - by, String(n), true, muted);
+  }
+}
+
+/** A label's number; a built-in numbering's is all of it (no pattern matched a frame). */
+function labelNumber(label: string | undefined, builtIn: boolean): number | undefined {
+  if (label === undefined) return undefined;
+  return builtIn ? Number(label) : parseLabel(label).int;
 }
 
 /**

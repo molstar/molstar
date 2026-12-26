@@ -14,6 +14,7 @@ import {
   beginItems,
   countStrip,
   describeItems,
+  itemAt,
   drawTicks,
   type ItemsBase,
   type ItemsPrep,
@@ -27,6 +28,9 @@ import {
 import { layerSource, toSection } from './layer-data.js';
 import type { Emphasis, Hit, LayerType, LayoutContext, Overlay, StoreReader } from './layer-type.js';
 import { drawFailed, drawSpans } from './marks.js';
+
+/** The fields its items read (one list: `collectItems` knows its rows by it). */
+const Fields: readonly string[] = ['stain'];
 
 // The `bands` layer type (_spec/render-layer-types.md "Render", Layer types): a chromosome's stained bands in one band, an
 // ideogram. Each item a block colored by its `stain` field through the `giemsa` scheme (grays derived from the text
@@ -92,7 +96,7 @@ export const BandsType: LayerType<BandsPrep, BandsLay> = {
     lay.m = 0;
     const src = prep.src;
     if (!src) return lay;
-    const densities = readItems(lay, ctx, data, src, ['stain']);
+    const densities = readItems(lay, ctx, data, src, Fields);
     const rows = lay.rows;
     const n = rows.n;
     if (lay.fills.length < n) {
@@ -190,6 +194,7 @@ export const BandsType: LayerType<BandsPrep, BandsLay> = {
   used: itemsUsed,
   // a band's card names it (its row's name and range), as a ranges layer's item, and says its stain
   items: describeItems,
+  itemAt,
   describe(hit, lay) {
     const key = hit.element?.key;
     if (key === undefined) return undefined;

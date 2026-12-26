@@ -14,6 +14,7 @@ import {
   ThemeProperties,
   themeTables,
 } from '@molstar/seq-viewer/canvas';
+import { pressClosedMenu } from '@molstar/ui/components/popover/dismiss';
 import { announce } from '@molstar/ui/dom/announce';
 import { watchTokens } from '@molstar/ui/styles/theme-change';
 import { Announcer } from './announcer.js';
@@ -35,7 +36,7 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
   const container = doc.createElement('div');
   container.tabIndex = 0;
   container.setAttribute('role', 'application');
-  container.setAttribute('aria-label', 'Sequence view');
+  container.setAttribute('aria-label', viewer.over ? 'Lens on the sequence' : 'Sequence view');
   Object.assign(container.style, { position: 'relative', width: '100%', outline: 'none', touchAction: 'none' });
   const base = doc.createElement('canvas');
   const overlay = doc.createElement('canvas');
@@ -62,7 +63,12 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
       base as unknown as CanvasLike,
       overlay as unknown as CanvasLike,
       labels as unknown as CanvasLike,
-      { fonts, fade: viewer.context.renderConfig.fade, tip: tip as unknown as CanvasLike },
+      {
+        fonts,
+        fade: viewer.context.renderConfig.fade,
+        tip: tip as unknown as CanvasLike,
+        clear: viewer.context.renderConfig.ground === 'none',
+      },
     );
   } catch (e) {
     container.remove();
@@ -191,7 +197,8 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     [
       'click',
       (e: MouseEvent) => {
-        if (e.button !== 0 || !own(e)) return;
+        // a press that closed a menu does nothing else (_spec/behaviors.md "Input")
+        if (e.button !== 0 || !own(e) || pressClosedMenu()) return;
         const [x, y] = local(e);
         input.click(x, y, e);
       },
@@ -220,14 +227,19 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
       undefined,
     ],
     ['keyup', (e: KeyboardEvent) => own(e) && e.key === ' ' && input.spaceUp(e), undefined],
-    ['blur', () => (input.setSpace(false), input.leave()), undefined],
+    ['blur', () => input.blur(), undefined],
+    // a finger held for a lens (`ViewerInput.hold`) opens no menu of the platform's, which would take the touch away
+    ['contextmenu', (e: MouseEvent) => own(e) && input.hold.held && e.preventDefault(), undefined],
   ];
   for (const [type, fn, options] of listeners) container.addEventListener(type, fn, options);
 
   // the width follows the container; the height is the layout's; its least width the layout's (a narrow frame: the
   // plot keeps its floor and the frame scrolls, core's "Render", A narrow frame)
   let observer: ResizeObserver | undefined;
-  const measure = () => viewer.resize(container.clientWidth);
+  // (a lens taken out of the page while it shows nothing keeps its width)
+  const measure = () => {
+    if (container.clientWidth || !viewer.over) viewer.resize(container.clientWidth);
+  };
   let least = 0;
   const stopLeast = viewer.drawn.listen(() => {
     const m = viewer.frame?.layout.narrow?.minWidth ?? 0;
@@ -289,7 +301,10 @@ export function mountCanvas(viewer: SeqViewer, target: HTMLElement): () => void 
     if (detach) parts.push(detach);
   }
 
+  viewer.element.set(container);
+
   return () => {
+    viewer.element.set(undefined);
     for (const detach of parts.splice(0)) detach();
     for (const [type, fn, options] of listeners) container.removeEventListener(type, fn, options);
     drag.dispose();

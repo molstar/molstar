@@ -15,12 +15,13 @@ is added in the change that builds what it describes.
 
 The specification is split by area; every file's headings are the sections code and tests cite, by file and heading.
 
-| File                             | Holds                                                               |
-| -------------------------------- | ------------------------------------------------------------------- |
-| [models.md](models.md)           | The models, search                                                  |
-| [composition.md](composition.md) | Composition, ports, the Canvas2D backend                            |
-| [behaviors.md](behaviors.md)     | Input, behaviors, bindings                                          |
-| [commands.md](commands.md)       | Commands, legends, bridges, host and structure links, configuration |
+| File                                   | Holds                                                               |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| [models.md](models.md)                 | The models, search                                                  |
+| [composition.md](composition.md)       | Composition, ports, the Canvas2D backend                            |
+| [behaviors.md](behaviors.md)           | Input, behaviors, bindings                                          |
+| [commands.md](commands.md)             | Commands, legends, bridges, host and structure links, configuration |
+| [mount-sequence.md](mount-sequence.md) | A sequence in one call                                              |
 
 ## Where each section is
 

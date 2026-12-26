@@ -271,6 +271,11 @@ export interface ResolvedSection {
   readonly blocks?: readonly ResolvedBlock[];
   /** A section of several assemblies: a group each, its blocks a run (EC-210; a wider gap and a label in the layouts). */
   readonly groups?: readonly BlockGroup[];
+  /**
+   * The block of another view this section, on that block's own axis, stands for (a lens's picture): what the built-in
+   * fields `block` and `system` read here, with no blocks of its own.
+   */
+  readonly stands?: ResolvedBlock;
   /** A section of assemblies: the blocks past `maxAssemblyBlocks`, drawn as one closing run (absent when none). */
   readonly more?: number;
   /**

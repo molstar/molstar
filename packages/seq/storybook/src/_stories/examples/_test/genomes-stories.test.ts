@@ -34,7 +34,7 @@ import { legendRows } from '@molstar/seq-viewer/legends';
 import { createSeqViewer, type SeqViewer } from '@molstar/seq-viewer/viewer';
 import { DomHost } from '@molstar/ui/dom';
 import type { SeqRegistryEntry } from '@molstar/seq-core/context';
-import type { FormatRuntime, OpenedSource, RegionRequest } from '@molstar/seq-core/data';
+import { type FormatRuntime, type OpenedSource, readWithNow, type RegionRequest } from '@molstar/seq-core/data';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withViewRegistry } from '../view-registry.js';
 import { checkMarks } from './draw-checks.js';
@@ -91,15 +91,29 @@ function watched(entries: readonly SeqRegistryEntry[], opens: Promise<unknown>[]
             open: (source, ctx) => {
               const p = e.runtime.open(source, ctx).then((o) =>
                 Object.assign(Object.create(o) as OpenedSource, {
-                  read: (request: RegionRequest, signal: AbortSignal) => {
-                    const r = o.read(request, signal);
-                    began.n++;
-                    levelsRead.push(request.level ?? 1);
-                    inflight.add(r);
-                    const done = () => void inflight.delete(r);
-                    r.then(done, done);
-                    return r;
-                  },
+                  read: readWithNow(
+                    {
+                      read(request: RegionRequest, signal: AbortSignal) {
+                        const r = o.read(request, signal);
+                        began.n++;
+                        levelsRead.push(request.level ?? 1);
+                        inflight.add(r);
+                        const done = () => void inflight.delete(r);
+                        r.then(done, done);
+                        return r;
+                      },
+                    },
+                    // what is in memory is answered at once, as on the page: a read all the same, none in flight
+                    o.read.now &&
+                      ((request: RegionRequest) => {
+                        const a = o.read.now!(request);
+                        if (a) {
+                          began.n++;
+                          levelsRead.push(request.level ?? 1);
+                        }
+                        return a;
+                      }),
+                  ),
                 }),
               );
               opens.push(p);

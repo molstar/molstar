@@ -3,7 +3,17 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "sideEffects": false,
-  "description": "Seq*: the SeqViewSpec language, coordinate model, source protocol and passes to draw lists",
+  "description": "Sequence views as data: describe tracks and alignments, read FASTA, GFF3, BED, VCF, bigWig, GenBank, write SVG.",
+  "keywords": [
+    "molstar",
+    "sequence",
+    "gff3",
+    "vcf",
+    "bed",
+    "bigwig",
+    "genbank",
+    "svg"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",

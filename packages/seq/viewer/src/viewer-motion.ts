@@ -224,7 +224,10 @@ export class ViewerMotion {
     r?.request.cancel();
     this._request = undefined;
     this._clearFrame();
-    for (const [address, v] of drawn) this.view.setViewport(address, v);
+    // no hand's move: a press during a focus's motion keeps the way back (_spec/models.md "ViewModel", Home)
+    this.view.automatic(() => {
+      for (const [address, v] of drawn) this.view.setViewport(address, v);
+    });
     this.viewer.draw();
   }
 

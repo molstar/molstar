@@ -145,6 +145,12 @@ export const CommandChangeKinds: Readonly<Record<string, ChangeKind>> = {
   'rows.page-down': 'navigate',
   'rows.page-up': 'navigate',
   'rows.tree': 'session',
+  // the lenses (`createLenses`): on, pinned and closed are session state, going to one's window a jump
+  'lens.toggle': 'session',
+  'lens.pin': 'session',
+  'lens.close': 'session',
+  'lens.close-all': 'session',
+  'lens.zoom': 'navigate',
   // Esc ends a gesture's preview in nothing
   'preview.cancel': 'preview',
   // a track header's menu opens: the reader's, nothing in the models

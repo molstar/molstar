@@ -14,7 +14,7 @@
 // y, shown by the least move.
 
 import type { Node } from '@molstar/core/repr/tree';
-import { cellsSource, type FormatRuntime } from '@molstar/seq-core/data';
+import { cellsSource, delayedRuntime, type FormatRuntime } from '@molstar/seq-core/data';
 import { createSeqSpec } from '@molstar/seq-core/lang';
 import { partOf } from '@molstar/seq-core/query';
 import { type RowsLay, recordDrawLists } from '@molstar/seq-core/render';
@@ -107,7 +107,9 @@ async function make(spec: Node, lazy = false) {
   const v = createSeqViewer({
     ...base,
     ui: undefined,
-    ...(lazy ? { registry: [...(base.registry ?? []), { kind: 'format-runtime', runtime: Lazy }] } : {}),
+    ...(lazy
+      ? { registry: [...(base.registry ?? []), { kind: 'format-runtime', runtime: delayedRuntime(Lazy) }] }
+      : {}),
     config: [[viewerItem('view.jumpMs'), 0]],
   } as never);
   viewer = v;

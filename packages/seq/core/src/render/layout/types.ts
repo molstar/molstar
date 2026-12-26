@@ -149,6 +149,8 @@ export interface PlaceContext {
   readonly fillHeight?: number;
   /** A text's density (`FrameInput.textDensity`). */
   readonly textDensity?: 'regular' | 'compact';
+  /** The numbering a text's numbers print where no layer names one, the host's (`FrameInput.rulerNumbering`). */
+  readonly rulerNumbering?: string;
   /** Draws the windows an export leaves out by default (`export.window`: a ring's). */
   readonly windows?: boolean;
   /** No window can show on the section (nothing follows it, it follows nothing, no `rings.window: 'always'`): a ring

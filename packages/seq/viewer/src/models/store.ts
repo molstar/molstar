@@ -85,6 +85,75 @@ interface Opening {
   reading?: number;
 }
 
+/** What a frame's overlay is made with: the composition's runtimes and the assets port. */
+export interface OverlayContext {
+  readonly runtimes: readonly FormatRuntime[];
+  readonly assets: AssetReader;
+}
+
+/** A view's part of a store's overlay (`StoreModel.overlaySlot`). */
+export interface OverlaySlot {
+  /** The overlay for a frame of this view, its sources opened when it or the view changed (`StoreModel.overlay`). */
+  overlay(model: StaticModel, view: ResolvedView, ctx: OverlayContext): Overlay;
+  /** Holds the nodes this view's layout shows, and lets go of those it no longer shows. */
+  holdShown(nodes: readonly OverlayNode[]): void;
+  dispose(): void;
+}
+
+class Slot implements OverlaySlot {
+  /** The addresses of the overlay's sources reported as unopened: cleared when they open or their node goes. */
+  failed = new Set<string>();
+  onDispose: (() => void) | undefined;
+  private _sources: OverlaySources | undefined;
+  private _overlay: Overlay | undefined;
+  private _view: ResolvedView | undefined;
+  private _disposed = false;
+
+  constructor(
+    private readonly store: StoreModel,
+    private readonly report: (address: string, issue: Issue | undefined) => void,
+  ) {}
+
+  overlay(model: StaticModel, view: ResolvedView, ctx: OverlayContext): Overlay {
+    // the frame's runtimes are the overlay's (`runtimes`): a change re-keys what reads it before the next frame
+    this.store.setRuntimes(ctx.runtimes);
+    const overlay = this.store.overlayOf(model);
+    if (!this._disposed && (this._overlay !== overlay || this._view !== view)) this._sync(overlay, view, ctx.assets);
+    return overlay;
+  }
+
+  /**
+   * Opens the overlay's sources for the view. Apart from `overlay`, which a frame calls: its closure would make a context
+   * on every call once the optimizer gave up on it (a host's reopen did: 40 bytes a warm frame).
+   */
+  private _sync(overlay: Overlay, view: ResolvedView, assets: AssetReader): void {
+    this._overlay = overlay;
+    this._view = view;
+    this._sources ??= new OverlaySources(this.store.store, assets);
+    void this._sources.sync(overlay, view).then((issues) => {
+      if (this._disposed) return;
+      const before = this.failed;
+      this.failed = new Set(issues.map((i) => i.address ?? ''));
+      for (const i of issues) this.report(i.address ?? '', i);
+      for (const a of before) if (!this.failed.has(a)) this.report(a, undefined);
+    });
+  }
+
+  holdShown(nodes: readonly OverlayNode[]): void {
+    this._sources?.hold(nodes);
+  }
+
+  dispose(): void {
+    if (this._disposed) return;
+    this._disposed = true;
+    this._sources?.dispose();
+    const failed = this.failed;
+    this.failed = new Set();
+    this.onDispose?.();
+    for (const a of failed) this.report(a, undefined);
+  }
+}
+
 export class StoreModel extends ReactiveModel {
   readonly store: DataStore;
   /**
@@ -95,10 +164,10 @@ export class StoreModel extends ReactiveModel {
   private readonly _open = new Map<string, Opening>();
   private _overlays: OverlayBuilder | undefined;
   private readonly _runtimes = new State<readonly FormatRuntime[]>([]);
-  private _overlaySources: OverlaySources | undefined;
-  private _synced: { overlay: Overlay; view: ResolvedView } | undefined;
-  /** The addresses of the overlay's sources reported as unopened: cleared when they open or their node goes. */
-  private _overlayFailed = new Set<string>();
+  /** A view each: what its frames opened and hold of the overlay (`overlaySlot`). */
+  private readonly _slots = new Set<Slot>();
+  /** The viewer's own view's slot, what `overlay` and `holdShown` are for. */
+  private readonly _own: OverlaySlot = this.overlaySlot();
   private readonly _issues = new State<readonly Issue[]>([]);
   /** Sources that could not be opened, one issue each, and what an opened source said (rows a file of records left
    * out); the store's own reports are `store.issues`. */
@@ -126,7 +195,7 @@ export class StoreModel extends ReactiveModel {
     this.regions = regionProjector(this.store);
     this.registerPermanentDispose(() => {
       // the overlay's openings first: one that settles later is disposed, never attached
-      this._overlaySources?.dispose();
+      for (const slot of [...this._slots]) slot.dispose();
       for (const held of this._sessionHolds.values()) for (const release of held.values()) release();
       this._sessionHolds.clear();
       for (const o of this._open.values()) {
@@ -203,33 +272,28 @@ export class StoreModel extends ReactiveModel {
   /**
    * Tier 2 for a frame: the overlay of the store's dynamic nodes now (one a node version), its sources (a dynamic
    * annotation's rows, the nested sources the view's templates reach) opened when it or the view changes, and let go
-   * with their nodes. What cannot be opened is an issue here, as a source of the model's.
+   * with their nodes. What cannot be opened is an issue here, as a source of the model's. The viewer's own view's
+   * (`overlaySlot`: another view's over this store).
    */
-  overlay(model: StaticModel, view: ResolvedView, ctx: { runtimes: readonly FormatRuntime[]; assets: AssetReader }) {
-    // the frame's runtimes are the overlay's (`runtimes`): a change re-keys what reads it before the next frame
-    this.setRuntimes(ctx.runtimes);
-    const overlay = this.overlayOf(model);
-    if (this._synced?.overlay !== overlay || this._synced.view !== view) this._syncOverlay(overlay, view, ctx.assets);
-    return overlay;
+  overlay(model: StaticModel, view: ResolvedView, ctx: OverlayContext): Overlay {
+    return this._own.overlay(model, view, ctx);
   }
 
   /**
-   * Opens the overlay's sources for a view. Apart from `overlay`, which a frame calls: its closure would make a context
-   * on every call once the optimizer gave up on it (a host's reopen did: 40 bytes a warm frame).
+   * A view's part of the overlay: its own sources opened and its own shown nodes held, so two views over one store
+   * never let go of what the other shows (_spec/models.md "StoreModel", The overlay). `dispose` lets go of both.
    */
-  private _syncOverlay(overlay: Overlay, view: ResolvedView, assets: AssetReader): void {
-    this._synced = { overlay, view };
-    this._overlaySources ??= new OverlaySources(this.store, assets);
-    void this._overlaySources.sync(overlay, view).then((issues) => {
-      if (this.isRetired) return;
-      const now = new Set<string>();
-      for (const i of issues) {
-        now.add(i.address ?? '');
-        this._report(i.address ?? '', i);
-      }
-      for (const a of this._overlayFailed) if (!now.has(a)) this._report(a, undefined);
-      this._overlayFailed = now;
-    });
+  overlaySlot(): OverlaySlot {
+    const slot = new Slot(this, (address, issue) => this._reportSlot(slot, address, issue));
+    this._slots.add(slot);
+    slot.onDispose = () => this._slots.delete(slot);
+    return slot;
+  }
+
+  /** What one view's slot could not open, cleared once no slot says it any more. */
+  private _reportSlot(slot: Slot, address: string, issue: Issue | undefined): void {
+    if (!issue) for (const other of this._slots) if (other !== slot && other.failed.has(address)) return;
+    this._report(address, issue);
   }
 
   /**
@@ -264,7 +328,7 @@ export class StoreModel extends ReactiveModel {
 
   /** Holds the nodes a frame's layout shows (`ViewLayout.shown`), and lets go of those it no longer shows. */
   holdShown(nodes: readonly OverlayNode[]): void {
-    this._overlaySources?.hold(nodes);
+    this._own.holdShown(nodes);
   }
 
   /** What each session state holds (`holdSession`), by its name: a release by `<source>#<key>`. */

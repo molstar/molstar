@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { resolveAddress } from '@molstar/core/repr/tree';
 import type { ModifierState } from '@molstar/seq-viewer/bindings';
 import type { HitTarget } from '@molstar/seq-viewer/models';
+import { chosenBlocks } from './models/view-history.js';
 import type { SeqViewer } from './viewer.js';
 
 // The zoom of a ring nobody follows is a cut (_spec/behaviors.md "Input", The ring's zoom is a cut): a ring shows its whole axis, so its window is idle; the zoom gesture opens the chromosome under the
@@ -70,7 +70,7 @@ export class RingCut {
     if (Math.abs(this._sum) < cutNotch) return true;
     this._done = true;
     const name = (k: number) => v.spec.model.value.systems.get(s.blocks![k].axis.system)?.name;
-    const include = includeOf(v, section);
+    const include = chosenBlocks(v.spec.root.value, section);
     // an author's filter is no opened chromosome: the ring says so and keeps it
     if (include === 'filter') return this._say(Filtered);
     if (this._sum > 0) {
@@ -99,7 +99,7 @@ export class RingCut {
     if (!ring) return false;
     const block = this._blockNear(ring.p, x, y);
     if (block < 0) return false;
-    if (includeOf(this.viewer, section) === 'filter') return this._say(Filtered);
+    if (chosenBlocks(this.viewer.spec.root.value, section) === 'filter') return this._say(Filtered);
     const to = this.viewer.spec.model.value.systems.get(ring.s.blocks![block].axis.system)?.name;
     if (!to || ring.s.blocks!.length === 1) return false;
     this._cut(section, to);
@@ -158,14 +158,4 @@ export class RingCut {
     if (typeof done === 'string') v.view.record(before);
     else void done.then(() => v.view.record(before));
   }
-}
-
-/**
- * What the section's `include` is: `list` (chromosomes chosen by name: an opened ring), `filter` (a pattern or a
- * `{ min_length }`, the author's), `none` (every block).
- */
-function includeOf(v: SeqViewer, section: string): 'none' | 'list' | 'filter' {
-  const inc = resolveAddress(v.spec.root.value, section.split('/').filter(Boolean))?.params?.include;
-  if (inc === undefined) return 'none';
-  return Array.isArray(inc) && inc.every((n) => typeof n === 'string' && !/[*?[\]{}]/.test(n)) ? 'list' : 'filter';
 }

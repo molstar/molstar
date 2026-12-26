@@ -14,7 +14,7 @@
 // cell, Cmd/Ctrl+click toggles the cell, a drag a rect, Cmd/Ctrl+drag adds one, Alt+drag subtracts one. With
 // `clicks: 'pick'` a click on an element is a host's to decide (_spec/behaviors.md "Behaviors", A host's clicks).
 
-import { EmptyKeys, type Location, location, rangesLocation } from '@molstar/seq-core/query';
+import { EmptyKeys, EmptyLocation, type Location, location, rangesLocation } from '@molstar/seq-core/query';
 import { type Axis, blockPositionAt, blockSpan, blockUnitOf, type ResolvedSection } from '@molstar/seq-core/view';
 import type { CommandDefinition, CommandResult } from '@molstar/ui/commands/types';
 import type { BindingTable, ModifierState } from '@molstar/seq-viewer/bindings';
@@ -332,6 +332,12 @@ export function selectBehavior(
       }
       // the grammar takes no double-click's second click
       if (count === 2) return false;
+      // on nothing too: the host's to decide, told with an empty place
+      if (clicks === 'pick' && !hit && c.id === 'selection.clear') {
+        const mods = { shift: !!modifiers.shift, mod: !!modifiers.mod, alt: !!modifiers.alt };
+        selection.pick(EmptyLocation, mods, 1);
+        return true;
+      }
       if (c.when?.(ctx) === true || !c.when) c.run({}, ctx, NeverAborted);
       return true;
     },

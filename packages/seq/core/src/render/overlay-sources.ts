@@ -167,6 +167,7 @@ export class OverlaySources {
    * shown stays when the region that brought it is evicted, and goes once nothing shows it.
    */
   hold(nodes: readonly OverlayNode[]): void {
+    if (!nodes.length && !this.shown.size) return;
     const now = new Set<string>();
     for (const n of nodes) {
       const k = nodeKey(n.source, n.key);

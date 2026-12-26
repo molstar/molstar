@@ -5,6 +5,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { dismissable } from '@molstar/ui/components/popover/dismiss';
+import { render } from '@molstar/ui/dom';
 import { uiHistory } from '../ui-history.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RecordingContext } from '../canvas/_test/recording.js';
@@ -175,6 +177,26 @@ describe('the mounted canvas stack', () => {
     // a Space that panned is no tap: it toggles nothing
     container.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', bubbles: true }));
     expect(viewer.selection.value.value.shown.parts).toEqual([]);
+  });
+
+  it('a click that closed an open menu selects nothing; the next does', async () => {
+    const { container, viewer } = await mount();
+    const menu = document.createElement('div');
+    document.body.append(menu);
+    let open = true;
+    const off = render(() => {
+      dismissable({ layer: () => menu, close: () => (open = false), tab: true });
+      return null;
+    }, menu);
+    const click = () => {
+      for (const type of ['pointerdown', 'pointerup', 'lostpointercapture', 'click'])
+        container.dispatchEvent(at(type, 300, 18, { button: 0, detail: 1 }));
+      return viewer.selection.value.value.shown.parts.length;
+    };
+    expect(click()).toBe(0);
+    expect(open).toBe(false);
+    off();
+    expect(click()).toBe(1);
   });
 
   it('a drag-select survives the platform’s real sequence: up, capture lost, then a click', async () => {

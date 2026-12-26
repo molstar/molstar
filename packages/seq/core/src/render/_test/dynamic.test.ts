@@ -162,9 +162,10 @@ describe('dynamic nodes through templates', () => {
     expect(same.rebuilt).toBe(false);
     // the same nodes under a later version: only the key moves
     const o2 = Object.assign(Object.create(o1), { version: o1.version + 1 });
+    const key = a.key;
     const b = renderer.frame({ size, overlay: o2 });
     expect(b.rebuilt).toBe(true);
-    expect(b.key).not.toBe(a.key);
+    expect(b.key).not.toBe(key);
     expect(resolveViews(model)[0]).toBe(view);
     expect(renderer.options.model).toBe(model);
   });

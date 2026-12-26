@@ -186,12 +186,12 @@ describe('the layout’s edges', () => {
 describe('keys and deadlines', () => {
   it('clearing the text metrics changes the key', async () => {
     const s = await settle(rangesSpec({ start: [0], end: [10], id: ['a'] }));
-    const first = await s.frame({ size: Size });
+    const { key } = await s.frame({ size: Size });
     expect(s.renderer.frame({ size: Size }).rebuilt).toBe(false);
     s.renderer.options.text.clear();
     const after = s.renderer.frame({ size: Size });
     expect(after.rebuilt).toBe(true);
-    expect(after.key).not.toBe(first.key);
+    expect(after.key).not.toBe(key);
   });
 
   it('an export’s deadline covers opening its sources: one never opening times out, and is aborted', async () => {

@@ -54,6 +54,7 @@ export class Announcer {
   private _last = Number.NEGATIVE_INFINITY;
   private _pending: { text: string; priority: AnnouncePriority } | undefined;
   private _dragTimer: unknown;
+  private _clickTimer: unknown;
   private _selectionDue = false;
   private _gapTimer: unknown;
   private _restTimer: unknown;
@@ -90,6 +91,10 @@ export class Announcer {
       }),
       // a part's state (a ring's links loading), once: above the hover, below the cursor and the selection
       viewer.notice.listen(({ text }) => this.say(text, 'notice')),
+    );
+    // over another viewer (a lens) the hover and the selection are the first's to say: once, not by each
+    if (viewer.over) return;
+    this._stop.push(
       viewer.hover.version.listen(() => this.hovered()),
       viewer.selection.value.listen(() => this.selectionChanged()),
     );
@@ -157,7 +162,14 @@ export class Announcer {
       if (this._dragTimer === undefined) this.waitForDragEnd();
       return;
     }
-    this.sayOfSelection();
+    // a click's, once it rests: a double click's second takes back what its first selected, and neither is said
+    DomHost.clearTimeout(this._clickTimer);
+    this._clickTimer = undefined;
+    if (DomHost.now() - this._viewer.input.clickedAt > this._rest) return this.sayOfSelection();
+    this._clickTimer = DomHost.setTimeout(() => {
+      this._clickTimer = undefined;
+      if (!this._disposed) this.sayOfSelection();
+    }, this._rest);
   }
 
   private waitForDragEnd(): void {
@@ -209,5 +221,6 @@ export class Announcer {
     DomHost.clearTimeout(this._gapTimer);
     DomHost.clearTimeout(this._restTimer);
     DomHost.clearTimeout(this._dragTimer);
+    DomHost.clearTimeout(this._clickTimer);
   }
 }

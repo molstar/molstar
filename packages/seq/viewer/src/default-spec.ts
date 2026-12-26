@@ -30,6 +30,7 @@ import { defaultPorts } from '@molstar/seq-viewer/ports';
 import { frameAnimation } from './animation.js';
 import { BuiltInCardProviders } from './card-providers.js';
 import { BuiltInHeaderEntries } from './header-entries.js';
+import { fitControlMount } from './mount-fit-control.js';
 import { headerMenuOverlay } from './mount-header-menu.js';
 import { hoverCardOverlay } from './mount-hover-card.js';
 import { legendsMount } from './mount-legend.js';
@@ -90,6 +91,12 @@ export function DefaultSeqViewerSpec(): SeqViewerSpec {
     animation: frameAnimation(),
     story: StoryPart,
     navigators: NavigatorsPart,
-    ui: { canvas: true, history: uiHistory, legends: legendsMount, navigators: navigatorsMount },
+    ui: {
+      canvas: true,
+      history: uiHistory,
+      legends: legendsMount,
+      navigators: navigatorsMount,
+      fitControl: fitControlMount,
+    },
   };
 }

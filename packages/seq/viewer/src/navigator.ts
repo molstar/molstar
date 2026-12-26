@@ -438,7 +438,16 @@ export class NavigatorModel extends ReactiveModel {
       rebuilt ||= f.rebuilt;
       this.place();
     }
-    if (rebuilt) this.wanter.want(f.wants as Want[]);
+    if (rebuilt) {
+      const { store } = this.viewer.store;
+      const answers = store.answersNow;
+      this.wanter.want(f.wants as Want[]);
+      // in memory: in already, drawn now (_spec/composition.md "Composition", In memory)
+      if (store.answersNow !== answers) {
+        f = this.drawFrame(r);
+        if (f.rebuilt) this.wanter.want(f.wants as Want[]);
+      }
+    }
     this.lastFrame = f;
     this.publishReadout();
     // the sliders' values: first drawn, and when the view rested (a move made elsewhere while the part has the focus
@@ -471,8 +480,8 @@ export class NavigatorModel extends ReactiveModel {
     input.size.width = this.width;
     input.size.height = this.boxHeight;
     input.dpr = this.viewer.dpr;
-    input.settled = this.viewer.store.store.settled.value;
-    input.overlay = this.viewer.store.overlay(
+    input.settled = this.viewer.settled.value;
+    input.overlay = this.viewer.overlays.overlay(
       this.viewer.spec.model.value,
       this.viewer.view.resolved.value!,
       this.viewer.context,

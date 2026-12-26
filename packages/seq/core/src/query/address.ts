@@ -22,6 +22,7 @@ import {
   type Selected,
   type Value,
 } from '@molstar/core/repr/tree';
+import { quoted } from '@molstar/core/repr/schema';
 import { DefaultRefDepth, type FollowedRef, followRef, refPrefix, refsAsText, RefsId } from '@molstar/seq-core/lang';
 import { AddressIssues } from './address-issues.js';
 import { structureKeyRanges } from './key-extent.js';
@@ -310,7 +311,7 @@ export function resolveAddressIn(
         ...nodes,
       });
     }
-    const missing = issueOf(AddressIssues, 'seq.address.missing', 'The address names nothing', {
+    const missing = issueOf(AddressIssues, 'seq.address.missing', `${quoted(address)} names nothing in the spec`, {
       address,
       hint: AddressIssues.codes['seq.address.missing'].hint,
     });

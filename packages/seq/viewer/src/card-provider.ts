@@ -52,8 +52,12 @@ export interface CardReads {
     only?: LayerLayout,
     block?: number,
   ): { label: string; extent: string }[];
-  /** The letter a letters layer of the section shows at a position ('' while none is loaded). */
-  letterAt(section: SectionLayout, position: number): string;
+  /**
+   * The letter a letters layer of the section shows at a position of a system, on a section of blocks the layer of the
+   * system's block (`block`: its index, where the place says it); '' while none is loaded, for a molecule (it is named
+   * by its components; a sequence of `X` alone is one), and for a system the section does not draw.
+   */
+  letterAt(section: SectionLayout, system: string, position: number, block?: number): string;
   /** A system's letter at a position ('' while none is loaded). */
   letterOn(system: string, position: number): string;
   /** Each value track's value at a position, by its track's label. */

@@ -3,7 +3,16 @@
   "version": "6.0.0-dev.1",
   "type": "module",
   "sideEffects": false,
-  "description": "Seq*: the sequence viewer with DOM-free models, Canvas2D and SVG backends, and a default UI",
+  "description": "Show sequences, alignments and genome tracks in a web page: features, variants, conservation, trees; zoom from a chromosome to a letter.",
+  "keywords": [
+    "molstar",
+    "sequence-viewer",
+    "msa",
+    "alignment",
+    "fasta",
+    "genome-browser",
+    "bioinformatics"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -44,6 +53,7 @@
       "types": "./lib/*.d.ts",
       "import": "./lib/*.js"
     },
+    "./lens-dom": null,
     "./_test/*": null,
     "./canvas/_test/*": null
   },

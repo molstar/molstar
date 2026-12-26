@@ -94,7 +94,10 @@ describe('a link followed before the spec is loaded', () => {
     v.resize(600);
     await v.settle();
     expect(v.addresses.resolve('/refs/nope').status).toBe('missing');
-    expect(v.addresses.focus('/refs/nope')).toMatchObject({ done: false, message: 'Nothing to focus' });
+    expect(v.addresses.focus('/refs/nope')).toMatchObject({
+      done: false,
+      message: '`/refs/nope` names nothing in the spec',
+    });
   });
 
   it('a second load that no longer names the address drops the kept focus, with an issue', async () => {

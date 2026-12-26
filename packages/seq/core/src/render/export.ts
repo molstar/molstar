@@ -347,6 +347,8 @@ export interface RenderSvgOptions extends TitleOptions {
   readonly legend?: 'none' | 'below' | 'right';
   /** A reader's color-blind substitution (off: an export draws the figure's colors unless asked). */
   readonly cvdSafe?: boolean;
+  /** The numbering the rulers count by, the host's (`FrameInput.rulerNumbering`). */
+  readonly rulerNumbering?: string;
   /**
    * The clades each rows layer folds, by its track's address (a viewer passes its own, as it passes the selection);
    * the layer's `collapsed` when absent.
@@ -621,6 +623,7 @@ export async function exportSvg(spec: Node, given: RenderSvgOptions): Promise<Re
       ...(options.groups ? { groups: options.groups } : {}),
       ...(rails ? { rails } : {}),
       ...(options.headers ? { headers: options.headers } : {}),
+      ...(options.rulerNumbering !== undefined ? { rulerNumbering: options.rulerNumbering } : {}),
     };
     let last = '';
     // what a layout wants can follow from what arrived (a length, a follower's range): ask until it holds; the

@@ -345,6 +345,13 @@ export interface SeqContext {
    * @internal
    */
   _extend(extensions: readonly SeqExtension[]): void;
+  /**
+   * The token table's radius made the render config's `squircleMax`, unless the composition sets one: what
+   * `SeqViewer.setTokens` calls. The config is another object only when it changed, so what was laid out with the last
+   * one is told by it.
+   * @internal
+   */
+  _round(radius: number): void;
   /** Disposes the ports this context made or was told to dispose; a host's are left. */
   retire(): void;
 }
@@ -373,6 +380,7 @@ export function composeSeqContext(spec: SeqContextSpec = {}): SeqContext {
   const theme = configValue(spec.config, SeqCoreConfig.theme) ?? 'light';
   // the composed extensions' settings the composition sets, readable by their layer types (`settingOf`)
   let renderCfg = withSettings(renderConfig(configValue(spec.config, SeqCoreConfig.render)), t.extensions, spec.config);
+  const ownRadius = configValue(spec.config, SeqCoreConfig.render)?.squircleMax !== undefined;
   const resolveCfg = configValue(spec.config, SeqCoreConfig.resolve) ?? {};
   const bounds = specBounds(configValue(spec.config, SeqCoreConfig.bounds));
   const disposers: (() => void)[] = [];
@@ -456,6 +464,11 @@ export function composeSeqContext(spec: SeqContextSpec = {}): SeqContext {
       const { settings: _, ...plain } = renderCfg;
       renderCfg = withSettings(plain, t.extensions, spec.config);
       Object.assign(context, t, { renderConfig: renderCfg, version: context.version + 1 });
+    },
+    _round(radius) {
+      if (renderCfg.squircleMax === radius || ownRadius) return;
+      renderCfg = { ...renderCfg, squircleMax: radius };
+      Object.assign(context, { renderConfig: renderCfg });
     },
     retire() {
       if (retired) return;

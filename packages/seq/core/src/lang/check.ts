@@ -8,7 +8,8 @@
 // what a method needs, what a reference names. `checkSeqSpec` is the gates in order: the version, the description's
 // validation with normalization, then these checks on the normalized tree.
 
-import { normalize, validate } from '@molstar/core/repr/schema';
+import { normalize, quoted, validate } from '@molstar/core/repr/schema';
+import { nearest } from '@molstar/core/util/nearest';
 import {
   CategoryColumn,
   exactAddress,
@@ -51,6 +52,27 @@ const Letters: Readonly<Record<string, RegExp>> = {
   rna: /^[ACGUNRYKMSWBDHVacgunrykmswbdhv-]*$/,
 };
 
+/** A newer version in words: what was written (it may be a guess), and what this reader takes. */
+const newerWords = (version: string) =>
+  `The spec is written in version ${quoted(version)}; this reader takes up to ${SeqLanguageVersion}`;
+
+/** A reference that names no node its param takes: which it is, or the nearest id where it looks. */
+function unnamed(
+  address: string,
+  node: Node | undefined,
+  kinds: readonly string[] | undefined,
+  look: SeqLookup,
+): string {
+  if (node) return `${quoted(address)} is a ${node.kind}, where ${(kinds ?? []).slice(0, 8).join(' or ')} goes`;
+  const at = address.lastIndexOf('/');
+  const siblings = (at > 0 ? look.get(address.slice(0, at))?.node.children : undefined) ?? [];
+  // a few siblings only: a large spec with many broken references stays quick to check
+  const names = siblings.length > 100 ? [] : siblings.map((c) => c.id ?? '');
+  const near = nearest(address.slice(at + 1), names);
+  const meant = near ? `: did you mean ${quoted(`${address.slice(0, at)}/${near}`)}?` : '';
+  return `${quoted(address)} names nothing in the spec${meant}`;
+}
+
 const MaxMajor = Number(SeqLanguageVersion.split('.')[0]);
 
 /**
@@ -67,7 +89,7 @@ export function checkSeqSpec(spec: Node, bounds: SpecBounds = DefaultSpecBounds)
   const major = typeof version === 'string' ? /^(\d+)\./.exec(version) : null;
   if (major && Number(major[1]) > MaxMajor) {
     return [
-      issueOf(LangIssues, 'seq.lang.version.unsupported', 'The spec is written in a newer major version', {
+      issueOf(LangIssues, 'seq.lang.version.unsupported', newerWords(version as string), {
         hint: LangIssues.codes['seq.lang.version.unsupported'].hint,
         path: ['params', 'version'],
       }),
@@ -302,15 +324,10 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
     case 'track': {
       const each = p(n, 'for_each') as Record<string, Value> | undefined;
       if (!each) break;
-      const t = look.get(exactAddress(each.source) ?? '');
+      const source = exactAddress(each.source) ?? '';
+      const t = look.get(source);
       if (t?.node.kind !== 'source')
-        report(
-          'seq.lang.ref.target',
-          'The reference names no node of a kind this param takes',
-          at,
-          'for_each',
-          'source',
-        );
+        report('seq.lang.ref.target', unnamed(source, t?.node, ['source'], look), at, 'for_each', 'source');
       break;
     }
     case 'group': {
@@ -447,7 +464,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
         // a template's layer without data draws each instance's node
         const template = at.parent?.kind === 'track' && p(at.parent, 'for_each') !== undefined;
         if (type !== 'letters' && type !== 'ruler' && !template)
-          report('seq.lang.layer.data', 'The layer has no data', at);
+          report('seq.lang.layer.data', `A layer of type ${quoted(String(type))} has no \`data\``, at);
       } else {
         // a kind the param does not take is the reference's issue alone
         const kind = target(n, 'data')?.node.kind;
@@ -465,7 +482,12 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
         // a `pairs` layer takes a segments map: a run a pair (its method the resolved view's, `seq.view.layer.shape`)
         const fits = kind === want || (type === 'ranges' && kind === 'pairs') || (type === 'pairs' && kind === 'map');
         if (kind !== undefined && fieldsOf('layer')?.data?.kinds?.includes(kind) && !fits)
-          report('seq.lang.layer.data', 'The data is not what the type draws', at, 'data');
+          report(
+            'seq.lang.layer.data',
+            `A layer of type ${quoted(String(type))} draws ${want}, not a ${kind}`,
+            at,
+            'data',
+          );
       }
       break;
     }
@@ -479,9 +501,10 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
       const sys = systemOf(n, 'of');
       if (Array.isArray(range) && range.length === 2) {
         const [s, e] = range as number[];
-        if (e < s && !sys?.cyclic) report('seq.lang.section.range', 'The range ends before it starts', at, 'range');
+        if (e < s && !sys?.cyclic)
+          report('seq.lang.section.range', `The range [${s}, ${e}) ends before it starts`, at, 'range');
         else if (sys?.length !== undefined && (s > sys.length || e > sys.length))
-          report('seq.lang.section.range', 'The range is past the system', at, 'range');
+          report('seq.lang.section.range', `The range [${s}, ${e}) is past its ${sys.length} positions`, at, 'range');
       }
       // the references inside the axis's params (a record's field, a list's items) name nodes of the kinds they take
       const named = (a: Value | undefined, kinds: readonly string[], ...tail: (string | number)[]) => {
@@ -489,7 +512,7 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
         if (exact === undefined) return;
         const t = look.get(exact);
         if (!t || !kinds.includes(t.node.kind))
-          report('seq.lang.ref.target', 'The reference names no node of a kind this param takes', at, ...tail);
+          report('seq.lang.ref.target', unnamed(exact, t?.node, kinds, look), at, ...tail);
       };
       // `of`: one system, or a list of assemblies (a group each)
       const of = p(n, 'of');
@@ -518,10 +541,11 @@ export function checkPlaced(at: Placed, look: SeqLookup, report: Report): void {
   for (const key of Object.keys(n.params ?? {})) {
     const f = fields[key];
     if (f?.type !== 'ref' || f.in !== undefined) continue;
-    if (exactAddress(n.params?.[key]) === undefined) continue; // a query form: a resolve pass's
+    const exact = exactAddress(n.params?.[key]);
+    if (exact === undefined) continue; // a query form: a resolve pass's
     const t = target(n, key);
     if (!t || (f.kinds && !f.kinds.includes(t.node.kind)))
-      report('seq.lang.ref.target', 'The reference names no node of a kind this param takes', at, key);
+      report('seq.lang.ref.target', unnamed(exact, t?.node, f.kinds, look), at, key);
   }
 }
 
@@ -682,8 +706,14 @@ export function checkDataNode(
       if (!derived && p(n, 'alphabet') === undefined)
         say('seq.lang.sequence.alphabet', 'The sequence has no alphabet', 'alphabet');
       const letters = p(n, 'letters');
-      if (!derived && typeof letters === 'string' && !Letters[String(p(n, 'alphabet'))]?.test(letters))
-        say('seq.lang.sequence.letters', 'The letters are not of the alphabet', 'letters');
+      const alphabet = Letters[String(p(n, 'alphabet'))];
+      // with no alphabet said, which letters fit is not known: that issue alone
+      if (!derived && typeof letters === 'string' && alphabet && !alphabet.test(letters)) {
+        let i = 0;
+        while (alphabet.test(letters[i])) i++;
+        const message = `${quoted(letters[i])} (position ${i}, from 0) is no letter of ${p(n, 'alphabet')}`;
+        say('seq.lang.sequence.letters', message, 'letters');
+      }
       checkModified(n, say);
       break;
     }
@@ -703,8 +733,11 @@ export function checkDataNode(
             if (bad < 0 && (s[i] < 0 || (e[i] < s[i] && !sys?.cyclic))) bad = i;
             if (past < 0 && sys?.length !== undefined && (s[i] > sys.length || e[i] > sys.length)) past = i;
           }
-          if (bad >= 0) say('seq.lang.ranges.interval', 'A range is not an interval', 'rows', 'start', bad);
-          if (past >= 0) say('seq.lang.ranges.bounds', 'A range is past the sequence', 'rows', 'end', past);
+          if (bad >= 0) say('seq.lang.ranges.interval', `[${s[bad]}, ${e[bad]}) is no range`, 'rows', 'start', bad);
+          if (past >= 0) {
+            const message = `The range [${s[past]}, ${e[past]}) is past the ${sys!.length} positions of its target`;
+            say('seq.lang.ranges.bounds', message, 'rows', 'end', past);
+          }
         }
         if (strand instanceof CategoryColumn) {
           for (let i = 0; i < strand.length; i++) {
@@ -790,8 +823,9 @@ export function checkDataNode(
       if (!xor(values !== undefined, p(n, 'source') !== undefined) || (p(n, 'field') !== undefined && !p(n, 'source')))
         say('seq.lang.values.content', 'A values node has one of `values` and `source`, `field` with a source');
       const length = systemOf('target')?.length;
-      if (isColumn(values) && length !== undefined && (values as ArrayLike<number>).length !== length)
-        say('seq.lang.values.length', 'There is not one value per position', 'values');
+      const given = isColumn(values) ? (values as ArrayLike<number>).length : undefined;
+      if (given !== undefined && length !== undefined && given !== length)
+        say('seq.lang.values.length', `There are ${given} values for ${length} positions`, 'values');
       // inline values over an assembly name each value's sequence, as a matrix's items do
       if (isColumn(values)) names('target', n.params!, 'name', undefined, (values as ArrayLike<number>).length);
       break;

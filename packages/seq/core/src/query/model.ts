@@ -30,6 +30,19 @@ export interface Numbering {
   snap?(label: string, side: 'start' | 'end'): number;
   /** Optional, as `snap`: up to `count` labels nearest `label` in the order of labels, for an issue's hint. */
   nearest?(label: string, count: number): string[];
+  /**
+   * Optional, for a numbering of runs of consecutive numbers (`segments`): the runs by their start, none overlapping.
+   * What walks labels in order (a ruler's ticks) reads these, a run at a time, never a position at a time.
+   */
+  readonly runs?: readonly NumberingRun[];
+}
+
+/** Positions `[start, end)` labelled `first`, `first + 1`, …, each with the insertion code `code` ('' for none). */
+export interface NumberingRun {
+  readonly start: number;
+  readonly end: number;
+  readonly first: number;
+  readonly code: string;
 }
 
 /** A coordinate system: a sequence, a unit, an alignment's columns. */
