@@ -63,6 +63,10 @@ export class SceneAnimation {
     else this.show();
   }
 
+  dispose(): void {
+    this.#model?.dispose();
+  }
+
   /** Its model as it draws, at what plays (its Stop): the one kept, else `make`'s. */
   model(make: () => AnimationModel): AnimationModel {
     this.#model ??= make();

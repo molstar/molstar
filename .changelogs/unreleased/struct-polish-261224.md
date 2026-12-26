@@ -793,7 +793,8 @@
   before. Migration: to leave it out, override `'core.scene-toolbar.animation': null` (was `'core.tab.animation': null`,
   still read, with a warning); to keep a tab, add a `rail-tab` part with the exported `AnimationView`
 - Wiggle, in Animation, can be of a structure or a component (Of), and Stop ends it, the panel's and the canvas's; it
-  goes on beside a camera's spin. `plugin.models.looks.wiggles` says whether anything wiggles
+  goes on beside a camera's spin, and takes also what a representation, v5's controls or a session wiggle by.
+  `plugin.models.looks.wiggles` says whether anything wiggles
 - The sequence eases to a focus and back with the camera (it jumped), a cut under reduced motion. `MotionPart` of
   `@molstar/seq-viewer/headless` (the spec's `motion`) gives a headless Seq\* viewer its jumps' motion without stories,
   and `viewer.hostReducedMotion` a host's own setting

@@ -18,7 +18,7 @@ import { FormGroup } from '@molstar/ui/components/field/row';
 import { ViewStack, viewPart } from '@molstar/ui/components/view/blocks';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { ViewRow } from '@molstar/ui/components/view/row';
-import { domView, Show } from '@molstar/ui/dom';
+import { domView, onCleanup, Show } from '@molstar/ui/dom';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import type { StructViewContext } from '../../spec.js';
 import { type AnimationId, AnimationModel } from './animation-model.js';
@@ -81,6 +81,7 @@ export function AnimationPart(props: { model: AnimationModel; onClose(): void })
 export const AnimationPanel = domView<StructViewContext>(({ ctx }) => {
   // a refusal (nothing to play, no structure) is the status line's: its runs are a person's
   const model = new AnimationModel(ctx.plugin);
+  onCleanup(() => model.dispose());
   return (
     <ViewStack>
       <div data-animation-part="play">

@@ -218,7 +218,7 @@ describe('Animation (viewer › Animation)', () => {
     await load1cbs(plugin);
     expect(options()).toHaveLength(3);
     expect(m.shown.value.form.values.value).toMatchObject({ durationMs: 1200, structure: ref });
-    await plugin.commands.run('scene.remove', { node: plugin.models.scene.current.value.at(-1)! } as never);
+    await plugin.commands.run('structure.remove', { structure: plugin.models.scene.current.value.at(-1)! } as never);
   });
 
   it('Wiggle: v5’s modes and amplitude, over everything or a part; what plays goes on, and Stop ends it all', async () => {
@@ -254,6 +254,67 @@ describe('Animation (viewer › Animation)', () => {
     expect(m.allPlaying.value).toEqual(['wiggle']);
     await m.stop();
     expect(m.allPlaying.value).toEqual([]);
+    await plugin.commands.run('scene.set-visibility', { node: ref, visible: true } as never);
+  });
+
+  it('Wiggle of everything is every structure, whichever is current; its parts are the scene’s as they come', async () => {
+    const m = new AnimationModel(plugin);
+    m.picked.set('wiggle');
+    const [a] = plugin.models.scene.current.value;
+    await load1cbs(plugin);
+    const run = (id: string, args: object) => plugin.commands.run(id as never, args as never);
+    const b = plugin.models.scene.roots.value.at(-1)!.id;
+    const options = () => (m.shown.value.form.params as unknown as { target: PD.Select<string> }).target.options;
+    const off = m.shown.listen(() => {});
+    const before = options().length;
+    expect(await run('component.add', { target: 'A:10-20', structures: [b] })).toMatchObject({ ok: true });
+    await plugin.settle();
+    expect(options().length).toBeGreaterThan(before);
+    off();
+    await run('selection.set', { target: { structures: [a], select: { address: 'A:10-20' } } });
+    expect(plugin.models.scene.current.value).toEqual([a]);
+    const moving = () =>
+      [...plugin.host.engine.state.data.cells.values()]
+        .filter((c) => c.transform.transformer.id === 'ms-plugin.structure-representation-3d')
+        .map((c) => (c.transform.params as any).type.params.animation.wiggleAmplitude > 0);
+    expect(await m.play()).toMatchObject({ ok: true });
+    expect(moving().length).toBeGreaterThan(3);
+    expect(moving().every((x) => x)).toBe(true);
+    await m.stop();
+    expect(moving().some((x) => x)).toBe(false);
+    await run('selection.clear', {});
+    await run('structure.remove', { structure: b });
+    m.dispose();
+  });
+
+  it('Stop ends a representation’s own wiggle; with no structure left nothing plays', async () => {
+    const m = new AnimationModel(plugin);
+    m.picked.set('wiggle');
+    const run = (id: string, args: object) => plugin.commands.run(id as never, args as never);
+    const repr = [...plugin.host.engine.state.data.cells.values()].find(
+      (c) => c.transform.transformer.id === 'ms-plugin.structure-representation-3d',
+    )!.transform.ref;
+    expect(
+      await run('representation.update', { ref: repr, path: 'type.params.animation.wiggleAmplitude', value: 0.6 }),
+    ).toMatchObject({ ok: true });
+    expect(m.allPlaying.value).toEqual(['wiggle']);
+    expect(await m.stop()).toMatchObject({ ok: true });
+    expect(m.allPlaying.value).toEqual([]);
+    // (an uncertainty of no amplitude moves nothing)
+    m.shown.value.form.set('mode', 'uncertainty' as never);
+    m.shown.value.form.set('scale', 0 as never);
+    await m.play();
+    expect(m.allPlaying.value).toEqual([]);
+    m.shown.value.form.set('mode', 'dynamics' as never);
+    await m.play();
+    expect(m.allPlaying.value).toEqual(['wiggle']);
+    for (const s of plugin.models.scene.roots.value)
+      expect(await run('structure.remove', { structure: s.id })).toMatchObject({ ok: true });
+    expect(m.allPlaying.value).toEqual([]);
+    await load1cbs(plugin);
+    await m.stop();
+    expect(m.allPlaying.value).toEqual([]);
+    m.dispose();
   });
 
   it('Wiggle is no style: the command menu’s Styles leaves it to Animation', () => {

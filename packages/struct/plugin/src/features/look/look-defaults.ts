@@ -179,6 +179,35 @@ export function lookOverrides(engine: PluginContext, representation: Ref): reado
   return (Object.keys(Names) as LookKey[]).filter((k) => (keys as readonly string[]).includes(Names[k]));
 }
 
+/** What a representation's own params wiggle by (v5's animation: a wiggle, a tumble). */
+const movesBy = (animation: { wiggleAmplitude?: number; tumbleAmplitude?: number } | undefined) =>
+  (animation?.wiggleAmplitude ?? 0) > 0 || (animation?.tumbleAmplitude ?? 0) > 0;
+
+/**
+ * What wiggles now, read from what is drawn, whoever made it so (the look, a representation's own value, a layer, the
+ * engine's controls, a session): the representations that move by their own params, and the engine's wiggle layers.
+ */
+export function wigglesOf(engine: PluginContext): { readonly representations: Ref[]; readonly layers: Ref[] } {
+  const representations: Ref[] = [];
+  const layers: Ref[] = [];
+  for (const { transform } of engine.state.data.cells.values()) {
+    const { id } = transform.transformer;
+    if (id === 'ms-plugin.structure-representation-3d') {
+      const p = transform.params as { type?: { params?: { animation?: object } } } | undefined;
+      if (movesBy(p?.type?.params?.animation)) representations.push(transform.ref);
+    } else if (WiggleLayerIds.has(id)) {
+      const p = transform.params as { layers?: readonly { value: number }[] } | undefined;
+      if (p?.layers?.some((l) => l.value > 0)) layers.push(transform.ref);
+    }
+  }
+  return { representations, layers };
+}
+
+const WiggleLayerIds: ReadonlySet<string> = new Set([
+  'ms-plugin.wiggle-structure-representation-3d-from-bundle',
+  'ms-plugin.wiggle-structure-representation-3d-from-script',
+]);
+
 /** The look's names as the engine's option keys. */
 export const LookOptionNames: Readonly<Record<LookKey, string>> = Names;
 

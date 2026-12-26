@@ -28,6 +28,7 @@ import { StructureElement } from '@molstar/model/model/structure/structure/eleme
 import { Structure } from '@molstar/model/model/structure/structure/structure';
 import { Theme } from '@molstar/graphics/theme/theme';
 import { createStructureRepresentationParams } from '@molstar/engine/state/helpers/structure-representation-params';
+import { setStructureWiggle } from '@molstar/engine/state/helpers/structure-wiggle';
 import { SecondaryStructureProvider } from '@molstar/model/props/computed/secondary-structure';
 import type { Representation } from '@molstar/graphics/repr/representation';
 
@@ -286,6 +287,20 @@ describe('wiggle (v5’s Dynamics, Uncertainty, Clear)', () => {
     await p.run('history.undo');
     await p.run('history.undo');
     expect(tree()).toBe(before);
+  });
+
+  it('one the engine’s own controls made (v5’s) is seen, and Clear takes it, one step', async () => {
+    const { hierarchy } = p.engine.managers.structure;
+    const { components } = hierarchy.current.structures.find((s) => s.cell.transform.ref === one.structure)!;
+    await setStructureWiggle(p.engine, components, 0.5, async (s) => Structure.toStructureElementLoci(s));
+    expect(wiggleCells().length).toBeGreaterThan(0);
+    expect(p.models.looks.wiggles.value).toBe(true);
+    await p.run('representation.wiggle', { mode: 'clear' });
+    expect(wiggleCells()).toEqual([]);
+    expect(p.models.looks.wiggles.value).toBe(false);
+    await p.run('history.undo');
+    expect(p.models.looks.wiggles.value).toBe(true);
+    await p.run('representation.wiggle', { mode: 'clear' });
   });
 
   it('on its target’s structures only: Uncertainty on @A leaves B still', async () => {

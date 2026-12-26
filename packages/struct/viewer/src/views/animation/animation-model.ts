@@ -10,7 +10,7 @@
 // step), the frames `trajectory.set-options` then `trajectory.play`, the snapshots `snapshot.play`, a wiggle
 // `representation.wiggle` (a step); Stop stops what plays.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type FedState, type ReadonlyState, State, switchMap, toState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { OwnAction } from '@molstar/ui/components/action/action';
 import { Pending } from '@molstar/ui/components/button/pending';
@@ -138,6 +138,7 @@ export class AnimationModel {
   readonly playing: ReadonlyState<AnimationId | undefined>;
   /** Every choice playing now: the camera's and the frames may play together (one started elsewhere). */
   readonly allPlaying: ReadonlyState<readonly AnimationId[]>;
+  readonly #parts: FedState<object>;
   readonly #pending = new Pending<'play' | 'stop'>();
   /** Each its own work: a Play on its way holds no Stop back. */
   readonly starting: OwnAction = this.#pending.action('play', { label: 'Play', run: () => this.play() });
@@ -171,8 +172,26 @@ export class AnimationModel {
     this.choices = choices;
     this.picked = new State<AnimationId>('spin');
     this.allPlaying = playingNow(plugin);
-    this.shown = derive([this.picked, plugin.models.scene.current], (id) => this.choice(id));
+    // a structure's components too, which Wiggle's Of lists
+    const { scene } = plugin.models;
+    this.#parts = toState(
+      scene.roots.pipe(
+        switchMap((roots) =>
+          derive(
+            roots.map((n) => scene.children(n.id, 'components')),
+            () => ({}),
+          ),
+        ),
+      ),
+      {},
+    );
+    this.shown = derive([this.picked, scene.current, this.#parts], (id) => this.choice(id));
     this.playing = derive(this.allPlaying, (all): AnimationId | undefined => all[0]);
+  }
+
+  /** Follows the scene no more. */
+  dispose() {
+    this.#parts.dispose();
   }
 
   /** The picked animation's choice. */
@@ -228,7 +247,14 @@ export class AnimationModel {
           return this.#run('snapshot.play', { restart: !!values.restart });
         case 'wiggle': {
           const { target, mode, scale } = values;
-          return this.#run('representation.wiggle', { mode, scale, ...(target ? { target } : {}) });
+          const { scene } = this.plugin.models;
+          // Everything is every structure, hidden or not the current one too
+          const structures = scene.roots.value.filter((n) => n.kind === 'structure').map((n) => n.id);
+          return this.#run('representation.wiggle', {
+            mode,
+            scale,
+            target: target || { structures, select: { all: true } },
+          });
         }
         default:
           return this.#run('animation.play', stateArgs(c.id, values));

@@ -23,7 +23,7 @@ import type { TargetInput } from '../component/target.js';
 import { type CanvasLook, type CanvasLookPatch, engineLook } from '../canvas/look.js';
 import { structuresFor } from './apply.js';
 import { ensureLookNames } from './index.js';
-import { type LookKey, LookOptionNames, type LookValues } from './look-defaults.js';
+import { type LookKey, LookOptionNames, type LookValues, wigglesOf } from './look-defaults.js';
 import { StructureComponentManager } from '@molstar/engine/state/manager/structure/component';
 import type { PluginContext } from '@molstar/engine/context';
 import type { PaintedLook } from './thumbnails.js';
@@ -224,7 +224,8 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
       const animation = lookNow(await ctx.commands.run('look.get', {}, { signal: options.signal ?? signal })).animation;
       // a part, or some of the structures: by its own layer, the look's amplitude being every representation's
       const roots = structuresThatCame(ctx.models.scene);
-      const whole = structures.every((x) => args.target === undefined || isNode(args.target, x));
+      const each = args.target === undefined || isAllOf(args.target);
+      const whole = each || structures.every((x) => isNode(args.target, x));
       const part = !whole || !roots.every((x) => structures.includes(x));
       const next =
         args.mode === 'dynamics'
@@ -263,14 +264,24 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
             if (whole && args.mode === 'clear') return;
             if (args.mode === 'uncertainty' && structures.every((x) => flat.includes(x))) return;
             // (none named: the structures it is of, each its own)
-            for (const target of args.target === undefined ? structures.map((x) => `@${x}`) : [args.target])
+            for (const target of each ? structures.map((x) => `@${x}`) : [args.target!])
               check(await scope.run('representation.add-layer', { target, kind: 'wiggle', value }));
             // clears that clear nothing are no layers
             for (const x of structures) if (wiggles(x).every((l) => l.value === 'clear')) await remove(x);
             return;
           }
-          check(await scope.run('look.set', { values: { animation: next } }));
+          // cleared, a representation's own wiggle goes too, and the layers another writer made (v5's controls, a session)
+          const own = args.mode === 'clear' && wigglesOf(ctx.engine).representations.length > 0;
+          check(await scope.run('look.set', { values: { animation: next }, ...(own ? { reset: ['animation'] } : {}) }));
           for (const s of structures) await remove(s);
+          if (args.mode === 'clear') {
+            const { layers } = wigglesOf(ctx.engine);
+            if (layers.length) {
+              const b = ctx.engine.build();
+              for (const ref of layers) b.delete(ref);
+              await b.commit();
+            }
+          }
           if (args.mode !== 'uncertainty') return;
           const value = { uncertainty: args.scale ?? 1 };
           // each structure its own part: its own layer, never another structure's
@@ -334,7 +345,11 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
 }
 
 /** Whether a target names this structure's node. */
-const isNode = (target: TargetInput, structure: Ref) => target === `@${structure}`;
+/** A target that is all of the structures it names, each whole. */
+const isAllOf = (target: TargetInput) =>
+  typeof target === 'object' && 'select' in target && 'all' in target.select && Array.isArray(target.structures);
+
+const isNode = (target: TargetInput | undefined, structure: Ref) => target === `@${structure}`;
 
 /** The look's values a `look.get` read. */
 function lookNow(r: { ok: boolean; value?: unknown; message?: string }): LookValues {

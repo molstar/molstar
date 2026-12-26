@@ -22,7 +22,7 @@ import { storesOf } from '../settings/index.js';
 import { type ApplyDeps, loadSaved, presetCommands } from './apply.js';
 import { colorsOver } from './colors-over.js';
 import { layerCommands, layerReresolution, type SelectionParts, StructLayersModel } from './layers.js';
-import { LookLevel, lookCommands, lookOverrides } from './look-defaults.js';
+import { LookLevel, lookCommands, lookOverrides, wigglesOf } from './look-defaults.js';
 import { autoPreset, PurePresets, type StructPreset } from './presets.js';
 import { StructPresetsModel } from './presets-model.js';
 import { themeCommands } from './theme-commands.js';
@@ -60,7 +60,7 @@ export interface StructLooksModel {
   colorsOver(target: TargetInput): number;
   /** The look's values a representation has its own value of (F-LOOK-2). */
   overrides(representation: Ref): readonly string[];
-  /** Whether anything wiggles: by the look, or by a layer (plugin › Presets › Styles, Wiggle). */
+  /** Whether anything drawn wiggles, whoever made it so (plugin › Presets › Styles, Wiggle). */
   readonly wiggles: ReadonlyState<boolean>;
 }
 
@@ -167,15 +167,10 @@ export function lookFeature(options: LookOptions = {}): StructFeature {
         editLayer: (ref) => layers.edit(ref),
         colorsOver: (target) => colorsOver(ctx, target, (s) => layers.committed(s).value),
         overrides: (r) => lookOverrides(ctx.engine, r),
-        wiggles: derive(
-          [look.options, scene.roots],
-          ({ animation: a }, roots) =>
-            a.wiggleAmplitude > 0 ||
-            a.tumbleAmplitude > 0 ||
-            roots.some((n) =>
-              layers.stored(n.id).some((l) => l.kind === 'wiggle' && l.value !== 'clear' && l.value !== 0),
-            ),
-        ),
+        wiggles: derive(ctx.engineData, () => {
+          const w = wigglesOf(ctx.engine);
+          return w.representations.length > 0 || w.layers.length > 0;
+        }),
       };
       return { presets, themes, looks };
     },
