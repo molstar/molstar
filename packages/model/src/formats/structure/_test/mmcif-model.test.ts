@@ -85,9 +85,12 @@ describe('mmCIF model', () => {
 
     setFlagsFromString('--expose-gc');
     const gc: () => void = runInNewContext('gc');
-    // A WeakRef keeps its target alive until the current job ends.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    gc();
+    // In rounds: a WeakRef keeps its target alive until the current job ends, and a collection that ends a marking
+    // already under way keeps what was alive when it was marked; the next one takes it.
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+      gc();
+    }
     expect(column.deref()).toBeUndefined();
   });
 
