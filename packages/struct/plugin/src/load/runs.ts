@@ -93,7 +93,7 @@ function messageOf(r: LoadResult, label: string): string {
   // (an entry named twice is loaded once: nothing to say)
   const already = r.skipped.find((s) => s.reason === 'loaded already');
   const left = already ?? r.skipped.find((s) => s.reason.startsWith('shorter than'));
-  if (!r.made.length && already) return `${nameInWords(already.what, LongName)} is loaded already: Load a copy`;
+  if (!r.made.length && already) return `${nameInWords(already.what, LongName)} is loaded already`;
   if (!r.made.length && left) return `Nothing loaded: '${oneLine(left.what, LongName)}' is ${left.reason}`;
   if (r.missing) return `Opened ${what} without ${notRestoredWords(r.missing)}`;
   const first = r.issues.find((i) => i.severity !== 'info');

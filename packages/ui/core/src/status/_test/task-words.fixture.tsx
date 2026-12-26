@@ -146,14 +146,14 @@ messages.style.cssText = 'position: fixed; inset: 0; padding: 8px; background: #
 let drop = () => {};
 
 const taskWords = {
-  /** A message of `text` in a line `width` px wide, which a press opens whole: `lines` at most. */
-  async message(text: string, width: number, lines: number): Promise<void> {
+  /** A message of `text` in a line `width` px wide, which a press opens whole; whether it is cut. */
+  async message(text: string, width: number): Promise<boolean> {
     drop();
     document.body.append(messages);
     const off = render(
       () => (
         <div style={`width: ${width}px;`}>
-          <StatusPill icon={null} text={text} lines={lines} onClick={() => {}} />
+          <StatusPill icon={null} text={text} onClick={() => {}} />
         </div>
       ),
       messages,
@@ -166,6 +166,8 @@ const taskWords = {
       if (!a.timeline || a.timeline === document.timeline) a.finish();
     await frame();
     await frame();
+    const words = messages.querySelector('[data-tip-part]')!;
+    return words.scrollHeight > words.clientHeight + 1;
   },
   async ready(): Promise<boolean> {
     for (let i = 0; i < 100 && !document.querySelector('[data-task]'); i++) await frame();

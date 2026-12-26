@@ -34,6 +34,7 @@ import {
   setStyle,
   watch,
 } from '../dom/index.js';
+import { oneLine } from '@molstar/core/util/line-of-words';
 import { inputRest } from '../input/rest.js';
 import { LogAll, LogProblems } from '../log/log-model.js';
 import { LogKindIcons } from '../log/log-icons.js';
@@ -62,8 +63,6 @@ export interface StatusLineProps {
    * row the focus, and the pill again on Escape (`StatusModel.showTask`, asked here). Without it a pill is not a button.
    */
   onTask?(id: string, at: HTMLElement): void;
-  /** The most lines a message's words take where a press opens them whole (`StatusPill`'s `lines`). */
-  lines?: number;
   /** Under the tasks (an agent's turn as a `StatusPill`). */
   after?: Child;
   /**
@@ -111,7 +110,7 @@ export function StatusLine(props: StatusLineProps) {
   // said by the announcer (dom §7): each change, not what was said before the line was made
   if (home) {
     const owner = requireScope('StatusLine');
-    follow(status.spoken, (text, first) => !first && announce(text, { scope: owner, from: line }));
+    follow(status.spoken, (text, first) => !first && announce(short(text), { scope: owner, from: line }));
   }
   let line: HTMLElement | undefined;
   const next = () => (line ? (props.returnFocus?.(line) ?? focusables(line)[0]) : undefined);
@@ -139,7 +138,6 @@ export function StatusLine(props: StatusLineProps) {
               onHold={(held) => status.hold(m.id, held)}
               tip={openLog ? (m.kind === 'error' ? labels.showProblems : labels.showLog) : undefined}
               onClick={openLog ? (at) => openLog(m, at) : undefined}
-              lines={props.lines}
               // An error stays until its ✕ (the others fade, the model's timer); a message that offers an action (Undo,
               // Restore, Retry) has its ✕ too, after the actions, so it goes on a press there only (status §1)
               onDismiss={m.kind === 'error' || m.actions?.length ? () => status.dismiss(m.id) : undefined}
@@ -197,11 +195,6 @@ export interface StatusPillProps {
   /** The clickable body's accessible name, when its text is not. */
   label?: string;
   onClick?(at: HTMLElement): void;
-  /**
-   * The most lines its words take while a press opens them whole (`onClick`; status §2, It wraps), then "…"; default 3.
-   * With no press they wrap onto as many as they need: there is nowhere else to read them.
-   */
-  lines?: number;
   onDismiss?(): void;
   /** Its text (`dismiss`: the ✕'s name and tooltip). */
   labels?: Partial<StatusLabels>;
@@ -270,18 +263,16 @@ export function StatusPill(props: StatusPillProps) {
   }
   // the time left, drawn as a ring around the first action (none without one: the time still runs)
   const countdown = derive([ring, held2(props.countdown, undefined)], (r, b) => r ?? b);
+  // one line, whatever the text holds (status §2)
+  const given = props.text;
+  const text = typeof given === 'string' ? short(given) : derive(held2(given, ''), short);
+  const detail = props.detail && short(props.detail);
   const words = (
-    <span
-      class={classes.message}
-      data-tip-part=""
-      style={props.onClick ? { '--msui-status-lines': String(props.lines ?? 3) } : undefined}
-    >
-      {props.onClick ? wholeWords(props.text) : props.text}
+    <span class={classes.message} data-tip-part="">
+      {wholeWords(text)}
       {/* A space between them: one sentence for a reader (the body's name), the margin for the eye. */}
-      {props.detail ? ' ' : null}
-      {props.detail ? (
-        <span class={classes.detail}>{props.onClick ? wholeWords(props.detail) : props.detail}</span>
-      ) : null}
+      {detail ? ' ' : null}
+      {detail ? <span class={classes.detail}>{wholeWords(detail)}</span> : null}
     </span>
   ) as HTMLElement;
   const body = (
@@ -291,9 +282,9 @@ export function StatusPill(props: StatusPillProps) {
       {props.after ?? null}
     </>
   );
-  // It wraps (status §2): its words onto two lines beside its actions' words; past that the actions with an icon drop
-  // theirs (icon only, `data-compact`: the label still their name and tip). Measured as the selection's summary
-  // (`fitCompact`).
+  // One line (status §2): where its words do not fit beside its actions' words, the actions with an icon drop theirs
+  // first (icon only, `data-compact`: the label still their name and tip); then its own are cut. Measured as the
+  // selection's summary (`fitCompact`).
   const compact = state(false);
   const action = (a: Action, first: boolean) => {
     const read = readAction(a, props.source);
@@ -336,9 +327,9 @@ export function StatusPill(props: StatusPillProps) {
   };
   const sayCut = () => {
     const main = words.parentElement;
-    if (!props.onClick || !main) return;
-    const cut = words.scrollHeight > words.clientHeight + 1;
-    setAttr(main, 'data-tip', cut ? [words.textContent, props.tip].filter((x) => !!x).join(' · ') : props.tip);
+    if (!main) return;
+    const tip = isCutBelow(words) ? [words.textContent, props.tip].filter((x) => !!x).join(' · ') : props.tip;
+    setAttr(main, 'data-tip', tip);
   };
   const el = (
     <span
@@ -348,7 +339,7 @@ export function StatusPill(props: StatusPillProps) {
       data-msui-stage-awake={props.actions?.length ? '' : undefined}
       ref={(el: HTMLElement) => (pill = el)}
       // a message that came under a resting pointer keeps its time until the pointer moves (input §1)
-      // cut after its last line, its tip has the words whole (the tip layer reads it after this, and cuts across only)
+      // cut, its tip has the words whole (the tip layer reads it after this, and by itself sees cuts across only)
       onPointerOver={sayCut}
       onPointerEnter={(e) => rest.over(e.currentTarget as Element, () => hold(true))}
       onPointerLeave={() => hold(false)}
@@ -391,7 +382,7 @@ export function StatusPill(props: StatusPillProps) {
     </span>
   ) as HTMLElement;
   if (props.actions?.some((a) => a.icon || isCommandAction(a))) {
-    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !(lines(words) > 2.5), compact);
+    const refit = fitCompact(el, () => !isCut(el) && !isCut(words) && !isCutBelow(words), compact);
     refit();
     // again when its words change (and when its room does: `fitCompact`); a listener, not a render of the line's
     if (isState(props.text)) onCleanup(listen(props.text, refit));
@@ -399,8 +390,12 @@ export function StatusPill(props: StatusPillProps) {
   return el;
 }
 
-/** How many lines it is on. */
-const lines = (el: HTMLElement) => el.offsetHeight / Number.parseFloat(getComputedStyle(el).lineHeight);
+/** The words past its one line are below it, out of sight (`-webkit-line-clamp`). */
+const isCutBelow = (el: HTMLElement) => el.scrollHeight > el.clientHeight + 1;
+
+/** The most characters of a message its line, its tip and the announcer give: a server's whole answer is the log's. */
+const LongestSaid = 400;
+const short = (text: string) => oneLine(text, LongestSaid);
 
 /**
  * The status line's tasks, a pill each following its task by id: a task's record is replaced on every progress event,

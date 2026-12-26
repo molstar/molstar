@@ -84,31 +84,32 @@ standalone.
   messages; `{ rest: true }` the messages without a scope, the tasks and what is said (one line in the app takes the
   rest, so nothing is said twice); both on one line (the app's own stage). No scope: everything (one line in the app).
   **`returnFocus`**: where the focus goes when the message or a task's pill goes with it (§1).
-- **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between;
-  wrapped together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels
-  never cut), a ✕. **It wraps**: its actions and the ✕ are on its last line, a short one is a row high; one with a ✕ is
-  as wide as a task's pill at least. Why: the line is anchored at its foot, so the ✕ is at one place from a task's pill
-  to the message it ends in, whatever the lines above. Where a press opens it whole (`onClick`), three lines at most
-  (`lines`; 1: one line), then "…" after a whole word (`wholeWords`, styles §10), its tip whole by pointer and by
-  keyboard; with no press, onto as many as it needs. Why: a cut message is read whole by hover alone, which touch and
-  keys lack; why at most three: a long error would cover the view. A task's pill is two lines always: its words change
-  as it runs, and a line more or less at each step would jump. **Its actions keep their words** while it takes two lines
-  at most beside them; past that those with an icon drop them (icon only, `data-compact`: the label still their name and
-  tip; one without an icon keeps them), measured, not estimated (`fitCompact`, `components/action-bar`), again when its
-  text changes and when its room does. Why: an error's Retry is read, not guessed from a picture; and two actions that
-  never shrank left a message on a narrow stage a word. They stand centred on the message's last line, as the ✕; its
-  icon on the first. Focus order: the body (a button when it opens the log), the actions, the ✕; no button in another.
-  The announcer says the text only, once, not the buttons (they are reached by Tab). An action's label is the app's
-  words (the message's), so `labels` has none. The detail's ink: `--msui-status-muted` (a stage may set it), else the
-  muted text. A message that fades shows its time as a subtle ring running around its first action (Undo, Restore:
-  `countdown`, the message's `ms`), never a bar under the message (it read as an underline out of step with the button);
-  none without an action (the time still runs). It is paused while the pointer, moved there (a line that came under a
-  resting one goes in its time: input §1), or the focus is on the line (`onHold`, the model's `hold`); an error has
-  none. Under reduced motion the ring stands still, full, and the time still runs. With `autoDismiss` (ms) the line
-  keeps its own timer, the same ring (the scope's `restartable`: paused with hidden UI, gone with the line). An action
-  may carry an icon (`icon`) before its label. **A message still cut is whole on hover**, its detail with it, then what
-  a press does ("… · Show the log"; styles §10, cut text); uncut, the tip is the press's alone, and a pill with no press
-  has none. Why: the words said once and gone are the ones most worth reading, and the log is a step away.
+- **`StatusPill`**: an icon, its text and its `detail` muted after it (one sentence to a reader: a space between; cut
+  together), what follows, its `actions` as quiet buttons (the message's ink, strong, a row high, their labels never
+  cut), a ✕. **One line**, always, whatever the text holds: a row high, what does not fit cut after a whole word, then
+  "…" (`wholeWords`, styles §10); line breaks, controls and unseen characters taken out, 400 characters at most on the
+  line, in its tip and said (`oneLine`). Whole in its tip by pointer and by keyboard, and in the log, which a press
+  opens (`onClick`). Why: it lies over the picture, and its words are often another's (a server's answer, a file's
+  error): one that wraps covers as much as they are long (the author, 2026-12-26). So a message says first what
+  happened, in few words, and never what its action's button says beside it. One with a ✕ is as wide as a task's pill at
+  least. Why: the ✕ is at one place from a task's pill to the message it ends in. A task's pill is two lines always: its
+  words change as it runs, and a line more or less at each step would jump. **Its actions keep their words** while the
+  message is whole beside them; else those with an icon drop them first (icon only, `data-compact`: the label still
+  their name and tip; one without an icon keeps them), measured, not estimated (`fitCompact`, `components/action-bar`),
+  again when its text changes and when its room does. Why: an error's Retry is read, not guessed from a picture; and two
+  actions that never shrank left a message on a narrow stage a word. Focus order: the body (a button when it opens the
+  log), the actions, the ✕; no button in another. The announcer says the text only, once, not the buttons (they are
+  reached by Tab). An action's label is the app's words (the message's), so `labels` has none. The detail's ink:
+  `--msui-status-muted` (a stage may set it), else the muted text. A message that fades shows its time as a subtle ring
+  running around its first action (Undo, Restore: `countdown`, the message's `ms`), never a bar under the message (it
+  read as an underline out of step with the button); none without an action (the time still runs). It is paused while
+  the pointer, moved there (a line that came under a resting one goes in its time: input §1), or the focus is on the
+  line (`onHold`, the model's `hold`); an error has none. Under reduced motion the ring stands still, full, and the time
+  still runs. With `autoDismiss` (ms) the line keeps its own timer, the same ring (the scope's `restartable`: paused
+  with hidden UI, gone with the line). An action may carry an icon (`icon`) before its label. **A message still cut is
+  whole on hover**, its detail with it, then what a press does ("… · Show the log"; styles §10, cut text); uncut, the
+  tip is the press's alone, and a pill with no press has none. Why: the words said once and gone are the ones most worth
+  reading, and the log is a step away.
 - **`TaskPill`**: made once per id (`For` over `taskIds`), one `watch` writes it. Its first line is its label; its
   second what it does now (`StatusTask.detail`, the app's: "Waiting for the server"; else the share, `labels.progress`;
   empty, its height kept, while indeterminate with no detail), its parts and its progress bar (`role="progressbar"`,

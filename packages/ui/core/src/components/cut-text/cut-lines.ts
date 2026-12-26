@@ -13,7 +13,7 @@ import { classes } from './_generated/cut-text.module.css.js';
 const LongWord = 24;
 
 /**
- * Text that wraps onto a few lines at most (`-webkit-line-clamp`: a status message), written so its last line ends
+ * Text clamped to a line or a few (`-webkit-line-clamp`: a status message), written so its last line ends
  * after a whole word, then "…" (styles §10): the browser cuts inside plain text, and never inside a box, so each word is
  * one. Nothing is measured; a reader and a copy have the text as it is.
  */

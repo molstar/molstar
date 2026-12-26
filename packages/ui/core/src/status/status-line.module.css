@@ -176,8 +176,7 @@
   }
 }
 
-/* A message's words wrap (status §2, It wraps): where a press opens them whole, onto `--msui-status-lines` at most, "…"
-   at the end of the last. */
+/* A message's words: one line whatever they hold (status §2, One line), "…" after a whole word (`wholeWords`). */
 .message {
   display: -webkit-box;
   min-width: min(8ch, 100%);
@@ -185,33 +184,10 @@
   overflow-wrap: anywhere;
   white-space: normal;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: var(--msui-status-lines, none);
+  -webkit-line-clamp: 1;
 }
 
-.main:has(> .message) {
-  align-items: flex-start;
-  height: auto;
-  min-height: var(--msui-row);
-  padding-block: calc((var(--msui-row) - 1lh) / 2);
-
-  /* the icon beside the first line */
-  & > :first-child:not(.message) {
-    margin-block: calc((1lh - var(--msui-icon)) / 2);
-  }
-}
-
-/* The actions and the ✕ are on a message's last line, as a task's: the line is anchored at its foot, so the ✕ is at one
-   height whatever the lines above it. */
-.pill:has(> .main > .message) {
-  align-items: flex-end;
-
-  /* a control's height in a row-high line: centred on the last line's text, as the ✕ (a row high) is */
-  & > :is(.timed, .pillAction) {
-    margin-block-end: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
-  }
-}
-
-/* The detail, the text's muted second part (what to do; how long it took): wrapped and cut with the text. The stage may
+/* The detail, the text's muted second part (what to do; how long it took): cut with the text. The stage may
    set its ink (`--msui-status-muted`). */
 .detail {
   margin-inline-start: var(--msui-space-1);
@@ -265,8 +241,8 @@
   }
 }
 
-/* A message's action (`StatusPill`'s, a `Button`): whole while the message takes two lines at most; past that, one with
-   an icon drops its words (icon only, `data-compact`: its label still its name and its tip; status §2, It wraps). */
+/* A message's action (`StatusPill`'s, a `Button`): whole while the message fits beside it; else one with an icon drops its
+   words (icon only, `data-compact`: its label still its name and its tip; status §2, One line). */
 .pillAction {
   flex: none;
 }

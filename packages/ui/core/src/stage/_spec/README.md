@@ -61,13 +61,12 @@ spec's sections (`stage §2`). The code is the truth for how.
   side and never wrap nor overlap: what does not fit is cut (`overflow: clip` with a margin for shadows and rings, in
   plain px: Chrome drops one with a `calc()`, its text with an ellipsis, whole on hover: the stage marks an item
   `data-tip-overflow` as the pointer comes to it unless it names itself, `data-tip`, `title`; the tip of an item's own
-  text wraps, never cut by its own line: a cut pill read whole; a status message wraps upwards, status §2), the first
-  item first (the bottom row: the status, then the oldest row slot; the lead's column before the top-right column). The
-  corner, the chip and the hover label never yield; the top-right column never cuts (it scrolls, a `ScrollArea`, in its
-  column, which ends above the bottom row: its height measured once a resize, `--msui-stage-bottom-height`); the band is
-  cut at the content's width. While the line draws anything the chrome under it starts past it
-  (`--msui-stage-toolbar-room`, by `:has`). Why one line each: slots on different lines never compete for one width, and
-  a slot that wrapped ran under the next.
+  text wraps, never cut by its own line: a cut pill read whole), the first item first (the bottom row: the status, then
+  the oldest row slot; the lead's column before the top-right column). The corner, the chip and the hover label never
+  yield; the top-right column never cuts (it scrolls, a `ScrollArea`, in its column, which ends above the bottom row:
+  its height measured once a resize, `--msui-stage-bottom-height`); the band is cut at the content's width. While the
+  line draws anything the chrome under it starts past it (`--msui-stage-toolbar-room`, by `:has`). Why one line each:
+  slots on different lines never compete for one width, and a slot that wrapped ran under the next.
 - **The lead stacks** (`lead`): its items one over another (a playback deck over a frames bar), each one line cut on its
   own to the column (an ellipsis, whole on hover, marked as a line's are), the column yielding to the top-right column
   beside it. Why: an app's lead holds several bars at once, and side by side the first was cut to nothing.

@@ -52,7 +52,7 @@ describe('a structure loaded already', () => {
     const [from, before] = [place(), steps(p).length];
     expect(await load(p, person)).toMatchObject({
       result: { changed: false },
-      message: expect.stringMatching(/is loaded already: Load a copy$/),
+      message: expect.stringMatching(/is loaded already$/),
     });
     await rest();
     expect(focused()).toEqual(ids);

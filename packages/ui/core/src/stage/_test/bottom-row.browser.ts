@@ -76,13 +76,14 @@ describe('the bottom row beside a docked column in Chromium', () => {
     expect.soft(px(m.status)).toBeGreaterThanOrEqual(Math.min(192, px(all.get('short-1440')!.status)) - 1);
   });
 
-  it('with room for all, every word and the chips in the middle; short of it, the chips are cut first', () => {
+  it('with room for all, every word and the chips in the middle; short of it, the chips are cut, then the message', () => {
     const short = all.get('short-1440')!;
     expect([short.status.cut, ...short.chips.map((c) => c.cut)]).toEqual([false, false, false]);
     const [a, b] = short.chips.map((c) => c.box!);
     expect((a.left + b.right) / 2).toBeCloseTo((short.docked + short.width) / 2, -0.5);
     const long = all.get('long-1440')!;
-    expect(long.status.cut).toBe(false);
+    // longer than the row: the chips are at their least before its one line is cut
+    expect(long.status.cut).toBe(true);
     expect(long.chips.some((c) => c.cut)).toBe(true);
   });
 
@@ -96,8 +97,8 @@ describe('the bottom row beside a docked column in Chromium', () => {
     const m = all.get('long-1440-reserve')!;
     const middle = (m.docked + m.width) / 2;
     expect(m.status.bottom).toBeGreaterThan(m.tools.top);
-    // it yields the room: its words on a second line (status §2, It wraps)
-    expect(m.status.bottom - m.status.top).toBeGreaterThan(32);
+    // it yields the room: its words cut, on its one line (status §2, One line)
+    expect(m.status.cut).toBe(true);
     expect(m.status.right).toBeLessThanOrEqual(middle - 80);
     expect(m.tools.left).toBeGreaterThanOrEqual(middle + 80);
   });

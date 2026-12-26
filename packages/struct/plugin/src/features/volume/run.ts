@@ -226,7 +226,7 @@ export async function loadVolume(
     return {
       data: { made: [], structures: [], skipped, issues: [] },
       changed: false,
-      message: `${label} is loaded already: Load a copy`,
+      message: `${label} is loaded already`,
     };
   }
   const level = args.isoLevel ?? config.data.volume.isoLevel;

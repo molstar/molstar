@@ -74,6 +74,8 @@ const bottomRow = {
       return { left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top };
     };
     const cut = (words: Element) => words.scrollWidth > words.clientWidth + 1;
+    // (a message's one line: what does not fit is below it)
+    const cutBelow = (words: Element) => words.scrollHeight > words.clientHeight + 1;
     const status = root.querySelector('[data-kind="error"]')!;
     const chips = [...root.querySelectorAll('[data-demo-chip]')];
     const label = root.querySelector('[data-placement="corner"]');
@@ -81,7 +83,7 @@ const bottomRow = {
       ...(label ? { label: box(label) } : {}),
       docked: root.querySelector('[data-docked]')!.getBoundingClientRect().right - o.left,
       width: o.width,
-      status: { ...box(status), cut: cut(status.querySelector('[data-tip-part]')!) },
+      status: { ...box(status), cut: cutBelow(status.querySelector('[data-tip-part]')!) },
       chips: chips.map((c) => {
         const words = c.querySelector('[data-tip-part]')!;
         const x = c.querySelector('button:last-child')!;

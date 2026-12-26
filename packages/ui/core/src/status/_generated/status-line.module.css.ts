@@ -195,30 +195,11 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-message {
   overflow-wrap: anywhere;
   white-space: normal;
-  -webkit-line-clamp: var(--msui-status-lines, none);
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   min-width: min(8ch, 100%);
   display: -webkit-box;
   overflow: hidden;
-}
-
-.msui-status-status-line-main:has( > .msui-status-status-line-message) {
-  height: auto;
-  min-height: var(--msui-row);
-  padding-block: calc((var(--msui-row) - 1lh) / 2);
-  align-items: flex-start;
-
-  & > :first-child:not(.msui-status-status-line-message) {
-    margin-block: calc((1lh - var(--msui-icon)) / 2);
-  }
-}
-
-.msui-status-status-line-pill:has( > .msui-status-status-line-main > .msui-status-status-line-message) {
-  align-items: flex-end;
-
-  & > :is(.msui-status-status-line-timed, .msui-status-status-line-pillAction) {
-    margin-block-end: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
-  }
 }
 
 .msui-status-status-line-detail {

@@ -165,7 +165,7 @@ describe('data.load-entry', () => {
     const again = await ok<LoadResult>(q.api.data.loadEntry({ ids: ['1cbs'] }));
     expect(again.result.changed).toBe(false);
     expect(again.value.skipped).toMatchObject([{ what: '1cbs', reason: 'loaded already' }]);
-    expect(again.result.message).toContain('Load a copy');
+    expect(again.result.message).toBe('1cbs is loaded already');
     expect(q.models.history.steps.value).toHaveLength(1);
     await ok(q.api.data.loadEntry({ ids: ['1cbs'], copy: true }));
     await q.settle();

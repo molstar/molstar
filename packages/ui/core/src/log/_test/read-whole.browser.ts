@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// What is said whole in Chromium (log §3, An entry whole; status §2, It wraps), by hand (`pnpm -C packages/ui/core
+// What is said whole in Chromium (log §3, An entry whole; status §2, One line), by hand (`pnpm -C packages/ui/core
 // test:browser`): a log's entry and a long message, by mouse, by touch and by keyboard. The page is
 // `read-whole.fixture.tsx` (`openFixture`).
 
@@ -115,23 +115,18 @@ describe('a long message', () => {
       past: el.closest('#line')!.scrollWidth - el.closest('#line')!.clientWidth,
     }));
 
-  it('wraps, whole; the short one is a row high', async () => {
+  it('is one line, a row high as a short one, cut; its tip whole by mouse; a press reads it whole in the log', async () => {
     await page.evaluate(() => void window.readWhole.status.post('Read', 'success'));
     await settled();
     expect((await box('#line [data-kind]')).height).toBe(24);
-    await post(1);
-    await settled();
-    await picture('message');
-    const w = await words();
-    expect(w.lines).toBeGreaterThan(1);
-    expect(w.cut).toBe(false);
-    expect(w.past).toBeLessThanOrEqual(0);
-  });
-
-  it('past three lines it is cut, its tip whole by mouse and keyboard; a press reads it whole in the log', async () => {
+    expect(await words()).toMatchObject({ lines: 1, cut: false });
     await post(8);
     await settled();
-    expect(await words()).toMatchObject({ lines: 3, cut: true });
+    await picture('message');
+    expect((await box('#line [data-kind]')).height).toBe(24);
+    const w = await words();
+    expect(w).toMatchObject({ lines: 1, cut: true });
+    expect(w.past).toBeLessThanOrEqual(0);
     const body = page.locator('#line [data-kind] button').first();
     await body.hover();
     await page.mouse.move(420, 320);

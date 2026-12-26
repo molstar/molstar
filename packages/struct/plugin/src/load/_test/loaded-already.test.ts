@@ -108,7 +108,7 @@ describe('what is loaded already', () => {
     const before = steps(p).length;
     expect(await load(p)).toMatchObject({
       result: { changed: false },
-      message: expect.stringMatching(/^1crn(\.cif)? is loaded already: Load a copy$/),
+      message: expect.stringMatching(/^1crn(\.cif)? is loaded already$/),
     });
     expect([p.models.scene.get(part.id)?.visible, steps(p).length, reads()]).toEqual([false, before, 1]);
   });

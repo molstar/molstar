@@ -794,6 +794,8 @@
   still read, with a warning); to keep a tab, add a `rail-tab` part with the exported `AnimationView`
 - [Breaking] Wiggle is in Scene's Styles (it was in the Animation tab), its modes and amplitude as before. Migration:
   none; the command is the same
+- [Breaking] A status message is one line, cut where it ends; the whole of it is its tip and in the log. `lines` of
+  `StatusLine` and `StatusPill` is removed. Migration: drop it
 - The canvas toolbar has a Stop while an animation plays (`core.toolbar.stop`, leave it out by `overrides`), drawn as a
   filled square
 - A component or structure a command is about is named in the command menu and in History ("Polymer"), not by its ref

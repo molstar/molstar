@@ -60,24 +60,29 @@ describe('a task’s words in a line in Chromium', () => {
   });
 });
 
-describe('a message past its three lines', () => {
+describe('a message past its one line', () => {
   const Text =
     'The structure could not be read: the assembly names chains that the file does not hold, so nothing was drawn and the previous scene was left as it was.';
   const words = Text.split(' ');
 
   it.each([170, 214, 260])('%i px: it ends after a whole word, then "…"', async (width) => {
-    const picture = async (text: string, lines: number) => {
-      await page.evaluate(([t, w, l]) => window.taskWords.message(t, w, l), [text, width, lines] as const);
-      return (await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 120 }, animations: 'allow' })).toString(
+    const picture = async (text: string) => {
+      const isCut = await page.evaluate(([t, w]) => window.taskWords.message(t, w), [text, width] as const);
+      const shot = (await page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 120 }, animations: 'allow' })).toString(
         'base64',
       );
+      return { shot, isCut };
     };
     // the picture of a shorter text that ends so and fits: the space before the "…" is there or not
-    const cut = await picture(Text, 3);
+    const cut = await picture(Text);
+    expect(cut.isCut).toBe(true);
     const same: number[] = [];
     for (let n = 1; n < words.length; n++) {
       const start = words.slice(0, n).join(' ');
-      if ((await picture(`${start}…`, 99)) === cut || (await picture(`${start} …`, 99)) === cut) same.push(n);
+      for (const end of ['…', ' …']) {
+        const whole = await picture(`${start}${end}`);
+        if (!whole.isCut && whole.shot === cut.shot) same.push(n);
+      }
     }
     expect(same).toHaveLength(1);
   });
