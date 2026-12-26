@@ -57,7 +57,10 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
 ## 4. Trajectories, coordinates, topologies
 
 - `Trajectory`: `frameCount`, `duration`, `representative`, `getFrameAtIndex(i)` (a model or a task). `ArrayTrajectory`
-  holds models.
+  holds models. A frame may have other atoms than the one before: the engine then makes the structure again instead of
+  remapping it. A LAMMPS dump opened on its own does (a group whose members change): consecutive frames with the same
+  ids share a topology, any other frame has its own; as the coordinates of a topology such a dump is an error, not
+  coordinates on the wrong atoms.
 - `Coordinates` (`coordinates/coordinates.ts`): frames of `x/y/z` with optional cell, velocities, forces and a time:
   each frame's own from the file, never rebuilt from the first interval (runs pause, are joined, change stride), in `ps`
   (DCD, XTC, TRR, NetCDF) or, where the file has no time, in `step` (LAMMPS dumps); `step` when the file says which
@@ -85,11 +88,11 @@ whose atom, residue and chain tables equal the previous one's (`createModels`).
   molecule by a lattice vector so its center is in the box (at the box's origin); with `center` atoms, their molecules
   are kept together, everything is translated so their mean is at the box's center, and every other molecule is moved
   into the box around them. `applyNoJump(trajectory, index)` keeps each molecule's center from moving a box length
-  between frames: shifts in box vectors walked from the last frame asked or a checkpoint every 64 frames (sequential by
-  nature). A frame whose file gives unwrapped coordinates beside the wrapped ones (`Frame.unwrapped`: LAMMPS image
-  flags) has `Model.UnwrappedConformation` (made when first asked): whole moves each molecule's unwrapped coordinates so
-  its root is where the frame has it, and no jump is frame 0's shifts on them, no walk; the frame itself stays as read.
-  `Unit.remapModel` drops polymer and gap elements when the ranges differ.
+  between frames of the same atoms: shifts in box vectors walked from the last frame asked or a checkpoint every 64
+  frames (sequential by nature). A frame whose file gives unwrapped coordinates beside the wrapped ones
+  (`Frame.unwrapped`: LAMMPS image flags) has `Model.UnwrappedConformation` (made when first asked): whole moves each
+  molecule's unwrapped coordinates so its root is where the frame has it, and no jump is frame 0's shifts on them, no
+  walk; the frame itself stays as read. `Unit.remapModel` drops polymer and gap elements when the ranges differ.
 
 ## 5. Other models
 

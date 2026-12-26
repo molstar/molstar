@@ -18,6 +18,9 @@
 - [5.x] Fix the cells of AMBER NetCDF trajectories: their angles are read (a truncated octahedron was a rectangular box)
 - [5.x] Fix coordinates swapped between atoms in LAMMPS dumps of a part of the atoms (ids not 1..count) whose order
   changes between frames: atoms are ordered by id
+- [5.x] LAMMPS dumps whose atoms change between frames (a group such as the waters near a protein) show each frame's own
+  atoms: at the same count they had the first frame's atoms on other atoms' coordinates, at another count they failed to
+  load; as the coordinates of a separate topology they are an error that names the frame
 - [5.x] LAMMPS dumps with an `element` column (`LammpsFrame.element`) have those elements; they were ignored
 - [5.x] LAMMPS data files: no elements made up from masses that are not an element's: united atoms (CH2 was nitrogen),
   beads (72 was germanium), masses in reduced or bulk units or all exactly 1 (a bead-spring chain was hydrogen); such
