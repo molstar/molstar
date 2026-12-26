@@ -16,7 +16,7 @@ import type { StateTransformer } from '@molstar/core/state';
 import { Color } from '@molstar/core/util/color';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
-import { runOrigin, scopeRank } from '../../commands/runner.js';
+import { runOrigin, scopeRank } from '../../commands/run-scope.js';
 import { loadSubject } from '../../load/subject.js';
 import type { StructCommand, StructRunOptions } from '../../commands/types.js';
 import type { MvsxArchives } from './archives.js';

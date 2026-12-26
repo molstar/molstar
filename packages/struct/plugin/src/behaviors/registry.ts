@@ -13,7 +13,7 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Ambient } from '../commands/runner.js';
+import type { Ambient } from '../commands/in-flight.js';
 import type { StructCommandManager } from '../commands/table.js';
 import type { RunScope, StructModels, StructResult, StructRunOptions } from '../commands/types.js';
 import { codeMessage } from '../reporting/codes.js';

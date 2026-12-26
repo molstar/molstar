@@ -18,7 +18,7 @@ import { Color } from '@molstar/core/util/color';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
 import { PluginState } from '@molstar/engine/state';
-import { runOrigin } from '../../commands/runner.js';
+import { runOrigin } from '../../commands/run-scope.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';

@@ -7,7 +7,7 @@
 // Where a behavior's occurrence comes from (plugin › Behaviors): the scope of the run that caused it and the chain's
 // depth. The registry re-exports these.
 
-import { narrower } from '../commands/runner.js';
+import { narrower } from '../commands/run-scope.js';
 import type { RunScope } from '../commands/types.js';
 
 /** Where an occurrence comes from: the scope of the run that caused it (its origin) and the chain's depth. */

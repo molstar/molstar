@@ -312,9 +312,9 @@ command is `<base>.<kind>.<key>` (Generated, below). Ids are stable: keys, bindi
   stands in (a host's load applies its preset as the host). A link's stays a link's, whatever it asks for. One place
   says it (`runner.stands`, `innerScope`), for every way to make one; the guard then refuses an unsafe command of a
   link's by its name, in a group or not: a safe command composes safe ones only. What comes after (the guards, the
-  command, its `before`, its dry run, its assets) reads the settled options only, never what was asked (`#settled`). In
-  a lane whose reads are narrowed (an open's `runs.narrow`) its inner runs are as narrow. Why: a command's author cannot
-  widen who asked by how they compose.
+  command, its `before`, its dry run, its assets) reads the settled options only, never what was asked
+  (`Standings.settled`). In a lane whose reads are narrowed (an open's `runs.narrow`) its inner runs are as narrow. Why:
+  a command's author cannot widen who asked by how they compose.
 - **What a target leaves out** is told by the runner, once the run is done, never by a command: of the arguments the run
   read as targets (`targets.hear`), whatever their names, a list's too, the parts of an address list that select nothing
   where others do. A person's run says it in its answer, beside what it did ("6 atoms selected; B:248 and B:273 select

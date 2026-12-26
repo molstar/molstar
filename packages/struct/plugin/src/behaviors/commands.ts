@@ -10,7 +10,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
-import { runOrigin } from '../commands/runner.js';
+import { runOrigin } from '../commands/run-scope.js';
 import type { Cmd, NoArgs } from '../commands/table.js';
 import type { StructCommand, StructResult, StructRunOptions } from '../commands/types.js';
 import type { SettingsArea } from '../features/settings/settings-model.js';

@@ -16,7 +16,7 @@
 
 import { derive, KeyedState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Task } from '@molstar/core/task';
-import { madeBy, type RunFrame } from '../commands/runner.js';
+import { madeBy, type RunFrame } from '../commands/in-flight.js';
 import type { StructCommandManager } from '../commands/table.js';
 import type { StructOrigin } from '../commands/types.js';
 import type { EngineTask } from '../engine/bridge.js';

@@ -15,6 +15,13 @@ that draws it is §5.
 | `catalogue.ts`        | the catalogue's entries, what a command takes as data (§4.9)                                |
 | `query.ts`            | what typed text matches (§4.3; its fit: text §1)                                            |
 | `manager.ts`          | `CommandManager`: open, run, outcomes, recents, shared arguments, keys (§4)                 |
+| `manager-options.ts`  | `CommandManagerOptions`, `RunAhead`, `AheadOf`: what an app composes it with (§4)           |
+| `picks.ts`            | `Picks` (internal): a pick opened, its form, what still loads to open (§4.2.1, §4.4)        |
+| `run-starter.ts`      | `RunStarter` (internal): one run from its values to its end (§4.6–4.8)                      |
+| `run-arguments.ts`    | `RunArguments` (internal): what a command would run with, shared values (§2.3, §2.5)        |
+| `outcome-reports.ts`  | `OutcomeReports` (internal): who is told what came of a run (§4.10)                         |
+| `definition.ts`       | what a definition says now: its effect, title, why it cannot run (§2)                       |
+| `failure.ts`          | a run's throw as a failure (§4.6)                                                           |
 | `run-queue.ts`        | `RunQueue`: every run in flight and the lane, by effect (§4.7)                              |
 | `group.ts`            | `group`'s types; `RunGroups` (internal): several runs as one step, joining (§4.6, §4.7)     |
 | `validate.ts`         | `checkArgs`, `mergeArgs`: a host's args against the fields, every kind (§4.6)               |

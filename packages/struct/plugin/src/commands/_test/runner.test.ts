@@ -14,7 +14,7 @@ import { addGroups, groupLabels, testFeature } from '../../_test/fixture.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
-import { innerScope } from '../runner.js';
+import { innerScope } from '../run-scope.js';
 import type { RunScope, StructOrigin } from '../types.js';
 
 // One plugin for the file (plugin › Testing): each test starts from an empty tree and history.

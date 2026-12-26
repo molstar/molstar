@@ -27,7 +27,8 @@ import { createApi } from './commands/api.js';
 import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
 import { MenuHost } from './commands/menu-host.js';
 import { Loads } from './commands/loads.js';
-import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
+import type { RunFrame, RunObserver } from './commands/in-flight.js';
+import { CommandRunner } from './commands/runner.js';
 import type { StructCommandManager } from './commands/table.js';
 import type {
   RunScope,
