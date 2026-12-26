@@ -317,6 +317,44 @@ describe('Animation (viewer › Animation)', () => {
     m.dispose();
   });
 
+  it('Play wiggles what a preset or a load made since; Stop leaves a representation’s other settings', async () => {
+    const m = new AnimationModel(plugin);
+    m.picked.set('wiggle');
+    const run = (id: string, args: object) => plugin.commands.run(id as never, args as never);
+    const drawn = () =>
+      [...plugin.host.engine.state.data.cells.values()]
+        .filter((c) => c.transform.transformer.id === 'ms-plugin.structure-representation-3d')
+        .map((c) => ({ ref: c.transform.ref, animation: (c.transform.params as any).type.params.animation }));
+    const moving = () => drawn().map((d) => d.animation.wiggleAmplitude > 0);
+    const playsAll = async () => {
+      expect(await m.play()).toMatchObject({ ok: true });
+      expect(moving().length).toBeGreaterThan(0);
+      expect(moving()).not.toContain(false);
+      expect(m.allPlaying.value).toEqual(['wiggle']);
+    };
+    await playsAll();
+    expect(await run('structure.apply-preset.polymer-cartoon', {})).toMatchObject({ ok: true });
+    await playsAll();
+    await load1cbs(plugin);
+    await playsAll();
+    for (const s of plugin.models.scene.roots.value)
+      expect(await run('structure.remove', { structure: s.id })).toMatchObject({ ok: true });
+    await load1cbs(plugin);
+    await playsAll();
+    const { ref } = drawn()[0];
+    expect(
+      await run('representation.update', { ref, path: 'type.params.animation.tumbleSpeed', value: 5 }),
+    ).toMatchObject({ ok: true });
+    const speed = () => drawn().find((d) => d.ref === ref)!.animation.tumbleSpeed;
+    await m.stop();
+    expect(moving()).not.toContain(true);
+    expect(speed()).toBe(5);
+    await playsAll();
+    await m.stop();
+    expect([moving().includes(true), speed()]).toEqual([false, 5]);
+    m.dispose();
+  });
+
   it('Wiggle is no style: the command menu’s Styles leaves it to Animation', () => {
     expect(plugin.commands.get('representation.wiggle' as never)).not.toHaveProperty('group');
   });

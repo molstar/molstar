@@ -185,22 +185,28 @@ const movesBy = (animation: { wiggleAmplitude?: number; tumbleAmplitude?: number
 
 /**
  * What wiggles now, read from what is drawn, whoever made it so (the look, a representation's own value, a layer, the
- * engine's controls, a session): the representations that move by their own params, and the engine's wiggle layers.
+ * engine's controls, a session): the representations that move by their own params, those that do not (`still`), and the
+ * engine's wiggle layers.
  */
-export function wigglesOf(engine: PluginContext): { readonly representations: Ref[]; readonly layers: Ref[] } {
+export function wigglesOf(engine: PluginContext): {
+  readonly representations: Ref[];
+  readonly still: Ref[];
+  readonly layers: Ref[];
+} {
+  const still: Ref[] = [];
   const representations: Ref[] = [];
   const layers: Ref[] = [];
   for (const { transform } of engine.state.data.cells.values()) {
     const { id } = transform.transformer;
     if (id === 'ms-plugin.structure-representation-3d') {
       const p = transform.params as { type?: { params?: { animation?: object } } } | undefined;
-      if (movesBy(p?.type?.params?.animation)) representations.push(transform.ref);
+      (movesBy(p?.type?.params?.animation) ? representations : still).push(transform.ref);
     } else if (WiggleLayerIds.has(id)) {
       const p = transform.params as { layers?: readonly { value: number }[] } | undefined;
       if (p?.layers?.some((l) => l.value > 0)) layers.push(transform.ref);
     }
   }
-  return { representations, layers };
+  return { representations, still, layers };
 }
 
 const WiggleLayerIds: ReadonlySet<string> = new Set([

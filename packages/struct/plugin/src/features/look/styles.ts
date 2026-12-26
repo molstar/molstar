@@ -227,10 +227,11 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
       const each = args.target === undefined || isAllOf(args.target);
       const whole = each || structures.every((x) => isNode(args.target, x));
       const part = !whole || !roots.every((x) => structures.includes(x));
-      const next =
+      const moves =
         args.mode === 'dynamics'
-          ? { ...animation, wiggleSpeed: 7, wiggleAmplitude: 1, wiggleFrequency: 0.2 }
-          : { ...animation, wiggleAmplitude: 0, tumbleAmplitude: 0 };
+          ? { wiggleSpeed: 7, wiggleAmplitude: 1, wiggleFrequency: 0.2 }
+          : { wiggleAmplitude: 0, tumbleAmplitude: 0 };
+      const next = { ...animation, ...moves };
       // v5's: each structure on its own range; one with none (every value the same) gets no wiggle
       const flat = structures.filter((s) => {
         const data = ctx.models.scene.structureData(s);
@@ -270,18 +271,21 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
             for (const x of structures) if (wiggles(x).every((l) => l.value === 'clear')) await remove(x);
             return;
           }
-          // cleared, a representation's own wiggle goes too, and the layers another writer made (v5's controls, a session)
-          const own = args.mode === 'clear' && wigglesOf(ctx.engine).representations.length > 0;
-          check(await scope.run('look.set', { values: { animation: next }, ...(own ? { reset: ['animation'] } : {}) }));
+          check(await scope.run('look.set', { values: { animation: next } }));
           for (const s of structures) await remove(s);
-          if (args.mode === 'clear') {
-            const { layers } = wigglesOf(ctx.engine);
-            if (layers.length) {
-              const b = ctx.engine.build();
-              for (const ref of layers) b.delete(ref);
-              await b.commit();
-            }
-          }
+          // a representation with a value of its own (one a preset or a load made since stands still): its wiggle, the
+          // rest of its animation as it is; and the layers another writer made (v5's controls, a session) are cleared
+          const drawn = wigglesOf(ctx.engine);
+          const b = ctx.engine.build();
+          const own = args.mode === 'dynamics' ? drawn.still : drawn.representations;
+          for (const ref of own)
+            b.to(ref).update((old: { type: { params: { animation?: object } } }) => {
+              const { animation: was } = old.type.params;
+              if (was) old.type.params.animation = { ...was, ...moves };
+            });
+          const others = args.mode === 'clear' ? drawn.layers : [];
+          for (const ref of others) b.delete(ref);
+          if (own.length || others.length) await b.commit();
           if (args.mode !== 'uncertainty') return;
           const value = { uncertainty: args.scale ?? 1 };
           // each structure its own part: its own layer, never another structure's
