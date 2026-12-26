@@ -145,17 +145,19 @@ selection moves (`viewer-selection.ts`) and the frame (`viewer-frame.ts`).
   from every leading section's viewport drawn last (`drawnViewports`: its window, a text's anchor and letter size) to
   the model's, requested of the animation port over `view.jumpMs` (240): each section its own view channel, eased in and
   out, its width and letter size geometric and its centre along, a ring's window round its shortest arc (`cyclic` totals
-  of the sections that wrap). The view is unsettled while it runs; the model is there at once, and hits read the frame
-  drawn. Pointer input (a press, a click, a double-click, a wheel) first stops a motion, a jump's or a story's, or a
-  host's frame, where it is drawn (`stopMotion`: each leading section takes the viewport drawn, `setViewport`, the
-  state's spec is shown, and a frame is drawn), so what it hits, the pointer's offset and a drag read one picture; a key
-  and a side button act on the model (a repeated `-` steps from where the last one went). A move by hand ends any motion
-  and clears a host's frame. Whether motion plays is one item for jumps and stories alike, `view.motion`: `platform` (a
-  cut under reduced motion: `reducedMotion`, the mounted UI's media query), `cut`, `animate`; a jump is also a cut with
-  `jumpMs` 0. Why one item: two that both decide whether motion plays overlap, and a reader asks it once.
-  `drawnViewport` is the first section's window the last frame drew; `viewport` and `renderSvg` read the model during a
-  jump (the destination), a story's frame as shown. Why the drawn window, not the model: the model's state is the
-  destination (tests, links, the history read it), and only the eye needs the way there.
+  of the sections that wrap). A host that enters no story step lists the transitions alone (`motion: MotionPart`, in the
+  headless entry). The view is unsettled while it runs; the model is there at once, and hits read the frame drawn.
+  Pointer input (a press, a click, a double-click but of a motion its own second click began, a wheel) first stops a
+  motion, a jump's or a story's, or a host's frame, where it is drawn (`stopMotion`: each leading section takes the
+  viewport drawn, `setViewport`, the state's spec is shown, and a frame is drawn), so what it hits, the pointer's offset
+  and a drag read one picture; a key and a side button act on the model (a repeated `-` steps from where the last one
+  went). A move by hand ends any motion and clears a host's frame. Whether motion plays is one item for jumps and
+  stories alike, `view.motion`: `platform` (a cut under reduced motion: `reducedMotion`, the mounted UI's media query,
+  or `hostReducedMotion()`, a setting of the host's app), `cut`, `animate`; a jump is also a cut with `jumpMs` 0. Why
+  one item: two that both decide whether motion plays overlap, and a reader asks it once. `drawnViewport` is the first
+  section's window the last frame drew; `viewport` and `renderSvg` read the model during a jump (the destination), a
+  story's frame as shown. Why the drawn window, not the model: the model's state is the destination (tests, links, the
+  history read it), and only the eye needs the way there.
 - **Stories** (`playStep(id | undefined, { run })`): entering a step (or leaving one) is a transition: the step's state
   is shown at once in the model (the spec's step, its view's sections placed from positions by `setViewport`, its view
   shown), and a plan from what was drawn to it, timed by the step (`duration`, `easing`; else `story.transition`), runs
@@ -248,8 +250,9 @@ factory given the participant, called once per viewer; none: the page's frames.
   one clock, or cuts both. Ownership as the history's (`disposeWithViewer`, `dispose`).
 - **Adapters** (`animation.ts`, the entry `@molstar/seq-viewer/animation`), in the composition roots: `frameAnimation()`
   (the default spec's: `@molstar/ui/dom`'s frame callbacks, timed by `DomHost.now` from the request, its last frame at
-  `t` 1); `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each tick showing every
-  running plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run on.
+  `t` 1; a frame moves it on by 50 ms at most, so work that holds the page up pauses a motion, not skips it);
+  `headlessAnimation()` (`{ port, clock }`: a fake clock that moves only by `tick(ms)`, each tick showing every running
+  plan at its time and drawing it; `runAll(stepMs)`), what a headless twin and an export run on.
 
 ### Hover card
 

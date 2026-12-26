@@ -48,13 +48,32 @@ describe('frameAnimation', () => {
         anim.request(p, { duration: 100 });
       },
     });
-    vi.advanceTimersByTime(150);
+    vi.advanceTimersByTime(50);
+    frames.flushOnce();
+    vi.advanceTimersByTime(60);
     // run the one queued tick: the plan ends, its `done` requests the next
     const before = frames.callbacks;
     expect(before).toBe(1);
     frames.flushOnce();
     expect(chained).toBe(true);
     expect(frames.callbacks).toBe(1);
+    anim.dispose?.();
+  });
+
+  it('work that holds the page up pauses a motion: a long frame moves it on by 50 ms, never to its end', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'performance'] });
+    frames = installFrames();
+    const root = createSeqSpec().build();
+    const at: number[] = [];
+    const anim = frameAnimation()(participant((t) => at.push(t)));
+    // time before the request is nobody's
+    vi.advanceTimersByTime(5000);
+    anim.request(plan({ root }, { root }, { duration: 100 }), { duration: 100 });
+    for (const ms of [600, 25, 400]) {
+      vi.advanceTimersByTime(ms);
+      frames.flushOnce();
+    }
+    expect(at).toEqual([0.5, 0.75, 1]);
     anim.dispose?.();
   });
 });

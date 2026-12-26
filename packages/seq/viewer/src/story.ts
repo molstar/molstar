@@ -17,13 +17,19 @@ export interface SeqStorySteps {
   readonly stepPatchOf: typeof stepPatchOf;
 }
 
-/** How the viewer plans and samples a transition (a jump's, a story step's), and reads story steps. */
-export interface SeqStoryPart extends SeqStorySteps {
+/** How the viewer plans and samples a transition: a jump's, a story step's. */
+export interface SeqMotionPart {
   readonly plan: typeof plan;
   readonly sample: typeof sample;
   readonly frameRoot: typeof frameRoot;
   readonly frameView: typeof frameView;
 }
 
+/** Transitions, and the story steps they enter. */
+export interface SeqStoryPart extends SeqStorySteps, SeqMotionPart {}
+
+/** The core's transitions alone (the spec's `motion`): jumps ease, and no story step is entered. */
+export const MotionPart: SeqMotionPart = { plan, sample, frameRoot, frameView };
+
 /** The core's stories and transitions: what the default spec lists. */
-export const StoryPart: SeqStoryPart = { plan, sample, frameRoot, frameView, createStoryCache, stateOf, stepPatchOf };
+export const StoryPart: SeqStoryPart = { ...MotionPart, createStoryCache, stateOf, stepPatchOf };

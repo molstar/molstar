@@ -94,6 +94,7 @@ export class ClickInput {
     if (this.viewer.retired) return false;
     // a jump's motion stops where it is drawn: the input reads one picture
     this.viewer.stopMotion();
+    this._secondClick = (e.detail ?? 1) > 1;
     this.clickedAt = DomHost.now();
     // what a click cleared is kept for that click's double-click only: any click but a double-click's second drops it
     if ((e.detail ?? 1) <= 1) this._cleared = undefined;
@@ -230,6 +231,9 @@ export class ClickInput {
     return taken;
   }
 
+  /** The last click was a double-click's second: its `dblclick` comes next. */
+  private _secondClick = false;
+
   /** A double-click's second click (or its `dblclick`) gives back what its first click changed, while it stands. */
   private _restoreCleared(): void {
     const c = this._cleared;
@@ -240,8 +244,10 @@ export class ClickInput {
   /** A double-click: the bound command, with the element or position under the pointer as what to focus. */
   doubleClick(x: number, y: number, e: KeyState = {}): boolean {
     if (this.viewer.retired) return false;
-    // a jump's motion stops where it is drawn: the input reads one picture
-    this.viewer.stopMotion();
+    // a jump's motion stops where it is drawn: the input reads one picture; but its own second click stopped what ran, so
+    // one that runs now is what that click began (a host's focus)
+    if (!this._secondClick) this.viewer.stopMotion();
+    this._secondClick = false;
     this._restoreCleared();
     const section = this.probe.sectionAt(y);
     if (section === undefined) return false;

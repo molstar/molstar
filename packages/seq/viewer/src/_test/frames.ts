@@ -30,6 +30,8 @@ export interface Frames {
   flushOnce(): void;
   /** Runs the asked frames, and those they ask for, until none is left. */
   flush(): void;
+  /** Moves the fake clock by `ms`, a frame every 40 ms at most (a motion counts no longer frame), then `flush`es. */
+  advance(ms: number): void;
   restore(): void;
 }
 
@@ -100,6 +102,13 @@ export function installFrames(): Frames {
         queue = [];
         for (const f of run) f();
       }
+    },
+    advance(ms) {
+      for (let left = ms; left > 0; left -= 40) {
+        vi.advanceTimersByTime(Math.min(40, left));
+        this.flushOnce();
+      }
+      this.flush();
     },
     restore() {
       giveTime();

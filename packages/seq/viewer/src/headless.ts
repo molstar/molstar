@@ -54,6 +54,7 @@ export { SeqCoreConfig } from '@molstar/seq-core/context';
 export { residueClassOf } from '@molstar/seq-core/theme';
 export { plainCell, shownNumberAt, type TrackCell, type TrackReading, type ValueCell } from './track-reading.js';
 export { viewerItem } from './config.js';
+export { MotionPart } from './story.js';
 export type { PickModifiers } from './models/selection.js';
 // a patch of a spec a host applies itself (its description with the edits it keeps), checked as the spec model checks one
 export { SeqPatchOptions } from './models/spec.js';

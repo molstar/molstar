@@ -229,6 +229,8 @@ export class SeqViewer extends ReactiveModel {
    * story step is a cut.
    */
   reducedMotion = false;
+  /** Whether the host asks for reduced motion (a setting of its own app), read at each motion: as the platform's. */
+  hostReducedMotion: () => boolean = () => false;
 
   /** Moves when the issues do, not with each layout: what follows them (a story's SVG export) runs once a change. */
   private readonly _issues = new State<readonly Issue[]>([], sameIssues);
@@ -480,7 +482,7 @@ export class SeqViewer extends ReactiveModel {
     const motion = (this._motion = new ViewerMotion(
       this,
       clock,
-      viewerSpec.story,
+      viewerSpec.story ?? viewerSpec.motion,
       viewerSpec.animation ?? frameAnimation(),
     ));
     const viewports = (this._viewports = new ViewerViewports(view, motion));

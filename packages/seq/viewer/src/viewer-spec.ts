@@ -12,7 +12,7 @@ import type { SeqAnimationPort, SeqHistoryPort } from '@molstar/seq-viewer/ports
 import type { HeaderEntry, SeqViewerRegistryEntry } from './header-entries.js';
 import type { LegendModel } from './legends.js';
 import type { SeqNavigatorsPart } from './navigators.js';
-import type { SeqStoryPart } from './story.js';
+import type { SeqMotionPart, SeqStoryPart } from './story.js';
 import type { SeqViewer, ViewerCommand } from './viewer.js';
 import type { SeqViewerOver } from './viewer-over.js';
 import type {
@@ -188,10 +188,15 @@ export interface SeqViewerSpec {
   readonly animation?: SeqAnimationPort;
   /**
    * Stories and transitions (_spec/composition.md "Composition", Stories and Motion): story steps, a jump's motion and a
-   * step's (`StoryPart` of `@molstar/seq-viewer/story`). None: every jump is a cut, no plan is made, and no story step
-   * can be entered (`seq.viewer.step.none`).
+   * step's (`StoryPart` of `@molstar/seq-viewer/story`). None: no story step can be entered (`seq.viewer.step.none`),
+   * and a jump eases only with `motion`.
    */
   readonly story?: SeqStoryPart;
+  /**
+   * Transitions without stories (`MotionPart` of `@molstar/seq-viewer/headless`): a jump eases, for a host that enters
+   * no story step. `story` has its own. Neither: every jump is a cut, no plan is made.
+   */
+  readonly motion?: SeqMotionPart;
   /**
    * The navigators (_spec/composition.md "Composition", Navigators): their models and their export (`NavigatorsPart` of
    * `@molstar/seq-viewer/navigators`). None: a declared navigator is not drawn, the ruler rail it would replace stays,

@@ -5,7 +5,7 @@
  */
 
 // The sequence feature's chunk (plugin › Sequence): the headless Seq* viewer (composed here from Seq*'s headless
-// entry, never its default spec: no view, no story, no clock of its own), the structure adapter and its link, Seq*'s
+// entry, never its default spec: no view, no story), the structure adapter and its link, Seq*'s
 // history on the plugin's stack, and SeqViewSpec loading. Loaded at the first use of the feature.
 
 import { locationName } from '@molstar/core/util/location-name';
@@ -29,6 +29,7 @@ import {
   type EditStep,
   HoverProvider,
   linkStructure,
+  MotionPart,
   NavigateProvider,
   readArchive,
   type SeqHistory,
@@ -180,7 +181,7 @@ export class SequenceRuntime {
       disposeWithViewer: false,
     };
     // the headless composition (plugin › Sequence, Viewer): the seq runtime and the core's layer types, the models'
-    // behaviors and the editing commands; no UI, no story (a jump is a cut), the plugin's stack
+    // behaviors and the editing commands; no UI, no story; its jumps ease with the camera's; the plugin's stack
     this.viewer = createSeqViewer({
       registry: [{ kind: 'format-runtime', runtime: SeqRuntime }, ...BuiltInRenderRegistry],
       behaviors: [
@@ -192,6 +193,7 @@ export class SequenceRuntime {
       ],
       ports: { assets: () => ({ reader }) },
       history: () => history,
+      motion: MotionPart,
       bindings: BandBindings,
       // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
       // chains named on the ruler's line, one compact row of names and numbers; the rail, its range brush, shown
@@ -209,6 +211,8 @@ export class SequenceRuntime {
           },
         ],
         [viewerItem('pointer.verticalWheel'), 'page'],
+        // a focus moves the camera and the band together (plugin › Sequence, Viewer)
+        [viewerItem('view.jumpMs'), ctx.config.camera.transition.durationMs],
         // no hover and no drag paint on an unobserved residue: nothing was modeled there (plugin › Sequence, Link)
         [viewerItem('selection.unobserved'), 'inert'],
         // Escape is the plugin's (`focus.escape`: the focus first, then the selection; plugin › Focus › Escape): Seq*'s
@@ -216,6 +220,8 @@ export class SequenceRuntime {
         [viewerItem('view.keys'), { 'selection.clear': [], 'lens.close': [] }],
       ],
     });
+    this.viewer.hostReducedMotion = () =>
+      (ctx.settings.device as { reducedMotion?: boolean } | undefined)?.reducedMotion === true;
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
     for (const ref of this.#structures()) this.#known.add(ref);
     this.#offs.push(ctx.engineData.listen((change) => this.#follow(change)));

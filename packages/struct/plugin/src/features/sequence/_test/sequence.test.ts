@@ -345,6 +345,36 @@ describe('the sequence feature', () => {
     });
   });
 
+  it('a focus eases the band over the camera’s time, there and back; a cut under the device’s reduced motion', async () => {
+    const q = await make();
+    await load1tup(q);
+    const v = viewerOf(q);
+    v.resize(1000);
+    await v.settle();
+    const [a] = proteins(v);
+    const { address } = v.view.resolved.value!.sections[0];
+    const drawn = () => v.drawnViewports[address].end - v.drawnViewports[address].start;
+    const going = () => v.view.get(address)!.end - v.view.get(address)!.start;
+    const target = { select: { address: `${a.chain}:${a.observed[0] + 11}`, numbering: 'label' } };
+    expect(v.config.view.jumpMs).toBe(q.config.camera.transition.durationMs);
+    v.draw();
+    const whole = drawn();
+    await ok(q.commands.run('focus.set', { target }));
+    expect([v.moving, going() < whole / 2]).toEqual([true, true]);
+    v.draw();
+    expect(drawn()).toBeGreaterThan(going() * 1.5);
+    await vi.waitFor(() => expect(v.moving).toBe(false));
+    v.draw();
+    expect(drawn()).toBeCloseTo(going());
+    await ok(q.commands.run('focus.clear', {}));
+    expect([v.moving, going()]).toEqual([true, whole]);
+    await vi.waitFor(() => expect(v.moving).toBe(false));
+    v.draw();
+    await ok(q.commands.run('settings.set', { area: 'device', values: { reducedMotion: true } }));
+    await ok(q.commands.run('focus.set', { target }));
+    expect([v.moving, going() < whole / 2]).toEqual([false, true]);
+  });
+
   it('a focus cleared returns the band to where it was; one that moved off the structure too; one lost moves nothing', async () => {
     const q = await make();
     const ref = await load1tup(q);

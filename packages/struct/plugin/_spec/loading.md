@@ -408,8 +408,10 @@ and SeqViewSpec loading work with no UI (a host, a test).
 - **Viewer**: the plugin imports `@molstar/seq-viewer/headless` only (Seq\*'s headless entry: the viewer made with no
   target, the ports' types, the structure link, the core's entries a headless spec lists), never its views or its
   default spec (which lists the UI's parts). The composition is the plugin's: the seq runtime and the core's layer
-  types; the hover, navigate, select, addressing and editing behaviors; no story (a jump is a cut); its assets read as
-  Loading says.
+  types; the hover, navigate, select, addressing and editing behaviors; no story; its assets read as Loading says. Its
+  jumps (a focus, the way back at its end, Fit) ease over the camera's `transition.durationMs`, a cut under reduced
+  motion (the platform's or the device setting's). Why: a focus is one act, and a band that jumped while the camera
+  eased read as two.
 - **The band's structure** (F-SEQ-2): `sequence.show { structure | null }` (`view`, safe) describes a structure to
   Seq\*: each polymer entity a sequence (position `p` is `label_seq_id` `p + 1`; an id the entity lacks an `X`), each
   polymer chain a unit of the complex `/data/structure` (its `label_asym_id`, author chain, operator when the chain has

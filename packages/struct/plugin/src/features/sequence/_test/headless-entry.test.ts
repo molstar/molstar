@@ -19,6 +19,7 @@ describe('@molstar/seq-viewer/headless', () => {
       'DefaultSyncLimits',
       'EditingProvider',
       'HoverProvider',
+      'MotionPart',
       'NavigateProvider',
       'SelectProvider',
       'SeqCoreConfig',
