@@ -24,7 +24,12 @@ interface LammpsUnitStyle {
   dipole?: string;
   electricField?: string;
   density: string;
+  /** To Å */
   scale: number;
+  /** To Å/ps; 1 where the coordinates are left as they are too */
+  velocityScale: number;
+  /** To kcal/mol/Å; 1 where the coordinates are left as they are too */
+  forceScale: number;
 }
 
 export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
@@ -42,6 +47,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     charge: 'unitless',
     density: 'unitless',
     scale: 1.0,
+    velocityScale: 1,
+    forceScale: 1,
   },
   real: {
     mass: 'grams/mole',
@@ -59,6 +66,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     electricField: 'volts/Angstrom',
     density: 'g/cm^3',
     scale: 1.0,
+    velocityScale: 1000,
+    forceScale: 1,
   },
   metal: {
     mass: 'grams/mole',
@@ -76,6 +85,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     electricField: 'volts/Angstrom',
     density: 'g/cm^3',
     scale: 1.0,
+    velocityScale: 1,
+    forceScale: 23.0605,
   },
   si: {
     mass: 'kilograms',
@@ -93,6 +104,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     electricField: 'volts/meter',
     density: 'kg/m^3',
     scale: 1.0, // leave as is
+    velocityScale: 1,
+    forceScale: 1,
   },
   cgs: {
     mass: 'grams',
@@ -110,13 +123,15 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     electricField: 'statvolt/cm',
     density: 'g/cm^3',
     scale: 1.0, // leave as is
+    velocityScale: 1,
+    forceScale: 1,
   },
   electron: {
     mass: 'atomic mass units',
     distance: 'Bohr',
     time: 'femtoseconds',
     energy: 'Hartrees',
-    velocity: 'Bohr/atomic time units',
+    velocity: 'Bohr/femtosecond',
     force: 'Hartrees/Bohr',
     temperature: 'Kelvin',
     pressure: 'Pascals',
@@ -127,6 +142,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     torque: '',
     viscosity: '',
     scale: 0.529177,
+    velocityScale: 529.177,
+    forceScale: 627.5095 / 0.529177,
   },
   micro: {
     mass: 'picograms',
@@ -144,6 +161,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     electricField: 'volt/micrometer',
     density: 'pg/μm^3',
     scale: 1.0, // leave as is
+    velocityScale: 1,
+    forceScale: 1,
   },
   nano: {
     mass: 'attograms',
@@ -161,6 +180,8 @@ export const lammpsUnitStyles: { [key: string]: LammpsUnitStyle } = {
     electricField: 'volt/nanometer',
     density: 'ag/nm^3',
     scale: 10.0,
+    velocityScale: 0.01,
+    forceScale: 0.0143933,
   },
 };
 
@@ -219,9 +240,15 @@ export interface LammpsFrame {
   z: Column<number>;
   /** The box image each atom is in (`ix iy iz`, when dumped): how many box vectors it crossed since the run's start */
   image?: { ix: Column<number>; iy: Column<number>; iz: Column<number> };
+  /** When dumped, in the run's units */
+  velocities?: { vx: Column<number>; vy: Column<number>; vz: Column<number> };
+  /** When dumped, in the run's units */
+  forces?: { fx: Column<number>; fy: Column<number>; fz: Column<number> };
 }
 
 export interface LammpsTrajectoryFile {
+  /** The run's units, when the dump states them (`dump_modify units yes`) */
+  units?: UnitStyle;
   frames: LammpsFrame[];
   times: number[];
   bounds: LammpsBox[];

@@ -129,6 +129,18 @@ namespace GroFormat {
   }
 }
 
+/** The atoms' velocities, nm/ps to Å/ps in the model's order of atoms, made when first asked. */
+function setVelocities(model: Model, { count, vx, vy, vz }: GroAtoms) {
+  const { atomSourceIndex } = model.atomicHierarchy;
+  const ordered = (column: Column<number>) => {
+    const ret = new Float32Array(count);
+    for (let i = 0; i < count; i++) ret[i] = column.value(atomSourceIndex.value(i)) * 10;
+    return ret;
+  };
+  let made: Model.Velocities | undefined;
+  Model.Velocities.set(model, () => (made ??= { vx: ordered(vx), vy: ordered(vy), vz: ordered(vz) }));
+}
+
 // TODO: reuse static model parts when hierarchy is identical
 //       need to pass all gro.structures as one table into createModels
 
@@ -152,6 +164,7 @@ export function trajectoryFromGRO(gro: GroFile): Task<Trajectory> {
           ModelSymmetry.Provider.set(model, ModelSymmetry.fromCell(cell.size, cell.anglesInRadians));
           Model.PeriodicBox.set(model, box);
         }
+        if (gro.structures[i].header.hasVelocities) setVelocities(model, gro.structures[i].atoms);
         models.push(model);
       }
     }

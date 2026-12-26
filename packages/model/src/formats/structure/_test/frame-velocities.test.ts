@@ -7,9 +7,14 @@
 import { describe, expect, it } from 'vitest';
 import { Column } from '@molstar/core/data/db';
 import { parseGRO } from '@molstar/io/reader/gro/parser';
+import { parseLammpsTrajectory } from '@molstar/io/reader/lammps/traj/parser';
 import { parseNctraj } from '@molstar/io/reader/nctraj/parser';
 import { parseTrr } from '@molstar/io/reader/trr/parser';
 import { trajectoryFromGRO } from '@molstar/model/formats/structure/gro';
+import {
+  coordinatesFromLammpsTrajectory,
+  trajectoryFromLammpsTrajectory,
+} from '@molstar/model/formats/structure/lammps-trajectory';
 import { coordinatesFromNctraj } from '@molstar/model/formats/structure/nctraj';
 import { coordinatesFromTrr } from '@molstar/model/formats/structure/trr';
 import { Coordinates, type Frame, Time } from '@molstar/model/model/structure/coordinates';
@@ -130,5 +135,86 @@ describe('the velocities (Å/ps) and forces (kcal/mol/Å) of frames', () => {
     // other coordinates of the same frame keep them; a frame without them has none
     expect(Model.Velocities.get(Model.withAtomicConformation(a, b.atomicConformation))).toBe(velocity);
     expect([Model.Velocities.get(b), Model.Forces.get(b)]).toEqual([undefined, undefined]);
+  });
+
+  describe('LAMMPS dumps', () => {
+    const dump = (columns: string, frames: string[][], units?: string) =>
+      frames
+        .map(
+          (rows, i) =>
+            `${units && i === 0 ? `ITEM: UNITS\n${units}\n` : ''}ITEM: TIMESTEP\n${i}\nITEM: NUMBER OF ATOMS\n${rows.length}\nITEM: BOX BOUNDS pp pp pp\n0 90\n0 90\n0 90\nITEM: ATOMS ${columns}\n${rows.join('\n')}\n`,
+        )
+        .join('');
+    const Columns = 'id type x y z vx vy vz fx fy fz';
+    // atom 2 first: V and F are in the order of the ids
+    const Rows = ['2 1 5 0 0 4 5 6 40 50 60', '1 1 0 0 0 1 2 3 10 20 30'];
+
+    async function read(text: string) {
+      const parsed = await parseLammpsTrajectory(text).run();
+      if (parsed.isError) throw new Error(parsed.message);
+      return parsed.result;
+    }
+
+    // to Å/ps and kcal/mol/Å
+    for (const [style, v, f] of [
+      ['real', 1000, 1],
+      ['metal', 1, 23.0605],
+      ['electron', 529.177, 1185.82],
+      ['nano', 0.01, 0.0143933],
+      ['lj', 1, 1],
+    ] as const) {
+      it(`in ${style} units, by atom id`, async () => {
+        const [frame] = (await coordinatesFromLammpsTrajectory(await read(dump(Columns, [Rows])), style).run()).frames;
+        expectScaled(velocities(frame), V, v);
+        expectScaled(forces(frame), F, f);
+      });
+    }
+
+    it('the units the dump states are its units, whatever was asked', async () => {
+      const file = await read(dump(Columns, [Rows, Rows], 'metal'));
+      const { frames } = await coordinatesFromLammpsTrajectory(file, 'real').run();
+      for (const frame of frames) expectScaled(velocities(frame), V, 1);
+      const nano = await read(dump(Columns, [Rows], 'nano'));
+      const model = (await trajectoryFromLammpsTrajectory(nano).run()).representative;
+      expect([...(model.atomicConformation.x as Float32Array)]).toEqual([0, 50]);
+    });
+
+    it("are on each frame's model, also when its atoms change; a dump without them has none", async () => {
+      const file = await read(dump(Columns, [Rows, ['3 1 0 0 0 7 8 9 70 80 90']], 'metal'));
+      const trajectory = await trajectoryFromLammpsTrajectory(file).run();
+      const vx = [0, 1].map((i) => Model.Velocities.get(trajectory.getFrameAtIndex(i) as Model)?.vx);
+      expect(vx.map((a) => [...(a as Float32Array)])).toEqual([[1, 4], [7]]);
+      const none = (await trajectoryFromLammpsTrajectory(await read(dump('id type x y z', [['1 1 0 0 0']]))).run())
+        .representative;
+      expect([Model.Velocities.get(none), Model.Forces.get(none)]).toEqual([undefined, undefined]);
+    });
+  });
+
+  it("GRO: from nm/ps, on the model in its order of atoms, with each frame's own", async () => {
+    const row = (residue: string, atom: string, i: number, v?: number) =>
+      `${residue}${atom.padStart(5)}${`${i}`.padStart(5)}${`   0.${i}00   0.000   0.000`}${v === undefined ? '' : `  ${v.toFixed(4)}  0.0000 -0.5000`}\n`;
+    const frame = (v?: number) =>
+      `t\n3\n${row('    1SOL  ', 'OW', 1, v)}${row('    2ALA  ', 'N', 2, v && v + 1)}${row('    3SOL  ', 'OW3', 3, v && v + 2)}   3.0   3.0   3.0\n`;
+    const load = async (text: string) => {
+      const parsed = await parseGRO(text).run();
+      if (parsed.isError) throw new Error(parsed.message);
+      const trajectory = await trajectoryFromGRO(parsed.result).run();
+      return Array.from({ length: trajectory.frameCount }, (_, i) => trajectory.getFrameAtIndex(i) as Model);
+    };
+    const models = await load(frame(1) + frame(4));
+    /** Each atom's velocity by its name */
+    const byName = (m: Model) => {
+      const v = Model.Velocities.get(m)!;
+      const names = m.atomicHierarchy.atoms.label_atom_id;
+      return Object.fromEntries(Array.from(v.vx, (x, i) => [names.value(i), [x, v.vy[i], v.vz[i]]]));
+    };
+    // the model has the waters together
+    expect(Array.from(models[0].atomicHierarchy.atomSourceIndex.toArray())).toEqual([0, 2, 1]);
+    expect(models.map(byName)).toEqual([
+      { OW: [10, 0, -5], N: [20, 0, -5], OW3: [30, 0, -5] },
+      { OW: [40, 0, -5], N: [50, 0, -5], OW3: [60, 0, -5] },
+    ]);
+    expect(Model.Velocities.get(models[0])).toBe(Model.Velocities.get(models[0]));
+    expect(Model.Velocities.get((await load(frame()))[0])).toBeUndefined();
   });
 });

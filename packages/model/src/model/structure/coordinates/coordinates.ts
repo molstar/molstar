@@ -43,14 +43,14 @@ export interface Frame {
     readonly xyzOrdering: Frame['xyzOrdering'];
   };
 
-  /** In Å/ps, when the file has them (of a run in reduced units, as in the file); the file's order of atoms */
+  /** In Å/ps, when the file has them (as in the file for a run in reduced units, or LAMMPS's si, cgs or micro); the file's order of atoms */
   readonly velocities?: {
     readonly vx: ArrayLike<number>;
     readonly vy: ArrayLike<number>;
     readonly vz: ArrayLike<number>;
   };
 
-  /** In kcal/mol/Å, when the file has them (of a run in reduced units, as in the file); the file's order of atoms */
+  /** In kcal/mol/Å, when the file has them (as in the file for a run in reduced units, or LAMMPS's si, cgs or micro); the file's order of atoms */
   readonly forces?: {
     readonly fx: ArrayLike<number>;
     readonly fy: ArrayLike<number>;

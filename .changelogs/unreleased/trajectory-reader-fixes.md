@@ -28,8 +28,9 @@
 - [5.x] AMBER topologies: elements from the file's atomic numbers (`PrmtopFile.atomicNumber`), not guessed from the
   names
 - [5.x] Show the bonds a coarse-grained (Martini) topology lists: the distance limits of atoms hid them; up to 10 Å now
-- Add `Model.Velocities` (Å/ps) and `Model.Forces` (kcal/mol/Å): those of a trajectory's frame, whenever its TRR or
-  AMBER NetCDF file has them; they were dropped
+- Add `Model.Velocities` (Å/ps) and `Model.Forces` (kcal/mol/Å): those of a trajectory's frame, whenever its TRR, AMBER
+  NetCDF or LAMMPS dump file has them, and a GRO file's velocities; they were dropped
+- LAMMPS dumps that state their units (`dump_modify units yes`, `LammpsTrajectoryFile.units`) are read in them
 - Add `Model.FrameTime`: when a trajectory's frame was saved, with its simulation step when the file has it
 
 ## Graphics
@@ -38,4 +39,6 @@
 
 ## Plugin
 
+- `CoordinatesFromLammpstraj` has `unitsStyle`, as the transforms of LAMMPS trajectories and data: for a dump that does
+  not state its units (default `real`)
 - [5.x] Fix the colors of a `CustomElementProperty` with a value per frame staying at the first frame's

@@ -157,7 +157,23 @@ export function lammpsFrameCoordinates(
   return { x, y, z, unwrapped: { x: ux, y: uy, z: uz } };
 }
 
-function getFrame(file: LammpsTrajectoryFile, index: number, atoms: FrameAtoms, scale: number): Frame {
+/** The units the dump states, else those asked for: a dump seldom states them. */
+function getUnits(file: LammpsTrajectoryFile, unitsStyle: UnitStyle) {
+  return lammpsUnitStyles[file.units ?? unitsStyle];
+}
+
+type Units = ReturnType<typeof getUnits>;
+
+/** A column of the frame in atom id order, times `scale`. */
+function getOrdered(column: Column<number>, { count, order }: FrameAtoms, scale: number) {
+  const ret = new Float32Array(count);
+  for (let j = 0; j < count; j++) ret[order ? order[j] : j] = column.value(j) * scale;
+  return ret;
+}
+
+function getFrame(file: LammpsTrajectoryFile, index: number, atoms: FrameAtoms, units: Units): Frame {
+  const { scale, velocityScale, forceScale } = units;
+  const { velocities: v, forces: f } = file.frames[index];
   const box = file.bounds[index];
   const { x, y, z, unwrapped } = lammpsFrameCoordinates(file.frames[index], box, scale, atoms);
   // the frame's simulation box (model.md §4 "Periodic frames"): with its corner, which LAMMPS need not put at 0
@@ -169,6 +185,24 @@ function getFrame(file: LammpsTrajectoryFile, index: number, atoms: FrameAtoms, 
     z,
     ...(periodic ? { cell: periodic.cell, box: periodic.box } : {}),
     ...(periodic && unwrapped ? { unwrapped: { ...unwrapped, xyzOrdering: { isIdentity: true } } } : {}),
+    ...(v
+      ? {
+          velocities: {
+            vx: getOrdered(v.vx, atoms, velocityScale),
+            vy: getOrdered(v.vy, atoms, velocityScale),
+            vz: getOrdered(v.vz, atoms, velocityScale),
+          },
+        }
+      : {}),
+    ...(f
+      ? {
+          forces: {
+            fx: getOrdered(f.fx, atoms, forceScale),
+            fy: getOrdered(f.fy, atoms, forceScale),
+            fz: getOrdered(f.fz, atoms, forceScale),
+          },
+        }
+      : {}),
     xyzOrdering: { isIdentity: true },
     time: Time(file.times[index], 'step'),
     step: file.times[index],
@@ -179,14 +213,17 @@ function getCoordinates(file: LammpsTrajectoryFile, frames: Frame[]) {
   return Coordinates.create(frames, Time(file.deltaTime, 'step'), Time(file.timeOffset, 'step'));
 }
 
-/** The dump's frames as coordinates of a topology: an error when they do not all have the same atoms. */
+/**
+ * The dump's frames as coordinates of a topology: an error when they do not all have the same atoms. `unitsStyle` holds
+ * where the dump does not state its units.
+ */
 export function coordinatesFromLammpsTrajectory(
   file: LammpsTrajectoryFile,
   unitsStyle: UnitStyle = 'real',
 ): Task<Coordinates> {
   return Task.create('Parse Lammps Trajectory', async (ctx) => {
     await ctx.update('Converting to coordinates');
-    const scale = lammpsUnitStyles[unitsStyle].scale;
+    const units = getUnits(file, unitsStyle);
     const frames: Frame[] = [];
     let first: FrameAtoms | undefined;
     for (let i = 0, il = file.frames.length; i < il; ++i) {
@@ -197,7 +234,7 @@ export function coordinatesFromLammpsTrajectory(
           `Frame ${i + 1} (step ${file.times[i]}) of the LAMMPS dump has other atoms than its first frame: they cannot all be the coordinates of one topology. Opened on its own, the dump shows each frame's atoms.`,
         );
       }
-      frames.push(getFrame(file, i, atoms, scale));
+      frames.push(getFrame(file, i, atoms, units));
     }
     return getCoordinates(file, frames);
   });
@@ -305,7 +342,7 @@ async function getFrameModel(
  * frame: consecutive frames with the same atoms share a topology, any other frame starts one of its own.
  */
 async function getTrajectory(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsStyle: UnitStyle) {
-  const scale = lammpsUnitStyles[unitsStyle].scale;
+  const units = getUnits(mol, unitsStyle);
   const format = LammpsTrajectoryFormat.create(mol);
   const size = mol.frames.length;
   const models: Model[] = [];
@@ -321,9 +358,9 @@ async function getTrajectory(mol: LammpsTrajectoryFile, ctx: RuntimeContext, uni
     for (let i = start; i < size; i++) {
       if (i > start) atoms = getFrameAtoms(mol.frames[i]);
       if (!haveSameAtoms(shared, atoms)) break;
-      frames.push(getFrame(mol, i, atoms, scale));
+      frames.push(getFrame(mol, i, atoms, units));
     }
-    const model = await getFrameModel(mol, start, shared, frames[0], format, scale, ctx);
+    const model = await getFrameModel(mol, start, shared, frames[0], format, units.scale, ctx);
     const trajectory = Model.trajectoryFromModelAndCoordinates(model, getCoordinates(mol, frames));
     if (frames.length === size) return trajectory;
 

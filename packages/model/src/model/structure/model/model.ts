@@ -308,7 +308,7 @@ export namespace Model {
 
   const VelocitiesProp = '__Velocities__';
   export type Velocities = NonNullable<Frame['velocities']>;
-  /** The atoms' velocities in a frame from coordinates, in Å/ps, when its file has them (`Frame.velocities`). */
+  /** The atoms' velocities in Å/ps, when the file has them: a frame's from coordinates (`Frame.velocities`), GRO's. */
   export const Velocities = {
     get(model: Model): Velocities | undefined {
       return (model._dynamicPropertyData[VelocitiesProp] as (() => Velocities) | undefined)?.();
