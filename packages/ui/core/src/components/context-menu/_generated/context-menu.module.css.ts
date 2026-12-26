@@ -23,6 +23,7 @@ export const classes = {
 defineStyles('components/context-menu/context-menu.module.css', `@layer msui.components {
 .msui-context-menu-menu {
   --msui-icon-size: var(--msui-icon-sm);
+  --msui-icon-slack: calc((var(--msui-icon-slot) - var(--msui-icon-size)) / 2);
   z-index: var(--msui-z-overlay);
   min-width: 180px;
   max-width: min(320px, var(--msui-float-width, 320px));
@@ -73,6 +74,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
 
   [data-icons] & {
     grid-template-columns: var(--msui-icon-slot) auto 1fr;
+    padding-inline-start: calc(var(--msui-inner) - var(--msui-icon-slack));
   }
 
   & > :last-child {
@@ -183,7 +185,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   line-height: var(--msui-leading-xs);
 
   [data-icons] & {
-    padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
+    padding-inline-start: calc(var(--msui-inner) - var(--msui-icon-slack) + var(--msui-indent));
   }
 
   &[data-first] {

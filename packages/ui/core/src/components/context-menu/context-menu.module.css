@@ -10,6 +10,7 @@
 .menu {
   /* Its icons mark commands: the small size (styles §4.1), centered in a 16px slot that keeps the labels' column. */
   --msui-icon-size: var(--msui-icon-sm);
+  --msui-icon-slack: calc((var(--msui-icon-slot) - var(--msui-icon-size)) / 2);
 
   position: fixed;
   /* its corner at the window's, moved by its transform (a popover's centering and frame dropped) */
@@ -71,8 +72,11 @@
   color: var(--msui-text);
   text-align: left;
 
+  /* an icon smaller than its slot stands in the slot's middle: the side gives back what that leaves beside it, so the
+     icon is as far from its side as a key from the other */
   [data-icons] & {
     grid-template-columns: var(--msui-icon-slot) auto 1fr;
+    padding-inline-start: calc(var(--msui-inner) - var(--msui-icon-slack));
   }
 
   /* a key, a value, a check: at the row's end */
@@ -208,7 +212,7 @@
   line-height: var(--msui-leading-xs);
 
   [data-icons] & {
-    padding-inline-start: calc(var(--msui-inner) + var(--msui-indent));
+    padding-inline-start: calc(var(--msui-inner) - var(--msui-icon-slack) + var(--msui-indent));
   }
 
   &[data-first] {

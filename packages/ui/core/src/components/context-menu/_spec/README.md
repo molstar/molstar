@@ -21,7 +21,8 @@ it is (`hint`), a group's heading in place of its separator (`heading`), a reaso
 (`disabled: true`), and a check that follows a state while open (`on` as a state). Why: two implementations drifted, and
 the toolbar's had no menu aim (its flyouts closed under a diagonal move). **Its width** is its longest label's, up to
 320 px: past that a row's quiet text (a value, `hint`) wraps first, at its end, then its label; a key (`kbd`) never
-does. A row grows with its lines. Why: a value of a sentence made a menu as wide as the window.
+does. An icon, smaller than its slot, is as far from the menu's side as a key from the other (`--msui-icon-slack` taken
+off the row's side). A row grows with its lines. Why: a value of a sentence made a menu as wide as the window.
 
 **A row is an action** (action §1) and where it goes (`id`, `separated`, `hint`, `items`): what it says of itself is the
 action's, read as the menu opens and followed where it is a state. One that names a command nobody registered is left
