@@ -57,6 +57,8 @@ describe('the bottom row beside a docked column in Chromium', () => {
     const parts: [string, Box][] = [['status', m.status]];
     m.chips.forEach((c, i) => c.box && parts.push([`chip ${i}`, c.box]));
     parts.push(['corner', m.tools]);
+    // over the whole row: its lines come and go, and grow, without covering a message's buttons
+    if (m.label) expect.soft(m.label.bottom).toBeLessThanOrEqual(Math.min(m.status.top, m.tools.top));
     for (let i = 0; i < parts.length; i++) {
       const [name, box] = parts[i];
       expect.soft(box.left, `${name} in the free room`).toBeGreaterThanOrEqual(m.docked);

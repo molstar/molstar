@@ -5,10 +5,11 @@ rules the code relies on and why.
 
 ## 1. The action
 
-- **One action at the end** (`action`, action §1: its own, or a command's read through `source`), its label in the
-  accent color, only it a button; set defaults (`onReset`) in the icon slot, a quiet `info` line, a lesser `secondary`
-  action before it (an action too; with a `reason` it cannot run: `aria-disabled`, said, a press does nothing; Clear all
-  with nothing to clear). Enter in a one-line field of the block applies it.
+- **One action at the end** (`action`, action §1: its own, or a command's read through `source`), on the accent's fill
+  as a primary `Button`; set defaults (`onReset`) in the icon slot, a quiet `info` line, a lesser `secondary` action
+  before it on the control fill (styles §8.5: words that can be pressed; an action too; with a `reason` it cannot run:
+  `aria-disabled`, said, a press does nothing; Clear all with nothing to clear). Enter in a one-line field of the block
+  applies it.
 - **`secondary.shown`**: while false the lesser action is not drawn (an action on a result, only while there is one);
   default drawn.
 - **`dismiss`**: an icon button (Lucide `x`, ghost: no fill, subtle until hovered or focused) right after the info
@@ -23,8 +24,9 @@ rules the code relies on and why.
 
 ## 2. Disabled, and why
 
-- **`busy`**: a spinner, the action `disabled`; the `secondary` one works still, its own `reason` alone saying when it
-  cannot. Why: Copy or Clear acts on what is there, not on the run; one that waits for the run says so.
+- **At work** (its action's `busy`, or the block's own): marked and inert (action §5), the focus kept: Enter in a field
+  started it, and the next Tab goes on from there. The `secondary` one works still, its own `reason` alone saying when
+  it cannot. Why: Copy or Clear acts on what is there, not on the run; one that waits for the run says so.
 - **A `reason`** (the action's): why it cannot run now, in its tooltip on hover and on keyboard focus (`data-tip`, the
   reason in place of `title`) and as its accessible description (`aria-describedby` a visually hidden node; ARIA's
   `aria-description` is not yet read everywhere); it is `aria-disabled`, not `disabled`, so it keeps the focus and the

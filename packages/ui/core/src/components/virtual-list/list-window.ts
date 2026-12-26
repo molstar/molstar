@@ -217,7 +217,12 @@ export function listWindow(options: {
         if (t !== top.value) {
           // A jump, not a motion: no speed (the margin ahead stays what it is at rest).
           lastTop = t;
-          if (viewport) viewport.scrollTop = t;
+          if (viewport) {
+            viewport.scrollTop = t;
+            // The first row asked for while it is not shown: no scroll comes (it is at 0 there), so what keeps its place
+            // for when it is back (the view, shell §3.1) hears one here.
+            if (viewport.scrollTop === 0) viewport.dispatchEvent(new Event('scroll'));
+          }
           // Now, not at the scroll event: the row is in the DOM when this returns (a tree's keyboard focuses it next).
           top.offer(t);
         }

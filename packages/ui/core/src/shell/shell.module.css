@@ -559,12 +559,12 @@
   box-shadow: var(--msui-float);
 }
 
-/* The main area's top right corner no docked part covers (`--msui-shell-free-*`): Put back, then what the parts put
-   there (the rail's toggle). */
+/* The top right corner of the content's share (`--msui-shell-corner-*`, the model's: shell §2.1, The corner): Put back,
+   then what the parts put there (the rail's toggle). */
 .corner {
   position: absolute;
-  top: calc(var(--msui-shell-free-top) + var(--msui-surface-pad));
-  right: calc(var(--msui-shell-free-right) + var(--msui-surface-pad));
+  top: calc(var(--msui-shell-corner-top, 0px) + var(--msui-surface-pad));
+  right: calc(var(--msui-shell-corner-right, 0px) + var(--msui-surface-pad));
   z-index: 1;
   display: flex;
   gap: var(--msui-space-1);
@@ -604,6 +604,14 @@
     border-radius: 50%;
     background: var(--msui-accent);
   }
+}
+
+/* On a small icon button (20 px, its glyph 4 px from the edge) the dot is a unit and a quarter at the button's corner,
+   clear of the glyph: at the rail's inset it covered half of it. */
+.shell button[data-changed][data-icon-only]::before {
+  top: calc(-0.25 * var(--msui-unit));
+  right: calc(-0.25 * var(--msui-unit));
+  width: calc(1.25 * var(--msui-unit)); /* 5 */
 }
 
 /* Forced colors drop the accent's background: the dot in the text's system color. */

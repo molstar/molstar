@@ -6,8 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, isState, type ReadonlyState } from '@molstar/core/reactive';
-import { type Child, type MaybeReactive, Show } from '../../dom/index.js';
+import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
+import { type Child, heard, type MaybeReactive, setAttr, Show } from '../../dom/index.js';
 import { held } from '../../state.js';
 import {
   type Action,
@@ -21,10 +21,11 @@ import {
   readAction,
 } from '../action/action.js';
 import type { IconOrNode, IconRef } from '../icon/icon.js';
-import { IconOnDemand as Icon } from '../icon/icon-on-demand.js';
+import { IconOnDemand as Icon, iconOf } from '../icon/icon-on-demand.js';
 import { lucideChevronDown } from '../icon/_generated/lucide/chevron-down.js';
-import { lucideLoaderCircle } from '../icon/_generated/lucide/loader-circle.js';
 import { lucideX } from '../icon/_generated/lucide/x.js';
+import { spinnerShown } from '../working/timing.js';
+import { workingLook } from '../working/working.js';
 import { classes } from './_generated/button.module.css.js';
 
 /**
@@ -75,9 +76,9 @@ interface ButtonLook {
    */
   rowState?: MaybeReactive<boolean | undefined>;
   /**
-   * A row's async state (styles §8.5): from the press until its work settles (`Pending`), a spinner in place of its
-   * icon, inert to a press but focusable (`aria-disabled`), `aria-busy`, and shown in a row while idle (a state of the
-   * row, `data-row-state`).
+   * Work of the button's that is no action's (an action says its own, action §5): from the press until it settles
+   * (`Pending`), marked and inert to a press but focusable (`aria-disabled`, `aria-busy`), a spinner after a wait, and
+   * shown in a row while idle (a state of the row, `data-row-state`).
    */
   busy?: MaybeReactive<boolean | undefined>;
   /** Stretches across its container (the apply button ending a form). */
@@ -156,32 +157,52 @@ function actionButton(props: ButtonLook & ButtonAction): Child {
         ...(words === undefined && !given['aria-label'] ? { 'aria-label': of(actionName) } : {}),
         'aria-keyshortcuts': of((n) => actionKeys(n)?.aria),
         reason: of((n) => n.reason),
+        ...(live && !given['aria-description'] ? { 'aria-description': of((n) => n.failed) } : {}),
         pressed: of((n) => n.on),
       },
-      (at) => reader.press(at),
-      live && !given.icon ? derive(now, (n) => !n?.icon) : undefined,
+      {
+        press: (at) => reader.press(at),
+        ...(live
+          ? {
+              now,
+              ...(given.icon ? {} : { iconless: derive(now, (n) => !n?.icon) }),
+            }
+          : {}),
+      },
     );
   };
   // one that may read as none (a command's, or what a part read of one) is drawn while it is there (action §2)
   return 'now' in action || isCommandAction(action) ? <Show when={derive(now, (n) => !!n)}>{button}</Show> : button();
 }
 
-/** The button; `press`: its action's (it knows whether it runs), after `onClick`; `iconless`: its icon's slot is empty. */
-function draw(props: ButtonLook & ButtonPress, press?: (at: HTMLElement) => void, iconless?: ReadonlyState<boolean>) {
+/** What a button takes of its action. */
+interface OwnPress {
+  /** Its press (it knows whether it runs), after `onClick`. */
+  press(at: HTMLElement): void;
+  /** As it is now, for one that changes. */
+  readonly now?: ReadonlyState<ActionNow | undefined>;
+  /** Its icon's slot is empty. */
+  readonly iconless?: ReadonlyState<boolean>;
+}
+
+/** Works, and takes no other press meanwhile (action §5). */
+const holds = (n: ActionNow | undefined) => !!n?.busy && !n.again;
+
+function draw(props: ButtonLook & ButtonPress, own?: OwnPress) {
   const reason = props.reason;
-  const busy = props.busy === undefined ? undefined : held(props.busy, false);
-  const rowState =
-    busy === undefined
-      ? props.rowState
-      : props.rowState === undefined
-        ? busy
-        : derive([busy, held(props.rowState, false)], (b, r) => !!(b || r));
+  const given = props.busy === undefined ? undefined : (held(props.busy, false) as ReadonlyState<boolean>);
+  const now = own?.now;
+  const busy = now ? derive([now, given ?? NotBusy], (n, g) => !!(n?.busy || g)) : given;
+  const spinning = busy && spinnerShown(busy);
+  const rowState = props.rowState === undefined ? undefined : held(props.rowState, false);
   // greyed and inert to a press, but focusable (`aria-disabled`): a reason, or busy (a keyboard's press keeps its focus
   // through the work; native `disabled` would drop it to the page's body)
   const blocked =
     reason === undefined && busy === undefined
       ? undefined
-      : derive([held(reason, undefined), busy ?? held(false, false)], (r, b) => (r || b ? 'true' : undefined));
+      : derive([held(reason, undefined), now ?? NoAction, given ?? NotBusy], (r, n, g) =>
+          r || g || holds(n) ? 'true' : undefined,
+        );
   const tip =
     reason === undefined
       ? props.title
@@ -202,7 +223,15 @@ function draw(props: ButtonLook & ButtonPress, press?: (at: HTMLElement) => void
   ]
     .filter(Boolean)
     .join(' ');
-  return (
+  const slot =
+    props.icon === undefined
+      ? undefined
+      : ((
+          <span class={classes.icon} hidden={own?.iconless}>
+            {iconOf(props.icon)}
+          </span>
+        ) as HTMLElement);
+  const button = (
     <button
       {...dataAttributes(props)}
       type="button"
@@ -228,45 +257,46 @@ function draw(props: ButtonLook & ButtonPress, press?: (at: HTMLElement) => void
       aria-disabled={blocked}
       aria-keyshortcuts={props['aria-keyshortcuts']}
       disabled={props.disabled}
-      aria-busy={busy === undefined ? undefined : derive(busy, (b) => (b ? 'true' : undefined))}
       aria-pressed={props.pressed}
       aria-expanded={props['aria-expanded']}
       aria-controls={props['aria-controls']}
       aria-haspopup={props['aria-haspopup']}
-      data-row-state={rowState === undefined ? undefined : derive(held(rowState, false), (v) => (v ? '' : undefined))}
+      data-row-state={busy || !rowState ? undefined : derive(rowState, (v) => (v ? '' : undefined))}
       onClick={(e: MouseEvent) => {
-        if (busy?.value) return;
-        if (press) {
+        if (given?.value) return;
+        if (own) {
           props.onClick?.(e);
-          return press(e.currentTarget as HTMLElement);
+          return own.press(e.currentTarget as HTMLElement);
         }
         if (reason !== undefined && held(reason, undefined).value) return;
         props.onClick?.(e);
       }}
     >
-      {props.icon !== undefined ? (
-        <span class={classes.icon} hidden={iconless}>
-          {busy === undefined ? (
-            iconOf(props.icon)
-          ) : (
-            // the spinner in the icon's place while busy, the same box (nothing moves); the icon kept, only hidden
-            // (a node made once, a region of the host's: drawn again, it would be empty)
-            <>
-              <span class={classes.iconPart} hidden={busy}>
-                {iconOf(props.icon)}
-              </span>
-              <Show when={busy}>{() => <Icon name={lucideLoaderCircle} class={classes.spin} />}</Show>
-            </>
-          )}
-        </span>
-      ) : null}
+      {slot ?? null}
       {props.children}
     </button>
-  );
+  ) as HTMLElement;
+  if (busy) {
+    workingLook(button, {
+      busy,
+      shown: spinning!,
+      ...(now ? { progress: derive(now, (n) => n?.progress) } : {}),
+      ...(slot ? { slot } : {}),
+      ...(own?.iconless ? { iconless: own.iconless } : {}),
+    });
+    // as the look's: written when they change, no binding of every button
+    const mark = () => {
+      setAttr(button, 'data-row-state', !!(busy.value || spinning!.value || rowState?.value));
+      setAttr(button, 'data-failed', !!now?.value?.failed);
+    };
+    heard([busy, spinning!, ...(rowState ? [rowState] : []), ...(now ? [now] : [])], mark);
+    mark();
+  }
+  return button;
 }
 
-/** A registered icon's name drawn as its `Icon`, a node as it is. */
-const iconOf = (icon: IconOrNode): Child => (typeof icon === 'string' ? <Icon name={icon as IconRef} /> : icon);
+const NotBusy: ReadonlyState<boolean> = new State(false);
+const NoAction: ReadonlyState<ActionNow | undefined> = new State<ActionNow | undefined>(undefined);
 
 export interface OverlayButtonProps {
   /** The accessible name and the tooltip (required: the chip shows an icon only). */

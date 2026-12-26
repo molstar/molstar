@@ -22,8 +22,6 @@ const Apart = /(?:^|\/)(?:_test|_stories|testing)\//;
 
 /** What a module does as it loads that only its own exports need: with none of them used, a page loses nothing. */
 const OwnUse = {
-  // its patterns, put together
-  'components/markdown/markdown.ts': /^const \w+ = (?:new RegExp|\[|\(\(\) =>)/,
   // a test setup drops its words
   'dom/announce.ts': /^\(globalThis as .*TestResets\]/,
   // the frame lane runs what its watches mark

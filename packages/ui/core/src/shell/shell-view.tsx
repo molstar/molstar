@@ -25,11 +25,14 @@ import {
   runInScope,
   Show,
   setAttr,
+  setStyle,
   watch,
 } from '../dom/index.js';
 import { isRtl } from '../dom/focus.js';
 import { classes } from './_generated/shell.module.css.js';
+import { stackShift } from './bands.js';
 import { layoutIndex } from './layout.js';
+import { UnmeasuredArea } from './shell-types.js';
 import { type PanePort, type ShellModel } from './shell-model.js';
 import { DockTree } from './dock-tree.js';
 import { Region } from './region-view.js';
@@ -286,6 +289,13 @@ export function ShellView(props: ShellViewProps) {
       </>
     ) as Node,
   );
+  const corner = (
+    <div class={classes.corner} data-msui-shell-corner="">
+      <PutBack shell={shell} />
+      {slot(host, views, 'corner')}
+    </div>
+  ) as HTMLElement;
+  placeCorner(shell, corner);
   // Over the main area, in it in every mode, in the order Tab and F6 take: the parts' (windows), the folded bottom
   // group's button (the desktop's), what covers them (a maximized pane, a page), the corner.
   mainArea.append(
@@ -294,15 +304,37 @@ export function ShellView(props: ShellViewProps) {
         {slot(host, views, 'main')}
         <Show when={derive(compact, (c) => !c)}>{() => <BottomHandle shell={shell} />}</Show>
         {slot(host, views, 'cover')}
-        <div class={classes.corner}>
-          <PutBack shell={shell} />
-          {slot(host, views, 'corner')}
-        </div>
+        {corner}
       </>
     ) as Node,
   );
   return root;
 }
+
+/**
+ * The corner's place (shell §2.1, The corner): the content's share's, past the bands and an open band's own buttons; past
+ * the docked parts alone while a page or another pane has the main area. Its width is told to the content, which keeps clear of it.
+ */
+function placeCorner(shell: ShellModel, el: HTMLElement): void {
+  // a shell may have no bands (shell §2.2)
+  const bands = shell.hasPart('bands') ? [shell.bands.geometry] : [];
+  watch([shell.contentRect, shell.dockedInsets, ...bands, shell.maximized, shell.page, shell.area], () => {
+    const m = shell.maximized.value;
+    let { top, right } = shell.dockedInsets.value;
+    if (!shell.page.value && (!m || m === 'content')) {
+      const at = shell.contentRect.value;
+      const past = bands.length ? stackShift(shell, 'top-right') : { x: 0, y: 0 };
+      top = at.y + past.y;
+      right = (shell.area.value.width || UnmeasuredArea.width) - at.x - at.width + past.x;
+    }
+    setStyle(el, '--msui-shell-corner-top', `${top}px`);
+    setStyle(el, '--msui-shell-corner-right', `${right}px`);
+  });
+  observeResize(el, () => shell.setCornerChrome(el.offsetWidth > 0 ? el.offsetWidth + CornerGap : 0));
+}
+
+/** What the content keeps from the corner (px). */
+const CornerGap = 8;
 
 /**
  * The focus after the view over the content went (shell §4): the content's group when it shows, else what shows in its

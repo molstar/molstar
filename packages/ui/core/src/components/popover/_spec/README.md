@@ -23,6 +23,8 @@ and says when it ends. Code comments cite its sections (`popover §1`).
 - **It ends with its anchor and with its UI**: either out of the document is told once (`gone`), and whoever opened it
   closes it. Closed so with the focus in it, the focus goes to the nearest thing left around the anchor that takes one.
   Why: a menu over nothing, its keys still taken.
+- **A `Popover` takes the focus**: its first control, or itself while it has none (a view still loading). Why: with the
+  focus left on the button, Tab went past a panel opened by the keyboard.
 - **Its root is its anchor's** (`floatMount`): the nearest `.msui-root` in the anchor's own document or shadow root (a
   root outside the shadow has no styles in it). For an anchor outside any, one is made in the body or the shadow root
   with the theme around the anchor, and taken away with it. Why: without a root there is no reset and there are no
@@ -60,3 +62,10 @@ and says when it ends. Code comments cite its sections (`popover §1`).
   (`data-float-away`), not `hidden`, as a field scrolled out of its panel. Why: `hidden` drops the focus to the page,
   and a wheel over a panel lost a half-typed value. A menu closes instead, the focus back on its button (`away`). Ended
   meanwhile, it is unmarked: an element kept and floated again (one card for every item) is drawn.
+
+## 4. The press that closes it
+
+`dismissable` closes on a press outside. Where that closed a menu or a list (`tab`), `pressClosedMenu()` is true until
+its click has come (a touch's comes late) or the next press. A surface that draws what it is clicked on (a canvas) asks
+before its click does anything; a drag is still a drag, and a control elsewhere takes its press. Why: a person closing a
+menu over a picture aimed at nothing in it, and lost their view or their selection.

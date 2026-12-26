@@ -1,0 +1,77 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A working control's spinner (action §5): in its icon's box, the icon hidden, or over its words, the words transparent,
+   so nothing moves; after a form row's words, in the room there. */
+.spinner {
+  display: inline-flex;
+
+  & > svg {
+    animation: spin 900ms linear infinite;
+  }
+
+  /* how far it is: a ring filled so far, still */
+  &[data-progress] {
+    width: var(--msui-icon-size, var(--msui-icon));
+    height: var(--msui-icon-size, var(--msui-icon));
+    background: conic-gradient(currentColor var(--msui-progress), color-mix(in srgb, currentColor, transparent 75%) 0);
+    /* its outer edge by the mask too: a corner's shape is the theme's */
+    mask: radial-gradient(
+      closest-side,
+      transparent calc(100% - 2.5px),
+      #000 calc(100% - 2px) calc(100% - 0.5px),
+      transparent
+    );
+
+    & > svg {
+      display: none;
+    }
+  }
+}
+
+/* whatever box its icon has there */
+[data-spinner="slot"] > :not(.spinner) {
+  display: none !important;
+}
+
+/* (`:where`: a control placed by its caller keeps its place) */
+:where([data-spinner="over"]) {
+  position: relative;
+}
+
+[data-spinner="over"] > .spinner {
+  position: absolute;
+  inset: 0;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
+  color: var(--msui-text-muted);
+}
+
+/* whatever its state's color */
+[data-spinner="over"] {
+  color: transparent !important;
+}
+
+[data-spinner="after"] > .spinner {
+  --msui-icon-size: var(--msui-icon-sm);
+
+  margin-inline-start: var(--msui-space-1);
+  vertical-align: middle;
+  color: var(--msui-text-muted);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner > svg {
+    animation-duration: 2.7s;
+  }
+}

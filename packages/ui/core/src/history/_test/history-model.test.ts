@@ -633,6 +633,35 @@ describe('HistoryModel, its limits (history §5)', () => {
     expect(h.limits).toMatchObject({ capacity: 1, checkpoints: 1 });
     expect(h.steps.value).toHaveLength(1);
   });
+
+  it('a capacity of 0 keeps no step: nothing to undo, and a run that fails is still taken back', async () => {
+    const s = store({ a: 0 });
+    const h = new HistoryModel({ ...s.port }, { capacity: 0 });
+    expect(await h.run('one', person, async () => s.set('a', 1))).toMatchObject({ failed: false });
+    expect(h.steps.value).toEqual([]);
+    expect(h.undoBlocked.value?.code).toBe('nothing-to-undo');
+    const failing = h.run('two', person, async () => {
+      s.set('a', 2);
+      throw new Error('no');
+    });
+    await expect(failing).rejects.toThrow('no');
+    expect(s.get().a).toBe(1);
+  });
+
+  it('limits that are its own already, once bounded, tell nothing: set as the steps change, they settle', async () => {
+    const s = store({ a: 0 });
+    const h = new HistoryModel(s.port);
+    let told = 0;
+    // (stops itself: a cycle is told a million times)
+    const sub = h.steps.subscribe(() => {
+      if (++told < 50) h.setLimits({ checkpoints: 4321, maxRuns: Number.NaN });
+    });
+    expect(h.limits).toEqual({ capacity: 100, checkpoints: 100, maxRedo: 100, maxRuns: 1000 });
+    expect(told).toBe(2);
+    await h.run('one', person, async () => s.set('a', 1));
+    expect(told).toBeLessThan(8);
+    sub.unsubscribe();
+  });
 });
 
 describe('HistoryModel, not recording (history §1)', () => {
@@ -757,6 +786,35 @@ describe('HistoryModel, a clear or a change during a run (history §1)', () => {
     await h.run('two', agent, async () => s.set('a', 2));
     expect(h.steps.value).toHaveLength(1);
     expect(h.steps.value[0]).toMatchObject({ label: 'Turn', runs: ['two'] });
+  });
+});
+
+describe('HistoryModel.forgetOldest (history §1)', () => {
+  it('drops the oldest steps a rule takes, up to the first it does not; the rest and Redo stay', async () => {
+    const s = store({ a: 0 });
+    const h = new HistoryModel(s.port);
+    const own = { kind: 'person', pressed: true } as const;
+    const set = (v: number, origin: object) => h.run(`${v}`, origin as never, async () => s.set('a', v));
+    const forget = () => h.forgetOldest((step) => !step.origin.pressed);
+    await set(1, script);
+    await set(2, script);
+    forget();
+    expect(h.undoBlocked.value?.code).toBe('nothing-to-undo');
+    expect(s.get().a).toBe(2);
+    for (const [v, o] of [
+      [3, script],
+      [4, own],
+      [5, script],
+    ] as const)
+      await set(v, o);
+    forget();
+    expect(h.steps.value.map((x) => x.label)).toEqual(['5', '4']);
+    await h.undo();
+    await h.undo();
+    expect(s.get().a).toBe(3);
+    forget();
+    expectOk(await h.redo());
+    expect(s.get().a).toBe(4);
   });
 });
 

@@ -58,7 +58,7 @@ describe('the second action while the first is busy', () => {
       </div>
     ));
     const [second, first] = t.host.querySelectorAll('button');
-    expect(first.disabled).toBe(true);
+    expect(first.getAttribute('aria-disabled')).toBe('true');
     expect(second.disabled).toBe(false);
     second.click();
     first.click();
@@ -121,7 +121,7 @@ describe('the disabled reason', () => {
     expect(onApply).toHaveBeenCalledOnce();
   });
 
-  it('busy, it is disabled and says no reason; idle again, its reason is back', () => {
+  it('busy, it is inert, keeps the focus and says no reason; idle again, its reason is back', () => {
     const busy = state(true);
     const t = mount(() => (
       <div>
@@ -130,7 +130,13 @@ describe('the disabled reason', () => {
     ));
     const button = t.host.querySelector<HTMLButtonElement>('button')!;
     // Busy: it runs; no reason is said.
-    expect(button.disabled).toBe(true);
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    expect([button.disabled, button.getAttribute('aria-disabled'), button.getAttribute('aria-busy')]).toEqual([
+      false,
+      'true',
+      'true',
+    ]);
     expect(button.getAttribute('aria-describedby')).toBeNull();
     busy.set(false);
     flush();

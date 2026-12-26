@@ -121,7 +121,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   min-width: 0;
 }
 
-.msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+.msui-context-menu-row:is([aria-disabled="true"], [data-failed])[aria-description]:after {
   content: attr(aria-description);
   content: attr(aria-description) / "";
   max-width: 240px;
@@ -132,7 +132,7 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   grid-area: 2 / 1 / auto / -1;
 }
 
-[data-icons] .msui-context-menu-row[aria-disabled="true"][aria-description]:after {
+[data-icons] .msui-context-menu-row:is([aria-disabled="true"], [data-failed])[aria-description]:after {
   grid-column: 2 / -1;
 }
 
@@ -155,6 +155,10 @@ defineStyles('components/context-menu/context-menu.module.css', `@layer msui.com
   &:is(kbd) {
     white-space: nowrap;
     justify-self: end;
+
+    @media (hover: none) and (pointer: coarse) {
+      display: none;
+    }
   }
 }
 

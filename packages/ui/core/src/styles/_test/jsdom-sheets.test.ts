@@ -11,6 +11,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { classes } from '../../components/tabs/_generated/tabs.module.css.js';
+import '../base.js';
 import { adoptStyles, releaseStyles } from '../registry.js';
 
 afterEach(() => {
@@ -43,4 +44,28 @@ describe('the registry’s sheet in jsdom', () => {
     const own = rules().find((r) => r.selectorText === `.${classes.list}`);
     expect(own?.style.getPropertyValue('display')).toBe('flex');
   });
+});
+
+it('a shadow root’s `@property` rules go into its document, once, and nothing else of its styles does', () => {
+  // (jsdom has no constructed sheets: stood in, as a browser has them)
+  class Sheet {
+    text = '';
+    replaceSync(text: string) {
+      this.text = text;
+    }
+  }
+  vi.stubGlobal('CSSStyleSheet', Sheet);
+  const doc = document as unknown as { adoptedStyleSheets?: Sheet[] };
+  doc.adoptedStyleSheets = [];
+  const shadows = [0, 1].map(() => document.createElement('div').attachShadow({ mode: 'open' }));
+  try {
+    for (const s of shadows) adoptStyles(s);
+    expect(doc.adoptedStyleSheets).toHaveLength(1);
+    const { text } = doc.adoptedStyleSheets[0];
+    expect(text).toMatch(/^@property --/);
+    expect(text.replace(/@property [^{]+\{[^}]*\}/g, '').trim()).toBe('');
+  } finally {
+    for (const s of shadows) releaseStyles(s);
+    delete doc.adoptedStyleSheets;
+  }
 });

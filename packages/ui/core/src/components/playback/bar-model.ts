@@ -19,7 +19,10 @@ export type PlaybackSequenceModel = Pick<
 > & {
   /** The current step's title (the position's tooltip). */
   readonly title?: ReadonlyState<string | undefined>;
-  /** Every step's title: the position opens their list, to go straight to one (filterable when long, or by number). */
+  /**
+   * Every step's title: the position opens their list, to go straight to one (filterable when long, or by number), and
+   * Previous and Next say the one they go to.
+   */
   readonly titles?: ReadonlyState<readonly string[]>;
 };
 

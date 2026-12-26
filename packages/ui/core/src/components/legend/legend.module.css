@@ -161,8 +161,8 @@
 }
 
 .eye {
-  /* a hidden entry's eye in the muted ink: a state, not an action */
-  &.msui-button-button[data-row-state] {
+  /* a hidden entry's eye in the muted ink: a state, not an action (at work or failed it says that) */
+  &.msui-button-button[data-row-state]:where(:not([aria-busy], [data-failed])) {
     color: var(--msui-text-muted);
   }
 }

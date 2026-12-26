@@ -20,6 +20,12 @@ describe('the changed mark’s style (shell §3.2)', () => {
     for (const s of selectors) expect(s.startsWith('.msui-shell-shell ')).toBe(true);
   });
 
+  it('a small icon button’s dot is outside its glyph', () => {
+    const at = css.indexOf('button[data-changed][data-icon-only]:before');
+    expect(at).toBeGreaterThan(-1);
+    expect(css.slice(at, css.indexOf('}', at))).toMatch(/top: calc\(-0?\.25 \* var\(--msui-unit\)\)/);
+  });
+
   it('draws in forced colors with a system color', () => {
     const at = css.indexOf('@media (forced-colors: active)');
     expect(at).toBeGreaterThan(-1);

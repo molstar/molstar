@@ -107,31 +107,21 @@ defineStyles('components/scroll-area/scroll-area.module.css', `@layer msui.compo
     top: 2px;
     bottom: 2px;
     justify-content: center;
-    width: 10px;
-    inset-inline-end: 1px;
+    width: 8px;
+    inset-inline-end: 0;
   }
 
   &[data-orientation="horizontal"] {
     flex-direction: column;
     justify-content: center;
-    height: 10px;
-    bottom: 1px;
+    height: 8px;
+    bottom: 0;
     left: 2px;
     right: 2px;
   }
 
   .msui-scroll-area-root[data-edge] > &, .msui-scroll-area-root:hover > &, .msui-scroll-area-root:focus-within > &, .msui-scroll-area-root[data-scrolling] > &, &[data-dragging] {
     opacity: 1;
-  }
-
-  .msui-scroll-area-root[data-edge] > &[data-orientation="vertical"], .msui-scroll-area-root[data-gutter] > &[data-orientation="vertical"] {
-    width: 8px;
-    inset-inline-end: 0;
-  }
-
-  .msui-scroll-area-root[data-gutter] > &[data-orientation="horizontal"] {
-    height: 8px;
-    bottom: 0;
   }
 
   .msui-scroll-area-root:not([data-overflow-y]) > &[data-orientation="vertical"], .msui-scroll-area-root:not([data-overflow-x]) > &[data-orientation="horizontal"] {

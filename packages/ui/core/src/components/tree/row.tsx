@@ -86,6 +86,7 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
     props.onMenu(item, at ?? { below: inSameRow(el, '[role="treeitem"]') }, el, move ? { move } : undefined);
   };
   ctx.keys(key, (e, row) => {
+    if (v.removed?.value) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       // where Space is the eye (`onShowHide`), Enter is the keyboard's pick, as a click: it picks the row, Shift+Enter
@@ -146,6 +147,7 @@ export function rowView<R>(item: R, ctx: RowContext<R>) {
       description={v.description}
       trailing={v.trailing}
       content={v.content}
+      removed={v.removed}
       onClick={(e: MouseEvent) => {
         // the cursor stays on the pressed row (the arrows move from it), its ring hidden (tree §1); a press on a
         // control in it (a trailing button that lets its click through) leaves the focus to that control

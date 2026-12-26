@@ -108,6 +108,9 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
   readonly #visible = new Map<string, ReadonlyState<boolean>>();
   readonly #folds = new Map<string, State<boolean>>();
   readonly #errors = new State<Readonly<Record<string, string>>>({});
+  /** The paths whose edit is on its way (its transaction released, not ended). */
+  readonly #sending = new State<readonly { readonly path: string }[]>([]);
+  readonly #sendingAt = new Map<string, ReadonlyState<boolean>>();
   readonly #fieldErrors = new Map<string, ReadonlyState<string | undefined>>();
   readonly #disabled = new State<Readonly<Record<string, string>>>({});
   readonly #disabledBy = new Map<string, ReadonlyState<DisabledBy | undefined>>();
@@ -272,6 +275,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
       this.options.gesture?.commit();
       return;
     }
+    this.#onItsWay(path, h.tx);
     void end(h.tx).then(() => {
       if (this.#holds.get(path) === h) this.#holds.delete(path);
     });
@@ -296,6 +300,19 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     }
     const next = withValueAt(current, steps, keepSame(valueAt(current, steps), shown));
     if (next !== current) this.#values.set(next);
+  }
+
+  #onItsWay(path: string, tx: FormTransaction): void {
+    const one = { path };
+    this.#sending.set([...this.#sending.value, one]);
+    void tx.outcome.then(() => this.#sending.set(this.#sending.value.filter((x) => x !== one)));
+  }
+
+  /** Whether the edit of the row at `path` is on its way: released, and not ended (action §5). Cached per path. */
+  sending(path: string): ReadonlyState<boolean> {
+    let at = this.#sendingAt.get(path);
+    if (!at) this.#sendingAt.set(path, (at = derive(this.#sending, (all) => all.some((x) => x.path === path))));
+    return at;
   }
 
   /** The press held over `path` (its transaction, open or ended: released only by the release). */
@@ -329,6 +346,7 @@ export class ParamsFormModel<P extends PD.Params = PD.Params> {
     if (!tx) return;
     this.setError(path, undefined);
     tx.update(valueAt(next, parsePath(path)));
+    this.#onItsWay(path, tx);
     void tx.commit().then((o) => this.#ended(path, tx, o));
   }
 

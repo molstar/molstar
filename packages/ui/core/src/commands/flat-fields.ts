@@ -40,6 +40,8 @@ export interface FormFieldView {
   /** Closed choices: select options, or on/off for a boolean. */
   options?: readonly FormOption[];
   required: boolean;
+  /** Needed, with a default to start with (`Field.required`): left empty it stands for that, and it is asked first. */
+  suggested?: true;
   min?: number;
   max?: number;
   step?: number;
@@ -72,12 +74,19 @@ export function formFields(params: Fields, hints?: Readonly<Record<string, Field
   return fields;
 }
 
+/** Whether it must be set: not where it may be left out, nor where the form has a suggestion for it. */
+function needOf(param: Field): Pick<FormFieldView, 'required' | 'suggested'> {
+  const { defaultValue } = param;
+  const suggested = !!param.required && defaultValue !== undefined && defaultValue !== null && defaultValue !== '';
+  return suggested ? { required: false, suggested: true } : { required: !param.optional };
+}
+
 function textField(id: string, param: Field): FormFieldView {
-  return { id, label: param.label || nameToLabel(id), required: !param.optional, kind: 'text' };
+  return { id, label: param.label || nameToLabel(id), ...needOf(param), kind: 'text' };
 }
 
 function inlineField(id: string, param: Field): FormFieldView | undefined {
-  const base = { id, label: param.label || nameToLabel(id), required: !param.optional };
+  const base = { id, label: param.label || nameToLabel(id), ...needOf(param) };
   switch (param.kind) {
     case 'text':
       return { ...base, kind: 'text' };

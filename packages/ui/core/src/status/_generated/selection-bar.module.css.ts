@@ -42,11 +42,11 @@ defineStyles('status/selection-bar.module.css', `@layer msui.components {
 
 .msui-status-selection-bar-bar {
   --msui-button-height: var(--msui-row);
-  height: var(--msui-header);
-  padding-inline: var(--msui-space-1);
+  height: var(--msui-selection-bar-height, var(--msui-header));
+  padding-inline: var(--msui-space-2);
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
-  box-shadow: var(--msui-shadow-float);
+  box-shadow: var(--msui-float);
   flex-wrap: nowrap;
   overflow: clip;
 }

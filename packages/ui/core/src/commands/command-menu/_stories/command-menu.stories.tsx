@@ -15,7 +15,7 @@ import { state } from '../../../state.js';
 import { Button } from '../../../components/button/button.js';
 import { installTooltips } from '../../../components/tooltip/tooltip.js';
 import { CommandMenu, type CommandMenuProps } from '../command-menu.js';
-import { colorSwatches, fakeAssistant, prefixes, sampleManager, showAsForm, stub } from './sample.js';
+import { colorSwatches, fakeAssistant, prefixes, rowsOf, sampleManager, showAsForm, stub } from './sample.js';
 
 /**
  * The command menu over a sample command set (a fake context, no viewer). Its columns are the foundations' (styles §5):
@@ -124,6 +124,9 @@ export const PrefixesAndHelp = make({ menu: { initial: '?', prefixes } });
 
 /** A prefix's own list (`@` the scene). */
 export const Prefix = make({ menu: { initial: '@', prefixes } });
+
+/** A text that is itself something to act on (a sample's id): its own row first, above what the search finds. */
+export const RowsFromText = make({ menu: { initial: 's-103', rowsOf } });
 
 /** Nothing loaded: rows that cannot run say why, greyed; picking one says it above the list. */
 export const BlockedRows = make({ loaded: false, menu: { initial: 'o' } });

@@ -124,6 +124,35 @@ describe('ShellView: the rail toggle’s mark', () => {
   });
 });
 
+describe('ShellView: the corner (shell §2.1)', () => {
+  it('is the content’s top right: past an open band and its own buttons, beside a pane; the content told its width', () => {
+    const m = mountShell([
+      probeView('track', { home: 'band', region: { size: 48 }, band: { mode: 'push' } }),
+      probeView('plot', { home: 'stage' }),
+    ]);
+    const corner = m.main().querySelector<HTMLElement>('[data-msui-shell-corner]')!;
+    const at = () => ['top', 'right'].map((e) => corner.style.getPropertyValue(`--msui-shell-corner-${e}`));
+    m.shell.setArea(1000, 600);
+    flush();
+    expect(at()).toEqual(['0px', '0px']);
+    m.shell.show('track');
+    flush();
+    // the band's 48, its fold and menu's 24
+    expect(at()).toEqual(['72px', '0px']);
+    m.shell.place('plot', 'beside', 'right');
+    flush();
+    expect(at()[1]).toBe(`${1000 - m.shell.contentRect.value.width}px`);
+    expect(m.shell.contentRect.value.width).toBeLessThan(1000);
+    m.shell.maximize('plot');
+    flush();
+    expect(at()).toEqual(['0px', '0px']);
+    m.shell.setCornerChrome(40);
+    expect(m.shell.stageInsets.value.topRight).toBe(40);
+    expect(m.shell.panePort('content').insets.value.topRight).toBe(40);
+    m.dispose();
+  });
+});
+
 describe('ShellView: the docked tree', () => {
   it('resizes by its splitter (arrows, a drag) in place: the splitter and the main area stay, the drag goes on', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {

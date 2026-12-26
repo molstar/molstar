@@ -5,7 +5,14 @@
  */
 
 import type { State } from '@molstar/core/reactive';
-import { cancelFrameCallback, DomHost, observeResize, onCleanup, requestFrameCallback, setAttr } from '../dom/index.js';
+import {
+  cancelFrameCallback,
+  DomHost,
+  observeResize,
+  onCleanup,
+  requestFrameCallback,
+  setAttr,
+} from '../../dom/index.js';
 
 /** Cut off by more than rounding (scrollWidth rounds a fractional width up, clientWidth down). */
 export const isCut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
@@ -15,17 +22,26 @@ export const isCut = (el: Element) => el.scrollWidth > el.clientWidth + 1;
  * by its style) while `whole()` is false with their words, and again with them dropped. Measured, not estimated: one
  * forced layout while the words show, two while icon only. Again when the caller's `refit` says what it shows changed
  * (a microtask), and when the room it has does, once a frame: every box it sits in up to the page's is observed (a
- * stage's row sizes to its content and never sees the room it gains). Called in a scope; returns `refit`.
+ * stage's row sizes to its content and never sees the room it gains). `drop(n)`: once icon only does not fit either,
+ * the last `n` are left out, one more until it fits (a layout each); false when no more can be. Called in a scope;
+ * returns `refit`.
  */
-export function fitCompact(el: HTMLElement, whole: () => boolean, compact: State<boolean>): () => void {
+export function fitCompact(
+  el: HTMLElement,
+  whole: () => boolean,
+  compact: State<boolean>,
+  drop?: (n: number) => boolean,
+): () => void {
   const fit = () => {
     // no layout read while it is not drawn (a host's other form shows): its boxes resize as it shows again
     if (!el.isConnected || el.closest('[hidden]')) return;
     if (!compact.value && whole()) return;
     setAttr(el, 'data-compact', false);
+    drop?.(0);
     const fits = whole();
     setAttr(el, 'data-compact', fits ? false : '');
     compact.set(!fits);
+    if (!fits && drop) for (let n = 1; !whole() && drop(n); n++);
   };
   let fitting = false;
   const refit = () => {

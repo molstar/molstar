@@ -242,6 +242,20 @@ describe('run(id, args, options)', () => {
     expect(await manager.run('data.nope')).toMatchObject({ ok: false, code: 'not-found' });
   });
 
+  it('an unknown command names the nearest there is; the app’s own words for it win', async () => {
+    const { manager, context } = make([load]);
+    const near = 'No command "data.laod": did you mean "data.load"?';
+    expect(await manager.run('data.laod')).toMatchObject({ message: near });
+    expect(await manager.load('data.laod')).toMatchObject({ message: near });
+    expect(manager.open('data.laod')).toEqual({ kind: 'blocked', reason: near });
+    const app = new CommandManager<Ctx>({
+      context: context.asReadonly,
+      unknown: async (id) => (id === 'a.b' ? 'A part brings a.b.' : undefined),
+    });
+    expect(await app.run('a.b')).toEqual({ ok: false, code: 'not-found', message: 'A part brings a.b.' });
+    expect(await app.run('a.c')).toEqual({ ok: false, code: 'not-found', message: 'No command "a.c".' });
+  });
+
   it('an unknown key is invalid, naming the allowed keys (EC-246)', async () => {
     const { manager, log } = make([load]);
     const r = await manager.run('data.load', { entry: 's-102', colour: 'red' });

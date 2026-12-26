@@ -15,11 +15,13 @@ export const classes = {
   'detail': 'msui-status-status-line-detail',
   'drain': 'msui-status-status-line-drain',
   'fill': 'msui-status-status-line-fill',
+  'gap': 'msui-status-status-line-gap',
   'main': 'msui-status-status-line-main',
   'message': 'msui-status-status-line-message',
   'open': 'msui-status-status-line-open',
   'part': 'msui-status-status-line-part',
   'parts': 'msui-status-status-line-parts',
+  'phase': 'msui-status-status-line-phase',
   'pill': 'msui-status-status-line-pill',
   'pill-in': 'msui-status-status-line-pill-in',
   'pillAction': 'msui-status-status-line-pillAction',
@@ -34,13 +36,14 @@ export const classes = {
 
 defineStyles('status/status-line.module.css', `@layer msui.components {
 .msui-status-status-line-status {
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: var(--msui-status-pad, 0px);
   min-width: 0;
   max-width: 100%;
   color: var(--msui-status-ink, var(--msui-text));
   pointer-events: none;
   flex-direction: column;
-  justify-content: flex-end;
-  align-items: flex-start;
   display: flex;
 }
 
@@ -54,6 +57,10 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   gap: var(--msui-space-1);
   max-width: 100%;
   min-height: var(--msui-row);
+  padding: var(--msui-status-pad, 0px);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-status-surface, none);
+  box-shadow: var(--msui-status-float, none);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
   white-space: nowrap;
@@ -76,8 +83,42 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   }
 
   &[data-task] {
+    width: calc(72 * var(--msui-unit));
+    align-items: flex-end;
     animation: none;
+
+    & > .msui-status-status-line-main {
+      height: auto;
+      padding-block: calc((var(--msui-row) - 1lh) / 2);
+      flex: 1 1 0;
+      grid-template-columns: auto minmax(0, 1fr);
+      display: grid;
+    }
   }
+}
+
+.msui-status-status-line-status > .msui-status-status-line-pill[data-kind]:has( > .msui-status-status-line-button) {
+  min-width: min(100%, calc(72 * var(--msui-unit)));
+
+  & > .msui-status-status-line-main {
+    flex: auto;
+  }
+}
+
+.msui-status-status-line-status:has( > .msui-status-status-line-pill[data-kind] > .msui-status-status-line-button):before {
+  width: calc(72 * var(--msui-unit));
+  max-width: 100%;
+  height: 0;
+  content: "";
+  margin-block-end: calc(-1 * var(--msui-status-pad, 0px));
+}
+
+.msui-status-status-line-gap {
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  min-height: calc(var(--msui-row) + 1lh + 2 * var(--msui-status-pad, 0px));
+  visibility: hidden;
+  flex: none;
 }
 
 @keyframes msui-status-status-line-pill-in {
@@ -123,8 +164,16 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-text {
-  flex-shrink: 1000;
-  min-width: min(8ch, 100%);
+  min-width: 0;
+}
+
+.msui-status-status-line-phase {
+  align-items: center;
+  gap: var(--msui-space-1);
+  grid-column: 2;
+  min-width: 0;
+  min-height: 1lh;
+  display: flex;
 }
 
 .msui-status-status-line-open {
@@ -165,10 +214,10 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
 }
 
 .msui-status-status-line-pill:has( > .msui-status-status-line-main > .msui-status-status-line-message) {
-  align-items: flex-start;
+  align-items: flex-end;
 
   & > :is(.msui-status-status-line-timed, .msui-status-status-line-pillAction) {
-    margin-block-start: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
+    margin-block-end: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
   }
 }
 
@@ -188,7 +237,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   min-width: 0;
   color: var(--msui-status-muted, var(--msui-text-muted));
   white-space: nowrap;
-  flex: 0 1000 auto;
+  flex: 0 auto;
   display: flex;
   overflow: hidden;
 }
@@ -266,6 +315,11 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   &[hidden] {
     display: none;
   }
+
+  &[aria-disabled="true"] {
+    opacity: .4;
+    cursor: default;
+  }
 }
 
 .msui-status-status-line-timed {
@@ -315,6 +369,7 @@ defineStyles('status/status-line.module.css', `@layer msui.components {
   border-radius: var(--msui-radius-sm);
   background: var(--msui-line-strong);
   flex: none;
+  margin-inline-start: auto;
   display: block;
   overflow: hidden;
 

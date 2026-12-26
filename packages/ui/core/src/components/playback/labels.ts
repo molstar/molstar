@@ -24,6 +24,14 @@ export interface PlaybackLabels {
   filterSteps: (name: string) => string;
   previous: string;
   next: string;
+  /** Previous and Next with the title of the step they go to, where the bar has the titles. */
+  previousStep: (title: string) => string;
+  nextStep: (title: string) => string;
+  /** Why Previous or Next is off at an end that does not go round. */
+  atFirst: string;
+  atLast: string;
+  atFirstFrame: string;
+  atLastFrame: string;
   play: string;
   pause: string;
   /** A timeline row's line when it has no clock (no model to play): what stands in place of its controls. */
@@ -122,6 +130,12 @@ export const DefaultPlaybackLabels: PlaybackLabels = {
   filterSteps: (name) => `Filter ${name.toLowerCase()}`,
   previous: 'Previous',
   next: 'Next',
+  previousStep: (title) => `Previous: ${title}`,
+  nextStep: (title) => `Next: ${title}`,
+  atFirst: 'This is the first step',
+  atLast: 'This is the last step',
+  atFirstFrame: 'This is the first frame',
+  atLastFrame: 'This is the last frame',
   play: 'Play',
   pause: 'Pause',
   noClock: 'Nothing to play',

@@ -18,7 +18,7 @@ import { StatusPill, TaskPill } from '../status-line.js';
 import type { StatusTask } from '../status-model.js';
 
 const Label = 'Loading the archive of notes';
-const Words = '1.2 of 3.4 MB';
+const Words = 'Downloading 1.2 of 3.4 MB';
 const Widths = [480, 200, 180];
 
 const task = state<StatusTask | undefined>({ id: 'download', label: Label, progress: 0.4, detail: Words, abort() {} });
@@ -73,6 +73,9 @@ function textWidth(el: HTMLElement, text: string): number {
 function measure(w: number): {
   labelWidth: number;
   firstWord: number;
+  labelText: string;
+  labelBottom: number;
+  wordsTop: number;
   wordsWidth: number;
   wordsWhole: number;
   wordsCut: boolean;
@@ -82,12 +85,15 @@ function measure(w: number): {
 } {
   const line = document.getElementById(`w${w}`);
   const words = line?.querySelector<HTMLElement>('[data-task] [role="progressbar"]')?.previousElementSibling;
-  const label = words?.previousElementSibling as HTMLElement | null | undefined;
+  const label = words?.parentElement?.previousElementSibling as HTMLElement | null | undefined;
   if (!line || !(words instanceof HTMLElement) || !label) throw new Error(`no task pill in the line ${w}`);
   const pill = line.querySelector<HTMLElement>('[data-task]')!;
   return {
     labelWidth: label.getBoundingClientRect().width,
     firstWord: textWidth(label, Label.split(' ')[0]),
+    labelText: label.innerText,
+    labelBottom: label.getBoundingClientRect().bottom,
+    wordsTop: words.getBoundingClientRect().top,
     wordsWidth: words.getBoundingClientRect().width,
     wordsWhole: textWidth(words, Words),
     wordsCut: words.scrollWidth - words.clientWidth > 1,
@@ -118,7 +124,7 @@ function measureParts(): { labelWidth: number; labelMin: number; partsWidth: num
   const line = document.getElementById('parts');
   const pill = line?.querySelector<HTMLElement>('[data-task]');
   const parts = pill?.querySelector<HTMLElement>('[role="progressbar"]')?.previousElementSibling;
-  const label = parts?.previousElementSibling?.previousElementSibling;
+  const label = parts?.parentElement?.previousElementSibling;
   if (!(parts instanceof HTMLElement) || !(label instanceof HTMLElement)) throw new Error('no task pill with parts');
   return {
     labelWidth: label.getBoundingClientRect().width,

@@ -8,10 +8,10 @@
  */
 
 // A row's async state (styles §8.5): `Pending` counts a key's work from the press until it settles, a `Button`'s
-// `busy` draws it (a spinner in the icon's place, disabled, `aria-busy`, a row state), a `Tree` row's `working` says it.
+// `busy` draws it (marked and inert at once, a spinner in the icon's place after a wait, a row state), a `Tree` row's `working` says it.
 
-import { describe, expect, it } from 'vitest';
-import { flush, render } from '../../../dom/index.js';
+import { describe, expect, it, vi } from 'vitest';
+import { flush, Kept, render } from '../../../dom/index.js';
 import { state } from '../../../state.js';
 import { Tree } from '../../tree/tree.js';
 import { Button } from '../button.js';
@@ -94,7 +94,8 @@ describe('Pending', () => {
 });
 
 describe('a busy control in a list row and a tree row', () => {
-  it('a spinner in the icon’s place (the icon kept, hidden), disabled, aria-busy, shown as a row state; the tree row aria-busy', async () => {
+  it('inert, aria-busy and a row state at once, a spinner in the icon’s place after a wait (the icon kept, hidden); the tree row aria-busy', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     const p = new Pending<string>();
     const work = deferred();
     let runs = 0;
@@ -137,12 +138,13 @@ describe('a busy control in a list row and a tree row', () => {
         // inert to a press, focusable: never native `disabled` (it drops a keyboard's focus to the body)
         disabled: [b.disabled, b.getAttribute('aria-disabled')],
         rowState: b.hasAttribute('data-row-state'),
-        spinner: !!b.querySelector('.msui-button-spin'),
-        iconHidden: !!b.querySelector('span[hidden] svg'),
+        spinner: !!b.querySelector('.msui-working-spinner'),
+        iconHidden: !!b.querySelector('[data-spinner="slot"] > svg'),
       };
     };
     const idle = { busy: null, disabled: [false, null], rowState: false, spinner: false, iconHidden: false };
-    const busy = { busy: 'true', disabled: [false, 'true'], rowState: true, spinner: true, iconHidden: true };
+    const pressed = { busy: 'true', disabled: [false, 'true'], rowState: true, spinner: false, iconHidden: false };
+    const busy = { ...pressed, spinner: true, iconHidden: true };
     const treeRow = () => container.querySelector<HTMLElement>('[role="treeitem"]')!;
     try {
       expect([says('list'), says('tree')]).toEqual([idle, idle]);
@@ -150,6 +152,9 @@ describe('a busy control in a list row and a tree row', () => {
       button('list').focus();
       button('list').click();
       button('tree').click();
+      flush();
+      expect([says('list'), says('tree')]).toEqual([pressed, pressed]);
+      vi.advanceTimersByTime(150);
       flush();
       expect([says('list'), says('tree')]).toEqual([busy, busy]);
       expect(document.activeElement).toBe(button('list'));
@@ -161,6 +166,10 @@ describe('a busy control in a list row and a tree row', () => {
       await work.promise;
       await Promise.resolve();
       flush();
+      // takes a press again; the spinner, once shown, a while more
+      expect(says('list')).toEqual({ ...idle, rowState: true, spinner: true, iconHidden: true });
+      vi.advanceTimersByTime(400);
+      flush();
       expect([says('list'), says('tree')]).toEqual([idle, idle]);
       expect(document.activeElement).toBe(button('list'));
       expect(treeRow().hasAttribute('aria-busy')).toBe(false);
@@ -168,5 +177,34 @@ describe('a busy control in a list row and a tree row', () => {
       dispose();
       container.remove();
     }
+  });
+});
+
+describe('a paused button', () => {
+  it('follows nothing of its action, and is drawn as it is now once it shows', () => {
+    const on = state(true);
+    const busy = state(false);
+    const shown = state(true);
+    const host = document.createElement('div');
+    const dispose = render(
+      () => (
+        <Kept when={shown}>
+          {() => <Button icon="x" rowState={on} action={{ label: 'Eye', on, busy, run: () => {} }} />}
+        </Kept>
+      ),
+      host,
+    );
+    const button = host.querySelector('button')!;
+    expect(busy.observed).toBe(true);
+    shown.set(false);
+    flush();
+    expect([on.observed, busy.observed]).toEqual([false, false]);
+    busy.set(true);
+    expect(button.hasAttribute('aria-busy')).toBe(false);
+    shown.set(true);
+    flush();
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    dispose();
+    expect([on.observed, busy.observed]).toEqual([false, false]);
   });
 });

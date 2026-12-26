@@ -13,7 +13,8 @@ import { classes } from './_generated/blocks.module.css.js';
 /**
  * A header that stays while its body scrolls (shell §3.1): the header a row of its own outside the scrolling element,
  * the body a `ScrollArea` under it. The view frame's own header and body are this rule; a panel inside a view (an
- * inspector, a section's details) takes it here, never a sticky row of its own.
+ * inspector, a section's details) takes it here, never a sticky row of its own. The body's scrollbar lies in the view's
+ * side padding (`edge`), over no field.
  */
 export function PinnedHeader(props: { header: Child; children: Child; label?: string; class?: string }) {
   return (
@@ -26,7 +27,9 @@ export function PinnedHeader(props: { header: Child; children: Child; label?: st
       <div class={classes.pinnedHeader} data-msui-pinned-header="">
         {props.header}
       </div>
-      <ScrollArea class={classes.pinnedBody}>{props.children}</ScrollArea>
+      <ScrollArea edge class={classes.pinnedBody}>
+        {props.children}
+      </ScrollArea>
     </div>
   );
 }

@@ -9,6 +9,7 @@
 import { defineStyles } from '../../../styles/registry.js';
 
 export const classes = {
+  'colorButton': 'msui-swatches-colorButton',
   'colorTile': 'msui-swatches-colorTile',
   'picker': 'msui-swatches-picker',
   'strip': 'msui-swatches-strip',
@@ -86,6 +87,18 @@ defineStyles('components/swatches/swatches.module.css', `@layer msui.components 
     outline: var(--msui-picked-ring);
     outline-offset: 0;
   }
+
+  &[data-failed]:before {
+    box-shadow: 0 0 0 1px var(--msui-danger);
+  }
+
+  &:is(button):hover:before {
+    box-shadow: 0 0 0 1px var(--msui-text-muted);
+  }
+}
+
+.msui-swatches-colorButton {
+  display: contents;
 }
 }
 `);

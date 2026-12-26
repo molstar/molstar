@@ -180,6 +180,36 @@ describe('group(label, fn, hooks?, options?)', () => {
     expect(seen.map((o) => o?.scope)).toEqual([scope, { depth: 9 }, scope]);
     expect(begun).toEqual([{ scope }]);
     seen.length = 0;
+    // one given an origin alone is not under the group's scope, in it and in a joined one
+    await manager.group(
+      'Asked',
+      async ({ run, group }) => {
+        await run('t.o1', {}, { origin: 'link' });
+        await group('Inner', async (inner) => void (await inner.run('t.o1')), { origin: 'link' });
+      },
+      undefined,
+      { origin: 'person', scope },
+    );
+    expect(seen.map((o) => [o?.origin, o?.scope])).toEqual([
+      ['link', undefined],
+      ['link', undefined],
+    ]);
+    seen.length = 0;
+    // one that joins a command's run has its own
+    const composing: CommandDefinition<Ctx> = {
+      id: 't.composes',
+      title: 'Composes',
+      category: 'T',
+      effect: 'commit',
+      run: async (_a, _c, signal) => {
+        await manager.group('Joined', async (g) => void (await g.run('t.o1')), undefined, { signal, scope });
+        return {};
+      },
+    };
+    manager.register([composing]);
+    await manager.run('t.composes');
+    expect(seen.map((o) => o?.scope)).toEqual([scope]);
+    seen.length = 0;
     // The group's signal: cancelling the group aborts the run inside it.
     let inside: Promise<unknown> | undefined;
     const g = manager.group('Cancelled', async ({ run }) => {

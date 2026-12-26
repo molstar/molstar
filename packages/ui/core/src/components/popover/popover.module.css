@@ -20,10 +20,15 @@
   overflow: hidden;
   border-radius: var(--msui-radius-lg);
   background: var(--msui-surface-raised);
+  /* a control stands on it as it does on a surface: a step above what it lies on, never the panel's own color */
+  --msui-control: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-3));
+  --msui-control-hover: color-mix(in oklab, var(--msui-bg), var(--msui-shade) var(--msui-step-4));
   box-shadow: var(--msui-overlay);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
+  /* it has the focus only while no control in it can */
+  outline: none;
 
   /* Covering a view's column, it pads its sides as the view does (styles §8.2: a slot that takes another's content),
      so its title and its form's labels land on the view's text column and its fields end on its trailing column; the

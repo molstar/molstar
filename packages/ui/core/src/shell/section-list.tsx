@@ -6,12 +6,25 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { derive, listen, State } from '@molstar/core/reactive';
+import { derive, listen, type ReadonlyState, State } from '@molstar/core/reactive';
 import { Expandable, ExpandableList } from '../components/expandable/expandable.js';
-import { effect, onCleanup, For, Show } from '../dom/index.js';
-import type { ShellModel, ShellSection, ShellViewContext } from './shell-model.js';
+import { effect, onAsked, onCleanup, For, Show } from '../dom/index.js';
+import type { ShellSection, ShellViewContext } from './shell-model.js';
 import { ViewEmpty } from '../components/view/blocks.js';
 import { ViewHost } from './view-frame.js';
+
+/**
+ * What a list reads of its app (shell §2, Sections without a shell): the sections of a slot, and which are open. A
+ * `ShellModel` is one; so is anything that keeps the two, for a view mounted with no shell.
+ */
+export interface SectionSource {
+  sections(slot: string): ReadonlyState<readonly ShellSection[]>;
+  sectionOpen(view: string, section: string): boolean | undefined;
+  setSectionOpen(view: string, section: string, open: boolean): void;
+}
+
+/** What a list reads of the view it is in; its sections get the whole of what it is given. */
+export type SectionListContext = Pick<ShellViewContext, 'ref' | 'subject' | 'focus'>;
 
 /**
  * The sections of a slot (shell §2: extensions add sections to a view, not views), as expandable panels in order: each
@@ -21,9 +34,9 @@ import { ViewHost } from './view-frame.js';
  * every section that shows says 0 rows (`ShellSection.count`; one without `count` counts as drawing).
  */
 export function SectionList(props: {
-  shell: ShellModel;
+  shell: SectionSource;
   slot: string;
-  ctx: ShellViewContext;
+  ctx: SectionListContext;
   /** Sections not touched yet start folded (unless their own `open`). */
   collapsed?: boolean;
   /** `flat` inside a view that is already a well (an inspector). */
@@ -31,7 +44,9 @@ export function SectionList(props: {
   /** What the list says when every section that shows has no rows (the app's words). */
   empty?: string;
 }) {
-  const { shell, ctx } = props;
+  const { shell } = props;
+  // the sections are its source's: made for the context its views get
+  const ctx = props.ctx as ShellViewContext;
   const view = ctx.ref;
   // `when` asked again as the subject changes and as any section's `whenChanged` does, the counts read again as any
   // section's `count` changes (followed while the list lives).
@@ -52,10 +67,13 @@ export function SectionList(props: {
     all.filter((s) => !s.when || s.when(ctx)),
   );
   const nothing = derive([sections, counted], (all) => all.every((s) => s.count?.value === 0));
+  // the section asked for: taken by it, also one that comes later, once
+  const at = new State<string | undefined>(undefined);
+  onAsked(ctx.focus, (f) => at.set(f));
   const list = (
     <ExpandableList>
       <For each={sections} by={(s) => s.id}>
-        {(section) => <SectionBlock shell={shell} ctx={ctx} view={view} section={section} props={props} />}
+        {(section) => <SectionBlock shell={shell} ctx={ctx} view={view} section={section} asked={at} props={props} />}
       </For>
     </ExpandableList>
   ) as HTMLElement;
@@ -70,17 +88,20 @@ export function SectionList(props: {
 }
 
 function SectionBlock(p: {
-  shell: ShellModel;
+  shell: SectionSource;
   ctx: ShellViewContext;
   view: string;
   section: ShellSection;
+  /** The section to open and bring into view, until it is. */
+  asked: State<string | undefined>;
   props: { collapsed?: boolean; variant?: 'well' | 'flat' | 'concise' };
 }) {
   const { shell, ctx, view, section } = p;
   const open = new State(shell.sectionOpen(view, section.id) ?? (!p.props.collapsed || !!section.open));
   let el: HTMLElement | undefined;
-  effect(ctx.focus, (f) => {
+  effect(p.asked, (f) => {
     if (f !== section.id) return;
+    p.asked.set(undefined);
     open.set(true);
     queueMicrotask(() => el?.scrollIntoView({ block: 'nearest' }));
   });

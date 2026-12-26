@@ -95,7 +95,8 @@
   }
 }
 
-/* An overlay bar: no room taken; a thin thumb in the text color, wider under the pointer. */
+/* An overlay bar: no room taken; a thin thumb in the text color, wider under the pointer. The thumb is within the last
+   6px, a view's side padding: beside the content of a view, an `edge` area and a `gutter`, never over it. */
 .scrollbar {
   position: absolute;
   z-index: 1;
@@ -110,16 +111,16 @@
   &[data-orientation="vertical"] {
     top: 2px;
     bottom: 2px;
-    inset-inline-end: 1px;
-    width: 10px;
+    inset-inline-end: 0;
+    width: 8px;
     justify-content: center;
   }
 
   &[data-orientation="horizontal"] {
     right: 2px;
-    bottom: 1px;
+    bottom: 0;
     left: 2px;
-    height: 10px;
+    height: 8px;
     flex-direction: column;
     justify-content: center;
   }
@@ -137,18 +138,6 @@
   .root[data-scrolling] > &,
   &[data-dragging] {
     opacity: 1;
-  }
-
-  /* At the panel's edge, or in its own gutter: the thumb in the gutter (its last 8px), not over the content. */
-  .root[data-edge] > &[data-orientation="vertical"],
-  .root[data-gutter] > &[data-orientation="vertical"] {
-    inset-inline-end: 0;
-    width: 8px;
-  }
-
-  .root[data-gutter] > &[data-orientation="horizontal"] {
-    bottom: 0;
-    height: 8px;
   }
 
   .root:not([data-overflow-y]) > &[data-orientation="vertical"],

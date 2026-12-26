@@ -176,8 +176,10 @@ story's scenes, a recording's frames, a spin) is the app's.
   its button), then the host's `actions`. Why: the step buttons never move under the pointer; what comes and goes is at
   the end.
 - **The clip's button by what a press does** (`clipAction`): Pause while it plays; Replay at the end of one that does
-  not loop (it plays from the start); else Play from where it is ("Play the animation from here"). Its glyph is a replay
-  glyph (`rotate-ccw`) for both, never the sequence's ▶: two plays told apart by place, glyph and name.
+  not loop (it plays from the start); else Play from where it is ("Play the animation from here"). The sign says the
+  same: `rotate-ccw` only at its end, ▶ whenever a press starts it or goes on; in a circle (`circle-play`) beside the
+  sequence's own ▶, plain where it is the bar's only play. Why: a turned arrow on what never played says it did; the
+  same ▶ twice in a bar read as one button.
 - **Shown** (`playbackBarShown`) with more than one step or a clip's part; the sequence's group from two steps. The
   clip's part shows with a clip; a step without one shows nothing of it, unless `reserve` (a host's choice: another step
   has one): then disabled with why (`labels.noAnimation`): the group and each control in it give the reason as their tip
@@ -203,10 +205,19 @@ story's scenes, a recording's frames, a spin) is the app's.
   (`role="status"`) saying "Step 3 of 8: title" (`labels.barPositionSaid`): the title by keyboard and screen reader.
   With the sequence's `titles` it is a button (`labels.goToStep`) opening the titles' list in a `Popover`, as
   `StepperRow`'s list (a filter from 12, matching a title or a step's number; a pick goes there and closes it; Esc
-  closes it; the focus back on the button), each move said by the announcer (dom §7: a button is no live region). Why: a
-  long story's nth step is one pick away, not n presses.
+  closes it; the focus back on the button), each move said by the announcer (dom §7: a button is no live region). At
+  rest it has no fill, as the icon buttons beside it, and a chevron is its sign: filled, it read as pressed. Why: a long
+  story's nth step is one pick away, not n presses.
 - **Layouts** (`layout`, a value or a state): `full`; `compact` drops the time and the loop mark (the scrubber's value
-  text says them). In its own container: under 360 px the time goes, under 280 px the position and the mark.
+  text says them). In its own container: under 360 px the time goes, under 280 px the position and the mark; with a
+  finger's buttons under 460 and 368. Tested in Chromium at every width (`bar-width.browser.ts`).
+- **`size: 'lg'`**: buttons 44 px high, a finger's, their icons 20. Why its own: the row it is in may be a finger's
+  while the UI around is not.
+- **Previous and Next say where they go**, with the sequence's `titles`: "Next: Detail" is the tooltip and the name
+  (`labels.nextStep`, `previousStep`), around the end too where they go round; plain at an end they stop at. Why: what
+  comes is why one goes on, and a text need not say it again over the bar.
+- **`wrap: false`**: Previous at the first step and Next at the last are off with why (`labels.atFirst`, `atLast`),
+  still focusable. Default they go round (the model's moves). Why a choice: a recording goes round, a text has an end.
 - **A floating pill** (raised, a hairline, the float shadow; styles §6), buttons a row high (24 px targets), icons the
   object size; sizes by custom properties (`--msui-playback-width` 448, `--msui-playback-compact-width` 320,
   `--msui-playback-scrubber-min` 64). It enters with `--msui-enter` (0 under reduced motion: the tokens'); the progress
@@ -224,4 +235,4 @@ the playhead, the measured edges, axe; the host's columns), `bar-model.test.ts` 
 button by state, steps and clips, no timer while idle), `playback-bar.test.tsx` (jsdom: groups in order, presses and
 scrubs, disabled with why, loop mark or toggle, layouts, frames, axe). Stories: UI › Playback (Stepper, Timeline,
 Durationless, StepCard, Deck, Clocks: `clocks-story.test.tsx`, axe); UI › Playback bar (Full, Compact, States, Frames,
-InStage, InStagePhone, Folded, NoAnimation, InCard).
+InStage, InStagePhone, Folded, NoAnimation, InCard, Ends, Finger).

@@ -69,10 +69,10 @@ export const Folded: StoryObj = {
         <Backdrop>
           <Note>
             The steps and, on a step with an animation, its control (the film): a press shows the scrubber, the time and
-            the animation's button (a replay glyph, never the story's ▶); pressed again it folds. While the animation
-            plays folded, a hairline under the film is its progress. Step 1 and 5 have none: nothing of it shows, and
-            the step buttons stay put (the bar grows to the right). The two bars under the heading share one state, as a
-            viewer keeps it.
+            the animation's button (▶ in a circle beside the story's own; the turned arrow at its end); pressed again it
+            folds. While the animation plays folded, a hairline under the film is its progress. Step 1 and 5 have none:
+            nothing of it shows, and the step buttons stay put (the bar grows to the right). The two bars under the
+            heading share one state, as a viewer keeps it.
           </Note>
           {(() => {
             const s = owned({ index: 1 });
@@ -129,6 +129,35 @@ export const InCard: StoryObj = {
         </Backdrop>
       );
     }),
+};
+
+/** `wrap={false}`: Previous is off at the first step and Next at the last, with why; the steps of a text, not a loop. */
+export const Ends: StoryObj = {
+  render: () =>
+    story(() => (
+      <Backdrop>
+        {[0, 2, 4].map((index) => (
+          <PlaybackBar sequence={owned({ index }).sequence} wrap={false} label="Story" />
+        ))}
+      </Backdrop>
+    )),
+};
+
+/** `size="lg"`: a finger's buttons, on a phone's width with the scrubber open (the time gives its room), and wider. */
+export const Finger: StoryObj = {
+  render: () =>
+    story(() => (
+      <Backdrop>
+        {[374, 560].map((width) => {
+          const s = owned({ index: 1 });
+          return (
+            <div style={`width: ${width}px; background: var(--msui-surface); border-radius: var(--msui-radius-lg);`}>
+              <PlaybackBar sequence={s.sequence} clip={s.clip} size="lg" variant="inline" label="Story" />
+            </div>
+          );
+        })}
+      </Backdrop>
+    )),
 };
 
 /** Full: previous, play, next and where it is; then the step's animation: loop, scrubber, time, play / replay. */

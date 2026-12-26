@@ -30,10 +30,13 @@ is a pure function on it ending in `normalize`, so the model only ever holds a v
   sections kept mounted but out of sight (a section may need its view to count its rows), when every section that shows
   says 0 (one without `count` counts as drawing; no section shown at all is every one saying 0). Why: one view
   collecting other owners' rows needs one empty line, not one per owner.
-- **Lazy views** (`lazyView(load, { what, labels? })`, `view-frame.tsx`): a `ViewRenderer` whose `load` is asked at its
-  first mount (the first show), once: what it gave is kept, so a second mount does not load. A failed load draws one
-  line in the view, `ShellLabels.loadFailed(what)`, with a button (`retry`) that asks again, and nothing else breaks;
-  disposed before the load ends, nothing is mounted. Why: every app wrote its own lazy view.
+- **Sections without a shell**: `SectionList` reads its `ctx.shell` by a small port, `SectionSource` (`sections(slot)`,
+  `sectionOpen`, `setSectionOpen`), which a `ShellModel` is. Why: a host that shows one view needs no shell to do so.
+- **Lazy views** (`lazyView(load, { what, labels? })`, `view-host.ts`): a `ViewRenderer` whose `load` is asked at its
+  first mount (the first show), once: what it gave is kept, so a second mount does not load. It shows as a lazy part
+  does (styles §8.6), in the shell's words (`ShellLabels.loadFailed(what)`, `retry`, `pageUpdated(what)`, `reload`; the
+  default words where a host mounts it without a shell); disposed before the load ends, nothing is mounted. Why: every
+  app wrote its own lazy view.
 - **Contributions** (`ordered`, `overridden`, the package's `contribution-order.ts`): what an app does to parts others
   contribute (views, rail items, sections, toolbar items; anything with an `id`). `ordered(entries, order, { rest })`
   puts the listed ids first in the list's order, the marker (`...`) standing for the others in their own order (the
@@ -371,15 +374,20 @@ kept bodies), and a split stage, a strip above the content and a panel beside it
   screen's in a right-to-left page too (its rows are laid left to right there), as every rectangle and band is. What
   draws over the whole main area, whatever its panes, is a part's `content` place (§2.2). Why: a line from one pane to
   another, or an overlay over a grid, measured the panes and followed each splitter by hand.
+- **The corner** (`data-msui-shell-corner`: Put back, the rail's toggle, a part's `corner`) is the content's share's top
+  right: past the bands (an open band's own fold and menu too, as the folded bands' stack), beside the panes; past the
+  docked parts alone while a page or another pane maximized has the main area. The content is told its width
+  (`PaneInsets.topRight`, in both insets below), so a stage's top line ends before it. Why a rule of place: in the main
+  area's corner it lay on whatever was there, a ruler's last label, a pane's ✕, a stage's own top-right column.
 - **The content share's insets** (`ShellModel.contentInsets: ReadonlyState<StageInsets>`;
   `setStageChrome({ top, bottom })`, given by the stage's `onStageChrome`, and its state `stageChrome`): from the
   content's own box (its pane in `beside`, the main area inside the pushing bands in `over`) to its rectangle clear of
   every part and chrome: the bands over it, in `over` the docked parts and the panes beside it, its port's two bottom
-  covers (`bottomLeft`, `bottomRight`), the stage's line (`top`) and bottom row (`bottom`). Under `beside`, the content
-  port's insets and the chrome; under a maximize as without it; under a kept replace the replacing view's (it lies in
-  that rectangle). One value, a new one only when an edge moves. It is the clear rectangle for a camera and a card, not
-  a stage's slot insets (next). Why: every app merged `freeInsets`, `contentRect` and the port's covers by hand to
-  centre a camera.
+  covers (`bottomLeft`, `bottomRight`) and the corner's (`topRight`), the stage's line (`top`) and bottom row
+  (`bottom`). Under `beside`, the content port's insets and the chrome; under a maximize as without it; under a kept
+  replace the replacing view's (it lies in that rectangle). One value, a new one only when an edge moves. It is the
+  clear rectangle for a camera and a card, not a stage's slot insets (next). Why: every app merged `freeInsets`,
+  `contentRect` and the port's covers by hand to centre a camera.
 - **A stage's slot insets** (`ShellModel.stageInsets: ReadonlyState<StageInsets>`): `contentInsets` less the stage's own
   line and bottom row (`stageChrome`), the value a stage on the content takes as its `insets`: its slots inside the
   content's clear rectangle, its own chrome not counted twice, under `beside` (the content port's insets) and `over`
@@ -685,16 +693,16 @@ into the other):
   several panes show, not one alone or maximized; a group whose views are all flagged off or hidden is none), one state,
   told only when a field changes; `insets` (`PaneInsets`: how much of its bottom-left and bottom-right the shell's
   `over` chrome covers, for the pane in that corner of the main area of those that show, both for a pane shown alone;
-  none in a window); and what a person does to it: `toggleMaximized`, `float`, `close`. **Pane to layout**: only
-  `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it, `paneTitle`). **A reactive title**:
-  `setTitle` takes a text or a `ReadonlyState<string>` it follows in place (a document's name, the selection's summary);
-  a view calls it as it renders and gives the undo to its cleanup, so the title is the view's while it shows and the
-  view's name (`title`) otherwise. The last set wins; an undo takes only its own back, by who set it, not by the text.
-  Why: a view's title follows its model, and the heading's text changes with nothing redrawn. What a pane shows on its
-  status or insets (its toolbar while active, a bottom bar kept clear) is the pane's. Hover and focus are the view's
-  inputs (`setPaneHovered`, `setPaneFocused`), the `over` chrome's widths too (`setOverChrome`), fed by the region and
-  by each window (and a window's pane maximized); headless they stay off. A splitter is the layout's: pressing, focusing
-  or hovering it changes no pane (resizing is not choosing).
+  the content's `topRight`, the corner's; none in a window); and what a person does to it: `toggleMaximized`, `float`,
+  `close`. **Pane to layout**: only `setTitle` (an instance's own title, "Stage D": frames, tabs and windows show it,
+  `paneTitle`). **A reactive title**: `setTitle` takes a text or a `ReadonlyState<string>` it follows in place (a
+  document's name, the selection's summary); a view calls it as it renders and gives the undo to its cleanup, so the
+  title is the view's while it shows and the view's name (`title`) otherwise. The last set wins; an undo takes only its
+  own back, by who set it, not by the text. Why: a view's title follows its model, and the heading's text changes with
+  nothing redrawn. What a pane shows on its status or insets (its toolbar while active, a bottom bar kept clear) is the
+  pane's. Hover and focus are the view's inputs (`setPaneHovered`, `setPaneFocused`), the `over` chrome's widths too
+  (`setOverChrome`), fed by the region and by each window (and a window's pane maximized); headless they stay off. A
+  splitter is the layout's: pressing, focusing or hovering it changes no pane (resizing is not choosing).
 - **What a pane holds is the app's**: the app keeps its own entry a pane (a stage's model, a plugin), keyed by pane id;
   a shared toolbar acts on the entry of the shell's `activePane` and posts its result with the pane as the message's
   scope (status §1). The shell never stores a pane's content.

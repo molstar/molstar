@@ -54,6 +54,8 @@ export interface RowMeasure {
   /** Every chip made: its box (none when it is out), what its words are given, its ✕ where a press reaches it. */
   chips: { box: Box | undefined; words: number; pressed: boolean; focusable: number; cut: boolean }[];
   tools: Box;
+  /** The hover label's place in the corner (none beside the pointer). */
+  label?: Box;
 }
 
 const bottomRow = {
@@ -74,7 +76,9 @@ const bottomRow = {
     const cut = (words: Element) => words.scrollWidth > words.clientWidth + 1;
     const status = root.querySelector('[data-kind="error"]')!;
     const chips = [...root.querySelectorAll('[data-demo-chip]')];
+    const label = root.querySelector('[data-placement="corner"]');
     return {
+      ...(label ? { label: box(label) } : {}),
       docked: root.querySelector('[data-docked]')!.getBoundingClientRect().right - o.left,
       width: o.width,
       status: { ...box(status), cut: cut(status.querySelector('[data-tip-part]')!) },

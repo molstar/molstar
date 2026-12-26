@@ -60,6 +60,26 @@ export function readTokens<N extends string>(el: Element, names: readonly N[]): 
   return Object.fromEntries(names.map((n) => [n, style?.getPropertyValue(n).trim() ?? ''])) as Record<N, string>;
 }
 
+/**
+ * A length token's text in px, as the element has it: `6px`, a bare `0`, or what only the browser computes (`0.5rem`,
+ * `calc(…)`). Undefined where it is no length.
+ */
+export function lengthPx(el: Element, value: string): number | undefined {
+  const px = /^(\d*\.?\d+)(px)?$/.exec(value.trim());
+  if (px) return px[2] || +px[1] === 0 ? +px[1] : undefined;
+  const doc = el.ownerDocument;
+  if (!value.trim() || !doc.defaultView) return undefined;
+  const probe = doc.createElement('i');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:absolute;visibility:hidden;height:0;box-sizing:content-box;padding:0;border:0';
+  probe.style.width = value;
+  if (!probe.style.width || /%|auto|content/.test(value)) return undefined;
+  el.append(probe);
+  const read = Number.parseFloat(doc.defaultView.getComputedStyle(probe).width);
+  probe.remove();
+  return read >= 0 ? read : undefined;
+}
+
 /** Tokens as an element has them. */
 export interface TokenValues<N extends string = string> {
   /** Each as its text (`''` where the CSS sets none): a font, a number. */

@@ -6,16 +6,15 @@
 
 /* A row (styles §4, §5): a row's height, padded as a row (`--msui-inner` each side, so the inset from the surface), the
    reset in the icon slot on the inset, the info at the text column after the slot (inset + `--msui-indent`). The
-   actions are controls (20px, centered in the row): text-only, their text where a control's text sits
-   (`--msui-control-inset` inside the box), so the last box ends on the inner padding, the right edge of the fields and
-   rows above; the action's text ends a unit inside it, on the trailing column (styles §8.2). */
+   actions are controls (20px, centered in the row), words on a fill as every button's (styles §8.5), so the last box
+   ends on the inner padding, the right edge of the fields above. */
 .footer {
   display: flex;
   align-items: center;
   height: var(--msui-row);
   padding-inline: var(--msui-inner);
   font: var(--msui-text-sm) / var(--msui-leading-sm) var(--msui-font-sans);
-  /* Its icons (the reset, the spinner) go with UI text in controls (styles §4.1). */
+  /* Its icons (the reset) go with UI text in controls (styles §4.1). */
   --msui-icon-size: var(--msui-icon);
 }
 
@@ -37,8 +36,7 @@
     outline-offset: -2px;
   }
 
-  /* Disabled with a reason stays focusable (`aria-disabled`): it looks the same. */
-  &:disabled,
+  /* It cannot run, or it works (action §5): focusable still. */
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
@@ -64,6 +62,7 @@
 /* An info line takes the room between set defaults and the actions; after the reset, at the text column. */
 .info {
   flex: 1;
+  margin-inline-end: var(--msui-space-1);
   color: var(--msui-text-subtle);
   font-variant-numeric: tabular-nums;
 }
@@ -92,24 +91,25 @@
   }
 }
 
-/* Only as wide as its label (and a spinner), at the end: the empty row between is not a button (a stray click there
+/* Only as wide as its label, at the end: the empty row between is not a button (a stray click there
    would run the action). */
 .apply {
   flex: none;
   gap: var(--msui-icon-gap);
   margin-inline-start: auto;
-  /* Its text ends on the trailing column (styles §8.2), where the fields' chevrons above end: a unit inside the box. */
-  padding-inline: var(--msui-control-inset) var(--msui-space-1);
-  color: var(--msui-accent);
+  padding-inline: var(--msui-control-inset);
+  background: color-mix(in oklab, var(--msui-accent), transparent 84%);
+  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
+  color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
-    color: var(--msui-accent-strong);
+  &:hover:not([aria-disabled="true"]) {
+    background: color-mix(in oklab, var(--msui-accent), transparent 76%);
+  }
 
-    & > span {
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
+  &:active:not([aria-disabled="true"]),
+  &[aria-busy="true"] {
+    background: color-mix(in oklab, var(--msui-accent), transparent 70%);
   }
 }
 
@@ -117,8 +117,11 @@
   /* Gives way before the apply action does: a long label is cut (styles §10), never past the inset. */
   flex: 0 1 auto;
   min-width: 0;
+  margin-inline-end: var(--msui-space-1);
   padding-inline: var(--msui-control-inset);
-  color: var(--msui-text-muted);
+  background: var(--msui-control);
+  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
+  color: var(--msui-text);
 
   /* Disabled with a reason (nothing to clear): as the apply's, still focusable, its tooltip says why. */
   &[aria-disabled="true"] {
@@ -126,13 +129,13 @@
     cursor: default;
   }
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
-    color: var(--msui-text);
+  &:hover:not([aria-disabled="true"]) {
+    background: var(--msui-control-hover);
+  }
 
-    & > span {
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
+  &:active:not([aria-disabled="true"]),
+  &[aria-busy="true"] {
+    background: var(--msui-control-active);
   }
 }
 
@@ -145,20 +148,10 @@
   margin-inline-start: 0;
 }
 
-.spin {
-  animation: spin 900ms linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spin {
-    animation-duration: 2.7s;
-  }
+/* What its last press asked did not come about (action §5). */
+.apply[data-failed],
+.secondary[data-failed] {
+  color: var(--msui-danger);
 }
 
 /* The disabled action's reason, read as its description, not shown (its tooltip shows it). */

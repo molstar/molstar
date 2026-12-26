@@ -185,6 +185,8 @@ export interface PaneStatus {
 export interface PaneInsets {
   readonly bottomLeft: number;
   readonly bottomRight: number;
+  /** What the main area's corner (Put back, the rail's toggle) covers of the content's top right (the content's only). */
+  readonly topRight?: number;
   /** What the bands over the content cover of its edges (the content's pane only; shell §2.1, Bands). */
   readonly top?: number;
   readonly right?: number;

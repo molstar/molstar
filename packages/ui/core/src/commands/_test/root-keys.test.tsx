@@ -189,7 +189,32 @@ describe('the focus on nothing', () => {
     window.removeEventListener('keydown', heard);
   });
 
-  it('the menu closed with what opened it gone: its key opens it again, nothing else runs', async () => {
+  it('stays the app’s that had it when what had it is removed; none answers at the start, never both', async () => {
+    const row = (app: HTMLElement) => {
+      const b = document.createElement('button');
+      app.append(b);
+      b.focus();
+      b.remove();
+      expect(document.activeElement).toBe(document.body);
+    };
+    expect(await key(document.body, 'n')).toBe(false);
+    row(first);
+    expect(await key(document.body, 'n')).toBe(true);
+    row(second);
+    expect(await key(document.body, 'n')).toBe(true);
+    await key(document.body, 't');
+    expect(await key(document.body, 'Escape')).toBe(true);
+    expect([says(first), says(second)]).toEqual([
+      'First: counted 1, tool off, refused 0',
+      'Second: counted 1, tool off, refused 0',
+    ]);
+    row(drawing(first) as HTMLElement);
+    expect(await key(document.body, 'n')).toBe(false);
+    row(document.body);
+    expect(await key(document.body, 'n')).toBe(false);
+  });
+
+  it('the menu closed with what opened it gone: its key opens it again, the others run too', async () => {
     const opener = document.createElement('button');
     first.append(opener);
     opener.focus();
@@ -199,7 +224,7 @@ describe('the focus on nothing', () => {
     blur();
     await settle();
     expect(document.activeElement).toBe(document.body);
-    expect(await key(document.body, 'n')).toBe(false);
+    expect(await key(document.body, 'n')).toBe(true);
     expect(await key(document.body, 'k', Mod)).toBe(true);
     expect([!!menu(first), !!menu(second)]).toEqual([true, false]);
   });

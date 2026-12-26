@@ -25,6 +25,8 @@ spec's (styles §5). Code comments cite its sections (`field §1`).
   error, why it is disabled, an own row's `note`) is under its value: on the value column, or from the row's start where
   the value goes under its label; a `note` describes its row's controls (`aria-describedby`), as a reason does. Why: a
   line a column off reads as another row's, and one beside the value takes the value's width.
+- **A few choices among switch rows** (`FormGroup values="end"`): each control at the trailing edge, where the switches
+  stand. Why: a select beside its label over a switch at the end makes two right edges in a small panel.
 - **An own row's end** (`Row`'s `end`: a reset, an option's toggle): after its value, at the value column's end, never
   shrunk; the note still under the value and describing the end's controls too. Why: a value with a trailing control
   otherwise needed the app's own row, off the form's columns.

@@ -24,8 +24,8 @@ keeps its state (a canvas is not rebuilt).
   Why: a header 36 high with its content centred sat half the padding above the rail item's centre.
 - **A header stays while its body scrolls**: the frame's header and body are this rule; a panel inside a view (a list's
   inspector, a section's details) takes it as `PinnedHeader` (its header a row outside the scrolling element, the body a
-  `ScrollArea` under it), never a sticky row of its own. Why: a header that scrolls away with its body loses what the
-  body is of.
+  `ScrollArea` under it, a block's gap apart, so its action bar touches no field), never a sticky row of its own. Why: a
+  header that scrolls away with its body loses what the body is of.
 - **The tree is rebuilt only when its structure changes** (`sameShape`: nodes, order, direction, the rail's group);
   which nodes show and which are folded, which takes the rest, the sizes and the splitters' sides are written in place
   (`applyState`, a size only when it changed; whether a node shows asked once a node). `applyState` runs only when what
@@ -40,7 +40,9 @@ keeps its state (a canvas is not rebuilt).
   leaves the layout and every layer. A frame (`KeptFrame`) holds the body in a `Kept` (dom §1): taken the first time the
   frame shows it (`open`), hidden and paused while `open` is false (a group folded to its header, a band folded) or the
   frame is paused, the focus in it then going to the header's fold button, else its first control. Why: a scroll, a
-  draft or a plot's zoom survives popping out, docking back and folding.
+  draft or a plot's zoom survives popping out, docking back and folding. A body taken out of the document loses its
+  scrolls (the browser's), so `ViewBodies` keeps where its parts were scrolled to and puts it back as soon as the body
+  is in the document (a part hidden in it, as it gets a box); what the view then scrolls to (`show`'s `section`) stands.
 - **What drags** (§3.10): a tab (its view), a docked view's header (its view), a group header's empty part (its group,
   `moveGroup`: a header with tabs), a rail button or a folded edge's button (its view), a band's end (its view: the band
   has no header and no title, D10, so its fold and ⋯ are its handle; a click on them stays theirs, a press moved past
@@ -100,16 +102,16 @@ keeps its state (a canvas is not rebuilt).
   pointer. A view's badge is on its button (§2, Badges), read in its name.
 - **A changed view's mark** (`ShellModel.markChanged(ref)`, `changedViews`, `changed-views.ts`): an app says something
   changed in a view out of sight (a result arrived, a list grew); a 6 px accent dot (`data-changed`, drawn by the
-  shell's style: inside the shell only; `CanvasText` in forced colors) at the top right of wherever the view's button or
-  header stands: its rail button and its tab, the left edge's folded button, the compact bar's button, the fold button
-  of its group folded to its header (a single view has no tab), and a button that stands for several views when any of
-  them is marked (the folded bottom's, the rail's and the compact bar's More, whose menu rows read it too); until the
-  view shows; a view showing is never marked. Read in the button's name (`labels.changed`: "Notes, changed"); a badge is
-  drawn in its place. Whether a view shows is its body's activity (`ViewBodies`: in a frame that is shown and not
-  paused), so a shell with no views drawn marks and never clears. A mark goes with its view: unregistered, or out of the
-  layout and every layer (an instance closed), it is forgotten, so the view shown again is not marked from before; a ref
-  that is not there is not marked (an unknown one warned). Why: a badge counts what the app counts; the mark only says
-  "look here", and goes once looked at.
+  shell's style: inside the shell only; `CanvasText` in forced colors; on a small icon button 5 px, at the button's
+  corner, clear of the glyph) at the top right of wherever the view's button or header stands: its rail button and its
+  tab, the left edge's folded button, the compact bar's button, the fold button of its group folded to its header (a
+  single view has no tab), and a button that stands for several views when any of them is marked (the folded bottom's,
+  the rail's and the compact bar's More, whose menu rows read it too); until the view shows; a view showing is never
+  marked. Read in the button's name (`labels.changed`: "Notes, changed"); a badge is drawn in its place. Whether a view
+  shows is its body's activity (`ViewBodies`: in a frame that is shown and not paused), so a shell with no views drawn
+  marks and never clears. A mark goes with its view: unregistered, or out of the layout and every layer (an instance
+  closed), it is forgotten, so the view shown again is not marked from before; a ref that is not there is not marked (an
+  unknown one warned). Why: a badge counts what the app counts; the mark only says "look here", and goes once looked at.
 - **The foot's bottom button**: with `ShellOptions.bottomFold` `rail` (default), the folded bottom group's one button
   (§3.3) is the foot's first section.
 - A view button's context menu (or Shift+F10, the menu key) is `railMenu`: Hide, **Put back <title>** for every hidden
@@ -122,17 +124,17 @@ keeps its state (a canvas is not rebuilt).
   every hidden view's row, not only its group's; the rail's foot has a Put back button (eye) only while a view is hidden
   and no frame shows whose ⋯ could put it back (a group open: not folded, its column not folded or gone with the rail, a
   view showing; a canvas alone in a pane has no header, so it does not count); where the rail is not drawn (no such
-  part, no rail column, or `layout.rail` false), the main area's top-right corner has it on the same condition
-  (`PutBack`, the core's, before the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a
-  column of them folds to its edge, and with only the content left no frame shows a ⋯: a view hidden there would be
-  lost. A tab's (Shift+F10 too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in
-  the main area and its top overlay.
+  part, no rail column, or `layout.rail` false), the shell's corner has it on the same condition (`PutBack`, the core's,
+  before the rail's toggle; not in compact). Why: a group of only hidden views draws nothing, a column of them folds to
+  its edge, and with only the content left no frame shows a ⋯: a view hidden there would be lost. A tab's (Shift+F10
+  too) is the menu of where it is: the view's docked or in a window, the pane's (`paneMenu`) in the main area and its
+  top overlay.
 - **The rail's toggle** (`railToggle` prop, default on): a Hide button (`railHideIcon`: Lucide's `panel-right-close`, a
   panel closing toward the rail's side, the shell's end edge; `panel-left-close` where the shell's direction is
   right-to-left (`isRtl`, read once the rail is in the document), the rail then on the left; the rail menu's Hide the
   rail the same icon; never the eye-off, a thing's visibility everywhere else, nor the fold's chevrons: "Hide the rail
   and the views beside it") ends the rail's foot; with `layout.rail` false the rail and every group of the right column
-  are gone, and a star button in the main area's top-right corner (`RailToggle` in `MainCorner`, "Show controls", not in
+  are gone, and a star button in the shell's corner (`RailToggle`, model §2.1, The corner; "Show controls", not in
   compact) shows them again. Why the words: v5's `showControls` (the author, 2026-11-30). The same in embedded, where
   the rail starts hidden. Showing a view of the rail group shows the rail too.
 
@@ -317,11 +319,12 @@ keeps its state (a canvas is not rebuilt).
   head folded) leaves the sheet, and is back when the group wakes. Why: the sheet followed the layout's open views only,
   so a show of an open one picked nothing, and the app could not put the sheet away. The bar holds the `compactBar`
   views docked beside the main area, as many as the width gives 44 px each, in their order (shared by their labels: a
-  floor a button cut the longer ones); the rest are under More. The main area's region and bands stay as they are: their
-  views are never in the sheet (a body is in one frame; taken into the sheet, its pane would be blank). No windows
-  layer. The rail hidden (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the
-  sheet's view paused, out of sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's
-  toggle in the main area's corner brings them back: hidden controls are hidden at any width.
+  floor a button cut the longer ones); the rest are under More, then the rail's items (no rail draws them here), one
+  with a menu of its own a submenu. The main area's region and bands stay as they are: their views are never in the
+  sheet (a body is in one frame; taken into the sheet, its pane would be blank). No windows layer. The rail hidden
+  (`toggleRail(false)`, an app's "hide the controls") hides the sheet and its bar too (the sheet's view paused, out of
+  sight; the focus in it goes to the toggle that brings them back, dom §7), and the rail's toggle in the main area's
+  corner brings them back: hidden controls are hidden at any width.
 - **Embedded**: the desktop layout with the rail starting hidden and windows at 0.8 of their size; it does not switch to
   compact.
 - **The mode** is `ShellOptions.mode` (`auto`: compact below `compactWidth`), then a person's (`setModeOption`,

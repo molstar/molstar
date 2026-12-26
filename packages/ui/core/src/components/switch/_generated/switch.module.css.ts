@@ -28,6 +28,23 @@ defineStyles('components/switch/switch.module.css', `@layer msui.components {
     background: var(--msui-text-muted);
   }
 
+  &[aria-busy="true"] {
+    background: color-mix(in oklab, var(--msui-text-muted), var(--msui-control-active) 55%);
+  }
+
+  &[aria-disabled="true"] {
+    opacity: .5;
+    cursor: default;
+  }
+
+  &[data-failed] {
+    box-shadow: inset 0 0 0 1px var(--msui-danger);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: 2px;
@@ -35,11 +52,15 @@ defineStyles('components/switch/switch.module.css', `@layer msui.components {
 }
 
 .msui-switch-knob {
+  --msui-icon-size: 10px;
   background: var(--msui-bg);
   width: 12px;
   height: 12px;
+  color: var(--msui-text);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
   border-radius: 50%;
+  place-items: center;
+  display: grid;
   position: absolute;
   top: 2px;
   left: 2px;
@@ -47,6 +68,33 @@ defineStyles('components/switch/switch.module.css', `@layer msui.components {
 
   [aria-checked="true"] > & {
     transform: translateX(12px);
+  }
+}
+
+@media (forced-colors: active) {
+  .msui-switch-switch {
+    forced-color-adjust: none;
+    background: canvas;
+    box-shadow: inset 0 0 0 1px buttontext;
+
+    &[aria-checked="true"] {
+      background: highlight;
+    }
+
+    &[aria-disabled="true"] {
+      opacity: 1;
+      box-shadow: inset 0 0 0 1px graytext;
+    }
+  }
+
+  .msui-switch-knob {
+    color: canvas;
+    background: buttontext;
+
+    [aria-checked="true"] > & {
+      color: highlight;
+      background: highlighttext;
+    }
   }
 }
 }

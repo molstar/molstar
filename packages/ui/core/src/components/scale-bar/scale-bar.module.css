@@ -1,0 +1,61 @@
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+/* A scale bar (scale-bar §2): the length over a thin line with a tick at each end, in the text's color. */
+.scaleBar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  color: var(--msui-text);
+  font-size: var(--msui-text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--msui-leading-sm);
+  white-space: nowrap;
+  pointer-events: none;
+
+  &[data-align="start"] {
+    justify-content: flex-start;
+  }
+
+  &[data-align="end"] {
+    justify-content: flex-end;
+  }
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+/* A halo of what it lies on (`--msui-scale-bar-edge`, none by default: a stage gives its canvas's color): a solid pixel
+   all round, then a soft one, so it is read over a picture of any color. */
+.bar {
+  display: grid;
+  justify-items: center;
+  --halo: var(--msui-scale-bar-edge, transparent);
+
+  text-shadow:
+    1px 0 1px var(--halo),
+    -1px 0 1px var(--halo),
+    0 1px 1px var(--halo),
+    0 -1px 1px var(--halo),
+    0 0 3px var(--halo),
+    0 0 4px var(--halo),
+    0 0 6px var(--halo);
+
+  &[hidden] {
+    display: none;
+  }
+}
+
+.line {
+  box-sizing: border-box;
+  block-size: 5px;
+  border: solid currentcolor;
+  border-width: 0 1px 1px;
+  filter: drop-shadow(1px 1px 0 var(--halo)) drop-shadow(-1px -1px 0 var(--halo)) drop-shadow(0 0 2px var(--halo));
+}

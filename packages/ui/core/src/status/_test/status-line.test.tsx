@@ -290,7 +290,8 @@ describe('StatusLine', () => {
     ];
     status.setTasks(tasks(0));
     flush();
-    const pills = () => [...host.querySelectorAll('[data-task]')];
+    // (the line grows upward: the first is at its foot)
+    const pills = () => [...host.querySelectorAll('[data-task]')].reverse();
     const cancel = () => host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Cancel"]:not([hidden])');
     const first = pills();
     const button = cancel()[0];
@@ -380,7 +381,7 @@ describe('tasks with parts (status §1, §2)', () => {
     const { status, aborted } = tree();
     const host = mount(() => <StatusLine status={status} />);
     flush();
-    const pills = [...host.querySelectorAll<HTMLElement>('[data-task]')];
+    const pills = [...host.querySelectorAll<HTMLElement>('[data-task]')].reverse();
     expect(pills).toHaveLength(2);
     expect(pills[0].textContent).toContain('Loading archive');
     expect(pills[0].textContent).toContain('Downloading 50 %');
@@ -717,7 +718,7 @@ describe('StatusLine labels', () => {
     expect(host.querySelector('button[data-tip="Probleme"]')).not.toBeNull();
     expect(host.querySelector('button[aria-label="Schließen"]')).not.toBeNull();
     const cancels = [...host.querySelectorAll('[data-task] button')].map((b) => b.getAttribute('aria-label'));
-    expect(cancels).toEqual(['Laden abbrechen', 'Rechnen abbrechen']);
+    expect(cancels).toEqual(['Rechnen abbrechen', 'Laden abbrechen']);
     status.retire();
   });
 
@@ -945,6 +946,32 @@ describe('default count words', () => {
       status.setTasks([]);
       expect(status.asked.value).toBeUndefined();
     });
+  });
+
+  it('a pill’s ✕ stays through its task, its place until it ends', () => {
+    const status = new StatusModel();
+    const host = mount(() => <StatusLine status={status} />);
+    const task = (id: string, label = id) => ({ id, label, abort: () => {} });
+    const show = (...tasks: { id: string; label: string; abort?(): void }[]) => {
+      status.setTasks(tasks);
+      flush();
+      // from the foot up, as the line grows
+      const line = host.querySelector('[data-task]')?.parentElement;
+      return [...(line?.children ?? [])].map((e) => e.getAttribute('data-task') ?? '').reverse();
+    };
+    expect(show(task('a'), task('b'), task('c'))).toEqual(['a', 'b', 'c']);
+    expect(show(task('b'), task('c'))).toEqual(['', 'b', 'c']);
+    expect(show(task('b'), task('c'), task('d'))).toEqual(['d', 'b', 'c']);
+    expect(show(task('d'))).toEqual(['d']);
+    expect(show()).toEqual([]);
+    show(task('e', 'Loading'));
+    const cancel = host.querySelector<HTMLButtonElement>('button[aria-label="Cancel Loading"]')!;
+    cancel.focus();
+    show({ id: 'e', label: 'Stopping…' });
+    expect(cancel.hidden).toBe(false);
+    expect(cancel.getAttribute('aria-disabled')).toBe('true');
+    expect(cancel.getAttribute('aria-label')).toBe('Cancel Loading');
+    expect(document.activeElement).toBe(cancel);
   });
 
   it('without `onTask` a pill is no button', () => {

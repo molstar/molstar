@@ -215,18 +215,9 @@
   min-width: 0;
 }
 
-/* A lazy view that could not load: one line and its Retry (`lazyView`). */
-.loadFailed {
-  display: flex;
-  align-items: center;
-  gap: var(--msui-space-2);
-  min-width: 0;
-  color: var(--msui-text-muted);
-}
-
 /* A search or filter field leading a view's scrolling body (Settings' search; any view's toolbar that starts with a
    field): it stays at the top while the content scrolls under it (styles §10), on the view's surface. */
-.bodyContent [data-view-toolbar]:first-child:has(> input) {
+.bodyContent [data-view-toolbar]:first-child:has(> input:first-child) {
   position: sticky;
   top: 0;
   z-index: 1;
@@ -238,4 +229,6 @@
 .body:has(.bodyContent [data-view-toolbar]:first-child > input:first-child) > * {
   animation-name: msui-fade-scroll-bottom;
   animation-range: calc(100% - 24px) 100%;
+  /* what is brought into view (a section it is opened at, the focus) clears the field */
+  scroll-padding-top: calc(var(--msui-row) + var(--msui-space-2));
 }

@@ -135,6 +135,15 @@ defineStyles('components/toolbar/toolbar.module.css', `@layer msui.components {
     opacity: .4;
   }
 
+  &[aria-busy="true"] {
+    background: var(--msui-control-active);
+    opacity: 1;
+  }
+
+  &[data-failed] {
+    color: var(--msui-danger);
+  }
+
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: -2px;

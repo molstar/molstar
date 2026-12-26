@@ -17,6 +17,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   given, §9.1), in a rule outside the layers: its `--msui-bg`, `--msui-fg` and `--msui-accent` then restyle all of it.
   On an element around it the theme's own base colors win over them; on one inside it the ground and the accent change
   and the surfaces stay. Why: a shade is computed where the theme is set, and inherited as a color.
+- **`color-scheme` is the themed element's**, never set on a page's root or a shadow host with no theme: its scrollbars
+  and form controls are the page's. A full-page app puts the theme on its root.
 - **`auto` is the system's light or dark**, inside an element of another theme too.
 - A dark base takes larger steps (`--msui-step-*`): a mix toward white reads as a smaller change than the same mix
   toward black.
@@ -55,16 +57,16 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   canvases would be twenty document observers and, at a switch, a style pass or two for each.
 - **Colors for a drawing** (`drawing.ts`): what CSS does not paint (a canvas, an exported picture) reads tokens as
   numbers: `readTokenColors(el, names)`, `resolveColors(el, values)` for any CSS color, `readTokens` for text (a font),
-  `readTokenValues` for both. A plain color is parsed (`color.ts`, the one parser, DOM-free); any other (`color-mix()`,
-  `light-dark()`, `oklch()`, a system color) the browser computes on probe elements inside `el`, written all, then read
-  all, not adjusted under forced colors (each would be the system's text). It is read when the theme changes and kept,
-  never per frame. Why probes and not a 1 px canvas: a canvas knows no `light-dark()` and loses the channels of a faint
-  color.
+  `readTokenValues` for both, `lengthPx(el, value)` for a length. A plain color is parsed (`color.ts`, the one parser,
+  DOM-free); any other (`color-mix()`, `light-dark()`, `oklch()`, a system color) the browser computes on probe elements
+  inside `el`, written all, then read all, not adjusted under forced colors (each would be the system's text). It is
+  read when the theme changes and kept, never per frame. Why probes and not a 1 px canvas: a canvas knows no
+  `light-dark()` and loses the channels of a faint color.
 
 ## 2. Type
 
-- Four sizes, each with a line height on the 4px grid: 11/16, 12/16 (the UI), 14/20, 16/24. Why: text of different sizes
-  in neighboring columns lands on the same grid.
+- Five sizes, each with a line height on the 4px grid: 11/16, 12/16 (the UI), 14/20, 16/24 and 20/28 (`xl`, a reading
+  page's headings; nothing of the UI). Why: text of different sizes in neighboring columns lands on the same grid.
 - Three weights: regular (400); title (500, `--msui-weight-title`) for a view's title, its header and its tabs; strong
   (600) for a section's header, the one action that matters and the other strong labels. Why the title its own: the
   type's first face, Helvetica Neue, has no 600 on macOS, so 600 draws its Bold, and the titles and tabs read heavy (the
@@ -132,7 +134,8 @@ Storybook › UI › Foundations) cite its sections (`styles §5`).
   is parsed as SVG and cut to an allowlist (path, rect, circle, ellipse, line, polyline, polygon, g; geometry and stroke
   attributes), so a script, image, use, handler or href throws instead of rendering. A glyph may fill its shapes in
   colors of its own (an app's symbols: `fill`, an unstroked shape `stroke-width="0"`), sized as any icon. Parts' `icon`
-  fields take either.
+  fields take either, or a state of one, followed (`iconOf`, one rule for every part). Why: a state of a name given as a
+  node is its text on the page.
 - **One icon needs no set.** `Glyph` (`components/icon/glyph.ts`) draws an icon from its markup, in JSX or as a call
   that gives the element; each of Lucide's is a module of its own (`@molstar/ui/components/icon/lucide/<name>`,
   exporting `lucide<Name>`). Why: a page with one eye loaded the whole set.
@@ -355,6 +358,13 @@ Things that belong together visually share a column; each column is a token, so 
   superellipse reads tighter than a circle at the same radius, so with squircles the radii grow by half (`sm` 3px, `lg`
   12px). Why: a squircle's curvature starts gradually, so a corner joins its sides without the visible kink of a
   circular arc, and nested corners stay calm.
+- **What an app may set** on a root, and every part follows: `--msui-bg`, `-fg`, `-accent` and the states' colors (§1),
+  `--msui-font-sans`, `--msui-font-mono` (code, the numbers under a sequence), `--msui-radius-lg`, `-md`, `-sm` (a bare
+  `0` too). Fonts, sizes, corners and motion are set at a root only, not again by a theme inside it (the stage's ink
+  over the canvas, a float), which takes them from around it; colors are set by each theme, so those go on every
+  `[data-msui-theme]` of the app's. A corner is one of the three, or no corner: a circle, a pill (a switch, a count, a
+  scroll bar's thumb), a line's end. A drawing reads them as numbers (`lengthPx`, §1.1). `packages/struct/viewer`'s
+  `_test/look-tokens.test.ts` reads every part's CSS for it.
 - **Nested corners are concentric.** An element inset by `p` inside a parent with radius `R` takes radius `R − p` (never
   below 0): both curves share their centers, so the gap between them is even all around the corner. A larger inner
   radius bulges toward the parent's corner, a smaller one leaves a wedge of extra space there. `--msui-radius-md` is
@@ -367,6 +377,8 @@ Things that belong together visually share a column; each column is a token, so 
   is no panel, it is as wide as its content, from a new docked group's width (280) to 340px. Why: a floating panel wider
   than the column it opens from overhangs the layout and reads as detached from it; a form in it is a size container
   with no width of its own, and without the floor it was squeezed to its button's width.
+- **A control on a popover** is a step above it (`--msui-control` and its hover set by the popover): the popover has the
+  raised step, a control's own, so a button at rest had its color and read as text.
 - A fill that touches its parent's edge (no inset) takes the parent's radius on the touching corners and none inside.
 - **Picked tiles** (`Swatches`, any strip of painted choices): the picked one is ringed by `--msui-picked-ring` (2px of
   `--msui-focus`) at `--msui-picked-offset` (2px) outside it, an outline, so it follows the tile's radius and corner
@@ -475,8 +487,7 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
 - **Trailing controls end on one column**, a unit inside the text column's mirror (18 from the right edge): where a
   field's chevron ends (the view's padding, the form's `--msui-inner`, the unit a field keeps after its chevron: 6 + 8 +
   4). The header pads its end by the same 14 and a sm icon button's 12 icon sits 4 inside it; an `Expandable`'s chevron:
-  6 + 8 + 4; an `ActionFooter`'s action text likewise. Why: a view's header actions, its sections' chevrons and its
-  fields' chevrons are read as one column.
+  6 + 8 + 4. Why: a view's header actions, its sections' chevrons and its fields' chevrons are read as one column.
 - **Tabs** in a header start at the view's padding (the header's start padding less `--msui-inner`), each padded by
   `--msui-space-2`, so a tab's icon is on the text column.
 
@@ -506,7 +517,7 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   form, a list) → an optional `ViewFooter` of actions (an `ActionFooter`). The footer is not in the scroll: written
   anywhere in the view, it moves into its body's footer slot, under the `ScrollArea`, at the view's full width with its
   padding, a hairline above. Why: in the scroll, its fade washed over the footer and its bar ran past it. An
-  `ActionFooter`'s action text ends on the trailing column (§8.2), over the fields' chevrons.
+  `ActionFooter`'s action is a filled box (§8.5): it ends on the fields' edge, under their boxes.
 - **Long forms**: a view of several forms (settings, a canvas card) takes one search in its `ViewToolbar`: `formSearch`
   (a form's `searchParams` as a state, a section's and a form's title taking their words first) drives each
   `ParamsForm`'s `search`; a section with no match hides, one that matches opens over the person's own open state, which
@@ -521,37 +532,41 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
   lower part's share, half by default: each part's share its grow factor over a zero basis, each scrolling inside its
   part, a size container: a virtual list in it is `listHeight` high, its rows, at most half the part, at least seven
   rows), so what a part shows (rows folded or opened, an inspector filled) never moves the divider and a resized panel
-  keeps the ratio; the divider the footer's hairline across the view's width with a hit area, the part under it a step
-  below it, a focusable `separator` (its value, least and most in percent, said from the start) moved by drag,
-  ArrowUp/ArrowDown (16 px, Shift 64), Home/End, each part at least `min` (a kept share clamped to the panel, again as
-  it resizes; a panel shorter than two leasts split evenly, neither part at 0 px), the lower part's share told once a
-  gesture (`onResize`) for the app to keep. Where it was let go it stays: a release that comes as a cancel (a capture
-  lost) is kept as one, and a resize before the app's keep comes back shows the share let go (the author: "trying to
-  resize the inspect panel often snaps back"). Each part's clip box takes the panel's end padding
-  (`--msui-scroll-edge`), so a list's bar at the panel's edge is not cut off (the author: "scene tree is missing
-  slider"); a list that fills a panel (`ScrollArea`'s `edge`) keeps its bar shown while it overflows. Why: the author,
-  "maybe add border between the scene tree and inspect?", "the log we should show together with history"; neither list
-  fits its content; a tree that hugged its rows moved the inspector under it as rows folded (the author: "i would like
-  to ratio between the tree and inspect to stay the same so it the ui doesn't move"). **A part is as tall as its
-  content** (`ViewPart`: a list's rows, shrinking to scroll when the parts under it leave less), the room left under the
-  last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on purpose (a list in a split's part). Why: a list
-  of a few rows filling its part left an empty band over its editor (a list of notes).
+  keeps the ratio; `alone` while what the lower part shows is in another place: the upper has the room, no divider; the
+  divider the footer's hairline across the view's width with a hit area, the part under it a step below it, a focusable
+  `separator` (its value, least and most in percent, said from the start) moved by drag, ArrowUp/ArrowDown (16 px, Shift
+  64), Home/End, each part at least `min` (a kept share clamped to the panel, again as it resizes; a panel shorter than
+  two leasts split evenly, neither part at 0 px), the lower part's share told once a gesture (`onResize`) for the app to
+  keep. Where it was let go it stays: a release that comes as a cancel (a capture lost) is kept as one, and a resize
+  before the app's keep comes back shows the share let go (the author: "trying to resize the inspect panel often snaps
+  back"). Each part's clip box takes the panel's end padding (`--msui-scroll-edge`), so a list's bar at the panel's edge
+  is not cut off (the author: "scene tree is missing slider"); a list that fills a panel (`ScrollArea`'s `edge`) keeps
+  its bar shown while it overflows. Why: the author, "maybe add border between the scene tree and inspect?", "the log we
+  should show together with history"; neither list fits its content; a tree that hugged its rows moved the inspector
+  under it as rows folded (the author: "i would like to ratio between the tree and inspect to stay the same so it the ui
+  doesn't move"). **A part is as tall as its content** (`ViewPart`: a list's rows, shrinking to scroll when the parts
+  under it leave less), the room left under the last part; `ViewPart fill` (`data-view-part="fill"`) takes the room on
+  purpose (a list in a split's part). Why: a list of a few rows filling its part left an empty band over its editor (a
+  list of notes).
 - **The bar** of everything that scrolls is `ScrollArea`'s (a view, a menu, a popover, a select's options, a card, a
   legend, the stage's column, a band, code and tables in text; not a strip of tabs, which shows none): an overlay at the
-  inline end, shown while it is pointed at, scrolled or holds the focus. **It never lies over text**: a surface whose
-  text is inset by 12px holds it in the inset; content with less at its end gives it 8px of its own while it overflows
-  (`gutter`; across, at its foot). The 8px narrow the content and never widen it, so what overflowed still does. At its
-  end the wheel stops where it floats, and goes on to the page where it lies in one or in a band (`chain`). An area that
-  is all its surface holds takes the surface's round corners. Why: a menu opens with its corner at the pointer, and the
-  row pressed stays marked only while the pointer is past that corner. Why one: the browser's bar takes its own width on
-  one system and covers the last letters on another.
+  inline end, shown while it is pointed at, scrolled or holds the focus. **It never lies over text**: its thumb is in
+  the last 6px, so a view's side padding holds it, and an inspector's scrolling body reaches through that padding
+  (`PinnedHeader`: `edge`); content with less at its end gives it 8px of its own while it overflows (`gutter`; across,
+  at its foot). The 8px narrow the content and never widen it, so what overflowed still does. At its end the wheel stops
+  where it floats, and goes on to the page where it lies in one or in a band (`chain`). An area that is all its surface
+  holds takes the surface's round corners. Why: a menu opens with its corner at the pointer, and the row pressed stays
+  marked only while the pointer is past that corner. Why one: the browser's bar takes its own width on one system and
+  covers the last letters on another.
 - **One scroll**: the body is the one `ScrollArea`; a view that virtualizes or plots (`fill`) fills the body and scrolls
   its own parts. Never a scroll inside a scroll.
 - **Actions**: the view's own in its header (`actions`: ghost, sm icon buttons) or its footer (labelled); an action on
   one item on its row; the rail holds views and app-wide tools only.
-- **Empty, loading, error**: empty says what goes here and how to get it, one muted line and an action, at the inset,
-  not centred in a void (`ViewEmpty`); loading is a skeleton in place (§5); an error is a line in the content, in the
-  danger color with a 12 icon and what to do (`ViewError`, `role="alert"`), not a toast.
+- **Empty, loading, error** (from one state: §8.6): empty says what goes here and how to get it, one muted line and an
+  action, at the inset, not centred in a void (`ViewEmpty`); loading is a skeleton in place (§5); an error is a line in
+  the content, in the danger color with a 12 icon and what to do (`ViewError`, `role="alert"`; `quiet`, `role="status"`,
+  where nobody pressed for it), not a toast. What hides a control's effect is a muted line right under the control with
+  the way out (`ViewNote`): a control that seems to do nothing says why where it was pressed.
 - **Width**: a view works at a new docked group's width (280, `DefaultGroupSize`) and stays usable down to the least a
   place gives it (a docked group 180, `MinGroupSize`; a window 240 × 160, `MinWindow`); labels are never cut (§2), names
   are (§10).
@@ -561,10 +576,10 @@ extensions, docked or in a window, line up as one UI only if none sets its own p
 A view (an extension's too) composes these and sets no padding, gap or type of its own:
 
 - `components/view/`, each file taken alone and none knowing a shell: `ViewStack` (a run of blocks, `gap` `blocks` or
-  `sections`), `ViewToolbar`, `ViewEmpty`, `ViewError`, `ViewPart`, `ViewFooter`, `ViewHeading` (`blocks.tsx`),
-  `PinnedHeader`, `ViewSplit`, `ViewRow` and `RowOptions` (`row.tsx`), `SwitchRow`, `RowMore`. Around them the shell's
-  `ViewFrame` (header and body; `viewBody`) and `SectionList` (`shell/section-list.tsx`: a slot's sections as
-  `Expandable`s). Why apart: a list or a log outside a shell needs a row and an empty line, not a shell.
+  `sections`), `ViewToolbar`, `ViewEmpty`, `ViewError`, `ViewNote`, `ViewPart`, `ViewFooter`, `ViewHeading`
+  (`blocks.tsx`), `PinnedHeader`, `ViewSplit`, `ViewRow` and `RowOptions` (`row.tsx`), `SwitchRow`, `RowMore`. Around
+  them the shell's `ViewFrame` (header and body; `viewBody`) and `SectionList` (`shell/section-list.tsx`: a slot's
+  sections as `Expandable`s). Why apart: a list or a log outside a shell needs a row and an empty line, not a shell.
 - **A row** (`ViewRow`): the `.msui-row` columns (a slot kept when empty, the text, what trails), `level` indenting a
   slot per level; its text one line, the label then a muted description that trails it (§10, `CutLine`). It carries the
   side tooltip (`data-tip-row`, its parts `data-tip-part`): while a part is cut off, a card beside the view shows the
@@ -605,13 +620,25 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
 - **A row's async state**: from a press until its work settles (`Pending`, `components/button/pending.ts`: a key's work
   counted, DOM-free, held by the view's model; `keep` lets go of the rows not shown, `hold` keeps a key a reader outside
   the rows reads, an inspector's header over a row folded away, its release once, a second call nothing), the row shows
-  it: the control's `Button` `busy` (a spinner in its icon's place, the icon kept hidden, disabled, `aria-busy`, shown
-  while the row is idle as a row state), the row `aria-busy` (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree
-  and list row that runs async work (the layers', the extensions', the state tree's). Why: an eye that starts a load
-  said nothing until it landed (the author: "maybe some "async/active" state for the rows?").
+  it: the control's look at work (every action's, action §5; shown while the row is idle as a row state), the row
+  `aria-busy` (`Tree`'s `working`, a `ViewRow`'s `aria-busy`); every tree and list row that runs async work (the
+  layers', the extensions', the state tree's). Why: an eye that starts a load said nothing until it landed (the author:
+  "maybe some "async/active" state for the rows?").
 - **A control that removes itself** (a Reset once nothing differs, a Done that ends its mode) passes the focus first to
   a stable place beside it (`passFocus`: the eye, the mode's toggle). Why: the focus fell to the body, and the keyboard
   lost its place.
+- **Words that can be pressed look it at rest** (`Button`, `ActionFooter`): on the control fill whatever the variant, a
+  `ghost` with words included (with an icon too); the accent's fill for the one primary; an edge where a theme's fields
+  have one (high contrast, whose fills are too near black). An icon alone is `ghost` without a fill: its shape says it,
+  and its place (a header, a row's end). In a joined strip the strip is the box. No caller chooses it: a `ghost` says
+  that the action is quiet, not that it is text. Actions in one row are one size and centred on it. Why: a row's "2×"
+  that zooms looked the same as a "2×" that only says so (the author: "actions should look like actions?").
+- **A thing's few actions** (`ActionBar`, `components/action-bar`; an inspector's header): one line, at most `max` (3)
+  with their words, the first the most wanted, the rest in "…"; short of room the words go first, all at once (an icon
+  alone, its name its tip; one without an icon keeps them), then the last actions, into "…". Measured, not estimated
+  (`fitCompact`), again when what it shows or its room changes. They are a menu's items, so one is the same in "…", and
+  one with `items` is a button that opens them. One that cannot run keeps its place with its reason; one whose command
+  is not there takes none. Where every action must stay in sight, `ActionToolbar`, which wraps.
 - **An action is a button, content is a row** (`ActionToolbar`, `components/button`): a block's actions are one toolbar
   row on the text column at a control's height, never text rows nor ghost text: a plain action an icon button named by
   its verb (its tooltip; its label shown where the toolbar is 400 px or wider, a container query), a menu action its
@@ -643,7 +670,10 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
 - **One color in a row** (a level's color in its slot, a layer's trailing its check) is `ColorTile`
   (`components/swatches`): a 12 tile in the box an icon takes there (a slot's 16, else a control's 20), the inline
   marks' radius and the tiles' edge; a button opening its picker (`Popover`), else a mark. Why: it lines up as an icon
-  does, on the slot's column or the trailing column; hand-drawn, each view gave it another size and radius.
+  does, on the slot's column or the trailing column; hand-drawn, each view gave it another size and radius. **One a
+  person sets** is `ColorButton`: the tile and its picker in place, a drag across it one edit, no press in it the row's
+  (its keys go on, so Undo works with the focus on it). `Transactions.field` (commands §4.8) spread on it shows a pick
+  at once and puts it back when it fails: the tile then rings in the danger color, why its tip.
 - **A control on a drawing** (a box's ✕ on a plot, over pixels of any color) is `OverlayButton` (`components/button`):
   an 18 px round chip, a dark fill, a light ring and a white icon whatever the theme, named (`label`, its tooltip too),
   focusable with the focus ring. The caller places it (absolutely, kept inside the drawing) beside the drawing's
@@ -655,6 +685,33 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
   parts where the column is narrow (a playback row: its name, then its position, before play is cut). Why: at a docked
   group's least (180) the row's controls ran past its edge and were clipped.
 
+### 8.6 Content that is not there
+
+One value says what a view, a section, a row or a part loaded late has to show, and one part draws it
+(`components/content`). Why: each view had its own words and look for "not yet", "nothing" and "failed", and most said
+nothing when a chunk did not load.
+
+- **`ContentState<T>`**: `off` (`offer`: what it does or costs; `action`: turns it on), `loading` (`what`; `cancel`, an
+  action, where it can be stopped), `empty` (`why`, `action`), `unavailable` (`why`: it cannot be had here), `failed`
+  (`message`, `retry`, a `reload` of the page), `ready` (`value`). Plain data and actions, made by the model; no DOM.
+  `empty` is an answer, `unavailable` a limit, `failed` may be tried again: a model never says one for another.
+- **In a view** (`ViewContent`, no box of its own): off, empty and unavailable as `ViewEmpty`; failed as a quiet
+  `ViewError` with its Retry; loading its `placeholder` or its words, shown after a moment (§5), a cancel with it. The
+  content is made once and follows the value while it stays ready; made again when it comes back.
+- **In a row** `contentLine`: the same words in one line, the failure and the limit named as such (no look says it
+  there); nothing once ready.
+- **The focus** on what goes (Retry, Turn on) passes to the first control of what comes. Why: it fell to the page.
+- **A part loaded late** (`LazyPart`, over one `LoadOnce` for every place it is mounted; `lazyContent`: the state
+  alone): asked for as it mounts, at once where it is there already. **A failure stays while it is tried again**, its
+  Retry at work (action §5): back to "Loading…" the view jumped at each try. Mounted again, one that failed is asked
+  again. A view of a shell does the same by `lazyView`. **Gone since the page was opened** (`LoadOnce.isGone`,
+  `codeFailed`; `@molstar/core/util/load-module` asks the server): it says that the page was updated, with a Reload in
+  the Retry's place, which could not work; where nothing tells (`isPerhapsGone`) Retry, then Reload.
+- **Reload is the page's** (`components/content/page-reload.ts`): the app that owns the page gives what it does
+  (`setPageReload`), and with none given no Reload is offered, the message alone says it. Why: a reload throws away what
+  the page holds, which these parts do not know, and in another's page it is not theirs to offer.
+- The words are the app's (`ContentWords`).
+
 ## 9. Delivery
 
 - **Styles come with what uses them.** Each CSS file compiles into a generated module (`_generated/x.css.ts`,
@@ -662,6 +719,8 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
   adopts the registered styles into its document or shadow root when it connects, the base styles (`base.ts`: the reset
   and the foundations) first. Why: a page gets exactly the styles of the components it uses, with no stylesheet to link
   in any build setup.
+- **A shadow root's `@property` rules go into its document too** (`registerProperties`), a sheet of nothing else. Why: a
+  browser reads them only there, and without its start value a fade or a duration is none.
 - **A production build of an app squeezes the generated sheets** (`scripts/esbuild/squeezed-styles.mjs`: comments and
   spaces that mean nothing). Why: they are strings to a bundler, which minifies the code around them only.
 - **`sideEffects` names what registers as it loads** (`package.json`: the generated style modules, `styles/base`), so a
@@ -670,7 +729,19 @@ A view (an extension's too) composes these and sets no padding, gap or type of i
   sources for them and builds a page (`_measure/_test/side-effects.test.mjs`). Why: one missed is a page without styles,
   in a bundler's output only.
 - **Layers, lowest first**: `msui.reset`, `msui.foundations`, `msui.primitives`, `msui.components`, `msui.overrides`;
-  host styles outside the layers always win.
+  host styles outside the layers win, but for the next.
+- **A page's rules for bare elements stop at the UI's** (`reset.css`, outside the layers: `all: revert-layer` on an
+  element with an `msui-` class, at the weight of one class and one element). `button { … }` or
+  `input[type=range] { … }` of a page takes nothing from a control; the page's own elements inside a root keep them, the
+  tokens reach every control, and a rule that names a class of the UI's with a place (`.card .msui-…`) wins. A page's
+  `!important` and its heavier rules (`#side button`) still come through. Why: most pages have such a rule, and it broke
+  the shape of every control in a panel; a shadow root would cut the page's fonts and tokens off too.
+  - **`div {}`, `span {}` and `* {}`** too, for what bends a row: the text (font, line height, color, alignment,
+    spacing), `box-sizing`, margins and paddings are taken back at the weight of two elements, on any such element of a
+    root, classed or not, so one class of anybody's wins. On the root too, which hands the text styles down; its place
+    and size are the page's.
+  - **One's own rule for a class given to a component** (`class="mine"`): `.mine` alone loses to the first, as a page's
+    `button {}` must; `.card .mine`, inline or a token (`--msui-…`) wins. The `class` prop and the README say so.
 - **The reset is scoped to UI roots** (`.msui-root`, `:where` specificity, the lowest layer): host pages are untouched,
   and host styles leaking into a root are neutralised.
 - **The order of the sheets never decides.** Any part may load before any other, so two rules of different sheets that
@@ -795,14 +866,15 @@ One pattern in `@molstar/ui` per case, used by every view that has it; a look bu
   says the caption as shown, else the caption, ", ", the title ("12 picked, Pick"; a caption kept whole read whole); a
   title written to hold its caption reads best (the prefix is for one that does not). A control showing only a key with
   a modifier (a caption `⌘K`, `Ctrl+Shift+Z`: `keyShortcutOf`) is named by its action ("Search", "Commands": its title),
-  the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's; a
-  cut hint's tip says its key, the tooltip reading the hint as shown words; its ink the caption's token,
-  `--msui-text-subtle`, muted on a pressed button: 4.5:1 or more in every theme, §1), so the words it shows are its
-  name's ("Theme", not "⌘T, Theme"). A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read,
-  and a name that held it read as keys; a voice user says the action, and hears it named so. A `Select`'s button: its
-  name, then the option it shows ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its
-  label, so a label the caller writes is read too. Why: a person who speaks a control's visible words to press it, or
-  hears its name while seeing it, met a name without them ("Pick" on a button showing "12 picked").
+  the key its `aria-keyshortcuts` and drawn as a hint (`data-key-hint`, generated content: no text of the control's;
+  none, as a menu row's key, where the only pointer is a finger: there is no keyboard to press it on; a cut hint's tip
+  says its key, the tooltip reading the hint as shown words; its ink the caption's token, `--msui-text-subtle`, muted on
+  a pressed button: 4.5:1 or more in every theme, §1), so the words it shows are its name's ("Theme", not "⌘T, Theme").
+  A key alone (`?`, `F1`) is words: in the name. Why: a chord is pressed, not read, and a name that held it read as
+  keys; a voice user says the action, and hears it named so. A `Select`'s button: its name, then the option it shows
+  ("Speed 2×"), by `aria-labelledby` naming the button itself (its `aria-label`) and its label, so a label the caller
+  writes is read too. Why: a person who speaks a control's visible words to press it, or hears its name while seeing it,
+  met a name without them ("Pick" on a button showing "12 picked").
   - **Checked**: the views' axe helper (`testing/axe.ts`, `axeViolations`) runs axe's `label-content-name-mismatch` on
     every view it checks, never turned off by a test; an app's own axe call runs it too. In jsdom it reads text through
     a 2D canvas the helper gives it (without one the check throws, and axe files a throw as incomplete, not a violation;

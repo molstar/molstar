@@ -58,6 +58,8 @@ export class PaneState {
   readonly #insets = new Map<string, ReadonlyState<PaneInsets>>();
   /** The widths of the shell's chrome over the main area's bottom corners (`over`), the view's input. */
   readonly #overChrome = new State<PaneInsets>(NoInsets);
+  /** The width of what lies in the content's top right corner, the view's input. */
+  readonly #topRight = new State(0);
   /** What the bands over the content cover of it (`setBandsOver`): the content's insets read it. */
   #bandsOver: ReadonlyState<Insets> = new State<Insets>({ top: 0, right: 0, bottom: 0, left: 0 });
   /** Several panes show (in the main area's region, none maximized): every pane's `several`. */
@@ -266,6 +268,7 @@ export class PaneState {
       const same = (a: PaneInsets, b: PaneInsets) =>
         a.bottomLeft === b.bottomLeft &&
         a.bottomRight === b.bottomRight &&
+        a.topRight === b.topRight &&
         a.top === b.top &&
         a.right === b.right &&
         a.bottom === b.bottom &&
@@ -274,9 +277,9 @@ export class PaneState {
       st =
         pane === 'content'
           ? derive(
-              [this.#corners, this.#overChrome, this.#bandsOver],
-              (corners, chrome, o): PaneInsets => {
-                const b = bottomOf(corners, chrome);
+              [this.#corners, this.#overChrome, this.#bandsOver, this.#topRight],
+              (corners, chrome, o, topRight): PaneInsets => {
+                const b = topRight ? { ...bottomOf(corners, chrome), topRight } : bottomOf(corners, chrome);
                 return !o.top && !o.right && !o.bottom && !o.left ? b : { ...b, ...o };
               },
               same,
@@ -290,6 +293,11 @@ export class PaneState {
   /** What the bands over the content cover of it (`FreeRect`'s geometry; shell §2.1, Bands). Set once, before a read. */
   setBandsOver(over: ReadonlyState<Insets>): void {
     this.#bandsOver = over;
+  }
+
+  /** What the main area's corner covers of the content's top right (px wide; shell §2.1). */
+  setCornerChrome(width: number): void {
+    this.#topRight.set(width);
   }
 
   setOverChrome(chrome: PaneInsets): void {

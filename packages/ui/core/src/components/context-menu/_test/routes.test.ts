@@ -81,10 +81,13 @@ describe('ContextMenus', () => {
     expect(ids(menus.rows('folder', { kind: 'folder', id: 'y' }))).toEqual(ids(rows('f', 9)));
     // a cut of the app's
     const small = new ContextMenus<Thing>({ kindOf: (t) => t.kind, mostRows: 2, labels: { more: 'Further' } });
-    small.route('file', { rows: () => rows('r', 3) });
+    small.route('file', { rows: () => rows('r', 4) });
     const cut = small.rows('file', { kind: 'file', id: 'x' });
     expect(ids(cut)).toEqual(['r1', 'r2', MoreRowId]);
     expect(cut[2].label).toBe('Further');
+    // one row past the cut is itself, not a More… of one
+    small.route('folder', { rows: () => rows('f', 3) });
+    expect(ids(small.rows('folder', { kind: 'folder', id: 'y' }))).toEqual(['f1', 'f2', 'f3']);
   });
 
   it('is the selection’s menu on a selected thing, its own otherwise or when asked for its own', () => {

@@ -36,6 +36,10 @@ defineStyles('components/view/view-split.module.css', `@layer msui.components {
   container-type: size;
 }
 
+.msui-view-view-split-split[data-alone] > :not(.msui-view-view-split-top) {
+  display: none;
+}
+
 .msui-view-view-split-divider {
   height: 0;
   margin-inline: calc(-1 * var(--msui-view-pad, 0px));

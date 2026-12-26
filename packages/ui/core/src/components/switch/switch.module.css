@@ -20,6 +20,24 @@
     background: var(--msui-text-muted);
   }
 
+  /* On its way (action §5): where it was asked to be, its tone between the two; still pressable. */
+  &[aria-busy="true"] {
+    background: color-mix(in oklab, var(--msui-text-muted), var(--msui-control-active) 55%);
+  }
+
+  &[aria-disabled="true"] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &[data-failed] {
+    box-shadow: inset 0 0 0 1px var(--msui-danger);
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
   &:focus-visible {
     outline: 2px solid var(--msui-focus);
     outline-offset: 2px;
@@ -27,17 +45,50 @@
 }
 
 .knob {
+  --msui-icon-size: 10px;
+
   position: absolute;
+  display: grid;
+  place-items: center;
   top: 2px;
   left: 2px;
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: var(--msui-bg);
+  color: var(--msui-text);
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.12);
   transition: transform var(--msui-motion-fast) var(--msui-ease);
 
   [aria-checked="true"] > & {
     transform: translateX(12px);
+  }
+}
+
+/* Forced colors take the fills and the inset edge: the track and the knob in the system's. */
+@media (forced-colors: active) {
+  .switch {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px ButtonText;
+
+    &[aria-checked="true"] {
+      background: Highlight;
+    }
+
+    &[aria-disabled="true"] {
+      opacity: 1;
+      box-shadow: inset 0 0 0 1px GrayText;
+    }
+  }
+
+  .knob {
+    background: ButtonText;
+    color: Canvas;
+
+    [aria-checked="true"] > & {
+      background: HighlightText;
+      color: Highlight;
+    }
   }
 }

@@ -9,11 +9,15 @@
 // `ViewSplit` (styles §8.4): two parts of a view on one ratio, a divider the person moves by drag or key, the part
 // below's share told to the app once a gesture and shown from what the app keeps.
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { State } from '@molstar/core/reactive';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flush, render } from '../../../dom/index.js';
 import { lostReleases, pointer, stubPointerCapture } from '../../../testing/gestures.js';
 import { ViewSplit } from '../view-split.js';
+
+const css = readFileSync(path.resolve(import.meta.dirname, '../_generated/view-split.module.css.ts'), 'utf8');
 
 beforeAll(() => stubPointerCapture());
 
@@ -90,6 +94,37 @@ function mount(kept?: number, panel = 601) {
 }
 
 describe('ViewSplit', () => {
+  it('alone, the part above has the room; the same elements, and the share, are there after', () => {
+    const alone = new State(true);
+    const top = document.createElement('p');
+    const host = document.body.appendChild(document.createElement('div'));
+    dispose = render(
+      () =>
+        ViewSplit({
+          top,
+          bottom: document.createElement('p'),
+          size: new State<number | undefined>(0.3),
+          label: 'Resize',
+          onResize: () => {},
+          alone,
+        }),
+      host,
+    );
+    const root = host.firstElementChild as HTMLElement;
+    expect(root.hasAttribute('data-alone')).toBe(true);
+    const first = root.firstElementChild as HTMLElement;
+    expect(first.style.flexGrow).toBe('1');
+    expect(css).toMatch(
+      /\.msui-view-view-split-split\[data-alone\] > :not\(\.msui-view-view-split-top\) \{\s*display: none/,
+    );
+    alone.set(false);
+    flush();
+    expect(root.hasAttribute('data-alone')).toBe(false);
+    expect(top.isConnected).toBe(true);
+    expect(first.style.flexGrow).toBe('0.7');
+    expect(root.querySelector('[role="separator"]')!.getAttribute('aria-valuenow')).toBe('30');
+  });
+
   it('the parts in order, the divider a focusable separator; unmoved, the part below takes half', () => {
     const { root, divider, lower, top, bottom, shown } = mount();
     expect([...root.children].map((c) => c.contains(top) || c.contains(bottom) || c === divider)).toEqual([

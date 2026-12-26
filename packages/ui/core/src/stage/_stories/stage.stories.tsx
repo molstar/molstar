@@ -17,6 +17,7 @@ import { TimelineRow } from '../../components/playback/timeline-row.js';
 import { Stepper } from '../../components/playback/stepper-model.js';
 import { Durationless, Timeline } from '../../components/playback/timeline-model.js';
 import { onCleanup } from '../../dom/index.js';
+import { ScaleBar } from '../../components/scale-bar/scale-bar.js';
 import { StatusLine } from '../../status/status-line.js';
 import { StatusModel } from '../../status/status-model.js';
 import { Stage } from '../stage.js';
@@ -284,6 +285,66 @@ export const BottomRow: StoryObj = {
         <BottomRowDemo width={1440} message="short" />
         <BottomRowDemo width={800} message="long" reserve={160} />
         <BottomRowDemo width={1440} message="long" reserve={160} />
+      </div>
+    )),
+};
+
+/**
+ * A scale in the bottom row's middle (stage §2, `reserve`; scale-bar §2), on a light and a dark canvas and a narrow
+ * one: a message, a bar in the corner and a zoom (the slider) come and go, the scale's box stays at the middle, or as
+ * near it as the corner leaves, and its color is the canvas's ink.
+ */
+export const Scale: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style="display: grid; justify-items: start; gap: var(--msui-space-3); padding: var(--msui-space-3);">
+        {[
+          { background: '#ffffff', width: '900px' },
+          { background: '#101418', width: '900px' },
+          { background: '#ffffff', width: '400px' },
+        ].map(({ background, width }) => {
+          const stage = new StageModel({ empty: false, background });
+          const status = new StatusModel();
+          onCleanup(() => (stage.dispose(), status.retire()));
+          const perPixel = new State<number | undefined>(0.8);
+          return (
+            <StageBox width={width} height="240px">
+              <Stage
+                model={stage}
+                canvasLabel="Stand-in view"
+                canvas={<DemoCanvas stage={stage} />}
+                reserve={120}
+                lead={
+                  <div style="display: flex; align-items: center; gap: var(--msui-space-1)">
+                    <Button size="sm" onClick={() => status.post('Saved the session', 'success')}>
+                      Message
+                    </Button>
+                    <Button size="sm" onClick={() => stage.showInRow('bar', !stage.row.value.length)}>
+                      Bar
+                    </Button>
+                    <input
+                      type="range"
+                      aria-label="Zoom"
+                      min="-2"
+                      max="2"
+                      step="0.01"
+                      value="0"
+                      onInput={(e: Event) => perPixel.set(10 ** Number((e.target as HTMLInputElement).value))}
+                    />
+                  </div>
+                }
+                status={<StatusLine status={status} returnFocus={stageCanvas} />}
+                chips={
+                  <div data-demo-scale="">
+                    <ScaleBar perPixel={perPixel} format={(v) => `${v} m`} />
+                  </div>
+                }
+                row={{ bar: () => <Pill>3 beads selected</Pill> }}
+                corner={<StageToolbar groups={demoGroups()} stage={stage} />}
+              />
+            </StageBox>
+          );
+        })}
       </div>
     )),
 };

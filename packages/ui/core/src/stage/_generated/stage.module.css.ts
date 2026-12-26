@@ -43,6 +43,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   --msui-stage-edge: var(--msui-space-2);
   --msui-stage-band-fade: var(--msui-space-5);
   --msui-stage-line: calc(9 * var(--msui-unit));
+  --msui-stage-bottom-line: calc(var(--msui-header) + 2 * var(--msui-surface-pad));
   --msui-stage-toolbar-room: 0px;
   --msui-stage-top-inset: 0px;
   --msui-stage-inset-top: 0px;
@@ -51,6 +52,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   --msui-stage-inset-left: 0px;
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
+  --msui-stage-cover-top-right: 0px;
   --msui-stage-bottom-height: 0px;
   --msui-stage-drawn-left: 0px;
   --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
@@ -115,6 +117,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-ink {
+  --msui-scale-bar-edge: var(--msui-stage-color, transparent);
+  --msui-status-surface: var(--msui-surface-raised);
+  --msui-status-float: var(--msui-float);
+  --msui-status-pad: var(--msui-surface-pad);
+  --msui-status-halo: transparent;
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
@@ -154,7 +161,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
 .msui-stage-toolbar {
   top: calc(var(--msui-stage-inset-top) + var(--msui-stage-edge));
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-top-right));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
   height: var(--msui-stage-line);
   align-items: stretch;
@@ -192,7 +199,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 
 .msui-stage-upper {
   top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-top-right));
   bottom: calc(var(--msui-stage-edge) +
     var(--msui-stage-inset-bottom) +
     var(--msui-stage-bottom-height) +
@@ -227,6 +234,11 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
 }
 
 .msui-stage-bottom {
+  --msui-stage-drawn-past: max(0px,
+    var(--msui-stage-drawn-left) -
+    var(--msui-stage-edge) -
+    var(--msui-stage-inset-left) -
+    var(--msui-stage-cover-left));
   right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-right));
   bottom: calc(var(--msui-stage-edge) + var(--msui-stage-inset-bottom));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left) + var(--msui-stage-cover-left));
@@ -246,28 +258,29 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
     var(--msui-stage-middle) -
     2 *
     var(--msui-space-2));
-  --msui-stage-status-past: max(0px,
-    var(--msui-stage-drawn-left) -
-    var(--msui-stage-edge) -
-    var(--msui-stage-inset-left) -
-    var(--msui-stage-cover-left));
-  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-status-past));
-  margin-left: var(--msui-stage-status-past);
+  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-drawn-past));
+  margin-left: var(--msui-stage-drawn-past);
   align-items: end;
   gap: var(--msui-space-1);
   grid-area: status;
   min-width: 0;
+  padding-block-end: max(0px, calc((var(--msui-stage-bottom-line) - var(--msui-row) - 2 * var(--msui-status-pad)) / 2));
 }
 
 .msui-stage-stage[data-reserve] .msui-stage-status {
   max-width: calc(min(var(--msui-stage-status-most), 50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)) -
-    var(--msui-stage-status-past));
+    var(--msui-stage-drawn-past));
 }
 
 .msui-stage-chips {
   justify-content: center;
   gap: var(--msui-space-1);
   grid-area: chips;
+}
+
+.msui-stage-chips:not(:empty, :has([data-msui-chips])) {
+  height: var(--msui-stage-bottom-line);
+  align-items: center;
 }
 
 .msui-stage-corner {
@@ -278,12 +291,13 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   align-items: end;
   min-width: 0;
   display: flex;
-  position: relative;
 }
 
 .msui-stage-row {
+  --msui-selection-bar-height: var(--msui-stage-bottom-line);
+  min-height: var(--msui-stage-bottom-line);
   justify-content: flex-end;
-  align-items: end;
+  align-items: center;
   gap: var(--msui-space-2);
   margin-right: var(--msui-space-2);
   pointer-events: none;
@@ -295,6 +309,7 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   }
 
   &:empty {
+    min-height: 0;
     margin-right: 0;
   }
 }
@@ -339,6 +354,13 @@ defineStyles('stage/stage.module.css', `@layer msui.components {
   & .msui-stage-chips {
     justify-content: flex-start;
   }
+}
+
+.msui-stage-stage[data-reserve]:is([data-compact], [data-stacked]) .msui-stage-chips:not(:has([data-msui-chips])), .msui-stage-stage[data-reserve] .msui-stage-bottom:has( > .msui-stage-corner > .msui-stage-row > *) > .msui-stage-chips:not(:has([data-msui-chips])) {
+  box-sizing: border-box;
+  padding-left: max(var(--msui-stage-drawn-past),
+    min(50cqi - var(--msui-stage-reserve, 0px) / 2, 100% - var(--msui-stage-reserve, 0px)));
+  justify-content: flex-start;
 }
 
 :where(.msui-stage-toolbar, .msui-stage-lead, .msui-stage-status, .msui-stage-chips, .msui-stage-row) > *, .msui-stage-tools {

@@ -104,10 +104,15 @@ export function describeBy(el: Element, id: string | undefined, on: boolean) {
  * Several forms of one section on one pair of columns (styles §5, one label column): each `ParamsForm` among its
  * children a subgrid of the group's label and value columns, so the label column fits the widest label of them all and
  * every value starts on one column; any other child (a `ViewHeading`, a note) spans both. Use it where a section holds
- * more than one form (the canvas card's look groups), never a form of its own.
+ * more than one form (the canvas card's look groups), never a form of its own. `values="end"`: each control at the
+ * trailing edge, for a few choices among switch rows, whose switches stand there.
  */
-export function FormGroup(props: { children: Child }) {
-  return <div class={classes.group}>{props.children}</div>;
+export function FormGroup(props: { children: Child; values?: 'end' }) {
+  return (
+    <div class={classes.group} data-values={props.values}>
+      {props.children}
+    </div>
+  );
 }
 
 /**

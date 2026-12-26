@@ -166,7 +166,7 @@ defineStyles('components/legend/legend.module.css', `@layer msui.components {
 }
 
 .msui-legend-eye {
-  &.msui-button-button[data-row-state] {
+  &.msui-button-button[data-row-state]:where(:not([aria-busy], [data-failed])) {
     color: var(--msui-text-muted);
   }
 }

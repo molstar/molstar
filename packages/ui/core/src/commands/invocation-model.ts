@@ -10,7 +10,7 @@
 import { derive, type ReadonlyState, ReactiveModel, State } from '@molstar/core/reactive';
 import { sameShallow, shallowEqualArrays } from '@molstar/core/util/object';
 import { completeArgs, readFormats, startArgs } from './arguments.js';
-import type { CommandParams } from './fields.js';
+import { type CommandParams, shownFields } from './fields.js';
 import { type FieldValue, type FormFieldView, keptValues, readValue } from './flat-fields.js';
 import type { InvocationInit, InvocationState } from './invocation-state.js';
 import {
@@ -48,6 +48,8 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
   #built: Built;
   #values: Record<string, FieldValue> = {};
   #options: Record<string, unknown> = {};
+  /** The sentence's fields that show for the values (`Field.hideIf`), the same list while they are the same. */
+  #shown: readonly FormFieldView[] = [];
   readonly #state: State<InvocationState>;
   /** Words of the tail no field took: the subclass types them into the first empty field. */
   protected readonly tailRest: readonly string[];
@@ -110,7 +112,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     this.#built = built;
     this.#values = initial;
     this.tailRest = tail.rest;
-    const fields = built.fields;
+    const fields = this.#showing();
     const blocked = this.blockedReason();
     // The first empty field, or the last one when all are filled (Enter runs; a slider shows).
     const field = nextEmpty(fields, initial) ?? fields[fields.length - 1]?.id;
@@ -181,7 +183,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       (fields, field) => fieldRange(fields.find((x) => x.id === field)),
       sameShallow,
     );
-    this.options = derive([sTakes, slice('formOnly'), slice('optionValues')], optionsOf);
+    this.options = derive([sTakes, slice('formOnly'), slice('optionValues'), sValues], optionsOf);
 
     // `blocked` follows `when` both ways; the preview follows the context and the values.
     this.listenPermanently(context, () => {
@@ -276,6 +278,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     if (this.#values[name] !== read) this.#values = { ...this.#values, [name]: read };
     const s = this.#state.value;
     const values = this.#values;
+    const fields = this.#showing();
     const active = s.field === name;
     // The same array unless it changes: a set that changes nothing leaves the state as it was.
     const listed = s.proposed.includes(name);
@@ -287,7 +290,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
           : [...s.proposed, name];
     this.patch({
       values,
-      field: options.stay || !active ? s.field : (nextEmpty(s.fields, values, name) ?? name),
+      field: options.stay || !active ? s.field : (nextEmpty(fields, values, name) ?? name),
       ...(active ? { text: '', pick: -1 } : {}),
       canAssist: false,
       error: undefined,
@@ -336,8 +339,21 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
 
   // --- For the subclass ------------------------------------------------------------------------------
 
+  /** The sentence's fields that show now. */
   protected get fields(): readonly FormFieldView[] {
-    return this.#built.fields;
+    return this.#showing();
+  }
+
+  #showing(): readonly FormFieldView[] {
+    const { fields, takes } = this.#built;
+    const ids = shownFields(
+      takes,
+      fields.map((f) => f.id),
+      this.args(),
+    );
+    const now = ids.length === fields.length ? fields : fields.filter((f) => ids.includes(f.id));
+    if (!shallowEqualArrays(now, this.#shown)) this.#shown = now;
+    return this.#shown;
   }
 
   protected fieldOf(id: string | undefined): FormFieldView | undefined {
@@ -376,7 +392,16 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       const key = k as keyof InvocationState;
       if (partial[key] === undefined) delete next[key];
     }
-    if ('values' in partial || 'fields' in partial) {
+    if ('values' in partial || 'fields' in partial || 'optionValues' in partial) {
+      next.fields = this.#showing();
+      // the active field says nothing any more: on to the next one
+      if (next.field !== undefined && !next.fields.some((f) => f.id === next.field)) {
+        const to = nextEmpty(next.fields, next.values) ?? next.fields[next.fields.length - 1]?.id;
+        if (to === undefined) delete next.field;
+        else next.field = to;
+        next.text = '';
+        next.pick = -1;
+      }
       // The same list unless it changed: a patch that changes nothing tells nothing (the state is compared shallowly).
       const missing = missingFields(next.fields, next.values);
       next.missing = shallowEqualArrays(missing, s.missing) ? s.missing : missing;
@@ -406,7 +431,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
       const v = readValue(f, isNumeric(f) ? Number(picked.value) : picked.value);
       if (v !== undefined) values = { ...values, [f.id]: v };
     }
-    const ready = !s.blocked && this.#built.fields.every((x) => !x.required || values[x.id] !== undefined);
+    const ready = !s.blocked && this.#showing().every((x) => !x.required || values[x.id] !== undefined);
     const key = ready ? [this.#values, this.#options, picked?.value] : undefined;
     const ctx = this.init.context.value;
     const deps = this.init.previewDeps?.(ctx) ?? [ctx];
@@ -443,7 +468,7 @@ export abstract class InvocationModel<Ctx> extends ReactiveModel {
     this.#values = keptValues(built.fields, this.#values);
     this.#options = Object.fromEntries(Object.entries(this.#options).filter(([k]) => k in built.takes));
     // Cleared, it stays on the field (as Backspace does elsewhere); set, it moves on to what is empty.
-    const field = cleared ? changed : (nextEmpty(built.fields, this.#values, changed) ?? changed);
+    const field = cleared ? changed : (nextEmpty(this.#showing(), this.#values, changed) ?? changed);
     this.patch({
       takes: built.takes,
       params: built.params,

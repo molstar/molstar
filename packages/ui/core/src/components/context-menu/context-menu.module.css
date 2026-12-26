@@ -133,9 +133,9 @@
 
 /*
  * Why a greyed row cannot run (context-menu §1): its description, drawn under its label, wrapping; it widens no menu past
- * a tip's width. With no alternative text, so it is not in the row's name.
+ * a tip's width; the same why its last press failed (action §5). With no alternative text, so it is not in the row's name.
  */
-.row[aria-disabled="true"][aria-description]::after {
+.row:is([aria-disabled="true"], [data-failed])[aria-description]::after {
   content: attr(aria-description);
   content: attr(aria-description) / "";
   grid-row: 2;
@@ -147,7 +147,7 @@
   overflow-wrap: break-word;
 }
 
-[data-icons] .row[aria-disabled="true"][aria-description]::after {
+[data-icons] .row:is([aria-disabled="true"], [data-failed])[aria-description]::after {
   grid-column: 2 / -1;
 }
 
@@ -175,6 +175,11 @@
     /* the row's end, not the key's own (a key is left to right in every page) */
     justify-self: end;
     white-space: nowrap;
+
+    /* nothing to a hand with no keyboard (keys §1) */
+    @media (hover: none) and (pointer: coarse) {
+      display: none;
+    }
   }
 }
 

@@ -12,7 +12,8 @@ import { type Child, effect, For, Show, setAttr, setStyle, setText, uniqueId, wa
 import { ParamsFormModel } from '../params-form.js';
 import { state } from '../../state.js';
 import { Button } from '../../components/button/button.js';
-import { colorToHex, colorToRgb } from '../../components/color/color-picker.js';
+import { colorWords } from '@molstar/core/util/color/names';
+import { colorToHex } from '../../components/color/color-picker.js';
 import { Icon } from '../../components/icon/icon.js';
 import { classes } from './_generated/params-form.module.css.js';
 import { Row } from '../../components/field/row.js';
@@ -95,12 +96,12 @@ function colorKeyOf(element: PD.Params): string | undefined {
   return undefined;
 }
 
-/** A label that is a color written raw (`0xffffff`, `#ffffff`): read as its channels instead. */
+/** A label that is a color written raw (`0xffffff`, `#ffffff`): read as a color row reads it. */
 const RawColor = /^(0x|#)[0-9a-f]{6}$/i;
 
 /**
  * An item's summary: its label; with a color, the swatch before it, and a label that is only the
- * color written raw shows its channels, the way a color row does. Why: `0xffffff` says nothing a person reads.
+ * color written raw shows its name or hex, the way a color row does. Why: `0xffffff` says nothing a person reads.
  */
 export function itemSummary(param: PD.ObjectList<any>, item: unknown): { label: string; color?: number } {
   if (item === undefined) return { label: '' };
@@ -108,7 +109,7 @@ export function itemSummary(param: PD.ObjectList<any>, item: unknown): { label: 
   const key = colorKeyOf(param.element);
   const color = key ? ((item as Record<string, unknown>)[key] as number | undefined) : undefined;
   if (typeof color !== 'number') return { label };
-  return { label: RawColor.test(label.trim()) ? colorToRgb(color) : label, color };
+  return { label: RawColor.test(label.trim()) ? colorWords(color) : label, color };
 }
 
 function ObjectListItem(props: {

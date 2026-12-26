@@ -16,7 +16,6 @@ export const classes = {
   'reason': 'msui-action-footer-reason',
   'reset': 'msui-action-footer-reset',
   'secondary': 'msui-action-footer-secondary',
-  'spin': 'msui-action-footer-spin',
 } as const;
 
 defineStyles('components/action-footer/action-footer.module.css', `@layer msui.components {
@@ -44,7 +43,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
     outline-offset: -2px;
   }
 
-  &:disabled, &[aria-disabled="true"] {
+  &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
   }
@@ -67,6 +66,7 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   color: var(--msui-text-subtle);
   font-variant-numeric: tabular-nums;
   flex: 1;
+  margin-inline-end: var(--msui-space-1);
 }
 
 .msui-action-footer-reset + .msui-action-footer-info {
@@ -92,40 +92,43 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
 
 .msui-action-footer-apply {
   gap: var(--msui-icon-gap);
-  padding-inline: var(--msui-control-inset) var(--msui-space-1);
-  color: var(--msui-accent);
+  padding-inline: var(--msui-control-inset);
+  background: color-mix(in oklab, var(--msui-accent), transparent 84%);
+  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
+  color: var(--msui-accent-strong);
   font-weight: var(--msui-weight-strong);
   flex: none;
   margin-inline-start: auto;
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
-    color: var(--msui-accent-strong);
+  &:hover:not([aria-disabled="true"]) {
+    background: color-mix(in oklab, var(--msui-accent), transparent 76%);
+  }
 
-    & > span {
-      text-underline-offset: 3px;
-      text-decoration: underline;
-    }
+  &:active:not([aria-disabled="true"]), &[aria-busy="true"] {
+    background: color-mix(in oklab, var(--msui-accent), transparent 70%);
   }
 }
 
 .msui-action-footer-secondary {
   min-width: 0;
   padding-inline: var(--msui-control-inset);
-  color: var(--msui-text-muted);
+  background: var(--msui-control);
+  box-shadow: inset 0 0 0 1px var(--msui-field-edge);
+  color: var(--msui-text);
   flex: 0 auto;
+  margin-inline-end: var(--msui-space-1);
 
   &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
     cursor: default;
   }
 
-  &:hover:not(:disabled, [aria-disabled="true"]) {
-    color: var(--msui-text);
+  &:hover:not([aria-disabled="true"]) {
+    background: var(--msui-control-hover);
+  }
 
-    & > span {
-      text-underline-offset: 3px;
-      text-decoration: underline;
-    }
+  &:active:not([aria-disabled="true"]), &[aria-busy="true"] {
+    background: var(--msui-control-active);
   }
 }
 
@@ -137,20 +140,8 @@ defineStyles('components/action-footer/action-footer.module.css', `@layer msui.c
   margin-inline-start: 0;
 }
 
-.msui-action-footer-spin {
-  animation: .9s linear infinite msui-action-footer-spin;
-}
-
-@keyframes msui-action-footer-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .msui-action-footer-spin {
-    animation-duration: 2.7s;
-  }
+.msui-action-footer-apply[data-failed], .msui-action-footer-secondary[data-failed] {
+  color: var(--msui-danger);
 }
 
 .msui-action-footer-reason {

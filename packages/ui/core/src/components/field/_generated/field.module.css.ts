@@ -70,6 +70,10 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
     padding-inline: var(--msui-inner);
   }
 
+  &[data-values="end"] > .msui-field-row > .msui-field-control {
+    justify-content: flex-end;
+  }
+
   & > .msui-field-part {
     grid-template-columns: subgrid;
     row-gap: var(--msui-space-1);
@@ -320,6 +324,33 @@ defineStyles('components/field/field.module.css', `@layer msui.components {
     outline: 2px solid var(--msui-focus);
     outline-offset: 2px;
     border-radius: var(--msui-radius-sm);
+  }
+}
+
+@media (forced-colors: active) {
+  .msui-field-range {
+    &::-webkit-slider-runnable-track {
+      forced-color-adjust: none;
+      background: linear-gradient(to right,
+        Highlight var(--msui-range-progress, 0%),
+        GrayText var(--msui-range-progress, 0%));
+    }
+
+    &::-webkit-slider-thumb {
+      background: buttontext;
+    }
+
+    &::-moz-range-track {
+      background: graytext;
+    }
+
+    &::-moz-range-progress {
+      background: highlight;
+    }
+
+    &::-moz-range-thumb {
+      background: buttontext;
+    }
   }
 }
 

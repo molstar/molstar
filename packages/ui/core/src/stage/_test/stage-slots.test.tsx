@@ -106,9 +106,18 @@ function mount(props: Partial<StageProps> & { canvas?: Child } = {}, slots?: () 
 const prop = (el: HTMLElement, name: string) => el.style.getPropertyValue(name);
 
 describe('the insets on four edges', () => {
-  it('writes each edge and each bottom corner, following a state', () => {
-    const insets = new State<StageInsets>({ top: 40, right: 30, bottom: 20, left: 10, bottomLeft: 5, bottomRight: 6 });
+  it('writes each edge and each corner, following a state', () => {
+    const insets = new State<StageInsets>({
+      top: 40,
+      right: 30,
+      bottom: 20,
+      left: 10,
+      bottomLeft: 5,
+      bottomRight: 6,
+      topRight: 7,
+    });
     const { root } = mount({ insets });
+    expect(prop(root, '--msui-stage-cover-top-right')).toBe('7px');
     expect(prop(root, '--msui-stage-inset-top')).toBe('40px');
     expect(prop(root, '--msui-stage-inset-right')).toBe('30px');
     expect(prop(root, '--msui-stage-inset-bottom')).toBe('20px');

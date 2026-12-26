@@ -37,6 +37,8 @@ const ICONS = [
   'terminal',
   'locate-off',
   'circle',
+  'circle-stop',
+  'circle-play',
   'cylinder',
   'cone',
   'flip-vertical-2',

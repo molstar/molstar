@@ -16,7 +16,8 @@ import { ScrollArea } from '../scroll-area/scroll-area.js';
  * A panel of controls in a popover from its button (a header's settings): a raised surface placed as a menu is
  * (`MenuPopover`), a dialog rather than a menu. Escape (the focus back on the button) or a press outside it and its
  * button closes it; a press or Escape in a layer it opened (a select's options) is that layer's, as is an Escape with
- * the focus on another surface. The focus goes to its first control once it shows. Its sides pad by the surface's pad
+ * the focus on another surface. The focus goes to its first control once it shows, to itself while it has none (what it
+ * shows is still loading). Its sides pad by the surface's pad
  * (styles §5): what is in it (a form, rows) pads the rest of the inset.
  */
 export function Popover(props: {
@@ -58,10 +59,13 @@ export function Popover(props: {
       <div
         class={classes.popover}
         role="dialog"
+        tabIndex={-1}
         aria-label={props['aria-label'] ?? props.title}
         ref={(el: HTMLElement) => {
           panel = el;
-          frame(() => el.querySelector<HTMLElement>('button:not(:disabled), input, select, [tabindex="0"]')?.focus());
+          frame(() =>
+            (el.querySelector<HTMLElement>('button:not(:disabled), input, select, [tabindex="0"]') ?? el).focus(),
+          );
         }}
       >
         <ScrollArea contentClass={classes.body}>

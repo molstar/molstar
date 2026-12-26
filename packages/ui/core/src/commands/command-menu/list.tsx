@@ -13,7 +13,7 @@ import { formatChord, isMenuKey } from '../../keys/keys.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager, OpenResult } from '../manager.js';
 import { fitOf } from '../../text/match.js';
-import type { CommandMatch } from '../query.js';
+import { aliases, type CommandMatch, rowTitle } from '../query.js';
 import type { CommandArgs, CommandGroup, CommandMenuItem, CommandMenuPrefix } from '../types.js';
 import {
   effect,
@@ -31,6 +31,7 @@ import {
   watch,
 } from '../../dom/index.js';
 import { state } from '../../state.js';
+import { isInert } from '../../components/action/action.js';
 import { IconOnDemand as Icon } from '../../components/icon/icon-on-demand.js';
 import { lucideCircleHelp } from '../../components/icon/_generated/lucide/circle-help.js';
 import { lucideCommand } from '../../components/icon/_generated/lucide/command.js';
@@ -104,7 +105,7 @@ export function ListMode(
     ...manager.commands.value.flatMap((c) => (c.presetsChanged ? [c.presetsChanged] : [])),
   ];
   const own = derive([query, group, manager.commands, manager.groups, manager.context, ...changed], (t, g) =>
-    listRows(manager, prefixOf, t, g, props.values, labels),
+    listRows(manager, prefixOf, t, g, props.values, labels, props.rowsOf),
   );
   // What find's sources answer to the same text, under the commands (commands §5.6: those `listed`), as it comes. The
   // commands never wait for it.
@@ -331,8 +332,9 @@ export function ListMode(
     }
     if (row.kind === 'group') return enter(row.group.id);
     if (row.kind === 'item') {
-      const { reason } = itemNow(row.item);
-      if (reason) return message.set(reason);
+      const now = itemNow(row.item);
+      if (now.reason) return message.set(now.reason);
+      if (isInert(now)) return;
       const keep = row.item.run();
       // A completion: the menu's text becomes it, and the list follows.
       if (keep && typeof keep === 'object') return box.write(keep.text, true);
@@ -366,6 +368,11 @@ export function ListMode(
     }),
     describedBy: derive(detail, (d) => (d ? detailId : undefined)),
     picks: derive(rows, (r) => r.filter(pickable).map(rowKey)),
+    // a guess waits to be gone to; under rows of guesses alone nothing is highlighted
+    start: derive(
+      rows,
+      (r) => r.find((x): x is Pickable => pickable(x) && !isGuess(x))?.index ?? (r.some(isGuess) ? -1 : 0),
+    ),
     said,
     typed: (t) => {
       if (props.find && findSourceOf(props.find.sources, t)) props.onFind();
@@ -379,6 +386,8 @@ export function ListMode(
       const row = at();
       if (e.metaKey || e.ctrlKey) ask();
       else if (row) pick(row);
+      // (guesses alone: the person's to go to)
+      else if (current.some(isGuess)) return;
       // nothing yet, a source still searching or find still loading: its first answer, once it comes
       else if (!(find ? find.found.pick(undefined) : (entered = searching.value))) ask();
     },
@@ -521,6 +530,19 @@ export function ListMode(
   );
 }
 
+/** Matches by their command's category, each once, in the order they first come. */
+function byCategory(matches: readonly CommandMatch<any>[]): Map<string, CommandMatch<any>[]> {
+  const by = new Map<string, CommandMatch<any>[]>();
+  for (const m of matches) {
+    const list = by.get(m.command.category);
+    if (list) list.push(m);
+    else by.set(m.command.category, [m]);
+  }
+  return by;
+}
+
+const isGuess = (r: Row) => r.kind === 'item' && !!r.item.isGuess;
+
 /** The rows for a text in a group (commands §5.1): a prefix's items, browsing, or a search. */
 function listRows(
   manager: CommandManager<any>,
@@ -529,6 +551,7 @@ function listRows(
   g: string | undefined,
   offered: CommandArgs | undefined,
   labels: CommandMenuLabels,
+  rowsOf?: (text: string) => readonly CommandMenuItem[],
 ): Row[] {
   const out: Row[] = [];
   let n = 0;
@@ -561,26 +584,15 @@ function listRows(
     for (const gr of groups) add({ kind: 'group', group: gr, index: 0 });
     if (g !== undefined) {
       // Inside a group: its commands under their categories' captions when there is more than one.
-      const categories = new Set(commands.map((m) => m.command.category));
-      let last: string | undefined;
-      for (const m of commands) {
-        if (categories.size > 1 && m.command.category !== last) {
-          last = m.command.category;
-          add({ kind: 'caption', label: last });
-        }
-        add({ kind: 'match', match: m, index: 0 });
+      const inside = byCategory(commands);
+      for (const [category, matches] of inside) {
+        if (inside.size > 1) add({ kind: 'caption', label: category });
+        for (const m of matches) add({ kind: 'match', match: m, index: 0 });
       }
       return out;
     }
     const seen = new Set([...suggested, ...recent].map((m) => m.command));
-    const byCategory = new Map<string, CommandMatch<any>[]>();
-    for (const m of commands) {
-      if (seen.has(m.command)) continue;
-      const list = byCategory.get(m.command.category);
-      if (list) list.push(m);
-      else byCategory.set(m.command.category, [m]);
-    }
-    for (const [category, matches] of byCategory) {
+    for (const [category, matches] of byCategory(commands.filter((m) => !seen.has(m.command)))) {
       add({ kind: 'caption', label: category });
       for (const m of matches) add({ kind: 'match', match: m, index: 0 });
     }
@@ -589,6 +601,11 @@ function listRows(
   // Searching: everything at any depth (inside a group, its subtree), a direct alias first, then matching groups.
   const q = manager.query(t, offered, g);
   if (q.direct) add({ kind: 'match', match: q.direct, tail: q.direct.tail, index: 0 });
+  // What the text itself is, at the top level; a command that has it in a name stays before it.
+  const own = g === undefined ? (rowsOf?.(t) ?? []) : [];
+  const named = new Set(own.length ? q.matches.filter((m) => m.command !== q.direct?.command && hasIn(m, t)) : []);
+  for (const match of named) add({ kind: 'match', match, index: 0 });
+  for (const item of own) add({ kind: 'item', item, index: 0 });
   for (const gr of manager.groups.value) {
     // by scattered letters only when nothing else is found (text §1)
     const fit = gr.id === g ? undefined : fitOf(gr.title, t);
@@ -596,9 +613,16 @@ function listRows(
     if (g !== undefined && !manager.groupPath(gr.id).some((x) => x.id === g)) continue;
     add({ kind: 'group', group: gr, index: 0 });
   }
-  for (const m of q.matches) if (m.command !== q.direct?.command) add({ kind: 'match', match: m, index: 0 });
+  for (const m of q.matches)
+    if (m.command !== q.direct?.command && !named.has(m)) add({ kind: 'match', match: m, index: 0 });
   return out;
 }
+
+/** Whether a name of the match has the text's words, each whole or a word's start (text §1). */
+const hasIn = ({ command, preset }: CommandMatch<any>, text: string) =>
+  [rowTitle(command, preset), ...(preset ? (preset.keywords ?? []) : aliases(command))].some(
+    (name) => (fitOf(name, text)?.tier ?? 0) > 1,
+  );
 
 /** The found rows after the commands' (`own`): their places go on from theirs. */
 function placeFound(found: readonly FoundRow[], own: readonly Row[]): Row[] {

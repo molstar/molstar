@@ -87,4 +87,18 @@
     outline: var(--msui-picked-ring);
     outline-offset: 0;
   }
+
+  /* What was last asked of it did not come about (action §5). */
+  &[data-failed]::before {
+    box-shadow: 0 0 0 1px var(--msui-danger);
+  }
+
+  &:is(button):hover::before {
+    box-shadow: 0 0 0 1px var(--msui-text-muted);
+  }
+}
+
+/* A `ColorButton`: the tile where it is written, its popover floating; no box of its own. */
+.colorButton {
+  display: contents;
 }

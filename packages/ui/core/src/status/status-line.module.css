@@ -4,14 +4,15 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-/* The status line (status §2): ink on what is behind it (a stage's canvas), no frame, a soft halo of the background so
-   it reads over a picture too. The stage may set the ink and the halo (`--msui-status-ink`, `--msui-status-halo`). A
-   column of lines growing upward; only the lines take the pointer. */
+/* The status line (status §2): ink on what is behind it, no frame, a soft halo of the background. Over a picture a stage
+   gives each line a surface instead (`--msui-status-surface`, `--msui-status-float`, `--msui-status-pad`; the halo then
+   none, `--msui-status-halo`). A column of lines growing upward; only the lines take the pointer. */
 .status {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
+  gap: var(--msui-status-pad, 0px);
   min-width: 0;
   max-width: 100%;
   color: var(--msui-status-ink, var(--msui-text));
@@ -33,6 +34,10 @@
   gap: var(--msui-space-1);
   max-width: 100%;
   min-height: var(--msui-row);
+  padding: var(--msui-status-pad, 0px);
+  border-radius: var(--msui-radius-lg);
+  background: var(--msui-status-surface, none);
+  box-shadow: var(--msui-status-float, none);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
   white-space: nowrap;
@@ -53,9 +58,47 @@
     color: var(--msui-success);
   }
 
+  /* a task's, two lines: its label, under it what it does now; its ✕ stays where it is as its words change */
   &[data-task] {
+    align-items: flex-end;
+    width: calc(72 * var(--msui-unit));
     animation: none;
+
+    & > .main {
+      display: grid;
+      flex: 1 1 0;
+      grid-template-columns: auto minmax(0, 1fr);
+      height: auto;
+      padding-block: calc((var(--msui-row) - 1lh) / 2);
+    }
   }
+}
+
+/* A message with a ✕ in the line is as wide as a task's pill at least: the ✕ stays where the task's was. */
+.status > .pill[data-kind]:has(> .button) {
+  min-width: min(100%, calc(72 * var(--msui-unit)));
+
+  & > .main {
+    flex: 1 1 auto;
+  }
+}
+
+/* The width that 100% is of, in a line sized by its content. */
+.status:has(> .pill[data-kind] > .button)::before {
+  width: calc(72 * var(--msui-unit));
+  max-width: 100%;
+  height: 0;
+  margin-block-end: calc(-1 * var(--msui-status-pad, 0px));
+  content: "";
+}
+
+/* A place left empty under another task's (status §2): as high as a pill. */
+.gap {
+  flex: none;
+  font-size: var(--msui-text-sm);
+  line-height: var(--msui-leading-sm);
+  min-height: calc(var(--msui-row) + 1lh + 2 * var(--msui-status-pad, 0px));
+  visibility: hidden;
 }
 
 @keyframes pill-in {
@@ -103,9 +146,17 @@
 }
 
 .text {
-  /* The label keeps its first word: a task's words after it shrink once it is cut to that (status §2). */
-  flex-shrink: 1000;
-  min-width: min(8ch, 100%);
+  min-width: 0;
+}
+
+/* What a task does now, under its label: its words, its parts, its bar at the end; its height kept while it is silent. */
+.phase {
+  display: flex;
+  grid-column: 2;
+  align-items: center;
+  gap: var(--msui-space-1);
+  min-width: 0;
+  min-height: 1lh;
 }
 
 /* What a task's pill presses: its body's box, under its text. */
@@ -149,13 +200,14 @@
   }
 }
 
-/* The actions and the ✕ stay on a message's first line. */
+/* The actions and the ✕ are on a message's last line, as a task's: the line is anchored at its foot, so the ✕ is at one
+   height whatever the lines above it. */
 .pill:has(> .main > .message) {
-  align-items: flex-start;
+  align-items: flex-end;
 
-  /* a control's height in a row-high line: centred on the first line's text, as the ✕ (a row high) is */
+  /* a control's height in a row-high line: centred on the last line's text, as the ✕ (a row high) is */
   & > :is(.timed, .pillAction) {
-    margin-block-start: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
+    margin-block-end: calc((var(--msui-row) - max(var(--msui-control-height), var(--msui-touch-target, 0px))) / 2);
   }
 }
 
@@ -166,20 +218,17 @@
   color: var(--msui-status-muted, var(--msui-text-muted));
 }
 
-/* A task's progress in words after its label (status §2): muted; short of room it shrinks after the label's first
-   word, cut as every text (styles §10), never mid-glyph by the line's clip. The label is cut first, to its first word: its
-   shrink weighs far more (a flex item shrinks by its weight times its width; a weight below 1 would leave room unshared). */
+/* What a task does, in words (status §2): muted, cut as every text (styles §10), never mid-glyph by the line's clip. */
 .words {
   flex: 0 1 auto;
   min-width: 0;
   color: var(--msui-status-muted, var(--msui-text-muted));
 }
 
-/* A task's parts after its label (status §2): muted, each its label and progress, cut with the line. They shrink with
-   the label, by the same weight (as both did before the words shrank): only the words wait for the label's cut. */
+/* A task's parts beside its words (status §2): muted, each its label and progress, cut with the line. */
 .parts {
   display: flex;
-  flex: 0 1000 auto;
+  flex: 0 1 auto;
   gap: var(--msui-space-2);
   min-width: 0;
   overflow: hidden;
@@ -266,6 +315,11 @@
   &[hidden] {
     display: none;
   }
+
+  &[aria-disabled="true"] {
+    opacity: 0.4;
+    cursor: default;
+  }
 }
 
 /* A line that goes on its own (status §2): its time a subtle ring running around its first action (Undo), from full
@@ -313,10 +367,11 @@
   }
 }
 
-/* A task's progress: a short bar after its label. */
+/* A task's progress: a short bar at its second line's end. */
 .progress {
   display: block;
   flex: none;
+  margin-inline-start: auto;
   width: calc(12 * var(--msui-unit));
   height: var(--msui-unit);
   overflow: hidden;

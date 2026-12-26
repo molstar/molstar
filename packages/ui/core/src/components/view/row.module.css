@@ -8,6 +8,12 @@
    description, dropped before the label is cut (styles §10; the side tooltip shows them whole). */
 .row {
   min-width: 0;
+
+  /* On its way out (`removed`, commands §4.8). */
+  &[data-removed] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
 }
 
 .rowDescription {

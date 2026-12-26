@@ -27,6 +27,19 @@ describe('the tokens the sheets read', () => {
     expect(unset).toEqual([]);
   });
 
+  it('what is the same in every theme is set at a root only: a theme inside it keeps what an app set (§6)', () => {
+    const { text } = sheets.find((s) => s.file.endsWith('foundations.css'))!;
+    const blocks = [...text.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) =>
+      /^\s*--msui-(font|radius|text-(xs|sm|md|lg)|unit|corner)\b/m.test(m[2]),
+    );
+    expect(blocks.length).toBe(2);
+    for (const [, selector, body] of blocks) {
+      expect(selector).toContain('[data-msui-theme]:not([data-msui-theme] *)');
+      // no color there: an ink's own would not reach what derives from it
+      expect(body).not.toMatch(/--msui-(bg|fg|accent|shade|line|surface)\)/);
+    }
+  });
+
   it('each layer of the z order is one a sheet or a component is on', () => {
     const layers = [...sheets.find((s) => s.file.endsWith('foundations.css'))!.text.matchAll(/(--msui-z-[\w-]+):/g)];
     const unread = layers.map((m) => m[1]).filter((n) => !sources.some((s) => s.text.includes(`var(${n}`)));

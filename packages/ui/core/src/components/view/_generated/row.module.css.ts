@@ -22,6 +22,11 @@ export const classes = {
 defineStyles('components/view/row.module.css', `@layer msui.components {
 .msui-view-row-row {
   min-width: 0;
+
+  &[data-removed] {
+    opacity: .45;
+    pointer-events: none;
+  }
 }
 
 .msui-view-row-rowDescription {

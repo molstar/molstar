@@ -137,6 +137,12 @@ defineStyles('styles/reset.css', `@property --msui-fade-top {
     unicode-bidi: isolate;
   }
 
+  @media (hover: none) and (pointer: coarse) {
+    .msui-root [data-key-hint] {
+      display: none;
+    }
+  }
+
   :where(.msui-root) :where(svg) {
     flex-shrink: 0;
     display: block;
@@ -168,5 +174,26 @@ defineStyles('styles/reset.css', `@property --msui-fade-top {
   :where(.msui-root) :where([hidden]) {
     display: none !important;
   }
+}
+
+:where(.msui-root):not(msui-a):not(msui-b), :where(.msui-root) :is(div, span, fieldset, section, header, footer, nav, aside, article, main, form):not(msui-a):not(msui-b) {
+  box-sizing: revert-layer;
+  font: revert-layer;
+  color: revert-layer;
+  text-align: revert-layer;
+  text-transform: revert-layer;
+  text-indent: revert-layer;
+  letter-spacing: revert-layer;
+  word-spacing: revert-layer;
+  white-space: revert-layer;
+}
+
+:where(.msui-root) :is(div, span, fieldset, section, header, footer, nav, aside, article, main, form):not(msui-a):not(msui-b) {
+  margin: revert-layer;
+  padding: revert-layer;
+}
+
+:is(a, button, input, select, textarea, label, fieldset, legend, output, progress, h1, h2, h3, h4, h5, h6, p, ul, ol, li, dl, dt, dd, figure, blockquote, pre, code, kbd, table, thead, tbody, tr, th, td, img, svg, canvas)[class*="msui-"]:not(:where(.msui-root)) {
+  all: revert-layer;
 }
 `);

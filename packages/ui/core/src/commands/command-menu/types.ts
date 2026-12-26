@@ -11,7 +11,7 @@ import type { CommandParams } from '../fields.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { CommandManager } from '../manager.js';
 import type { FieldChoices } from '../sentence.js';
-import type { CommandArgs, CommandDefinition, CommandMenuPrefix } from '../types.js';
+import type { CommandArgs, CommandDefinition, CommandMenuItem, CommandMenuPrefix } from '../types.js';
 import type { Child } from '../../dom/index.js';
 import type { CommandMenuFind } from './find.js';
 import type { CommandMenuLabels } from './labels.js';
@@ -29,6 +29,12 @@ export interface CommandMenuProps {
   values?: CommandArgs;
   /** Prefixes that turn the menu into another list (`@`, `#`, `pymol `); `?` help is built in. */
   prefixes?: readonly CommandMenuPrefix[];
+  /**
+   * The rows of a text that is itself something to act on (an id, an address: "Load 1CBS from PDB"), after the commands
+   * with a word of a name that starts with it, before those of its letters elsewhere (commands §5.1). Asked at every keystroke: it answers at once, by the
+   * text alone.
+   */
+  rowsOf?(text: string): readonly CommandMenuItem[];
   /** Opens inside this group. */
   group?: string;
   /**

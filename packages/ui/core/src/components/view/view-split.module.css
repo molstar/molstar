@@ -31,6 +31,11 @@
   padding-inline-end: var(--msui-scroll-edge, var(--msui-space-1));
 }
 
+/* The part above alone (`alone`): the other two not drawn, their share kept for when they are back. */
+.split[data-alone] > :not(.top) {
+  display: none;
+}
+
 /* The view's hairline (the footer's), across its width, with a hit area over it that lights while used. */
 .divider {
   position: relative;

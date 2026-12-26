@@ -35,6 +35,7 @@ export {
 export { type DropTargetOptions, dragHasFiles, dropTarget } from './drop-target.js';
 export { FocusableAncestor, Kept } from './kept.js';
 export { type LongPressOptions, longPress } from './long-press.js';
+export { restPlace } from './rest-place.js';
 export { activeElement, eventTarget, InteractiveSelector, isEditable, isInside } from './events.js';
 export {
   deepActiveElement,
@@ -119,6 +120,8 @@ export {
   frameState,
   type WatchHandle,
   type WatchSource,
+  heard,
+  onAsked,
   watch,
 } from './watch.js';
 export { setAttr, setClass, setShown, setStyle, setText } from './writes.js';

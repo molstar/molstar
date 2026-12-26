@@ -14,6 +14,8 @@
   --msui-stage-edge: var(--msui-space-2);
   --msui-stage-band-fade: var(--msui-space-5);
   --msui-stage-line: calc(9 * var(--msui-unit));
+  /* the bottom row's line: as high as a toolbar's block, everything in it centred on it (stage §2) */
+  --msui-stage-bottom-line: calc(var(--msui-header) + 2 * var(--msui-surface-pad));
   --msui-stage-toolbar-room: 0px;
   --msui-stage-top-inset: 0px;
   --msui-stage-inset-top: 0px;
@@ -22,6 +24,7 @@
   --msui-stage-inset-left: 0px;
   --msui-stage-cover-left: 0px;
   --msui-stage-cover-right: 0px;
+  --msui-stage-cover-top-right: 0px;
   --msui-stage-bottom-height: 0px;
   --msui-stage-drawn-left: 0px;
   --msui-stage-middle: max(var(--msui-stage-reserve, 0px), var(--msui-stage-chips-least, 0px));
@@ -96,6 +99,14 @@
 
 /* The chrome, themed by the canvas's ink (`data-msui-theme`); its base text color restated, as the theme sets tokens. */
 .ink {
+  /* what lies on the canvas with no surface of its own (a scale bar) has a halo of its color; a message has the
+     toolbar's surface (stage §2): words in a kind's color are not read over a picture of any color */
+  --msui-scale-bar-edge: var(--msui-stage-color, transparent);
+  --msui-status-surface: var(--msui-surface-raised);
+  --msui-status-float: var(--msui-float);
+  --msui-status-pad: var(--msui-surface-pad);
+  --msui-status-halo: transparent;
+
   position: absolute;
   inset: 0;
   color: var(--msui-text);
@@ -147,7 +158,7 @@
 .toolbar {
   position: absolute;
   top: calc(var(--msui-stage-inset-top) + var(--msui-stage-edge));
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-top-right));
   left: calc(var(--msui-stage-edge) + var(--msui-stage-inset-left));
   height: var(--msui-stage-line);
   align-items: stretch;
@@ -189,7 +200,7 @@
 .upper {
   position: absolute;
   top: calc(var(--msui-stage-above) + var(--msui-stage-edge));
-  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right));
+  right: calc(var(--msui-stage-edge) + var(--msui-stage-inset-right) + var(--msui-stage-cover-top-right));
   /* above the bottom row (its height measured, `--msui-stage-bottom-height`): a tall column scrolls before reaching it */
   bottom: calc(
     var(--msui-stage-edge) +
@@ -234,6 +245,15 @@
    each may be), and with room for all the two sides equal, so the chips are in the middle. A size container: the
    status's most is the row less the corner and the middle (their widths written by the stage). */
 .bottom {
+  /* past what the canvas draws in its corner (`drawn`), measured from the canvas's own edge */
+  --msui-stage-drawn-past: max(
+    0px,
+    var(--msui-stage-drawn-left) -
+    var(--msui-stage-edge) -
+    var(--msui-stage-inset-left) -
+    var(--msui-stage-cover-left)
+  );
+
   container-type: inline-size;
   position: absolute;
   /* Clear of what covers the stage's edges and its bottom corners (`insets`: docked parts, a shell's shared chrome). */
@@ -258,19 +278,12 @@
     var(--msui-space-2)
   );
 
-  /* past what the canvas draws in its corner (`drawn`), measured from the canvas's own edge */
-  --msui-stage-status-past: max(
-    0px,
-    var(--msui-stage-drawn-left) -
-    var(--msui-stage-edge) -
-    var(--msui-stage-inset-left) -
-    var(--msui-stage-cover-left)
-  );
-
   grid-area: status;
-  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-status-past));
-  margin-left: var(--msui-stage-status-past);
+  max-width: calc(var(--msui-stage-status-most) - var(--msui-stage-drawn-past));
+  margin-left: var(--msui-stage-drawn-past);
   align-items: end;
+  /* its last line centred on the bottom line, as the toolbar and the scale */
+  padding-block-end: max(0px, calc((var(--msui-stage-bottom-line) - var(--msui-row) - 2 * var(--msui-status-pad)) / 2));
   gap: var(--msui-space-1);
   min-width: 0;
 }
@@ -279,7 +292,7 @@
 .stage[data-reserve] .status {
   max-width: calc(
     min(var(--msui-stage-status-most), 50cqi - var(--msui-stage-reserve, 0px) / 2 - var(--msui-space-2)) -
-    var(--msui-stage-status-past)
+    var(--msui-stage-drawn-past)
   );
 }
 
@@ -289,12 +302,18 @@
   gap: var(--msui-space-1);
 }
 
-/* The corner: the toolbar, and the hover label above it (`--msui-hover-label-*`: its offset parent is this). */
+/* What is no list of chips there (a scale) has the bottom line's middle, as the row's bars and the toolbar. */
+.chips:not(:empty, :has([data-msui-chips])) {
+  align-items: center;
+  height: var(--msui-stage-bottom-line);
+}
+
+/* The corner: the toolbar, and the hover label above the whole bottom bar (`--msui-hover-label-*`: its offset parent is
+   the bar, so it is over no message's words or buttons, on a row of their own or not). */
 .corner {
   --msui-hover-label-right: 0px;
   --msui-hover-label-bottom: calc(100% + var(--msui-space-2));
 
-  position: relative;
   grid-area: corner;
   display: flex;
   justify-content: flex-end;
@@ -305,9 +324,12 @@
 /* The bottom row's slots (`row`), before the toolbar: one each, side by side, the newest nearest it; one line, the
    oldest cut first on a narrow stage, never over the toolbar. */
 .row {
+  --msui-selection-bar-height: var(--msui-stage-bottom-line);
+
   flex: 0 1 auto;
   justify-content: flex-end;
-  align-items: end;
+  align-items: center;
+  min-height: var(--msui-stage-bottom-line);
   gap: var(--msui-space-2);
   margin-right: var(--msui-space-2);
   min-width: 0;
@@ -318,6 +340,7 @@
   }
 
   &:empty {
+    min-height: 0;
     margin-right: 0;
   }
 }
@@ -374,6 +397,19 @@
   .chips {
     justify-content: flex-start;
   }
+}
+
+/* The middle kept (`reserve`) beside a corner that takes more than its side of the row (a bar in it, compact, stacked):
+   what is there stays at the row's middle, or as near it as the corner leaves, past what the canvas draws at the left;
+   a bar that comes and goes in the corner moves it no further than it has to. Not chips: they need all the room. */
+.stage[data-reserve]:is([data-compact], [data-stacked]) .chips:not(:has([data-msui-chips])),
+.stage[data-reserve] .bottom:has(> .corner > .row > *) > .chips:not(:has([data-msui-chips])) {
+  box-sizing: border-box;
+  justify-content: flex-start;
+  padding-left: max(
+    var(--msui-stage-drawn-past),
+    min(50cqi - var(--msui-stage-reserve, 0px) / 2, 100% - var(--msui-stage-reserve, 0px))
+  );
 }
 
 /* Idle (`StageModel.idle`, stage §2): the line, the lead, the bottom row and the corner fade and take no pointer, all

@@ -28,7 +28,6 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
 
 @layer msui.foundations {
   :root, :host, [data-msui-theme="auto"], [data-msui-theme="light"] {
-    color-scheme: light;
     --msui-bg: #f1efea;
     --msui-fg: #2d271e;
     --msui-accent: #8f4c06;
@@ -46,6 +45,10 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-mix-muted: 24%;
     --msui-mix-subtle: 27%;
     --msui-well-mix: 8%;
+  }
+
+  [data-msui-theme="auto"], [data-msui-theme="light"] {
+    color-scheme: light;
   }
 
   [data-msui-theme="dark"] {
@@ -156,6 +159,15 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-scrim: #00000059;
     --msui-field-edge: transparent;
     --msui-selected-edge: transparent;
+    --msui-edge: 0 0 0 1px var(--msui-line);
+    --msui-surface-edge: none;
+    --msui-shadow-float: 0 2px 8px #00000029;
+    --msui-shadow-overlay: 0 8px 28px #00000042;
+    --msui-float: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
+    --msui-overlay: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-overlay);
+  }
+
+  :root, :host, [data-msui-theme]:not([data-msui-theme] *) {
     --msui-font-sans: "Helvetica Neue", "Segoe UI", Helvetica, "Source Sans Pro", Arial, sans-serif;
     --msui-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
     --msui-text-xs: 11px;
@@ -166,6 +178,8 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-leading-md: 20px;
     --msui-text-lg: 16px;
     --msui-leading-lg: 24px;
+    --msui-text-xl: 20px;
+    --msui-leading-xl: 28px;
     --msui-weight-regular: 400;
     --msui-weight-strong: 600;
     --msui-weight-title: 500;
@@ -198,12 +212,6 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
     --msui-radius-sm: 2px;
     --msui-radius-lg: 8px;
     --msui-radius-md: max(0px, calc(var(--msui-radius-lg) - var(--msui-surface-pad)));
-    --msui-edge: 0 0 0 1px var(--msui-line);
-    --msui-surface-edge: none;
-    --msui-shadow-float: 0 2px 8px #00000029;
-    --msui-shadow-overlay: 0 8px 28px #00000042;
-    --msui-float: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-float);
-    --msui-overlay: inset 0 0 0 1px var(--msui-line), var(--msui-shadow-overlay);
     --msui-z-overlay: 10;
     --msui-z-dialog: 20;
     --msui-z-tooltip: 40;
@@ -219,7 +227,7 @@ defineStyles('styles/foundations.css', `@property --msui-motion-fast {
   }
 
   @supports (corner-shape: squircle) {
-    :root, :host, [data-msui-theme] {
+    :root, :host, [data-msui-theme]:not([data-msui-theme] *) {
       --msui-corner-shape: squircle;
       --msui-radius-sm: 3px;
       --msui-radius-lg: 12px;

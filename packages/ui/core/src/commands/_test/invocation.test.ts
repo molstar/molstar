@@ -341,6 +341,63 @@ describe('registration (commands §4.1)', () => {
   });
 });
 
+describe('a field that says nothing with the values there are (commands §2.7, `hideIf`)', () => {
+  const open = (tail?: string) => {
+    const got: CommandArgs[] = [];
+    const manager = new CommandManager<Ctx>({ readParam: paramField, context: new State<Ctx>({ log: [] }), formats });
+    manager.register([
+      {
+        id: 'w',
+        title: 'W',
+        category: 'T',
+        primary: ['mode', 'amount'],
+        params: () => ({
+          mode: PD.Select('off', [
+            ['off', 'Off'],
+            ['on', 'On'],
+          ]),
+          amount: PD.Numeric(1, { min: 0, max: 2 }, { hideIf: (p) => p.mode === 'off' }),
+          fine: PD.Color(0x112233 as never, { hideIf: (p) => p.mode === 'off' }),
+        }),
+        run: (a) => {
+          got.push(a);
+          return {};
+        },
+      },
+    ]);
+    const o = manager.open('w', tail === undefined ? {} : { tail });
+    if (o.kind !== 'form') throw new Error(o.kind);
+    return { inv: o.invocation, got, ids: () => o.invocation.sentence.value.map((f) => f.id) };
+  };
+
+  it('is not in the sentence, nor stepped to; shown by another value, and the caret goes to it', () => {
+    const { inv, ids } = open();
+    expect(ids()).toEqual(['mode']);
+    inv.step(1);
+    expect(inv.state.value.field).toBe('mode');
+    inv.set('mode', 'on');
+    expect(ids()).toEqual(['mode', 'amount']);
+    expect(inv.state.value.field).toBe('amount');
+    inv.set('mode', 'off');
+    expect(ids()).toEqual(['mode']);
+    expect(inv.state.value.field).toBe('mode');
+  });
+
+  it('its value stays while it is hidden; a hidden option is no change to tell', async () => {
+    const { inv, got } = open();
+    inv.set('mode', 'on');
+    inv.set('amount', 2);
+    inv.set('fine', 0xff0000);
+    expect(inv.options.value.changed.map((c) => c.name)).toEqual(['fine']);
+    inv.set('mode', 'off');
+    expect(inv.options.value.changed).toEqual([]);
+    inv.set('mode', 'on');
+    expect(inv.sentence.value.at(-1)).toMatchObject({ id: 'amount', value: 2 });
+    await inv.confirm();
+    expect(got).toEqual([{ mode: 'on', amount: 2, fine: 0xff0000 }]);
+  });
+});
+
 describe('retiring the manager', () => {
   it('closes the open invocation and completes the outcomes', () => {
     const { manager, inv, preview } = setup();

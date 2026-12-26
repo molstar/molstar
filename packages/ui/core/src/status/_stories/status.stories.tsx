@@ -287,8 +287,8 @@ export const TaskPills: StoryObj = {
 };
 
 /**
- * A task in a narrow line (status §2): its label cut to its first word, then its words ending in an ellipsis; nothing
- * cut mid-glyph by the line's clip. Its whole text is the tip's.
+ * A task's two lines (status §2): its label, under it what it does now. A long label is cut in its middle, whole in its
+ * tip; nothing is cut mid-glyph by the line's clip.
  */
 export const TaskPillsNarrow: StoryObj = {
   render: () =>
@@ -300,7 +300,13 @@ export const TaskPillsNarrow: StoryObj = {
           id: 'download',
           label: 'Loading the archive of notes',
           progress: 0.4,
-          detail: '1.2 of 3.4 MB',
+          detail: 'Downloading 1.2 of 3.4 MB',
+          abort() {},
+        },
+        {
+          id: 'long',
+          label: 'Loading the_notes_of_the_second_expedition_2026_final.txt',
+          detail: 'Building',
           abort() {},
         },
         { id: 'save', label: 'Saving the summary', progress: 0.25 },
@@ -312,7 +318,7 @@ export const TaskPillsNarrow: StoryObj = {
               <Stage>{(box) => <Line status={status} returnFocus={box} />}</Stage>
             </div>
           ))}
-          <Note>Three widths: the label cuts first, to its first word; then the words shrink to an ellipsis.</Note>
+          <Note>Three widths: a long label is cut in its middle; what it does, under it, ends in an ellipsis.</Note>
         </div>
       );
     }),

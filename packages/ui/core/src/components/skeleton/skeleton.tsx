@@ -20,7 +20,7 @@ export type SkeletonTextSize = 'xs' | 'sm' | 'md';
  * (`--msui-skeleton-delay`, 300ms), so a quick load never flashes it. Put it where the content goes and swap it for the
  * content (`Loaded` does both, and marks the area busy meanwhile).
  */
-export function Loading(props: { label?: string; children: Child; class?: string }) {
+export function Loading(props: { label?: MaybeReactive<string>; children: Child; class?: string }) {
   return (
     <div class={props.class ? `${classes.loading} ${props.class}` : classes.loading} role="status">
       <span class={classes.label}>{props.label ?? 'Loading'}</span>

@@ -4,9 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// A task's words in a narrow line in Chromium (status §2), by hand (`pnpm -C packages/ui/core test:browser`): roomy, the
-// label and its words whole; narrow, the label cut first, to its first word, then the words cut;
-// nothing runs past the line (its clip never cuts a glyph); a task's parts shrink with its label. The page is
+// A task's two lines in Chromium (status §2), by hand (`pnpm -C packages/ui/core test:browser`): its label over what it
+// does now, both whole in a wide line; in a narrow one the words are cut and nothing runs past the line (its clip never
+// cuts a glyph); its parts are on the second line, whole. The page is
 // `task-words.fixture.tsx` (`openFixture`).
 
 import type { Page } from 'playwright';
@@ -37,23 +37,25 @@ describe('a task’s words in a line in Chromium', () => {
     expect(m.wordsCut).toBe(false);
     expect(m.wordsWidth).toBeGreaterThanOrEqual(m.wordsWhole - 1);
     expect(m.past).toBeLessThanOrEqual(0.5);
+    // its name is on a line of its own
+    expect(m.wordsTop).toBeGreaterThanOrEqual(m.labelBottom - 0.5);
+    expect(m.labelText).toBe('Loading the archive of notes');
   });
 
   for (const w of [200, 180])
-    it(`narrow (${w} px): the label keeps its first word, the words are cut inside the line`, async () => {
+    it(`narrow (${w} px): the label keeps its first word, the words stay inside the line`, async () => {
       const m = await measure(w);
       console.log(`${w}: ${JSON.stringify(m)}`);
       expect(m.labelWidth).toBeGreaterThanOrEqual(m.firstWord - 0.5);
-      expect(m.wordsCut).toBe(true);
-      expect(m.wordsDrawnCut).toBe(true);
+      expect(m.wordsDrawnCut).toBe(m.wordsCut);
       expect(m.wordsWidth).toBeGreaterThan(0);
       expect(m.past).toBeLessThanOrEqual(0.5);
     });
 
-  it('narrow, a task with parts: its label and its parts shrink together, the label not cut to its minimum first', async () => {
+  it('narrow, a task with parts: its parts have a line of their own, whole, and so has its label', async () => {
     const m = await page.evaluate(() => window.taskWords.measureParts());
     console.log(`parts: ${JSON.stringify(m)}`);
-    expect(m.partsWidth).toBeLessThan(m.partsWhole - 1);
+    expect(m.partsWidth).toBeGreaterThanOrEqual(m.partsWhole - 0.5);
     expect(m.labelWidth).toBeGreaterThan(m.labelMin + 1);
   });
 });

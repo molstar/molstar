@@ -12,7 +12,7 @@
 
 import { derive } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color/color';
-import type { CommandParams, Field, Fields } from '../fields.js';
+import { type CommandParams, type Field, type Fields, shownFields } from '../fields.js';
 import type { CommandInvocation } from '../invocation.js';
 import type { ChangedOption } from '../sentence.js';
 import type { CommandMenuLabels } from './labels.js';
@@ -32,15 +32,22 @@ export function OptionsFold(props: {
   // The form's params change only when the command reshapes (not at each edit): the form is made again then.
   const shape = derive(
     invocation.state,
-    (s) => ({ takes: s.takes, params: s.params, formOnly: s.formOnly }),
-    (a, b) => a.params === b.params && a.formOnly === b.formOnly,
+    (s) => ({
+      takes: s.takes,
+      params: s.params,
+      formOnly: s.formOnly,
+      // none of them says anything now (`Field.hideIf`): no fold
+      some: shownFields(s.takes, s.formOnly, invocation.args()).length > 0,
+    }),
+    (a, b) => a.params === b.params && a.formOnly === b.formOnly && a.some === b.some,
   );
   // Kept over a reshape (a provider picked in the form builds the params again, the form with them): the fold stays
   // open, and the control that had the focus (by its place among the form's) has it again.
   const open = state(false);
+  const sentence = derive(invocation.state, (s) => s.values);
   let refocus = -1;
   return (
-    <Show when={derive(shape, (x) => (x.formOnly.length ? x : undefined))}>
+    <Show when={derive(shape, (x) => (x.some ? x : undefined))}>
       {(x) => {
         let root: HTMLElement | undefined;
         onCleanup(() => {
@@ -70,7 +77,8 @@ export function OptionsFold(props: {
                 const own: CommandParams = Object.fromEntries(x.formOnly.map((name) => [name, x.params[name]]));
                 return props.draw({
                   params: own,
-                  values: derive(invocation.options, (o) => o.values as Readonly<Record<string, unknown>>),
+                  // with the sentence's: an option may show by one of them
+                  values: derive([invocation.options, sentence], (o, v) => ({ ...v, ...o.values })),
                   set: (name, value) => invocation.set(name, value as never),
                 });
               }}

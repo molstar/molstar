@@ -103,9 +103,28 @@ export function adoptStyles(root: StyleRoot = document): void {
       targets.delete(update);
     };
   }
+  // `@property` counts only in a document's sheet: a shadow root's tokens would have no start values
+  if (!isDocument(root)) registerProperties(doc);
   roots.set(root, { users: 1, remove });
   // a drawing already on the page read its colors before the tokens were there (styles §1.1)
   themeChanged(doc);
+}
+
+/** The registered custom properties of the styles, in each document that has a shadow root with them: they stay. */
+const properties = new Map<Document, CSSStyleSheet>();
+function registerProperties(doc: Document): void {
+  const Sheet = doc.defaultView?.CSSStyleSheet;
+  if (!('adoptedStyleSheets' in doc) || typeof Sheet?.prototype.replaceSync !== 'function') return;
+  let sheet = properties.get(doc);
+  if (!sheet) {
+    properties.set(doc, (sheet = new Sheet()));
+    doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  }
+  sheet.replaceSync(
+    styleText()
+      .match(/@property [^{]+\{[^}]*\}/g)
+      ?.join('\n') ?? '',
+  );
 }
 
 /** Gives up one adoption of a root; with the last, its styles go. It can be adopted again. */

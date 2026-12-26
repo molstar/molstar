@@ -15,11 +15,9 @@ export const classes = {
   'ghost': 'msui-button-ghost',
   'icon': 'msui-button-icon',
   'iconOnly': 'msui-button-iconOnly',
-  'iconPart': 'msui-button-iconPart',
   'overlay': 'msui-button-overlay',
   'primary': 'msui-button-primary',
   'small': 'msui-button-small',
-  'spin': 'msui-button-spin',
   'tiny': 'msui-button-tiny',
   'toolChevron': 'msui-button-toolChevron',
   'toolLabel': 'msui-button-toolLabel',
@@ -37,6 +35,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   padding: 0 var(--msui-space-2);
   border-radius: var(--msui-radius-md);
   background: var(--msui-control);
+  --msui-button-edge: var(--msui-field-edge);
   color: var(--msui-text);
   font-size: var(--msui-text-sm);
   line-height: var(--msui-leading-sm);
@@ -54,8 +53,21 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
+  &:where(:not([data-icon-only], [aria-pressed="true"])) {
+    box-shadow: inset 0 0 0 1px var(--msui-button-edge);
+  }
+
   &:disabled, &[aria-disabled="true"] {
     color: var(--msui-text-subtle);
+  }
+
+  &&[aria-busy="true"] {
+    background: var(--msui-control-active);
+    color: var(--msui-text-subtle);
+  }
+
+  &&[data-failed] {
+    color: var(--msui-danger);
   }
 
   &[data-eye][aria-pressed]:not(:active) {
@@ -82,6 +94,10 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     box-shadow: inset 0 0 0 1px var(--msui-selected-edge);
   }
 
+  &&[aria-busy="true"] {
+    background: color-mix(in oklab, var(--msui-accent), transparent 70%);
+  }
+
   &:disabled {
     background: color-mix(in oklab, var(--msui-accent), transparent 92%);
     color: var(--msui-text-subtle);
@@ -92,7 +108,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
   width: 100%;
 }
 
-.msui-button-ghost {
+.msui-button-ghost:where([data-icon-only]) {
   background: none;
 }
 
@@ -127,30 +143,6 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
 
   &[hidden] {
     display: none;
-  }
-}
-
-.msui-button-iconPart {
-  display: contents;
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-.msui-button-spin {
-  animation: .9s linear infinite msui-button-spin;
-}
-
-@keyframes msui-button-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .msui-button-spin {
-    animation-duration: 2.7s;
   }
 }
 
@@ -223,6 +215,7 @@ defineStyles('components/button/button.module.css', `@layer msui.components {
     --msui-button-height: var(--msui-strip-height);
     --msui-button-icon: var(--msui-strip-icon);
     border-radius: max(0px, calc(var(--msui-radius-lg) - var(--msui-surface-pad)));
+    --msui-button-edge: transparent;
     width: auto;
     color: var(--msui-text-muted);
     background: none;

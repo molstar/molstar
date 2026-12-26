@@ -15,7 +15,8 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { Switch } from '../../components/switch/switch.js';
 import { type Child, dropTarget, Show, setAttr, setStyle, watch } from '../../dom/index.js';
 import { Button } from '../../components/button/button.js';
-import { ColorPicker, colorToHex, colorToRgb } from '../../components/color/color-picker.js';
+import { colorWords } from '@molstar/core/util/color/names';
+import { ColorPicker, colorToHex } from '../../components/color/color-picker.js';
 import { Icon } from '../../components/icon/icon.js';
 import { escapeDraft } from '../../components/field/draft.js';
 import { classes as field } from '../../components/field/_generated/field.module.css.js';
@@ -30,15 +31,15 @@ import { Slider } from '../../components/field/slider.js';
 import { writeCutText } from '../../components/cut-text/cut.js';
 import { CutText } from '../../components/cut-text/cut-text.js';
 
-/** A color: the swatch and its channels (decimal) in a field; the picker in a panel under it. */
+/** A color: the swatch and its name or hex (`colorWords`) in a field; the picker in a panel under it. */
 export function ColorRow(props: { label: string; labelId: string; head: Child; binding: FieldBinding }) {
   const { binding, labelId } = props;
   const swatch = (<span class={classes.swatch} />) as HTMLElement;
-  const channels = (<CutText text="" class={classes.channels} id={`${labelId}-value`} />) as HTMLElement;
+  const words = (<CutText text="" class={classes.channels} id={`${labelId}-value`} />) as HTMLElement;
   watch([binding.value], () => {
     const v = binding.value.value as number;
     setStyle(swatch, 'background', colorToHex(v));
-    writeCutText(channels, colorToRgb(v));
+    writeCutText(words, colorWords(v));
   });
   return (
     <PanelRow
@@ -48,7 +49,7 @@ export function ColorRow(props: { label: string; labelId: string; head: Child; b
       field={
         <>
           {swatch}
-          {channels}
+          {words}
         </>
       }
       panel={() => <ColorPicker value={binding.value} onChange={(c) => binding.set(c)} gesture={binding.gesture} />}

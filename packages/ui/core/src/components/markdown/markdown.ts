@@ -4,11 +4,12 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import type { ReadonlyState } from '@molstar/core/reactive';
+import { isObservable, type ReadonlyState } from '@molstar/core/reactive';
 import { decodeHtmlEntities } from '@molstar/core/util/html-entities';
-import { bind, getScope, onCleanup } from '../../dom/index.js';
+import { bind, getScope, observeIntersection, onCleanup, runInScope } from '../../dom/index.js';
 import { ScrollArea } from '../scroll-area/scroll-area.js';
 import { classes } from './_generated/markdown.module.css.js';
+import { type Mark, marksOf } from './marks.js';
 
 /**
  * What a host's link does, per event (markdown §2): a click (Enter, a tap), and the pointer or the focus entering and
@@ -32,6 +33,14 @@ export interface MarkdownLinkState {
 }
 
 /**
+ * An image the host reads itself: asked for as it comes near the view, once; `signal` ends it with the text. Its
+ * address; a rejection, or none: a link to it, the error's message its tooltip.
+ */
+export interface MarkdownImage {
+  read(signal: AbortSignal): Promise<string | undefined>;
+}
+
+/**
  * What the page that shows the markdown adds to it (an application's markdown extensions), so the renderer itself
  * knows no application: links it runs (`!command` links), images it resolves (an archive's files, inline commands such as a
  * color swatch), and media to show above the text (the audio player a command made).
@@ -39,15 +48,19 @@ export interface MarkdownLinkState {
 export interface MarkdownHost {
   /**
    * The host's handler for a link, when it is one of its own (a command); a link's state when it runs nothing here
-   * (muted, its reason in its tooltip); otherwise (undefined) the renderer's own handling.
+   * (muted, its reason in its tooltip); otherwise (undefined) the renderer's own handling. A state: the link is drawn
+   * by what it is now (what it names is still on its way).
    */
-  link?(href: string): MarkdownLinkHandler | MarkdownLinkState | undefined;
+  link?(
+    href: string,
+  ): MarkdownLinkHandler | MarkdownLinkState | ReadonlyState<MarkdownLinkHandler | MarkdownLinkState> | undefined;
   /**
-   * An image: its URL (or a promise of one, for a file read from an archive), an element to show in its place (an
-   * inline command), or undefined for the renderer's own handling of `src` (`MarkdownProps.remoteImages`). A URL the
-   * host gives is loaded as it is.
+   * An image: its URL (or a promise of one), one to read as it comes near the view (`MarkdownImage`: a text may name
+   * hundreds), an element to show in its place (an inline command), or undefined for the renderer's own handling of
+   * `src` (`MarkdownProps.remoteImages`). A URL the host gives is loaded as it is. A promise that rejects, or gives
+   * nothing: a link to it, the error's message its tooltip.
    */
-  image?(src: string, alt: string): string | Promise<string | undefined> | Node | undefined;
+  image?(src: string, alt: string): string | Promise<string | undefined> | MarkdownImage | Node | undefined;
   /** Shown above the text while set (one node, moved here from the last description that showed it). */
   media?: ReadonlyState<Node | null | undefined>;
 }
@@ -57,10 +70,10 @@ export interface MarkdownProps {
   onLink?: (href: string) => void;
   host?: MarkdownHost;
   /**
-   * The text's size (styles §2): `sm`, the UI's 12/16 (a description in a panel, the default), or `md`, reading text at
-   * 14/20 (a help page, a long description).
+   * The text's size (styles §2): `sm`, the UI's 12/16 (a description in a panel, the default); `md`, reading text at
+   * 14/20 (a help page, a long description); `lg`, 16/24 with headings at 20/28 (a page made for reading).
    */
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg';
   /**
    * Load images from any origin. Off by default: the text may come from anyone (a session, a file), and an image is a
    * request the reader did not choose (a tracker, an address leaked), so only `data:` images and the page's own origin
@@ -76,7 +89,8 @@ export interface MarkdownProps {
 
 /**
  * A small, safe markdown renderer for descriptions (no HTML is parsed; everything becomes DOM nodes): headings,
- * paragraphs, lists, tables, fenced code, rules, **bold**, *italic*, `code`, images, [links](href) and [[button links]](href). Character
+ * paragraphs, lists, tables, fenced code, rules, **bold**, *italic*, `code`, images, [links](href), [[button links]](href)
+ * and addresses on the web written as they are. Character
  * references (`&nbsp;`, `&#x2B05;`, `&amp;`) are the characters they name, as in CommonMark, except in code. A link the
  * host claims goes to it; `#key` and other non-web links go to `onLink`; web links open in a new tab. Images load from
  * `data:` and the page's origin only, unless the host resolves them or opts in (`remoteImages`).
@@ -104,57 +118,84 @@ export function Markdown(props: MarkdownProps): HTMLElement {
     if (getScope()) bind(media, show);
     else show(media.value);
   }
+  // (each line is read by comparisons, never a pattern that could go back over it: the text may be anyone's)
   const lines = props.source.split('\n');
   let list: HTMLUListElement | HTMLOListElement | undefined;
-  let paragraph: HTMLParagraphElement | undefined;
+  // a paragraph's lines are one text: emphasis and a link's words go on from line to line (markdown §1)
+  let paragraph: { readonly el: HTMLElement; text: string } | undefined;
+  const endParagraph = () => {
+    if (paragraph) inline(paragraph.el, paragraph.text.trimEnd(), ctx);
+    paragraph = undefined;
+  };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trimEnd();
-    const heading = /^(#{1,4})\s+(.*)$/.exec(line);
-    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
-    const numbered = /^\s*\d+\.\s+(.*)$/.exec(line);
-    if (!line.trim()) {
-      list = paragraph = undefined;
-    } else if (/^\s*```/.test(line)) {
-      list = paragraph = undefined;
+    const body = line.trimStart();
+    const heading = /^#{1,4}(?=\s)/.exec(line)?.[0];
+    const item = /^(?:[-*]|\d+\.)(?=\s)/.exec(body)?.[0];
+    if (!body) {
+      list = undefined;
+      endParagraph();
+    } else if (body.startsWith('```')) {
+      list = undefined;
+      endParagraph();
       const code: string[] = [];
-      for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
+      for (i++; i < lines.length && !lines[i].trimStart().startsWith('```'); i++) code.push(lines[i]);
       const pre = document.createElement('pre');
       pre.appendChild(across(element('code', code.join('\n')), classes.code));
       root.appendChild(pre);
     } else if (isTableStart(lines, i)) {
-      list = paragraph = undefined;
+      list = undefined;
+      endParagraph();
       i = table(root, lines, i, ctx) - 1;
-    } else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
-      list = paragraph = undefined;
+    } else if (isRule(body)) {
+      list = undefined;
+      endParagraph();
       root.appendChild(document.createElement('hr'));
     } else if (heading) {
-      list = paragraph = undefined;
-      const h = document.createElement(`h${Math.min(6, heading[1].length + 2)}`);
-      inline(h, heading[2], ctx);
+      list = undefined;
+      endParagraph();
+      const h = document.createElement(`h${Math.min(6, heading.length + 2)}`);
+      inline(h, line.slice(heading.length).trimStart(), ctx);
       root.appendChild(h);
-    } else if (bullet || numbered) {
-      paragraph = undefined;
-      const tag = bullet ? 'UL' : 'OL';
-      if (!list || list.tagName !== tag) {
-        list = document.createElement(bullet ? 'ul' : 'ol');
+    } else if (item) {
+      endParagraph();
+      const tag = item.length === 1 ? 'ul' : 'ol';
+      if (!list || list.localName !== tag) {
+        list = document.createElement(tag);
         root.appendChild(list);
       }
       const li = document.createElement('li');
-      inline(li, (bullet ?? numbered)![1], ctx);
+      inline(li, body.slice(item.length).trimStart(), ctx);
       list.appendChild(li);
     } else {
       list = undefined;
       if (!paragraph) {
-        paragraph = document.createElement('p');
-        root.appendChild(paragraph);
-      } else {
-        paragraph.appendChild(document.createTextNode(' '));
+        paragraph = { el: document.createElement('p'), text: '' };
+        root.appendChild(paragraph.el);
       }
-      inline(paragraph, line.trim(), ctx);
+      const isEscaped = body.endsWith('\\');
+      const isBreak = isEscaped || lines[i].endsWith('  ') || lines[i].endsWith('  \r');
+      paragraph.text += `${isEscaped ? body.slice(0, -1) : body}${isBreak ? HardBreak : ' '}`;
     }
   }
+  endParagraph();
   return root;
 }
+
+/** A rule: three or more of one of `-`, `*` and `_`, and nothing else but spaces. */
+function isRule(body: string): boolean {
+  const mark = body[0];
+  if (mark !== '-' && mark !== '*' && mark !== '_') return false;
+  let n = 0;
+  for (const c of body) {
+    if (c === mark) n++;
+    else if (c.trim()) return false;
+  }
+  return n > 2;
+}
+
+/** A line that ends in two spaces or a backslash breaks there (CommonMark): the mark between a paragraph's lines. */
+const HardBreak = '\n';
 
 /**
  * What is wider than the text (code, a table) scrolls across by itself (`ScrollArea`): its bar under it in a gutter of
@@ -173,25 +214,27 @@ interface InlineContext {
   onLink?: (href: string) => void;
   host?: MarkdownHost;
   remoteImages: boolean;
+  /** Inside a link's words, where an address is text. */
+  isLink?: boolean;
   maxImageHeight?: number;
 }
 
 // GFM tables: a header row, a delimiter row (`|---|:-:|`: dashes per cell, at least one pipe, as many cells as the
 // header), then rows until a line without a pipe. Without a pipe a line of dashes is a rule under a paragraph.
-const TableSeparator = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const Delimiter = /^:?-+:?$/;
 const Pipe = /(?<!\\)\|/;
 
 function isTableStart(lines: readonly string[], i: number): boolean {
   if (i + 1 >= lines.length) return false;
   const head = lines[i];
   const delimiter = lines[i + 1];
-  return (
-    Pipe.test(head) &&
-    Pipe.test(delimiter) &&
-    TableSeparator.test(delimiter) &&
-    cells(head).length === cells(delimiter).length
-  );
+  if (!Pipe.test(head) || !Pipe.test(delimiter)) return false;
+  const values = cells(delimiter);
+  return values.every((c) => Delimiter.test(c)) && cells(head).length === values.length;
 }
+
+/** The empty cells a table's short rows are filled with, at most; past them one cell stands for a row's missing ones. */
+const MaxFilled = 10_000;
 
 /** The cells of a table row: split on pipes that are not escaped, the outer ones dropped. */
 function cells(line: string): string[] {
@@ -207,11 +250,16 @@ function table(root: HTMLElement, lines: readonly string[], start: number, ctx: 
     c.startsWith(':') && c.endsWith(':') ? 'center' : c.endsWith(':') ? 'right' : '',
   );
   const el = document.createElement('table');
+  let spare = MaxFilled;
   const row = (parent: HTMLElement, text: string, tag: 'th' | 'td') => {
     const tr = document.createElement('tr');
     const values = cells(text);
-    for (let c = 0; c < align.length; c++) {
+    const missing = align.length - values.length;
+    if (missing > 0) spare -= missing;
+    const isFilled = missing <= 0 || spare >= 0;
+    for (let c = 0; c < (isFilled ? align.length : values.length + 1); c++) {
       const cell = document.createElement(tag);
+      if (c === values.length && !isFilled) cell.colSpan = missing;
       if (align[c]) cell.style.textAlign = align[c];
       inline(cell, values[c] ?? '', ctx);
       tr.appendChild(cell);
@@ -233,53 +281,70 @@ function table(root: HTMLElement, lines: readonly string[], start: number, ctx: 
   return i;
 }
 
-/**
- * A link's destination: no spaces, parentheses balanced (CommonMark), nested up to four deep (a MolScript query a story
- * encodes with `encodeURIComponent`, which leaves `(` and `)` as they are).
- */
-const Destination = (() => {
-  let d = '[^()\\s]';
-  for (let i = 0; i < 4; i++) d = `(?:[^()\\s]|\\((?:${d})*\\))`;
-  return `(${d}+)`;
-})();
-
-// `[[label]](href)` (a button-styled link, a story format's form) is tried before `[label](href)`.
-const InlinePattern = new RegExp(
-  [
-    '\\*\\*([^*]+)\\*\\*',
-    '\\*([^*]+)\\*',
-    '`([^`]+)`',
-    `!\\[([^\\]]*)\\]\\(${Destination}\\)`,
-    `\\[\\[([^\\]]+)\\]\\]\\(${Destination}\\)`,
-    `\\[([^\\]]+)\\]\\(${Destination}\\)`,
-  ].join('|'),
-  'g',
-);
-
 function inline(parent: Node, text: string, ctx: InlineContext) {
   let last = 0;
-  // A fresh pattern per call: a link's text is rendered by a nested call.
-  const pattern = new RegExp(InlinePattern.source, 'g');
-  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-    if (m.index > last) parent.appendChild(document.createTextNode(decodeHtmlEntities(text.slice(last, m.index))));
-    // Emphasis holds inline markdown of its own (a story's **[link](!command)**), as a link's text does.
-    if (m[1] !== undefined) parent.appendChild(nested('strong', m[1], ctx));
-    else if (m[2] !== undefined) parent.appendChild(nested('em', m[2], ctx));
-    else if (m[3] !== undefined) parent.appendChild(element('code', m[3]));
-    else if (m[5] !== undefined) parent.appendChild(image(m[5], decodeHtmlEntities(m[4]), ctx));
-    else if (m[7] !== undefined) parent.appendChild(link(m[7], m[6], ctx, true));
-    else parent.appendChild(link(m[9], m[8], ctx));
-    last = m.index + m[0].length;
+  for (const m of marksOf(text, ctx.isLink)) {
+    if (m.start > last) plain(parent, text.slice(last, m.start));
+    parent.appendChild(drawn(m, ctx));
+    last = m.end;
   }
-  if (last < text.length) parent.appendChild(document.createTextNode(decodeHtmlEntities(text.slice(last))));
+  if (last < text.length) plain(parent, text.slice(last));
+}
+
+function drawn(m: Mark, ctx: InlineContext): Node {
+  switch (m.kind) {
+    // Emphasis holds inline markdown of its own (a story's **[link](!command)**), as a link's text does.
+    case 'strong':
+    case 'em':
+      return nested(m.kind, m.text, ctx);
+    case 'code':
+      return element('code', m.text.replaceAll(HardBreak, ' '));
+    case 'image':
+      return image(m.href, decodeHtmlEntities(m.text), ctx);
+    case 'address':
+      return link(decodeHtmlEntities(m.href), m.text, ctx);
+    default:
+      return link(m.href, m.text, ctx, m.kind === 'button');
+  }
+}
+
+/** Text without marks: its character references read, its hard breaks drawn. */
+function plain(parent: Node, text: string) {
+  text.split(HardBreak).forEach((line, i) => {
+    if (i) parent.appendChild(document.createElement('br'));
+    if (line) parent.appendChild(document.createTextNode(decodeHtmlEntities(line)));
+  });
 }
 
 function link(href: string, text: string, ctx: InlineContext, button = false): HTMLElement {
   const own = ctx.host?.link?.(href);
+  if (!isObservable(own)) return answeredLink(own, href, text, ctx, button);
+  const scope = getScope();
+  // Outside a view (a test, a one-off render): as it is now.
+  if (!scope) return answeredLink(own.value, href, text, ctx, button);
+  let el: HTMLElement | undefined;
+  bind(own, (answer) => {
+    const next = runInScope(scope, () => answeredLink(answer, href, text, ctx, button));
+    const isFocused = !!el && (el.getRootNode() as Document | ShadowRoot).activeElement === el;
+    el?.replaceWith(next);
+    if (isFocused) next.focus({ preventScroll: true });
+    el = next;
+  });
+  return el!;
+}
+
+/** A link by its host's answer; none: the renderer's own. */
+function answeredLink(
+  own: MarkdownLinkHandler | MarkdownLinkState | undefined,
+  href: string,
+  text: string,
+  ctx: InlineContext,
+  button: boolean,
+): HTMLElement {
   if (own && typeof own !== 'function') return mutedLink(text, own, ctx);
   const a = document.createElement('a');
   if (button) a.className = classes.button;
-  inline(a, text, ctx);
+  inline(a, text, { ...ctx, isLink: true });
   if (own) {
     hostLink(a, own);
     return a;
@@ -289,6 +354,8 @@ function link(href: string, text: string, ctx: InlineContext, button = false): H
   if (web) {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
+    // its words may name another place than its address
+    if (a.textContent !== href) a.dataset.tip = href;
   } else {
     a.addEventListener('click', (e) => {
       e.preventDefault();
@@ -349,45 +416,92 @@ function hostLink(a: HTMLAnchorElement, own: MarkdownLinkHandler) {
   if (getScope()) onCleanup(leave);
 }
 
+/** `why` as what is under the pointer, the focus and a screen reader says. */
+function explained(el: HTMLElement, why: string) {
+  el.dataset.tip = why;
+  el.tabIndex = 0;
+  el.setAttribute('aria-description', why);
+}
+
 /** A link that runs nothing here: its text muted, focusable, its reason its tooltip and description. */
 function mutedLink(text: string, state: MarkdownLinkState, ctx: InlineContext): HTMLElement {
   const el = document.createElement('span');
   el.className = classes.muted;
   el.dataset.linkState = state.state;
-  el.dataset.tip = state.reason;
-  el.tabIndex = 0;
-  el.setAttribute('aria-description', state.reason);
-  inline(el, text, ctx);
+  explained(el, state.reason);
+  inline(el, text, { ...ctx, isLink: true });
   return el;
 }
 
 function image(src: string, alt: string, ctx: InlineContext): Node {
   const resolved = ctx.host?.image?.(src, alt);
   if (resolved instanceof Node) return resolved;
-  if (resolved === undefined && !ctx.remoteImages && !isLocalImage(src)) return imageLink(src, alt);
+  if (resolved === undefined && !ctx.remoteImages && !isLocalImage(src)) return imageLink(src, alt, '', ctx);
   const img = document.createElement('img');
   img.alt = alt;
-  if (ctx.maxImageHeight) bound(img, ctx.maxImageHeight);
+  // the text may be anyone's: the image's server is not told the page, and is asked as the image comes into view
+  img.referrerPolicy = 'no-referrer';
+  img.setAttribute('loading', 'lazy');
+  if (ctx.maxImageHeight) bound(img, ctx.maxImageHeight, ctx.isLink);
+  /** What cannot be shown is a link to it, with why. */
+  const fail = (e?: unknown) => {
+    img.replaceWith(imageLink(src, alt, e instanceof Error ? e.message : '', ctx));
+  };
+  img.addEventListener('error', () => fail());
   if (typeof resolved === 'string') img.src = resolved;
-  else if (resolved) {
-    // An archive's file: shown once it is read; nothing when it cannot be.
-    img.hidden = true;
-    resolved.then(
-      (url) => {
-        if (!url) return;
+  else if (resolved && 'read' in resolved) {
+    img.dataset.pending = '';
+    whenNear(img, (signal) => {
+      const show = (url: string | undefined) => {
+        if (signal.aborted) return;
+        if (!url) return fail();
         img.src = url;
-        img.hidden = false;
-      },
-      () => {},
-    );
+        delete img.dataset.pending;
+      };
+      resolved.read(signal).then(show, (e) => signal.aborted || fail(e));
+    });
+  } else if (resolved) {
+    // a file being read (an archive's): shown once it is
+    img.hidden = true;
+    resolved.then((url) => {
+      if (!url) return fail();
+      img.src = url;
+      img.hidden = false;
+    }, fail);
   } else img.src = src;
   return img;
 }
 
-/** An image at most `max` px high; a click or Enter shows it whole, and again bounded. */
-function bound(img: HTMLImageElement, max: number) {
+/** Calls `fn` once, as `el` comes within half a view of being seen; with no view around, or no way to know, now. */
+function whenNear(el: Element, fn: (signal: AbortSignal) => void) {
+  const stop = new AbortController();
+  if (!getScope()) return fn(stop.signal);
+  onCleanup(() => stop.abort());
+  let isAsked = false;
+  const ask = () => {
+    if (isAsked) return;
+    isAsked = true;
+    fn(stop.signal);
+  };
+  // (`scrollMargin`: the same past the edge of what the text scrolls in, where a browser has it)
+  const margins = { rootMargin: '50% 0px', scrollMargin: '50% 0px' };
+  const seen = observeIntersection(
+    el,
+    (entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return;
+      seen?.disconnect();
+      ask();
+    },
+    margins,
+  );
+  if (!seen) ask();
+}
+
+/** An image at most `max` px high; a click or Enter shows it whole, and again bounded; a link's is the link's to press. */
+function bound(img: HTMLImageElement, max: number, isLink = false) {
   img.style.setProperty('--md-image-max', `${max}px`);
-  img.dataset.bounded = '';
+  img.dataset.bounded = isLink ? 'link' : '';
+  if (isLink) return;
   img.tabIndex = 0;
   img.setAttribute('role', 'button');
   img.setAttribute('aria-expanded', 'false');
@@ -414,15 +528,33 @@ function isLocalImage(src: string): boolean {
   }
 }
 
-/** An image not loaded: its alt text (or its address), a link to it when it is on the web. */
-function imageLink(src: string, alt: string): Node {
+/**
+ * An image not loaded: its alt text (or its address), a link to it when it is on the web. Its words may name another
+ * place than it leads to: the tooltip says the host, and why it is not shown. In a link: words of the link's.
+ */
+function imageLink(src: string, alt: string, why: string, ctx: InlineContext): Node {
   const text = alt || src;
-  if (!/^https?:/i.test(src)) return document.createTextNode(text);
+  if (ctx.isLink) {
+    if (!why) return document.createTextNode(text);
+    const words = element('span', text);
+    words.dataset.tip = why;
+    return words;
+  }
+  if (!/^https?:/i.test(src)) {
+    if (!why) return document.createTextNode(text);
+    const el = document.createElement('span');
+    el.className = classes.muted;
+    explained(el, why);
+    el.textContent = text;
+    return el;
+  }
   const a = document.createElement('a');
   a.href = src;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.textContent = text;
+  const host = URL.canParse(src) ? new URL(src).host : '';
+  a.dataset.tip = !why || why.includes(host) ? why || host : `${host}: ${why}`;
   return a;
 }
 

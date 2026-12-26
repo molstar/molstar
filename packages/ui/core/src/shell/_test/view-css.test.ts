@@ -34,12 +34,16 @@ describe('view CSS', () => {
 describe('a view’s leading search', () => {
   it('stays at the top while the content scrolls under it, on the view’s surface; the top edge not faded (styles §10)', () => {
     const view = css('shell/_generated/view.module.css.ts');
-    const sticky = rule(view, '.msui-shell-view-bodyContent [data-view-toolbar]:first-child:has( > input)');
+    const sticky = rule(view, '.msui-shell-view-bodyContent [data-view-toolbar]:first-child:has( > input:first-child)');
     expect(sticky).toContain('position: sticky');
     expect(sticky).toContain('top: 0');
     expect(sticky).toContain('background: var(--msui-surface)');
-    expect(view).toMatch(
-      /\.msui-shell-view-body:has\(\.msui-shell-view-bodyContent \[data-view-toolbar\]:first-child > input:first-child\) > \* \{\s*animation-name: msui-fade-scroll-bottom/,
+    const body = rule(
+      view,
+      '.msui-shell-view-body:has(.msui-shell-view-bodyContent [data-view-toolbar]:first-child > input:first-child) > *',
     );
+    expect(body).toContain('animation-name: msui-fade-scroll-bottom');
+    // what is brought into view is not under the field
+    expect(body).toContain('scroll-padding-top: calc(var(--msui-row) + var(--msui-space-2))');
   });
 });

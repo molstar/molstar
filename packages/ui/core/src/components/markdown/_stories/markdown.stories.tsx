@@ -57,6 +57,19 @@ export const HelpText: StoryObj = {
     }),
 };
 
+/** A page's text (`size="lg"`, 16/24, headings 20/28): a story told beside its picture; a caption over two lines. */
+export const Page: StoryObj = {
+  render: () =>
+    story(() => (
+      <div style={panel(520)}>
+        <Markdown
+          source={`### The pocket closes\n\nThe loop folds over the **tag** once it is bound, see [the next step](#next).\n\n*Drawn from sample S-101.  \nColored by kind.*\n\n${source}`}
+          size="lg"
+        />
+      </div>
+    )),
+};
+
 /** Reading text (`size="md"`, 14/20): a help page or a long description. */
 export const Reading: StoryObj = {
   render: () =>

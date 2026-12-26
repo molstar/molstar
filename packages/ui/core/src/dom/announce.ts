@@ -11,7 +11,7 @@
 // (a frame-lane effect in the same tick) wait for the next frame, never wiping what was just written.
 
 import { requestFrame, requestFrameCallback } from './frame.js';
-import { getScope } from './scope.js';
+import { getScope, whenNoRoots } from './scope.js';
 
 /** How a message interrupts: `polite` waits for the reader to finish; `assertive` interrupts it (an error). */
 export type Politeness = 'polite' | 'assertive';
@@ -179,8 +179,11 @@ function regionIn(container: Element | undefined, politeness: Politeness, make =
   el.setAttribute(AnnouncerAttribute, politeness);
   el.setAttribute('role', politeness === 'assertive' ? 'alert' : 'status');
   el.setAttribute('aria-live', politeness);
-  // visually hidden, still read: its own style, so it needs no sheet (the body may hold none of the package's)
-  el.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
+  // visually hidden, still read: its own style, so it needs no sheet (the body may hold none of the package's); fixed at
+  // the top, so it adds nothing to what the page scrolls
+  el.style.cssText =
+    'position:fixed;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   container.append(el);
+  whenNoRoots(() => el.remove());
   return el;
 }

@@ -53,6 +53,9 @@ export interface ShellLabels {
   /** A lazy view that could not load (`lazyView`): one line naming what, with a button to try again. */
   readonly loadFailed: (what: string) => string;
   readonly retry: string;
+  /** The same where the page was updated since it was opened: no retry brings it, a reload does. */
+  readonly pageUpdated: (what: string) => string;
+  readonly reload: string;
   readonly layoutMenu: (title: string) => string;
   /** A card's Back, named by the card it returns to (shell §3.6). */
   readonly back: (title: string) => string;
@@ -248,6 +251,8 @@ export const DefaultShellLabels: ShellLabels = {
   close: (title) => `Close ${title}`,
   loadFailed: (what) => `${what} could not load`,
   retry: 'Retry',
+  pageUpdated: (what) => `${what} could not load: the page was updated since it was opened`,
+  reload: 'Reload',
   layoutMenu: (title) => `${title}: layout`,
   back: (title) => `Back to ${title}`,
   backTitle: 'Back to the card it came from',

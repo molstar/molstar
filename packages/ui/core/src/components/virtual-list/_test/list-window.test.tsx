@@ -61,6 +61,20 @@ describe('the list window', () => {
     m.dispose();
   });
 
+  it('asked for its first row while it is not shown (its scroll reads 0): a scroll is heard, so a kept place is let go', async () => {
+    const m = mountVirtual(1000);
+    await flushFrame();
+    m.handle().scrollToIndex(600);
+    const viewport = [...m.container.querySelectorAll('*'), m.container].find((e) => e.scrollTop > 0)!;
+    // out of the document a part has no scroll, and none is told
+    viewport.scrollTop = 0;
+    const heard = vi.fn();
+    m.container.addEventListener('scroll', heard, true);
+    m.handle().scrollToIndex(0);
+    expect(heard).toHaveBeenCalledOnce();
+    m.dispose();
+  });
+
   it("a RecycledList's rows (slots and keyed) say their place in the whole list", async () => {
     const list = state<readonly Item[]>(items(500));
     const container = document.createElement('div');

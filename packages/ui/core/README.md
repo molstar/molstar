@@ -2,6 +2,10 @@
 
 Mol* shared UI: a JSX DOM runtime on core's reactive states, the shell, the stage and components
 
+A layer under the viewers. For a molecule in a web page, start with
+[`molstar`](https://molstar.org/docs/v6/start/in-a-page/); in an app, with
+[`@molstar/struct-viewer`](https://molstar.org/docs/v6/viewers/embedding-struct/).
+
 The UI shared by Struct* and Seq*: a small JSX DOM runtime on `@molstar/core`'s reactive states (`@molstar/ui/dom`), the
 shell, the stage, the command layer and menu, the status line, the selection grammar and the components apps compose. It
 holds general mechanisms, not any one app's concepts. For authors of Mol* apps and viewers, and of any page that wants
@@ -69,6 +73,10 @@ surface, line and shade is mixed from them there. This palette is a light one, s
   --msui-accent: #b5410a;
 }
 ```
+
+A class of your own on a component (`class="mine"`) needs its place in the rule: `.card .mine { … }`, or `style`, or a
+token (`.mine { --msui-control-height: 32px }`). `.mine { … }` alone loses, by design: so does a page's `button { … }`,
+which would otherwise bend every control.
 
 ## What there is
 

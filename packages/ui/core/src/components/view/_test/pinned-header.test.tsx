@@ -42,6 +42,8 @@ describe('PinnedHeader (shell §3.1)', () => {
     expect(pinned.contains(viewport)).toBe(true);
     expect(viewport.contains(header)).toBe(false);
     expect(header.contains(body)).toBe(false);
+    // its bar in the view's side padding, never over a field's end (styles §8.4)
+    expect(body.closest('.msui-scroll-area-root')!.hasAttribute('data-edge')).toBe(true);
     expect(block('.msui-view-blocks-pinnedHeader')).toContain('flex: none');
     expect(block('.msui-view-blocks-pinnedBody')).toContain('min-height: 0');
     dispose();

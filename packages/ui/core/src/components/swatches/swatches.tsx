@@ -282,6 +282,7 @@ export function ColorTile(props: ColorTileProps) {
       aria-label={label}
       data-tip={label}
       aria-haspopup="dialog"
+      data-row-state=""
       aria-expanded={props.expanded === undefined ? undefined : derive(held(props.expanded, false), String)}
       style={paint}
       onClick={(e) => props.onClick?.(e)}

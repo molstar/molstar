@@ -93,6 +93,8 @@ export interface InvocationInit<Ctx> {
    * command runs once it resolves; it rejects when `signal` aborts first.
    */
   onRun?: (signal: AbortSignal) => void | Promise<void>;
+  /** Its values are whole: true when the manager runs it as any run instead (commands §4.7), and it is closed. */
+  handOver?: () => boolean;
   /** What its `run` gets as its options (commands §4.6): the manager's `onProgress`. */
   runOptions?: CommandRunOptions;
   /** How it ended: once per started run, and for an answer from the assistant. */

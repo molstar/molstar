@@ -14,7 +14,18 @@ import { writeCutText } from '../components/cut-text/cut.js';
 import { TextInput } from '../components/text-input/text-input.js';
 import { RecycledList, type VirtualSlot } from '../components/virtual-list/recycled-list.js';
 import type { VirtualListHandle } from '../components/virtual-list/virtual-list.js';
-import { deepActiveElement, effect, frames, on, onCleanup, setAttr, Show, uniqueId, watch } from '../dom/index.js';
+import {
+  deepActiveElement,
+  effect,
+  frames,
+  on,
+  onAsked,
+  onCleanup,
+  setAttr,
+  Show,
+  uniqueId,
+  watch,
+} from '../dom/index.js';
 import { ViewEmpty, ViewToolbar } from '../components/view/blocks.js';
 import { ViewRow } from '../components/view/row.js';
 import { classes } from './_generated/log-view.module.css.js';
@@ -281,7 +292,7 @@ export function LogView(props: LogViewProps) {
     if (--settling > 0) settle.request();
   });
   let was: number | undefined;
-  effect(
+  onAsked(
     derive(log.reading, (e) => e?.id),
     (id) => {
       settling = 2;

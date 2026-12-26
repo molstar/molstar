@@ -13,6 +13,7 @@ export const classes = {
   'barFold': 'msui-playback-bar-barFold',
   'barGroup': 'msui-playback-bar-barGroup',
   'barMark': 'msui-playback-bar-barMark',
+  'barOpens': 'msui-playback-bar-barOpens',
   'barPosition': 'msui-playback-bar-barPosition',
   'barSr': 'msui-playback-bar-barSr',
   'barTime': 'msui-playback-bar-barTime',
@@ -41,6 +42,12 @@ defineStyles('components/playback/bar.module.css', `@layer msui.components {
   &[data-layout="compact"] {
     width: var(--msui-playback-compact-width, 320px);
     gap: var(--msui-space-1);
+  }
+
+  &[data-size="lg"] {
+    --msui-row: 44px;
+    --msui-icon: 20px;
+    --msui-text-xs: var(--msui-text-sm);
   }
 
   &:not(:has([data-grow])) {
@@ -148,6 +155,16 @@ defineStyles('components/playback/bar.module.css', `@layer msui.components {
   overflow: hidden;
 }
 
+.msui-playback-bar-barPosition.msui-button-button.msui-button-button:where(:not(:hover, :active, [aria-expanded="true"], [aria-pressed], [aria-busy])) {
+  box-shadow: none;
+  background: none;
+}
+
+.msui-playback-bar-barOpens {
+  --msui-icon-size: var(--msui-icon-sm);
+  display: inline-flex;
+}
+
 .msui-playback-bar-barPosition:focus-visible {
   outline: 2px solid var(--msui-focus);
   outline-offset: -2px;
@@ -170,8 +187,20 @@ defineStyles('components/playback/bar.module.css', `@layer msui.components {
   }
 }
 
+@container msui-playback (width < 460px) {
+  .msui-playback-bar-playbackBar[data-size="lg"] .msui-playback-bar-barTime {
+    display: none;
+  }
+}
+
 @container msui-playback (width < 280px) {
   .msui-playback-bar-barPosition:where(:not(.msui-button-button)), .msui-playback-bar-barPosition.msui-button-button, .msui-playback-bar-barMark {
+    display: none;
+  }
+}
+
+@container msui-playback (width < 368px) {
+  .msui-playback-bar-playbackBar[data-size="lg"] :is(.msui-playback-bar-barPosition.msui-button-button, .msui-playback-bar-barPosition, .msui-playback-bar-barMark) {
     display: none;
   }
 }

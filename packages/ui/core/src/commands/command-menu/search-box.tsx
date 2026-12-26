@@ -33,6 +33,8 @@ export interface SearchUse {
   readonly describedBy?: ReadonlyState<string | undefined>;
   /** The rows the arrows go through, by key, in order: the row highlighted by the person stays so as others come. */
   readonly picks?: ReadonlyState<readonly string[]>;
+  /** The row highlighted before the person goes to one; -1 none. The first by default. */
+  readonly start?: ReadonlyState<number>;
   /** What is said as it changes ("3 results"). */
   readonly said?: ReadonlyState<string>;
   /** A text typed, before it is the box's: where another list takes over, it finds the text in the box. */
@@ -51,7 +53,7 @@ export class SearchBox {
   readonly text = state('');
   /** What is searched: the typed text, once a frame (dom §3); the input shows each key. */
   readonly query = frameState('');
-  /** The highlighted row, by its place among the rows that can be picked. */
+  /** The highlighted row, by its place among the rows that can be picked; -1 none. */
   readonly highlight = state(0);
   /** Whether the person moved through the rows (an arrow key, the pointer) since the text was typed. */
   readonly moved = state(false);
@@ -112,7 +114,11 @@ export class SearchBox {
     if (this.input.value !== text) this.input.value = text;
     this.query.offer(text);
     if (now) this.settle();
-    this.highlight.set(0);
+    this.#restart();
+  }
+
+  #restart(): void {
+    this.highlight.set(this.#use?.start?.value ?? 0);
     this.moved.set(false);
   }
 
@@ -138,11 +144,11 @@ export class SearchBox {
       if (at >= 0) this.highlight.set(at);
       else if (was !== undefined) {
         // gone: the first, not whichever took its place; the person has not gone to that one
-        this.highlight.set(0);
-        this.moved.set(false);
-      } else if (this.highlight.value >= now.length) this.highlight.set(0);
+        this.#restart();
+      } else if (this.highlight.value >= now.length) this.#restart();
     });
-    const active = derive([this.highlight, picks], (h, p) => (p.length ? this.optionId(h) : undefined));
+    if (what.start) effect(what.start, () => !this.moved.value && this.#restart());
+    const active = derive([this.highlight, picks], (h, p) => (p.length && h >= 0 ? this.optionId(h) : undefined));
     watch([active, what.placeholder, ...(what.describedBy ? [what.describedBy] : [])], () => {
       setAttr(input, 'aria-label', what.label);
       setAttr(input, 'aria-activedescendant', active.value);
@@ -161,7 +167,8 @@ export class SearchBox {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       const n = this.#picks.length;
-      if (n) this.move((this.highlight.value + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+      const h = this.highlight.value;
+      if (n) this.move(e.key === 'ArrowDown' ? (h + 1) % n : (h > 0 ? h : n) - 1);
     } else if (e.key === 'Enter') {
       e.preventDefault();
       this.#use?.enter?.(e);

@@ -22,7 +22,6 @@ export const classes = {
   'headerButton': 'msui-shell-view-headerButton',
   'host': 'msui-shell-view-host',
   'kind': 'msui-shell-view-kind',
-  'loadFailed': 'msui-shell-view-loadFailed',
   'title': 'msui-shell-view-title',
   'words': 'msui-shell-view-words',
 } as const;
@@ -182,15 +181,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
   min-width: 0;
 }
 
-.msui-shell-view-loadFailed {
-  align-items: center;
-  gap: var(--msui-space-2);
-  min-width: 0;
-  color: var(--msui-text-muted);
-  display: flex;
-}
-
-.msui-shell-view-bodyContent [data-view-toolbar]:first-child:has( > input) {
+.msui-shell-view-bodyContent [data-view-toolbar]:first-child:has( > input:first-child) {
   z-index: 1;
   background: var(--msui-surface);
   position: sticky;
@@ -198,6 +189,7 @@ defineStyles('shell/view.module.css', `@layer msui.components {
 }
 
 .msui-shell-view-body:has(.msui-shell-view-bodyContent [data-view-toolbar]:first-child > input:first-child) > * {
+  scroll-padding-top: calc(var(--msui-row) + var(--msui-space-2));
   animation-name: msui-fade-scroll-bottom;
   animation-range: calc(100% - 24px) 100%;
 }

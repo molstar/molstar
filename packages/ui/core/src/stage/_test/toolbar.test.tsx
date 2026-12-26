@@ -201,6 +201,18 @@ describe('StageToolbar', () => {
     expect(folded!.querySelector('svg, [data-icon]')).not.toBeNull();
   });
 
+  it('a state of the folded icon: it wears what is on, the button the same', () => {
+    const icon = new State<'wrench' | 'settings'>('wrench');
+    const t = mount({ collapsed: true, foldedIcon: icon });
+    const button = t.root.querySelector<HTMLElement>('[data-toolbar-button][aria-label="Toolbar"]')!;
+    const drawn = () => button.querySelector('svg')?.outerHTML;
+    const before = drawn();
+    icon.set('settings');
+    flush();
+    expect(drawn()).not.toBe(before);
+    expect(button.isConnected).toBe(true);
+  });
+
   it('auto without a stage: folds while the element it is placed in is narrow', async () => {
     const t = mount({});
     const bar = t.root.firstElementChild as HTMLElement;

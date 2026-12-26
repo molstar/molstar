@@ -10,7 +10,7 @@
 // The compact sheet (shell §3.7): a `show` picks its view, also one that changes no layout; a folded group's view
 // (the app's rest) leaves the sheet, and is back when the group wakes.
 
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { classes as cut } from '../../components/cut-text/_generated/cut-text.module.css.js';
 import { flush } from '../../dom/index.js';
 import { adoptStyles, releaseStyles } from '../../styles/registry.js';
@@ -136,5 +136,38 @@ describe('the compact sheet (shell §3.7)', () => {
     flush();
     expect(names().length).toBe(12);
     expect(names()).not.toContain('More');
+  });
+});
+
+describe('the compact bar’s More (shell §3.7)', () => {
+  it('holds the rail’s items after the views: a press, a menu of its own a submenu; there with items alone', async () => {
+    m = mountShell(views(), { mode: 'compact' });
+    flush();
+    const more = () => m!.root.querySelector<HTMLElement>(`.${classes.button}[aria-haspopup="menu"]`);
+    expect(more()).toBeNull();
+    const run = vi.fn();
+    const dark = vi.fn();
+    const off = m.shell.registerRailItems([
+      { id: 'share', icon: 'share', label: 'Share', run },
+      { id: 'theme', icon: 'moon', label: 'Theme', menu: () => [{ id: 'dark', label: 'Dark', run: dark }] },
+    ]);
+    flush();
+    more()!.click();
+    flush();
+    const item = (name: string) =>
+      [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent!.startsWith(name))!;
+    item('Share').click();
+    flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    more()!.click();
+    flush();
+    item('Theme').click();
+    flush();
+    item('Dark').click();
+    flush();
+    expect(dark).toHaveBeenCalledTimes(1);
+    off();
+    flush();
+    expect(more()).toBeNull();
   });
 });

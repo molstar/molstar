@@ -9,8 +9,17 @@
 import { derive, State } from '@molstar/core/reactive';
 import { type MaybeReactive, on, requireScope, runInScope, Show, uniqueId } from '../../dom/index.js';
 import { held } from '../../state.js';
-import { type Action, type ActionNow, type ActionSource, actionKeys, actionTip, readAction } from '../action/action.js';
+import {
+  type Action,
+  type ActionNow,
+  type ActionSource,
+  actionKeys,
+  actionTip,
+  isInert,
+  readAction,
+} from '../action/action.js';
 import { Icon } from '../icon/icon.js';
+import { actionWorking, workingLook } from '../working/working.js';
 import { classes } from './_generated/action-footer.module.css.js';
 import { CutText } from '../cut-text/cut-text.js';
 
@@ -29,7 +38,10 @@ export interface ActionFooterProps {
   action?: Action;
   /** Reads the actions that name a command (action §2). */
   source?: ActionSource;
-  /** Running: the action shows progress and is disabled. */
+  /**
+   * Work of the block's that is not its action's own (`Pending.action`, a command say it themselves, action §5): the
+   * action is marked and inert, the focus kept.
+   */
   busy?: MaybeReactive<boolean>;
   /** The action's tooltip while it can run (what it reads, the formats it takes). */
   title?: MaybeReactive<string | undefined>;
@@ -38,7 +50,7 @@ export interface ActionFooterProps {
   /** A quiet line after the reset (the output's size). */
   info?: MaybeReactive<string>;
   /**
-   * A second, lesser action before the main one (Copy, Clear): in the muted text color; its `reason` while it cannot run
+   * A second, lesser action before the main one (Copy, Clear): on the control fill; its `reason` while it cannot run
    * (Clear all with nothing to clear). The main one busy, it works still (Copy a result while the next one is made): one
    * that cannot then gives its `reason`.
    */
@@ -51,22 +63,23 @@ export interface ActionFooterProps {
 }
 
 /**
- * The last row of a block with a form: set defaults at the start, the action at the end (its label in the accent
- * color, only it is the button); optionally a quiet info line and a lesser action before the main one. A row (styles
+ * The last row of a block with a form: set defaults at the start, the action at the end (accent, as a
+ * primary `Button`); optionally a quiet info line and a lesser action before the main one. A row (styles
  * §4, §5): as tall as one and padded as one, so the reset sits in the icon slot and the info line starts at the text
- * column of the rows above it, and the action's label ends at the inset. No lines or fills; hovering underlines.
+ * column of the rows above it, and the action's box ends on the fields' edge.
  *
  * Enter in a one-line field of the block it ends applies it (a code typed, Enter: it loads).
  */
 export function ActionFooter(props: ActionFooterProps) {
-  const busy = held(props.busy, false);
+  const given = held(props.busy, false);
   const main = props.action && readAction(props.action, props.source);
   // as it is now; none: no such command, or a footer without an action
   const now = main ? derive([...main.sources], () => main.now()) : new State<ActionNow | undefined>(undefined);
-  const disabled = derive([busy, now], (b, n) => b || !!n?.reason);
-  // Disabled with a reason: `aria-disabled`, so it keeps the focus and the pointer and says why (its tooltip, its
-  // description); busy, `disabled`.
-  const reason = derive([busy, now], (b, n) => (b ? undefined : n?.reason));
+  const busy = derive([given, now], (b, n) => b || !!n?.busy);
+  // Inert, with a reason or at work: `aria-disabled`, never `disabled`, so it keeps the focus and the pointer and says
+  // why (its tooltip, its description).
+  const disabled = derive([given, now], (b, n) => b || isInert(n));
+  const reason = derive([busy, now], (b, n) => (b ? undefined : (n?.reason ?? n?.failed)));
   const tip = derive([now, reason, held(props.title, undefined)], (n, r, t) => {
     const keys = actionKeys(n);
     return r || (keys && n ? actionTip(n, t) : t);
@@ -143,17 +156,17 @@ export function ActionFooter(props: ActionFooterProps) {
               <button
                 type="button"
                 class={classes.apply}
-                disabled={busy}
-                aria-disabled={derive(reason, (r) => (r ? 'true' : undefined))}
+                ref={(el: HTMLElement) => workingLook(el, { busy, progress: derive(now, (n) => n?.progress) })}
+                aria-disabled={derive(disabled, (d) => (d ? 'true' : undefined))}
                 aria-describedby={derive(reason, (r) => (r ? reasonId : undefined))}
                 aria-keyshortcuts={derive(now, (n) => actionKeys(n)?.aria)}
+                data-failed={derive(now, (n) => (n?.failed ? '' : undefined))}
                 data-tip={tip}
                 onClick={(e: MouseEvent) => {
-                  if (!busy.value) main.press(e.currentTarget as HTMLElement);
+                  if (!given.value) main.press(e.currentTarget as HTMLElement);
                 }}
               >
-                {/* No icon: the label says it; a spinner only while it runs. */}
-                <Show when={busy}>{() => <Icon name="loader-circle" class={classes.spin} />}</Show>
+                {/* No icon: the label says it. */}
                 <span>{derive(now, (n) => n?.label ?? '')}</span>
               </button>
               {/* Its reason, read as its description (`aria-describedby`), not shown: the tooltip shows it. */}
@@ -172,16 +185,18 @@ export function ActionFooter(props: ActionFooterProps) {
 function Lesser(props: { action: Action; source: ActionSource | undefined }) {
   const reader = readAction(props.action, props.source);
   const now = derive([...reader.sources], () => reader.now());
-  const why = derive(now, (n) => n?.reason);
+  const why = derive(now, (n) => n?.reason ?? n?.failed);
   return (
     <button
       type="button"
       class={classes.secondary}
+      data-failed={derive(now, (n) => (n?.failed ? '' : undefined))}
+      ref={(el: HTMLElement) => actionWorking(el, reader)}
       hidden={derive(now, (n) => !n)}
-      aria-disabled={derive(why, (r) => (r ? 'true' : undefined))}
+      aria-disabled={derive(now, (n) => (isInert(n) ? 'true' : undefined))}
       aria-description={why}
       aria-keyshortcuts={derive(now, (n) => actionKeys(n)?.aria)}
-      data-tip={derive(now, (n) => (n?.reason || n?.keys ? actionTip(n) : undefined))}
+      data-tip={derive(now, (n) => (n?.reason || n?.failed || n?.keys ? actionTip(n) : undefined))}
       onClick={(e: MouseEvent) => reader.press(e.currentTarget as HTMLElement)}
     >
       <CutText text={derive(now, (n) => n?.label ?? '')} part />
