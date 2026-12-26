@@ -4,6 +4,10 @@
   positions, velocities or forces; `TrrFile.boxes` has `undefined` for such a frame
 - [5.x] Fix the TRR reader giving frames the times and boxes of records without positions between them
 
+### Migration
+
+`TrrFile.boxes` is `(number[] | undefined)[]`: check a frame's box before use, since a TRR frame may have none.
+
 ## Model
 
 - [5.x] Fix the times of trajectory frames: each frame has the time its file gives, not a multiple of the first interval
@@ -16,6 +20,10 @@
   changes between frames: atoms are ordered by id
 - [5.x] LAMMPS dumps with an `element` column (`LammpsFrame.element`) have those elements; they were ignored
 
-### Migration
+## Graphics
 
-`TrrFile.boxes` is `(number[] | undefined)[]`: check a frame's box before use, since a TRR frame may have none.
+- [5.x] Fix the colors by B-factor (`uncertainty`) staying at the first model's when the models of a file differ in them
+
+## Plugin
+
+- [5.x] Fix the colors of a `CustomElementProperty` with a value per frame staying at the first frame's

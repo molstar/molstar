@@ -19,7 +19,7 @@ import { clamp } from '@molstar/core/math/interpolate';
 import { ColorThemeCategory } from '@molstar/graphics/theme/color/categories';
 import { StateSelection } from '@molstar/core/state/state/selection';
 import { PluginStateObject } from '@molstar/engine/state/objects';
-import { contextId } from '@molstar/engine/themes/context-id';
+import { contextId } from '@molstar/graphics/theme/context-id';
 
 const Description = `Assigns a color based on volume value at a given vertex.`;
 
