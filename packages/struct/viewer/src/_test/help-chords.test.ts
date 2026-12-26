@@ -100,6 +100,6 @@ describe('chords read back from the keymap', () => {
       if (parts.includes('mod')) expect(aria).toContain('Meta+');
       expect(aria.toLowerCase().endsWith(key === ' ' ? 'space' : key.length === 1 ? key : '')).toBe(true);
     }
-    expect(text).toBe('F R B Alt+ArrowLeft Meta+A ArrowRight ArrowLeft Space , .');
+    expect(text).toBe('F R B Alt+ArrowLeft Meta+A V ArrowRight ArrowLeft Space , .');
   });
 });

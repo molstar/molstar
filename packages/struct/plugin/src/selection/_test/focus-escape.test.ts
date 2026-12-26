@@ -51,7 +51,7 @@ describe('focus.escape', () => {
     await p.run('selection.set', { target: 'ligand' });
     await p.run('focus.set', { target: 'A:5' });
     const r1 = await p.run('focus.escape');
-    expect(r1).toMatchObject({ changed: true, message: 'Unfocused' });
+    expect(r1).toMatchObject({ changed: true, message: 'Focus cleared' });
     expect(p.models.focus.current.value).toBeUndefined();
     expect(p.engine.managers.structure.focus.current).toBeUndefined();
     expect(p.models.selection.summary.value.count.atoms).toBeGreaterThan(0);

@@ -13,7 +13,9 @@ import { domView, flush } from '@molstar/ui/dom';
 import { findView, viewOpen } from '@molstar/ui/shell/layout';
 import { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import { bindStage, DefaultStructViewerSpec, type StructViewerSpec, statusBridge } from '../index.js';
+import { DefaultStructViewerSpec, type StructViewerSpec } from '../index.js';
+import { bindStage, statusBridge } from '../testing.js';
+import { bandLensShows } from '../views/sequence/sequence-band.js';
 import { DefaultStagePaneBox } from '../spec.js';
 import { loadPaneChrome } from '../panes.js';
 import { loadHistoryPanels } from '../views/history/history-tab.js';
@@ -57,6 +59,20 @@ afterEach(async () => {
 
 const run = (id: string, args: object = {}) =>
   (plugin.commands as unknown as { run(id: string, a: object): Promise<{ ok: boolean }> }).run(id, args);
+
+/** What `bindStage` reads of a plugin. */
+const fakePlugin = (current: State<any>) =>
+  ({
+    models: {
+      scene: { roots: new State([]) },
+      tasks: { busy: new State(false) },
+      canvas: {
+        look: () => new State({ background: { color: 0xffffff } }),
+        shownBackground: () => new State(undefined),
+      },
+      hover: { current },
+    },
+  }) as unknown as StructPlugin;
 
 describe('the stage and its chrome', () => {
   it("F-SHELL-11: the status column: a result with Undo, an undo with Redo, a failure with Retry and Show, a task's Cancel", async () => {
@@ -212,7 +228,7 @@ describe('the stage and its chrome', () => {
     const b = statusBridge(fake, { timers });
     const exporting = (id: string, done: number): T => ({
       id,
-      label: 'Export image',
+      label: 'Export image…',
       cancellable: true,
       started: 0,
       holds: true,
@@ -685,19 +701,31 @@ describe('the stage and its chrome', () => {
     expect((await run('view.open', { view: 'core.tab.scene' })).ok).toBe(true);
   });
 
+  it('a narrow stage whose band’s lens reads the hover shows no label of it; a hover on the canvas has one', () => {
+    const current = new State<any>(undefined, () => false);
+    const fake = fakePlugin(current);
+    const stage = new StageModel();
+    const stop = bindStage(fake, stage);
+    const over = (surface: string) => current.set({ label: `${surface} 12`, lines: [{ text: '12' }], surface });
+    const shows = () => stage.hover.lines.value.length > 0;
+    bandLensShows(fake).set(true);
+    over('sequence');
+    expect(shows()).toBe(true);
+    stage.setSize(400, 500);
+    expect(shows()).toBe(false);
+    over('canvas');
+    expect(shows()).toBe(true);
+    over('sequence');
+    expect(shows()).toBe(false);
+    bandLensShows(fake).set(false);
+    expect(shows()).toBe(true);
+    stop();
+    stage.dispose();
+  });
+
   it('the hover path: the same hover again writes nothing on the stage (nothing new allocated)', () => {
     const current = new State<{ label: string; lines: { text: string }[] } | undefined>(undefined, () => false);
-    const fake = {
-      models: {
-        scene: { roots: new State([]) },
-        tasks: { busy: new State(false) },
-        canvas: {
-          look: () => new State({ background: { color: 0xffffff } }),
-          shownBackground: () => new State(undefined),
-        },
-        hover: { current },
-      },
-    } as unknown as StructPlugin;
+    const fake = fakePlugin(current);
     const stage = new StageModel();
     const set = vi.spyOn(stage, 'setHover');
     const stop = bindStage(fake, stage);

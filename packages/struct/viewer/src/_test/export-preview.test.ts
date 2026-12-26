@@ -9,7 +9,7 @@ import { fakeImagePass, standInCanvasHost, withImagePass } from '@molstar/struct
 import { until } from '@molstar/test-harness/wait';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { statusBridge } from '../status.js';
-import { contentBox } from '@molstar/struct-plugin/features/export/render';
+import { contentBox } from '@molstar/struct-plugin/image-frame';
 import { ExportImageModel, type ExportPorts } from '../views/export/export-model.js';
 import { defaultPlugin, load1cbs } from './fixture.js';
 
@@ -362,7 +362,7 @@ describe('Copy (Safari’s clipboard; EC-192 without one)', () => {
 
   it('no clipboard for images, or the write refused: the PNG shown to copy by hand (v5’s), Done dismisses it', async () => {
     const none = new ExportImageModel(plugin, { save: () => {} });
-    expect(await none.copy()).toBe('No clipboard for images here: copy the image shown, or Download');
+    expect(await none.copy()).toBe('No clipboard for images here: copy the image shown, or export it');
     expect(isPng(none.copyFallback.value!)).toBe(true);
     none.copyFallback.set(undefined);
     const refused = new ExportImageModel(plugin, {

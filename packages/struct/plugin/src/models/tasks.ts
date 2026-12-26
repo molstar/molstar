@@ -16,8 +16,9 @@
 
 import { derive, KeyedState, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { Task } from '@molstar/core/task';
-import type { RunFrame } from '../commands/runner.js';
+import { madeBy, type RunFrame } from '../commands/runner.js';
 import type { StructCommandManager } from '../commands/table.js';
+import type { StructOrigin } from '../commands/types.js';
 import type { EngineTask } from '../engine/bridge.js';
 import type { StructIssue } from '../reporting/log.js';
 
@@ -42,10 +43,16 @@ export interface StructTask {
   readonly message?: string;
   /** False: it cannot stop once started (a command's `cancellable: false`, engine work outside a run), no Cancel. */
   readonly cancellable: boolean;
+  /** It was stopped and has not ended yet: what it did is taken back. */
+  readonly stopping?: true;
   /** The plugin's clock when it started: a view shows it after `config.reporting.tasks.showAfterMs`. */
   readonly started: number;
   /** It holds the app while it runs (its command's or run's `holds`, a host task's option): a viewer's overlay. */
   readonly holds?: boolean;
+  /** Who asked for the run it is; none for work of no run (the engine's, a host's own task). */
+  readonly origin?: StructOrigin;
+  /** What made the run it is (`CommandRunEvent.by`). */
+  readonly by?: 'press' | 'behavior';
 }
 
 /** What `plugin.runTask`'s async form is given. */
@@ -111,8 +118,14 @@ export interface RunTasks {
     cancellable: boolean,
     uiCommand: string,
     holds?: boolean,
+    /** What its Cancel does; none: its `@molstar/ui` run is stopped, the one that starts now. */
+    cancel?: () => void,
   ): void;
+  /** An engine task (a read a run makes before the lane) is that run's part. */
+  own(engineTask: number, run: number): void;
   progress(run: number, p: { current: number; max: number; label?: string }): void;
+  /** It was stopped, by its Cancel or another way. */
+  stopping(run: number): void;
   end(run: number): void;
 }
 
@@ -173,6 +186,7 @@ export class StructTasks implements RunTasks {
     cancellable: boolean,
     uiCommand: string,
     holds = false,
+    cancel?: () => void,
   ): void {
     const id = runTaskId(frame.run);
     // Its `@molstar/ui` run: the one of its command that is `running` and not yet a task's. Exact: the manager calls a
@@ -180,7 +194,7 @@ export class StructTasks implements RunTasks {
     // lane reaches it, one at a time), so no other unclaimed run of the command is running then; a queued one never is.
     // (`CommandRun` carries no signal to match by: a ui run id or signal on it would make this a lookup.)
     let ui: number | undefined;
-    for (const r of this.#o.commands().runs.value)
+    for (const r of cancel ? [] : this.#o.commands().runs.value)
       if (r.command.id === uiCommand && r.status === 'running' && !this.#claimed.has(r.id) && (ui ?? Infinity) > r.id)
         ui = r.id;
     const entry = this.#add({
@@ -191,8 +205,11 @@ export class StructTasks implements RunTasks {
       cancellable,
       started: this.#o.now(),
       ...(holds ? { holds: true } : {}),
+      origin: frame.scope.origin,
+      ...madeBy(frame),
     });
     this.#runs.set(frame.run, entry);
+    if (cancel) entry.cancel = cancel;
     if (ui !== undefined) {
       const uiId = ui;
       this.#claimed.add(uiId);
@@ -206,10 +223,29 @@ export class StructTasks implements RunTasks {
     if (e) this.write(e, p.current, p.max, p.label);
   }
 
+  stopping(run: number): void {
+    const e = this.#runs.get(run);
+    if (!e || e.task.stopping) return;
+    e.task = { ...e.task, stopping: true, cancellable: false };
+    this.#byId.set(e.task.id, e.task);
+    this.#version.set(this.#version.value + 1);
+  }
+
   end(run: number): void {
     const e = this.#runs.get(run);
     this.#runs.delete(run);
-    if (e) this.#remove(e);
+    if (!e) return;
+    this.#remove(e);
+    // its reads end with it, what of them is still being stopped is nobody's to see
+    for (const x of [...this.#entries.values()])
+      if (x.task.parent === e.task.id && x.task.id.startsWith('engine:')) this.#remove(x);
+  }
+
+  /** The runs of the engine tasks that are not the lane run's, while they are listed. */
+  readonly #owned = new Map<number, number>();
+
+  own(engineTask: number, run: number): void {
+    this.#owned.set(engineTask, run);
   }
 
   /** The engine's tasks reporting progress: each a child of the lane run in flight, else a root that cannot stop. */
@@ -226,13 +262,15 @@ export class StructTasks implements RunTasks {
         else this.write(e, p.current, p.max);
         continue;
       }
-      const lane = this.#o.lane();
-      const parent = lane && this.#runs.get(lane.run);
+      const owner = this.#owned.get(t.task);
+      const run = owner ?? this.#o.lane()?.run;
+      const parent = run === undefined ? undefined : this.#runs.get(run);
+      if (owner !== undefined && !parent) continue;
       this.#add({
         id,
         label: t.label,
         // a child of the lane run while it is one; an orphan (no run) cannot stop
-        ...(parent ? { parent: parent.task.id, run: lane.run } : {}),
+        ...(parent ? { parent: parent.task.id, run: run! } : {}),
         progress: t.progress === 'indeterminate' ? t.progress : { ...t.progress },
         ...(t.message ? { message: t.message } : {}),
         cancellable: !!parent && parent.task.cancellable,
@@ -241,6 +279,8 @@ export class StructTasks implements RunTasks {
     }
     for (const e of [...this.#entries.values()])
       if (e.task.id.startsWith('engine:') && !live?.has(e.task.id)) this.#remove(e);
+    for (const [task, run] of this.#owned)
+      if (!this.#runs.has(run) && !list.some((t) => t.task === task)) this.#owned.delete(task);
   }
 
   // --- A host's ----------------------------------------------------------------------------------------------------

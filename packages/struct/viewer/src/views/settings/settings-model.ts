@@ -17,7 +17,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { searchParams } from '@molstar/ui/forms/params/params-form';
 import { searchRest } from '@molstar/ui/forms/params/params-search';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { BehaviorInfo, StructPlugin, StructResult } from '@molstar/struct-plugin';
+import type { BehaviorInfo, StructPlugin } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import type { StoredRow } from '@molstar/struct-plugin/persistence/stores';
 import { ThemeLabels, ThemeNames } from '@molstar/ui/styles/theme';
@@ -25,6 +25,7 @@ import { MessageSeconds, messageSeconds } from '../../status.js';
 import { deviceEdit, deviceValues, settingEdit, topName } from '../edit-through.js';
 import { deviceParamsOf, disableDevice, displayRangeHelp, drawnParamsKey } from '../looks/canvas-drawn.js';
 import type { HostHelp } from '@molstar/ui/forms/params/help';
+import { asPerson, type EditRunOptions } from '../run-options.js';
 
 /** A group of preferences: its title, the area it is kept in, its form. */
 export interface SettingsFormGroup {
@@ -146,10 +147,6 @@ function triggerText(t: BehaviorInfo['triggers'][number]): string {
   if ('state' in t) return `the ${t.state}`;
   if ('gesture' in t) return t.gesture === '*' ? 'every gesture' : t.gesture;
   return t.key === '*' ? 'every key' : `keys (${t.key})`;
-}
-
-interface PersonRun {
-  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<StructResult>;
 }
 
 /** Whether `q`'s words are all in `text` (the search's words, normalized). */
@@ -343,7 +340,7 @@ export class SettingsViewModel {
             key: `behavior:${id}/on`,
             read: derive(info, on),
             label: 'Behaviors',
-            send: (v, { gesture }) => this.#run('behavior.set-enabled', { id, on: v }, gesture),
+            send: (v, o) => this.#run('behavior.set-enabled', { id, on: v }, o),
           }),
       },
     });
@@ -353,11 +350,8 @@ export class SettingsViewModel {
     return row;
   }
 
-  #run(id: string, args: object, gesture?: string) {
-    return (this.plugin.commands as unknown as PersonRun).run(id, args, {
-      origin: 'person',
-      ...(gesture ? { gesture } : {}),
-    });
+  #run(id: string, args: object, options?: EditRunOptions) {
+    return asPerson(this.plugin)(id, args, options);
   }
 
   /** A behavior on or off (`behavior.set-enabled`); a failed one's switch tries it again. */
@@ -365,12 +359,12 @@ export class SettingsViewModel {
     return this.#run('behavior.set-enabled', { id, on });
   }
 
-  /** A behavior's kept layer forgotten (`behavior.reset`): back to the composition's. */
+  /** A behavior's kept layer forgotten (`behavior.reset`): back to the page's, else the composition's. */
   reset(id: string) {
     return this.#run('behavior.reset', { id });
   }
 
-  /** Whether a behavior differs from the composition's (Reset shows then). */
+  /** Whether the person's layer changes a behavior (Reset shows then): what the page set up is no change. */
   changed(info: BehaviorInfo): boolean {
     return (
       info.enabled !== info.defaults.enabled || JSON.stringify(info.params) !== JSON.stringify(info.defaults.params)
@@ -404,7 +398,7 @@ export class SettingsViewModel {
                 read: derive(info, (i) => (i.params as Record<string, unknown> | undefined)?.[key]),
                 equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
                 label: 'Behaviors',
-                send: (v, { gesture }) => this.#run('behavior.update', { id, params: { [key]: v } }, gesture),
+                send: (v, o) => this.#run('behavior.update', { id, params: { [key]: v } }, o),
               });
             },
           },

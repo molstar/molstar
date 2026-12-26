@@ -10,6 +10,7 @@
 
 import type { EasingKind } from '@molstar/core/math/easing';
 import { NamedSizes, type NamedSizeId } from '@molstar/ui/picture/size';
+import { type CameraBindings, DefaultCameraBindings } from '../camera/keys.js';
 import type { CanvasLookPatch } from './look.js';
 
 /** The image sizes by name (`ImageRequest.size`), in pixels; `viewport` is the view's own. */
@@ -29,6 +30,8 @@ export interface CanvasConfig {
       /** Every move a command makes; the engine's own default (linear) is never used. */
       readonly easing: EasingKind;
     };
+    /** What moves the camera on the canvas: its drags, the wheel, its keys (the engine's, `camera/keys.ts`). */
+    readonly bindings: CameraBindings;
   };
   readonly canvas: {
     /** The look a new view starts with: the engine's Canvas3D defaults, or a host's patch over them. */
@@ -82,6 +85,7 @@ export function DefaultCanvasConfig(): CanvasConfig {
       framePadding: 0,
       headlessSize: [1024, 768],
       transition: { durationMs: 250, easing: 'cubic-in-out' },
+      bindings: DefaultCameraBindings(),
     },
     canvas: { lookDefaults: 'engine' },
     illumination: { exportIterations: 128 },

@@ -76,7 +76,10 @@ export async function createEngineHost(options: EngineHostOptions): Promise<Engi
   const bridge = new EngineBridge(engine, options.clickSlopPx ? { clickSlopPx: options.clickSlopPx } : {});
   const loop = new EngineLoop(engine, clock, bridge.canvas);
   const views = new EngineViews(engine, bridge, loop, { ...DefaultViewsConfig, ...options.views });
-  const sources = engineSettleSources(engine, bridge, loop, clock, settleConfig, options.onClockPaused);
+  const sources = [
+    views.settleSource,
+    ...engineSettleSources(engine, bridge, loop, clock, settleConfig, options.onClockPaused),
+  ];
   let disposed = false;
 
   return {

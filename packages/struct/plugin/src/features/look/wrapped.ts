@@ -51,7 +51,7 @@ function wrapped(
   };
 }
 
-/** The catalog's presets not ported yet, in the catalog's order (titles and descriptions as the engine's). */
+/** The catalog's presets not ported yet, in the catalog's order (titles and descriptions as the engine's, in a reader's words). */
 export function EngineWrappedPresets(): WrappedPreset[] {
   return [
     wrapped(
@@ -113,7 +113,7 @@ export function EngineWrappedPresets(): WrappedPreset[] {
       'mesoscale',
       'Mesoscale',
       'Large systems',
-      'Show everything in spacefill representation with instance-granularity and level-of-detail tuned for large particle scenes.',
+      'Shows everything as spacefill, with less detail farther away: for very large scenes.',
       'hexagon',
       async () => {
         const m = await import('@molstar/engine/state/builder/structure/representation-presets/mesoscale');

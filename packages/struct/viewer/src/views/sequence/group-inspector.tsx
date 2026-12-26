@@ -9,55 +9,77 @@
 // Scene's group inspectors (viewer › Sequence, Trajectory): the Sequence node's and the frame row's, their chunk
 // (`inspectors.ts`) loaded at the first pick of either row.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type Child, For, Show } from '@molstar/ui/dom';
+import { derive } from '@molstar/core/reactive';
+import { LazyPart } from '@molstar/ui/components/content/lazy-part';
+import { type Child, For } from '@molstar/ui/dom';
+import { LoadOnce } from '@molstar/ui/load-once';
 import type { StructResult } from '@molstar/struct-plugin';
-import type { StructViewContext } from '../../spec.js';
+import type { StructPanelContext } from '../../spec.js';
 import { pickedGroup } from '../trajectory/frame-rows.js';
+import { CloseInspector, RowEye, RowHeader } from '../scene/scene-header.js';
+import { GroupView } from '../scene/scene-group-view.js';
+import { sectionOf } from '../scene/scene-pick.js';
+import type { SceneRow } from '../scene/scene-row.js';
+import type { SceneTreeModel } from '../scene/scene-tree.js';
 import { loadGroupInspectors } from './sequence-band.js';
 
-/** The loaded group inspectors' chunk (once a viewer picked a Sequence or frame row). */
-const GroupInspectors = new State<Awaited<ReturnType<typeof loadGroupInspectors>> | undefined>(undefined);
+/** The group inspectors' chunk, asked for at the first pick of a Sequence or frame row. */
+const GroupCode = new LoadOnce(loadGroupInspectors);
 
 /** A Sequence or frame row's inspector (viewer › Sequence, Trajectory): its chunk loaded at the first pick. */
 export function GroupInspector(props: {
-  ctx: StructViewContext;
-  structure: string;
-  group: string;
+  ctx: StructPanelContext;
+  tree: SceneTreeModel;
+  row: SceneRow;
   run(id: string, args?: object): Promise<StructResult>;
 }) {
-  if (!GroupInspectors.value) void loadGroupInspectors().then((m) => GroupInspectors.set(m));
   const run = (id: string, args: object = {}) => props.run(id, args);
+  const { tree, row } = props;
+  const of = { plugin: props.ctx.plugin, structure: row.structure!, run };
   return (
-    <Show when={GroupInspectors}>
+    <LazyPart code={GroupCode} what="Its settings">
       {(m) =>
-        props.group === 'sequence' ? (
-          <m.SequenceInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />
+        row.group === 'sequence' ? (
+          <m.SequenceInspector
+            {...of}
+            header={<RowHeader tree={tree} row={row} eye={<RowEye tree={tree} row={row} name="the sequence band" />} />}
+          />
         ) : (
-          <m.FramesInspector plugin={props.ctx.plugin} structure={props.structure} run={run} />
+          <m.FramesInspector {...of} trailing={<CloseInspector tree={tree} />} />
         )
       }
-    </Show>
+    </LazyPart>
   );
 }
 
-/** The picked row's group inspector when a Sequence or frame row is picked, else `fallback` (a node's inspector). */
+/** The inspector of a picked group or section, else `fallback` (a node's). */
 export function GroupInspectorOr(props: {
-  picked: ReadonlyState<string | undefined>;
-  ctx: StructViewContext;
+  tree: SceneTreeModel;
+  ctx: StructPanelContext;
   run(id: string, args?: object): Promise<StructResult>;
   fallback: () => Child;
 }) {
-  const keys = derive(props.picked, (p) => {
-    const g = pickedGroup(p);
-    return g ? [`${g.structure}/${g.group}`] : [];
-  });
+  const { tree } = props;
+  const keys = derive(tree.picked, (p) => (p && (pickedGroup(p) || sectionOf(p)) ? [p] : []));
   return (
     <For each={keys} by={(k) => k} fallback={props.fallback}>
       {(key) => {
-        const g = pickedGroup(key)!;
-        return <GroupInspector ctx={props.ctx} structure={g.structure} group={g.group} run={props.run} />;
+        const row = groupRow(tree, key);
+        return row.group === 'sequence' || row.group === 'trajectory' ? (
+          <GroupInspector ctx={props.ctx} tree={tree} row={row} run={props.run} />
+        ) : (
+          <GroupView tree={tree} row={row} />
+        );
       }}
     </For>
   );
+}
+
+/** The picked group's or section's row: the tree's, else (folded away, filtered out) as its key says. */
+function groupRow(tree: SceneTreeModel, key: string): SceneRow {
+  const row = tree.rowOf(key);
+  if (row) return row;
+  const section = sectionOf(key);
+  if (section) return { type: 'section', key, level: 0, expandable: true, section };
+  return { type: 'group', key, level: 1, expandable: true, ...pickedGroup(key)! };
 }

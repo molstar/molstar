@@ -6,7 +6,7 @@
 
 // Struct*'s named glyphs (plugin › Commands, Icons): the molecular concepts no generic icon set covers, registered with
 // `@molstar/ui`'s `Icon` (`registerIcons`) where the plugin's commands carry them. Drawn on the same 24x24 grid and in
-// the same stroke style as Lucide (2px round strokes, no fill; `Icon` sets the stroke attributes on the root), so they
+// the same stroke style as Lucide (2px round strokes, no fill but Stop's; `Icon` sets the stroke attributes on the root), so they
 // sit next to Lucide icons. Drawn to Lucide's optical size (ui's styles §4.1): a compact shape about 18 of 24 units,
 // a round or wide one up to 20-22, and about the ink of a Lucide icon, so a row of them reads even at 12-20 px. Nothing
 // finer than reads at 12 px: no hollow circle under r 1.75, a unit clear between parallel strokes. A tiny square of
@@ -50,6 +50,11 @@ export const StructIcons = {
   /** A blob outline with a fold. */
   surface:
     '<path d="M12 3c3 0 4 2 7 3s3 4 2 7-1 5-4 6-5 3-8 2-6-3-6-6 0-5 2-7 4-5 7-5z"/><path d="M9 11.5c1.5-2 4-2 6 0"/>',
+  /** The same smoothed: a rounder outline, the level under it inside. */
+  'gaussian-surface':
+    '<path d="M9.5 4.5c3-.8 5 .9 7 1.9s4.5 2.6 4.5 6-3 7.1-8 7.1-10-2.5-10-7.5 3.5-6.7 6.5-7.5z"/><path d="M10 9.5c1.8-.4 2.8.3 4 .9s2 1.3 2 2.6-1.3 2.5-3.5 2.5S8 14.5 8 12.5s.8-2.7 2-3z"/>',
+  /** Stop, as it is drawn everywhere: a filled square (a dot in a ring reads as "record"). */
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
   /** Two offset outlines. */
   superpose:
     '<path d="M9.5 3.5l5.63 3.25v6.5L9.5 16.5l-5.63-3.25v-6.5z"/><path d="M14.5 7.5l5.63 3.25v6.5L14.5 20.5l-5.63-3.25v-6.5z"/>',

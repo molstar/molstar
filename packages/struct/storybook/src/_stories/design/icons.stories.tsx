@@ -10,7 +10,7 @@
 // them): a contact sheet for their optical size, beside Lucide neighbours at the role sizes of ui's styles §4.1. The
 // 36 px row draws Lucide's live area (the grid less its 2-unit padding) dashed, with the centre lines.
 
-import { StructIcons } from '@molstar/struct-plugin/commands/icons';
+import { StructIcons } from '@molstar/struct-plugin';
 import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import type { Meta, StoryObj } from '@storybook/web-components-vite';
 import { design } from './support.js';

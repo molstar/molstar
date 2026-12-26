@@ -5,7 +5,6 @@
  */
 
 import { Binding } from '@molstar/core/util/binding';
-import { DefaultTrackballBindings } from '@molstar/graphics/canvas3d/controls/trackball';
 import { memoryStorage, type StructBehavior, type StructPlugin } from '@molstar/struct-plugin';
 import { MemoryStorageArea } from '@molstar/struct-plugin/persistence/storage';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
@@ -188,8 +187,8 @@ describe('Help’s keys and Basics (viewer › Help)', () => {
 });
 
 describe('the canvas’s bindings, read (viewer › Help)', () => {
-  it('the camera’s gestures are the engine’s trackball bindings, never copied', () => {
-    const engine = Object.values(DefaultTrackballBindings)
+  it('the camera’s gestures are the plugin’s bindings of it, never copied', () => {
+    const engine = Object.values(plugin.config.camera.bindings)
       .filter((b) => !Binding.isEmpty(b))
       .map((b) => b.action);
     const shown = model.camera.bindings.map((b) => b.action);
@@ -197,7 +196,8 @@ describe('the canvas’s bindings, read (viewer › Help)', () => {
     for (const a of shown) expect(engine).toContain(a);
     expect(model.camera.bindings.find((b) => b.action === 'Rotate')).toMatchObject({ input: ['Drag'] });
     expect(model.camera.bindings.find((b) => b.action === 'Zoom')).toMatchObject({ input: ['Wheel'] });
-    // a binding the engine changes is what Help shows
+    expect(model.camera.bindings.find((b) => b.action === 'Move up')).toMatchObject({ input: ['Page Up'] });
+    // a binding a host changes is what Help shows
     const custom = cameraBindings(readers, { spin: Binding([Binding.TriggerKey('KeyJ')], 'Spin', '') }, false);
     expect(custom.bindings).toEqual([{ action: 'Spin', input: ['J'] }]);
   });
@@ -208,11 +208,11 @@ describe('the canvas’s bindings, read (viewer › Help)', () => {
     const row = (input: string) => t.rows.find((r) => r.input.join(' ') === input)?.actions;
     const title = (id: string) => plugin.commands.get(id)!.title;
     expect(row('Click')).toEqual([
-      expect.stringContaining(title('focus.set')),
+      expect.stringContaining(title('focus.toggle')),
       expect.stringContaining(title('selection.toggle')),
     ]);
     expect(row('⇧ Click')).toEqual([title('selection.extend'), title('selection.extend')]);
-    expect(row('Click on nothing')).toEqual([title('camera.reset'), title('selection.clear')]);
+    expect(row('Click on nothing')).toEqual([title('focus.leave'), title('selection.clear')]);
     // a tool's line is said beside the bindings' (both claim a click)
     expect(row('Click')?.[0]).toContain('The tool’s pick, while one is on');
   });

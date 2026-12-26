@@ -98,6 +98,12 @@ describe('a pick that is not atoms', () => {
     expect(p.models.hover.current.value!.lines.map((l) => l.text)).toEqual(['B', 'DC 23 DG 24', 'NtC: BA05 & more']);
   });
 
+  it("a maker's text that breaks or turns its line keeps to it", async () => {
+    at(DataLoci('step', {}, [0], undefined, () => 'A\u2028problem: \u202elost<br/>two'));
+    await p.settle();
+    expect(p.models.hover.current.value!.lines.map((l) => l.text)).toEqual(['A problem: lost', 'two']);
+  });
+
   it("a shape's group label (assembly symmetry's axes): plain text, never its maker's markup", async () => {
     const groupShape = {
       name: 'Axes',

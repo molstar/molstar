@@ -27,7 +27,7 @@ async function toTheRow(ctx: ExtensionContext, pick: boolean) {
 }
 
 const row = [
-  'check: Other, opened: "Membrane" with the layers icon, its line "Loads when opened" until the part loads; nothing is computed until it is shown.',
+  'check: Other, opened: "Membrane" with the layers icon, its line "Computed here with ANVIL", its eye off; nothing is computed until it is shown.',
 ];
 
 /** The row of a protein structure, the part not yet loaded. */
@@ -36,10 +36,10 @@ export const Row = extensionStory({ entry, load: { fixture: '1cbs_full.bcif' }, 
   'check: the extension is a stub here: the row is its declaration until it is first used.',
 ]);
 
-/** Picked: the row's body, the part loaded. */
+/** Picked: nothing loads. */
 export const Picked = extensionStory({ entry, load: { fixture: '1cbs_full.bcif' }, steps: (c) => toTheRow(c, true) }, [
   ...row,
-  'check: the inspector says "Show places the membrane around the protein: computed here with ANVIL, it may take a moment."; no network.',
+  'check: the inspector says "Computed here with ANVIL." with Show; no network.',
 ]);
 
 /** Shown: the membrane placed by the algorithm and drawn around the protein. */
@@ -57,7 +57,7 @@ export const Shown = extensionStory(
   },
   [
     ...row,
-    'check: the membrane\'s two planes drawn about the protein; the row\'s eye on; the inspector: "Membrane 20 Å thick", Planes, Rims, Dashed rims, Opacity, Fit and Select embedded residues; a "Membrane Orientation" node under Extras.',
+    'check: the membrane\'s two planes drawn about the protein; the row\'s eye on; the inspector: "Membrane 20 Å thick", its whole form, Fit… and Select embedded residues; no second row under Extras.',
   ],
 );
 

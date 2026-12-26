@@ -14,6 +14,8 @@ import {
   type LazyRunFailure,
   lazyRuns,
 } from '@molstar/ui/commands/lazy-runs';
+import { loadModule } from '@molstar/core/util/load-module';
+import { goneData } from '../load/made.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructCommand } from './types.js';
@@ -35,7 +37,7 @@ function structError(failure: LazyRunFailure, info: { readonly id: string; reado
       : info.cause instanceof Error
         ? info.cause.message
         : String(info.cause);
-  return codedError(code, codeMessage(code, { message }), undefined, info.cause);
+  return codedError(code, codeMessage(code, { message }), undefined, info.cause, goneData(info.cause));
 }
 
 /**
@@ -49,5 +51,5 @@ export function lazyCommands<M>(
   make: (chunk: M) => CommandRuns,
   alive: () => boolean = () => true,
 ): StructCommand[] {
-  return lazyRuns<StructCommand, M>(stubs, load, make, { alive, error: structError });
+  return lazyRuns<StructCommand, M>(stubs, () => loadModule(load), make, { alive, error: structError });
 }

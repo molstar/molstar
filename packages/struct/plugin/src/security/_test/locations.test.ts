@@ -169,7 +169,7 @@ describe('F-SEC-1: the manager', () => {
 
 describe('F-SEC-6: redaction of what a parser would read', () => {
   it('a protocol-relative location and one behind a control character lose their credentials', () => {
-    expect(redactLocation('//user:pw@h.org/p?q=1')).toBe('//h.org/p?…');
+    expect(redactLocation('//user:pw@h.org/p?sig=1')).toBe('//h.org/p?…');
     expect(redactLocation('\u0001https://user:pw@h.org/p')).toBe('https://h.org/p');
     expect(redactLocation('ht\ttps://user:pw@h.org/p')).toBe('https://h.org/p');
     expect(redactLocation('mailto:someone@example.org?subject=x')).toBe('mailto:…');

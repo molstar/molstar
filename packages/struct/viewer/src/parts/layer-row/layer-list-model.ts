@@ -9,7 +9,7 @@
 // the host's action (a command), never state of its own.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import { Color } from '@molstar/core/util/color';
+import { colorWords } from '@molstar/core/util/color/names';
 import { clamp } from '@molstar/core/math/interpolate';
 import { type FieldGesture, type HeldTransaction, heldEdit } from '@molstar/ui/components/field/field-binding';
 
@@ -72,11 +72,11 @@ export function layerEditor(kind: string, value: unknown): LayerEditor | undefin
   return undefined;
 }
 
-/** A layer's value in words: `#edc948`, `transparency 40 %`, `glow 25 %`, `material`, `color reset`. */
+/** A layer's value in words: `red`, `#edc948`, `transparency 40 %`, `glow 25 %`, `material`, `color reset`. */
 export function layerWords(kind: string, value: unknown): string {
   const name = KindNames[kind] ?? kind;
   if (value === 'clear') return `${name} reset`;
-  if (kind === 'color' && typeof value === 'number') return Color.toHexStyle(Color(value & 0xffffff));
+  if (kind === 'color' && typeof value === 'number') return colorWords(value);
   if (typeof value === 'number') return `${name} ${Math.round(value * 100)} %`;
   return name;
 }

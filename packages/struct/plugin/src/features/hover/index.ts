@@ -23,10 +23,12 @@ import { type HighlightMark, HighlightModel, type StructHighlightModel } from '.
 import { HoverModel, type StructHoverModel } from '../../models/hover.js';
 import { LabelRegistry } from '../../models/hover-labels.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
+import { followStructures } from '../../selection/places.js';
 import type { StructSelectionModel } from '../../selection/model.js';
 import { engineGranularity, pickingLevel, structureRef } from '../../selection/pick.js';
 import type { LociResolution, StructTargetReader } from '../../selection/reader.js';
-import type { Target, TargetInput } from '../../selection/types.js';
+import { defaultLevels, loadKinds, nodeData } from '../../selection/node-parts.js';
+import type { NodeKind, NodePart, SelectionLevels, Target, TargetInput } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import { CoreLabels, engineLabels } from './labels.js';
 
@@ -47,7 +49,8 @@ declare module '../../commands/table.js' {
     'hover.clear': Cmd<{ surface?: string }>;
     /** Shift held or let go (the one Shift gesture: the hover's highlight previews what a Shift+click adds). */
     'hover.shift': Cmd<{ on: boolean }>;
-    'highlight.set': Cmd<{ channel: string; target: TargetInput }>;
+    /** Atoms (`target`), or a part of a volume, a shape or a particle list (`part`, as a selection command takes it). */
+    'highlight.set': Cmd<{ channel: string; target?: TargetInput; part?: NodePart }>;
     /** A channel, or every commanded channel. */
     'highlight.clear': Cmd<{ channel?: string }>;
     /** A plot's box: one owner, two tones. */
@@ -67,10 +70,10 @@ declare module '../../commands/table.js' {
 interface Models {
   readonly hover: HoverModel;
   readonly highlight: HighlightModel;
+  readonly scene: { get(ref: string): { readonly kind: string } | undefined };
 }
 
-const read = (targets: StructTargetReader, input: TargetInput): Target =>
-  typeof input === 'string' ? targets.read(input) : input;
+const read = (targets: StructTargetReader, input: TargetInput): Target => targets.readInput(input);
 
 function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
   const m = () => ctx.models as unknown as Models;
@@ -110,10 +113,16 @@ function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
       ...base,
       id: 'highlight.set',
       title: 'Highlight',
-      params: () => ({ channel: PD.Text('preview'), target: target() }),
-      run: async (a: { channel: string; target: TargetInput }) =>
+      params: () => ({
+        channel: PD.Text('preview'),
+        target: optional(target()),
+        part: optional(PD.Value<NodePart | undefined>(undefined)),
+      }),
+      run: async (a: { channel: string; target?: TargetInput; part?: NodePart }) =>
         changed(
-          m().highlight.set(a.channel, read(ctx.targets as StructTargetReader, a.target)),
+          a.part
+            ? m().highlight.setPart(a.channel, a.part)
+            : m().highlight.set(a.channel, read(ctx.targets as StructTargetReader, a.target ?? 'selection')),
           `Highlighted (${a.channel})`,
         ),
     },
@@ -173,7 +182,7 @@ function hoverCommands(ctx: StructFeatureContext): StructCommand[] {
 export class MarksWriter implements SettleSource {
   #scheduled = false;
   #disposed = false;
-  /** What is drawn: 0 nothing, 1 the hover, 2 a commanded channel, 3 the marks; its name, version, scene revision. */
+  /** What is drawn: 0 nothing, 1 the hover, 2 a commanded channel's atoms, 3 its node's part; its name, version, scene revision. */
   #kind = 0;
   #name = '';
   #version = -1;
@@ -261,6 +270,10 @@ export class MarksWriter implements SettleSource {
         const p = this.#priority(channel);
         if (p > top) [kind, name, top] = [2, channel, p];
       }
+    for (const channel of highlight.parts.keys()) {
+      const p = this.#priority(channel);
+      if (p > top) [kind, name, top] = [3, channel, p];
+    }
     const version = kind === 1 ? hover.version : highlight.version;
     if (kind !== this.#kind || name !== this.#name || version !== this.#version || this.scene !== this.#scene) {
       this.#kind = kind;
@@ -325,8 +338,40 @@ export class MarksWriter implements SettleSource {
       h.highlight(this.#repr, true);
       return;
     }
+    if (kind === 3) return this.#part(h, this.models.highlight.parts.get(name));
     const t = this.models.highlight.own.get(name);
     if (t) this.#target(h, t);
+  }
+
+  #kinds: Awaited<ReturnType<typeof loadKinds>> | undefined;
+
+  /** A part of a node lit at the level a selection of it has: what Select on it would select. */
+  #part(h: Highlights, part: NodePart | undefined) {
+    const kind = part && (this.models.scene.get(part.node)?.kind as NodeKind | undefined);
+    if (!part || !kind) return;
+    if (!this.#kinds) {
+      // the kinds' code comes with the first: drawn then, if it is what is lit still
+      void loadKinds().then(
+        (k) => {
+          this.#kinds = k;
+          this.#kind = -1;
+          this.schedule();
+        },
+        () => {},
+      );
+      return;
+    }
+    const { selection } = this.models as { selection?: { levels: { value: SelectionLevels } } };
+    const level = (selection?.levels.value ?? defaultLevels('residue'))[kind];
+    let loci: Loci | undefined;
+    try {
+      loci = this.#kinds.KindAdapters[kind]?.fromInput(part, nodeData(this.engine, part.node, kind), level);
+    } catch {
+      return; // an index the data has no more
+    }
+    if (!loci) return;
+    this.#other.loci = loci;
+    h.highlight(this.#other, false);
   }
 
   /** The Shift preview drawn: the span from the selection's last pick to the hovered atoms; false when there is none. */
@@ -416,14 +461,26 @@ export const Hover: StructFeature = {
       if (list.length > views) writer.attached();
       views = list.length;
     });
-    // the structures changed (one went, an undo, a redo): what names one no longer there leaves, and the 3D is redrawn
+    // the structures changed (one went, another entry came under its ref, an undo, a redo): what names one no longer
+    // there leaves, exact atoms are found again by name (plugin › Selection, Structures change), and the 3D is redrawn
     const cells = ctx.engine.state.data.cells;
-    const has = (ref: string) => cells.has(ref);
-    const offData = ctx.engineData.listen(() => {
-      models.hover.sync(has);
-      models.highlight.sync(has);
+    const follow = followStructures(
+      (ref) => ctx.models.scene.structureData(ref),
+      (other, move) => {
+        const has = (ref: string) => cells.has(ref) && !other.has(ref);
+        models.hover.sync(has, move);
+        models.highlight.sync(has, move);
+      },
+    );
+    const offData = ctx.engineData.listen((change) => {
+      follow(change);
       writer.scene++;
-      if (models.hover.current.value || models.highlight.own.size || models.highlight.marks.value.size)
+      if (
+        models.hover.current.value ||
+        models.highlight.own.size ||
+        models.highlight.parts.size ||
+        models.highlight.marks.value.size
+      )
         writer.schedule();
     });
     return () => {

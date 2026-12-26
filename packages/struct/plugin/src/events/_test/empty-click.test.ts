@@ -51,6 +51,24 @@ describe('a click on nothing', () => {
     expect(errors).toEqual([]);
   });
 
+  it('says it is made in passing; a click on something and the same command by a key are not', async () => {
+    const seen: [string, boolean][] = [];
+    const sub = p.plugin.events.command.subscribe((e) => seen.push([e.id, !!e.passing]));
+    click(p.engine, undefined);
+    await p.settle();
+    p.plugin.input.forget();
+    await p.run('camera.reset');
+    click(p.engine, atomLoci(p.structure, 100));
+    await p.settle();
+    sub.unsubscribe();
+    expect(seen.filter(([id]) => /camera.reset|focus/.test(id))).toEqual([
+      ['camera.reset', true],
+      ['camera.reset', false],
+      ['focus.toggle', false],
+    ]);
+    await p.run('focus.clear');
+  });
+
   it('in Select clears the selection; with Cmd/Ctrl resets the camera', async () => {
     await p.run('selection.set-mode', { mode: 'select' });
     click(p.engine, atomLoci(p.structure, 100));

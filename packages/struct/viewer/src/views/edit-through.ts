@@ -6,40 +6,13 @@
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Transaction, Transactions, TxSent, TxSpec } from '@molstar/ui/commands/transactions';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { through } from '@molstar/struct-plugin/models/overlay';
+import type { Transaction, Transactions, TxField, TxSent, TxSpec } from '@molstar/ui/commands/transactions';
+import type { Ref, StructPlugin } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
+import { asPerson, type EditRunOptions } from './run-options.js';
 
-/**
- * A transaction seen through a mapping (a form's row over a model's field, or a part of one: a cut's scale, a pose's
- * turn): the row's value in, the field's out; its key, phase, gesture and outcome the field's (ui commands §4.8).
- */
-export function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) => U): Transaction<U> {
-  return {
-    get key() {
-      return tx.key;
-    },
-    get gesture() {
-      return tx.gesture;
-    },
-    get base() {
-      return from(tx.base);
-    },
-    get value() {
-      return from(tx.value);
-    },
-    get committed() {
-      return from(tx.committed);
-    },
-    get phase() {
-      return tx.phase;
-    },
-    update: (u) => tx.update(to(u)),
-    commit: () => tx.commit(),
-    cancel: (reason) => tx.cancel(reason),
-    outcome: tx.outcome,
-  };
-}
+export { through };
 
 /** How long a drag rests before what is slow to make follows it (ms). */
 const RestMs = 150;
@@ -132,11 +105,6 @@ export function restingEdit<T>(transactions: Transactions, spec: TxSpec<T>, ms =
   });
 }
 
-/** The plugin's commands as a transaction's send runs them (as the person's, with the transaction's gesture). */
-interface PersonRun {
-  run(id: string, args: object, options: { origin: 'person'; gesture?: string }): Promise<TxSent>;
-}
-
 /**
  * A setting as a transaction (`setting:<area>/<key>`): `settings.set { area, values: { [key] } }`, a preference (no
  * step). Every view of one setting (the canvas card's This device, Settings) edits one key, so both show one value.
@@ -151,11 +119,11 @@ export function settingEdit(
     key: `setting:${area}/${key}`,
     read,
     label: 'Settings',
-    send: (value, { gesture }) =>
-      (plugin.commands as unknown as PersonRun).run(
+    send: (value, { gesture, signal }) =>
+      asPerson(plugin as Pick<StructPlugin, 'commands'>)(
         'settings.set',
         { area, values: { [key]: value } },
-        { origin: 'person', gesture },
+        { gesture, signal },
       ),
   });
 }
@@ -185,4 +153,19 @@ export function topName(path: string): string {
   const top = slash < 0 ? path : path.slice(0, slash);
   const colon = top.indexOf(':');
   return colon < 0 ? top : top.slice(0, colon);
+}
+
+/** A representation's uniform color as a color control takes it (`ColorButton`), sent through its kind's update. */
+export function uniformField(
+  host: {
+    readonly plugin: StructPlugin;
+    run(id: string, args?: object, options?: EditRunOptions): Promise<TxSent>;
+  },
+  ref: Ref,
+  update: string,
+): TxField<number> {
+  const { scene } = host.plugin.models;
+  return scene.paramField(ref, 'colorTheme:uniform/value', update, () => ({
+    run: (id, args, o) => host.run(id, args, o as EditRunOptions),
+  })) as TxField<number>;
 }

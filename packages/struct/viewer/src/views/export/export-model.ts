@@ -13,11 +13,9 @@
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import type { StructFile, StructPlugin } from '@molstar/struct-plugin';
+import type { StructFile, StructPlugin, ExportPlan, ImageRequest } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import type { ExportPreview } from '@molstar/struct-plugin/features/export/index';
-import type { ExportPlan, ImageRequest } from '@molstar/struct-plugin/features/export/plan';
-import { contentBox, drawnRegion, withMargin } from '@molstar/struct-plugin/features/export/render';
+import { type ExportPreview, contentBox, drawnRegion, withMargin } from '@molstar/struct-plugin/image-frame';
 import type { CanvasLook } from '@molstar/struct-plugin/features/canvas/look';
 import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
 import { clampCrop, type CropBox, cropMin, croppedTo, growCrop, sameCrop } from '@molstar/ui/picture/crop-box';
@@ -32,6 +30,7 @@ import {
   pickParams,
   type Resolution,
 } from './image-options.js';
+import { type ExportImageStart, imageStart } from './image-start.js';
 
 /** What the view lends the models: saving a file, copying an image or text. */
 export interface ExportPorts {
@@ -64,7 +63,7 @@ export { type Resolution, Resolutions, imageParams, ImageParams, type ImageValue
 
 /** The Image section's options (the viewer spec's `export`). */
 export interface ExportImageOptions {
-  /** How long Download with Auto-crop waits for the preview to settle (`viewerSpec.export.frame.maxWaitMs`, 2,000). */
+  /** How long an export with Auto-crop waits for the preview to settle (`viewerSpec.export.frame.maxWaitMs`, 2,000). */
   readonly maxWaitMs?: number;
   /** The preview's long side (px, 320). */
   readonly previewPx?: number;
@@ -72,6 +71,8 @@ export interface ExportImageOptions {
   readonly debounceMs?: number;
   /** The formats the platform encodes (`imageFormats()` in a page); default every one. */
   readonly formats?: readonly PictureFormatId[];
+  /** What it starts at (`viewerSpec.export.image`). */
+  readonly start?: ExportImageStart;
 }
 
 /**
@@ -137,7 +138,7 @@ export class ExportImageModel {
   readonly request: ReadonlyState<ImageRequest>;
   /** The request resolved (`export.image`'s rules): the plan, or the refusal's words. */
   readonly plan: ReadonlyState<ExportPlan | { refused: string }>;
-  /** Why Download cannot run now (the plan's refusal, the command's `when`), or none. */
+  /** Why the export cannot run now (the plan's refusal, the command's `when`), or none. */
   readonly reason: ReadonlyState<string | undefined>;
   /** The footer's line: "867 × 1290 px · PNG". */
   readonly output: ReadonlyState<string>;
@@ -163,7 +164,7 @@ export class ExportImageModel {
   readonly frame: ReadonlyState<PictureSize>;
   readonly #exp: StructPlugin['models']['export'];
   readonly #subs: { unsubscribe(): void }[] = [];
-  readonly #options: Required<ExportImageOptions>;
+  readonly #options: Required<Omit<ExportImageOptions, 'start'>>;
   /** Bumped by every change of what the preview shows: a render that saw an older one ends stale. */
   #version = 0;
   #running: Promise<void> | undefined;
@@ -204,6 +205,12 @@ export class ExportImageModel {
         onChange: (v, changed) => this.#fromForm(v, changed),
       },
     );
+    const { start } = options;
+    if (start) {
+      for (const [k, v] of Object.entries(imageStart(start)))
+        this.form.set(k as keyof typeof params & string, v as never);
+      if (start.autoCrop !== undefined) this.autoCrop.set(start.autoCrop);
+    }
     const part = (except: boolean) => {
       const sub = pickParams(params, FrameKeys, except);
       const pick = (v: Record<string, unknown>) => Object.fromEntries(Object.keys(sub).map((k) => [k, v[k]]));
@@ -603,7 +610,7 @@ export class ExportImageModel {
     return this.autoCrop.value ? this.autoBox.value : this.crop.value;
   }
 
-  /** Asks the command (its dry run) whether it can run now: what the footer greys Download with. */
+  /** Asks the command (its dry run) whether it can run now: what the footer greys Export image with. */
   async check(): Promise<string | undefined> {
     const r = await this.plugin.commands.run('export.image', this.request.value, { dryRun: true });
     this.#blocked.set(r.ok ? undefined : r.message);
@@ -642,7 +649,7 @@ export class ExportImageModel {
     const png = this.render({ ...this.request.value, format: 'png' });
     const byHand = (bytes: Uint8Array) => {
       this.copyFallback.set(bytes);
-      return 'No clipboard for images here: copy the image shown, or Download';
+      return 'No clipboard for images here: copy the image shown, or export it';
     };
     if (!this.ports.copyImage) return png.then(byHand);
     const blob = png.then((b) => new Blob([b as BlobPart], { type: 'image/png' }));

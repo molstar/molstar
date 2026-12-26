@@ -10,6 +10,7 @@
 import { clearFontAtlasCache, setCanvasModule } from '@molstar/graphics/geo/geometry/text/font-atlas';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { Focus } from '../../focus/index.js';
+import { Hover } from '../../hover/index.js';
 import { Measurement } from '../index.js';
 import { Tools } from '../../tools/index.js';
 import { Selection } from '../../selection/index.js';
@@ -27,7 +28,9 @@ let p: SceneTestPlugin;
 let one: Awaited<ReturnType<typeof load1cbs>>;
 beforeAll(async () => {
   fakeFont();
-  p = await sceneTestPlugin({ features: [...sceneFeatures(), QueryLanguages, Selection, Focus, Tools, Measurement] });
+  p = await sceneTestPlugin({
+    features: [...sceneFeatures(), Hover, QueryLanguages, Selection, Focus, Tools, Measurement],
+  });
 });
 afterAll(async () => {
   await p.dispose();
@@ -113,6 +116,25 @@ describe('the measure tool', () => {
     expect(tool()).toBeUndefined();
     expect(await kinds()).toEqual(['angle']);
     expect(steps()).toBe(before + 1);
+  });
+
+  it('its picks are marked in the order made, until the measurement is made or left', async () => {
+    const marked = () =>
+      [...p.plugin.models.highlight.marks.value].filter(([o]) => o.startsWith('measure:')).map(([o]) => o);
+    await p.run('measurement.start', { kind: 'angle' });
+    await p.run('measurement.pick', { target: 'A:1.CA' });
+    expect(marked()).toEqual(['measure:1']);
+    await p.run('measurement.pick', { target: 'A:2.CA' });
+    expect(marked()).toEqual(['measure:1', 'measure:2']);
+    const first = p.plugin.models.highlight.marks.value.get('measure:1')!;
+    expect(first.map((m) => m.target)).toEqual([tool()!.picks[0]]);
+    await p.run('measurement.cancel');
+    expect(marked()).toEqual([]);
+    await p.run('measurement.start', { kind: 'distance', from: 'A:1.CA' });
+    expect(marked()).toEqual(['measure:1']);
+    await p.run('measurement.pick', { target: 'A:2.CA' });
+    await p.settle();
+    expect(marked()).toEqual([]);
   });
 
   it('a first pick with the start (Measure from here); a label completes at once', async () => {

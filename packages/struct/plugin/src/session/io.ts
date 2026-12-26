@@ -18,40 +18,28 @@ import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
 import type { PluginContext } from '@molstar/engine/context';
 import type { StructPluginConfig } from '../config.js';
 import { securityPartOf } from '../features/security/index.js';
+import { codeMessage } from '../reporting/codes.js';
 import { codedError } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
 import { checkJsonText, checkRawSize, checkSnapshots, checkTree } from '../security/bounds.js';
 import type { SecurityRefusal } from '../security/codes.js';
+import { keysOf, mayHoldPassword, plainUrls, saidUrls, withoutPasswords } from './addresses.js';
 import { hasLargeColumn, readArchive, SessionEntry, sessionCodecs, sniff, writeArchive } from './codecs.js';
 import { applySession, writeSession } from './document.js';
 import type { SessionPart } from './index.js';
+import { archivesPortOf } from './archives.js';
+import { framesSize } from './steps.js';
+import { looksOf } from './looks.js';
 import { buildSessionLanguage, checkSession, type SessionLanguage, SessionVersion } from './language.js';
 import { SessionReader } from './read.js';
 import type { SavedFile, SessionOpenReport, SessionSaveArgs, V5Translator } from './types.js';
 import { isV5, translateV5, v5TransformerIds } from './v5.js';
 import { SessionWriter } from './write.js';
 
-export { sessionCodecs, translateV5 };
+export { plainUrls, sessionCodecs, translateV5 };
 
 /** v5's properties nodes' kinds: what names a lazy part's custom property (`engine/properties-nodes.ts`). */
 const PropertiesKinds = new Set(['custom-model-properties', 'custom-structure-properties']);
-/** Every plain-string `url` in a tree's params (a `download`'s, a `download-blob` source's): what an open reads. */
-export function plainUrls(root: Node): string[] {
-  const out: string[] = [];
-  const look = (v: unknown, key?: string) => {
-    if (typeof v === 'string') {
-      if (key === 'url' && /^[a-z][a-z0-9+.-]*:/i.test(v)) out.push(v);
-      return;
-    }
-    if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return;
-    if (Array.isArray(v)) for (const x of v) look(x, key);
-    else for (const [k, x] of Object.entries(v)) look(x, k);
-  };
-  visitTree(root, (n) => {
-    look(n.params);
-  });
-  return out;
-}
 
 const Languages = new WeakMap<SessionPart, { lang: SessionLanguage; revision: number }>();
 
@@ -164,6 +152,63 @@ function fileName(title: string | undefined, ext: string) {
   return `${base}${ext}`;
 }
 
+/**
+ * The cells of the scene that no part of the composition lists for sessions: they are saved, and open as placeholders.
+ * Said by the save, while the scene is still there (plugin › Session › Data).
+ */
+function unlisted(root: Node, part: SessionPart): StructIssue[] {
+  const { transformers, openKinds } = languageOf(part);
+  // (an earlier open's placeholders were said then)
+  const kept = new Set<string | undefined>();
+  for (const p of part.placeholders.value) visitTree(p.node, (n) => void kept.add(n.id));
+  const kinds = new Set<string>();
+  const cells = root.children?.find((c) => c.kind === 'data');
+  for (const cell of cells?.children ?? [])
+    visitTree(cell, ({ kind, id }) => {
+      if (!transformers.has(kind) && !openKinds.has(kind) && !kept.has(id)) kinds.add(kind);
+    });
+  const code = 'struct.session.unlisted-kind';
+  return [...kinds].map((kind) => ({
+    code,
+    severity: 'warning',
+    message: codeMessage(code, { kind }),
+    source: 'session',
+  }));
+}
+
+/** A few names in a line. */
+const listed = (names: ReadonlySet<string>) => {
+  const all = [...names];
+  return all.length > 3 ? `${all.slice(0, 3).join(', ')} and ${all.length - 3} more` : all.join(', ');
+};
+
+/** The names of the data given as bytes or files: what a tree leaves out. */
+function givenNames(engine: PluginContext): string {
+  const names = new Set<string>();
+  for (const { transform } of engine.state.data.cells.values()) {
+    const p = transform.params as { label?: unknown; file?: { kind?: string; name?: string } | null } | undefined;
+    const name = transform.transformer.id === 'ms-plugin.raw-data' ? p?.label : p?.file?.name;
+    if (typeof name === 'string' && name) names.add(name);
+  }
+  return listed(names);
+}
+
+/**
+ * What the scene read that an open will not (plugin › Session › Opening: its reads are a file's): an address on the
+ * private network that the person gave. A host that the open asks about is none.
+ */
+function notReadAgain(engine: PluginContext, config: StructPluginConfig): string {
+  const names = new Set<string>();
+  const security = securityPartOf(config);
+  if (security)
+    for (const { transform } of engine.state.data.cells.values())
+      for (const url of transform.params ? security.grants.readBy(transform.params) : []) {
+        const j = security.assets?.check(url, 'file');
+        if (j && !j.allowed && j.host === undefined && !/^(?:blob|arcp):/.test(url)) names.add(security.names.of(url));
+      }
+  return listed(names);
+}
+
 export async function saveSession(
   engine: PluginContext,
   config: StructPluginConfig,
@@ -177,8 +222,19 @@ export async function saveSession(
       'struct.session.bad-thumbnail',
       `A thumbnail is a PNG data URL of at most ${ThumbnailMaxBytes} bytes`,
     );
+  const entries = engine.managers.snapshot.state.entries.toArray();
+  // (before a node is made: a page has no memory for such a tree, and no open reads it)
+  const frames = framesSize(entries);
+  const { sessionBytes } = config.security.bounds;
+  const tooLarge = (what: string, bytes: number) =>
+    codedError(
+      'struct.session.too-large',
+      `The ${what} about ${Math.round(bytes / 1e6)} MB in a session, more than ${Math.round(sessionBytes / 1e6)} MB: keep the story's own file`,
+    );
+  if (frames > sessionBytes) throw tooLarge("story's animations are", frames);
+  await looksOf(engine)?.ready(entries.map((e) => e.snapshot));
   const w = new SessionWriter(config.session);
-  const root = writeSession(engine, w, {
+  const written = writeSession(engine, w, {
     include: args.include ?? config.session.include,
     ...(args.title ? { title: args.title } : {}),
     ...(args.thumbnail ? { thumbnail: args.thumbnail } : {}),
@@ -190,7 +246,22 @@ export async function saveSession(
     passthrough: part.passthrough.value,
   });
   await w.done();
-  const issues = [...w.issues];
+  const root = withoutPasswords(written);
+  const issues = [...w.issues, ...unlisted(root, part)];
+  // (kept: the file is not read without it)
+  const key = 'struct.session.access-key';
+  const keys = listed(new Set(saidUrls(root).flatMap((url) => keysOf(url).map((k) => `'${k}'`))));
+  if (keys) issues.push({ code: key, severity: 'warning', message: codeMessage(key, { keys }), source: keys });
+  const left = 'struct.session.password-left-out';
+  if (root !== written) issues.push({ code: left, severity: 'warning', message: codeMessage(left), source: 'session' });
+  const password = 'struct.session.password-kept';
+  if (saidUrls(root).some(mayHoldPassword))
+    issues.push({ code: password, severity: 'warning', message: codeMessage(password), source: 'session' });
+  const refused = notReadAgain(engine, config);
+  if (refused) {
+    const code = 'struct.session.not-read-again';
+    issues.push({ code, severity: 'warning', message: codeMessage(code, { names: refused }), source: refused });
+  }
   const held = w.heldBytes;
   const form = args.form ?? (config.session.form === 'auto' ? (held > 0 ? 'archive' : 'tree') : config.session.form);
   const encoding =
@@ -201,13 +272,15 @@ export async function saveSession(
       : config.session.encoding;
   const tree =
     encoding === 'msgpack' ? sessionCodecs.msgpack.encode(root) : encoder.encode(sessionCodecs.json.encode(root));
+  // (the steps with it: no open reads more)
+  if (tree.byteLength > sessionBytes) throw tooLarge('session is', tree.byteLength);
   if (form === 'tree') {
     if (held > 0)
       issues.push({
         code: 'struct.session.not-held',
         severity: 'warning',
         message: 'Held files are not in a tree: it reloads what it reads from URLs only; save an archive to keep them',
-        source: 'session',
+        source: givenNames(engine) || 'session',
       });
     return { name: fileName(args.title, '.molsj'), bytes: tree, issues };
   }
@@ -239,16 +312,22 @@ export async function openSession(
     file?: string;
     /** The lane run's reads judged in the file's scope while the open builds (`runs.narrow`). */
     narrow?: <T>(scope: RunScope, work: () => Promise<T>) => Promise<T>;
+    /** Told once all is read, before the scene changes (`runs.replacing`). */
+    replacing?: () => Promise<void>;
     /** The registered command ids (a v5 file's links checked against them). */
     commands?: ReadonlySet<string>;
   } = {},
 ): Promise<SessionOpenReport> {
-  const transformerIds = () => new Set([...languageOf(part).transformers.values()].map((t) => t.id));
+  const transformerIds = () => new Set<string>([...languageOf(part).transformers.values()].map((t) => t.id));
+  // (the root is no cell of the composition's)
+  const knownV5 = (id: string) =>
+    id === 'build-in.root' || transformerIds().has(id) || part.translators.some((t) => t.v5 === id);
+  const lateIssues: StructIssue[] = [];
   const read = await readSession(bytes, config, {
     ...(options.commands ? { commands: options.commands } : {}),
     // the lazy owners of its transformers load first (EC-140), then it is translated with their translators
     v5: async (ids) => {
-      await part.ensure(ids, true);
+      lateIssues.push(...(await part.ensure(ids, knownV5, true)));
       return { transformers: transformerIds(), translators: part.translators };
     },
   });
@@ -278,7 +357,10 @@ export async function openSession(
     if (properties && typeof properties === 'object')
       for (const name of Object.keys(properties)) kinds.add(`property:${name}`);
   });
-  await part.ensure(kinds);
+  // (a v5 file's, asked for by its transformers above, is said once)
+  const levels = new Set(part.levels().map((l) => l.session?.kind));
+  const known = (kind: string) => levels.has(kind) || Object.hasOwn(languageOf(part).language.kinds, kind);
+  if (!lateIssues.length) lateIssues.push(...(await part.ensure(kinds, known)));
   const lang = languageOf(part);
   // every unknown kind is found before anything changes; any other error refuses the open
   const problems = checkSession(lang, root).filter(
@@ -295,40 +377,48 @@ export async function openSession(
     held,
     bounds,
   );
-  // its hosts asked once for the whole file, before anything changes (plugin › Security › Files)
-  // every read the open causes is judged as the file's (plugin › Security › Files): the URL assets and the plain URLs
-  const security = securityPartOf(config);
-  const locations = [...reader.urls.map((u) => u.url), ...plainUrls(root)];
-  let scope: RunScope = { origin: 'file' };
-  if (security && locations.length) {
-    const asked = await security.fileScope(
-      [...new Set(locations)].map((location) => ({ location, what: 'file' })),
-      { ...(options.file ? { file: options.file } : {}), ...(options.signal ? { signal: options.signal } : {}) },
-    );
-    if ('cancelled' in asked)
-      throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
-    scope = asked;
+  // the archives its steps and cells are of: open as they were, for as long as something names them
+  const { archived } = reader;
+  const closeArchives = archived.size ? await archivesPortOf(engine)?.hold(archived) : undefined;
+  try {
+    // its hosts asked once for the whole file, before anything changes (plugin › Security › Files)
+    // every read the open causes is judged as the file's (plugin › Security › Files): the URL assets and the plain URLs
+    const security = securityPartOf(config);
+    const locations = [...reader.urls.map((u) => u.url), ...plainUrls(root)];
+    let scope: RunScope = { origin: 'file' };
+    if (security && locations.length) {
+      scope = await security.fileScope(
+        [...new Set(locations)].map((location) => ({ location, what: 'file' })),
+        { ...(options.file ? { file: options.file } : {}), ...(options.signal ? { signal: options.signal } : {}) },
+      );
+    }
+    const issues: StructIssue[] = [...read.issues, ...lateIssues];
+    const apply = () =>
+      applySession(engine, root, lang, reader, (i) => issues.push(i), part.levels(), part.keepsFailed);
+    await options.replacing?.();
+    const applied = await (options.narrow ? options.narrow(scope, apply) : apply());
+    issues.push(...reader.issues);
+    part.setPlaceholders(applied.placeholders);
+    part.setPassthrough(applied.passthrough);
+    const placeholders = applied.placeholders.length;
+    if (applied.isNothingMade)
+      throw codedError(
+        'struct.session.nothing-made',
+        `Nothing in the session could be made: ${[...issues, ...reader.issues].find((i) => i.severity !== 'info')?.message ?? 'every cell is a placeholder'}`,
+        undefined,
+        undefined,
+        { issues },
+      );
+    return {
+      opened: true,
+      cells: applied.cells,
+      placeholders,
+      ...(applied.failed ? { failed: applied.failed } : {}),
+      ...(applied.missing.length ? { missing: applied.missing } : {}),
+      issues,
+      ...(applied.playOnLoad ? { playOnLoad: true } : {}),
+    };
+  } finally {
+    closeArchives?.();
   }
-  const issues: StructIssue[] = [...read.issues];
-  const apply = () => applySession(engine, root, lang, reader, (i) => issues.push(i), part.levels());
-  const applied = await (options.narrow ? options.narrow(scope, apply) : apply());
-  issues.push(...reader.issues);
-  part.setPlaceholders(applied.placeholders);
-  part.setPassthrough(applied.passthrough);
-  const placeholders = applied.placeholders.length;
-  if (applied.cells === 0 && placeholders > 0)
-    throw codedError(
-      'struct.session.nothing-made',
-      `Nothing in the session could be made: ${[...issues, ...reader.issues].find((i) => i.severity !== 'info')?.message ?? 'every cell is a placeholder'}`,
-      undefined,
-      undefined,
-      { issues },
-    );
-  return {
-    opened: true,
-    cells: applied.cells,
-    placeholders,
-    issues,
-    ...(applied.playOnLoad ? { playOnLoad: true } : {}),
-  };
 }

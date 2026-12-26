@@ -6,8 +6,8 @@
 
 // `representation.hide` and `representation.show` (plugin › Scene › Commands, Hide and show): the selection bar's Hide
 // and its undo by hand. Hide is a style layer (a full transparency over the target, F-REPR: never a component); show
-// takes back the hide layers at the target's place (so hide then show restores the same look), else clears a part of a
-// wider hide that covers the target with a `clear` layer. One step each: the layer commands joined to the run. A hide's
+// takes the hides back from the target: one that lies in it goes, a wider one keeps its rest (its place less the
+// target), so what lay under a hide shows as it was. One step each: the layer commands joined to the run. A hide's
 // layer is a place of its own (the target as a one-part union), so it never replaces a layer of the person's; only
 // layers marked as hide's (`role: 'hide'`) count as hides, never a person's transparency of the same value. The representation feature's lazy chunk (its stubs in `index.ts`).
 
@@ -20,6 +20,7 @@ import { codedError } from '../../reporting/errors.js';
 import type { ScriptExpression, Target, TargetInput } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { compileTarget } from '../component/index.js';
+import { isCovered } from '../look/layers.js';
 import { componentKey, lociOf } from '../component/target.js';
 import { nodeWords, targetWords } from '../../commands/step-words.js';
 
@@ -69,7 +70,7 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
 
   const compile = (select: Target['select']) => compileTarget(engine, select, (a) => targets.compile(a));
 
-  /** The hide layers of a structure (a transparency at the hide's value, or a show's `clear`), their place and atoms. */
+  /** The hide layers of a structure (a `clear` one: an older session's show), their place and atoms. */
   const hides = (structure: Ref) =>
     // the engine's layers: a hide decides on what is there, never on a value being dragged
     ctx.models.looks
@@ -79,7 +80,7 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
       )
       .map((l) => {
         const type = compile(l.target.select);
-        return { ref: l.ref, clear: l.value === 'clear', key: componentKey(type), type };
+        return { ref: l.ref, id: l.id, clear: l.value === 'clear', key: componentKey(type), type, target: l.target };
       });
 
   /**
@@ -126,9 +127,15 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
 
   const hide: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
     const { parts } = resolve(args.target);
-    // hidden already where every structure has a hide at its place
-    if (parts.every((p) => hides(p.structure).some((h) => !h.clear && h.key === p.key)))
-      return Unchanged('It is hidden already');
+    // hidden already where every structure has a hide at its place, and nothing later draws some of it again
+    const hidden = (p: (typeof parts)[number]) => {
+      const h = hides(p.structure).find((x) => !x.clear && x.key === p.key);
+      if (!h) return false;
+      const layers = ctx.models.looks.committedLayers(p.structure).value;
+      const at = layers.findIndex((l) => l.id === h.id);
+      return !isCovered(engine, ctx.models.scene.structureData(p.structure), layers, at);
+    };
+    if (parts.every(hidden)) return Unchanged('It is hidden already');
     const what = words(args.target);
     return inGroup(
       `Hide ${what}`,
@@ -144,25 +151,28 @@ export function hideRuns(ctx: StructFeatureContext): CommandRuns {
 
   const show: StructCommand<{ target: TargetInput }>['run'] = async (args, _c, signal, options) => {
     const { parts, loci } = resolve(args.target);
-    const own = parts.flatMap((p) => hides(p.structure).filter((h) => h.key === p.key));
-    // a wider hide that covers some of the target: a `clear` over the target
-    const covers = (p: (typeof parts)[number]) => {
-      const data = ctx.models.scene.structureData(p.structure);
-      const atoms = loci.get(p.structure);
-      return hides(p.structure).some(
-        (h) =>
-          !h.clear &&
-          h.key !== p.key &&
-          !!data &&
-          !!atoms &&
-          StructureElement.Loci.areIntersecting(lociOf(h.type, data), atoms),
-      );
-    };
-    const wider = parts.filter(covers);
-    if (own.length === 0 && wider.length === 0) return Unchanged('Nothing hides it');
-    const runs: [string, object][] = own.map((h) => ['representation.remove-layer', { ref: h.ref }]);
-    for (const target of byPlace(wider))
-      runs.push(['representation.add-layer', { target, kind: 'transparency', value: 'clear', role: 'hide' }]);
+    const runs: [string, object][] = [];
+    for (const { structure, target, key } of parts) {
+      const data = ctx.models.scene.structureData(structure);
+      const atoms = loci.get(structure);
+      const all = hides(structure).map((h) => ({ ...h, atoms: data && lociOf(h.type, data) }));
+      const meets = (h: (typeof all)[number]) =>
+        h.key === key || (!!h.atoms && !!atoms && StructureElement.Loci.areIntersecting(h.atoms, atoms));
+      if (!all.some((h) => !h.clear && meets(h))) continue;
+      for (const h of all) {
+        if (!meets(h)) continue;
+        if (h.key === key || StructureElement.Loci.isSubset(atoms!, h.atoms!)) {
+          runs.push(['representation.remove-layer', { ref: h.ref }]);
+        } else if (!h.clear) {
+          // (one list however many parts are shown)
+          const { select } = h.target;
+          const of = 'combine' in select && select.combine === 'subtract' ? select.of : [select];
+          const rest = { structures: [structure], select: { combine: 'subtract', of: [...of, target.select] } };
+          runs.push(['representation.update-layer', { ref: h.ref, target: rest }]);
+        }
+      }
+    }
+    if (!runs.length) return Unchanged('Nothing hides it');
     const what = words(args.target);
     return inGroup(`Show ${what}`, options.signal ?? signal, runs, `Shown: ${what}`);
   };

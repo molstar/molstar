@@ -27,6 +27,8 @@ export default meta;
 interface SceneOptions {
   /** Fixtures loaded before Scene opens. */
   readonly loaded?: readonly FixtureName[];
+  /** The last one opened as a structure for each of its models, the first of them then set to the third. */
+  readonly apart?: boolean;
   /** The kind of the node inspected at the start. */
   readonly picked?: 'representation' | 'component' | 'structure';
   /** A target focused before Scene opens, its Focus row then picked (its options in the inspector). */
@@ -131,6 +133,13 @@ function sceneStory(options: SceneOptions, notes: readonly string[]): StoryObj {
           real.set(r);
           for (const f of options.loaded ?? []) await r.loadFixture(f);
           await r.plugin.settle();
+          if (options.apart) {
+            const structures = () => r.plugin.models.scene.roots.value.filter((n) => n.kind === 'structure');
+            const last = structures().at(-1)!.id;
+            await viewer.run('structure.apply-hierarchy', { structure: last, preset: 'all-models' });
+            await viewer.run('structure.set-model', { structure: structures().at(-5)!.id, model: 2 });
+            await r.plugin.settle();
+          }
           await viewer.run('view.open', { view: 'scene' });
           const picked = options.picked && firstOf(r.plugin, options.picked);
           // picked as the person picks: a click on its row (the pick is the view's state, no command)
@@ -175,30 +184,49 @@ export const OneStructure = sceneStory({ loaded: ['1cbs_full.bcif'], picked: 're
 /** 1CBS focused on REA: the surroundings drawn (`focus.behavior.surroundings`), the Focus group, its inspector. */
 export const Focused = sceneStory({ loaded: ['1cbs_full.bcif'], focused: 'ligand' }, [
   "check: the canvas: REA as ball and stick, the residues within 5 Å of it as thinner ball and stick, the rest as before (v5's focus look).",
-  'check: the Focus group last, open: the focused row only, named REA 200 | A, never "ligand" (its radius as facts, Keep this view and Unfocus on it); nothing offered there (focusing is Entities\' and the canvas\'); a Recent fold once something else was focused.',
-  "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Unfocus; the form: Surroundings (Å), Show Interactions, Frame; a radius change redraws the surroundings, the camera stays.",
+  'check: the Focus group last, open: the focused row only, named REA 200 | A, never "ligand" (its radius as facts, Keep this view and Clear focus on it); nothing offered there (focusing is Entities\' and the canvas\'); a Recent fold once something else was focused.',
+  "check: the focused row is picked: the inspector's pinned header names the focus with Frame again, Keep this view and Clear focus; the form: Surroundings (Å), Show Interactions, Frame; a radius change redraws the surroundings, the camera stays.",
   "check: below it, the Surroundings row first (drawn, Turn off), then v5's params (Target, Surroundings, Non-covalent Int., Exclude Target, hydrogens, light, material, clip, interior, animation); Turn off removes the drawing and says so with Turn on.",
-  'check: Show Interactions draws the interactions; Unfocus empties the focused row, the drawing and the inspector; Keep this view adds a "Focus" component under Components.',
+  'check: Show Interactions draws the interactions; Clear focus empties the focused row, the drawing and the inspector; Keep this view adds a "Focus" component under Components.',
 ]);
 
 /** A 1TQN-like structure: Entities' leaves, the glycans' SNFG symbols, HEM focused from Entities. */
-export const Entities = sceneStory({ entities: 'HEM 508 | B [auth A]', height: '900px' }, [
-  'check: Entities open: Cytochrome P450 3A4 with its chain A; PROTOPORPHYRIN IX CONTAINING FE with a row per copy, "HEM 508 | B [auth A]" and "HEM 509 | F [auth B]" (label and author ids where they differ); water with "C [auth A]" and "G [auth B]".',
+export const Entities = sceneStory({ entities: 'HEM 508 | A [B in the file]', height: '900px' }, [
+  'check: Entities open: Cytochrome P450 3A4 with its chain A; PROTOPORPHYRIN IX CONTAINING FE with a row per copy, "HEM 508 | A [B in the file]" and "HEM 509 | B [F in the file]" (label and author ids where they differ); water with "A [C in the file]" and "B [G in the file]".',
   'check: the glycans: "Man3GlcNAc2" (no description: named by its saccharides) with NAG as blue squares, BMA and MAN as green circles; "xylosylated glycan" with XYS an orange star and ZZZ the unknown flat hexagon; each symbol\'s tooltip its name ("β-D-mannopyranose (BMA)").',
-  'check: HEM 508 focused by a double-click on its row: the Focus group holds "HEM 508 | B [auth A]" only; its "…" in Entities: Focus, Add to the focus, Select.',
+  'check: HEM 508 focused by a double-click on its row: the Focus group holds "HEM 508 | A [B in the file]" only; its "…" in Entities: Focus, Add to the focus, Select.',
   "check: a hairline between the tree and the inspector, the inspector's header a step under it on the inset.",
   ...common,
 ]);
 
 /** Nothing loaded. */
 export const Empty = sceneStory({}, [
-  'check: "Nothing loaded. Open Home or drop a file here." with Open Home; the inspector says to pick a row.',
+  'check: "Nothing loaded. Open Home or drop a file here." with Open Home; the inspector says nothing (there is no row to pick).',
   ...common,
 ]);
 
 /** Two structures of one entry: same names told apart. */
 export const SameNames = sceneStory({ loaded: ['1cbs_full.bcif', '1cbs_full.bcif'], picked: 'structure' }, [
   'check: the second load is skipped as loaded already (the status line offers Load a copy): with a copy, the rows read "1CBS" and "1CBS (2)" (EC-32); the picked structure shows its facts.',
+  ...common,
+]);
+
+/** Two structures: each row begins with its number (plugin › Scene › Numbers); One structure has none. */
+export const Numbers = sceneStory({ loaded: ['1cbs_full.bcif', '1crn.cif'] }, [
+  'check: "#1 1CBS" and "#2 1CRN"; removed, the one left has no number; back with Undo.',
+  'check: a structure\'s "…" has "Copy #1".',
+  ...common,
+]);
+
+/** Five structures. */
+export const NumbersOfFive = sceneStory(
+  { loaded: ['1cbs_full.bcif', '1crn.cif', '1tup.bcif', '1grm_updated.cif', '1cbs_updated.cif'] },
+  ['check: #1 to #5 in the order loaded; remove #2: the others keep theirs.', ...common],
+);
+
+/** An ensemble opened as a structure for each of its models: by their places, each said by the model it shows. */
+export const NumbersOfModels = sceneStory({ loaded: ['1cbs_full.bcif', '1grm_updated.cif'], apart: true }, [
+  'check: "#2.1 1GRM model 3", "#2.2 1GRM model 2", "#2.3 1GRM model 3 (2)": #2.1 was set to show the third.',
   ...common,
 ]);
 

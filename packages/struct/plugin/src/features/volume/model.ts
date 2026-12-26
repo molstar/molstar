@@ -18,6 +18,7 @@ import type { EngineDataChange } from '../../engine/bridge.js';
 import { EngineObjectTypes, EngineTransformers, isVolumeNodeCell } from '../../models/scene-kinds.js';
 import type { Ref } from '../../models/scene-types.js';
 import { streamedFor } from './streamed.js';
+import { redactText } from '../../security/text.js';
 
 export interface VolumeStats {
   readonly min: number;
@@ -67,7 +68,7 @@ export class VolumesModel {
   readonly #state = new State<readonly VolumeInfo[]>([]);
   /** A map's voxel size, by the map's object: computed once. */
   readonly #voxels = new WeakMap<object, number>();
-  /** The summaries' code, from `init`'s chunk (before it, no volume exists). */
+  /** The summaries' code, from `init` (before it, no volume exists). */
   summaries: VolumeSummaries | undefined;
   /** A map's histogram, by the map's object: computed once. */
   readonly #histograms = new WeakMap<object, readonly number[]>();
@@ -111,7 +112,7 @@ export class VolumesModel {
       const [nx, ny, nz] = volume.grid.cells.space.dimensions as unknown as number[];
       out.push({
         ref,
-        label: cell.obj?.label ?? ref,
+        label: redactText(cell.obj?.label ?? ref),
         stats,
         histogram: this.histogramOf(volume),
         representations,
@@ -174,7 +175,11 @@ export class DensityRegionsModel {
   readonly #state = new State<ReadonlyMap<Ref, number>>(new Map());
   /** Each stream's behavior cell: its structure and the data it held last. */
   readonly #streams = new Map<Ref, { readonly structure: Ref; data: unknown }>();
-  /** The streaming behavior's transformer id, from `init`'s chunk (before it, nothing streams). */
+  /** Each behavior's failures listened to, by its cell. */
+  readonly #failures = new Map<Ref, { readonly of: unknown; off(): void }>();
+  /** Told when a stream's region could not be read. */
+  onFailed: (() => void) | undefined;
+  /** The streaming behavior's transformer id, from `init` (before it, nothing streams). */
   behavior: string | undefined;
 
   constructor(private readonly engine: PluginContext) {}
@@ -191,6 +196,8 @@ export class DensityRegionsModel {
     // a stream gone: its structure's count with it
     for (const ref of change.removed) {
       const s = this.#streams.get(ref);
+      this.#failures.get(ref)?.off();
+      this.#failures.delete(ref);
       if (!s) continue;
       this.#streams.delete(ref);
       write().delete(s.structure);
@@ -198,6 +205,7 @@ export class DensityRegionsModel {
     for (const ref of change.changed) {
       const cell = cells.get(ref);
       if (cell?.transform.transformer.id !== this.behavior) continue;
+      this.#listen(ref, cell?.obj?.data as Failing | undefined);
       const data = regionOf(cell.obj?.data);
       const known = this.#streams.get(ref);
       if (known && known.data === data) continue;
@@ -210,10 +218,26 @@ export class DensityRegionsModel {
     if (next) this.#state.set(next);
   }
 
+  #listen(ref: Ref, behavior: Failing | undefined) {
+    const known = this.#failures.get(ref);
+    if (known?.of === behavior) return;
+    known?.off();
+    this.#failures.delete(ref);
+    const sub = behavior?.failures?.subscribe(() => this.onFailed?.());
+    if (sub) this.#failures.set(ref, { of: behavior, off: () => sub.unsubscribe() });
+  }
+
   dispose() {
+    for (const f of this.#failures.values()) f.off();
+    this.#failures.clear();
     this.#streams.clear();
     this.#state.set(new Map());
   }
+}
+
+/** What of a streaming behavior tells a region that failed. */
+interface Failing {
+  readonly failures?: { subscribe(f: () => void): { unsubscribe(): void } };
 }
 
 /** The region a behavior holds: its first channel's data object (every channel is read in one query). */

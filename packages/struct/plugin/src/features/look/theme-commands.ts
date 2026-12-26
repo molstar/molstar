@@ -8,17 +8,23 @@
 // palette (one commit re-coloring every categorical theme), and annotations: what a structure carries, applied as
 // color (F-ANNOT-1).
 
+import { Task } from '@molstar/core/task';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import { createStructureColorThemeParams } from '@molstar/engine/state/helpers/structure-representation-params';
 import type { Cmd } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { PreparedRun, StructCommand, StructCommandContext, StructRunOptions } from '../../commands/types.js';
 import type { PaletteValue } from '../../models/look-config.js';
 import { Changed, commitChecked, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
-import { codedError } from '../../reporting/errors.js';
+import { codeMessage } from '../../reporting/codes.js';
+import { codedError, isCodedError } from '../../reporting/errors.js';
+import { redactText } from '../../security/text.js';
+import { stoppedBy } from '../../security/stopped-by.js';
 import type { StructFeatureContext } from '../../spec.js';
 import type { TargetInput } from '../component/target.js';
+import { colorsOver } from './colors-over.js';
+import { type KeptProperties, keepProperties } from './kept-properties.js';
 import { representationsOf, representationsUnder } from './targets.js';
 import { isCategorical, type PaletteLevel, paletteColors, type StructThemesModel, withPalette } from './themes.js';
 
@@ -29,6 +35,11 @@ declare module '../../commands/table.js' {
     'annotation.list': Cmd<{ structure: Ref }, readonly { id: string; title: string }[]>;
     'annotation.apply': Cmd<{ structure: Ref; id: string }>;
   }
+}
+
+/** What a color reads, attached before its turn: the structures' own from `take` on. */
+interface AttachedAhead extends PreparedRun {
+  take(): void;
 }
 
 type ReprParams = { type: { name: string }; colorTheme: { name: string; params: Record<string, unknown> } };
@@ -50,10 +61,62 @@ export function themeCommands(
     return PD.Group(registry.get(theme).getParams({ structure }));
   };
 
+  /**
+   * What a theme reads that a structure attaches first, some of it fetched: attached before the run waits for its turn
+   * (it is in no document), held until the run is over, by when the representations hold it.
+   */
+  const attachAhead = async (
+    target: TargetInput,
+    theme: string,
+    params: object | undefined,
+    { assets }: Pick<StructCommandContext, 'assets'>,
+    signal: AbortSignal,
+  ): Promise<PreparedRun | undefined> => {
+    const needs = (await themes.ensure(theme))?.ensureCustomProperties;
+    if (!needs || !assets) return undefined;
+    const provider = themes.provider(theme)!;
+    const held: { structure: Structure }[] = [];
+    const kept: KeptProperties[] = [];
+    const dispose = (ok = false) => {
+      if (!ok) for (const k of kept.splice(0)) k.putBack();
+      for (const d of held.splice(0)) needs.detach(d);
+    };
+    const assetManager = stoppedBy(assets, signal);
+    const work = Task.create(`Reading ${provider.label}`, async (runtime) => {
+      for (const [ref] of representationsOf(ctx, target)) {
+        const data = ctx.models.scene.structureData(ref);
+        if (!data || !provider.isApplicable({ structure: data })) continue;
+        const properties = keepProperties(data);
+        await needs.attach({ runtime, assetManager, errorContext: engine.errorContext }, { structure: data }, params);
+        held.push({ structure: data });
+        // what is drawn reads the values it has until this run's turn
+        properties.setAside();
+        kept.push(properties);
+        signal.throwIfAborted();
+      }
+    });
+    try {
+      await engine.runTask(work);
+    } catch (e) {
+      dispose();
+      if (signal.aborted || isCodedError(e)) throw e;
+      const why = redactText(e instanceof Error ? e.message : String(e));
+      const say = codeMessage('struct.properties.failed', { label: provider.label, message: why });
+      throw codedError('struct.properties.failed', say, undefined, e);
+    }
+    const take = () => {
+      for (const k of kept) k.take();
+    };
+    return { take, dispose } as AttachedAhead;
+  };
+
+  /** What was read before the lane is the structures' from now. */
+  const take = (options: StructRunOptions) => (options.prepared as Partial<AttachedAhead> | undefined)?.take?.();
+
   /** Colors the target's representations by `theme` where it applies; the count of structures it skipped. */
   const colorBy = async (target: TargetInput, theme: string, params?: object) => {
     const provider = await themes.ensure(theme);
-    if (!provider) throw codedError('struct.theme.unknown', `No color theme '${theme}'`);
+    if (!provider) throw await themes.unknown(theme);
     const byStructure = representationsOf(ctx, target);
     const applies = themes.appliesNow([...byStructure.keys()], theme);
     if (applies === 'none') {
@@ -99,7 +162,13 @@ export function themeCommands(
     }
     if (found === 0) throw codedError('struct.theme.no-representation', 'Nothing shown there to color');
     if (changed) await commitChecked(engine, b, { updated }, provider.label);
-    const note = skipped ? ` (skipped ${skipped} structure${skipped === 1 ? '' : 's'} it does not apply to)` : '';
+    // colors over the theme stay, as in 5.x: said, for the theme shows nowhere under them
+    const over = colorsOver(ctx, target, (structure) => ctx.models.looks.committedLayers(structure).value);
+    const [colors, them] = over === 1 ? ['A part’s color lies', 'it'] : [`${over} parts’ colors lie`, 'them'];
+    const note = [
+      skipped ? ` (skipped ${skipped} structure${skipped === 1 ? '' : 's'} it does not apply to)` : '',
+      over ? `. ${colors} over it: Clear the parts’ styles takes ${them} off` : '',
+    ].join('');
     if (!changed) return Unchanged(`Already colored by ${provider.label}${note}`);
     // the step says what was done to what (plugin › History, Step labels); its row's target is in the label
     // the step's words, loaded with the first step that needs them (off the app's start)
@@ -110,6 +179,7 @@ export function themeCommands(
 
   const colorByCommand: StructCommand<{ target: TargetInput; theme: string; params?: object }> = {
     id: 'representation.color-by',
+    nothing: 'nothing was colored',
     group: 'styles',
     needs: ['loaded-structure'],
     title: 'Color by',
@@ -124,7 +194,11 @@ export function themeCommands(
       ),
     }),
     reshapes: ['theme'],
-    run: (args) => colorBy(args.target, args.theme, args.params),
+    before: (args, run, signal) => attachAhead(args.target, args.theme, args.params, run, signal),
+    run: (args, _c, _s, options) => {
+      take(options);
+      return colorBy(args.target, args.theme, args.params);
+    },
   };
 
   const setPalette: StructCommand<{ palette: PaletteValue }> = {
@@ -190,11 +264,14 @@ export function themeCommands(
 
   const annotationApply: StructCommand<{ structure: Ref; id: string }> = {
     id: 'annotation.apply',
+    nothing: 'nothing was colored',
     title: 'Apply annotation',
     category: 'Annotation',
     effect: 'commit',
     params: () => ({ structure: PD.Text(''), id: PD.Text('') }),
-    async run(args) {
+    before: (args, run, signal) => attachAhead(`@${args.structure}`, args.id, undefined, run, signal),
+    async run(args, _c, _s, options) {
+      take(options);
       if (!(await annotations(args.structure)).some((a) => a.id === args.id)) {
         throw codedError(
           'struct.theme.not-applicable',

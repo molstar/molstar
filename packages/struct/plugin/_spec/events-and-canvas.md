@@ -12,6 +12,9 @@ a `filter` and a listener in one call (`surface`, `button`, `modifiers`; a field
 returning the unlisten. Why: a host observes the same occurrences the behaviors hear, typed, and changes nothing by
 listening.
 
+- **A pointer event's `place()`** is what it is of, as plain data (plugin › Targets › Places); undefined of nothing or
+  of what is no structure. Computed when asked.
+- **A click's `onNothing`** tells empty space from a volume, a shape or a label's link, which have no `target` either.
 - **Opened with the first subscriber**, closed with the last: with none the registry hears nobody and no event object is
   made (`wants`). Delivery is the registry's (plugin › Behaviors › Events): synchronous, the behaviors first.
 - **A subscriber that throws** is the plugin's log (`struct.behavior.listener-threw`), never the process-wide handler;
@@ -39,9 +42,9 @@ or a list with its node's part (`{ part }`, Selection › A selection of any kin
 
 | Key                             | Command            |
 | ------------------------------- | ------------------ |
-| `canvas.click@interact`         | `focus.set`        |
+| `canvas.click@interact`         | `focus.toggle`     |
 | `canvas.click@select`           | `selection.toggle` |
-| `canvas.click-empty@interact`   | `camera.reset`     |
+| `canvas.click-empty@interact`   | `focus.leave`      |
 | `canvas.click-empty@select`     | `selection.clear`  |
 | `canvas.click-empty+mod@select` | `camera.reset`     |
 | `canvas.dblclick`               | `focus.set`        |
@@ -49,6 +52,7 @@ or a list with its node's part (`{ part }`, Selection › A selection of any kin
 | `*.click+mod`                   | `selection.toggle` |
 | `*.click+shift`                 | `selection.extend` |
 | `sequence.click`                | `selection.toggle` |
+| `sequence.click-empty`          | `focus.escape`     |
 | `sequence.dblclick`             | `focus.set`        |
 | `scene.dblclick`                | `focus.set`        |
 | `pae.click`                     | `selection.set`    |
@@ -56,16 +60,26 @@ or a list with its node's part (`{ part }`, Selection › A selection of any kin
 
 - **Select mode's click is v5's** (its select behavior's toggle): a click adds what it picks, a click on what is all
   selected removes it, Shift toggles the range from the last pick; a double click's two clicks toggle in and out, so it
-  focuses and leaves the selection as it was. Why: picking several parts one by one is what Select mode is for (the
-  author, 2026-11-27); a replace made each click undo the one before. Selection stays view state: no undo step a click.
+  focuses and leaves the selection as it was, and its second toggle is quiet (no "Selection cleared": the focus is what
+  it did). Why: picking several parts one by one is what Select mode is for (the author, 2026-11-27); a replace made
+  each click undo the one before. Selection stays view state: no undo step a click.
 - **The band's click is the canvas's** (`sequence.click`, in both modes: a click there is always a selection's; at the
   selection's level; its double click `sequence.dblclick`, counted as the canvas's): it adds, a click on what is all
   selected removes it in one click, Shift extends, Cmd/Ctrl toggles, through this table and the selection's ops, never a
   path of the band's own (Sequence › Link: Seq\*'s clicks are the plugin's to decide). Why: the author, 2026-12-01: the
   sequence selection "additive by default", as on the structure, and one click to deselect.
-- **A click on nothing is v5's** (its focus behavior's reset on empty): Interact resets the camera, Select clears the
-  selection (Cmd/Ctrl resets the camera there), a double click resets the camera in both modes. Why: a click on empty
-  canvas never runs a command that needs a target (it said "'selection' selects nothing").
+- **A click on nothing is made in passing** (`passing`, Commands › Runner, Who is told): where it changes nothing it
+  says nothing. **A held key's repeat is no press**, on the canvas (the engine's `KeyInput.repeat`) as in the page's
+  keydowns.
+- **A click on nothing** ends the focus in Interact (`focus.leave`; plugin › Focus › Its end), and with nothing focused
+  it resets the camera (v5's): the binding then runs `camera.reset` by its own name, so a double click resets once.
+  Select clears the selection (Cmd/Ctrl resets the camera there), a double click resets the camera in both modes; in the
+  band it is `focus.escape`, the focus, else the selection. Why: a click on empty canvas never runs a command that needs
+  a target (it said "'selection' selects nothing").
+- **A click on what is focused** ends the focus (`focus.toggle`, v5's), and a double click focuses once: its second
+  click runs no toggle (`OnceADouble`), and its own binding is in passing, so "Already focused" is not said.
+- **Without the feature** a binding falls back (`boundCommand`: `focus.leave` to `camera.reset`, `focus.escape` to
+  `selection.clear`), in the table, in `clickRuns` and in Help alike.
 - **A tool on takes the canvas** (plugin › Tools › Tool mode): the table yields every canvas gesture to it, the other
   surfaces keep theirs.
 - **A binding to a command the composition lacks runs nothing** (kept as `null`: a less specific key never takes the
@@ -82,7 +96,8 @@ or a list with its node's part (`{ part }`, Selection › A selection of any kin
 The pointer input (`src/events/input.ts`): the canvas's hover, click, drag and key through the bridge (`followInput`,
 the engine's interaction behaviors, their replayed values skipped), and a surface's gestures forwarded by the viewer
 (`input.gesture`, `input.keyInput`). Payloads carry the plugin's `Target` (JSON-safe, what commands take); `loci()`
-makes the engine's atoms on request; a pointer event's `label` is made when read.
+makes the engine's atoms on request; a pointer event's `label` is made when read, and empty without the hover feature,
+which makes the labels (the minimal spec).
 
 - **A right click is the canvas menu's** (the viewer's): it runs no binding and goes out as no click. Why: a right click
   on nothing reset the camera and then opened the menu.
@@ -99,13 +114,17 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   attach (`followCanvas`; XR keeps the engine's 20). Why: one value and one rule for what a click is, wherever the press
   was.
 - **A double click**: a second click on the same target (by pick at the select level, else by value) within
-  `config.events.doubleClickMs` (300), or a surface's `count: 2`; never on the canvas while a tool is on (each click its
-  pick). `config.events.doubleClick`: `immediate` (each click runs at once, then the double's binding; the event's
-  `command` the first of them) or `wait` (a click waits on the clock port's frames and runs only if no second follows;
-  the second runs the double's only). A waiting click is a settle source: `settle()` waits for it, stepping a manual
-  clock. A surface's own second (`count: 2`) starts no third. On nothing the second click runs only the double's
-  binding, and not the command its first click ran (`GestureInput.ran`): Interact one reset; Select one clear, then one
-  reset. Why: a reset or a clear run twice is a stutter.
+  `config.events.doubleClickMs` (500, the systems' own), or a surface's `count: 2`; never on the canvas while a tool is
+  on (each click its pick). `config.events.doubleClick`: `immediate` (each click runs at once, then the double's
+  binding; the event's `command` the first of them) or `wait` (a click waits on the clock port's frames and runs only if
+  no second follows; the second runs the double's only). A waiting click is a settle source: `settle()` waits for it,
+  stepping a manual clock. A surface's own second (`count: 2`) starts no third. On nothing the second click runs only
+  the double's binding, and not the command its first click ran (`GestureInput.ran`): Interact one reset; Select one
+  clear, then one reset. Why: a reset or a clear run twice is a stutter.
+- **On the canvas the second click is the first's by its place**: within that time and the click's slop of the first (24
+  px on touch), it has the first's target, whatever is under it by then; timed by when each press ended
+  (`ClickInput.time`), not when it was heard. A click elsewhere, or later, is one of its own. Why: the first click's
+  focus moves the camera, so a double click on a residue hit nothing and ended the focus it began.
 - **A drag** the canvas did not claim: the bindings' `drag`, then `drag` (`phase`).
 - **A key** (`mod+z` form, its scope): the nearest key behavior takes it (plugin › Behaviors); else `key`.
 - **Hover** goes to the one registered hover sink: the hover feature's, when composed (plugin › Interaction).
@@ -154,29 +173,61 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   the allowed names in `data`); "already so" changes nothing. The look is a checkpoint level (`canvas`): undo restores
   it. A second view starts with a copy of the first's.
 - **The session keeps the look per view, never the device**: the `scene` level's `look` nodes (`params.props`: the look
-  by section, with `background.own`, whether a person set the background's color: optional, a look without it judged by
-  its color; an engine props object's leaves it as it was). The model's look always says it, so a checkpoint takes the
-  look itself and undoing another step writes nothing to the canvas. The canvas feature gives them (`provideLooks`,
-  `session/looks.ts`, apart from the session's lazy code); an engine props object (a v5 session's) is read as its look
-  items, the device's dropped. A snapshot step keeps the look as the engine's custom state (`struct:canvas-look`), never
-  Canvas3D's props or its context; showing a step restores its look through the model. Without the canvas feature
-  nothing of the canvas is saved.
+  by section, with `background.own`, whether a person or a story's step set the background's color: optional, a look
+  without it judged by its color; an engine props object's leaves it as it was). The model's look always says it, so a
+  checkpoint takes the look itself and undoing another step writes nothing to the canvas. The canvas feature gives them
+  (`provideLooks`, `session/looks.ts`, apart from the session's lazy code); an engine props object (a v5 session's) is
+  read as its look items, the device's dropped. A snapshot step keeps the look as the engine's custom state
+  (`struct:canvas-look`), never Canvas3D's props or its context; showing a step restores its look through the model. A
+  step whose canvas is the engine's props (a MolViewSpec's) is saved with the look they show, whose its background is
+  too, under the same key: the props hold the device's settings; a reader's own look and a document's spin are not in
+  it. What a file says, a look or a transition frame's props, is checked before it is kept (`look-of-file.ts`): the
+  items there are, each of its param's kind, a number at its nearest in range, a list no longer than what is drawn of it
+  (16 lights), the rest as if not said. A frame keeps the look's side of `CanvasPropSides` alone and says so
+  (`canvas3d.isPartial`: what it leaves out stays the canvas's, not the default), a document's spin in it dropped. So no
+  session changes the device (`session/_test/device.test.ts` says another value of every item, wherever one can be
+  said). Why: a stranger's file could ask for a trillion steps of light, write what is no color into the renderer, or
+  leave a 1 × 1 viewport behind it. Without the canvas feature nothing of the canvas is saved or read.
+- **Undo and the story's step shown**: showing a step is no undo step, so an undo or a redo of a change made while
+  another step was shown gives back the look of then, but for its background, which stays the shown step's
+  (`CheckpointLevel.restore`'s `isMove`). A step shown by the change itself (a load's first, a group's) is undone with
+  it. Why: step 1 stayed shown on step 0's red.
 - **The shown mark** (`models.canvas.shownMark`, the selection's reaction's, plugin › Selection › Marks): the selection
   color, edge and strength drawn over the look's, never saved, no undo step, never read back into the look. While one is
   shown, an engine-side write of the view's props keeps the look's `marking` as it was (the engine's own `marking`
   change is replaced, as the shown mark's draw cannot be told from it); with none shown it is adopted as any look item.
 - **The shown background** (`canvas.set-shown-background { color | null }`, a view effect): drawn over the look's, never
   saved, no undo step; `null` draws the look's. `look.behavior.background-follows-ui` (off; a host's option) shows
-  `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background
-  (`models.canvas.backgroundSet`: a `canvas.set` of a person's origin with a background color, any color: the origin as
-  the runner reads it, `runOrigin`, so a run with none is a person's, as a look row's transaction is; undone, redone and
-  saved with the look, `background.own`; a look saved without it says it by its color, the defaults' unset): the look's
-  shows; switched off, the look's shows again. Black picked over the theme's white is an undo step, though the look's
-  color is the same. The color's edit (`models.canvas.edit(view, 'background.color')`) starts from the color shown and
-  counts whose it is: the look's own color picked under the theme's is a change, cancelled the theme's shows again. Why:
-  black, the look's default, could not be picked in a light theme. An image asks for the look's background, but the
-  engine's image pass draws with the canvas's renderer: the picture is of the background shown. Why: what the person
-  sees is what they export, and the look's would need the engine's pass to honour `renderer.backgroundColor`.
+  `light` (white) or `dark` (black) by `models.settings.uiTheme`, unless a person set the background or a document of
+  the scene says one, any color, black too (`models.canvas.documentBackground`, read from the canvas's record, so an
+  undo and a session have it; one the page shows already is the look's all the same; `models.canvas.backgroundSet` is
+  either). A story's step says whether its background is its own (the snapshot's `canvas3d.ownBackground`, the
+  runtime's): its color is the look's then and `background.own` as it says, so a step that names none shows the page's,
+  after a person's too; a snapshot that does not say leaves it as it was. Set by a person: a `canvas.set` of a person's
+  origin with a background color, any color: the origin as the runner reads it, `runOrigin`, so a run with none is a
+  person's, as a look row's transaction is; undone, redone and saved with the look, `background.own`; a look saved
+  without it says it by its color, the defaults' unset. The look's shows then; switched off, the look's shows again.
+  Black picked over the theme's white is an undo step, though the look's color is the same. The color's edit
+  (`models.canvas.edit(view, 'background.color')`) starts from the color shown and counts whose it is: the look's own
+  color picked under the theme's is a change, cancelled the theme's shows again. Why: black, the look's default, could
+  not be picked in a light theme. An image asks for the look's background, but the engine's image pass draws with the
+  canvas's renderer: the picture is of the background shown. Why: what the person sees is what they export, and the
+  look's would need the engine's pass to honour `renderer.backgroundColor`.
+- **The shown look** (`canvas.set-shown-look { background?, effects? }`, a view effect; `models.canvas.shownLook`): a
+  reader's own over the look: a plain background, an effect on or off with the look's params. Never saved, no undo step;
+  it stays as a step, a session or an undo changes the look under it; an item left out stays, `null` takes it back.
+  `drawnLook` is the look with it, what the canvas, its parts and an export draw. A snapshot's or a transition frame's
+  canvas props are the document's: taken into the look, then drawn over again (`snapshotCanvas`); a document read
+  meanwhile gets the props without the reader's (`lookProps`, `canvasProps` of the runtime's load), so nothing of a
+  reader's enters a step. A reader's illumination waits while a step's animation plays (the story's clock), the engine
+  animates or the scene spins (`illuminationWaits`): each frame starts the light anew, grainy; an export's frames have
+  it. `refining` says how far it is. Why apart from the shown background: that is the page's, one at a time, and yields
+  to a document's; this is a person's word, over both.
+- **The helper's inks** (`helper-ink.ts`): the axes and the canvas's own scale line are drawn in inks read on the
+  background shown: lighter axes on a dark one, a soft grey line at 3:1 at least with its label outlined in the
+  background. Only the colors nobody set (the engine's defaults); drawn by the canvas and an image alike, and no props,
+  setting, snapshot or session say so (as the raise). Why: the engine's half-transparent red, green and blue do not read
+  on black, and a rule at the one place that draws holds for every host.
 - **Background styles** (`models.canvas.backgroundStyles`, `addBackgroundStyles` from an extension's `init`, undone with
   it): named values of the look's `background.style` (v5's `PluginConfig.Background.Styles`: an image, a skybox), drawn
   by the canvas settings as the style's Presets; a pick is an ordinary `canvas.set`. An id offered twice is refused. Why
@@ -187,28 +238,31 @@ makes the engine's atoms on request; a pointer event's `label` is made when read
   and on each change: pixel scale, resolution mode, pick scale, transparency and the display range (the canvas context),
   multi-sampling (v5's group: mode, level, flicker, occlusion reuse), sharpening (its params), hierarchical-Z culling
   (its group), illumination's budget and pace (renders per frame, target frame rate), the trackball's spin or rock
-  (`animate`, `camera.spin`: the toolbar's Spin), the camera helper (axes, scale bar), the controls' speeds, stereo;
-  reduced motion makes camera moves cuts. The rest of v5's Viewport, each the engine's param with its default:
-  postprocessing on and its antialiasing, the checkered transparent background, depth peeling's passes, the volumes'
-  resolution, pick padding and alpha threshold, the interaction release time, the engine's own camera reset (duration,
-  easing, trajectory: a reset Canvas3D asks for without a duration; the plugin's moves ease by
-  `config.camera.transition`, Camera), manual reset, the trackball's other params, stereo's eyes (`stereoCamera`, while
-  `stereo` is on), the interaction helper, the renderer's device items (`rendering`), the viewport, the XR pointer and
-  XR's scene (`xrView`); and the stats display (`stats`, for development: frame times and memory drawn on the canvas;
-  not in a session, set again it starts over). Every engine prop of the device side has a device setting that reaches
-  it, every look prop is read into the look and written back (`features/canvas/_test/device.test.ts`, a sweep: a new
-  engine prop fails until routed). The backend, power preference, XR, frame-rate cap and drawing while hidden are kept
-  for the viewer to apply (it makes the canvas and runs the loop). The camera helper is drawn further up from the
-  canvas's bottom edge while the viewer says something lies there (`canvas.setHelperRaise`, `helperAtBottom`: the room
-  it takes). Only its place is written (a scene's own spin goes on), and the canvas's props never say it
-  (`helper-raise.ts`): what reads them (a snapshot, a session, an image) has the helper where it was asked for, and what
-  writes them (a reset, a snapshot, an animation's frame) is drawn with the raise. Why there: a snapshot is a copy of
-  the props by whoever takes it, and one that held a raise would put it back with nothing over the canvas. One default
-  is the device's own: the checkered transparent background is on (the engine's is off), so a transparent look shows as
-  checkers on the canvas (its element's style) while an image exported keeps the transparency, no checkers in it; the
-  person may turn them off on this device. Why: the page paints the stage's color behind a transparent canvas, so
-  without them transparency looked like the stage's color. Why not forced on while transparent: the setting would then
-  do nothing.
+  (`animate`, `camera.spin`: the toolbar's Spin), the camera helper (axes, shorter and lower than the engine's: viewer ›
+  Stage, The axes; scale bar), the controls' speeds, stereo; reduced motion makes camera moves cuts. The rest of v5's
+  Viewport, each the engine's param with its default: postprocessing on and its antialiasing, the checkered transparent
+  background, depth peeling's passes, the volumes' resolution, pick padding and alpha threshold, the interaction release
+  time, the engine's own camera reset (duration, easing, trajectory: a reset Canvas3D asks for without a duration; the
+  plugin's moves ease by `config.camera.transition`, Camera), manual reset, the trackball's other params, stereo's eyes
+  (`stereoCamera`, while `stereo` is on), the interaction helper, the renderer's device items (`rendering`), the
+  viewport, the XR pointer and XR's scene (`xrView`); and the stats display (`stats`, for development: frame times and
+  memory drawn on the canvas; not in a session, set again it starts over). Every engine prop of the device side has a
+  device setting that reaches it, every look prop is read into the look and written back
+  (`features/canvas/_test/device.test.ts`, a sweep: a new engine prop fails until routed). The backend, power
+  preference, XR, frame-rate cap and drawing while hidden are kept for the viewer to apply (it makes the canvas and runs
+  the loop). The page over the canvas has its say in the camera helper: the axes are drawn further up from the canvas's
+  bottom edge while the viewer says something lies there (`canvas.setHelperRaise`, `helperAtBottom`: the room they
+  take), and the scale line is not drawn while the page shows one of its own (`canvas.showScaleOnPage`, its undo
+  returned; over `camera.perPixel`). Only the helper is written (a scene's own spin goes on), and the canvas's props
+  never say it (`helper-raise.ts`): what reads them (a snapshot, a session, an image) has the helper as it was asked
+  for, and what writes them (a reset, a snapshot, an animation's frame) is drawn as the page has it. Why there: a
+  snapshot is a copy of the props by whoever takes it, and one that held a raise or no scale would put it back with
+  nothing over the canvas; and an image keeps its scale. Why not off by default: a host with no scale of its own has the
+  canvas's. One default is the device's own: the checkered transparent background is on (the engine's is off), so a
+  transparent look shows as checkers on the canvas (its element's style) while an image exported keeps the transparency,
+  no checkers in it; the person may turn them off on this device. Why: the page paints the stage's color behind a
+  transparent canvas, so without them transparency looked like the stage's color. Why not forced on while transparent:
+  the setting would then do nothing.
 - **The look as params** (`features/canvas/look-params.ts`, imported by a view only): each section of the look as the
   engine's params of the same meaning (`canvasLookParams`), a section's values from the look (`canvasLookValues`) and
   the `canvas.set` patch of edited values (`canvasLookPatch`); illumination's section is one param, the engine's group
@@ -275,6 +329,10 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
 - **Automatic** (the device's `backend`): in the order listed, WebGPU beside another only where it has what WebGL2 has;
   alone, wherever it runs. **One asked for** comes first, whatever it lacks; WebGPU then falls back to the others, WebGL
   never to WebGPU (who asks for WebGL avoids it), and one the composition lacks is as automatic.
+- **Asked for ahead** (`requestViewCode(backends, choice)`, `features/canvas/request.ts`): the code of the lazy one
+  tried first, and of what writes the look to a view, for a viewer that is about to make a canvas. It waits for nothing
+  and says no failure: who needs the code asks as before. Why: asked for as the canvas is made, it is a round trip after
+  the page.
 - **One that cannot be fetched** is one that cannot make a context: the next is tried.
 - **They reach the canvas by its host** (`CanvasHostCreateOptions.backends`; the headless host has its own), and the
   setting by `drawn.backends`: it offers what is listed, and is not shown where that is one choice.
@@ -289,6 +347,13 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   each drawn frame (the engine has no hook to route a gesture through a model), compared in place with the engine
   camera's state and written only when it moved: a still frame (TAA, illumination) allocates nothing in the plugin (the
   bridge's events are made once). The guard: `npx vitest run -c packages/struct/plugin/vitest.perf.config.ts`.
+- **A placed camera** (a step's, a saved view, a focus, a person's own move, a page's) is kept as the picture changes:
+  every canvas attached gets `keepPlacedCamera` (`@molstar/graphics` canvas §1). Why: nobody asked for the scene's frame
+  over it. Frame and Reset hand the camera back to the scene, whose next content out of view is framed again; so does a
+  focus's way back to such a view.
+- **`camera.perPixel(id)`**: how long a CSS pixel is at the camera's target (Å; the engine's `worldPerPixel`, the
+  canvas's own line's), for a scale on the page. Told as a frame is drawn, only when it changed (over a part in 10⁶: a
+  turn allocates and tells nothing); `undefined` with no view or a lost context.
 - **Every move a command makes** (`frame`, `reset`, `orient`, `reset-axes`, `back`, `set`) passes
   `config.camera.transition.easing` (`cubic-in-out`) with `config.camera.transition.durationMs` (250; a command's
   `durationMs` wins); never the engine's own default (linear). Under the device's reduced motion a move is a cut. A
@@ -304,6 +369,14 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   dropped, so the next view's moves are remembered. A reset says "already there" before the commit where the visible
   scene's focus is the camera now, and goes nowhere with nothing visible (Canvas3D's reset does neither); nothing is
   remembered for either.
+- **One path** (`features/camera/moves.ts`, `cameraMoves(ctx)`): the camera's commands and the focus's framing are
+  moved, eased and remembered by it. Why: a focus that moved the camera itself left Previous view with nothing to go to.
+- **Keys** (`config.camera.bindings`, `DefaultCameraBindings`): the engine's trackball bindings (v5's: W A S D, Q E,
+  Shift+arrows, the drags, the wheel), given to each canvas attached (`Canvas3D.setAttribs`), but up and down on Page Up
+  and Page Down, and a letter taken alone or with Shift only. Why: R and F are Reset's and Frame's, ⌘S saved and moved
+  back at once; a test holds every camera key against every command's. They act where W A S D do, the pointer on the
+  canvas and no field in focus; there the page does not scroll by them as well, elsewhere the key is the page's. The
+  classic UI keeps the engine's. Read by Help, a host's own table replaces them.
 - **A camera is checked** (`camera.set`'s `check`): position, target and up three finite numbers, fov, near, far and
   radius finite, the projection perspective or orthographic; else `invalid` before the engine sees it. Why: its camera
   may come from a file, a link or a session (untrusted), and NaN in the engine's camera blanks the view.
@@ -312,7 +385,12 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   every top-level structure's, or, with none, every volume's where it is drawn (moved, its instances);
   `config.camera.headlessSize`, `framePadding`; `features/camera/headless.ts`), so `frame-on-load` frames a headless
   load and what reads the camera (streaming around it) sees the structure, not the origin. The other moves (`reset`,
-  `orient`, `reset-axes`, `back`) need a view (`struct.view.none`).
+  `orient`, `reset-axes`, `back`) need a view (`struct.view.none`); while one is made they wait (plugin › Commands ›
+  Runner), `back` only with an earlier camera to go to.
+- **A snapshot's camera with no view** (a MolViewSpec's, a story step's: the engine drops it) stays pending as the rest:
+  its camera, or its focus, framed by the engine at the attach (it needs the view's size). Its canvas settings go into
+  the look (`lookWithProps`), in the same step. Why here: each state's owner takes it, so a headless read, a saved
+  session and a canvas attached later (or tried again) all have the document's picture, and no second path applies it.
 - **Framing (v5's)**: `camera.frame` frames a target at v5's focus (its sphere's `r` + 4 Å, at least 1: the engine's
   `extraRadius` and `minRadius`) and the whole scene as v5's reset (`r`), with a view and headless alike
   (`framedRadius`, `features/camera/headless.ts`). `config.camera.framePadding` (0) adds `r × padding` on top of either:
@@ -333,7 +411,8 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
 - **One path for every picture** (`export.image`, `StructView.image(request)`): a screenshot, the export card's preview,
   a video frame (`format: 'rgba'`), a headless render. `StructView.image` runs `export.image` for its view (a request's
   `signal` is the run's) and rejects with the run's code. With no view the run is `blocked` (`struct.view.none`,
-  `when`).
+  `when`); it waits for one being made. A cancel is read after every wait (the render's code, the pixels, the encoding):
+  a cancelled image is never saved.
 - **Resolve** (`resolvePlan`, synchronous: the command's `check`, its dry run and `models.export.resolve`): the size
   (`viewport`: the view's, else `config.camera.headlessSize`; a name of `config.export.image.sizes`; custom pixels; a
   print size in mm or in at a DPI, default `config.export.image.dpi`), `config.export.image.maxPixels` the one bound
@@ -382,12 +461,13 @@ The graphics APIs a page's canvas may draw with (`features/canvas/backend.ts`), 
   pixels, 0 or more", `data: { expand }`: the crop's code, its own words). Why pixels, not a share of the box: the same
   margin on every side whatever the box's shape, and the number reads as what the file gains. PNG by core's deflate (the
   same bytes in the browser and in Node), raw RGBA; JPEG and WebP by the platform's encoder (`OffscreenCanvas`), else
-  `struct.export.format-unsupported`. JPEG HDR (`jpeg-hdr`, v5's): the frame rendered again in the extended range
-  (`ImagePass.getHdrImagePixels`, tiled as the standard one, cropped with it, the legend's pixels its standard ones),
-  its gain map against the standard image up to `headroom` (default 4, two stops), both encoded as JPEG and written as
-  one gain-map JPEG (`@molstar/io`'s `writeGainMapJpeg`); a plain JPEG and `struct.export.no-hdr` where nothing is
-  brighter than white or the device has no half-float images. Why: an HDR screen shows the emitters, bloom and glow
-  light brighter than white, as the canvas does.
+  `struct.export.format-unsupported`, before anything is rendered (`noEncoder`, in `check` and the dry run). JPEG HDR
+  (`jpeg-hdr`, v5's): the frame rendered again in the extended range (`ImagePass.getHdrImagePixels`, tiled as the
+  standard one, cropped with it, the legend's pixels its standard ones), its gain map against the standard image up to
+  `headroom` (default 4, two stops), both encoded as JPEG and written as one gain-map JPEG (`@molstar/io`'s
+  `writeGainMapJpeg`); a plain JPEG and `struct.export.no-hdr` where nothing is brighter than white or the device has no
+  half-float images. Why: an HDR screen shows the emitters, bloom and glow light brighter than white, as the canvas
+  does.
 - **Memory**: the plan's `bytes` is the peak (`peakBytes`): the frame as RGBA, a tile's read-back when tiled, an auto
   crop's copy, for PNG the filtered rows and the deflate's buffer (about 3.1 frames); for JPEG HDR the frame again as
   floats (with its tile and crop), the gain map and its gains. Streaming the crop and the rows is a TODO.

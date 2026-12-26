@@ -49,8 +49,8 @@ const button = (root: ParentNode, name: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find(
     (b) => b.getAttribute('aria-label') === name || b.dataset.tip === name || b.title === name,
   )!;
-/** A button inside the viewer, outside any overlay: the toolbar's Reset the camera. */
-const inside = () => button(m.el, 'Reset the camera');
+/** A button inside the viewer, outside any overlay: the toolbar's Reset camera. */
+const inside = () => button(m.el, 'Reset camera');
 /** Everything Escape may take, as it stands. */
 const state = () => ({
   expanded: m.viewer.shell.expanded.value,
@@ -209,7 +209,7 @@ describe('Escape with the focus on the page’s body', () => {
     expect(state()).toEqual({ expanded: true, tool: undefined, menu: false, focus: false, selected: false });
   });
 
-  it('a press on nothing of the viewer: the page’s, the menu open too; with the menu open after one on the canvas, the tool then the menu', async () => {
+  it('a press on nothing of the viewer: the page’s, the menu open too; with the menu open after one on the canvas, the tool, the menu, the selection', async () => {
     await plugin.api.selection.set({ target: 'A:10' });
     await plugin.api.tool.set({ tool: 'measure' });
     await m.viewer.run('view.open-commands');
@@ -225,8 +225,8 @@ describe('Escape with the focus on the page’s body', () => {
     expect(state()).toMatchObject({ tool: undefined, menu: true, selected: true });
     await escape(document.body);
     expect(state()).toMatchObject({ menu: false, selected: true });
-    // the page's Escape, the viewer not in use: the host's
+    // the menu gave the focus back to the viewer, the last in use: the next one is its own
     await escape(document.body);
-    expect(state()).toMatchObject({ selected: true });
+    expect(state()).toMatchObject({ selected: false });
   });
 });

@@ -31,12 +31,18 @@ export interface SceneOtherRowPlace<M = Readonly<Record<string, unknown>>> {
   icon?: IconName;
   /** A reactive description line. */
   line?(ctx: PlaceContext & { structure: Ref }): ReadonlyState<string>;
-  /** The eye: its state and the command a press runs. */
+  /** What turning it on does ("Computed here with ANVIL"). */
+  about?: string;
+  /** The eye, one press from off to shown: its state, what runs first and what the row says meanwhile. */
   eye?: {
-    shown(ctx: PlaceContext & { structure: Ref }): ReadonlyState<boolean>;
+    shown?(ctx: PlaceContext & { structure: Ref }): ReadonlyState<boolean>;
     command: string;
+    working?: string;
+    first?: { command: string; ready?(ctx: PlaceContext & { structure: Ref }): boolean };
     args?(ctx: PlaceContext & { structure: Ref }, visible: boolean): object;
   };
+  /** The scene node the row stands for. */
+  node?(ctx: PlaceContext & { structure: Ref }): ReadonlyState<Ref | undefined>;
   /** Its open command, the Open button's and the inspector's primary action's title ("Open the PAE plot"). */
   opens?: { command: string; title: string; args?(ctx: PlaceContext & { structure: Ref }): object };
   /** The folded body; `edit` a debounced command run, cancelled when the body unmounts (EC-224). */
@@ -202,10 +208,15 @@ export interface SummaryMenuPlace {
   rows: readonly { label: string; when(target: Target): boolean; command: string; args?(target: Target): object }[];
 }
 
-/** Rows of a node's menu, after the built-in ones. */
+/**
+ * Rows of a node's menu and its inspector's, after the built-in ones; `kinds` puts one on other rows of Scene (a group's,
+ * a section's), `common` in the inspector's bar.
+ */
 export interface NodeMenuPlace {
   place: 'node-menu';
   id: string;
+  kinds?: readonly string[];
+  common?: number;
   rows: readonly { label: string; when(node: Ref): boolean; command: string; args?(node: Ref): object }[];
 }
 

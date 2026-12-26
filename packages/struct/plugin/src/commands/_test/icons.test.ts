@@ -34,7 +34,7 @@ describe('the plugin registers its glyphs and label words', () => {
     expect(before).toEqual({ icon: undefined, label: 'Rmsd value' });
   });
 
-  it("every Struct* glyph after createStructPlugin; a command's icon names one (Download structure, structure)", () => {
+  it("every Struct* glyph after createStructPlugin; a command's icon names one (Load structure, structure)", () => {
     for (const [name, glyph] of Object.entries(StructIcons)) expect(registeredIcon(name), name).toBe(glyph);
     const icon = plugin.commands.get('data.load-entry')?.icon;
     expect(icon).toBe('structure');

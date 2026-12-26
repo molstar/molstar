@@ -24,7 +24,7 @@ interface FakePlayer extends StructMediaPlayer {
 }
 
 /** A media port whose players record their calls; `refuse` makes `play` reject (a host's autoplay rule). */
-function fakeMedia(options: { refuse?: string; deferred?: boolean } = {}) {
+function fakeMedia(options: { refuse?: string; named?: string; deferred?: boolean } = {}) {
   const players: FakePlayer[] = [];
   // the `play()` calls so far, and who waits for the nth (a test that acts while the port starts)
   let plays = 0;
@@ -50,7 +50,8 @@ function fakeMedia(options: { refuse?: string; deferred?: boolean } = {}) {
             waiting.splice(waiting.indexOf(w), 1);
             w.resolve();
           }
-          if (options.refuse) throw new Error(options.refuse);
+          if (options.refuse)
+            throw Object.assign(new Error(options.refuse), options.named ? { name: options.named } : {});
           if (options.deferred) await new Promise<void>((r) => pending.push(r));
         },
         started() {
@@ -286,6 +287,28 @@ describe('audio over a fake media port', () => {
     expect(players[0].calls).toEqual([]);
   });
 
+  it('`audio.open`: read and ready, paused; a press while it is read plays it once it is', async () => {
+    const { port, players } = fakeMedia();
+    const p = await make(port);
+    expect((await p.api.audio.open({ src: `fixture:${Mp3}` })).ok).toBe(true);
+    expect(snapshot(p)).toMatchObject({ state: 'paused', src: `fixture:${Mp3}` });
+    expect(players[0].calls).toEqual([]);
+    const again = await p.api.audio.open({ src: `fixture:${Mp3}` });
+    expect(again.ok && again.result.changed).toBe(false);
+    await p.api.audio.toggle({});
+    expect(snapshot(p).state).toBe('playing');
+    // ready is not `loading`: nothing is on its way that a pause would stop
+    const states: string[] = [];
+    const sub = p.models.audio.state.subscribe((s) => states.push(s));
+    const opening = p.api.audio.open({ src: `fixture:${Mp3B}` });
+    await until(p, 'paused');
+    await p.api.audio.toggle({});
+    await opening;
+    expect(states.slice(-3)).toEqual(['paused', 'loading', 'playing']);
+    sub.unsubscribe();
+    expect(players[1].calls).toEqual(['play']);
+  });
+
   it('a stop while the source is read: nothing opens', async () => {
     const { port, players } = fakeMedia();
     const p = await make(port);
@@ -373,6 +396,39 @@ describe("a pause or stop while the port starts playing (the browser's `play()` 
   });
 });
 
+describe('audio in a browser that plays no sound before a press', () => {
+  it('is ready and paused, no failure; a press plays it', async () => {
+    const options: { refuse?: string; named?: string } = { refuse: 'interact first', named: 'NotAllowedError' };
+    const { port, players } = fakeMedia(options);
+    const p = await make(port);
+    const r = await p.api.audio.play({ src: `fixture:${Mp3}` });
+    expect(r.ok && r.message).toMatch(/after a press/);
+    expect(snapshot(p).state).toBe('paused');
+    options.refuse = undefined;
+    expect((await p.api.audio.toggle({})).ok).toBe(true);
+    expect(snapshot(p).state).toBe('playing');
+    expect(players).toHaveLength(1);
+  });
+});
+
+describe('audio.seek', () => {
+  it('moves the narration within its length, playing or paused; with none open it is refused', async () => {
+    const { port, players } = fakeMedia();
+    const p = await make(port);
+    const none = await p.api.audio.seek({ time: 1 });
+    expect(none.ok).toBe(false);
+    if (!none.ok) expect(none.detail?.code).toBe('struct.audio.no-source');
+    await p.api.audio.play({ src: `fixture:${Mp3}` });
+    players[0].emit({ time: 0, duration: 9, ended: false });
+    expect((await p.api.audio.seek({ time: 4 })).ok).toBe(true);
+    expect(snapshot(p)).toMatchObject({ time: 4, state: 'playing' });
+    await p.api.audio.pause();
+    await p.api.audio.seek({ time: 99 });
+    expect(snapshot(p)).toMatchObject({ time: 9, state: 'paused' });
+    expect(players[0].calls).toEqual(['play', 'seek 4', 'pause', 'seek 9']);
+  });
+});
+
 describe('audio headless', () => {
   it('no media port: every `audio.*` is unsupported, the model untouched', async () => {
     const p = await make();
@@ -381,6 +437,7 @@ describe('audio headless', () => {
       () => p.api.audio.toggle({}),
       () => p.api.audio.pause(),
       () => p.api.audio.stop(),
+      () => p.api.audio.seek({ time: 1 }),
       () => p.api.audio.close(),
     ]) {
       const r = await run();

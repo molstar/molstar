@@ -16,6 +16,9 @@
       "path": "../../graphics"
     },
     {
+      "path": "../mvs/builder"
+    },
+    {
       "path": "../plugin"
     },
     {
@@ -24,5 +27,6 @@
     {
       "path": "../../ui/core"
     }
-  ]
+  ],
+  "files": ["src/_test/api-types.ts"]
 }

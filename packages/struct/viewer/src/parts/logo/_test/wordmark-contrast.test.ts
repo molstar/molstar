@@ -39,7 +39,8 @@ function theme(name: string) {
   const value = (token: string) => block.match(new RegExp(`${token}: (#[0-9a-f]{3,6})`))![1];
   const full = (h: string) => (h.length === 4 ? `#${h[1]}${h[1]}${h[2]}${h[2]}${h[3]}${h[3]}` : h);
   return {
-    scheme: block.match(/color-scheme: (\w+)/)![1] as 'light' | 'dark',
+    // the light's in a rule of its own (styles §1: a page that sets no theme keeps its scheme)
+    scheme: (block.match(/color-scheme: (\w+)/)?.[1] ?? 'light') as 'light' | 'dark',
     bg: hex(full(value('--msui-bg'))),
     shade: hex(full(value('--msui-shade'))),
   };

@@ -9,6 +9,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { clearScene, load1cbs, type SceneTestPlugin } from '../../models/_test/scene-fixture.js';
+import type { StructCommand } from '../../commands/types.js';
 import type { StructFeature } from '../../spec.js';
 import type { SavedFile, SessionOpenReport } from '../index.js';
 import { SessionConfigDefaults } from '../types.js';
@@ -31,7 +32,26 @@ const ScopeProbe = PluginStateTransform.BuiltIn({
     return new SO.Group({}, params);
   },
 });
-const Probe: StructFeature = { id: 'probe', title: 'Probe', session: { transformers: [ScopeProbe] } };
+const ran: string[] = [];
+/** A command that says whose run it is, then fails; `safe`: a link may run it. */
+const probe = (id: string, safe: boolean): StructCommand => ({
+  id,
+  title: 'Probe',
+  category: 'Host',
+  effect: 'view',
+  ...(safe ? { safe: true } : {}),
+  params: () => ({}),
+  async run(_args, _ctx, _signal, options) {
+    ran.push(`${id} as ${options.origin}`);
+    throw new Error('Nothing to show');
+  },
+});
+const Probe: StructFeature = {
+  id: 'probe',
+  title: 'Probe',
+  session: { transformers: [ScopeProbe] },
+  commands: () => [probe('probe.show', true), probe('probe.write', false)],
+};
 
 beforeAll(async () => {
   p = await sessionTestPlugin({ features: [...sessionFeatures(), Probe] });
@@ -132,6 +152,9 @@ describe('a step shown replaces the data level', () => {
     expect(history.steps.value.length).toBe(before);
     // a step shown now replaces the data again: the open on the redo list would not redo onto it, so it goes
     expect(history.redoable.value.length).toBe(1);
+    // (the story went with the scene that was opened)
+    expect(p.models.snapshots.steps.value).toEqual([]);
+    await p.run('snapshot.add', { title: 'hidden' });
     await p.run('snapshot.apply', { key: 'hidden' });
     expect(history.redoable.value.length).toBe(0);
     expect(history.steps.value.length).toBe(before);
@@ -140,10 +163,23 @@ describe('a step shown replaces the data level', () => {
   it("a step's on-load commands run as `link`; one that fails is said", async () => {
     await load1cbs(p.engine);
     await p.run('snapshot.add', { title: 'a' });
-    p.engine.managers.snapshot.state.entries.get(0)!.snapshot.onLoadMarkdownCommands = { 'apply-snapshot': 'nope' };
-    const r = await p.run<{ onLoad: { id: string }[] }>('snapshot.apply', { key: 'a' });
-    expect(r.data!.onLoad.map((c) => c.id)).toEqual(['snapshot.apply']);
-    expect(p.plugin.issues.value.map((i) => i.code)).toContain('struct.snapshot.on-load-failed');
+    const { snapshot } = p.engine.managers.snapshot.state.entries.get(0)!;
+    const failed = () => p.plugin.issues.value.filter((i) => i.code === 'struct.snapshot.on-load-failed');
+    const show = () => p.run<{ onLoad: { id: string }[] }>('snapshot.apply', { key: 'a' });
+    ran.length = 0;
+    snapshot.onLoadMarkdownCommands = { cmd: 'probe.show' };
+    expect((await show()).data!.onLoad.map((c) => c.id)).toEqual(['probe.show']);
+    expect(ran).toEqual(['probe.show as link']);
+    expect(failed().at(-1)?.message).toContain('Nothing to show');
+    // one a link may not run is no command of it
+    snapshot.onLoadMarkdownCommands = { cmd: 'probe.write' };
+    expect((await show()).data!.onLoad).toEqual([]);
+    // nor does a step move the story on by itself
+    const before = failed().length;
+    snapshot.onLoadMarkdownCommands = { 'next-snapshot': '1' };
+    expect((await show()).data!.onLoad).toEqual([]);
+    expect(failed().length).toBe(before + 1);
+    expect(ran).toEqual(['probe.show as link']);
   });
 
   it('a step that fails to show stops playback, said', async () => {
@@ -167,5 +203,18 @@ describe('a step shown replaces the data level', () => {
     await p.settle();
     expect(p.models.snapshots.playing.value).toBe(false);
     expect(p.plugin.issues.value.map((i) => i.code)).toContain('struct.snapshot.apply-failed');
+  });
+});
+
+describe('a story over an empty scene', () => {
+  it('is listed, applied and cleared as any other', async () => {
+    await p.run('snapshot.add', { title: 'Alone' });
+    const { name, bytes } = (await p.run<SavedFile>('session.save', { form: 'archive' })).data!;
+    const { steps } = p.models.snapshots;
+    await p.run('session.clear', { confirm: true });
+    expect(steps.value).toEqual([]);
+    await p.run<SessionOpenReport>('session.open', { file: { name, bytes } });
+    expect(steps.value.map((s) => s.key)).toEqual(['alone']);
+    expect((await p.run('snapshot.apply', { key: 'alone' })).message).not.toContain('No steps');
   });
 });

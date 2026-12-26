@@ -17,6 +17,7 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { Ref, StructResult, StructurePropertyRow } from '@molstar/struct-plugin';
 import { trajectoryOf } from '../trajectory/frames.js';
 import type { Inspection, SceneInspectorHost } from './scene-inspector.js';
+import type { EditRunOptions } from '../run-options.js';
 
 type Mapped = { name: string; params?: Record<string, unknown> };
 
@@ -127,7 +128,7 @@ export class StructureSource {
   #typeEdit(path: string): Transaction<unknown> {
     return this.track(
       this.host.plugin.models.scene.editParam(this.#ref, path, 'structure.set-type', () => ({
-        run: (_, args, o: { gesture?: string }) => {
+        run: (_, args, o: EditRunOptions) => {
           const { path: at, value } = args as { path: string; value: unknown };
           const now = (this.type!.values.value as { type: Mapped }).type;
           return this.#setType(setAt({ type: now }, at.split('.'), value).type, o);
@@ -145,14 +146,14 @@ export class StructureSource {
         key: `structure-model:${structure}`,
         read: frames ? derive(frames, (f) => f.frame + 1) : this.#frame,
         label: 'Set model',
-        send: (model, { gesture }) =>
-          this.host.run('structure.set-model', { structure, model: (model as number) - 1 }, { gesture }),
+        send: (model, { gesture, signal }) =>
+          this.host.run('structure.set-model', { structure, model: (model as number) - 1 }, { gesture, signal }),
       }),
     );
   }
 
   /** v5's type: the model or an assembly (`structure.set-assembly`), else a kind of symmetry (`set-symmetry`). */
-  #setType(type: Mapped, o: { gesture?: string }): Promise<StructResult> {
+  #setType(type: Mapped, o: EditRunOptions): Promise<StructResult> {
     const structure = this.#ref;
     // the whole type, as v5's Source panel applies it: its params (dynamic bonds, merge by symmetry, bonds) with it
     const { id: given, ...params } = (type.params ?? {}) as Record<string, unknown>;

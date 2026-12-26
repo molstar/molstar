@@ -7,14 +7,18 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import type { ViewRenderer } from '@molstar/ui/dom';
+import { domView, type ViewRenderer } from '@molstar/ui/dom';
+import { LazyPart } from '@molstar/ui/components/content/lazy-part';
 import { ShellModel } from '@molstar/ui/shell/shell-model';
-import { StateTreeView } from '../views/state-tree/state-tree-view.js';
+import { StateTreeCode } from '../views/state-tree/state-tree-view.js';
 import { SettingsView } from '../views/settings/settings-tab.js';
 import { SnapshotsView } from '../views/snapshots/snapshots-tab.js';
 import { AnimationView } from '../views/animation/animation-tab.js';
 import { ExportView } from '../views/export/export-view.js';
+import { HelpView } from '../views/help/help-tab.js';
+import { StoryCardView } from '../views/story/story-card-view.js';
 import { HistoryTabView } from '../views/history/history-tab.js';
+import { mountSequenceBand, SequenceBandView } from '../views/sequence/sequence-band.js';
 import { standardParts } from '@molstar/ui/shell/standard-parts';
 
 // A rail panel whose chunk fails to load (viewer › Places, a lazy chunk that fails: a redeploy since the page opened, the
@@ -37,6 +41,15 @@ vi.mock('../views/animation/animation-view.js', () => {
 vi.mock('../views/export/export-panel.js', () => {
   throw new Error('Failed to fetch dynamically imported module');
 });
+vi.mock('../views/story/story-card.js', () => {
+  throw new Error('Failed to fetch dynamically imported module');
+});
+vi.mock('../views/help/help-view.js', () => {
+  throw new Error('Failed to fetch dynamically imported module');
+});
+vi.mock('../views/sequence/band-view.js', () => {
+  throw new Error('Failed to fetch dynamically imported module');
+});
 vi.mock('../views/history/history-view.js', () => {
   throw new Error('Failed to fetch dynamically imported module');
 });
@@ -44,13 +57,17 @@ vi.mock('../views/history/history-view.js', () => {
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
 describe('a lazy panel whose chunk fails', () => {
+  const StateTree = domView(() => LazyPart({ code: StateTreeCode, what: 'The State tree', children: () => null }));
   const panels: [string, ViewRenderer<never>][] = [
-    ['The State tree', StateTreeView as ViewRenderer<never>],
+    ['The State tree', StateTree as ViewRenderer<never>],
     ['The Settings panel', SettingsView as ViewRenderer<never>],
     ['The Snapshots panel', SnapshotsView as ViewRenderer<never>],
     ['The Animation panel', AnimationView as ViewRenderer<never>],
     ['The Export panel', ExportView as ViewRenderer<never>],
     ['The History panel', HistoryTabView as ViewRenderer<never>],
+    ['The Story panel', StoryCardView as ViewRenderer<never>],
+    ['The Help panel', HelpView as ViewRenderer<never>],
+    ['The sequence', SequenceBandView as ViewRenderer<never>],
   ];
   for (const [what, view] of panels) {
     it(`${what}: one line saying it could not load, with Retry, never empty`, async () => {
@@ -63,4 +80,15 @@ describe('a lazy panel whose chunk fails', () => {
       stop();
     });
   }
+
+  it('the sequence alone on an element (`mountSequenceBand`): the same, gone with its dispose', async () => {
+    const el = document.createElement('div');
+    const band = mountSequenceBand({} as never, el);
+    await settle();
+    await settle();
+    expect(el.textContent).toContain('The sequence could not load');
+    expect([...el.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Retry']);
+    band.dispose();
+    expect(el.childNodes).toHaveLength(0);
+  });
 });

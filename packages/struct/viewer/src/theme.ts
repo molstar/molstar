@@ -18,8 +18,9 @@ import { defineElements } from '@molstar/ui/dom';
 import { UiElement } from '@molstar/ui/elements/ui-element';
 import { defineStyles } from '@molstar/ui/styles/registry';
 import { isThemeName, type ThemeName } from '@molstar/ui/styles/theme';
-import type { StructPlugin } from '@molstar/struct-plugin';
+import { codedError, type StructPlugin } from '@molstar/struct-plugin';
 import { ViewerRoot } from './root.js';
+import { themeProblem } from './values.js';
 
 /** The theme shown: the person's kept one (`layout.theme`), else the spec's. */
 export function themeState(plugin: StructPlugin, fallback: ThemeName = 'auto'): ReadonlyState<ThemeName> {
@@ -27,14 +28,34 @@ export function themeState(plugin: StructPlugin, fallback: ThemeName = 'auto'): 
   return derive(layout, (v) => (isThemeName(v.theme) ? v.theme : fallback));
 }
 
-/** The theme the person picked (`layout.theme`), none while they picked none (the spec's shows). */
+/** The theme the person picked (`layout.theme`), none while they picked none: the spec's or the page's shows. */
 export function pickedTheme(plugin: StructPlugin): ReadonlyState<ThemeName | undefined> {
-  return derive(plugin.models.settings.group('layout'), (v) => (isThemeName(v.theme) ? v.theme : undefined));
+  return derive(plugin.models.settings.person('layout'), (v) => (isThemeName(v.theme) ? v.theme : undefined));
 }
 
-/** Keeps the person's theme (a command, so a host's picker does the same). */
+/** The person's theme, kept (a command, so a picker of the page's own does the same). */
 export async function setTheme(plugin: StructPlugin, theme: ThemeName): Promise<void> {
   await plugin.commands.run('settings.set', { area: 'layout', values: { theme } }, { origin: 'person' });
+}
+
+/** What reads the page's colors again when its theme is said (viewer › Themes, The page's colors), by plugin. */
+const PageReaders = new WeakMap<StructPlugin, () => void>();
+
+/** `read` called at each `setPageTheme`, until the returned function. */
+export function onPageTheme(plugin: StructPlugin, read: () => void): () => void {
+  PageReaders.set(plugin, read);
+  return () => void PageReaders.delete(plugin);
+}
+
+/**
+ * The page's theme from now on: kept nowhere, the person's later pick over it; none: the person's, or the spec's. Throws
+ * on what is no theme.
+ */
+export function setPageTheme(plugin: StructPlugin, theme: ThemeName | undefined): void {
+  const why = theme === undefined ? undefined : themeProblem(theme);
+  if (why) throw codedError('struct.viewer.invalid-value', `theme: ${why}`, undefined, undefined, { field: 'theme' });
+  plugin.models.settings.setHost('layout', { theme });
+  PageReaders.get(plugin)?.();
 }
 
 export { ViewerRoot } from './root.js';
@@ -67,12 +88,67 @@ export const ViewerCss = `@layer msui.components {
     position: absolute;
     inset: 0;
   }
+  [${ViewerRoot}] [data-struct-scale] {
+    pointer-events: none;
+  }
   [${ViewerRoot}] [data-struct-looks] {
     display: grid;
     justify-items: end;
     gap: var(--msui-space-2);
     max-width: 16rem;
     pointer-events: none;
+  }
+  [${ViewerRoot}] [data-home-key]::before {
+    content: attr(data-key-hint);
+    color: var(--msui-text-muted);
+  }
+  [${ViewerRoot}] [data-scene-actions] {
+    display: grid;
+  }
+  [${ViewerRoot}] [data-scene-panel] [data-compact] [data-scene-word] {
+    display: none;
+  }
+  [${ViewerRoot}] [data-scene-panel] [role='toolbar'][data-compact] {
+    flex-wrap: wrap;
+  }
+  [${ViewerRoot}] [data-scene-panel] [role='toolbar'] > button {
+    flex: none;
+  }
+  [${ViewerRoot}] [data-scene-close] {
+    display: none;
+  }
+  [${ViewerRoot}] [data-scene-parts],
+  [${ViewerRoot}] [data-scene-stack] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+  [${ViewerRoot}] [data-scene-size] {
+    display: none;
+  }
+  [${ViewerRoot}] [data-scene-half] [data-view-part],
+  [${ViewerRoot}] [data-scene-half] [data-state-tree-cell] {
+    flex-basis: auto;
+  }
+  [${ViewerRoot}] [data-scene-apart] [data-scene-parts] {
+    position: relative;
+    flex: 1 1 auto;
+  }
+  [${ViewerRoot}] [data-scene-apart] [data-scene-size] {
+    display: block;
+    flex: none;
+    height: calc(max(var(--scene-rows), 4) * var(--msui-row) + var(--msui-space-2));
+    max-height: 420px;
+  }
+  [${ViewerRoot}] [data-scene-apart] [data-scene-stack] {
+    position: absolute;
+    inset: 0;
+  }
+  @media (pointer: coarse) {
+    [${ViewerRoot}] [data-scene-close] {
+      display: contents;
+    }
   }
   [${ViewerRoot}] [data-struct-menu-layer] {
     display: contents;

@@ -250,7 +250,7 @@ const volumeIdPath = (v: Values) => `source:${(v.source as { name: string }).nam
 /** The built-in actions by command: each its command's params, arranged as v5's action (plugin › Loading › Params). */
 export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
   'data.load-entry': {
-    label: 'Download',
+    label: 'Load',
     params: (plugin) => entryForm(plugin),
     check: (v) => {
       const path = entryIdPath(v);
@@ -272,7 +272,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     args: (v, plugin) => optionsArgs(optionsGroup(commandParams(plugin, 'data.load-files'), ['files']), v.options),
   },
   'data.load-volume': {
-    label: 'Download',
+    label: 'Load',
     params: (plugin) => volumeForm(plugin),
     check: (v) => {
       const source = v.source as { params: Values };
@@ -348,7 +348,7 @@ export const BuiltInWells: Readonly<Record<string, WellSpec>> = {
     },
   },
   'data.download': {
-    label: 'Download data',
+    label: 'Load data',
     // v5's `Download` transformer, flat as v5 draws it: url (its example), label, isBinary (hidden while asResponse),
     // asResponse, decompress
     params: (plugin) => drawn(commandParams(plugin, 'data.download')),

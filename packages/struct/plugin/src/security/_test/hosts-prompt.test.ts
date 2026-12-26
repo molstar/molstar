@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createSecurity } from '../../features/security/index.js';
 import { SecurityConfigDefaults } from '../config.js';
 import { describeHosts, HostsPromptModel, unconfirmedHosts } from '../hosts-prompt.js';
@@ -14,6 +14,12 @@ import { appSecurityDefaults, readPolicy } from '../policy.js';
 
 const app = appSecurityDefaults();
 const listed = readPolicy({ ...app, file: { ...app.file, hosts: ['files.rcsb.org'] } });
+
+/** The model with somebody to ask: what draws its request follows it. */
+const asked = (m: HostsPromptModel) => {
+  m.pending.subscribe(() => {});
+  return m;
+};
 
 const locations = [
   { location: 'https://files.rcsb.org/1cbs.cif', what: 'structure' },
@@ -42,7 +48,7 @@ describe('F-SEC-2: the prompt model', () => {
   const hosts = [{ host: 'models.example.org', reads: [{ what: 'structure', count: 2 }] }];
 
   it('EC-282: asks once for the whole file; Allow once allows its hosts for this open', async () => {
-    const m = new HostsPromptModel();
+    const m = asked(new HostsPromptModel());
     const answer = m.ask(hosts, { file: 'https://example.org/s.molx' });
     const pending = m.pending.value!;
     expect(pending).toMatchObject({ file: 'https://example.org/s.molx', summary: 'models.example.org: 2 structures' });
@@ -56,14 +62,14 @@ describe('F-SEC-2: the prompt model', () => {
   });
 
   it('EC-282: Cancel opens nothing', async () => {
-    const m = new HostsPromptModel();
+    const m = asked(new HostsPromptModel());
     const answer = m.ask(hosts);
     m.answer(m.pending.value!.id, 'cancel');
     expect(await answer).toEqual({ cancelled: true });
   });
 
   it('requests wait in order; a stale answer does nothing', async () => {
-    const m = new HostsPromptModel();
+    const m = asked(new HostsPromptModel());
     const a = m.ask(hosts, { file: 'a' });
     const b = m.ask(hosts, { file: 'b' });
     expect(m.pending.value?.file).toBe('a');
@@ -77,7 +83,7 @@ describe('F-SEC-2: the prompt model', () => {
   });
 
   it('a settled request lets go of its signal listener', async () => {
-    const m = new HostsPromptModel();
+    const m = asked(new HostsPromptModel());
     const ac = new AbortController();
     let listeners = 0;
     const add = ac.signal.addEventListener.bind(ac.signal);
@@ -92,7 +98,7 @@ describe('F-SEC-2: the prompt model', () => {
   });
 
   it('nothing to ask resolves at once; an aborted open and disposal cancel', async () => {
-    const m = new HostsPromptModel();
+    const m = asked(new HostsPromptModel());
     expect(await m.ask([])).toEqual({ allowed: new Set() });
     const ac = new AbortController();
     const a = m.ask(hosts, { signal: ac.signal });
@@ -105,12 +111,70 @@ describe('F-SEC-2: the prompt model', () => {
   });
 });
 
+describe('F-SEC-2: with nobody to ask', () => {
+  const hosts = [{ host: 'models.example.org', reads: [{ what: 'structure', count: 2 }] }];
+
+  it('the answer is no, at once; no too for what waits as the last prompt goes', async () => {
+    const m = new HostsPromptModel();
+    expect(await m.ask(hosts)).toEqual({ cancelled: true, unasked: true });
+    const prompts = [m.pending.subscribe(() => {}), m.pending.subscribe(() => {})];
+    const waits = m.ask(hosts);
+    prompts[0].unsubscribe();
+    m.left();
+    expect(m.pending.value).toBeDefined();
+    prompts[1].unsubscribe();
+    m.left();
+    expect(await waits).toEqual({ cancelled: true, unasked: true });
+    expect(m.pending.value).toBeUndefined();
+  });
+
+  it('who asked in its own way stops: a prompt on the screen takes it over, else it is answered no', async () => {
+    const m = new HostsPromptModel();
+    let visible = true;
+    m.drawn(() => visible);
+    const shown = vi.fn();
+    m.shown.listen(shown);
+    const stop = m.pending.listen(() => {});
+    const over = m.ask(hosts);
+    expect(shown).toHaveBeenCalledTimes(1);
+    stop();
+    await vi.waitFor(() => expect(shown).toHaveBeenCalledTimes(2));
+    m.answer(m.shown.value!.id, 'allow');
+    expect(await over).toMatchObject({ allowed: expect.any(Set) });
+    // one that follows it in its place, and an answer given as it stopped, come first
+    visible = false;
+    const first = m.pending.subscribe(() => {});
+    const waits = m.ask(hosts);
+    first.unsubscribe();
+    const next = m.pending.subscribe(() => {});
+    await new Promise((r) => setTimeout(r, 5));
+    expect(m.pending.value).toBeDefined();
+    next.unsubscribe();
+    expect(await waits).toEqual({ cancelled: true, unasked: true });
+  });
+
+  it('it names the hosts and the option that allows them', async () => {
+    const config = SecurityConfigDefaults().security;
+    const part = createSecurity({
+      config: { ...config, host: 'app', app: { ...app, file: { ...app.file, hosts: ['files.rcsb.org'] } } },
+    });
+    await expect(part.fileScope(locations)).rejects.toMatchObject({
+      code: 'struct.security.host-unconfirmed',
+      message:
+        'Nothing opened: the file reads from models.example.org, maps.example.org, and nobody is here to ask (allowed by listing models.example.org, maps.example.org in config.security.app.file.hosts, or ' +
+        "config.security.app.file.hosts: 'any', or config.security.app.file.unknownHosts: 'allow')",
+    });
+    part.dispose();
+  });
+});
+
 describe('F-SEC-2: an open asks before anything changes', () => {
   it('EC-282: fileScope asks once for the file hosts and returns the scope its reads run in', async () => {
     const config = SecurityConfigDefaults().security;
     const part = createSecurity({
       config: { ...config, host: 'app', app: { ...app, file: { ...app.file, hosts: ['files.rcsb.org'] } } },
     });
+    asked(part.hostsPrompt);
     const scope = part.fileScope(locations, { file: 'https://example.org/s.molx?sig=1' });
     const pending = part.hostsPrompt.pending.value!;
     expect(pending.file).toBe('https://example.org/s.molx?…');

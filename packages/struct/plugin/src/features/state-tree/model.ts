@@ -14,6 +14,7 @@ import type { PluginContext } from '@molstar/engine/context';
 import type { EngineDataChange } from '../../engine/bridge.js';
 import type { Ref } from '../../models/scene-types.js';
 import { type SelectableNode, selectNodes } from './selector.js';
+import { redactText } from '../../security/text.js';
 
 export interface StateNode extends SelectableNode {
   readonly depth: number;
@@ -67,7 +68,7 @@ export class StateTreeModel {
           ref: child,
           parent: ref === state.tree.root.ref ? undefined : ref,
           kind: this.sceneKind(child) ?? 'cell',
-          label: this.sceneLabel(child) ?? cell.obj?.label ?? t.transformer.id,
+          label: this.sceneLabel(child) ?? redactText(cell.obj?.label ?? t.transformer.id),
           transformer: t.transformer.id,
           tags: t.tags ?? [],
           hidden: !!cell.state.isHidden,
@@ -75,7 +76,7 @@ export class StateTreeModel {
           decorator: !!t.transformer.definition.isDecorator,
           depth,
           status,
-          ...(cell.status === 'error' && cell.errorText ? { error: cell.errorText } : {}),
+          ...(cell.status === 'error' && cell.errorText ? { error: redactText(cell.errorText) } : {}),
           collapsed: !!cell.state.isCollapsed,
           ghost: !!cell.state.isGhost,
           children: kids(child),
@@ -94,6 +95,16 @@ export class StateTreeModel {
   get(ref: Ref): StateNode | undefined {
     void this.nodes;
     return this.#cache!.byRef.get(ref);
+  }
+
+  /** Whether the tree has a node, read off the engine's cells: asked on a write by who follows a few, no node list made. */
+  has(ref: Ref): boolean {
+    const state = this.engine().state.data;
+    return (
+      ref !== state.tree.root.ref &&
+      state.cells.has(ref) &&
+      !transientCells(state)?.isTransient(state.tree.transforms.get(ref))
+    );
   }
 
   /** The nodes a selector matches (plugin › Tools › State tree, Selectors). */

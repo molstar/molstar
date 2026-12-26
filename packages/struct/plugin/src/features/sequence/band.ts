@@ -6,7 +6,7 @@
 
 // The band's settings (plugin › Sequence, Band): per structure the chains shown, apart or together, the tracks and the
 // letters' colors (the document's: the `sequence-bands` checkpoint level, so undone; a change re-describes the
-// structure the band shows), and the view's style and legend (never saved). Eager and small: Seq* loads only when the
+// structure the band shows), and the view's style, legend and lens (never saved). Eager and small: Seq* loads only when the
 // band shows something.
 
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
@@ -17,7 +17,10 @@ import type { StructCommand } from '../../commands/types.js';
 import { optional, sameValue, Unchanged } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
-import type { SequenceTrackProvider, StructFeatureContext } from '../../spec.js';
+import { oneLine } from '../../security/text.js';
+import type { Numbering } from '../../selection/words.js';
+import type { SequenceTrackContext, SequenceTrackProvider, StructFeatureContext } from '../../spec.js';
+import { untilStopped } from './stopped.js';
 /** The command menu's group of the band's commands. */
 export const SequenceGroup = { id: 'sequence', title: 'Sequence', icon: 'sequence' } as const;
 
@@ -27,6 +30,12 @@ export const SequenceGroup = { id: 'sequence', title: 'Sequence', icon: 'sequenc
  */
 export const BandTracks = { ruler: 'ruler', letters: 'letters', secondary: 'secondary' } as const;
 export type BandTrack = keyof typeof BandTracks;
+
+/**
+ * The height of a row with nothing drawn in it (plugin › Sequence › Tracks), px: a built-in track with no data (a
+ * nucleic acid's secondary structure), and a track whose part or data is on its way, as tall as the row it becomes.
+ */
+export const EmptyRowPx = { builtIn: 20, coming: 32 } as const;
 
 /** How the band shows one structure: a document setting (the `sequence-bands` checkpoint level). */
 export interface SequenceBand {
@@ -82,6 +91,23 @@ export const DefaultBand: SequenceBand = {
   kinds: DefaultKinds,
 };
 
+/**
+ * The band's lens (plugin › Sequence, Lens): the residues at the pointer drawn large over the tracks while these are too
+ * small to read. The view's, never saved.
+ */
+export interface SequenceLens {
+  readonly on: boolean;
+  /** At the pointer, or in a row of its own under the tracks. */
+  readonly place: 'pointer' | 'under';
+  /** The residues it shows; `auto`: 31 at the pointer, as many as fit under the tracks. */
+  readonly positions: number | 'auto';
+  /** What each track says at the residue pointed at, beside them. */
+  readonly values: boolean;
+}
+export const DefaultLens: SequenceLens = { on: true, place: 'pointer', positions: 'auto', values: true };
+/** The fewest and the most residues a lens shows. */
+const LensPositions = [5, 201] as const;
+
 /** `sequence.set-chains`: the structure (default the band's), its chains shown, apart or together. */
 export interface SequenceChains {
   readonly structure?: Ref;
@@ -98,11 +124,16 @@ export interface BandHost {
   readonly source: ReadonlyState<'structure' | 'svs' | undefined>;
   readonly style: State<SequenceStyle>;
   readonly legend: State<boolean>;
+  readonly lens: State<SequenceLens>;
+  readonly numbering: State<Numbering>;
   band(structure: Ref): SequenceBand;
-  setBands(bands: ReadonlyMap<Ref, SequenceBand>): void;
+  /** A structure's band, by a command: what a person changed in it that the command says otherwise goes. */
+  setBand(structure: Ref, band: SequenceBand): void;
   readonly bands: ReadonlyState<ReadonlyMap<Ref, SequenceBand>>;
-  /** Describes a structure the band shows again (its runtime's), when it shows it. */
-  redescribe(structure: Ref): Promise<void>;
+  /** Describes a structure the band shows again (its runtime's), when it shows it; `retry`: a failed track with it. */
+  redescribe(structure: Ref, retry?: string): Promise<void>;
+  /** Whether a track of the structure is left out: it could not be read or drawn. */
+  trackFailed(structure: Ref, track: string): boolean;
 }
 
 const Styles: readonly SequenceStyle[] = ['none', 'text', 'compact', 'tracks'];
@@ -130,6 +161,31 @@ export function bandTracks(
     ...(Object.keys(BandTracks) as BandTrack[]).map((id) => ({ id, label: BuiltInTrackLabels[id] })),
     ...(ctx.sequenceTracks ?? []).map((t) => ({ id: t.id, label: t.label, provider: t })),
   ];
+}
+
+/** What a track is asked for (plugin › Sequence › Tracks): a structure, its data, the plugin's models. */
+export const trackContext = (ctx: Pick<StructFeatureContext, 'models'>, structure: Ref): SequenceTrackContext => ({
+  structure,
+  data: ctx.models.scene.structureData(structure),
+  models: ctx.models,
+});
+
+/** Whether a structure has what a track draws: true, or why not (a provider that throws: its reason). */
+export function trackApplies(provider: SequenceTrackProvider | undefined, at: SequenceTrackContext): true | string {
+  try {
+    const applies = provider?.applies?.(at) ?? true;
+    return applies === false ? `${provider!.label} has nothing to show for this structure` : applies;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+}
+
+/** The tracks to offer for a structure (`models.sequence.tracksOf`): those that apply to it, and those shown. */
+export function tracksFor(ctx: Pick<StructFeatureContext, 'sequenceTracks' | 'models'>, ref: Ref, band: SequenceBand) {
+  const at = trackContext(ctx, ref);
+  return bandTracks(ctx)
+    .filter((t) => band.tracks.includes(t.id) || trackApplies(t.provider, at) === true)
+    .map(({ id, label }) => ({ id, label }));
 }
 
 /**
@@ -169,7 +225,11 @@ const NoChains: readonly SequenceChain[] = [];
 
 export function polymerChainList(ctx: StructFeatureContext, ref: Ref): readonly SequenceChain[] {
   const s = ctx.models.scene.structureData(ref);
-  if (!s) return NoChains;
+  return s ? polymerChainsOf(s) : NoChains;
+}
+
+/** The same of a structure's data (one being built is not in the scene yet). */
+export function polymerChainsOf(s: Structure): readonly SequenceChain[] {
   const cached = ChainLists.get(s);
   if (cached) return cached;
   const out: SequenceChain[] = [];
@@ -186,7 +246,7 @@ export function polymerChainList(ctx: StructFeatureContext, ref: Ref): readonly 
     out.push({
       id,
       auth: u.model.atomicHierarchy.chains.auth_asym_id.value(c),
-      entity: description || `Entity ${u.model.entities.data.id.value(e)}`,
+      entity: oneLine(description) || `Entity ${u.model.entities.data.id.value(e)}`,
     });
   }
   ChainLists.set(s, out);
@@ -200,6 +260,10 @@ function polymerChains(ctx: StructFeatureContext, ref: Ref): Set<string> {
 
 export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): StructCommand[] {
   const trackNames = bandTracks(ctx).map((t) => t.id);
+  const labels = new Map(bandTracks(ctx).map((t) => [t.id, t.label] as const));
+  /** A track in a message: its name as the rows say it, never its id. */
+  const named = (track: string) => `'${labels.get(track) ?? track}'`;
+  const providers = new Map((ctx.sequenceTracks ?? []).map((t) => [t.id, t] as const));
   /** A lazy extension's tracks are loaded with it before a band shows them (plugin › Sequence › Tracks). */
   const owners = new Map((ctx.sequenceTracks ?? []).flatMap((t) => (t.owner ? [[t.id, t.owner] as const] : [])));
   const ensure = async (tracks: readonly string[]) => {
@@ -219,9 +283,7 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
   const write = async (ref: Ref, next: SequenceBand, message: string) => {
     const h = host();
     if (sameValue(next, h.band(ref))) return Unchanged('The band is already so');
-    const bands = new Map(h.bands.value);
-    bands.set(ref, next);
-    h.setBands(bands);
+    h.setBand(ref, next);
     await h.redescribe(ref);
     return { changed: true, message };
   };
@@ -268,12 +330,28 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     title: 'Add track',
     params: () => ({ ...structureParam, track: PD.Text('ruler') }),
     check: trackCheck,
-    async run(args) {
+    async run(args, run, signal) {
       const ref = structureOf(args.structure);
+      const has = host().band(ref).tracks.includes(args.track);
+      // one the band has and left out (its data could not be read) is tried again: its issue's Retry
+      const failed = has && host().trackFailed(ref, args.track);
+      if (has && !failed) return Unchanged(`The track ${named(args.track)} is shown already`);
+      await untilStopped(ensure([args.track]), signal);
+      // what it draws: there, or read now, in this run's scope; one that cannot be leaves the band as it is
+      const provider = providers.get(args.track);
+      const at = trackContext(ctx, ref);
+      const applies = trackApplies(provider, at);
+      if (applies !== true) throw codedError('struct.properties.not-applicable', applies);
+      const reading = provider?.prepare?.({ ...at, assets: run.assets ?? ctx.engine.managers.asset, signal });
+      await untilStopped(reading, signal);
+      if (failed) {
+        await host().redescribe(ref, args.track);
+        if (host().trackFailed(ref, args.track))
+          throw codedError('struct.properties.failed', `The track ${named(args.track)} could not be drawn`);
+        return { changed: false, message: `Read the track ${named(args.track)}` };
+      }
       const band = host().band(ref);
-      if (band.tracks.includes(args.track)) return Unchanged(`The ${args.track} track is shown already`);
-      await ensure([args.track]);
-      return write(ref, { ...band, tracks: [...band.tracks, args.track] }, `Added the ${args.track} track`);
+      return write(ref, { ...band, tracks: [...band.tracks, args.track] }, `Added the track ${named(args.track)}`);
     },
   };
 
@@ -286,9 +364,9 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     async run(args) {
       const ref = structureOf(args.structure);
       const band = host().band(ref);
-      if (!band.tracks.includes(args.track)) return Unchanged(`The ${args.track} track is not shown`);
+      if (!band.tracks.includes(args.track)) return Unchanged(`The track ${named(args.track)} is not shown`);
       const tracks = band.tracks.filter((t) => t !== args.track);
-      return write(ref, { ...band, tracks }, `Removed the ${args.track} track`);
+      return write(ref, { ...band, tracks }, `Removed the track ${named(args.track)}`);
     },
   };
 
@@ -303,10 +381,10 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
         ? `No track ${unknown.map((t) => `'${t}'`).join(', ')} (${trackNames.join(', ')})`
         : undefined;
     },
-    async run(args) {
+    async run(args, _run, signal) {
       const ref = structureOf(args.structure);
       const tracks = [...new Set(args.tracks)];
-      await ensure(tracks);
+      await untilStopped(ensure(tracks), signal);
       const n = `${tracks.length} track${tracks.length === 1 ? '' : 's'}`;
       return write(ref, { ...host().band(ref), tracks }, `The band shows ${n}`);
     },
@@ -414,6 +492,56 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
+  const setLens: StructCommand<Partial<SequenceLens>> = {
+    ...view,
+    id: 'sequence.set-lens',
+    title: 'Sequence lens',
+    params: () => ({
+      on: optional(PD.Boolean(true)),
+      place: optional(PD.Select<SequenceLens['place']>('pointer', PD.arrayToOptions(['pointer', 'under']))),
+      positions: optional(PD.Value<number | 'auto'>('auto')),
+      values: optional(PD.Boolean(true)),
+    }),
+    check({ positions: n }) {
+      const [min, max] = LensPositions;
+      return n === undefined || n === 'auto' || (Number.isInteger(n) && (n as number) >= min && (n as number) <= max)
+        ? undefined
+        : `A lens shows ${min} to ${max} residues, or 'auto'`;
+    },
+    async run(args) {
+      const { lens } = host();
+      const was = lens.value;
+      const next: SequenceLens = {
+        on: args.on ?? was.on,
+        place: args.place ?? was.place,
+        positions: args.positions ?? was.positions,
+        values: args.values ?? was.values,
+      };
+      if (sameValue(was, next)) return Unchanged('The lens is so already');
+      lens.set(next);
+      return { changed: true, message: next.on ? (was.on ? 'Lens changed' : 'Lens on') : 'Lens off' };
+    },
+  };
+
+  const setNumbering: StructCommand<{ numbering: Numbering }> = {
+    ...view,
+    id: 'sequence.set-numbering',
+    title: 'Sequence numbers',
+    params: () => ({ numbering: PD.Select<Numbering>('label', PD.arrayToOptions(['label', 'auth'])) }),
+    async run(args) {
+      const { numbering: n, source } = host();
+      const words = args.numbering === 'auth' ? "the author's numbers" : 'the place in the sequence';
+      // a loaded SeqViewSpec's rulers count as it says: kept for the next structure's
+      const other =
+        source.value === 'svs'
+          ? `The loaded SeqViewSpec’s rulers count as it says; a structure’s sequence shows ${words}`
+          : undefined;
+      if (n.value === args.numbering) return Unchanged(other ?? `The ruler shows ${words} already`);
+      n.set(args.numbering);
+      return { changed: true, message: other ?? `The ruler shows ${words}` };
+    },
+  };
+
   const follow: StructCommand<{ on: boolean }> = {
     ...view,
     id: 'sequence.follow',
@@ -437,5 +565,18 @@ export function bandCommands(ctx: StructFeatureContext, host: () => BandHost): S
     },
   };
 
-  return [setChains, setKinds, setEverything, addTrack, removeTrack, setTracks, setColors, setStyle, setLegend, follow];
+  return [
+    setChains,
+    setKinds,
+    setEverything,
+    addTrack,
+    removeTrack,
+    setTracks,
+    setColors,
+    setStyle,
+    setLegend,
+    setLens,
+    setNumbering,
+    follow,
+  ];
 }

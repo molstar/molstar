@@ -11,12 +11,14 @@
 // runs a gesture's command (plugin › Events › Bindings). The keys are the `keys` feature's (plugin › Keys), the tools
 // the `tools` feature's (plugin › Tools › Tool mode).
 
+import { derive } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { HistoryModel, HistoryRefusal, UndoResult } from '@molstar/ui/history/history-model';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import { PointerBindings } from '../../events/bindings.js';
 import type { Checkpoint } from '../../commands/checkpoint.js';
+import type { LoadsModel } from '../../commands/loads.js';
 import type { StructCommand, StructCommandReturn } from '../../commands/types.js';
 import { codedError, type StructCode } from '../../reporting/errors.js';
 import type { StructFeature } from '../../spec.js';
@@ -53,7 +55,7 @@ function moved(history: HistoryModel<Checkpoint>, r: UndoResult, verb: string): 
 }
 
 /** The core's commands over the plugin's history. */
-export function historyCommands(history: HistoryModel<Checkpoint>): StructCommand[] {
+export function historyCommands(history: HistoryModel<Checkpoint>, loads: LoadsModel): StructCommand[] {
   const undo: StructCommand = {
     id: 'history.undo',
     title: 'Undo',
@@ -61,9 +63,16 @@ export function historyCommands(history: HistoryModel<Checkpoint>): StructComman
     effect: 'history',
     shortcut: { key: 'z', mod: true },
     icon: 'undo-2',
-    when: () => historyRefusal(history, history.undoBlocked.value) ?? true,
-    whenChanged: history.undoBlocked,
-    run: async () => moved(history, await history.undo(), 'Undid'),
+    // (a load that is read is the last thing done: stopped, no step, plugin › Loading › A load under way)
+    when: () => (loads.undoes ? true : (historyRefusal(history, history.undoBlocked.value) ?? true)),
+    whenChanged: derive([history.undoBlocked, loads.state], () => ({})),
+    run: async (_args, _ctx, _signal, options) => {
+      // (what a run takes back is its own step)
+      const load = options.quiet ? undefined : loads.undoes;
+      if (!load) return moved(history, await history.undo(), 'Undid');
+      loads.cancel(load.id);
+      return { message: `Stopped loading ${load.label}`, changed: false };
+    },
   };
   const redo: StructCommand = {
     id: 'history.redo',
@@ -160,6 +169,6 @@ export const KeepLight: StructBehavior<BehaviorParams<'core.behavior.keep-light'
 export const Core: StructFeature = {
   id: 'core',
   title: 'Core',
-  commands: (ctx) => historyCommands(ctx.models.history),
+  commands: (ctx) => historyCommands(ctx.models.history, ctx.models.loads),
   behaviors: [KeepLight, PointerBindings],
 };

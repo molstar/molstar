@@ -9,10 +9,10 @@
 // settle or rollback in one flush. With no key open, the committed value as it is (no copy).
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { Transactions } from '@molstar/ui/commands/transactions';
+import type { Transaction, Transactions, TxField } from '@molstar/ui/commands/transactions';
 import { keepSame } from '@molstar/ui/forms/params-form';
-import { parsePath, withValueAt } from '@molstar/ui/forms/params-paths';
-import type { Ref } from './scene-types.js';
+import { parsePath, valueAt, withValueAt } from '@molstar/ui/forms/params-paths';
+import type { Ref, SceneNode } from './scene-types.js';
 
 /**
  * `committed` with every optimistic value under `prefix` laid over by `apply` (which copies only the records on the
@@ -116,6 +116,31 @@ export function partedAt(a: unknown, b: unknown): { keys: string[]; value: unkno
  */
 export const cellKey = (ref: Ref, path: string) => `cell:${ref}/${path}`;
 
+/** What an edit's key begins with where it is of a thing of the scene (`<area>:<ref>…`), not of the app or a person. */
+const SceneAreas: ReadonlySet<string> = new Set([
+  'cell',
+  'cut',
+  'density',
+  'frames',
+  'layer',
+  'measurement',
+  'particles',
+  'pose',
+]);
+
+/** Whether an edit is of a thing of the scene: dropped when the scene is another (plugin › Models › Overlay). */
+export const isSceneEdit = (key: string): boolean => SceneAreas.has(key.slice(0, key.indexOf(':')));
+
+/** The kinds of a picture, and the command each edits its params through (`{ ref, path, value }`). */
+const Updates: Partial<Record<string, string>> = {
+  representation: 'representation.update',
+  'volume-representation': 'volume.set-representation',
+  'particles-representation': 'particles.set-representation',
+};
+
+/** The command a node's param is edited through (`editParam`): its kind's, an extension's node its own; or none. */
+export const updateOf = (node: SceneNode): string | undefined => Updates[node.kind] ?? node.update;
+
 /**
  * A node's params with each open transaction on `cell:<ref>/<path>` laid over (plugin › Models › Overlay): what
  * `scene.read-node` returns and a form loads. `params` itself while none is open; only the records on a key's path
@@ -132,4 +157,65 @@ export function composeCell(transactions: Transactions | undefined, ref: Ref, pa
     out = withValueAt(out, parsePath(path), v);
   }
   return out;
+}
+
+/**
+ * A transaction seen through a mapping (a form's row over a model's field, or a part of one: a cut's scale, a pose's
+ * turn): the row's value in, the field's out; its key, phase, gesture and outcome the field's (ui commands §4.8).
+ */
+export function through<T, U>(tx: Transaction<T>, to: (u: U) => T, from: (t: T) => U): Transaction<U> {
+  return {
+    get key() {
+      return tx.key;
+    },
+    get gesture() {
+      return tx.gesture;
+    },
+    get base() {
+      return from(tx.base);
+    },
+    get value() {
+      return from(tx.value);
+    },
+    get committed() {
+      return from(tx.committed);
+    },
+    get phase() {
+      return tx.phase;
+    },
+    update: (u) => tx.update(to(u)),
+    commit: () => tx.commit(),
+    cancel: (reason) => tx.cancel(reason),
+    outcome: tx.outcome,
+  };
+}
+
+/** `through` for a field (`transactions.field`). */
+export function fieldThrough<T, U>(field: TxField<T>, to: (u: U) => T, from: (t: T) => U): TxField<U> {
+  return { ...field, value: derive(field.value, from), onChange: (u) => field.onChange(to(u)) };
+}
+
+/** A form path inside a param that is one value, whole: how its part is read from it and set in it. */
+export interface PartOfParam {
+  /** The param's own path. */
+  readonly of: string;
+  get(whole: unknown): unknown;
+  /** The whole with the part set; as it is when the part is of another case. */
+  set(whole: unknown, part: unknown): unknown;
+}
+
+const Theme = 'colorTheme';
+/**
+ * The color theme's part at a form path (`colorTheme:uniform/value`), none for any other path. Why one key for the
+ * theme: a color is changed in a form's row, by a swatch, by a page's own control (plugin › Values), and what was asked
+ * in one must show in the others.
+ */
+export function partOf(path: string): PartOfParam | undefined {
+  if (!path.startsWith(`${Theme}:`)) return undefined;
+  const steps = parsePath(path);
+  return {
+    of: Theme,
+    get: (whole) => valueAt({ [Theme]: whole }, steps),
+    set: (whole, part) => withValueAt({ [Theme]: whole }, steps, part)[Theme],
+  };
 }

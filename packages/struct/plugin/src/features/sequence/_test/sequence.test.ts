@@ -43,7 +43,11 @@ const bytesOf = (name: string) => new Uint8Array(readFileSync(new URL(name, Exam
 const file = (name: string) => ({ name: name.split('/').pop()!, bytes: bytesOf(name) });
 
 let p: StructPluginInternals | undefined;
+/** Lets a held chunk arrive: a dispose waits for the runs in flight. */
+let release: (() => void) | undefined;
 afterEach(async () => {
+  release?.();
+  release = undefined;
   vi.useRealTimers();
   await p?.dispose();
   p = undefined;
@@ -165,6 +169,31 @@ describe('the sequence feature', () => {
     const seqId = u.model.atomicHierarchy.residues.label_seq_id.value(u.residueIndex[u.elements[0]]);
     const shown = v.hover.location();
     expect(shown?.parts.map((p) => [p.system, [...p.ranges]])).toEqual([[b.address, [seqId - 1, seqId]]]);
+    // what an open menu is about stays lit over the hover, and gives it back
+    const parts = () => v.hover.location()?.parts.map((p) => [p.system, [...p.ranges]]) ?? [];
+    const target = { structures: [ref], select: { address: `label:${a.chain}:${at + 1}` } };
+    await q.commands.run('highlight.set', { channel: 'menu', target });
+    expect(parts()).toEqual([[a.address, [at, at + 1]]]);
+    hoverAtom(q, s, unit, 9);
+    await q.settle();
+    expect(parts()).toEqual([[a.address, [at, at + 1]]]);
+    await q.commands.run('highlight.clear', { channel: 'menu' });
+    expect(parts()[0]?.[0]).toBe(b.address);
+  });
+
+  it('a hover that stands when the link is made is lit on the band', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const other = await load1tup(q);
+    await q.commands.run('sequence.show', { structure: other });
+    await q.settle();
+    const v = viewerOf(q);
+    await q.commands.run('hover.set', { target: `@${ref}: label:C:20`, surface: 'command' });
+    expect(v.hover.location()).toBeUndefined();
+    await q.commands.run('sequence.show', { structure: ref });
+    await q.settle();
+    const c = v.view.resolved.value!.sections[0].blocks!.find((b) => b.label === 'C')!.axis.system;
+    expect(v.hover.location()?.parts.map((x) => [x.system, [...x.ranges]])).toEqual([[c, [19, 20]]]);
   });
 
   it("lights the marks (a PAE box's ranges) on their channels in the look's tones, the primary where both", async () => {
@@ -264,6 +293,157 @@ describe('the sequence feature', () => {
     expect(q.models.focus.structure.value).toBe(ref);
     const focused = reader(q).resolveLoci(q.models.focus.current.value!.target).loci.get(ref)!;
     expect(firstResidue(focused)).toEqual([a.chain, at + 6]);
+  });
+
+  describe('asked again while its chunk loads', () => {
+    /** A structure loaded with the band's show of it waiting for the chunk; `open` lets the chunk arrive. */
+    async function held() {
+      const q = await make();
+      const drawn: unknown[] = [];
+      q.models.sequence.structure.listen((v) => void drawn.push(v));
+      const model = q.models.sequence as unknown as { make(): Promise<unknown> };
+      const make0 = model.make.bind(model);
+      let open!: () => void;
+      const gate = new Promise<void>((r) => (open = release = r));
+      vi.spyOn(model, 'make').mockImplementation(() => gate.then(make0));
+      const loaded = await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1tup.bcif')] }));
+      const ref = loaded.structures[0];
+      return { q, ref, drawn, open };
+    }
+    const show = (q: StructPlugin, structure: string | null) => q.commands.run('sequence.show', { structure });
+
+    it('hidden: it answers at once and the band never appears', async () => {
+      const { q, drawn, open } = await held();
+      const r = await show(q, null);
+      open();
+      await q.settle();
+      expect(drawn).toEqual([]);
+      expect([r.ok, r.result?.changed]).toEqual([true, true]);
+      expect(q.models.sequence.asked.value).toBeUndefined();
+    });
+
+    it('hidden, then shown: shown once, and what waited first says it did nothing', async () => {
+      const { q, ref, drawn, open } = await held();
+      const first = show(q, ref);
+      await show(q, null);
+      const last = show(q, ref);
+      open();
+      expect([(await first).result?.changed, (await last).result?.changed]).toEqual([false, true]);
+      await q.settle();
+      expect(drawn).toEqual([ref]);
+    });
+
+    it('shown, hidden, shown with no wait between: shown', async () => {
+      const { q, ref, open } = await held();
+      open();
+      await q.settle();
+      await Promise.all([show(q, null), show(q, ref)]);
+      expect(q.models.sequence.structure.value).toBe(ref);
+      await Promise.all([show(q, ref), show(q, null)]);
+      expect(q.models.sequence.structure.value).toBeUndefined();
+      expect(q.models.sequence.asked.value).toBeUndefined();
+    });
+  });
+
+  it('a focus cleared returns the band to where it was; one that moved off the structure too; one lost moves nothing', async () => {
+    const q = await make();
+    const ref = await load1tup(q);
+    const v = viewerOf(q);
+    v.resize(1000);
+    await v.settle();
+    const [a] = proteins(v);
+    const section = v.view.resolved.value!.sections[0].address;
+    const range = () => {
+      const r = v.view.get(section)!;
+      return [r.start, r.end];
+    };
+    const focus = async (i: number) => {
+      const n = a.observed[0] + i;
+      await ok(
+        q.commands.run('focus.set', { target: { select: { address: `${a.chain}:${n + 1}`, numbering: 'label' } } }),
+      );
+    };
+    v.view.setRange(section, 20, 400);
+    const before = range();
+    await focus(10);
+    await focus(120);
+    expect(range()).not.toEqual(before);
+    await ok(q.commands.run('focus.clear', {}));
+    expect(range()).toEqual(before);
+    // back in the band focuses nothing again in 3D
+    v.view.back();
+    await q.settle();
+    expect(q.models.focus.current.value).toBeUndefined();
+    expect(range()).toEqual(before);
+    // moved by hand since: kept
+    await focus(10);
+    v.view.pan(section, 7);
+    const moved = range();
+    await ok(q.commands.run('focus.escape', {}));
+    expect(range()).toEqual(moved);
+    // lost with its structure's version (a switch): nothing moves, then or later
+    await focus(120);
+    const at = range();
+    const state = q.models.focus.state!;
+    q.models.focus.set({ ...state, versions: [{ models: [] } as never] }, () => 'switched');
+    q.models.focus.clear(state.target);
+    expect(range()).toEqual(at);
+    // moved to another structure: a clear for this one
+    v.view.setRange(section, 20, 400);
+    await focus(10);
+    q.models.focus.set({ ...state, structure: 'other' as never, structures: ['other' as never] }, () => 'other');
+    expect(range()).toEqual(before);
+    expect(q.models.sequence.structure.value).toBe(ref);
+  });
+
+  it('a focus in a structure the band does not show turns the band to it and zooms it', async () => {
+    const q = await make();
+    const a = await load1tup(q);
+    const b = (await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1crn.cif')] }))).structures[0];
+    await q.settle();
+    await ok(q.commands.run('sequence.show', { structure: a }));
+    await q.settle();
+    const v = viewerOf(q);
+    v.resize(400);
+    await v.settle();
+    await ok(q.commands.run('focus.set', { target: { structures: [b], select: { address: 'A:20' } } }));
+    await q.settle();
+    await v.settle();
+    expect(q.models.sequence.structure.value).toBe(b);
+    const range = () => {
+      const r = v.view.get(v.view.resolved.value!.sections[0].address)!;
+      return r.end - r.start;
+    };
+    expect(range()).toBeLessThan(30);
+    await ok(q.commands.run('focus.clear', {}));
+    expect(range()).toBe(46);
+  });
+
+  it('a structure loaded while focused: the focus stays, and its end returns the band', async () => {
+    const q = await make();
+    const crn = (await ok<LoadResult>(q.commands.run('data.load-files', { files: [file('1crn.cif')] }))).structures[0];
+    await q.settle();
+    const v = viewerOf(q);
+    v.resize(400);
+    await v.settle();
+    const range = () => {
+      const r = v.view.get(v.view.resolved.value!.sections[0].address)!;
+      return Math.round(r.end - r.start);
+    };
+    await ok(q.commands.run('focus.set', { target: { structures: [crn], select: { address: 'A:20' } } }));
+    expect(range()).toBeLessThan(30);
+    await load1tup(q);
+    await v.settle();
+    expect(q.models.focus.current.value).toBeDefined();
+    // the band shows the one loaded, whole: the zoom was the other's
+    expect(q.models.sequence.structure.value).not.toBe(crn);
+    expect(range()).toBeGreaterThan(20);
+    // shown again: at its focus, whose end returns it
+    await ok(q.commands.run('sequence.show', { structure: crn }));
+    await q.settle();
+    expect(range()).toBeLessThan(30);
+    await ok(q.commands.run('focus.clear', {}));
+    expect(range()).toBe(46);
   });
 
   it('a Seq* edit is a step of the plugin’s stack: undone by `history.undo`, redone by `history.redo`', async () => {
@@ -446,14 +626,21 @@ describe('the sequence feature', () => {
 });
 
 /** A SeqViewSpec naming 1TUP's chains A and B over two sequences of their length. */
-function svsOf1tup(name = '1TUP', range?: [number, number]) {
+function svsOf1tup(name = '1TUP', range?: [number, number], ruler?: string) {
   const b = createSeqSpec({ title: 'p53 core' });
-  const p53 = b.data.sequence('p53', { alphabet: 'protein', letters: 'X'.repeat(300) });
+  const p53 = b.data.sequence('p53', { alphabet: 'protein', letters: 'X'.repeat(300) }, (s) => {
+    if (ruler) s.numbering(ruler, { method: 'offset', by: 1000 });
+  });
   const complex = b.data.complex('tup', { name }, (c) => {
     c.unit('A', { of: p53, chain: 'A', ...(range ? { range } : {}) });
     c.unit('B', { of: p53, chain: 'B' });
   });
-  b.views.view('main', (v) => v.section('c', { of: complex }, (s) => s.track('l').layer('l', { type: 'letters' })));
+  b.views.view('main', (v) =>
+    v.section('c', { of: complex }, (s) => {
+      if (ruler) s.track('n').layer('n', { type: 'ruler', numbering: ruler });
+      return s.track('l').layer('l', { type: 'letters' });
+    }),
+  );
   return printJson(b.build());
 }
 
@@ -461,7 +648,8 @@ describe('data.load-svs', () => {
   it('a SeqViewSpec loads, one step, and links to the loaded structure its complex names', async () => {
     const q = await make();
     const ref = await load1tup(q);
-    const r = await q.commands.run('data.load-svs', { data: svsOf1tup() });
+    // named by the extended form of its id: the same entry
+    const r = await q.commands.run('data.load-svs', { data: svsOf1tup('pdb_00001tup') });
     expect(r.ok).toBe(true);
     await q.settle();
     expect(q.models.sequence.source.value).toBe('svs');
@@ -470,6 +658,25 @@ describe('data.load-svs', () => {
     // undone: the band shows 1TUP's description again
     await ok(q.commands.run('history.undo', {}));
     expect(q.models.sequence.source.value).toBe('structure');
+  });
+
+  it('a SeqViewSpec with a ruler of its own: the lens and a helix’s range as its ruler counts, whatever is set', async () => {
+    const q = await make();
+    await load1tup(q);
+    await ok(q.commands.run('data.load-svs', { data: svsOf1tup('1TUP', undefined, 'mine') }));
+    await q.settle();
+    const s = q.models.sequence;
+    const system = s.current!.view.resolved.value!.sections[0].blocks![0].axis.system;
+    const item = { key: 0, label: '0', start: 8, end: 13, kind: 'helix' };
+    const says = () =>
+      s.cells!.secondary({ track: 'secondary', type: 'secondary', system, position: 9, number: '', item });
+    const r = await q.commands.run('sequence.set-numbering', { numbering: 'auth' });
+    expect(r.message).toBe(
+      "The loaded SeqViewSpec’s rulers count as it says; a structure’s sequence shows the author's numbers",
+    );
+    expect(says()).toEqual({ text: 'Helix', note: '1008–1012' });
+    // where the lens is: Seq*'s own words, by that ruler
+    expect(s.where!({ system, start: 8, end: 13 })).toBeUndefined();
   });
 
   it('a SeqViewSpec matching nothing loaded loads anyway, says so, and links when the structure arrives (EC-59)', async () => {
@@ -534,5 +741,53 @@ describe('data.load-svs', () => {
     expect((bad as { detail?: { code?: string } }).detail?.code).toBe('struct.svs.invalid');
     const two = await q.commands.run('data.load-svs', { data: 'x', url: 'y' } as never);
     expect((two as { detail?: { code?: string } }).detail?.code).toBe('struct.data.source');
+  });
+});
+
+describe("a load's structure to come (plugin › Sequence, The band's structure)", () => {
+  const LigandOnly = `data_x
+_entity.id 1
+_entity.type non-polymer
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+HETATM 1 C C1 BEN A 1 . 0 0 0
+HETATM 2 C C2 BEN A 1 . 1.4 0 0
+`;
+  const watch = async () => {
+    const q = await make();
+    const { sequence, loads } = q.models;
+    const told: string[] = [];
+    const tell = () => {
+      const state = loads.state.value.at(-1)?.state ?? 'landed';
+      told.push(`${state}: ${sequence.coming.value ? 'coming' : sequence.structure.value ? 'shown' : 'none'}`);
+    };
+    sequence.coming.listen(tell);
+    sequence.structure.listen(tell);
+    return { q, told };
+  };
+
+  it('is told while it is built, and until the band shows it', async () => {
+    const { q, told } = await watch();
+    await load1tup(q);
+    expect(told).toEqual(['building: coming', 'landed: shown', 'landed: shown']);
+  });
+
+  it('is none for a structure with no polymer and for a load that nobody follows', async () => {
+    const { q, told } = await watch();
+    await ok(q.commands.run('data.load-data', { data: LigandOnly, format: 'mmcif' } as never));
+    await q.settle();
+    await ok(q.commands.run('sequence.follow', { on: false }));
+    await load1tup(q);
+    expect(told.filter((t) => t.endsWith('coming'))).toEqual([]);
   });
 });

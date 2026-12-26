@@ -1,0 +1,371 @@
+{
+  "kept": {
+    "shell": {
+      "version": 2,
+      "root": {
+        "kind": "split",
+        "id": "s1",
+        "dir": "row",
+        "children": [
+          {
+            "kind": "group",
+            "id": "g2",
+            "views": ["core.tab.scene"],
+            "active": "core.tab.scene",
+            "size": 300
+          },
+          {
+            "kind": "split",
+            "id": "s4",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "main",
+                "id": "main"
+              },
+              {
+                "kind": "group",
+                "id": "g3",
+                "views": ["core.tab.history"],
+                "active": "core.tab.history",
+                "size": 210
+              }
+            ]
+          },
+          {
+            "kind": "split",
+            "id": "s6",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "group",
+                "id": "right",
+                "views": [
+                  "core.tab.home",
+                  "core.tab.selection",
+                  "core.tab.state-tree",
+                  "core.tab.snapshots",
+                  "core.tab.animation",
+                  "core.tab.export",
+                  "core.tab.help"
+                ],
+                "active": "core.tab.home"
+              },
+              {
+                "kind": "group",
+                "id": "g5",
+                "views": ["core.tab.settings"],
+                "active": "core.tab.settings",
+                "size": 260
+              }
+            ],
+            "size": 340
+          }
+        ]
+      },
+      "windows": [],
+      "hidden": [],
+      "rail": true,
+      "seq": 7
+    }
+  },
+  "opened": {
+    "wide": {
+      "version": 2,
+      "root": {
+        "kind": "split",
+        "id": "s1",
+        "dir": "row",
+        "children": [
+          {
+            "kind": "group",
+            "id": "g2",
+            "views": ["core.tab.scene"],
+            "active": "core.tab.scene",
+            "size": 300
+          },
+          {
+            "kind": "split",
+            "id": "s4",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "main",
+                "id": "main"
+              },
+              {
+                "kind": "group",
+                "id": "g3",
+                "views": ["core.tab.history"],
+                "active": "core.tab.history",
+                "size": 210
+              }
+            ]
+          },
+          {
+            "kind": "split",
+            "id": "s6",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "group",
+                "id": "right",
+                "views": [
+                  "core.tab.home",
+                  "core.tab.selection",
+                  "core.tab.state-tree",
+                  "core.tab.snapshots",
+                  "core.tab.animation",
+                  "core.tab.export",
+                  "core.tab.help",
+                  "core.card.story",
+                  "ext.pane.pae"
+                ],
+                "active": "core.tab.home"
+              },
+              {
+                "kind": "group",
+                "id": "g5",
+                "views": ["core.tab.settings"],
+                "active": "core.tab.settings",
+                "size": 260
+              }
+            ],
+            "size": 340
+          }
+        ]
+      },
+      "windows": [],
+      "hidden": ["core.card.story", "ext.pane.pae"],
+      "rail": true,
+      "seq": 7
+    },
+    "narrow": {
+      "version": 2,
+      "root": {
+        "kind": "split",
+        "id": "s1",
+        "dir": "row",
+        "children": [
+          {
+            "kind": "group",
+            "id": "g2",
+            "views": ["core.tab.scene"],
+            "active": "core.tab.scene",
+            "size": 300
+          },
+          {
+            "kind": "split",
+            "id": "s4",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "main",
+                "id": "main"
+              },
+              {
+                "kind": "group",
+                "id": "g3",
+                "views": ["core.tab.history"],
+                "active": "core.tab.history",
+                "size": 210
+              }
+            ]
+          },
+          {
+            "kind": "split",
+            "id": "s6",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "group",
+                "id": "right",
+                "views": [
+                  "core.tab.home",
+                  "core.tab.selection",
+                  "core.tab.state-tree",
+                  "core.tab.snapshots",
+                  "core.tab.animation",
+                  "core.tab.export",
+                  "core.tab.help",
+                  "core.card.story",
+                  "ext.pane.pae"
+                ],
+                "active": "core.tab.home"
+              },
+              {
+                "kind": "group",
+                "id": "g5",
+                "views": ["core.tab.settings"],
+                "active": "core.tab.settings",
+                "size": 260
+              }
+            ],
+            "size": 220
+          }
+        ]
+      },
+      "windows": [],
+      "hidden": ["core.card.story", "ext.pane.pae"],
+      "rail": true,
+      "seq": 7
+    },
+    "compact": {
+      "version": 2,
+      "root": {
+        "kind": "split",
+        "id": "s1",
+        "dir": "row",
+        "children": [
+          {
+            "kind": "group",
+            "id": "g2",
+            "views": ["core.tab.scene"],
+            "active": "core.tab.scene",
+            "size": 180
+          },
+          {
+            "kind": "split",
+            "id": "s4",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "main",
+                "id": "main"
+              },
+              {
+                "kind": "group",
+                "id": "g3",
+                "views": ["core.tab.history"],
+                "active": "core.tab.history",
+                "size": 210
+              }
+            ]
+          },
+          {
+            "kind": "split",
+            "id": "s6",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "group",
+                "id": "right",
+                "views": [
+                  "core.tab.home",
+                  "core.tab.selection",
+                  "core.tab.state-tree",
+                  "core.tab.snapshots",
+                  "core.tab.animation",
+                  "core.tab.export",
+                  "core.tab.help",
+                  "core.card.story",
+                  "ext.pane.pae"
+                ],
+                "active": "core.tab.home"
+              },
+              {
+                "kind": "group",
+                "id": "g5",
+                "views": ["core.tab.settings"],
+                "active": "core.tab.settings",
+                "size": 260
+              }
+            ],
+            "size": 180
+          }
+        ]
+      },
+      "windows": [],
+      "hidden": ["core.card.story", "ext.pane.pae"],
+      "rail": true,
+      "seq": 7
+    },
+    "wide again": {
+      "version": 2,
+      "root": {
+        "kind": "split",
+        "id": "s1",
+        "dir": "row",
+        "children": [
+          {
+            "kind": "group",
+            "id": "g2",
+            "views": ["core.tab.scene"],
+            "active": "core.tab.scene",
+            "size": 300
+          },
+          {
+            "kind": "split",
+            "id": "s4",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "main",
+                "id": "main"
+              },
+              {
+                "kind": "group",
+                "id": "g3",
+                "views": ["core.tab.history"],
+                "active": "core.tab.history",
+                "size": 210
+              }
+            ]
+          },
+          {
+            "kind": "split",
+            "id": "s6",
+            "dir": "column",
+            "children": [
+              {
+                "kind": "group",
+                "id": "right",
+                "views": [
+                  "core.tab.home",
+                  "core.tab.selection",
+                  "core.tab.state-tree",
+                  "core.tab.snapshots",
+                  "core.tab.animation",
+                  "core.tab.export",
+                  "core.tab.help",
+                  "core.card.story",
+                  "ext.pane.pae"
+                ],
+                "active": "core.tab.home"
+              },
+              {
+                "kind": "group",
+                "id": "g5",
+                "views": ["core.tab.settings"],
+                "active": "core.tab.settings",
+                "size": 260
+              }
+            ],
+            "size": 340
+          }
+        ]
+      },
+      "windows": [],
+      "hidden": ["core.card.story", "ext.pane.pae"],
+      "rail": true,
+      "seq": 7
+    }
+  },
+  "session": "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",
+  "scene": {
+    "cells": [
+      ["build-in.root", "ok", "Root", false],
+      ["ms-plugin.raw-data", "ok", "String", false],
+      ["ms-plugin.parse-cif", "ok", "CIF File", false],
+      ["ms-plugin.trajectory-from-mmcif", "ok", "LIGANDS", false],
+      ["ms-plugin.model-from-trajectory", "ok", "Model 1", false],
+      ["ms-plugin.custom-model-properties", "ok", "Model 1", false],
+      ["ms-plugin.structure-from-model", "ok", "Model", false],
+      ["ms-plugin.custom-structure-properties", "ok", "Model", false],
+      ["ms-plugin.structure-component", "ok", "All", false],
+      ["ms-plugin.structure-representation-3d", "ok", "Spacefill", false]
+    ],
+    "roots": ["LIGANDS"],
+    "steps": [["overview", "Overview", "Three ligands."]]
+  }
+}

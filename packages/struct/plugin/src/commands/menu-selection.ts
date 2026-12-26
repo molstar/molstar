@@ -15,6 +15,7 @@ import type { Structure } from '@molstar/model/model/structure/structure/structu
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import type { CommandGroup } from '@molstar/ui/commands/types';
 import { codedError } from '../reporting/errors.js';
+import { oneLine } from '../security/text.js';
 import type { StructFeatureContext } from '../spec.js';
 import type { Counts, Target } from '../selection/types.js';
 import { BuiltInKeywords } from '../selection/keywords.js';
@@ -85,10 +86,10 @@ function currentStructures(ctx: StructFeatureContext): Structure[] {
 }
 
 /**
- * The keywords beyond the built-in set by the part that adds them (its title their heading): the composed features',
+ * The keywords beyond the built-in set by the part that adds them (its title their heading): the composed parts',
  * the lazy parts' stubs', any other under "More".
  */
-function keywordSources(ctx: StructFeatureContext): KeywordSource[] {
+export function keywordSources(ctx: StructFeatureContext): KeywordSource[] {
   const builtIn = new Set(BuiltInKeywords.map((k) => k.name));
   const seen = new Set<string>();
   const out: KeywordSource[] = [];
@@ -97,7 +98,7 @@ function keywordSources(ctx: StructFeatureContext): KeywordSource[] {
     for (const k of own) seen.add(k.name);
     if (own.length) out.push({ id, title, keywords: own });
   };
-  for (const f of ctx.composed) add(f.id, f.title, f.targets?.keywords);
+  for (const f of ctx.parts) add(f.id, f.title, f.targets?.keywords);
   for (const l of ctx.lazy) add(l.id, l.title, l.stub.keywords);
   add(MoreSource.id, MoreSource.title, ctx.targets.keywords);
   return out;
@@ -117,7 +118,7 @@ function contents(ctx: StructFeatureContext) {
       if (entities.has(entity)) continue;
       const { entities: e } = unit.model;
       const i = e.getEntityIndex(entity);
-      entities.set(entity, i >= 0 ? e.data.pdbx_description.value(i).join(', ') : '');
+      entities.set(entity, i >= 0 ? oneLine(e.data.pdbx_description.value(i).join(', ')) : '');
     }
   }
   return { chains, entities };

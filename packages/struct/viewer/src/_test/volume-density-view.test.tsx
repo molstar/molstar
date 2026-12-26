@@ -1,4 +1,5 @@
-// @vitest-environment jsdom
+/** @vitest-environment jsdom */
+/** @jsxImportSource @molstar/ui/dom */
 
 /**
  * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
@@ -7,12 +8,15 @@
  */
 
 import { until as waitUntil } from '@molstar/test-harness/wait';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { flush, flushFrame } from '@molstar/ui/dom';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { State } from '@molstar/core/reactive';
+import { flush, flushFrame, render } from '@molstar/ui/dom';
 import { pointer } from '@molstar/ui/testing/gestures';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
 import { densityServerCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import { DensityOr } from '../views/scene/scene-density-view.js';
+import { SceneTreeModel } from '../views/scene/scene-tree.js';
 import { load1cbs, microtasks, mountViewer } from './fixture.js';
 
 // A structure's Density as Scene draws it (viewer › Volume › Density), over a recorded density server (no network):
@@ -111,11 +115,17 @@ const field = (channel: string) =>
 const marker = (label: string) =>
   inspector().querySelector<HTMLElement>(`[role="slider"][aria-label="${label} iso value"]`)!;
 const steps = () => plugin.models.history.steps.value.length;
-/** The Density row picked (its inspector: the levels and the channels' forms), as the file starts. */
+/** The Density row picked (its inspector: the region and every level), as the file starts. */
 const pickDensity = async () => {
-  if (inspector()?.querySelector('[data-density-channel]')) return;
   await click(row('Density'));
-  await until(() => inspector()?.querySelector('[data-density-channel]'));
+  await until(() => field('2fo-fc') && field('fo-fc(-ve)'));
+};
+/** The 2Fo-Fc row picked (its inspector: its level, color, opacity, wireframe). */
+const pickChannel = async () => {
+  if (!row('2Fo-Fc')) await click(row('Density').querySelector<HTMLElement>('[data-tree-toggle]')!);
+  await until(() => row('2Fo-Fc'));
+  await click(row('2Fo-Fc'));
+  await until(() => inspector()?.querySelector('[data-density-channel="2fo-fc"]'));
 };
 const channel = async (name: string) => {
   const r = await (
@@ -144,11 +154,13 @@ describe('Density streaming in Scene', () => {
     // the other unit as its description (σ 0.25 about 0: −3 σ is −0.75)
     expect(negative().textContent).toContain('−0.75');
     // in map units: the fields and the markers in the unit chosen
-    section('Fo-Fc').querySelector<HTMLElement>('[role="radio"][aria-label="Absolute values"]')!.click();
+    // (the unit is every level's: one switch, on the first histogram)
+    expect(section('Fo-Fc').querySelector('[role="radio"]')).toBeNull();
+    section('2Fo-Fc').querySelector<HTMLElement>('[role="radio"][aria-label="Absolute values"]')!.click();
     flush();
     expect(field('fo-fc(-ve)').value).toBe('−0.75');
     expect(negative().textContent).toContain('−3.00 σ');
-    section('Fo-Fc').querySelector<HTMLElement>('[role="radio"][aria-label="σ from the mean"]')!.click();
+    section('2Fo-Fc').querySelector<HTMLElement>('[role="radio"][aria-label="σ from the mean"]')!.click();
     flush();
 
     const before = steps();
@@ -161,6 +173,15 @@ describe('Density streaming in Scene', () => {
     await type(field('fo-fc(-ve)'), 'abc');
     expect(field('fo-fc(-ve)').value).toBe('−2.5');
     expect(steps()).toBe(before + 1);
+  });
+
+  it('what is changed most first: the levels, then the region; a name said once', async () => {
+    const text = inspector().textContent!;
+    expect(text.indexOf('2Fo-Fc')).toBeLessThan(text.indexOf('Detail'));
+    expect(text.indexOf('Fo-Fc(')).toBeLessThan(text.indexOf('Detail'));
+    // one channel's level under its own histogram: the histogram has the name
+    expect(inspector().querySelector('[data-density-level="2fo-fc"]')!.textContent).toMatch(/^Level/);
+    expect(inspector().querySelector('[data-density-level="fo-fc(-ve)"]')!.textContent).toMatch(/^Fo-Fc/);
   });
 
   it("the region's histogram in each well; a new region (the focus moved) draws its own", async () => {
@@ -216,9 +237,8 @@ describe('Density streaming in Scene', () => {
   });
 
   it("a channel's Opacity scrubbed in its form: the same slider through every move, one step, the stream's value", async () => {
-    await pickDensity();
+    await pickChannel();
     const form = () => inspector().querySelector<HTMLElement>('[data-density-channel="2fo-fc"]')!;
-    // the form's sliders: the level (−10 … 10) and the opacity (0 … 1)
     const opacity = () =>
       [...form().querySelectorAll<HTMLInputElement>('input[type=range]')].find((r) => r.max === '1')!;
     const range = opacity();
@@ -294,34 +314,54 @@ describe('Density streaming in Scene', () => {
     await click(tile);
   });
 
-  it("a channel's Level scrubbed in its form: Scene's channel row follows the drag, one step at the release", async () => {
-    await pickDensity();
-    // the Density row open: its channels' rows, each with its level in σ
-    if (!row('2Fo-Fc')) await click(row('Density').querySelector<HTMLElement>('[data-tree-toggle]')!);
-    await until(() => row('2Fo-Fc'));
-    const form = () => inspector().querySelector<HTMLElement>('[data-density-channel="2fo-fc"]')!;
-    const level = () =>
-      [...form().querySelectorAll<HTMLInputElement>('input[type=range]')].find((r) => r.max === '10')!;
-    const range = level();
+  it("a channel's own inspector: its level on the histogram, the row with the drag, one step; the other level held; a line to its Density", async () => {
+    await pickChannel();
+    // its eye is the header's; its level and color once, no form over them
+    expect(
+      [...inspector().querySelectorAll('[data-density-level]')].map((e) => e.getAttribute('data-density-level')),
+    ).toEqual(['2fo-fc']);
+    expect(inspector().textContent).not.toContain('Shown');
+    const plot = plotOf('2Fo-Fc');
+    plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 200, height: 48 }) as DOMRect;
     const before = steps();
-    range.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-    for (const v of ['1.7', '1.9', '2.1']) {
-      range.value = v;
-      range.dispatchEvent(new Event('input', { bubbles: true }));
-      flushFrame();
-      await microtasks();
-      flush();
-      // the row reads the same composed value as the form, before anything ran
-      expect(row('2Fo-Fc').textContent).toContain(`${Number(v).toFixed(2)} σ`);
-      expect(level()).toBe(range);
-    }
+    plot.dispatchEvent(pointer('pointerdown', { x: 150, y: 10 }));
+    plot.dispatchEvent(pointer('pointermove', { x: 160, y: 10 }));
+    flushFrame();
+    flush();
+    // the row reads the same composed value, before anything ran
+    expect(row('2Fo-Fc').textContent).toContain('2.40 σ');
     expect(steps()).toBe(before);
-    range.dispatchEvent(new Event('pointerup', { bubbles: true }));
-    range.dispatchEvent(new Event('change', { bubbles: true }));
+    plot.dispatchEvent(pointer('pointerup', { x: 160, y: 10 }));
     await settle();
+    await until(() => steps() === before + 1);
+    expect((await channel('2fo-fc')).level).toBeCloseTo(2.4, 5);
+    const open = inspector().querySelector<HTMLElement>('[data-density-open]')!;
+    expect(open.textContent).toMatch(/^Density: Auto, [\d.]+ Å/);
+    await click(open);
+    expect(row('Density').getAttribute('aria-selected')).toBe('true');
+    await until(() => field('fo-fc(-ve)'));
+  });
+
+  it("a channel's color is set at its row: the picker opens, the row is not picked, one step", async () => {
+    await pickDensity();
+    await until(() => row('2Fo-Fc'));
+    const color = async () => ((await channel('2fo-fc')) as unknown as { color: number }).color;
+    const was = await color();
+    const tile = row('2Fo-Fc').querySelector<HTMLElement>('button[aria-label="Color of 2Fo-Fc"]')!;
+    const before = steps();
+    await click(tile);
+    expect(row('Density').getAttribute('aria-selected')).toBe('true');
+    const strip = document.querySelector<HTMLElement>('[role=dialog] [aria-hidden=true]:has(> span)')!;
+    strip.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    strip.dispatchEvent(pointer('pointerdown', { x: 70, y: 20 }));
+    strip.dispatchEvent(pointer('pointermove', { x: 80, y: 30 }));
+    flushFrame();
+    strip.dispatchEvent(pointer('pointerup', { x: 80, y: 30 }));
+    await settle();
+    expect(await color()).not.toBe(was);
     expect(steps()).toBe(before + 1);
-    expect((await channel('2fo-fc')).level).toBeCloseTo(2.1, 5);
-    expect(row('2Fo-Fc').textContent).toContain('2.10 σ');
+    expect(row('Density').getAttribute('aria-selected')).toBe('true');
+    await click(tile);
   });
 
   it('picking one channel row then another never empties the inspector between them', async () => {
@@ -394,5 +434,95 @@ describe('Density streaming in Scene', () => {
     await settle();
     await until(() => row('Density') !== off && field('fo-fc(-ve)'));
     expect(document.activeElement).toBe(eye());
+  });
+
+  it('Make the box permanent: at work from the press until it is made, one press', async () => {
+    await pickDensity();
+    const structure = plugin.models.scene.roots.value[0].id;
+    const run = plugin.commands.run.bind(plugin.commands) as (id: string, ...rest: unknown[]) => Promise<unknown>;
+    await run('volume.set-streaming', { structure, view: 'selection' });
+    const button = () => inspector().querySelector<HTMLButtonElement>('[data-density-boxify]')!;
+    await until(button);
+    let asked = 0;
+    let free = () => {};
+    const spy = vi.spyOn(plugin.commands, 'run').mockImplementation(((id: string, ...rest: unknown[]) => {
+      if (id !== 'volume.boxify-streaming') return run(id, ...rest);
+      asked++;
+      return new Promise((r) => (free = () => r({ ok: false, code: 'failed', message: 'held' })));
+    }) as never);
+    try {
+      button().click();
+      flush();
+      expect(button().getAttribute('aria-busy')).toBe('true');
+      await microtasks();
+      button().click();
+      await microtasks();
+      expect(asked).toBe(1);
+      free();
+      await until(() => button().getAttribute('aria-busy') !== 'true');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('a density not read', () => {
+  it('a first read that fails: the row is there and says why, Retry reads again; an entry with none has no row', async () => {
+    const off = await testStructPlugin({
+      features: DefaultStructPluginSpec().features,
+      replace: true,
+      config: { volume: { streaming: { server: 'fixture:ds' } } },
+    });
+    await load1cbs(off);
+    const structure = off.models.scene.roots.value.find((n) => n.kind === 'structure')!.id;
+    const answers: { of?: () => Promise<unknown> } = {};
+    const asking = {
+      ...off,
+      commands: {
+        ...off.commands,
+        transactions: off.commands.transactions,
+        run: (id: string, ...a: unknown[]) =>
+          id === 'volume.get-streaming' && answers.of ? answers.of() : (off.commands.run as any)(id, ...a),
+        get: (id: string) => off.commands.get(id),
+      },
+      models: { ...off.models, density: { state: new State(new Map()) } },
+    } as unknown as StructPlugin;
+    const failing = async () => ({ ok: false, code: 'failed', message: 'the server is away' });
+    answers.of = failing;
+    const tree = new SceneTreeModel({ plugin: asking, run: (id, a = {}) => (asking.commands.run as any)(id, a) });
+    const density = () => tree.rows.value.find((r) => r.type === 'density');
+    const stop = tree.rows.subscribe(() => {});
+    try {
+      await until(() => tree.volumes.density && tree.rowOf(`density:${structure}`));
+      expect(tree.facts(density()!).value).toBe('could not be read: the server is away');
+      const actions = () => (tree.menu(density()!) as { id: string; label: unknown }[]).map((i) => i.id);
+      expect(actions()).toContain('core.density.retry');
+      expect(actions()).not.toContain('core.density.stream');
+      // its inspector says why once, above the one Retry
+      tree.pickNode(density()!.key);
+      const el = document.createElement('div');
+      const undraw = render(() => <DensityOr tree={tree} fallback={() => null} />, el);
+      await until(() => el.textContent?.includes('Retry'));
+      expect(el.textContent!.match(/the server is away/g)).toHaveLength(1);
+      expect(el.textContent!.match(/Retry/g)).toHaveLength(1);
+      expect(el.textContent!.indexOf('the server is away')).toBeLessThan(el.textContent!.indexOf('Retry'));
+      undraw();
+      // a structure whose file has no map: the same failed read is nothing to miss
+      const node = off.models.scene.roots.value.find((n) => n.id === structure)!;
+      expect(tree.volumes.density!.split(node, [], false, () => {}).streamed).toBe(false);
+      // the answer in: none to stream, no row
+      const none = { structure, offered: false, on: false, state: 'off', details: [], channels: [] };
+      answers.of = async () => {
+        (asking.models as any).density.state.set(new Map([[structure, none]]));
+        return { ok: true, value: none };
+      };
+      const retry = tree.menu(density()!).find((i: any) => i.id === 'core.density.retry') as any;
+      await retry.run();
+      await until(() => !density());
+    } finally {
+      stop.unsubscribe();
+      tree.dispose();
+      await off.dispose();
+    }
   });
 });

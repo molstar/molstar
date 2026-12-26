@@ -8,17 +8,22 @@
 // The `canvas` feature (plugin › Canvas › Look and device): the look per view (`plugin.models.canvas`, `canvas.set`
 // with the commit effect, a checkpoint level, the session's `look` per view), the background shown over it
 // (`canvas.set-shown-background`, a view effect, and `look.behavior.background-follows-ui`, off, never over a set
-// one), the device's settings (the `device` area of `plugin.models.settings`), what the attached canvas draws
+// one), a reader's own look over both (`canvas.set-shown-look`), the device's settings (the `device` area of `plugin.models.settings`), what the attached canvas draws
 // (`models.canvas.drawn`). Commands write the model; the model writes each attached view.
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Canvas3DProps } from '@molstar/graphics/canvas3d/canvas3d-params';
+import { derive } from '@molstar/core/reactive';
 import { Color } from '@molstar/core/util/color';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
 import type { Cmd } from '../../commands/table.js';
+import { PluginState } from '@molstar/engine/state';
 import { runOrigin } from '../../commands/runner.js';
 import type { StructCommand } from '../../commands/types.js';
 import { optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
+import { backgroundOf, LookStateKey } from '../../security/canvas-owner.js';
+import { securityPartOf } from '../security/index.js';
 import { provideLooks } from '../../session/looks.js';
 import { type BuiltInFeature, featureWithOptions, type StructFeature, type StructFeatureContext } from '../../spec.js';
 import { DeviceParams, type DeviceSettings } from './device.js';
@@ -32,14 +37,18 @@ import {
   LookEffectIds,
   lookOf,
   patchLook,
+  pick,
   sameLook,
+  type ShownEffect,
+  ShownEffects,
+  type ShownLook,
 } from './look.js';
-import { type CanvasDrawn, CanvasModel } from './model.js';
+import { type CanvasDrawn, CanvasModel, HostScope } from './model.js';
 import { PartLoading } from './part-loading.js';
 import { type AnyCanvasPart, isEagerPart, isLazyPart } from './part.js';
 
 export { type CanvasDrawn, CanvasModel } from './model.js';
-export type { CanvasLook, CanvasLookPatch, ColorValue } from './look.js';
+export type { CanvasLook, CanvasLookPatch, ColorValue, ShownEffect, ShownLook } from './look.js';
 export type { DeviceSettings } from './device.js';
 export { type BackendChoice, backendsOf, type CanvasBackend } from './backend.js';
 export type { AnyCanvasPart, CanvasPart, CanvasUse, LazyCanvasPart } from './part.js';
@@ -50,6 +59,11 @@ declare module '../../commands/table.js' {
     'canvas.set': Cmd<{ view?: string; look: CanvasLookPatch }>;
     /** Drawn over the look's background, never saved, no undo step; `null` draws the look's own. */
     'canvas.set-shown-background': Cmd<{ view?: string; color: ColorValue | null }>;
+    /**
+     * A reader's own over the look: a plain background, an effect on or off. Never saved, no undo step, kept as steps
+     * and sessions change the look under it. An item left out stays as it is; `null` takes it back.
+     */
+    'canvas.set-shown-look': Cmd<ShownLookArgs>;
   }
 }
 
@@ -67,9 +81,14 @@ declare module '../../behaviors/types.js' {
   }
 }
 
+/** `canvas.set-shown-look`'s arguments. */
+export interface ShownLookArgs {
+  view?: string;
+  background?: ColorValue | null;
+  effects?: Readonly<Partial<Record<ShownEffect, boolean | null>>> | null;
+}
+
 const DefaultView = 'main';
-/** A snapshot step's look: the engine's custom state key. */
-const LookStateKey = 'struct:canvas-look';
 const Sections = new Set(Object.keys(engineLook()));
 const Models = new WeakMap<object, CanvasModel>();
 
@@ -122,6 +141,42 @@ function patchProblem(patch: CanvasLookPatch, drawn: CanvasDrawn | undefined) {
   return undefined;
 }
 
+/** The look's own items, no engine prop, kept from `now` where the engine's props are read into it: the adaptive mark. */
+function withAdaptive(marking: CanvasLook['marking'], now: CanvasLook['marking']): CanvasLook['marking'] {
+  const { adaptive: _, ...rest } = marking;
+  return 'adaptive' in now ? { ...rest, adaptive: now.adaptive } : rest;
+}
+
+/**
+ * And whose the background is, and the effects' order: the person's or a session's, never an engine write's (a reset to
+ * the defaults would write the listed effects' own order into the look: a change no one made).
+ */
+function withOwn(next: CanvasLook, now: CanvasLook): CanvasLook {
+  const { effectOrder: _, ...rest } = next;
+  const look = { ...rest, background: { ...next.background, own: now.background.own } };
+  return now.effectOrder ? { ...look, effectOrder: now.effectOrder } : look;
+}
+
+/**
+ * `next` with the background a snapshot's canvas says, and whose it is (plugin › Canvas › The shown background): the
+ * canvas cannot tell a color it says from the same one shown over the look.
+ */
+function withSaid(next: CanvasLook, said: PluginState.Snapshot['canvas3d']): CanvasLook {
+  if (said?.ownBackground === undefined) return next;
+  const color = said.props?.renderer?.backgroundColor ?? next.background.color;
+  return { ...next, background: { ...next.background, color, own: said.ownBackground } };
+}
+
+/** An effect's id among what the canvas draws (`CanvasDrawn`). */
+const drawnId = (id: ShownEffect): string => (id === 'illumination' ? id : LookEffectIds[id]);
+
+/** What of `next` is not as in `now`. */
+function changedIn(next: unknown, now: unknown): unknown {
+  if (sameLook(next, now)) return undefined;
+  if (!next || typeof next !== 'object') return next;
+  return Object.entries(next).map(([k, v]) => changedIn(v, (now as Record<string, unknown> | undefined)?.[k]));
+}
+
 export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
   const model = ctx.models.canvas;
   const viewId = (args: { view?: string }) => {
@@ -142,6 +197,18 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     return { ...patch, background: { ...b, own: true } };
   };
 
+  type Style = CanvasLook['background']['style'];
+  /** A view's style as the open gesture, or its group, found it. */
+  const begun = new WeakMap<object, Map<string, Style>>();
+  const styleBefore = (id: string, now: Style): Style => {
+    const turn = ctx.runs.turn();
+    if (!turn) return now;
+    let styles = begun.get(turn);
+    if (!styles) begun.set(turn, (styles = new Map()));
+    if (!styles.has(id)) styles.set(id, now);
+    return styles.get(id)!;
+  };
+
   const set: StructCommand<{ view?: string; look: CanvasLookPatch }> = {
     id: 'canvas.set',
     title: 'Set the look',
@@ -154,10 +221,17 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args, _c, _s, options) {
       const id = viewId(args);
       const now = model.committedLook(id).value;
-      const next = patchLook(now, theirs(id, args.look, options));
-      if (sameLook(now, next)) return Unchanged('The look is already so');
+      let next = patchLook(now, theirs(id, args.look, options));
+      const isSame = sameLook(now, next);
+      const style = args.look.background?.style;
+      // (the same address named by another: the look is told again)
+      if (style && isSame) next = { ...next, background: { ...next.background, style: { ...next.background.style } } };
+      // (a control sends the style whole: it names what its gesture changed, and nothing by putting back)
+      const from = options.gesture === undefined ? undefined : styleBefore(id, now.background.style);
+      const isTaken = !!style && model.names(id, next, from ? changedIn(style, from) : style, from);
+      if (isSame && !isTaken) return Unchanged('The look is already so');
       model.setLook(id, next);
-      return { changed: true, message: 'Changed the look', label: 'Look' };
+      return { changed: true, message: isSame ? 'Read the image again' : 'Changed the look', label: 'Look' };
     },
   };
 
@@ -171,13 +245,52 @@ export function canvasCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const id = viewId(args);
       const color = args.color === null ? undefined : toColor(args.color);
-      if (model.shownBackground(id).value === color) return Unchanged('That background is shown already');
+      if (model.pageBackground(id).value === color) return Unchanged('That background is shown already');
       model.setShown(id, color);
       return { changed: true, message: color === undefined ? "The look's background" : 'Background shown' };
     },
   };
 
-  return [set, setShown];
+  const setShownLook: StructCommand<ShownLookArgs> = {
+    id: 'canvas.set-shown-look',
+    title: 'Show another look',
+    category: 'Canvas',
+    effect: 'view',
+    view: true,
+    params: () => ({
+      view: optional(PD.Text(DefaultView)),
+      background: optional(PD.Value<ColorValue | null>(null)),
+      effects: optional(PD.Value<NonNullable<ShownLookArgs['effects']> | null>(null)),
+    }),
+    check: (args) => {
+      const effects = (args as ShownLookArgs).effects ?? {};
+      const unknown = Object.keys(effects).find((id) => !ShownEffects.includes(id as ShownEffect));
+      if (unknown === undefined) return undefined;
+      return {
+        message: `No effect "${unknown}" to show`,
+        code: 'struct.canvas.unknown-item',
+        field: 'effects',
+        data: { allowed: [...ShownEffects] },
+      };
+    },
+    async run(args) {
+      const id = viewId(args);
+      const now = model.shownLook(id).value;
+      const { background: b, effects: e } = args;
+      const background = b === undefined ? now.background : b === null ? undefined : toColor(b);
+      const merged = e === null ? {} : { ...now.effects, ...e };
+      const effects = Object.fromEntries(Object.entries(merged).filter(([, on]) => typeof on === 'boolean'));
+      const next: ShownLook = {
+        ...(background === undefined ? {} : { background }),
+        ...(Object.keys(effects).length ? { effects } : {}),
+      };
+      if (sameLook(now, next)) return Unchanged('It is shown so already');
+      model.setShownLook(id, next);
+      return { changed: true, message: Object.keys(next).length ? 'Shown over the look' : 'The look as it is' };
+    },
+  };
+
+  return [set, setShown, setShownLook];
 }
 
 /**
@@ -257,7 +370,8 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
     // the parts whose code is here (the engine's canvas draws those its registry lists, none else): the lazy ones join them
     engine: { registry: parts.filter(isEagerPart).map((p) => p.entry) },
     models(ctx) {
-      const model = new CanvasModel(() => lookDefaults(ctx), DefaultView, backends);
+      const owner = securityPartOf(ctx.config)?.canvas;
+      const model = new CanvasModel(() => lookDefaults(ctx), DefaultView, backends, owner);
       // a look's open edit is every reader's look at once; the engine draws the committed one (plugin › Models › Overlay)
       model.attach(ctx.commands.transactions, () => ctx.commands as never);
       Models.set(ctx.config, model);
@@ -268,6 +382,7 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
     init(ctx) {
       const model = Models.get(ctx.config)!;
       const { engine } = ctx;
+      const owner = securityPartOf(ctx.config)?.canvas;
       const device = () => ({ ...PD.getDefaultValues(DeviceParams), ...ctx.settings[DeviceArea] }) as DeviceSettings;
       // what writes a view loads with the first view (a plugin with no view never needs it); settle waits for it
       let props: Promise<typeof import('./view-props.js')> | undefined;
@@ -300,8 +415,13 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
         },
       });
       model.setReady((look, image) => loading.ready({ look, device: device(), image }));
+      /** The look the view draws at this moment: a reader's own illumination waits while something plays. */
+      const nowDrawn = (): CanvasLook => {
+        const look = model.drawnLook(DefaultView).value;
+        return model.illuminationWaits.value ? { ...look, illumination: { ...look.illumination, on: false } } : look;
+      };
       /** The lazy parts the view draws with, started: none while there is no view (a headless plugin fetches nothing). */
-      const loadParts = () => loading.follow({ look: model.committedLook(DefaultView).value, device: device() });
+      const loadParts = () => loading.follow({ look: model.drawnLook(DefaultView).value, device: device() });
       const viewProps = <T>(f: (m: typeof import('./view-props.js')) => T) => {
         pending += 1;
         props ??= import('./view-props.js').then((m) => (loaded = m));
@@ -316,7 +436,7 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
         void viewProps(({ propsOfLook }) => {
           const c = engine.canvas3d;
           if (!c) return;
-          const p = propsOfLook(model.committedLook(DefaultView).value, c.props);
+          const p = propsOfLook(nowDrawn(), c.props);
           const shown = model.shownBackground(DefaultView).value;
           const mark = model.shownMark.value;
           if (shown !== undefined) p.renderer = { ...p.renderer, backgroundColor: Color(shown) };
@@ -325,9 +445,30 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             p.renderer = { ...p.renderer, ...(r as object) };
             p.marking = { ...p.marking, selectEdgeColor: Color(selectEdgeColor) };
           }
+          // (the canvas keeps an image as long as its address is the same)
+          const off = { background: { variant: { name: 'off', params: {} } } };
+          if (model.takeReadAgain()) c.setProps({ postprocessing: off as never });
           c.setProps(p);
         });
       };
+      /** The reader's own alone, over what the engine wrote of a transition's frame (its settings are told later). */
+      const drawShown = () => {
+        const c = engine.canvas3d;
+        const over = c && shownProps(nowDrawn(), c.props);
+        if (over) c.setProps(over);
+      };
+      /** What the reader has something over, as `look` has it; none: nothing is over it. */
+      const shownProps = (look: CanvasLook, now: Canvas3DProps) => {
+        const { background, effects } = model.shownLook(DefaultView).value;
+        const ids = [...(background === undefined ? [] : ['background']), ...Object.keys(effects ?? {})];
+        return loaded && ids.length ? loaded.propsOfLook(pick(look, ids) as CanvasLookPatch, now) : undefined;
+      };
+      model.setRefining(() => engine.canvas3d?.accumulation);
+      model.setLookProps(() => {
+        const props = engine.canvas3d?.props;
+        const own = props && shownProps(model.committedLook(DefaultView).value, props);
+        return own && loaded!.applyProps(props, own);
+      });
       const applyDeviceNow = () => {
         const v = ctx.views.value[0];
         if (v)
@@ -335,10 +476,13 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             applyDevice(v.canvas.canvas3d, v.canvas.context, device(), v.canvas.text ?? true),
           );
       };
-      /** The helper's place alone: what else is on the canvas (a scene's own spin) stays. */
-      const raise = () => {
+      /** The helper as the page has it, alone: what else is on the canvas (a scene's own spin) stays. */
+      const place = () => {
         const v = ctx.views.value[0];
-        if (v) void viewProps(({ raiseHelper }) => raiseHelper(v.canvas.canvas3d, model.helperRaise.value));
+        const { color } = model.committedLook(DefaultView).value.background;
+        const ground = model.shownBackground(DefaultView).value ?? toColor(color);
+        const page = { raise: model.helperRaise.value, scale: model.scaleOnPage.value, ground };
+        if (v) void viewProps(({ placeHelper }) => placeHelper(v.canvas.canvas3d, page));
       };
       // what the attached canvas draws (its effects, its passes, what the device cannot draw, the display range in
       // effect): made again as they change (plugin › Canvas › Look and device)
@@ -395,17 +539,38 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
         }),
       ];
       const sub = (s: { unsubscribe(): void }) => offs.push(() => s.unsubscribe());
-      sub(model.committedLook(DefaultView).subscribe(draw));
-      sub(model.committedLook(DefaultView).subscribe(loadParts));
+      sub(model.drawnLook(DefaultView).subscribe(draw));
+      sub(model.drawnLook(DefaultView).subscribe(loadParts));
       sub(model.shownBackground(DefaultView).subscribe(draw));
       sub(model.shownMark.subscribe(draw));
-      sub(model.helperRaise.subscribe(raise));
+      let isPlaying = false;
+      // (a step's animation plays on the story's own clock, never the engine's; no story composed, no model)
+      const steps = ctx.models.snapshots as typeof ctx.models.snapshots | undefined;
+      const wait = () => {
+        const isTurning = (engine.canvas3d?.props.trackball.animate.name ?? 'off') !== 'off';
+        const isReaders = model.shownLook(DefaultView).value.effects?.illumination === true;
+        model.setIlluminationWaits(isReaders && (isPlaying || isTurning || !!steps?.transitionPlaying.value));
+      };
+      sub(
+        engine.behaviors.state.isAnimating.subscribe((playing) => {
+          isPlaying = playing;
+          wait();
+        }),
+      );
+      if (steps) sub(steps.transitionPlaying.subscribe(wait));
+      sub(model.shownLook(DefaultView).subscribe(wait));
+      sub(model.illuminationWaits.subscribe(draw));
+      sub(model.helperRaise.subscribe(place));
+      sub(model.scaleOnPage.subscribe(place));
+      // its inks are read on what is behind it
+      sub(derive(model.committedLook(DefaultView), (l) => l.background.color).subscribe(place));
+      sub(model.shownBackground(DefaultView).subscribe(place));
       let attached = 0;
       sub(
         ctx.views.subscribe((views) => {
           if (views.length > attached) {
             applyDeviceNow();
-            raise();
+            place();
             draw();
             loadParts();
           }
@@ -416,35 +581,55 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
       // the engine's own writes of the view's props (a snapshot step's canvas, the MolViewSpec runtime's reset) are the
       // look's: the model follows them, so it stays the one owner (what is saved, undone and drawn again); the shown
       // background stays the model's (plugin › Canvas › Look and device)
+      // a snapshot's props as it says them, told just before they are written: what of the look they are is known then,
+      // also where they are what the reader has over it
+      let said: PluginState.Snapshot['canvas3d'];
+      sub(
+        engine.state.snapshotCanvas.subscribe((canvas3d) => {
+          if (!engine.canvas3d) return;
+          said = canvas3d;
+          void Promise.resolve().then(drawShown);
+        }),
+      );
       sub(
         ctx.canvasEvents.subscribe((e) => {
           // a new graphics context (another backend, a restore) draws what its device can
           if (e.kind === 'backend' || e.kind === 'context-restored') refreshDrawn();
+          // (a scene that spins or no longer does)
+          if (e.kind === 'settings') wait();
           if (e.kind !== 'settings' || !engine.canvas3d || joining) return;
           // what the canvas draws now (another device may have come with this step's backend)
           if (loaded) refreshDrawn();
           const now = model.committedLook(DefaultView).value;
           const read = lookOf(engine.canvas3d.props);
+          const over = model.shownLook(DefaultView).value;
+          const isOver = over.background !== undefined || !!over.effects;
+          const told =
+            isOver && said?.props && loaded
+              ? loaded.lookWithProps(now, PluginState.canvasPropsOf(engine, said))
+              : undefined;
+          const step = said;
+          said = undefined;
           const shown = model.shownBackground(DefaultView).value;
           // the shown color on the view is the model's own draw; another is the engine's write, drawn over again
           const own = shown !== undefined && read.background.color === shown;
           let next = own ? { ...read, background: { ...read.background, color: now.background.color } } : read;
+          // the same of what the reader has over the look
+          if (over.background !== undefined) next = { ...next, background: (told ?? (own ? now : read)).background };
+          let isLost = false;
+          const drawnLook = nowDrawn();
+          for (const [key, on] of Object.entries(over.effects ?? {})) {
+            const id = key as ShownEffect;
+            const isOwn = read[id]?.on === on && (!on || sameLook(read[id], drawnLook[id]));
+            next = { ...next, [id]: (told ?? (isOwn ? now : read))[id] };
+            isLost ||= read[id]?.on !== on && !model.drawn.value?.unsupported[drawnId(id)];
+          }
+          const { effectOrder: written } = next;
           // the shown mark is the model's own draw too
           if (model.shownMark.value) next = { ...next, marking: now.marking };
           // the look's own items, no engine prop: kept as they are (the adaptive mark)
-          else {
-            const { adaptive: _, ...marking } = next.marking;
-            next = {
-              ...next,
-              marking: 'adaptive' in now.marking ? { ...marking, adaptive: now.marking.adaptive } : marking,
-            };
-          }
-          // whose the background is stays too
-          next = { ...next, background: { ...next.background, own: now.background.own } };
-          // the effects' order is the person's or a session's, never an engine write's (a reset to the defaults would
-          // write the listed effects' own order into the look: a change no one made)
-          const { effectOrder: written, ...rest } = next;
-          next = now.effectOrder ? { ...rest, effectOrder: now.effectOrder } : rest;
+          else next = { ...next, marking: withAdaptive(next.marking, now.marking) };
+          next = withSaid(withOwn(next, now), step);
           // the look's order drawn again over another the write put on the canvas
           const order = !sameLook(written ?? {}, now.effectOrder ?? {});
           const drawn = model.drawn.value;
@@ -453,7 +638,40 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             for (const [section, id] of Object.entries(LookEffectIds))
               if (drawn.unsupported[id]) next = { ...next, [section]: now[section as keyof typeof LookEffectIds] };
           if (!sameLook(now, next)) model.setLook(DefaultView, next);
-          else if ((shown !== undefined && !own) || order) draw();
+          else if ((shown !== undefined && !own) || order || isLost) draw();
+        }),
+      );
+      /** The look a step's canvas props say, over `now` as the engine writes them. */
+      const lookOfStep = (
+        m: typeof import('./view-props.js'),
+        now: CanvasLook,
+        { canvas3d, camera }: Pick<PluginState.Snapshot, 'canvas3d' | 'camera'>,
+      ) => {
+        const props = { ...(canvas3d && PluginState.canvasPropsOf(engine, canvas3d)) };
+        // with a camera of its own, as the engine does (`PluginState.setSnapshot`)
+        if (camera?.current || camera?.focus)
+          for (const k of ['camera', 'cameraClipping', 'cameraFog'] as const) delete props[k];
+        const read = m.lookWithProps(now, props);
+        return withSaid(withOwn({ ...read, marking: withAdaptive(read.marking, now.marking) }, now), canvas3d);
+      };
+      // an engine snapshot's canvas props (a MolViewSpec's) with no canvas to take them: the look's too, so the view
+      // attached later draws them (plugin › Canvas › Look and device); within the step of the run that applied it
+      let taking: Promise<void> | undefined;
+      sub(
+        ctx.engineSnapshotApplied.subscribe(({ canvas3d, camera }) => {
+          if (engine.canvas3d || !canvas3d?.props) return;
+          const by = owner && (owner.ownersOf(backgroundOf(canvas3d)) ?? owner.brought);
+          taking = viewProps((m) => {
+            const now = model.committedLook(DefaultView).value;
+            const next = lookOfStep(m, now, { canvas3d, camera });
+            if (!sameLook(now, next)) model.setLook(DefaultView, next, by);
+          });
+        }),
+      );
+      offs.push(
+        ctx.runs.finish(async () => {
+          await taking;
+          taking = undefined;
         }),
       );
       // without the settings feature the device keeps its defaults
@@ -467,12 +685,47 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
             refreshDrawn();
           }),
         );
+      /**
+       * The story's step shown last that said the look, by an object of each showing: what no undo takes back. One a
+       * commit shows (a load's first) is that commit's, undone with it.
+       */
+      let stepShown: object | undefined;
+      /** The one shown as a checkpoint was taken: no part of the document. */
+      const stepOf = new WeakMap<object, object>();
+      const showsStep = () => {
+        if (!ctx.runs.scope()) stepShown = {};
+      };
+      sub(
+        ctx.engineSnapshotApplied.subscribe(({ canvas3d }) => {
+          if (canvas3d?.props) showsStep();
+        }),
+      );
       offs.push(
         ctx.checkpoint.add({
           id: 'canvas',
           revision: () => model.revision,
-          checkpoint: () => model.all(),
-          restore: (saved) => model.restore(saved as Readonly<Record<string, CanvasLook>>),
+          checkpoint: () => {
+            const looks = { ...model.all() };
+            if (stepShown) stepOf.set(looks, stepShown);
+            return looks;
+          },
+          restore: (saved, isMove) => {
+            const looks = saved as Readonly<Record<string, CanvasLook>>;
+            const step = stepOf.get(looks);
+            // a change made on another step of the story undone: the step shown keeps its background
+            if (isMove && stepShown && step !== stepShown) {
+              const { background } = model.committedLook(DefaultView).value;
+              model.restore({ ...looks, [DefaultView]: { ...looks[DefaultView], background } });
+              return;
+            }
+            stepShown = step;
+            model.restore(looks);
+          },
+          // another scene: its story's steps are none of this one's
+          ofScene: () => {
+            stepShown = undefined;
+            return () => {};
+          },
         }),
       );
       let shownStep = 0;
@@ -483,14 +736,18 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
           set: async (saved) => {
             const step = ++shownStep;
             if (!saved || typeof saved !== 'object') return;
+            showsStep();
             // over the defaults, as `session.open` does: a step saved before an item (the mark tones) shows the
             // defaults' (a host's `config.canvas.lookDefaults`), never the item the view had before
             const looks: Record<string, CanvasLook> = {};
+            // whose the step's images were as it was listed
+            const style = (saved as Readonly<Record<string, CanvasLookPatch>>)[DefaultView]?.background?.style;
+            const by = style ? (owner?.ownersOf(style) ?? owner?.brought) : HostScope;
             for (const [id, look] of Object.entries(saved as Readonly<Record<string, CanvasLookPatch>>))
               looks[id] = patchLook(lookDefaults(ctx), look);
             // shown with what it draws with, unless another step was shown meanwhile; one that fails is reported
             if (looks[DefaultView]) await model.ready({ look: looks[DefaultView] }).catch(() => {});
-            if (step === shownStep) model.restore(looks);
+            if (step === shownStep) model.restore(looks, by);
           },
         }),
       );
@@ -498,16 +755,52 @@ function canvasFeature(options: CanvasOptions = {}): StructFeature {
       offs.push(
         provideLooks(engine, {
           read: () => model.all(),
-          apply: async (id, saved) => {
-            const own = isLook(saved);
+          ready: async (steps) => {
+            if (steps.some((s) => s.canvas3d?.props)) await viewProps(() => {});
+          },
+          ofStep: (step) => {
+            // (a step of this plugin has its look already)
+            if (!loaded || !step.canvas3d?.props || step.custom?.[LookStateKey]) return step.custom;
+            const look = lookOfStep(loaded, model.committedLook(DefaultView).value, step);
+            return { ...step.custom, [LookStateKey]: { [DefaultView]: look } };
+          },
+          checked: async (step) => {
+            const looks = step.custom?.[LookStateKey];
+            const frames = step.transition?.frames;
+            if (looks === undefined && !frames?.some((f) => f.canvas3d)) return step;
+            const { fittedCanvas, fittedLook } = await import('./look-of-file.js');
+            const isMap = looks && typeof looks === 'object';
+            const kept = isMap ? Object.entries(looks).map(([id, look]) => [id, fittedLook(look)]) : [];
+            return {
+              ...step,
+              ...(looks === undefined
+                ? {}
+                : { custom: { ...step.custom, [LookStateKey]: isMap ? Object.fromEntries(kept) : undefined } }),
+              ...(frames
+                ? {
+                    transition: {
+                      ...step.transition,
+                      frames: frames.map((f) =>
+                        f.canvas3d ? { ...f, canvas3d: fittedCanvas(f.canvas3d, engine.canvas3dEffects) } : f,
+                      ),
+                    },
+                  }
+                : {}),
+            };
+          },
+          apply: async (id, given) => {
+            // (what a file says, checked: an engine props object, a v5 session's, is read as its look items)
+            const { fittedLook } = await import('./look-of-file.js');
+            const own = isLook(given);
+            const saved = fittedLook(own ? given : await viewProps(({ lookOfProps }) => lookOfProps(given as never)));
+            // (without a background of its own it opens with the host's defaults)
+            const by = own && !saved.background?.style ? HostScope : owner?.brought;
             // an engine props object (a translated session): its look items only, the device's dropped
-            const look = own
-              ? patchLook(lookDefaults(ctx), saved)
-              : await viewProps(({ lookOfProps }) => lookOfProps(saved as never));
+            const look = patchLook(lookDefaults(ctx), saved);
             // what it draws with loaded first, so it opens as it was saved; one that fails is reported, the look kept
             await model.ready({ look }).catch(() => {});
-            if (own) model.restore({ [id]: look });
-            else model.setLook(id, look);
+            if (own) model.restore({ [id]: look }, by);
+            else model.setLook(id, look, by);
           },
         }),
       );

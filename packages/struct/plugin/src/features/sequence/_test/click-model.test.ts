@@ -24,6 +24,7 @@ import { Hover } from '../../hover/index.js';
 import { Selection } from '../../selection/index.js';
 import { DescribedComplex } from '../describe.js';
 import { Sequence } from '../index.js';
+import { FocusChannel } from '../structure-side.js';
 
 const Examples = new URL('../../../../../../../data/examples/', import.meta.url);
 
@@ -150,13 +151,51 @@ describe('the click model: the canvas and the band', () => {
       await q.commands.run('selection.clear');
       await q.commands.run('focus.clear');
       await q.settle();
+      const said: string[] = [];
+      const off = q.events.command.subscribe((e) => !e.quiet && said.push(e.id));
       click(7);
       click(7, {}, 2);
       await q.settle();
+      off.unsubscribe();
+      // what it did last is what is said: the taking back of the first click's toggle is quiet
+      expect(said).toEqual(['selection.toggle', 'focus.set']);
       expect(selected()).toEqual([]);
       const f = reader().resolveLoci(q.models.focus.current.value!.target).loci.get(ref)!;
       expect(StructureProperties.residue.label_seq_id(StructureElement.Loci.getFirstLocation(f)!)).toBe(n(7));
     });
+
+  it('a click on nothing in the band: the focus ends and its zoom goes back; the selection on the next', async () => {
+    const empty = () => {
+      const mods = { shift: false, mod: false, alt: false, space: false };
+      expect(v.behaviors.get('select').click('structure', undefined, mods, 1)).toBe(true);
+    };
+    await q.commands.run('selection.set-mode', { mode: 'interact' });
+    await q.commands.run('focus.clear');
+    await q.settle();
+    v.resize(1000);
+    v.draw();
+    v.view.fit(v.frame!.layout.sections[0].section.address);
+    expect(q.models.sequence.zoomed).toBe(false);
+    clickBand(3);
+    clickCanvas(9);
+    await q.settle();
+    expect(q.models.focus.current.value).toBeDefined();
+    expect(q.models.sequence.zoomed).toBe(true);
+    // what is focused is marked in the band while it is
+    const mark = () => v.highlight.get(FocusChannel);
+    expect(mark()?.label).toBe('Focused');
+    expect([...mark()!.shown.parts[0].ranges]).toEqual([chain.first + 9, chain.first + 10]);
+    empty();
+    await q.settle();
+    expect(q.models.focus.current.value).toBeUndefined();
+    expect(mark()?.shown.parts.length ?? 0).toBe(0);
+    expect(q.models.sequence.zoomed).toBe(false);
+    expect(selected()).toEqual([n(3)]);
+    empty();
+    await q.settle();
+    expect(selected()).toEqual([]);
+    expect(v.selection.value.value.shown.parts).toEqual([]);
+  });
 
   it("the band's own double click on a residue is unbound: the plugin's decides it, once", () => {
     for (const target of ['cell', 'item'] as const)
@@ -192,5 +231,34 @@ describe('the click model: the canvas and the band', () => {
     clickBand(2);
     await q.settle();
     expect(selected()).toEqual([n(0), n(1), n(3), n(4), n(5)]);
+  });
+});
+
+describe('the band’s menu', () => {
+  it('the residue under a point; nothing off the letters', async () => {
+    v.resize(4000);
+    v.draw();
+    const seen = new Set<string>();
+    for (let y = 0; y < v.height; y += 4)
+      for (let x = 0; x < 4000; x += 400) {
+        const t = q.models.sequence.targetAt(x, y);
+        if (t) seen.add(`${reader().resolve(t.target).count.residues} ${t.label !== ''}`);
+      }
+    // a row stands for the chain's copies: a residue, or that residue of each copy
+    expect([...seen]).toEqual(['1 true']);
+    expect(q.models.sequence.targetAt(-50, -50)).toBeUndefined();
+  });
+
+  it('`sequence.fit`: back to the whole, greyed while it is shown', async () => {
+    const view = v.view;
+    const section = v.frame!.layout.sections[0].section.address;
+    // (the double clicks above zoomed to what they focused)
+    view.fit(section);
+    expect(q.commands.describe('sequence.fit')).toMatchObject({ available: false });
+    view.zoom(section, 4);
+    v.draw();
+    expect(q.models.sequence.zoomed).toBe(true);
+    expect((await q.commands.run('sequence.fit')).ok).toBe(true);
+    expect(q.models.sequence.zoomed).toBe(false);
   });
 });

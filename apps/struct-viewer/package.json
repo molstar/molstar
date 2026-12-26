@@ -26,7 +26,8 @@
   "scripts": {
     "build": "node ../../scripts/esbuild/app.mjs apps/struct-viewer --prd",
     "typecheck": "tsc -b",
-    "dev": "node ../../scripts/esbuild/app.mjs apps/struct-viewer --dev"
+    "dev": "node ../../scripts/esbuild/app.mjs apps/struct-viewer --dev",
+    "measure:load": "node ../../packages/struct/_measure/load.mjs"
   },
   "dependencies": {
     "@molstar/anvil-extension": "workspace:^",
@@ -68,6 +69,11 @@
     "entry": "src/index.ts",
     "format": "esm",
     "filename": "index.js",
+    "mergeStart": true,
+    "preload": [
+      "@molstar/struct-plugin/extensions/host",
+      "@molstar/struct-plugin/features/canvas/view-props"
+    ],
     "single": {
       "entry": "src/single.ts",
       "filename": "struct-viewer.js"

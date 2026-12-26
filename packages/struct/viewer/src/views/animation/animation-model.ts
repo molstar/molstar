@@ -4,36 +4,32 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Animation panel's model (viewer › Animation), with no DOM: Play (an animation of those this plugin plays, its
-// params, Play and Stop) and Wiggle (mode, amplitude, Apply and Clear). Every action a command run as the person's:
+// Animation's model (viewer › Animation), with no DOM: an animation of those this plugin plays, its params, Play and
+// Stop. Every action a command run as the person's:
 // the camera's spin and rock are the device's trackball (`settings.set { area: 'device', values: { animate } }`, no
 // step), the frames `trajectory.set-options` then `trajectory.play`, the snapshots `snapshot.play`; Stop stops what
-// plays; the wiggle is `representation.wiggle` (one step).
+// plays.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { OwnAction } from '@molstar/ui/components/action/action';
+import { Pending } from '@molstar/ui/components/button/pending';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import { DeviceParams } from '@molstar/struct-plugin/features/canvas/device';
 import type { TrajectoryState } from '@molstar/struct-plugin/default';
 import { playbackParams, playbackValues } from '../trajectory/frames.js';
+import {
+  type AnimationId,
+  AnimationTitles,
+  playingNow,
+  type StateAnimationId,
+  StateAnimations,
+  stopPlaying,
+} from './playing.js';
+import { asPerson } from '../run-options.js';
 
-/** What Play plays: the camera's spin and rock, a structure's frames, the snapshots. */
-export type AnimationId =
-  | 'spin'
-  | 'rock'
-  | 'frames'
-  | 'snapshots'
-  | 'unwind'
-  | 'structure-spin'
-  | 'explode'
-  | 'interpolate';
-
-/** The ids `animation.play` plays (the plugin's state animations, v5's). */
-const StateAnimations = ['unwind', 'structure-spin', 'explode', 'interpolate'] as const;
-type StateAnimationId = (typeof StateAnimations)[number];
-const isStateAnimation = (id: AnimationId): id is StateAnimationId =>
-  (StateAnimations as readonly string[]).includes(id);
+export type { AnimationId } from './playing.js';
 
 /** v5's state animations' params: the duration, whether it loops, and each one's own (the structure, the axis). */
 function stateAnimationParams(plugin: StructPlugin, id: StateAnimationId): PD.Params {
@@ -82,13 +78,6 @@ function stateAnimationParams(plugin: StructPlugin, id: StateAnimationId): PD.Pa
   }
 }
 
-const Titles: Readonly<Record<StateAnimationId, string>> = {
-  unwind: 'Unwind assembly',
-  'structure-spin': 'Spin structure',
-  explode: 'Explode units',
-  interpolate: 'Interpolate snapshots',
-};
-
 /** A state animation's form as `animation.play`'s args. */
 function stateArgs(id: StateAnimationId, v: Record<string, unknown>): object {
   const animation = { unwind: 'unwind', 'structure-spin': 'spin', explode: 'explode', interpolate: 'interpolate' }[id];
@@ -108,31 +97,6 @@ export interface AnimationChoice {
   readonly form: ParamsFormModel<any>;
 }
 
-/** The wiggle's modes (v5's Procedural Animation; Clear is its own action). */
-export const WiggleParams = {
-  mode: PD.Select<'dynamics' | 'uncertainty'>(
-    'dynamics',
-    [
-      ['dynamics', 'Dynamics'],
-      ['uncertainty', 'Uncertainty'],
-    ],
-    { label: 'Mode', description: 'Dynamics: the whole structure moves; Uncertainty: each atom by its B-factor' },
-  ),
-  amplitude: PD.Numeric(
-    1,
-    { min: 0, max: 1, step: 0.01 },
-    {
-      label: 'Amplitude',
-      description: 'How far an uncertain atom moves (Uncertainty)',
-      hideIf: (p) => p.mode !== 'uncertainty',
-    },
-  ),
-};
-
-interface PersonRun {
-  run(id: string, args: object, options: { origin: 'person' }): Promise<StructResult>;
-}
-
 /** The trackball's own params of one of its animations (v5's: spin's speed and axis, rock's speed and angle). */
 function trackballParams(name: 'spin' | 'rock'): PD.Params {
   const animate = (DeviceParams as unknown as { animate: PD.Mapped<PD.NamedParams> }).animate;
@@ -140,86 +104,75 @@ function trackballParams(name: 'spin' | 'rock'): PD.Params {
   return group.params;
 }
 
-/** The plugin's name of a state animation as the panel's id. */
-function toId(name: string | undefined): AnimationId | undefined {
-  return name === 'spin' ? 'structure-spin' : (name as StateAnimationId | undefined);
-}
-
 export class AnimationModel {
   readonly choices: readonly AnimationChoice[];
   /** The animation Play plays (its params under it). */
   readonly picked: State<AnimationId>;
+  /** The picked one's choice, as the scene's structures change too. */
+  readonly shown: ReadonlyState<AnimationChoice>;
   /** What plays now, of the choices (the footer names the first); none. */
   readonly playing: ReadonlyState<AnimationId | undefined>;
   /** Every choice playing now: the camera's and the frames may play together (one started elsewhere). */
   readonly allPlaying: ReadonlyState<readonly AnimationId[]>;
-  readonly wiggle = new ParamsFormModel(WiggleParams);
-  /** A command in flight (Play, Stop, Apply, Clear): Play and Apply wait for it; Stop and Clear never do. */
-  readonly busy = new State(false);
+  readonly #pending = new Pending<'play' | 'stop'>();
+  /** Each its own work: a Play on its way holds no Stop back. */
+  readonly starting: OwnAction = this.#pending.action('play', { label: 'Play', run: () => this.play() });
+  readonly stopping: OwnAction = this.#pending.action('stop', { label: 'Stop', run: () => this.stop() });
 
   constructor(private readonly plugin: StructPlugin) {
     const choices: AnimationChoice[] = [
-      { id: 'spin', title: 'Camera spin', form: new ParamsFormModel(trackballParams('spin')) },
-      { id: 'rock', title: 'Camera rock', form: new ParamsFormModel(trackballParams('rock')) },
+      { id: 'spin', title: AnimationTitles.spin, form: new ParamsFormModel(trackballParams('spin')) },
+      { id: 'rock', title: AnimationTitles.rock, form: new ParamsFormModel(trackballParams('rock')) },
     ];
     const models = plugin.models as { trajectory?: ReadonlyState<TrajectoryState> };
     if (models.trajectory && plugin.commands.get('trajectory.play')) {
       const t = models.trajectory.value;
       choices.push({
         id: 'frames',
-        title: 'Model frames',
+        title: AnimationTitles.frames,
         form: new ParamsFormModel(playbackParams(t, 'Seconds a pass'), playbackValues(t) as never),
       });
     }
     if ('snapshots' in plugin.models && plugin.commands.get('snapshot.play'))
       choices.push({
         id: 'snapshots',
-        title: 'Snapshots',
+        title: AnimationTitles.snapshots,
         form: new ParamsFormModel({ restart: PD.Boolean(false, { label: 'From the first' }) }),
       });
     if (plugin.commands.get('animation.play') && 'animation' in plugin.models)
       for (const id of StateAnimations)
-        choices.push({ id, title: Titles[id], form: new ParamsFormModel(stateAnimationParams(plugin, id)) });
+        choices.push({ id, title: AnimationTitles[id], form: new ParamsFormModel(stateAnimationParams(plugin, id)) });
     this.choices = choices;
     this.picked = new State<AnimationId>('spin');
-    const device = plugin.models.settings.device;
-    const animate = derive(device, (d) => (d.animate as { name?: string } | undefined)?.name);
-    const frames = models.trajectory ? derive(models.trajectory, (t) => t.playing !== undefined) : new State(false);
-    const snaps = 'snapshots' in plugin.models ? plugin.models.snapshots.playing : new State(false);
-    const state = (plugin.models as { animation?: { playing: ReadonlyState<string | undefined> } }).animation?.playing;
-    const stateId = state ? derive(state, toId) : new State<AnimationId | undefined>(undefined);
-    this.allPlaying = derive([animate, frames, snaps, stateId], (a, f, s, st) => {
-      const all: AnimationId[] = [];
-      if (a === 'spin' || a === 'rock') all.push(a);
-      if (f) all.push('frames');
-      if (s) all.push('snapshots');
-      if (st) all.push(st);
-      return all as readonly AnimationId[];
-    });
+    this.allPlaying = playingNow(plugin);
+    this.shown = derive([this.picked, plugin.models.scene.current], (id) => this.choice(id));
     this.playing = derive(this.allPlaying, (all): AnimationId | undefined => all[0]);
   }
 
   /** The picked animation's choice. */
   choice(id: AnimationId = this.picked.value): AnimationChoice {
-    return this.choices.find((c) => c.id === id) ?? this.choices[0];
+    const c = this.choices.find((x) => x.id === id) ?? this.choices[0];
+    return c.id === 'unwind' ? this.#ofStructures(c) : c;
   }
 
-  #run(id: string, args: object = {}) {
-    return (this.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person' });
-  }
+  #unwind: { readonly of: string; readonly choice: AnimationChoice } | undefined;
 
-  /** Commands in flight: Stop and Clear run beside Play and Apply. */
-  #running = 0;
-
-  async #busy(work: () => Promise<StructResult | undefined>): Promise<StructResult | undefined> {
-    this.#running += 1;
-    this.busy.set(true);
-    try {
-      return await work();
-    } finally {
-      this.#running -= 1;
-      this.busy.set(this.#running > 0);
+  /** Unwind's form lists the scene's structures: made again as they change, what was set in it kept. */
+  #ofStructures(c: AnimationChoice): AnimationChoice {
+    const { scene } = this.plugin.models;
+    const refs = scene.current.value;
+    const of = JSON.stringify(refs.map((ref) => [ref, scene.get(ref)?.label]));
+    if (this.#unwind?.of !== of) {
+      const was = (this.#unwind?.choice ?? c).form.values.value as Record<string, unknown>;
+      const structure = refs.includes(was.structure as never) ? was.structure : '';
+      const form = new ParamsFormModel(stateAnimationParams(this.plugin, 'unwind'), { ...was, structure } as never);
+      this.#unwind = { of, choice: { ...c, form } };
     }
+    return this.#unwind!.choice;
+  }
+
+  #run(id: string, args?: object) {
+    return asPerson(this.plugin)(id, args);
   }
 
   /** The starts under way: a Stop ends each before its next command. */
@@ -230,8 +183,8 @@ export class AnimationModel {
     const c = this.choice();
     const values = c.form.values.value as Record<string, unknown>;
     const start: { stopped: boolean; done?: Promise<unknown> } = { stopped: false };
-    const played = this.#busy(async () => {
-      for (const now of this.allPlaying.value) if (now !== c.id) await this.#stop(now);
+    const work = async (): Promise<StructResult | undefined> => {
+      for (const now of this.allPlaying.value) if (now !== c.id) await stopPlaying(this.plugin, now);
       if (start.stopped) return undefined;
       switch (c.id) {
         case 'spin':
@@ -246,7 +199,8 @@ export class AnimationModel {
         default:
           return this.#run('animation.play', stateArgs(c.id, values));
       }
-    }).finally(() => this.#starts.delete(start));
+    };
+    const played = work().finally(() => this.#starts.delete(start));
     start.done = played;
     this.#starts.add(start);
     return played;
@@ -260,43 +214,23 @@ export class AnimationModel {
     const starts = [...this.#starts];
     if (!starts.length && !this.allPlaying.value.length) return Promise.resolve(undefined);
     for (const s of starts) s.stopped = true;
-    return this.#busy(async () => {
+    return (async () => {
       const now = await this.#stopAll();
       if (!starts.length) return now;
       // its failure is Play's to say
       await Promise.allSettled(starts.map((s) => s.done));
       const then = await this.#stopAll();
       return now && !now.ok ? now : (then ?? now);
-    });
+    })();
   }
 
   async #stopAll(): Promise<StructResult | undefined> {
     let last: StructResult | undefined;
     for (const id of this.allPlaying.value) {
-      const r = await this.#stop(id);
+      const r = await stopPlaying(this.plugin, id);
       if (!r.ok) return r;
       last = r;
     }
     return last;
-  }
-
-  #stop(id: AnimationId): Promise<StructResult> {
-    if (id === 'spin' || id === 'rock')
-      return this.#run('settings.set', { area: 'device', values: { animate: { name: 'off', params: {} } } });
-    if (isStateAnimation(id)) return this.#run('animation.stop');
-    return this.#run(id === 'frames' ? 'trajectory.stop' : 'snapshot.stop');
-  }
-
-  /** The wiggle as its form says (`representation.wiggle`, one step). */
-  applyWiggle(): Promise<StructResult | undefined> {
-    const v = this.wiggle.values.value as { mode: 'dynamics' | 'uncertainty'; amplitude: number };
-    return this.#busy(() =>
-      this.#run('representation.wiggle', { mode: v.mode, ...(v.mode === 'uncertainty' ? { scale: v.amplitude } : {}) }),
-    );
-  }
-
-  /** No wiggle (`representation.wiggle { mode: 'clear' }`). */
-  clearWiggle(): Promise<StructResult | undefined> {
-    return this.#busy(() => this.#run('representation.wiggle', { mode: 'clear' }));
   }
 }

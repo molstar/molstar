@@ -25,6 +25,7 @@ import { isManualClock, type StructClock } from '../engine/ports.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
+import { type PickedPlace, placeOf } from '../selection/place.js';
 import { NoPick, type PickKey, pickAtoms, pickTarget, samePick, writePickKey } from '../selection/pick.js';
 import type { Granularity, NodePart, Target } from '../selection/types.js';
 import type { ClickEvent, DragEvent, InteractionSurface } from './types.js';
@@ -60,7 +61,12 @@ export interface PointerGesture {
   readonly pointer?: 'mouse' | 'pen' | 'touch';
   /** 2: the surface knows it is a double click's second; else told by time and target. */
   readonly count?: 1 | 2;
+  /** When it was made (`performance.now()`), told later; default now. */
+  readonly at?: number;
 }
+
+/** Two taps of a finger this close are at one place (px): a finger lands less exactly than a pointer. */
+const DoubleTapSlopPx = 24;
 
 /** What a gesture did: whether it was a click, the command its bindings ran. */
 export interface GestureOutcome {
@@ -102,9 +108,12 @@ class PointerEventObject implements ClickEvent, DragEvent {
     readonly count: 1 | 2,
     readonly command: string | undefined,
     readonly phase: 'start' | 'move' | 'end',
+    readonly onNothing: boolean,
     private readonly input: StructInput,
     readonly viewId?: string,
     readonly page?: readonly [x: number, y: number],
+    /** The atoms under the pointer, before the picking level. */
+    private readonly picked?: StructureElement.Loci,
   ) {}
 
   get label(): string {
@@ -113,6 +122,10 @@ class PointerEventObject implements ClickEvent, DragEvent {
 
   loci(): StructureElement.Loci | undefined {
     return this.input.lociOf(this.target);
+  }
+
+  place(): PickedPlace | undefined {
+    return this.input.placeOf(this.picked ?? this.loci());
   }
 }
 
@@ -153,6 +166,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
   readonly #now: PickKey = NoPick();
   #lastTarget: string | undefined;
   #lastAt = -Infinity;
+  /** The last click on the canvas: what a second at its place belongs to. */
+  #lastClick: PointerGesture | undefined;
   /** The command a first click on nothing ran: its double runs it not again (plugin › Events › Pointer). */
   #emptyRan: string | undefined;
   #waiting: { cancel: () => void } | undefined;
@@ -169,6 +184,10 @@ export class StructInput implements EngineInputSink, PointerHooks {
       // a target that no longer resolves: no atoms
       return undefined;
     }
+  }
+
+  placeOf(loci: StructureElement.Loci | undefined): PickedPlace | undefined {
+    return loci && placeOf(this.#o.engine, loci);
   }
 
   /** A target's label as text (a pointer event's), from the hover sink; none without one. */
@@ -204,6 +223,7 @@ export class StructInput implements EngineInputSink, PointerHooks {
   forget(): void {
     writePickKey(this.#last, undefined, 'element');
     this.#lastTarget = undefined;
+    this.#lastClick = undefined;
     this.#lastAt = -Infinity;
   }
 
@@ -250,6 +270,8 @@ export class StructInput implements EngineInputSink, PointerHooks {
       buttons: e.buttons,
       viewId: this.#o.config.views.defaultId,
       ...(e.page ? { page: [e.page[0], e.page[1]] as const } : {}),
+      ...(e.time === undefined ? {} : { at: e.time }),
+      ...(e.touch ? { pointer: 'touch' as const } : {}),
     });
   }
 
@@ -268,6 +290,9 @@ export class StructInput implements EngineInputSink, PointerHooks {
   }
 
   key(e: KeyInput): void {
+    // a held key's repeat is no press (ui commands §6.1), as in the keydowns a page forwards (`keyInputOf`)
+    // and one heard by the page around the canvas first is forwarded by it already
+    if (e.repeat || e.around) return;
     const m = e.modifiers;
     const chord = `${m.control || m.meta ? 'mod+' : ''}${m.alt ? 'alt+' : ''}${m.shift ? 'shift+' : ''}${e.key.toLowerCase()}`;
     this.keyInput(chord, m, 'canvas');
@@ -286,15 +311,21 @@ export class StructInput implements EngineInputSink, PointerHooks {
 
   /**
    * A gesture: the bindings first (their command with its target), then its event. A click past the slop is none; a
-   * second click on the same target within `config.events.doubleClickMs` is a double click's.
+   * second click on the same target, or on the canvas at the same place, within `config.events.doubleClickMs` is a double
+   * click's.
    */
-  gesture(g: PointerGesture): GestureOutcome {
+  gesture(given: PointerGesture): GestureOutcome {
     const o = this.#o;
+    let g = given;
     const isClick = g.gesture === 'click';
     if (isClick && g.down && g.page) {
       const touch = g.pointer === 'touch';
       const moved = touch && g.path !== undefined ? g.path : Math.hypot(g.page[0] - g.down[0], g.page[1] - g.down[1]);
       if (!isClickMove(touch ? 'touch' : 'pointer', moved, o.config.interaction.clickSlopPx)) return { click: false };
+    }
+    if (isClick && g.surface === 'canvas' && !this.#tool()) {
+      g = this.#asSecond(g);
+      this.#lastClick = g;
     }
     const target = g.target ?? (g.loci ? pickTarget(o.engine, g.loci, this.#granularity(g.surface)) : undefined);
     if (!isClick) {
@@ -387,9 +418,31 @@ export class StructInput implements EngineInputSink, PointerHooks {
     return (this.#o.models as Partial<Pick<StructModels, 'tool'>>).tool?.value;
   }
 
+  /**
+   * A click on the canvas as the second of a double click: at the place of the last and in its time it is on what that
+   * was on, whatever is there by now (the first click's own command moves the camera).
+   */
+  #asSecond(g: PointerGesture): PointerGesture {
+    const first = this.#lastClick;
+    if (!first?.page || !g.page || (g.at ?? this.#o.now()) - this.#lastAt > this.#o.config.events.doubleClickMs)
+      return g;
+    const slop = g.pointer === 'touch' ? DoubleTapSlopPx : this.#o.config.interaction.clickSlopPx.pointer;
+    if (Math.hypot(g.page[0] - first.page[0], g.page[1] - first.page[1]) > slop) return g;
+    const { target: _t, loci: _l, other: _o, part: _p, link: _k, ...at } = g;
+    const { target, loci, other, part, link } = first;
+    return {
+      ...at,
+      ...(target ? { target } : {}),
+      ...(loci ? { loci } : {}),
+      ...(other ? { other } : {}),
+      ...(part ? { part } : {}),
+      ...(link ? { link } : {}),
+    };
+  }
+
   /** 2 when the last click was on the same target (by pick, else by value) within the double-click time. */
   #count(g: PointerGesture, target: Target | undefined): 1 | 2 {
-    const at = this.#o.now();
+    const at = g.at ?? this.#o.now();
     let same: boolean;
     let key: string | undefined;
     if (g.loci) {
@@ -443,9 +496,11 @@ export class StructInput implements EngineInputSink, PointerHooks {
       count,
       command,
       g.gesture === 'drag-start' ? 'start' : g.gesture === 'drag' ? 'move' : 'end',
+      target === undefined && !g.link && !g.other && !g.part,
       this,
       g.viewId,
       g.page,
+      g.loci,
     );
     r.emit(kind, e, PersonScope);
   }

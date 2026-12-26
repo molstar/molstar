@@ -15,7 +15,11 @@ import type { PluginState } from '@molstar/engine/state';
 import type { InteractivityManager } from '@molstar/engine/state/manager/interactivity';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { from, skip, type Subscription } from 'rxjs';
-import { type CodedError, codedError, wrapEngineError } from './errors.js';
+import { codeMessage } from '../reporting/codes.js';
+import { type CodedError, codedError, withoutClass, wrapEngineError } from './errors.js';
+
+/** core's `State.transaction` (`state/state.ts`), as it takes a failed one back. */
+const Reverting = 'Error during state transaction, reverting';
 
 /** What one engine state update changed in the data tree: written once per update. */
 export interface EngineDataChange {
@@ -29,6 +33,8 @@ export interface EngineDataChange {
 
 export interface EngineTask {
   readonly id: number;
+  /** The `Task`'s own id: what the one who made it knows it by. */
+  readonly task: number;
   readonly label: string;
   readonly message: string;
   readonly progress: { readonly current: number; readonly max: number } | 'indeterminate';
@@ -178,8 +184,15 @@ export class EngineBridge {
       engine.events.log.subscribe((e) => {
         const entry: EngineLogEntry = { level: e.type, message: e.message, timestamp: +e.timestamp };
         this._log.next(entry);
-        if (e.type === 'error')
-          this._errors.next(codedError('struct.engine.error', 'The engine reported an error', e.message));
+        // the note that a transaction is taken back names no cause: its run fails with it, a cell's error is its own line
+        if (e.type === 'error' && e.message !== Reverting)
+          this._errors.next(
+            codedError(
+              'struct.engine.error',
+              codeMessage('struct.engine.error', { error: withoutClass(e.message) }),
+              e.message,
+            ),
+          );
       }),
     );
 
@@ -202,6 +215,7 @@ export class EngineBridge {
         const p = e.progress.root.progress;
         tasks.set(e.id, {
           id: e.id,
+          task: p.taskId,
           label: p.taskName,
           message: p.message,
           progress: p.isIndeterminate ? 'indeterminate' : { current: p.current, max: p.max },
@@ -348,7 +362,8 @@ export class EngineBridge {
     const cells = this.engine.state.data.cells;
     for (const ref of this.changed) {
       const cell = cells.get(ref);
-      if (cell?.status === 'error') {
+      // (a read stopped is no failure: who stopped it knows)
+      if (cell?.status === 'error' && !/^Aborted\b/.test(cell.errorText ?? '')) {
         this._errors.next(
           codedError(
             'struct.engine.cell-failed',

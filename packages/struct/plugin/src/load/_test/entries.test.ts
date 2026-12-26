@@ -10,7 +10,8 @@ import type { StructPlugin } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
 import { DefaultStructPluginSpec } from '../../spec-default.js';
 import { DataConfigDefaults } from '../config.js';
-import { entryLocation } from '../entries.js';
+import { entryOf } from '../entry-ids.js';
+import { entryLocation, entryUrl } from '../entries.js';
 import type { LoadResult } from '../types.js';
 
 const entries = DataConfigDefaults().data.entries;
@@ -55,6 +56,25 @@ describe("data.load-entry builds v5's URLs, offline", () => {
     });
   });
 
+  it('an extended PDB id: `pdb_0000…` by its last four at every server, a later one as written; the label as written', () => {
+    const urls = (id: string) =>
+      [{}, { variant: 'updated' }, { variant: 'archival' }, { provider: 'rcsb' }, { provider: 'pdbj' }].map(
+        (args) => at('pdb', id, args)?.url,
+      );
+    expect(urls('pdb_00001tqn')).toEqual(urls('1tqn'));
+    expect(at('pdb', 'PDB_00001TQN')?.label).toBe('PDBe: PDB_00001TQN (updated cif)');
+    expect(at('pdb', 'pdb_1000axyz')?.url).toBe('https://www.ebi.ac.uk/pdbe/entry-files/download/pdb_1000axyz.bcif');
+    expect(at('pdb', 'pdb_1000axyz', { provider: 'pdbj' })?.url).toBe(
+      'https://data.pdbjlc1.pdbj.org/pub/pdb/data/structures/divided/mmCIF/xy/pdb_1000axyz.cif',
+    );
+    expect(entryUrl('x/{id_hash}', 'pdb_00001TQN')).toBe('x/tq');
+    expect(at('pdb-ihm', 'pdb_00008ZZC')).toMatchObject({
+      url: 'https://pdb-ihm.org/bcif/8zzc.bcif',
+      label: 'PDB-IHM: PDB_00008ZZC',
+    });
+    expect(at('pdb-ihm', 'pdb_1000axyz')?.url).toBe('https://pdb-ihm.org/bcif/pdb_1000axyz.bcif');
+  });
+
   it('PDB-IHM: bcif by default, cif; a PDB id as is, a PDB-IHM id padded to PDBDEV_', () => {
     expect(at('pdb-ihm', '8ZZC')).toMatchObject({ url: 'https://pdb-ihm.org/bcif/8zzc.bcif', binary: true });
     expect(at('pdb-ihm', '8zzc', { encoding: 'cif' })).toMatchObject({
@@ -85,6 +105,19 @@ describe("data.load-entry builds v5's URLs, offline", () => {
       url: 'https://www.alphafold.ebi.ac.uk/api/prediction/AF-Q14676-4-F1',
       binary: false,
       index: 'cifUrl',
+    });
+  });
+
+  it.each([
+    ['AF-P04637-F1', 'AF-P04637-F1'],
+    ['P04637', 'P04637'],
+    ['P04637-2', 'P04637-2'],
+    ['AF-P04637-F1-v4', 'AF-P04637-F1'],
+    ['AF-0000000066074510', 'AF-0000000066074510'],
+  ])('AlphaFold DB: %s asks for %s', (id, asked) => {
+    expect(at('afdb', id)).toMatchObject({
+      url: `https://www.alphafold.ebi.ac.uk/api/prediction/${asked}`,
+      label: `AlphaFold DB: ${id}`,
     });
   });
 
@@ -133,12 +166,40 @@ describe("data.load-volume builds v5's URLs, offline", () => {
     );
   });
 
+  it('an extended PDB id by its last four (PDBe’s density server knows no other)', () => {
+    for (const source of ['pdb-xray', 'pdb-xray-ds']) expect(vol(source, 'pdb_00001tqn')).toBe(vol(source, '1tqn'));
+  });
+
   it('the density servers, PDBe and RCSB PDB, with the detail', () => {
     expect(vol('pdb-xray-ds', '1TQN')).toBe('https://www.ebi.ac.uk/pdbe/densities/x-ray/1tqn/cell?detail=3');
     expect(vol('pdb-xray-ds', '1TQN', { provider: 'rcsb' }, 5)).toBe('https://maps.rcsb.org/x-ray/1tqn/cell?detail=5');
     expect(vol('pdb-emd-ds', 'EMD-8004')).toBe('https://www.ebi.ac.uk/pdbe/densities/emd/emd-8004/cell?detail=3');
     expect(vol('pdb-emd-ds', 'emd-8004', { provider: 'rcsb' })).toBe('https://maps.rcsb.org/em/emd-8004/cell?detail=3');
   });
+});
+
+describe('entryOf: the entry a text names by its form', () => {
+  it.each([
+    ['1cbs', 'pdb', '1cbs'],
+    [' 1CBS ', 'pdb', '1cbs'],
+    ['pdb_00001cbs', 'pdb', '1cbs'],
+    ['pdb_1000axyz', 'pdb', 'pdb_1000axyz'],
+    ['AF-P04637-F1', 'afdb', 'AF-P04637-F1'],
+    ['af-p04637-2-f1-v4', 'afdb', 'AF-P04637-2-F1'],
+    ['AF-A0A023GPI8-F1', 'afdb', 'AF-A0A023GPI8-F1'],
+    ['AF-0000000066074510', 'afdb', 'AF-0000000066074510'],
+    ['AF-P04637-F1-model_v4', 'afdb', 'AF-P04637-F1'],
+    ['pdbdev_00000012', 'pdb-ihm', 'PDBDEV_00000012'],
+  ])('%s', (text, source, id) => {
+    expect(entryOf(text)).toEqual({ source, id });
+  });
+
+  it.each(['P04637', 'P04637-2', 'AF-P04637', 'emd-8004', '8004x', './1cbs', '1cbs.cif', 'https://x.org/1cbs', ''])(
+    'not an entry: %s',
+    (text) => {
+      expect(entryOf(text)).toBeUndefined();
+    },
+  );
 });
 
 describe("data.load-entry's params are v5's", () => {

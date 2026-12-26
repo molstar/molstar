@@ -119,6 +119,8 @@ export function exportFileCommands(ctx: StructFeatureContext): StructCommand[] {
   const models: StructCommand<ModelsArgs, StructFile> = {
     id: 'export.models',
     title: 'Export models',
+    // written in one go: nothing in it reads the signal
+    cancellable: false,
     category: 'Export',
     effect: 'output',
     params: () => ({

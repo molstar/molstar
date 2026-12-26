@@ -34,7 +34,7 @@ function viewerStory(
     spec?: StructViewerSpec;
     width?: string;
     height?: string;
-    /** A download that never ends: a long label with its progress (the status pill under the scale line). */
+    /** A download that never ends: a long label with its progress (the status pill beside the scale). */
     download?: boolean;
   },
   notes: readonly string[],
@@ -118,7 +118,7 @@ export const LandscapePhone = viewerStory({ width: '844px', height: '390px' }, [
   'gap: no compact height rule nor side sheet yet (slice-4, HOSTS): at 844 x 390 the viewer is desktop by width.',
 ]);
 
-/** A long download: the pill keeps clear of the scale line and the toolbar; its label is cut first, its words whole. */
+/** A long download: the pill keeps clear of the scale and the toolbar; its label is cut first, its words whole. */
 export const LongDownload = viewerStory({ download: true, width: '640px', height: '420px' }, [
   'check: after half a second the status pill at the bottom left reads "Download structure from a long a…" cut with a fade, then "67 %" whole, then its ✕; it ends before the scale line ("Å", bottom middle) and never reaches the toolbar.',
   'check: only the run’s label and its progress show in the pill: no engine step names.',

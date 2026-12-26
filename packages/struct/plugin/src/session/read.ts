@@ -13,10 +13,12 @@ import type { Node, Value } from '@molstar/core/repr/tree';
 import type { StateTransform } from '@molstar/core/state';
 import { Asset } from '@molstar/core/util/assets';
 import { UUID } from '@molstar/core/util/uuid';
+import { archiveOf } from '@molstar/mvs/archive-entry';
 import { codedError } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
 import { checkJsonText } from '../security/bounds.js';
 import { DefaultSecurityBounds, type SecurityBounds } from '../security/default-bounds.js';
+import { withoutPassword } from './addresses.js';
 import type { SessionLanguage } from './language.js';
 import { idToRef } from './ref-id.js';
 import { decodeValue } from './values.js';
@@ -59,6 +61,26 @@ export class SessionReader {
       if (p.source === 'url' && typeof p.url === 'string') out.push({ id, url: p.url });
     return out;
   }
+
+  /** The files held of archives, by their address there. */
+  get archived(): ReadonlyMap<string, File> {
+    const out = new Map<string, File>();
+    for (const [id, { address, name, copy }] of this.#index) {
+      const bytes =
+        typeof address === 'string' && archiveOf(address) !== undefined && this.held.get(String(copy ?? id));
+      if (bytes) out.set(address as string, new File([bytes as Uint8Array<ArrayBuffer>], String(name ?? id)));
+    }
+    return out;
+  }
+
+  /** Where a step's document is from: of an archive this session does not hold, one that has nothing. */
+  source(url: string): string {
+    const archive = archiveOf(url);
+    if (archive === undefined) return withoutPassword(url);
+    this.#archives ??= new Set([...this.archived.keys()].map((a) => archiveOf(a)!));
+    return this.#archives.has(archive) ? new URL(url).href : 'arcp://not-held/index.mvsj';
+  }
+  #archives: Set<string> | undefined;
 
   ref(id: string): string {
     let ref = this.#refs.get(id);

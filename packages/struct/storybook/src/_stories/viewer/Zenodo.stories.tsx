@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// Zenodo's Home section "Zenodo Import" (the extension's `_spec`, Viewer part), over the real plugin with both parts lazy
+// Zenodo's Home section "Load from Zenodo" (the extension's `_spec`, Viewer part), over the real plugin with both parts lazy
 // as the app composes them. Zenodo's records API is a stand-in in the asset manager answering in the service's shape
 // (a record of three files, an unknown record, a failure, never): no network. The record's file is the repository's
 // 1CRN, loaded through the plugin's own load.
@@ -47,7 +47,7 @@ interface Options {
   readonly mode?: ServiceMode;
   /** The record asked for. */
   readonly record?: string;
-  /** How far the person went: the section opened, Load Record pressed, Import File pressed. */
+  /** How far the person went: the section opened, List files pressed, Load file pressed. */
   readonly step: 'section' | 'listed' | 'imported';
   readonly width?: string;
   readonly height?: string;
@@ -57,7 +57,7 @@ async function walk(c: ExtensionContext, o: Options) {
   await c.viewer.run('view.open', { view: 'core.tab.home' });
   await c.tick();
   const header = await waitFor(() =>
-    [...c.host.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'Zenodo Import'),
+    [...c.host.querySelectorAll<HTMLElement>('button')].find((b) => b.textContent?.trim() === 'Load from Zenodo'),
   );
   if (header?.getAttribute('aria-expanded') === 'false') header.click();
   await c.tick();
@@ -69,11 +69,11 @@ async function walk(c: ExtensionContext, o: Options) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  buttonNamed(c.host.querySelector('[data-zenodo-record]'), 'Load Record')?.click();
+  buttonNamed(c.host.querySelector('[data-zenodo-record]'), 'List files')?.click();
   await c.tick();
   if (o.step === 'listed') return;
   await waitFor(() => c.host.querySelector('[data-zenodo-import]'));
-  buttonNamed(c.host.querySelector('[data-zenodo-import]'), 'Import File')?.click();
+  buttonNamed(c.host.querySelector('[data-zenodo-import]'), 'Load file')?.click();
   await c.tick();
 }
 
@@ -90,7 +90,7 @@ const story = (o: Options, notes: readonly string[]) =>
   );
 
 const section = [
-  'check: Home, after the downloads: "Zenodo Import" with the record form (v5\'s "Zenodo ID.") and Load Record.',
+  'check: Home, after the downloads: "Load from Zenodo" with the record form (v5\'s "Zenodo ID.") and List files.',
 ];
 
 /** The section opened: the record's form. */
@@ -99,7 +99,7 @@ export const Section = story({ step: 'section' }, [...section]);
 /** A record listed: its line with Clear, v5's import form over its files. */
 export const Listed = story({ step: 'listed' }, [
   ...section,
-  'check: "Record 7654321: “Crambin at ultra-high resolution”" with Clear (the title is text, never markup); Type "Structure" with its file "1crn.cif (138.67 KB)", and Import File; the map and the note are no structure.',
+  'check: "Record 7654321: “Crambin at ultra-high resolution”" with Clear (the title is text, never markup); Type "Structure" with its file "1crn.cif (138.67 KB)", and Load file; the map and the note are no structure.',
 ]);
 
 /** Imported: the file loaded through the plugin's own load. */
@@ -111,7 +111,7 @@ export const Imported = story({ step: 'imported' }, [
 /** Fetching: the service never answers here. */
 export const Fetching = story({ step: 'listed', mode: 'never' }, [
   ...section,
-  'check: Load Record busy (a spinner) and the stage\'s status pill "List a Zenodo record\'s files" with a spinner and a cancel.',
+  'check: List files busy (a spinner) and the stage\'s status pill "List a Zenodo record\'s files" with a spinner and a cancel.',
 ]);
 
 /** The service failing: the status line names it. */

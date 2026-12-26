@@ -67,7 +67,7 @@ export function cachedLegend(
   const info = themes.catalog.value.find((i) => i.name === theme);
   if (!info) return undefined;
   const versions = [structure, ...(options.drawn ?? [])].map((r) => `${r}@${scene.get(r)?.version}`).join(',');
-  const key = `${versions}|${theme}|${hashMurmur32o(options.params ?? {})}|${JSON.stringify(paletteOf(plugin) ?? '')}|${themes.catalog.value.length}`;
+  const key = `${versions}|${theme}|${hashMurmur32o(options.params ?? {})}|${JSON.stringify(paletteOf(plugin) ?? '')}|${themes.catalog.value.length}|${scene.roots.value.length}`;
   let cache = Legends.get(plugin);
   if (!cache) Legends.set(plugin, (cache = new Map()));
   if (cache.has(key)) {

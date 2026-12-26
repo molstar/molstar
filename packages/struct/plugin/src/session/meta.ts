@@ -14,6 +14,8 @@ import type { SessionLevel } from './types.js';
 export interface StepMeta {
   readonly include: readonly SessionLevel[];
   readonly form?: 'patch' | 'full';
+  /** Its structures' numbers when it was saved, by ref (plugin › Scene › Numbers). */
+  readonly numbers?: Readonly<Record<string, number | string>>;
 }
 
 export function stepMeta(e: PluginStateSnapshotManager.Entry): StepMeta {
@@ -28,12 +30,25 @@ export function stepMeta(e: PluginStateSnapshotManager.Entry): StepMeta {
   return { include };
 }
 
-/** Each entry's key: its own, else `step-<n>`, unique. */
+/**
+ * Each entry's key, unique: its own, else `step-<n>`. Of two under one key the first keeps it (a `#key` link goes there)
+ * and the later one gets `<key>-<n>` from 2.
+ */
 export function stepKeys(entries: readonly { key?: string }[]): string[] {
   const used = new Set(entries.map((e) => e.key).filter((k): k is string => !!k));
+  const given = new Set<string>();
+  // (where the numbers of a key given again go on)
+  const next = new Map<string, number>();
   let n = 0;
   return entries.map((e) => {
-    if (e.key) return e.key;
+    if (e.key) {
+      let own = e.key;
+      let i = next.get(e.key) ?? 2;
+      for (; given.has(own) || (own !== e.key && used.has(own)); i++) own = `${e.key}-${i}`;
+      next.set(e.key, i);
+      given.add(own);
+      return own;
+    }
     let k: string;
     do k = `step-${++n}`;
     while (used.has(k));

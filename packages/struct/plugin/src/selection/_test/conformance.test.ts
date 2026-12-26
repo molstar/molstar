@@ -60,6 +60,8 @@ describe('the selection conformance', () => {
       'selection.set.entity.2': {},
       'selection.set.entity.3': {},
       'focus.set': { target: 'ligand' },
+      'focus.toggle': { target: 'A:2' },
+      'focus.leave': {},
       'focus.clear': {},
       'focus.escape': {},
       'focus.again': {},

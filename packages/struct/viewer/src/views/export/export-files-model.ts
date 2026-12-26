@@ -83,10 +83,10 @@ export const SessionParams = {
     ],
     { label: 'Include', description: 'What of the scene goes into the file' },
   ),
-  thumbnail: PD.Boolean(true, { label: 'Thumbnail', description: 'A picture of the view in the file (v5’s image)' }),
+  thumbnail: PD.Boolean(true, { label: 'Thumbnail', description: 'A picture of the view, kept in the file.' }),
   playOnLoad: PD.Boolean(false, {
     label: 'Play on load',
-    description: 'The story plays when the file is opened (v5’s play on load); needs two steps',
+    description: 'The story plays as the file is opened; needs two steps.',
   }),
 };
 

@@ -10,6 +10,7 @@
 import type { StructOrigin } from '../commands/types.js';
 import type { Ref } from '../models/scene-types.js';
 import type { StructIssue } from '../reporting/log.js';
+import type { MissingPart } from '../session/types.js';
 
 /** The hierarchy presets a load builds itself (plugin › Loading): the first assembly else the model, a model, all. */
 export const HierarchyPresets = ['default', 'model', 'all-models'] as const;
@@ -74,6 +75,7 @@ export interface LoadUrlArgs extends StructureLoadOptions, ReadParams {
 export interface LoadDataArgs extends StructureLoadOptions, ReadParams {
   /** Text, base64 text (`binary: true`) or bytes. */
   readonly data: string | Uint8Array;
+  /** `auto`: by the content. A run from outside the types that names none is read as mmCIF. */
   readonly format: string;
   readonly binary?: boolean;
 }
@@ -139,6 +141,34 @@ export interface LoadMvsOptions {
   /** The Mol* MolViewSpec extensions; default `config.mvs.extensions`. */
   readonly extensions?: boolean;
   readonly copy?: boolean;
+  /** The background (`0x121419`) of a step whose document names none; default MolViewSpec's own, white. */
+  readonly background?: number;
+  /**
+   * What cannot be read or made is an issue and the rest is there, in every step of a story: one still told without a
+   * file of it (`models.snapshots.missing`). Default: it fails the load, or the step, and nothing of it is there.
+   */
+  readonly partial?: boolean;
+  /**
+   * The app's document of this name (plugin › Loading › MolViewSpec › A document of an app): one scene written again as
+   * the app changes. A load under the name again writes what the document says differently from its last load and leaves
+   * the rest alone: what commands and people made or changed, the focus, the canvas and the camera but for what the
+   * document names, the story. What fails is an issue, the rest is there.
+   */
+  readonly document?: string;
+  /**
+   * With `document`: whose reads its addresses are. Default: a file's, which a stranger may have written. `url`, `person`
+   * or `host` for a document the app wrote itself; never more than who runs the command. Take care: `person` and `host`
+   * reach the private network of whoever looks (a server on their own machine, a company's inner one).
+   */
+  readonly readAs?: 'url' | 'person' | 'host';
+  /**
+   * With `document`: its structures go on in the palette one after another, also those of one load: for a document that
+   * was built for this scene. Without it they are colored as MolViewSpec's viewers do (those of one load alike), so
+   * that a published document looks as it was made.
+   */
+  readonly structuresApart?: boolean;
+  /** With `document`: read again what failed before (else it waits until the document says it differently). */
+  readonly retry?: boolean;
 }
 
 /** `data.load-mvs`: a URL, data (`.mvsj` text, or `.mvsx` bytes) or a file, exactly one (EC-244). */
@@ -155,9 +185,21 @@ export interface LoadResult {
   readonly made: readonly { readonly ref: Ref; readonly kind: string; readonly label: string }[];
   /** The structures made. */
   readonly structures: readonly Ref[];
-  /** What it did not load and why (an entry loaded already: "Load a copy", EC-50). */
-  readonly skipped: readonly { readonly what: string; readonly reason: string }[];
+  /** What it did not load and why (an entry loaded already: "Load a copy", EC-50; `refs`: its nodes in the scene). */
+  readonly skipped: readonly { readonly what: string; readonly reason: string; readonly refs?: readonly Ref[] }[];
   readonly issues: readonly StructIssue[];
+  /** What it made is out of view, and the camera was left where somebody put it. */
+  readonly outOfView?: true;
+  /** What of a session it opened is not there, each named with why. */
+  readonly missing?: readonly MissingPart[];
+}
+
+/** `data.load-mvs`'s result. */
+export interface LoadMvsResult extends LoadResult {
+  /** A newer update of the same document took its place before its turn: nothing of it is shown, and that is no failure. */
+  readonly overtaken?: true;
+  /** The document as it came (a `.mvsj` or an `.mvsx`), for a Download; its bytes are held as long as this is. */
+  readonly file?: () => File;
 }
 
 /** The files dispatcher's result: what each file became. */
@@ -168,18 +210,20 @@ export interface LoadFilesResult extends LoadResult {
   }[];
 }
 
-export type FormatCategory =
-  | 'structure'
-  | 'trajectory-topology'
-  | 'coordinates'
-  | 'volume'
-  | 'particles'
-  | 'shape'
-  | 'session'
-  | 'mvs'
-  | 'svs'
-  | 'script'
-  | 'other';
+export const FormatCategories = [
+  'structure',
+  'trajectory-topology',
+  'coordinates',
+  'volume',
+  'particles',
+  'shape',
+  'session',
+  'mvs',
+  'svs',
+  'script',
+  'other',
+] as const;
+export type FormatCategory = (typeof FormatCategories)[number];
 
 /** A format a feature or an extension reads (`StructFeature.formats`; a lazy stub's `stub.formats`). */
 export interface StructFormat {
@@ -224,6 +268,8 @@ export interface LoadEvent {
   readonly first: boolean;
   /** It set the camera itself (a session, a MolViewSpec file that keeps its camera). */
   readonly camera: boolean;
+  /** What it made is out of view and the camera is somebody's: `frame-on-load` shows it where a person asked for it. */
+  readonly outOfView?: 'shown' | 'left';
   readonly made: readonly { readonly ref: Ref; readonly kind: string }[];
   readonly structures: readonly Ref[];
   readonly skipped: readonly { readonly what: string; readonly reason: string }[];

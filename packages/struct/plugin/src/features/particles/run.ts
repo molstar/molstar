@@ -38,6 +38,7 @@ import {
   sameValue,
   setCellVisible,
   Unchanged,
+  commitChecked,
   updateCellParams,
 } from '../../models/scene-edit.js';
 import { decoratorOf, ownChain, tipOf } from '../../models/scene-cells.js';
@@ -145,7 +146,7 @@ export async function addRepresentation(
     .build()
     .to(tip)
     .apply(ParticlesRepresentation3D, reprParams(engine, tip, type, args.params) as never);
-  await s.commit();
+  await commitChecked(engine, s, { created: [s.ref] });
   return { data: { ref: s.ref }, changed: true, undoable: true, message: `'${node.label}': ${args.type} added` };
 }
 
@@ -349,11 +350,11 @@ export async function setFrame(h: ParticlesHost, args: { ref: Ref; frame: number
   return { changed: true, message: `'${node.label}': frame ${args.frame + 1} of ${f.count}` };
 }
 
-export async function play(h: ParticlesHost, args: { ref: Ref }): Return {
+export async function play(h: ParticlesHost, args: { ref: Ref }, signal: AbortSignal): Return {
   const { node } = framed(h, args.ref);
   if (h.playback.state.value.playing === node.id) return Unchanged(`'${node.label}' plays already`);
   // one player at a time: a structure's frames stop (F-TRAJ-2's rule)
-  if (h.ctx.models.trajectory?.value.playing !== undefined) await h.ctx.commands.run('trajectory.stop');
+  if (h.ctx.models.trajectory?.value.playing !== undefined) await h.ctx.commands.run('trajectory.stop', {}, { signal });
   h.playback.play(node.id);
   return { changed: true, message: `Playing '${node.label}'` };
 }
@@ -440,17 +441,17 @@ export async function setTiles(
       .map((k) => [k, args[k]]),
   );
   const b = engine.build();
-  let changed = 0;
+  const changed: Ref[] = [];
   for (const ref of views) {
     const p = cellOf(engine, ref).transform.params as TilesParams;
     if (p.tiles.name !== 'camera') continue;
     const next = { ...p, tiles: { name: 'camera', params: { ...p.tiles.params, ...patch } } };
     if (sameValue(p, next)) continue;
     b.to(ref).update(next);
-    changed++;
+    changed.push(ref);
   }
-  if (!changed) return Unchanged(`'${node.label}': the tiles are so already`);
-  await b.commit();
+  if (!changed.length) return Unchanged(`'${node.label}': the tiles are so already`);
+  await commitChecked(engine, b, { updated: changed });
   return Changed(`'${node.label}': tiles set`);
 }
 
@@ -489,7 +490,7 @@ export async function streamTiles(h: ParticlesHost, args: { view?: string }): Re
 
 const tmp = Vec3();
 
-export async function focus(h: ParticlesHost, args: { ref: Ref; particle?: number }): Return {
+export async function focus(h: ParticlesHost, args: { ref: Ref; particle?: number }, signal: AbortSignal): Return {
   const { engine, config } = h.ctx;
   const node = listNode(h, args.ref);
   const list = listOf(engine, node.id);
@@ -514,9 +515,12 @@ export async function focus(h: ParticlesHost, args: { ref: Ref; particle?: numbe
   if (Vec3.magnitude(dir) === 0) Vec3.set(dir, 0, 0, 1);
   const distance = radius / Math.sin(Math.max(now.fov, 1e-3) / 2);
   const position = Vec3.scaleAndAdd(Vec3(), target, dir, distance);
-  const r = await h.ctx.commands.run('camera.set', {
-    camera: { target: [target[0], target[1], target[2]], position: [position[0], position[1], position[2]], radius },
-  });
+  const camera = {
+    target: [target[0], target[1], target[2]] as const,
+    position: [position[0], position[1], position[2]] as const,
+    radius,
+  };
+  const r = await h.ctx.commands.run('camera.set', { camera }, { signal });
   if (!r.ok) throw codedError(r.detail?.code ?? 'struct.data.load-failed', r.message);
   return {
     changed: true,

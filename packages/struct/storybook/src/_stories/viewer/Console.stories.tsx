@@ -6,7 +6,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The PyMOL / VMD console as the viewer builds it (the command language's `_spec` §11.2), over the real plugin with the
+// The PyMOL / VMD / ChimeraX console as the viewer builds it (the command language's `_spec` §11.2), over the real plugin with the
 // extension's two parts: empty with the examples, after runs (a PyMOL line, a VMD rep, a failure with its line), the
 // card open on a command typed, a script given as a chip, and narrow (compact: the composer and the last entry). The
 // plugin reads fixtures only (the stories' read policy).
@@ -112,7 +112,7 @@ function consoleStory(options: ConsoleOptions, notes: readonly string[]): StoryO
 
 export const Empty: StoryObj = {
   ...consoleStory({ empty: true }, [
-    'check: the rail’s tab "PyMOL / VMD console" at the top with the views (after Export), not at the foot; the bar: PyMOL | VMD, Import, Clear greyed ("Nothing to clear").',
+    'check: the rail’s tab "PyMOL / VMD / ChimeraX console" at the top with the views (after Export), not at the foot; the bar: PyMOL | VMD | ChimeraX, Import, Clear greyed ("Nothing to clear").',
     'check: one muted line, then Examples; the live line says the keys; Run greyed ("Type a command first").',
     'gesture: an example fills the field (nothing runs); VMD swaps the examples and the placeholder.',
   ]),

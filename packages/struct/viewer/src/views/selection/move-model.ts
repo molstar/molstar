@@ -19,10 +19,12 @@ import { type Ref, type StructPlugin, type StructResult, sceneDisplayLabels } fr
 import type { MoveInfo, MovePlacement, MovePose } from '@molstar/struct-plugin/default';
 import { latestWins } from '@molstar/ui/commands/transactions';
 import { through } from '../edit-through.js';
+import type { EditRunOptions } from '../run-options.js';
+import { toolOf } from './tool-of.js';
 
 export interface MoveHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** The selection's structures (the model shown first). */
   readonly structures: ReadonlyState<readonly Ref[]>;
 }
@@ -64,7 +66,7 @@ export class MoveSectionModel {
     this.#host = host;
     const { plugin } = host;
     this.models = plugin.models.move.poses;
-    const active = derive(plugin.models.tool, (t) =>
+    const active = derive(toolOf(plugin), (t) =>
       t?.id === 'move' ? ((t.args as { ref?: Ref } | undefined)?.ref ?? undefined) : undefined,
     );
     this.shown = derive(
@@ -95,7 +97,7 @@ export class MoveSectionModel {
         ? undefined
         : plugin.commands.get('move.list')
           ? 'Nothing loaded can be moved'
-          : 'Moving is not part of this viewer',
+          : 'Moving is not available here',
     );
     this.pose = new ParamsFormModel(PoseParams, undefined, {
       // an axis typed while the turn is 0 is kept for that model until it turns (an identity reads back as the default)
@@ -213,8 +215,7 @@ export class MoveSectionModel {
   /** A model picked in the list: shown; with the handles on, they go to it. */
   async pick(ref: Ref): Promise<void> {
     this.picked.set(ref);
-    if (this.#host.plugin.models.tool.value?.id === 'move')
-      await this.#run('tool.set', { tool: 'move', args: { ref } });
+    if (toolOf(this.#host.plugin).value?.id === 'move') await this.#run('tool.set', { tool: 'move', args: { ref } });
   }
 
   /** Move by hand: the move tool on the model shown (its handles), or off (Done). */

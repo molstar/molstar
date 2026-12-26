@@ -16,28 +16,32 @@ import { Icon, type IconName } from '@molstar/ui/components/icon/icon';
 import { ParamsEditors, ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Swatches } from '@molstar/ui/components/swatches/swatches';
-import { TextInput } from '@molstar/ui/components/text-input/text-input';
-import { For, onCleanup, Show } from '@molstar/ui/dom';
+import { For, getScope, onCleanup, Show } from '@molstar/ui/dom';
+import { LazyPart } from '@molstar/ui/components/content/lazy-part';
+import { LoadOnce } from '@molstar/ui/load-once';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
-import { ViewEmpty, viewPart, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
-import { ViewRow } from '@molstar/ui/components/view/row';
-import type { StructViewContext } from '../../spec.js';
+import { ViewEmpty, ViewNote, viewPart, ViewStack } from '@molstar/ui/components/view/blocks';
+import type { SceneContext } from './scene-host.js';
 import { type NodeInspector, SceneInspectorModel } from './scene-inspector.js';
+import { MeasurementFacts } from './scene-measurement-view.js';
 import { SourceView, StructureFacts } from './scene-source-view.js';
 import { FocusKey, isRecentFocusKey, type SceneFocusHost } from './scene-focus.js';
-import { inCascade } from './scene-cascade.js';
 import { nodeIcon, type SceneRow, SceneTreeModel } from './scene-tree.js';
 import { GroupInspectorOr } from '../sequence/group-inspector.js';
-import { Eye } from './scene-eye.js';
+import { clearColors } from '../looks/colors-over.js';
+import { CloseInspector, MoreOf, RowBar, RowEye, RowHeader } from './scene-header.js';
 import { resetEdits } from './inspector-reset.js';
 import { representationThemeHelp } from '../looks/theme-help.js';
 import { DensityOr, VolumeSection, VolumeTypeIcons } from './scene-density-view.js';
 import { ParticleSection } from '../particles/particle-section.js';
 import { ParticleTypeIcons } from '../particles/particle-words.js';
 import { placeOf } from './scene-other.js';
-import { LiveIcon, someHidden, withSomeHidden } from './scene-shared.js';
+import { leadsTo } from '../leads.js';
+import { mountPlace } from '../../places.js';
+import type { FrameContext, InspectorFormPiece } from '../../pieces.js';
+import { someHidden, withSomeHidden } from './scene-shared.js';
 
 /** A type's icon on the strip. */
 const TypeIcons: Record<string, IconName> = {
@@ -45,7 +49,7 @@ const TypeIcons: Record<string, IconName> = {
   'ball-and-stick': 'ball-and-stick',
   spacefill: 'spacefill',
   'molecular-surface': 'surface',
-  'gaussian-surface': 'surface',
+  'gaussian-surface': 'gaussian-surface',
   ...(VolumeTypeIcons as Record<string, IconName>),
   ...(ParticleTypeIcons as Record<string, IconName>),
 };
@@ -68,34 +72,25 @@ const nodeRow = (n: { id: string; kind: SceneRow['kind'] }): SceneRow => ({
 });
 
 /**
- * The inspector header's eye (viewer › Scene › Inspector): the node's row's state and press, as the tree's. A parent's
- * (a component, a volume, a particle list) is the cascade's: hidden while anything under it is, a press showing all of
- * them, else hiding all; a density channel's is its stream's; a leaf's its own node's, pressed through the inspector (it
- * flips in the flush it is pressed). Its name is the row's eye's: what it hides, never the header's title (a
- * representation's is its component's).
+ * The inspector header's eye (viewer › Scene › Inspector): the node's row's, the same key as the tree's. Its name is the
+ * row's eye's: what it hides, never the header's title (a representation's is its component's).
  */
-function headerEye(tree: SceneTreeModel, i: NodeInspector) {
-  const n = i.node.value;
-  const row = nodeRow(n);
-  const name = tree.eyeName(row);
-  if (!inCascade(n.kind, undefined) && n.kind !== 'density-channel')
-    return <Eye visible={derive(i.node, (x) => x.visible)} name={name} onClick={() => i.toggleVisible()} />;
-  // its busy state kept while its row is folded away or filtered out (the tree keeps only the rows it shows)
-  onCleanup(tree.pending.hold(row.key));
-  return (
-    <Eye
-      visible={tree.visible(row)!}
-      name={name}
-      onClick={() => void tree.toggleVisible(row)}
-      busy={tree.pending.busy(row.key)}
-    />
-  );
+const headerEye = (tree: SceneTreeModel, i: NodeInspector) => <RowEye tree={tree} row={nodeRow(i.node.value)} />;
+
+const ResetWords = 'Reset to the defaults (the type and colors kept)';
+
+/** A node's values back to their defaults, its type and colors kept: one gesture, one undo step. */
+function resetNode(i: NodeInspector) {
+  const edits = resetEdits(i.form!.params, i.values.value);
+  i.beginGesture();
+  for (const e of edits) void i.edit(e.path, e.value);
+  i.endGesture();
 }
 
 /** One node's inspector: the header, facts, the quick section, the full form, contributed sections. */
 function NodeView(props: {
   i: NodeInspector;
-  ctx: StructViewContext;
+  ctx: SceneContext;
   editors: ParamsEditors;
   elsewhere: (node: string) => (path: string, param: PD.Any) => (() => void) | undefined;
   tree: SceneTreeModel;
@@ -104,8 +99,6 @@ function NodeView(props: {
   const { i, ctx } = props;
   const node = i.node;
   const n0 = node.value;
-  const renaming = new State(false);
-  const name = new State(n0.label);
   // a representation is named by its component ("Polymer"), its type by the caption below (B3)
   const scene = ctx.plugin.models.scene;
   // a type off the strip (Putty) by its label in the definition's list (the catalog's), never its name
@@ -124,55 +117,45 @@ function NodeView(props: {
   // description, its legend over what this representation draws, its Show on canvas; the quick section has none
   const colorHelp = n0.kind === 'representation' ? representationThemeHelp(ctx.plugin, n0.id, props.run) : undefined;
   const sectionCtx: ShellViewContext = Object.assign(Object.create(ctx) as ShellViewContext, { subject: node });
+  const form = ctx.viewer.places.pieces;
+  const other = form.of('core.inspector.form');
+  const ownForm = !other?.view || (other.kinds !== undefined && !other.kinds.includes(n0.kind));
+  const row = nodeRow(n0);
+  const rename = props.tree.action(row, 'core.node.rename');
   const header = (
-    <ViewRow
-      icon={<LiveIcon name={derive(node, nodeIcon)} />}
+    <RowHeader
+      tree={props.tree}
+      row={row}
+      icon={derive(node, nodeIcon)}
       label={title}
       // its kind, and "some hidden" as its row's line says it (viewer › Scene › Inspector)
-      description={withSomeHidden(
-        new State(i.kind),
-        someHidden(props.tree, nodeRow(n0), props.tree.visible(nodeRow(n0))),
-      )}
+      description={withSomeHidden(new State(i.kind), someHidden(props.tree, row, props.tree.visible(row)))}
       trailing={
         <>
-          {n0.kind === 'component' ? (
-            <Button
-              variant="ghost"
-              size="xs"
-              title="Rename"
-              icon={<Icon name="pencil" />}
-              onClick={() => {
-                name.set(node.value.label);
-                renaming.set(!renaming.value);
-              }}
-            />
-          ) : null}
+          {rename ? <Button variant="ghost" size="xs" action={rename} /> : null}
           {/* the reset before the eye, only while a param differs from its default (styles §8.5): one gesture, one
               undo step */}
-          {i.form ? (
+          {i.form && ownForm && !form.out('core.inspector.form') ? (
             <Show when={derive(i.values, (v) => resetEdits(i.form!.params, v).length > 0 || undefined)}>
               {() => (
                 <Button
                   variant="ghost"
                   size="xs"
-                  title="Reset to the defaults (the type and colors kept)"
+                  title={ResetWords}
                   icon={<Icon name="rotate-ccw" />}
                   onClick={(e: MouseEvent) => {
                     // the reset goes once nothing differs: the focus to the eye beside it first (ui's passFocus)
                     const self = e.currentTarget as HTMLElement;
                     passFocus(self, () => self.nextElementSibling as HTMLElement | null);
-                    const edits = resetEdits(i.form!.params, i.values.value);
-                    i.beginGesture();
-                    for (const e of edits) void i.edit(e.path, e.value);
-                    i.endGesture();
+                    resetNode(i);
                   }}
                 />
               )}
             </Show>
           ) : null}
-          {headerEye(props.tree, i)}
         </>
       }
+      eye={headerEye(props.tree, i)}
     />
   );
   const quick = i.types.length ? (
@@ -215,6 +198,25 @@ function NodeView(props: {
           )
         }
       </For>
+      <For each={derive([i.under, i.type], (u, t) => (u ? [t] : []))} by={(t) => t}>
+        {(type) => (
+          <ViewNote
+            action={
+              <Button
+                variant="ghost"
+                size="xs"
+                // its component's, in the type it draws: a command's target is a component or a structure
+                action={clearColors(`@${n0.parent}`, type ? [type] : undefined)}
+                source={ctx.plugin.commands}
+                labelled
+                title="Take the parts’ own colors off it"
+              />
+            }
+          >
+            {i.under}
+          </ViewNote>
+        )}
+      </For>
       <For each={derive(i.quick, (q) => (q ? [q] : []))} by={(q) => q}>
         {(q) => <ParamsForm form={q} units={{ opacity: '%', size: '×' }} legend={LegendView} />}
       </For>
@@ -238,7 +240,7 @@ function NodeView(props: {
   // the forms' rows edit by transactions of their own (params §2–4: a slider's drag one step, a held row never
   // overwritten); what comes from elsewhere loads in place at once (no whole-form hold)
   // (the swatches' picker, a volume's histogram and curve are fields of their own: field §3)
-  const edits = (
+  const edits = () => (
     <div style="display: grid;">
       {quick}
       <VolumeSection i={i} tree={props.tree} run={props.run} />
@@ -246,36 +248,22 @@ function NodeView(props: {
       {full}
     </div>
   );
+  // a host's form in its place, for the kinds it is for (viewer › Composition, Pieces)
+  const mountForm = () => {
+    const el = document.createElement('div');
+    el.setAttribute('data-struct-inspector-form', '');
+    const formCtx = Object.assign(Object.create(ctx) as FrameContext<InspectorFormPiece>, { subject: node, model: i });
+    onCleanup(mountPlace(ctx.plugin, 'core.inspector.form', other!.view!, el, formCtx, getScope()!));
+    return el;
+  };
   // the header stays while the inspector's body scrolls (ui's `PinnedHeader`, shell §3.1)
   return (
-    <PinnedHeader
-      header={
-        <ViewStack gap="blocks">
-          <div>{header}</div>
-          <Show when={renaming}>
-            {() => {
-              const bar = (
-                <ViewToolbar label="Rename">
-                  <TextInput value={name} onInput={(v) => name.set(v)} aria-label="Component name" />
-                </ViewToolbar>
-              ) as HTMLElement;
-              bar.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter') {
-                  i.rename(name.value);
-                  renaming.set(false);
-                } else if (e.key === 'Escape') renaming.set(false);
-              });
-              queueMicrotask(() => bar.querySelector('input')?.focus());
-              return bar;
-            }}
-          </Show>
-        </ViewStack>
-      }
-    >
+    <PinnedHeader header={header}>
       <ViewStack gap="sections">
         {n0.kind === 'structure' ? <StructureFacts ctx={ctx} id={n0.id} /> : null}
         {i.source ? <SourceView source={i.source} /> : null}
-        {edits}
+        {n0.kind === 'measurement' ? <MeasurementFacts plugin={ctx.plugin} id={n0.id} run={props.run} /> : null}
+        {form.out('core.inspector.form') ? null : ownForm ? edits() : mountForm()}
         <SectionList shell={ctx.shell} slot="inspector-section" ctx={sectionCtx} collapsed variant="concise" />
       </ViewStack>
     </PinnedHeader>
@@ -286,34 +274,28 @@ function NodeView(props: {
  * Where a param the form draws no control for is edited (EC-248): the node's cell in the state tree, where every
  * param of it is (`view.open` of the state tree at the node and path); none without the state tree's commands.
  */
-export function whereItLives(ctx: StructViewContext) {
+export function whereItLives(ctx: SceneContext) {
   return (node: string) => (path: string) =>
-    ctx.plugin.commands.get('state.update') === undefined
+    // asked at each: a page may mount Scene after its lower half
+    ctx.plugin.commands.get('state.update') === undefined || !leadsTo(ctx.plugin, 'state-tree')
       ? undefined
       : () => void ctx.viewer.run('view.open', { view: 'state-tree', context: { node, path } });
 }
 
-let focusChunk: Promise<typeof import('./scene-focus-view.js')> | undefined;
+const FocusCode = new LoadOnce(() => import('./scene-focus-view.js'));
 /** The Focus inspector's chunk (the tests preload it): the app's start carries none of it. */
-export const loadFocusView = () => (focusChunk ??= import('./scene-focus-view.js'));
+export const loadFocusView = () => FocusCode.load();
 
 /** A Focus row's inspector (the focused row's, a recent one's), drawn once its chunk is in. */
-function LazyFocusView(props: {
-  tree: SceneTreeModel;
-  ctx: StructViewContext;
-  run: SceneFocusHost['run'];
-  picked: string;
-}) {
-  const chunk = new State<typeof import('./scene-focus-view.js') | undefined>(undefined);
-  void loadFocusView().then((m) => chunk.set(m));
+function LazyFocusView(props: { tree: SceneTreeModel; ctx: SceneContext; run: SceneFocusHost['run']; picked: string }) {
   return (
-    <Show when={chunk}>
+    <LazyPart code={FocusCode} what="The focus’s settings">
       {(m) =>
         props.picked === FocusKey
           ? m.FocusView(props)
           : m.RecentFocusView({ tree: props.tree, ctx: props.ctx, recentKey: props.picked })
       }
-    </Show>
+    </LazyPart>
   );
 }
 
@@ -324,7 +306,7 @@ function LazyFocusView(props: {
 export function Inspector(props: {
   model: SceneInspectorModel;
   tree: SceneTreeModel;
-  ctx: StructViewContext;
+  ctx: SceneContext;
   run: SceneFocusHost['run'];
 }) {
   // the viewer's one registry: an extension's editors draw here too (viewer › Places, Editor)
@@ -333,14 +315,19 @@ export function Inspector(props: {
   const view = { ctx: props.ctx, editors, elsewhere, tree: props.tree, run: props.run };
   const nodes = () => (
     <GroupInspectorOr
-      picked={props.tree.picked}
+      tree={props.tree}
       ctx={props.ctx}
       run={props.run}
       fallback={() => (
         <For
           each={derive(props.model.current, (c) => (c ? [c] : []))}
           by={(c) => c}
-          fallback={() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+          // with nothing loaded there is no row to pick: the rows' half says what to do
+          fallback={() => (
+            <Show when={derive(props.tree.empty, (e) => e !== 'nothing')}>
+              {() => <ViewEmpty>Pick a row to see it here.</ViewEmpty>}
+            </Show>
+          )}
         >
           {(i) => <NodeView i={i} {...view} />}
         </For>
@@ -352,7 +339,17 @@ export function Inspector(props: {
   const other = derive([tree.picked, tree.rows], (p) => (placeOf(p) && tree.rowOf(p!)?.place ? [tree.rowOf(p!)!] : []));
   const orNodes = () => (
     <For each={other} by={(r) => r} fallback={nodes}>
-      {(r) => tree.other.rows!.inspector(r, props.ctx)}
+      {(r) =>
+        tree.other.rows!.inspector(
+          r,
+          props.ctx,
+          <>
+            <MoreOf tree={tree} row={r} />
+            <CloseInspector tree={tree} />
+          </>,
+          <RowBar tree={tree} row={r} />,
+        )
+      }
     </For>
   );
   return (

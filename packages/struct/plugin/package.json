@@ -2,7 +2,19 @@
   "name": "@molstar/struct-plugin",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Struct*: the headless structure plugin over the Mol* plugin engine",
+  "description": "Molecular structures without a UI: load, select, color, measure and superpose, in a page or in Node.",
+  "keywords": [
+    "molstar",
+    "molecule",
+    "protein",
+    "molecule-viewer",
+    "3d",
+    "pdb",
+    "mmcif",
+    "headless",
+    "pymol",
+    "structural-biology"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,55 +25,268 @@
     "node": ">=22.13.0"
   },
   "sideEffects": false,
+  "//exports": "Some have no contract and may change in any release: README.md, Entries without a contract.",
   "exports": {
     ".": {
       "molstar-src": "./src/index.ts",
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
     },
-    "./*": {
-      "molstar-src": "./src/*.ts",
-      "types": "./lib/*.d.ts",
-      "import": "./lib/*.js"
+    "./default": {
+      "molstar-src": "./src/default.ts",
+      "types": "./lib/default.d.ts",
+      "import": "./lib/default.js"
     },
-    "./_test/*": null,
-    "./commands/_test/*": null,
-    "./engine/_test/*": null,
-    "./events/_test/*": null,
-    "./extensions/_test/*": null,
-    "./features/animation/_test/*": null,
-    "./features/audio/_test/*": null,
-    "./features/camera/_test/*": null,
-    "./features/canvas/_test/*": null,
-    "./features/clipping/_test/*": null,
-    "./features/component/_test/*": null,
-    "./features/data-loads/_test/*": null,
-    "./features/data/_test/*": null,
-    "./features/effects/_test/*": null,
-    "./features/export/_test/*": null,
-    "./features/hover/_test/*": null,
-    "./features/look/_test/*": null,
-    "./features/measurement/_test/*": null,
-    "./features/move/_test/*": null,
-    "./features/mvs/_test/*": null,
-    "./features/particles/_test/*": null,
-    "./features/representation/_test/*": null,
-    "./features/scene/_test/*": null,
-    "./features/sequence/_test/*": null,
-    "./features/shape/_test/*": null,
-    "./features/snapshots/_test/*": null,
-    "./features/state-tree/_test/*": null,
-    "./features/structure/_test/*": null,
-    "./features/superposition/_test/*": null,
-    "./features/trajectory/_test/*": null,
-    "./features/volume/_test/*": null,
-    "./load/_test/*": null,
-    "./models/_test/*": null,
-    "./persistence/_test/*": null,
-    "./reporting/_test/*": null,
-    "./security/_test/*": null,
-    "./selection/_test/*": null,
-    "./session/_test/*": null
+    "./spec-full": {
+      "molstar-src": "./src/spec-full.ts",
+      "types": "./lib/spec-full.d.ts",
+      "import": "./lib/spec-full.js"
+    },
+    "./mvs": {
+      "molstar-src": "./src/mvs.ts",
+      "types": "./lib/mvs.d.ts",
+      "import": "./lib/mvs.js"
+    },
+    "./story": {
+      "molstar-src": "./src/story.ts",
+      "types": "./lib/story.d.ts",
+      "import": "./lib/story.js"
+    },
+    "./loci": {
+      "molstar-src": "./src/loci.ts",
+      "types": "./lib/loci.d.ts",
+      "import": "./lib/loci.js"
+    },
+    "./selection/examples": {
+      "molstar-src": "./src/selection/examples.ts",
+      "types": "./lib/selection/examples.d.ts",
+      "import": "./lib/selection/examples.js"
+    },
+    "./session-io": {
+      "molstar-src": "./src/session-io.ts",
+      "types": "./lib/session-io.d.ts",
+      "import": "./lib/session-io.js"
+    },
+    "./commands/menu": {
+      "molstar-src": "./src/commands/menu.ts",
+      "types": "./lib/commands/menu.d.ts",
+      "import": "./lib/commands/menu.js"
+    },
+    "./commands/table": {
+      "molstar-src": "./src/commands/table.ts",
+      "types": "./lib/commands/table.d.ts",
+      "import": "./lib/commands/table.js"
+    },
+    "./config": {
+      "molstar-src": "./src/config.ts",
+      "types": "./lib/config.d.ts",
+      "import": "./lib/config.js"
+    },
+    "./extension": {
+      "molstar-src": "./src/extension.ts",
+      "types": "./lib/extension.d.ts",
+      "import": "./lib/extension.js"
+    },
+    "./image-frame": {
+      "molstar-src": "./src/image-frame.ts",
+      "types": "./lib/image-frame.d.ts",
+      "import": "./lib/image-frame.js"
+    },
+    "./animations": {
+      "molstar-src": "./src/engine/animations.ts",
+      "types": "./lib/engine/animations.d.ts",
+      "import": "./lib/engine/animations.js"
+    },
+    "./security/policy": {
+      "molstar-src": "./src/security/policy.ts",
+      "types": "./lib/security/policy.d.ts",
+      "import": "./lib/security/policy.js"
+    },
+    "./features/camera/headless": {
+      "molstar-src": "./src/features/camera/headless.ts",
+      "types": "./lib/features/camera/headless.d.ts",
+      "import": "./lib/features/camera/headless.js"
+    },
+    "./features/canvas/parts/*": {
+      "molstar-src": "./src/features/canvas/parts/*.ts",
+      "types": "./lib/features/canvas/parts/*.d.ts",
+      "import": "./lib/features/canvas/parts/*.js"
+    },
+    "./features/canvas/backends/*": {
+      "molstar-src": "./src/features/canvas/backends/*.ts",
+      "types": "./lib/features/canvas/backends/*.d.ts",
+      "import": "./lib/features/canvas/backends/*.js"
+    },
+    "./testing": {
+      "molstar-src": "./src/testing.ts",
+      "types": "./lib/testing.d.ts",
+      "import": "./lib/testing.js"
+    },
+    "./testing-canvas": {
+      "molstar-src": "./src/testing-canvas.ts",
+      "types": "./lib/testing-canvas.d.ts",
+      "import": "./lib/testing-canvas.js"
+    },
+    "./testing-cifs": {
+      "molstar-src": "./src/testing-cifs.ts",
+      "types": "./lib/testing-cifs.d.ts",
+      "import": "./lib/testing-cifs.js"
+    },
+    "./testing-maps": {
+      "molstar-src": "./src/testing-maps.ts",
+      "types": "./lib/testing-maps.d.ts",
+      "import": "./lib/testing-maps.js"
+    },
+    "./testing-picks": {
+      "molstar-src": "./src/testing-picks.ts",
+      "types": "./lib/testing-picks.d.ts",
+      "import": "./lib/testing-picks.js"
+    },
+    "./events/bindings": {
+      "molstar-src": "./src/events/bindings.ts",
+      "types": "./lib/events/bindings.d.ts",
+      "import": "./lib/events/bindings.js"
+    },
+    "./extensions/places": {
+      "molstar-src": "./src/extensions/places.ts",
+      "types": "./lib/extensions/places.d.ts",
+      "import": "./lib/extensions/places.js"
+    },
+    "./features/canvas/backend": {
+      "molstar-src": "./src/features/canvas/backend.ts",
+      "types": "./lib/features/canvas/backend.d.ts",
+      "import": "./lib/features/canvas/backend.js"
+    },
+    "./features/canvas/device": {
+      "molstar-src": "./src/features/canvas/device.ts",
+      "types": "./lib/features/canvas/device.d.ts",
+      "import": "./lib/features/canvas/device.js"
+    },
+    "./features/canvas/helper-place": {
+      "molstar-src": "./src/features/canvas/helper-place.ts",
+      "types": "./lib/features/canvas/helper-place.d.ts",
+      "import": "./lib/features/canvas/helper-place.js"
+    },
+    "./features/canvas/look": {
+      "molstar-src": "./src/features/canvas/look.ts",
+      "types": "./lib/features/canvas/look.d.ts",
+      "import": "./lib/features/canvas/look.js"
+    },
+    "./features/canvas/look-params": {
+      "molstar-src": "./src/features/canvas/look-params.ts",
+      "types": "./lib/features/canvas/look-params.d.ts",
+      "import": "./lib/features/canvas/look-params.js"
+    },
+    "./features/canvas/model": {
+      "molstar-src": "./src/features/canvas/model.ts",
+      "types": "./lib/features/canvas/model.d.ts",
+      "import": "./lib/features/canvas/model.js"
+    },
+    "./features/canvas/request": {
+      "molstar-src": "./src/features/canvas/request.ts",
+      "types": "./lib/features/canvas/request.d.ts",
+      "import": "./lib/features/canvas/request.js"
+    },
+    "./features/focus/words": {
+      "molstar-src": "./src/features/focus/words.ts",
+      "types": "./lib/features/focus/words.d.ts",
+      "import": "./lib/features/focus/words.js"
+    },
+    "./features/keys/remap": {
+      "molstar-src": "./src/features/keys/remap.ts",
+      "types": "./lib/features/keys/remap.d.ts",
+      "import": "./lib/features/keys/remap.js"
+    },
+    "./features/look/themes": {
+      "molstar-src": "./src/features/look/themes.ts",
+      "types": "./lib/features/look/themes.d.ts",
+      "import": "./lib/features/look/themes.js"
+    },
+    "./selection/languages": {
+      "molstar-src": "./src/selection/languages.ts",
+      "types": "./lib/selection/languages.d.ts",
+      "import": "./lib/selection/languages.js"
+    },
+    "./features/measurement": {
+      "molstar-src": "./src/features/measurement/entry.ts",
+      "types": "./lib/features/measurement/entry.d.ts",
+      "import": "./lib/features/measurement/entry.js"
+    },
+    "./features/superposition": {
+      "molstar-src": "./src/features/superposition/entry.ts",
+      "types": "./lib/features/superposition/entry.d.ts",
+      "import": "./lib/features/superposition/entry.js"
+    },
+    "./features/tools": {
+      "molstar-src": "./src/features/tools/index.ts",
+      "types": "./lib/features/tools/index.d.ts",
+      "import": "./lib/features/tools/index.js"
+    },
+    "./features/trajectory": {
+      "molstar-src": "./src/features/trajectory/entry.ts",
+      "types": "./lib/features/trajectory/entry.d.ts",
+      "import": "./lib/features/trajectory/entry.js"
+    },
+    "./features/audio": {
+      "molstar-src": "./src/features/audio/index.ts",
+      "types": "./lib/features/audio/index.d.ts",
+      "import": "./lib/features/audio/index.js"
+    },
+    "./features/sequence": {
+      "molstar-src": "./src/features/sequence/index.ts",
+      "types": "./lib/features/sequence/index.d.ts",
+      "import": "./lib/features/sequence/index.js"
+    },
+    "./features/sequence/clicks": {
+      "molstar-src": "./src/features/sequence/clicks.ts",
+      "types": "./lib/features/sequence/clicks.d.ts",
+      "import": "./lib/features/sequence/clicks.js"
+    },
+    "./features/volume/units": {
+      "molstar-src": "./src/features/volume/units.ts",
+      "types": "./lib/features/volume/units.d.ts",
+      "import": "./lib/features/volume/units.js"
+    },
+    "./features/snapshots/links": {
+      "molstar-src": "./src/features/snapshots/links.ts",
+      "types": "./lib/features/snapshots/links.d.ts",
+      "import": "./lib/features/snapshots/links.js"
+    },
+    "./models/look-config": {
+      "molstar-src": "./src/models/look-config.ts",
+      "types": "./lib/models/look-config.d.ts",
+      "import": "./lib/models/look-config.js"
+    },
+    "./models/overlay": {
+      "molstar-src": "./src/models/overlay.ts",
+      "types": "./lib/models/overlay.d.ts",
+      "import": "./lib/models/overlay.js"
+    },
+    "./values/types": {
+      "molstar-src": "./src/values/types.ts",
+      "types": "./lib/values/types.d.ts",
+      "import": "./lib/values/types.js"
+    },
+    "./persistence/storage": {
+      "molstar-src": "./src/persistence/storage.ts",
+      "types": "./lib/persistence/storage.d.ts",
+      "import": "./lib/persistence/storage.js"
+    },
+    "./persistence/stores": {
+      "molstar-src": "./src/persistence/stores.ts",
+      "types": "./lib/persistence/stores.d.ts",
+      "import": "./lib/persistence/stores.js"
+    },
+    "./session/io": {
+      "molstar-src": "./src/session/io.ts",
+      "types": "./lib/session/io.d.ts",
+      "import": "./lib/session/io.js"
+    },
+    "./session/ref-id": {
+      "molstar-src": "./src/session/ref-id.ts",
+      "types": "./lib/session/ref-id.d.ts",
+      "import": "./lib/session/ref-id.js"
+    }
   },
   "files": [
     "lib",

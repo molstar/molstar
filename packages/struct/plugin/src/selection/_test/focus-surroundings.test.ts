@@ -317,7 +317,7 @@ describe('the focus surroundings in story steps', () => {
     expect(tags()).toEqual([]);
   });
 
-  it('a step taken while off, applied with it on: the drawing stays', async () => {
+  it('a step taken while off, applied with it on, ends the focus; the next one is drawn', async () => {
     await p.run('behavior.set-enabled', { id: Id, on: false });
     await p.run('focus.set', { target: 'ligand' });
     await p.settle();
@@ -327,8 +327,19 @@ describe('the focus surroundings in story steps', () => {
     expect(tags()).toContain('structure-focus-surr-repr');
     await p.run('snapshot.apply', { key });
     await p.settle();
+    expect(p.models.focus.current.value).toBeUndefined();
+    expect(tags()).toEqual([]);
+    await p.run('focus.set', { target: 'ligand' });
+    await p.settle();
     expect(engineBehavior()).toBe(true);
-    if (p.models.focus.current.value) expect(tags()).toContain('structure-focus-surr-repr');
+    expect(tags()).toContain('structure-focus-surr-repr');
+    // a step with the drawing on: the same
+    await p.run('snapshot.apply', { key: await step() });
+    await p.settle();
+    expect(tags()).toEqual([]);
+    await p.run('focus.set', { target: 'A:10' });
+    await p.settle();
+    expect(tags()).toContain('structure-focus-surr-repr');
   });
 });
 

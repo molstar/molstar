@@ -13,21 +13,30 @@ import type { LabelProvider } from './models/hover-labels.js';
 import { State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import type { GroupScope } from '@molstar/ui/commands/group';
 import { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import { paramField } from '@molstar/ui/forms/param-fields';
 import { BehaviorsArea, behaviorCommands, behaviorsApi } from './behaviors/commands.js';
 import { addComposed, BehaviorRegistry } from './behaviors/registry.js';
 import type { CommandRunEvent } from './behaviors/types.js';
-import { toDefinition } from './commands/adapter.js';
+import { definitionOf, toDefinition } from './commands/adapter.js';
 import { registerStructIcons } from './commands/icons.js';
 import { addStructLabelWords } from './commands/label-words.js';
 import { createApi } from './commands/api.js';
 import { Generated, type GeneratedCommands } from './commands/menu-generated.js';
 import { MenuHost } from './commands/menu-host.js';
+import { Loads } from './commands/loads.js';
 import { CommandRunner, type RunFrame, type RunObserver } from './commands/runner.js';
 import type { StructCommandManager } from './commands/table.js';
-import type { RunScope, StructCommand, StructCommandContext, StructModels } from './commands/types.js';
+import type {
+  RunScope,
+  StructCommand,
+  StructCommandContext,
+  StructModels,
+  StructRunOptions,
+  Standing,
+} from './commands/types.js';
 import { compose } from './compose.js';
 import { applyConfigPatch, DefaultStructPluginConfig } from './config.js';
 import { createEngineHost } from './engine/host.js';
@@ -35,14 +44,18 @@ import { StructInput } from './events/input.js';
 import { StructEventStreams } from './events/streams.js';
 import { type AssetReadSeam, memoryStorage } from './engine/ports.js';
 import type { SettleSource } from './engine/settle.js';
-import { codeMessage, loadCodeCatalog } from './reporting/codes.js';
+import { inLane } from '@molstar/ui/commands/run-queue';
+import { codeMessage } from './reporting/codes.js';
+import { isSceneEdit } from './models/overlay.js';
 import type { StructSceneModel } from './models/scene.js';
-import { StructureFormat } from './commands/structure-format.js';
+import { StructValues } from './values/value.js';
+import { SceneFormats } from './commands/structure-format.js';
 import type { SettingsModel } from './features/settings/settings-model.js';
 import { runTaskOf, StructTasks } from './models/tasks.js';
 import type { ImageResult } from './features/export/plan.js';
 import { StructTargetReader } from './selection/reader.js';
 import { codedError, isCodedError } from './reporting/errors.js';
+import { redactText } from './security/text.js';
 import type { ExtensionHost, ExtensionHostPorts } from './extensions/host.js';
 import { previewPort } from './features/look/preview-port.js';
 import type { ExtensionInfo } from './extensions/types.js';
@@ -139,13 +152,14 @@ function afterRuns(registry: BehaviorRegistry) {
   };
 }
 
+/** The arguments that are a target in any command that has them (`a` to `d`: a measurement's atoms). */
+const TargetFields = ['target', 'a', 'b', 'c', 'd'] as const;
+
 /** Composes the engine spec, makes the engine, registers features and extensions (all or nothing), resolves. */
 export async function createStructPlugin(
   spec: StructPluginSpec,
   options: StructPluginOptions = {},
 ): Promise<StructPlugin> {
-  // The message texts first (plugin › Codes): every message below is made after they exist.
-  await loadCodeCatalog();
   // The glyphs the commands name and the words their labels write (plugin › Commands, Icons, Label words), before any
   // command is made.
   registerStructIcons();
@@ -153,6 +167,15 @@ export async function createStructPlugin(
   const config = applyConfigPatch(DefaultStructPluginConfig(), spec.config);
   const composition = compose(spec);
   const eager = composition.parts.filter((p): p is StructFeature => !isLazy(p));
+  // The extension host's code (plugin › Extensions): asked for at once by a composition that is made with it, so it is
+  // on its way while the engine is made (plugin › Lifecycle, Nothing queued).
+  const lazyParts = composition.parts.filter(isLazy);
+  const eagerExtensions = eager.filter((p) => composition.extensions.has(p.id));
+  const needsHost = lazyParts.length > 0 || eagerExtensions.some((p) => (p as StructExtension).engineHook || p.session);
+  let hostCode: Promise<typeof import('./extensions/host.js')> | undefined;
+  const loadHost = () => (hostCode ??= import('./extensions/host.js'));
+  // a failure is said where it is awaited
+  if (needsHost) loadHost().catch(() => {});
   const log = new StructLog(config.reporting.log);
   for (const issue of composition.issues) log.report(issue);
 
@@ -202,11 +225,16 @@ export async function createStructPlugin(
     });
     undo.push(() => host.dispose());
     const errors = host.bridge.errors.subscribe((e) =>
-      log.report({ code: e.code as `struct.${string}`, severity: 'error', message: e.message, source: 'engine' }),
+      log.report({
+        code: e.code as `struct.${string}`,
+        severity: 'error',
+        message: redactText(e.message),
+        source: 'engine',
+      }),
     );
     undo.push(() => errors.unsubscribe());
 
-    const runner = new CommandRunner({ engine: host.engine, config, log });
+    const runner = new CommandRunner({ engine: host.engine, config, log, canvas: host.views });
     undo.push(() => runner.dispose());
     scopeLate = () => runner.scope();
     const ext: Record<string, Readonly<Record<string, object>>> = {};
@@ -218,45 +246,168 @@ export async function createStructPlugin(
       report: (issue) => log.report(issue),
     });
     runner.tasks = tasks;
+    const loads = new Loads({
+      step: () => runner.history.steps.value[0]?.id,
+      roots: () => (models.scene as StructSceneModel | undefined)?.roots.value ?? [],
+      run: (id, args, o) => void manager.run(id, args, o as object),
+    });
+    runner.loads = loads;
+    undo.push(() => loads.dispose());
     const engineTasks = host.bridge.tasks.listen(() => tasks.engine(host.bridge.tasks.value));
     undo.push(() => {
       engineTasks();
       runner.tasks = undefined;
       tasks.dispose();
     });
-    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext, tasks: tasks.model };
+    const models: Record<string, unknown> = { history: runner.history, log: log.model, ext, tasks: tasks.model, loads };
     // The target reader (plugin › Targets): the core's, with the composed features' keywords and languages.
     // a lazy part's keywords are its stub's (plugin › Extensions › Lazy)
-    const stubKeywords = composition.parts
-      .filter(isLazy)
-      .map((p) => ({ id: p.id, title: p.title, targets: { keywords: p.stub.keywords ?? [] } }) as StructFeature);
+    const stubKeywords = lazyParts.map(
+      (p) =>
+        ({
+          id: p.id,
+          title: p.title,
+          targets: { keywords: p.stub.keywords ?? [] },
+          words: p.stub.words,
+        }) as StructFeature,
+    );
     const targets = new StructTargetReader({
       config,
       parts: [...eager, ...stubKeywords],
       engine: host.engine,
       scene: () => models.scene as StructSceneModel | undefined,
+      report: (issue) => reportLate(issue),
     });
+    runner.targets = targets;
+    for (const part of [...eager, ...stubKeywords]) if (part.words?.length) await targets.addWords(part.id, part.words);
     const context = new State<StructCommandContext>({ models: models as unknown as StructModels, targets });
+    const composedParts = new Set(composition.parts.map((p) => p.id));
     const manager = new CommandManager<StructCommandContext>({
       context,
       // the command menu's formats port (plugin › Commands › Menu): `target`, then the parts'
-      // `structure` before any menu: a host's run resolves a name to its ref (plugin › Commands, The adapter)
-      formats: { get: (name) => menuHost.formats.get(name) ?? (name === 'structure' ? StructureFormat : undefined) },
+      // `structure` and `node` before any menu: a host's run resolves a name to its ref (plugin › Commands, The adapter)
+      formats: { get: (name) => menuHost.formats.get(name) ?? SceneFormats.get(name) },
       // the parts say what a command takes as core's params (plugin › Commands)
       readParam: paramField,
+      // an id no part here has: the feature or the extension that brings it (plugin › Reporting › Codes)
+      unknown: async (id) =>
+        (await import('./reporting/brought-by.js')).missingCommand(id, (part) => composedParts.has(part)),
       groupHooks: runner.groupHooks,
+      // what a run does before it waits for the lane, however it was started (plugin › Commands › Runner)
+      ahead: (run) => {
+        const def = definitionOf(run.command);
+        return def && runner.ahead(def, run, context.value);
+      },
+      awaited: (command, given, options) => {
+        const def = definitionOf(command);
+        return !!def && runner.awaits(def, given, context.value, options as StructRunOptions);
+      },
       // a gesture's step ends at its end (a transaction's commit), not at the next other run (plugin › History)
       endGesture: (gesture, options) => runner.endGesture(gesture, options),
       // a browsed row's preview (plugin › Commands › Menu)
       preview: previewPort(),
+      // a press is answered on the page before its work (plugin › Ports)
+      ...(options.painted ? { painted: options.painted } : {}),
     });
     // `context` and `views` are plain states: nothing to stop once what feeds them is (a core `State` has no dispose).
     undo.push(() => manager.retire());
-    // Every group carries a scope of its own (its origin's, else a person's): its runs carry it too, which is how the
-    // runner tells a group's runs from a beside run's (plugin › Behaviors › Events).
+    // Every group carries a scope of its own: its runs carry it too, which is how the runner tells a group's runs from a
+    // beside run's (plugin › Behaviors › Events). What it stands in bounds each of them (plugin › Commands › Runner, An
+    // inner run).
     const group = manager.group.bind(manager);
-    manager.group = (label, fn, hooks, options = {}) =>
-      group(label, fn, hooks, { ...options, scope: options.scope ?? { origin: options.origin ?? 'person' } });
+    // what a group's own view runs change is its step's (plugin › History, The view of a step not kept)
+    const inGroup = (g: GroupScope, within: Standing): GroupScope => {
+      runner.bindGroup(g.signal, within);
+      return {
+        signal: g.signal,
+        run: ((id: string, args?: object, o?: StructRunOptions) =>
+          noTarget(args) ??
+          runner.notCalled(() =>
+            runner.ofStep(manager.registered(id)?.effect, () => g.run(id, args, { ...o, within } as object)),
+          )) as GroupScope['run'],
+        group: (label, inner, o: StructRunOptions = {}) => {
+          const own = runner.groupStands({ ...o, within }, label);
+          return g.group(label, (n) => inner(inGroup(n, own)), { ...o, scope: own.scope });
+        },
+      };
+    };
+    /** The page's own plugin run in a function's call: it would wait for the run that waits for the function. */
+    const refusedInCall = (what: string) => {
+      const code = 'struct.command.outer-run';
+      const message = codeMessage(code, { id: what });
+      report({ code, severity: 'error', message, source: 'command' });
+      return { ok: false as const, code: 'blocked' as const, message, detail: { code } };
+    };
+    /** A target the page has not (`{ target: e.at }` of a click on nothing) is none, not the command's own default. */
+    const noTarget = (args: object | undefined) => {
+      const field = args && TargetFields.find((k) => Object.hasOwn(args, k) && args[k as never] === undefined);
+      if (!field) return undefined;
+      const code = 'struct.target.undefined';
+      const message = codeMessage(code, { field });
+      report({ code, severity: 'error', message, source: 'command' });
+      return { ok: false as const, code: 'invalid' as const, field, message, detail: { code } };
+    };
+    /** Why a run that waited for a load never started: the load, or its own stop. */
+    const notStarted = (e: unknown) => {
+      if (!isCodedError(e)) return { ok: false as const, code: 'aborted' as const, message: 'Aborted.' };
+      const { code, message, data } = e;
+      return { ok: false as const, code: 'blocked' as const, message, detail: { code, data } };
+    };
+    manager.group = (label, fn, hooks, options = {}) => {
+      if (runner.calling) return Promise.resolve(refusedInCall(label));
+      const own = runner.groupStands(options as StructRunOptions, label);
+      const { origin: asked, ...rest } = options;
+      // ui tells a person's group: a press's own, whatever it may do; a page's, and one a run made, is its caller's
+      const origin = runner.isTold(own) ? 'person' : asked === 'person' ? undefined : asked;
+      const start = () =>
+        runner.grouped(
+          group(label, (g) => fn(inGroup(g, own)), hooks, {
+            ...rest,
+            signal: runner.outer(options.signal),
+            origin,
+            scope: own.scope,
+          }),
+        );
+      const waits = runner.groupWaits(options as StructRunOptions, own);
+      return runner.asked(options as StructRunOptions, waits ? waits.then(start, notStarted) : start());
+    };
+    // (a group's own runs do not pass here: they have the lane)
+    const run = manager.run.bind(manager) as (id: string, args?: object, o?: StructRunOptions) => Promise<never>;
+    manager.run = ((id: string, args: object = {}, o: StructRunOptions = {}) => {
+      const def = manager.registered(id);
+      const own = def && definitionOf(def);
+      const none = def && noTarget(args);
+      if (none) return Promise.resolve(none) as Promise<never>;
+      if (runner.calling && !o.within && def && inLane(def.effect ?? 'commit'))
+        return Promise.resolve(refusedInCall(id)) as Promise<never>;
+      // ui knows a run by its own signal: a lane run given the one its maker got as its argument is refused, not queued
+      const go = (p: StructRunOptions) => run(id, args, p.signal ? { ...p, signal: runner.outer(p.signal) } : p);
+      if (own?.effect === 'history' && !o.within && !runner.calling) return runner.inTurn(() => go(o));
+      const same =
+        own?.unchanged && !manager.runs.value.length ? runner.unchanged(own, args, context.value, o) : undefined;
+      if (same) {
+        const { data, message } = same;
+        return Promise.resolve({ ok: true, value: data, ...(message ? { message } : {}), result: same } as never);
+      }
+      return runner.asked(o, go(o));
+    }) as typeof manager.run;
+    // a press of a part (a toolbar's Undo) comes in its turn too, and is told as it is when it runs
+    const press = manager.press.bind(manager);
+    manager.press = (id, values) => {
+      if (manager.registered(id)?.effect !== 'history') return press(id, values);
+      void runner.inTurn(() => {
+        press(id, values);
+        const ended = () => !manager.runs.value.some((r) => r.command.id === id);
+        return new Promise<void>((done) => {
+          if (ended()) return done();
+          const off = manager.runs.listen(() => {
+            if (!ended()) return;
+            off();
+            done();
+          });
+        });
+      });
+    };
     const commands = manager as unknown as StructCommandManager;
     // Generated commands (plugin › Commands › Generated): an owner's override applied as each is made; their groups
     // join the parts' in the menu's groups.
@@ -361,7 +512,7 @@ export async function createStructPlugin(
       config,
       storage: options.storage ?? memoryStorage(),
       ...(options.persistKey !== undefined ? { persistKey: options.persistKey } : {}),
-      runs: { scope: () => runner.scope() },
+      runs: { scope: () => runner.scope(), calls: runner.calls },
       behaviors: behaviorsOf('host'),
       canvasClicks: { take: (take) => input.takeCanvasClicks(take) },
       // the manager's runs and groups by id (plugin › Extensions)
@@ -370,30 +521,42 @@ export async function createStructPlugin(
         group: (label, fn, hooks, o) => commands.group(label, fn as never, hooks, o),
         registered: (id) => commands.registered(id),
       },
-      checkpoint: { add: (level) => runner.levels.add(level) },
+      checkpoint: { add: (level) => runner.levels.add(level), ...runner.marks.of('host') },
       clock: host.clock,
     };
     // The lazy parts' sequence tracks (plugin › Sequence › Tracks): listed from their stubs, each drawing the loaded
     // part's own layer (a track not loaded yet draws nothing, said once as a track that failed)
     const loadedTracks = new Map<string, SequenceTrackProvider>();
-    const lazyTracks: SequenceTrackProvider[] = composition.parts.filter(isLazy).flatMap((stub) =>
-      (stub.stub.sequenceTracks ?? []).map((t) => ({
-        id: t.id,
-        label: t.label,
-        owner: stub.id,
-        loaded: () => loadedTracks.has(t.id),
-        ...(t.auto ? { auto: t.auto } : {}),
-        layer: (c: Parameters<SequenceTrackProvider['layer']>[0]) => {
-          const loaded = loadedTracks.get(t.id);
-          if (!loaded) throw new Error(`${stub.title} is not loaded yet`);
-          return loaded.layer(c);
-        },
-      })),
+    const lazyTracks: SequenceTrackProvider[] = lazyParts.flatMap((stub) =>
+      (stub.stub.sequenceTracks ?? []).map(
+        (t): SequenceTrackProvider => ({
+          id: t.id,
+          label: t.label,
+          owner: stub.id,
+          loaded: () => loadedTracks.has(t.id),
+          ...(t.auto ? { auto: t.auto } : {}),
+          layer: (c) => {
+            const loaded = loadedTracks.get(t.id);
+            if (!loaded) throw new Error(`${stub.title} is not loaded yet`);
+            return loaded.layer(c);
+          },
+          // its words, its reads and where it applies: the loaded part's own once it is in
+          get cell() {
+            return loadedTracks.get(t.id)?.cell;
+          },
+          applies: (c) => (loadedTracks.get(t.id)?.applies ?? t.applies)?.(c) ?? true,
+          prepare: (c) => loadedTracks.get(t.id)?.prepare?.(c),
+          version: (c) => loadedTracks.get(t.id)?.version?.(c),
+          get readsPositions() {
+            return loadedTracks.get(t.id)?.readsPositions;
+          },
+        }),
+      ),
     );
     // The lazy parts' label lines (plugin › Interaction › Labels): declared by their stubs, each the loaded part's own
     // `line` (none before it loads)
     const loadedLabels = new Map<string, LabelProvider>();
-    const lazyLabels: LabelProvider[] = composition.parts.filter(isLazy).flatMap((stub) =>
+    const lazyLabels: LabelProvider[] = lazyParts.flatMap((stub) =>
       (stub.stub.labels ?? []).map((l) => ({
         ...l,
         line: (target: Parameters<LabelProvider['line']>[0], c: Parameters<LabelProvider['line']>[1]) =>
@@ -412,17 +575,29 @@ export async function createStructPlugin(
       ...extensionContext,
       engine: host.engine,
       runs: {
+        calls: runner.calls,
         guard: (g) => runner.addGuard(g),
         scope: () => runner.scope(),
         scopeAssets: (p) => runner.scopeAssets(p),
+        keepFiles: (files) => runner.keepFiles(files),
+        signals: (bound) => runner.signals(bound),
         finish: (work) => runner.addFinish(work),
         narrow: (scope, work) => runner.narrow(scope, work),
+        turn: () => runner.turn,
         idle: () => runner.idle(),
+        replaces: () => runner.replaces(),
+        replacing: () => runner.replacing(),
+        showing: (signal, work) => runner.showing(signal, work),
       },
       commands,
-      checkpoint: { add: (level) => runner.levels.add(level), list: () => runner.levels.list },
+      checkpoint: {
+        add: (level) => runner.levels.add(level),
+        list: () => runner.levels.list,
+        ...runner.marks.of('host'),
+      },
       composed: eager.filter((part) => !composition.extensions.has(part.id)),
-      lazy: composition.parts.filter(isLazy),
+      parts: eager,
+      lazy: lazyParts,
       ...(options.media ? { media: options.media } : {}),
       events: {
         wants: (kind) => registry.wants(kind),
@@ -438,6 +613,8 @@ export async function createStructPlugin(
       tools: eager.flatMap((p) => p.tools ?? []),
       engineData: host.bridge.data,
       views: host.views.views,
+      canvas: host.views.status,
+      canvasMade: (signal) => host.views.made(signal),
       canvasEvents: host.bridge.canvas,
       engineRepresentations: host.bridge.representations,
       engineTransitions: host.bridge.transitions,
@@ -474,7 +651,12 @@ export async function createStructPlugin(
         };
         contexts.set(
           part.id,
-          (c = { ...base, behaviors: behaviorsOf(part.id), generated: own } as StructFeatureContext),
+          (c = {
+            ...base,
+            behaviors: behaviorsOf(part.id),
+            generated: own,
+            checkpoint: { ...base.checkpoint, ...runner.marks.of(part.id) },
+          } as StructFeatureContext),
         );
       }
       return c;
@@ -494,13 +676,14 @@ export async function createStructPlugin(
       return o?.part === owner ? ({ ...command, ...o.patch } as StructCommand) : command;
     };
     const makeHost = async () => {
-      const { ExtensionHost } = await import('./extensions/host.js');
+      const { ExtensionHost } = await loadHost();
       const ports: ExtensionHostPorts = {
         engine: host.engine,
         models: models as unknown as StructModels,
         ext,
         commands,
         list: extensionList,
+        addWords: (owner, words) => targets.addWords(owner, words),
         patch,
         define: (command, owner) => {
           const def = patch(command, owner);
@@ -572,6 +755,32 @@ export async function createStructPlugin(
       undo.push(() => rootsSub.unsubscribe());
     }
 
+    // and as the canvas is made, attached or not made: what needs a view can be pressed while one is made
+    const canvasSub = host.views.status.listen(() => context.set({ ...context.value }));
+    undo.push(canvasSub);
+
+    // One value of the scene by a name (plugin › Values): every eager part's words.
+    const values = new StructValues({
+      scene: sceneModel,
+      state: host.engine.state.data,
+      data: host.bridge.data,
+      transactions: commands.transactions,
+    });
+    // The scene is another: a drag of a row, an eye or a value is of a thing no longer there (plugin › Models › Overlay).
+    const dropEdits = () => commands.transactions.drop(isSceneEdit);
+    const opened = (models as Partial<StructModels>).session?.lastOpen.listen(() => {
+      dropEdits();
+      values.forget();
+    });
+    // a story's step shown (the engine's whole state set)
+    const shown = host.bridge.snapshotApplied.subscribe(dropEdits);
+    undo.push(() => {
+      opened?.();
+      shown.unsubscribe();
+      values.dispose();
+    });
+    for (const part of eager) if (part.values) values.add(part.values(contextOf(part)));
+
     const composed = new Set(eager.map((p) => p.id));
     const owners = new Map<string, string>();
     const definitions: CommandDefinition<StructCommandContext>[] = [];
@@ -602,7 +811,7 @@ export async function createStructPlugin(
         definitions.push(toDefinition(def, runner, (id) => composed.has(id)));
       }
     }
-    for (const lazyPart of composition.parts.filter(isLazy)) {
+    for (const lazyPart of lazyParts) {
       for (const c of lazyPart.stub.commands ?? [])
         if (composition.commandOverrides.get(c.id)?.part === lazyPart.id) overridden.add(c.id);
     }
@@ -638,10 +847,7 @@ export async function createStructPlugin(
 
     // The extension host (plugin › Extensions), loaded only for a composition with extensions or at the first mount:
     // the lazy parts' stubs, the eager extensions' engine hooks and session parts.
-    const lazyParts = composition.parts.filter(isLazy);
-    const eagerExtensions = eager.filter((p) => composition.extensions.has(p.id));
-    if (lazyParts.length || eagerExtensions.some((p) => (p as StructExtension).engineHook || p.session))
-      await (await hostOf()).compose(lazyParts, eagerExtensions);
+    if (needsHost) await (await hostOf()).compose(lazyParts, eagerExtensions);
 
     for (const part of eager) {
       let dispose: undefined | FeatureDisposal;
@@ -738,15 +944,27 @@ export async function createStructPlugin(
         },
       },
       models: models as unknown as StructModels,
+      value: values.value,
       targets,
       issues: log.issues,
       events: streams.events,
       on: (kind, fn, filter) => streams.on(kind, fn, filter),
       settle: (o) => (disposed ? Promise.resolve({ settled: true, pending: [] }) : host.settle(o, settleSources)),
+      describe: (o) =>
+        disposed
+          ? Promise.resolve('Disposed: nothing is shown')
+          : import('./reporting/describe.js')
+              .then((m) => m.describePlugin(plugin, o))
+              // (its code is not to be had: an answer still)
+              .catch((e: Error) => `Not described: ${e.message}`),
       views: views.asReadonly,
+      canvas: host.views.status,
       attachCanvas: async (canvas, o) => {
         const { backends } = (models as Partial<StructModels>).canvas ?? {};
-        const v = await host.views.attach(canvas, { ...o, ...(backends ? { backends } : {}) });
+        // said in the issues too: who made the page may read those alone (a page's console is not always at hand)
+        const warn = (message: string) =>
+          log.report({ code: 'struct.view.nothing-drawn', severity: 'warning', message, source: 'view' });
+        const v = await host.views.attach(canvas, { ...o, warn, ...(backends ? { backends } : {}) });
         return views.value.find((s) => s.id === v.id) ?? viewOf(v);
       },
       detachCanvas: (view) => host.views.detach(typeof view === 'string' || view === undefined ? view : view.id),
@@ -767,6 +985,13 @@ export async function createStructPlugin(
       streams,
       menuHost,
       tasks,
+      addCommands: (owner, added) =>
+        manager.register(
+          added.flatMap((c) => {
+            const def = patch(c, owner);
+            return def ? [toDefinition(def, runner, (id) => composedIds.has(id))] : [];
+          }),
+        ),
     };
     return plugin;
   } catch (e) {

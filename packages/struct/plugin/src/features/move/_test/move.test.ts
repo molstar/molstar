@@ -55,6 +55,27 @@ describe('move (F-MOVE-1)', () => {
     expect((await headless.run('move.end')).changed).toBe(false);
   });
 
+  it('asked again while its chunk loads: the last asked wins', async () => {
+    const active = () => p.models.move.active.value?.ref;
+    // each asked in the same turn: the start's chunk is still on its way
+    const [begun, ended] = await Promise.all([p.run('move.start', { ref: one.structure }), p.run('move.end')]);
+    expect(active()).toBeUndefined();
+    expect([begun.changed, ended.changed]).toEqual([false, true]);
+
+    const both = await Promise.all([
+      p.run('move.start', { ref: one.structure }),
+      p.run('move.end'),
+      p.run('move.start', { ref: one.structure }),
+    ]);
+    expect(active()).toBe(one.structure);
+    expect(both[2].changed).toBe(true);
+
+    // the other's start on its way: the end hides the handles shown, and none come after
+    await Promise.all([p.run('move.start', { ref: one.polymer }), p.run('move.end')]);
+    expect(active()).toBeUndefined();
+    expect((await p.run('move.end')).changed).toBe(false);
+  });
+
   it('the handles are on one structure at a time; the model says where they are drawn', async () => {
     expect(p.models.move.active.value).toBeUndefined();
     expect((await p.run('move.start', { ref: one.structure })).changed).toBe(true);

@@ -136,12 +136,12 @@ describe('the wells (F-LOAD-9)', () => {
     const m = home();
     const titles = m.wells.value.map((w) => w.action.title);
     expect(titles).toEqual([
-      'Download structure',
+      'Load structure',
       'Open files',
-      'Download density',
-      'Download file',
+      'Load density',
+      'Load file',
       'Load trajectory',
-      'Download data',
+      'Load data',
       'Paste data',
       'Zenodo',
     ]);

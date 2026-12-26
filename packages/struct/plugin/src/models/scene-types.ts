@@ -57,8 +57,10 @@ export interface SceneNode {
   readonly label: string;
   /** 'preset:<id>', an MVS node's ref, an extension's. */
   readonly tags: readonly string[];
-  /** The cell's own eye (plugin › Scene › Visibility). */
+  /** The cell's own eye (plugin › Scene › Visibility); of an Entities row: none of its atoms is hidden. */
   readonly visible: boolean;
+  /** An Entities row with some of its atoms hidden. */
+  readonly partly?: ScenePart;
   readonly state: 'ok' | 'pending' | 'error';
   readonly error?: SceneIssue;
   /** A row whose data comes from a service. */
@@ -71,10 +73,18 @@ export interface SceneNode {
   readonly version: number;
   /** The model ref the node is made from (a structure) or draws (a unit cell): what ties them (plugin › Structure). */
   readonly model?: Ref;
+  /** Which model of its file a structure shows, from 1, where the file has several and it shows one. */
+  readonly modelNumber?: number;
   /** A shape a Scene row owns (a structure's unit cell): shown by that row, never listed again as a root. */
   readonly owned?: true;
   /** A saccharide residue's SNFG symbol (an Entities row of a branched entity, plugin › Scene › Entities). */
   readonly saccharide?: SceneSaccharide;
+}
+
+/** How much of a row is not hidden: `shown` of its `atoms`. */
+export interface ScenePart {
+  readonly shown: number;
+  readonly atoms: number;
 }
 
 /** SNFG's symbol shapes (the engine's carbohydrate constants by name; `flat-hexagon` is SNFG's unknown). */
@@ -106,6 +116,7 @@ export interface SceneSaccharide {
 export interface SceneFacts {
   readonly atoms: number;
   readonly residues: number;
+  /** `id` and `label` as the file has them: data, not words. */
   readonly chains: readonly { readonly id: string; readonly label: string; readonly entity: string }[];
   readonly entities: readonly { readonly id: string; readonly label: string; readonly kind: string }[];
   readonly ligands: readonly { readonly name: string; readonly label: string; readonly count: number }[];
@@ -114,6 +125,8 @@ export interface SceneFacts {
   readonly spaceGroup?: string;
   /** The structure is a PDB entry's (one model with a PDB id: what an archive's services answer for), when it is. */
   readonly pdbEntry?: true;
+  /** The structure's file says it has a density map, or may have one (a map server can be asked for it). */
+  readonly densityMap?: true;
   /** The file lists assemblies (mmCIF `pdbx_struct_assembly`), or the model is integrative: what an assembly service covers. */
   readonly assemblies?: true;
   /**
@@ -137,6 +150,7 @@ export type CurrentRule = 'named' | 'focused' | 'selection' | 'visible';
 export interface SceneModel {
   /** Structures (by trajectory), volumes, shapes, particles, measurements. */
   readonly roots: ReadonlyState<readonly SceneNode[]>;
+  /** A node, by id. As `children`, `facts` and `group`: one state for the same question while the node is there. */
   node(id: Ref): ReadonlyState<SceneNode | undefined>;
   /** The children of a node; with `group`, that group's (a lazy group computed on first read). */
   children(id: Ref, group?: string): ReadonlyState<readonly SceneNode[]>;

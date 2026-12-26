@@ -24,7 +24,10 @@ import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { followHidden } from '../component/hidden.js';
 import { formatsOf } from '../data-loads/index.js';
+import { TrajectoryFormats } from './formats.js';
+import { redactText } from '../../security/text.js';
 
 export type PlaybackMode = 'loop' | 'palindrome' | 'once';
 /** v5's direction of a loop or a single pass. */
@@ -168,6 +171,8 @@ export class TrajectoryPlayback {
     defaults: PlaybackOptions,
     /** A lane run or group is open: a frame written now would join its transaction and its undo step. */
     private readonly laneOpen: () => boolean = () => false,
+    /** After a frame is written: what other atoms may ask of the document (the hidden contents). */
+    private readonly written: () => Promise<void> = async () => {},
   ) {
     this.#state = new State<TrajectoryState>({ ...defaults });
   }
@@ -207,9 +212,13 @@ export class TrajectoryPlayback {
       for (const [ref, f] of this.#wanted) {
         this.#wanted.delete(ref);
         const cell = this.engine.state.data.cells.get(ref);
-        if (cell)
-          await updateCellParams(this.engine, ref, { ...(cell.transform.params as ModelParams), modelIndex: f });
+        // (no command's: a frame of a playback, its failure the cell's to say)
+        if (!cell) continue;
+        const { engine } = this;
+        const params = { ...(cell.transform.params as ModelParams), modelIndex: f };
+        await engine.queryWork.asFrame(() => engine.build().to(ref).update(params).commit());
       }
+      await this.written();
     };
     const flight: Promise<void> = (async () => {
       while (this.#wanted.size) await run();
@@ -358,7 +367,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
       ctx.models.scene.resolveStructures().refs[0];
     if (ref === undefined) throw codedError('struct.target.no-structure', 'No structure with frames');
     const f = framesOf(engine, ref);
-    return { ref, label: cellOf(engine, ref).obj?.label ?? ref, f };
+    return { ref, label: redactText(cellOf(engine, ref).obj?.label ?? ref), f };
   };
   const view = { category: 'Trajectory', effect: 'view' as const };
 
@@ -369,7 +378,10 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
     title: 'Set frame',
     // it rebuilds the frame's data: one transaction, the redo list dropped (plugin › Commands › Effects)
     replacesData: true,
-    params: () => ({ structure: optional(PD.Text('')), frame: PD.Numeric(0, { min: 0, step: 1 }) }),
+    params: () => ({
+      structure: optional(PD.Text('')),
+      frame: PD.Numeric(0, { min: 0, step: 1 }, { description: 'Counted from 0: the first is 0' }),
+    }),
     async run(args) {
       const { label, f } = pick(args.structure || undefined);
       const frames = f?.frames ?? 1;
@@ -378,7 +390,7 @@ export function trajectoryCommands(ctx: StructFeatureContext, playback: Trajecto
         throw codedError(
           code,
           codeMessage(code, { label: `'${label}'`, frame: args.frame + 1 }),
-          `Frames 1 to ${frames}`,
+          `It has ${frames}, counted from 0: frame: 0 to ${frames - 1}`,
         );
       }
       if (f.frame === args.frame) return Unchanged(`'${label}' shows frame ${args.frame + 1} already`);
@@ -486,6 +498,7 @@ export const Trajectory: StructFeature = {
       ctx.clock,
       { ...ctx.config.trajectory },
       () => ctx.runs.scope() !== undefined,
+      () => followHidden(ctx),
     );
     Parts.set(ctx.config, playback);
     const frames = new FramesModel(ctx.engine, ctx.engineData);
@@ -495,11 +508,10 @@ export const Trajectory: StructFeature = {
   commands(ctx) {
     return trajectoryCommands(ctx, Parts.get(ctx.config)!);
   },
-  async init(ctx) {
+  init(ctx) {
     const playback = Parts.get(ctx.config)!;
     const off = ctx.settle.add(playback.settleSource);
-    // the readers from their own chunk, registered with the engine; the format list read again
-    const { TrajectoryFormats } = await import('./formats.js');
+    // the readers registered with the engine; the format list read again
     const unregister = TrajectoryFormats.map((entry) => ctx.engine.register(entry));
     formatsOf(ctx.config)?.refresh();
     return () => {

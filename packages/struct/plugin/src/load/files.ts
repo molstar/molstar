@@ -10,13 +10,15 @@
 // SeqViewSpec (linked to what loaded before it), then scripts to their format's command, one step for the gesture. What a session or a MolViewSpec makes it announces itself (`loaded`); the data files' event is the
 // dispatcher's.
 
+import { Task } from '@molstar/core/task';
 import { Sniffable } from '@molstar/core/util/sniffable';
+import { gzipDeclaredSize, isGzip, ungzip } from '@molstar/core/util/zip/zip';
 import type { StructGroupScope } from '../commands/table.js';
 import type { StructPluginConfig } from '../config.js';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructIssue } from '../reporting/log.js';
-import { fileHead, type LoadContext, loadSource, openWith } from './pipeline.js';
-import type { FormatRegistry } from './registry.js';
+import { checkFileSize, fileBytes, fileHead, type LoadContext, loadSource, openWith } from './pipeline.js';
+import { type FormatRegistry, withBringer } from './registry.js';
 import type {
   LoadFile,
   LoadFilesResult,
@@ -63,24 +65,27 @@ export async function planFiles(
   const opened: { name: string; as: Opened }[] = [];
   const issues: StructIssue[] = [];
   let failed: unknown;
-  for (const file of files) {
-    const { name } = file;
+  for (const given of files) {
+    const { name } = given;
+    let file = given;
     let f: RegisteredFormat;
     try {
-      const given = format && format !== 'auto' ? { format } : {};
-      const byName = Object.keys(given).length ? undefined : formats.detectByName(name);
+      file = await inflated(given, config.security.bounds.dataFileBytes);
+      const asked = format && format !== 'auto' ? { format } : {};
+      const byName = Object.keys(asked).length ? undefined : formats.detectByName(name);
       f =
         byName ??
         formats.detect({
-          ...given,
+          ...asked,
           name,
           head: await fileHead(file, Sniffable.HeaderBytes, config.security.bounds.dataFileBytes),
         });
     } catch (e) {
       if ((e as { code?: string }).code === 'struct.security.bound-exceeded') throw e;
-      failed ??= e;
+      const said = await withBringer(e);
+      failed ??= said;
       opened.push({ name, as: 'unknown' });
-      const message = (e as Error).message;
+      const message = (said as Error).message;
       issues.push({ code: 'struct.data.unknown-format', severity: 'error', message, source: name });
       continue;
     }
@@ -121,6 +126,17 @@ export async function planFiles(
     throw formats.unknown(files.map((f) => `"${f.name}"`).join(', '));
   }
   return { ...(sessions.length ? { session: sessions[0] } : {}), mvs, data, svs, scripts, opened, issues };
+}
+
+/** A gzipped file inflated, named without its `.gz`, as one read by its address is; any other as it is. */
+async function inflated(file: LoadFile, maxBytes: number): Promise<LoadFile> {
+  if (!/\.gz$/i.test(file.name)) return file;
+  const { name, bytes } = await fileBytes(file, maxBytes);
+  if (!isGzip(bytes)) return file;
+  // (said by the bound's own refusal; a stream that lies about its size is stopped at the bound)
+  checkFileSize(name, gzipDeclaredSize(bytes), maxBytes);
+  const read = Task.create('Inflate', (ctx) => ungzip(ctx, bytes as Uint8Array<ArrayBuffer>, undefined, { maxBytes }));
+  return { name: name.replace(/\.gz$/i, ''), bytes: await read.run() };
 }
 
 /**

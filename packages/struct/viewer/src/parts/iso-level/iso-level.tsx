@@ -56,6 +56,8 @@ export interface IsoLevelProps {
   levels: MaybeReactive<readonly IsoLevel[]>;
   /** The unit values are written in: shared between controls when given; else the control's own (σ). */
   unit?: State<LevelUnit>;
+  /** The σ / abs switch in the header (default); off where another control of the same `unit` has it. */
+  unitSwitch?: MaybeReactive<boolean>;
   /** A level moved (pointer rate: once a frame while dragged; a key). The value is within [min, max]. */
   onChange(id: string, value: number): void;
   /**
@@ -213,7 +215,7 @@ function IsoLevels(props: IsoLevelProps & { stats: ValueStats }) {
   return (
     <section class={controlClass} aria-label={title}>
       <PlotHeader title={title}>
-        <UnitSwitch units={units} unit={unitId} />
+        <Show when={held(props.unitSwitch, true)}>{() => <UnitSwitch units={units} unit={unitId} />}</Show>
       </PlotHeader>
       <HistogramPlot
         stats={stats}

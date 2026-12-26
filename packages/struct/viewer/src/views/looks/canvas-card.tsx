@@ -18,7 +18,7 @@ import { formSearch, ParamsForm, type ParamsSearch, shownRows } from '@molstar/u
 import { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewHeading } from '@molstar/ui/components/view/blocks';
-import type { StructViewContext } from '../../spec.js';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 import type { CanvasCardForm, CanvasCardModel, CanvasCardSection } from './canvas-card-model.js';
 import { EffectOrderList, effectOrderParts } from './effect-order-view.js';
 

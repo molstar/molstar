@@ -710,7 +710,7 @@ describe('the selection bar (F-SEL-10)', () => {
   it("Select mode's canvas clicks add and toggle (v5's): the bar and the panel's summary follow", async () => {
     await open();
     await plugin.api.selection.setMode({ mode: 'select' });
-    const ref = plugin.models.scene.roots.value[0]?.ref as string;
+    const ref = plugin.models.scene.roots.value[0].id;
     // each a first click (`count: 1`): the same residue again is a toggle, not a double click
     const clickAt = async (address: string, shift = false) => {
       plugin.input.gesture({
@@ -826,6 +826,8 @@ describe('the measure tool on the stage (F-MEAS-4)', () => {
   });
 });
 
+const thing = (target: Target) => ({ kind: 'atom' as const, target, label: '' });
+
 describe('the atom and canvas menus (A5)', () => {
   const model = () =>
     new SelectionBarModel({
@@ -836,24 +838,24 @@ describe('the atom and canvas menus (A5)', () => {
 
   it('the atom menu: its rows in the matrix’s order, each its command; Color… a picture per color', async () => {
     const b = model();
-    const items = b.atomMenu(target, { atom: { select: { address: 'A:12.CA' } } as Target, copy: () => {} });
+    const items = b.menus.atom({ ...thing(target), atom: { select: { address: 'A:12.CA' } } as Target });
     expect(items.map((i) => i.label)).toEqual([
-      'Select',
-      'Add to selection',
       'Focus',
       'Show surroundings',
       'Color…',
       'Show as…',
+      'Hide',
+      'Select',
       'Measure from here',
       'Make a component',
       'Copy address',
+      'Select mode',
     ]);
-    expect(items[4].items?.[0].picture).toEqual({ color: '#e15759' });
-    // nothing selected: Add would be Select
-    await plugin.api.selection.clear();
-    const add = () => b.atomMenu(target).find((i) => i.id === 'add')!;
-    expect(add().reason).toBe('Nothing is selected');
-    nowOf(plugin, items[0]).run!();
+    expect(items[2].items?.[0].picture).toEqual({ color: '#e15759' });
+    // nothing selected: Add would be Select, so there is none
+    const add = () => b.menus.atom(thing(target)).find((i) => i.id === 'add');
+    expect(add()).toBeUndefined();
+    nowOf(plugin, items[5]).run!();
     await settle();
     expect(add()).toMatchObject({ command: 'selection.add', values: { target } });
     expect(plugin.models.selection.summary.value.label).toBe('SER 12 A (6 atoms)');
@@ -869,7 +871,7 @@ describe('the atom and canvas menus (A5)', () => {
     const [ref, part] = [...plugin.targets.resolve(address).byStructure][0];
     return { structures: [ref], select: { bundle: part.bundle } } as Target;
   };
-  const rowsOf = (b: SelectionBarModel, t: Target) => b.atomMenu(t, { atom: t, copy: () => {} });
+  const rowsOf = (b: SelectionBarModel, t: Target) => b.menus.atom({ ...thing(t), atom: t });
 
   it('the atom menu on a picked residue: Color… › Orange colors it (a query, never atoms), one undo step', async () => {
     await plugin.api.representation.clearLayers({});
@@ -921,14 +923,21 @@ describe('the atom and canvas menus (A5)', () => {
     b.dispose();
   });
 
-  it('the canvas menu: Reset camera, Back, Select all, Clear selection (greyed when empty), Screenshot', async () => {
+  it('the canvas menu: the mode, Select all, Reset camera, Previous view, Export; Clear selection with one', async () => {
     // the viewer's `view.open` takes Screenshot to the export card
     await open();
     const b = model();
-    const items = b.canvasMenu();
-    expect(items.map((i) => i.label)).toEqual(['Reset camera', 'Back', 'Select all', 'Clear selection', 'Screenshot']);
-    expect(items[3].reason).toBe('Nothing is selected');
-    expect(items[3].icon).toBe('square-dashed-x');
+    const items = b.menus.canvas();
+    expect(items.map((i) => i.label)).toEqual([
+      'Select mode',
+      'Select all',
+      'Reset camera',
+      'Previous view',
+      'Export image…',
+    ]);
+    await plugin.api.selection.set({ target: 'A:12' });
+    expect(b.menus.canvas().find((i) => i.id === 'clear-selection')?.icon).toBe('square-dashed-x');
+    await plugin.api.selection.clear();
     b.dispose();
   });
 
@@ -957,8 +966,11 @@ describe('the fix round: keys, focus, menus once', () => {
       plugin,
       run: (id, args) => (plugin.commands as never as { run: (i: string, a?: object) => never }).run(id, args),
     });
-    const row = b
-      .atomMenu({ select: { address: 'A:12' } } as Target, { atom: { select: { address: 'A:12.CA' } } as Target })
+    const row = b.menus
+      .atom({
+        ...thing({ select: { address: 'A:12' } } as Target),
+        atom: { select: { address: 'A:12.CA' } } as Target,
+      })
       .find((i) => i.id === 'measure')!;
     row.run();
     await settle();
@@ -989,7 +1001,7 @@ describe('the fix round: keys, focus, menus once', () => {
     await plugin.api.tool.set({ tool: 'measure' });
     await settle();
     // Measure is under More (the minimal pill): a pill button of the toolbar holds the focus
-    const reset = button(m!.el, 'Reset the camera');
+    const reset = button(m!.el, 'Reset camera');
     reset.focus();
     expect(keydown(reset, 'Escape').defaultPrevented).toBe(true);
     await settle();

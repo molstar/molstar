@@ -15,7 +15,7 @@ import { resolve } from 'node:path';
 import { ClippingSectionModel } from '../views/selection/clipping-model.js';
 import { SelectionPanelModel } from '../views/selection/selection-model.js';
 import { SelectionBarModel } from '../views/selection/selection-bar.js';
-import { Sel } from '@molstar/struct-plugin/selection/sel';
+import { Sel } from '@molstar/struct-plugin/testing';
 import { SuperposeListed } from '../views/selection/superpose-model.js';
 import { defaultPlugin, fakeFont, load1cbs } from './fixture.js';
 
@@ -634,9 +634,14 @@ describe('the sections (F-SEL-11, F-REPR-5, F-MEAS-1, F-SUP-1, F-CLIP-2)', () =>
     await c.refresh();
     expect(c.cuts.value[0].twist).toBeCloseTo(30, 4);
     // the row's flip, drawn in the scene, Settings
-    await c.flip(c.cuts.value[0]);
+    const [flipped, drawn] = [c.flipped(cut.ref), c.drawn(cut.ref)];
+    flipped.run!();
     expect(c.cuts.value[0].invert).toBe(true);
-    await c.draw(c.cuts.value[0]);
+    await plugin.commands.transactions.idle();
+    expect(c.cuts.value[0].invert).toBe(true);
+    drawn.run!();
+    expect(c.cuts.value[0].drawn).toBe(true);
+    await plugin.commands.transactions.idle();
     expect(c.cuts.value[0].drawn).toBe(true);
     // how it is drawn: a row's edit shown at once in the cut, one `clipping.show-cut`
     sent.length = 0;

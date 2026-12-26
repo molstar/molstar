@@ -13,27 +13,59 @@
 // mark when empty (F-SHELL-13), shown for the sequence band's pointer too (the shell's band relays it, ui shell §2.1 Bands). Pinch and ctrl+wheel zoom the canvas only over it (F-SHELL-15: the stage holds them).
 
 import { helperAtBottom } from '@molstar/struct-plugin/features/canvas/helper-place';
-import { derive, isState, type ReadonlyState } from '@molstar/core/reactive';
+import { derive, isState, type ReadonlyState, State } from '@molstar/core/reactive';
 import { stageCanvas } from '@molstar/ui/stage/stage-canvas';
 import { commandKey } from './keys.js';
 import type { Action } from '@molstar/ui/components/action/action';
+import type { IconName } from '@molstar/ui/components/icon/icon';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { ToolbarGroup, ToolbarItem } from '@molstar/ui/components/toolbar/toolbar';
 import { ariaKeyShortcut, isMac, parseChord } from '@molstar/ui/keys/keys';
-import { type Child, Show } from '@molstar/ui/dom';
+import { ScaleBar } from '@molstar/ui/components/scale-bar/scale-bar';
+import { type Child, onCleanup, Show } from '@molstar/ui/dom';
 import { viewOpen } from '@molstar/ui/shell/layout';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
 import { GlassEmptyMark } from './parts/splash/glass-empty-mark.js';
 import { Stage } from '@molstar/ui/stage/stage';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StageTools } from '@molstar/ui/stage/stage-tools';
-import { StageToolbar } from '@molstar/ui/stage/toolbar';
+import { DefaultStageToolbarLabels, StageToolbar } from '@molstar/ui/stage/toolbar';
 import { StatusLine } from '@molstar/ui/status/status-line';
 import { lineText, type StructPlugin } from '@molstar/struct-plugin';
-import { playbackPlace, StoryPlaybackBar } from './playback.js';
+import { bandLensShows } from './views/sequence/sequence-band.js';
+import { type AnimationId, StopButton, stoppable, titlesOf } from './views/animation/playing.js';
+import { framePiece } from './frame.js';
+import { playbackPlace } from './playback.js';
+import { StoryBar } from './story-bar.js';
 import type { OverlayCorner, ToolbarPart } from './spec.js';
 import type { StructViewer } from './viewer.js';
+import { loadingWords } from './loading-words.js';
+import { placesKept, ScaleOnPage, scaleSetting } from './stage-scale.js';
 import { hexOf as hex } from './views/volume/volume-words.js';
+
+/**
+ * What the folded toolbar tells of what is in its menu: something its Stop would stop, else Select while the canvas is
+ * on it.
+ */
+function foldedTells(viewer: StructViewer, toolbar: readonly ToolbarGroup[]) {
+  const { plugin } = viewer;
+  const plays = toolbar.some((g) => g.items.some((i) => i.id === StopButton))
+    ? stoppable(plugin)
+    : new State<readonly AnimationId[]>([]);
+  const mode = 'selection' in plugin.models ? plugin.models.selection.mode : new State(undefined);
+  return {
+    foldedIcon: derive(
+      [plays, mode],
+      (all, m): IconName => (all.length ? 'clapperboard' : m === 'select' ? 'mouse-pointer-click' : 'wrench'),
+    ),
+    foldedLabel: derive(plays, (all) =>
+      all.length ? `${DefaultStageToolbarLabels.folded}, playing: ${titlesOf(all)}` : DefaultStageToolbarLabels.folded,
+    ),
+  };
+}
+
+/** (a hover is one object, written in place) */
+const Always = () => false;
 
 /**
  * The plugin's state on the stage model: empty while the scene has no root, busy while a task runs, the background
@@ -51,13 +83,18 @@ export function bindStage(plugin: StructPlugin, stage: StageModel): () => void {
   ];
   if ('hover' in plugin.models) {
     let last = '';
+    const { current } = plugin.models.hover;
+    // on a narrow stage the band's lens says what the label would, and there is no room for both
+    const lens = derive([bandLensShows(plugin), stage.compact], (shows, narrow) => shows && narrow);
     subs.push(
-      plugin.models.hover.current.subscribe((h) => {
-        const label = h?.label ?? '';
-        if (label === last) return;
-        last = label;
-        stage.setHover(h ? h.lines.map(lineText) : []);
-      }),
+      derive([current, lens], (h, read) => (read && h?.surface === 'sequence' ? undefined : h), Always).subscribe(
+        (h) => {
+          const label = h?.label ?? '';
+          if (label === last) return;
+          last = label;
+          stage.setHover(h ? h.lines.map(lineText) : []);
+        },
+      ),
     );
   }
   return () => {
@@ -65,9 +102,19 @@ export function bindStage(plugin: StructPlugin, stage: StageModel): () => void {
   };
 }
 
-/** Whether the plugin has the commands a part names and needs: without one, the part is not made (nor its models). */
-const composed = (v: StructViewer, part: ToolbarPart) =>
-  [part.command, part.needs].every((id) => id === undefined || v.plugin.commands.get(id) !== undefined);
+/**
+ * Whether the plugin has the commands a part names and needs, and the page the view its command or its `pane` leads to:
+ * without one, the part is not made (nor its models).
+ */
+const composed = (v: StructViewer, part: ToolbarPart) => {
+  const { commands } = v.plugin;
+  return (
+    (part.needs === undefined || commands.get(part.needs) !== undefined) &&
+    // a press of its own runs no command
+    (part.command === undefined || part.run !== undefined || commands.offers(part.command, part.values)) &&
+    (part.pane === undefined || commands.offers('view.open', { view: part.pane }))
+  );
+};
 
 /** A pane toolbar button's state: its pane is open and on screen (viewer › Layout › Stage panes). */
 function paneShown(v: StructViewer, id: string): ReadonlyState<boolean> {
@@ -163,11 +210,10 @@ export interface StructStageProps {
   readonly toolbar: readonly ToolbarGroup[];
   readonly pane: PanePort;
   readonly splash: boolean;
-  /** The bottom centre kept clear of the status line (`viewerSpec.bottomRow.reservePx`). */
-  readonly reserve?: number;
-  readonly openLog: () => void;
-  /** Opens History, where the running tasks are listed. */
-  readonly openTasks: () => void;
+  /** The scale in the bottom row's middle (`viewerSpec.bottomRow.scale`; default on). */
+  readonly scale?: boolean;
+  /** Opens History, where the Log and the running tasks are; none without it, and the status line offers neither. */
+  readonly openHistory?: () => void;
   /** The canvas's element, for the canvas host. */
   readonly canvasRef: (el: HTMLElement) => void;
   /** Whether the Story card is open (the playback bar is its step row then, `auto`). */
@@ -203,7 +249,8 @@ const column = (overlays: Child, own: Child, end: boolean): Child =>
  */
 export function storyBarShown(viewer: StructViewer, storyOpen: ReadonlyState<boolean>): ReadonlyState<boolean> {
   const { plugin } = viewer;
-  if (!('snapshots' in plugin.models)) return derive(storyOpen, () => false);
+  if (!('snapshots' in plugin.models) || viewer.places.pieces.out('core.frame.playback'))
+    return derive(storyOpen, () => false);
   const place = viewer.spec.playback?.place;
   return derive(
     [plugin.models.snapshots.steps, storyOpen],
@@ -213,12 +260,12 @@ export function storyBarShown(viewer: StructViewer, storyOpen: ReadonlyState<boo
 
 /**
  * The canvas's name for the keyboard and a reader (viewer › Hosts › Accessibility): what is loaded by the scene's roots
- * ("1CBS", "2 structures", "3 items"), else "Nothing loaded"; `aria-roledescription` says it is the 3D view. Never the
+ * ("1CBS", "2 structures", "3 items"), else the load on its way ("Loading 1TQN…") or "Nothing loaded"; `aria-roledescription` says it is the 3D view. Never the
  * facts: naming the canvas counts no atoms (plugin › Scene › Facts and lazy groups).
  */
 export function canvasLabel(plugin: StructPlugin): ReadonlyState<string> {
-  return derive(plugin.models.scene.roots, (roots) => {
-    if (!roots.length) return 'Nothing loaded';
+  return derive([plugin.models.scene.roots, loadingWords(plugin)], (roots, loading) => {
+    if (!roots.length) return loading ?? 'Nothing loaded';
     if (roots.length === 1) return roots[0].label;
     const structures = roots.filter((r) => r.kind === 'structure').length;
     return structures === roots.length ? `${structures} structures` : `${roots.length} items`;
@@ -237,21 +284,44 @@ export function canvasKeys(plugin: StructPlugin): ReadonlyState<string> | string
   );
 }
 
+/**
+ * The scale in the bottom row's middle (viewer › Stage, The scale bar): the row keeps the middle for it, as wide as the
+ * scale at its longest; it is on the row's line, level with the selection's bar and the toolbar.
+ */
+function scaleInRow(viewer: StructViewer) {
+  const { plugin } = viewer;
+  const id = 'core.frame.scale';
+  // left out: nowhere, so the canvas draws no line of its own either
+  if (viewer.places.pieces.out(id)) {
+    onCleanup(plugin.models.canvas.showScaleOnPage());
+    return {};
+  }
+  return {
+    reserve: derive(scaleSetting(plugin, placesKept(plugin)), (s) => s?.maxWidth ?? 0),
+    chips: (
+      <div data-struct-scale="">
+        <ScaleOnPage plugin={plugin}>{(m) => framePiece(viewer, id, m, () => <ScaleBar {...m} />)}</ScaleOnPage>
+      </div>
+    ),
+  };
+}
+
 /** The stage over the plugin, with its chrome. */
 export function StructStage(props: StructStageProps) {
-  const { viewer, stage } = props;
+  const { viewer, stage, openHistory } = props;
   const { plugin } = viewer;
+  const { pieces } = viewer.places;
   const loaded = derive(stage.empty, (e) => !e);
-  // the camera's axes and scale line, the engine's drawing in the canvas (viewer › Stage, The scale bar)
-  const helper = derive([plugin.models.settings.device, loaded], (device, on) =>
+  // the camera's axes, the engine's drawing in the canvas (viewer › Stage, The scale bar)
+  // (its place is kept from the first load on: come with what is built, it moved that load's ✕ from under the pointer)
+  const placed = placesKept(plugin);
+  const helper = derive([plugin.models.settings.device, placed], (device, on) =>
     on ? helperAtBottom(device.cameraHelper) : {},
   );
   let lead: Child = null;
   if ('snapshots' in plugin.models) {
     lead = (
-      <Show when={storyBarShown(viewer, props.storyOpen)}>
-        {() => <StoryPlaybackBar plugin={plugin} options={viewer.spec.playback} variant="floating" />}
-      </Show>
+      <Show when={storyBarShown(viewer, props.storyOpen)}>{() => <StoryBar viewer={viewer} variant="floating" />}</Show>
     );
   }
   // the playing frames' bar while their row is off screen and no story holds the corner (viewer › Trajectory)
@@ -263,7 +333,23 @@ export function StructStage(props: StructStageProps) {
   return (
     <Stage
       model={stage}
-      emptyMark={props.splash ? GlassEmptyMark : undefined}
+      emptyMark={
+        // none under the message of a canvas that could not be made
+        props.splash
+          ? (ctx) => (
+              <Show when={derive(plugin.canvas, (c) => c.status !== 'failed')}>
+                {() => framePiece(viewer, 'core.frame.empty-mark', ctx, () => GlassEmptyMark(ctx))}
+              </Show>
+            )
+          : undefined
+      }
+      hoverLabel={
+        pieces.out('core.frame.hover-label')
+          ? null
+          : pieces.of('core.frame.hover-label')?.view
+            ? (m) => framePiece(viewer, 'core.frame.hover-label', m, () => null)
+            : undefined
+      }
       canvas={<div data-struct-canvas="" ref={props.canvasRef} />}
       canvasLabel={canvasLabel(plugin)}
       canvasRole="3D view"
@@ -272,26 +358,38 @@ export function StructStage(props: StructStageProps) {
       lead={lead}
       status={column(
         at('bottom-left'),
-        <StatusLine
-          status={viewer.status}
-          source={plugin.commands}
-          onOpenLog={() => props.openLog()}
-          // History's head lists what runs, over the Log
-          onTask={() => props.openTasks()}
-          returnFocus={stageCanvas}
-        />,
+        framePiece(viewer, 'core.frame.status', viewer.status, () => (
+          <StatusLine
+            status={viewer.status}
+            source={plugin.commands}
+            onOpenLog={openHistory && (() => openHistory())}
+            // History's head lists what runs, over the Log
+            onTask={openHistory && (() => openHistory())}
+            returnFocus={stageCanvas}
+          />
+        )),
         false,
       )}
       corner={column(
         at('bottom-right'),
-        <Show when={loaded}>
-          {() => <StageToolbar source={plugin.commands} groups={props.toolbar} stage={stage} />}
+        // (and the toolbar's, which a narrow stage has under the status line)
+        <Show when={placed}>
+          {() => (
+            <div style={{ display: 'contents', visibility: derive(loaded, (on) => (on ? '' : 'hidden')) }}>
+              <StageToolbar
+                source={plugin.commands}
+                groups={props.toolbar}
+                stage={stage}
+                {...foldedTells(viewer, props.toolbar)}
+              />
+            </div>
+          )}
         </Show>,
         true,
       )}
       row={props.row}
       insets={props.pane.insets}
-      {...(props.reserve !== undefined ? { reserve: props.reserve } : {})}
+      {...(props.scale === false ? {} : scaleInRow(viewer))}
       {...(props.topRight !== undefined || topRight !== null ? { topRight: [props.topRight ?? null, topRight] } : {})}
       drawn={helper}
       onDrawnRaise={(raise) => plugin.models.canvas.setHelperRaise(raise)}

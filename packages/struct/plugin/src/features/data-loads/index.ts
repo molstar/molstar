@@ -12,13 +12,17 @@
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { Asset } from '@molstar/core/util/assets';
 import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import type { Cmd } from '../../commands/table.js';
 import { whileNothingLoaded } from '../../commands/adapter.js';
-import type { StructCommand } from '../../commands/types.js';
+import type { PreparedRun, StructCommand } from '../../commands/types.js';
+import { LoadFormats } from '../../load/formats.js';
 import { lazyChunk } from '../../load/made.js';
-import { FormatRegistry } from '../../load/registry.js';
+import { DefaultDataFormat, FormatRegistry } from '../../load/registry.js';
+import type { AheadRun } from '../../load/ahead.js';
 import type { LoadHost } from '../../load/runs.js';
+import { loadSubject } from '../../load/subject.js';
 import type {
   DownloadArgs,
   DownloadResult,
@@ -38,6 +42,7 @@ import { entryServers, hasServerChoice } from '../../load/entries.js';
 import { optional } from '../../models/scene-edit.js';
 import { codeMessage } from '../../reporting/codes.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { loadRows } from './menu-rows.js';
 import {
   choice,
   downloadParams,
@@ -47,9 +52,11 @@ import {
   trajectoryParams,
   urlFormatParam,
 } from './params.js';
+import { redactText } from '../../security/text.js';
 
 /** What a load runs: loaded at the first load. */
 const runs = lazyChunk(() => import('../../load/runs.js'));
+const ahead = lazyChunk(() => import('../../load/ahead.js'));
 
 declare module '../../commands/types.js' {
   interface StructModels {
@@ -88,17 +95,17 @@ const action = (command: string, title: string, description: string, order: numb
 export const BuiltInLoadActions: readonly LoadAction[] = [
   action(
     'data.load-entry',
-    'Download structure',
+    'Load structure',
     'From PDB, PDB-IHM, SWISS-MODEL, AlphaFold DB, Model Archive or PubChem',
     10,
   ),
   action('data.load-files', 'Open files', 'Structures, sessions, MolViewSpec and more', 20),
-  action('data.load-volume', 'Download density', "An entry's map, or EMDB", 30),
-  action('data.load-url', 'Download file', 'Open a structure, density or session from an address', 40),
+  action('data.load-volume', 'Load density', "An entry's map, or EMDB", 30),
+  action('data.load-url', 'Load file', 'Open a structure, density or session from an address', 40),
   action('data.load-trajectory', 'Load trajectory', 'A model and its coordinates', 50),
-  // v5's names, but this one is "Download data": Download file opens what it reads, this keeps the bytes (v5's `Download`
+  // v5's names, but this one is "Load data": Load file opens what it reads, this keeps the bytes (v5's `Download`
   // transformer at the tree's root); pasted data is its own well
-  action('data.download', 'Download data', 'Raw text or bytes from an address, as a data node to build on', 60),
+  action('data.download', 'Load data', 'Raw text or bytes from an address, as a data node to build on', 60),
   action('data.load-data', 'Paste data', 'Text or base64 data with its format', 70),
 ];
 
@@ -120,31 +127,64 @@ function sourceProblem(field: string, problem: string): Refusal {
   return { message: codeMessage('struct.data.source', { problem }), code: 'struct.data.source', field };
 }
 
+/** A URL param's text: a run gets its value as text from code, as an `Asset.Url` from a form and from its default. */
+const urlText = (url: string | Asset.Url | undefined): string | undefined =>
+  typeof url === 'object' && url !== null ? url.url : url;
+
+/** A load's args with each URL as its text (its own, a trajectory part's), as the runs read them. */
+function withUrlText<A extends object>(args: A): A {
+  const out = { ...args } as Record<string, unknown>;
+  if ('url' in out) out.url = urlText(out.url as string | Asset.Url | undefined);
+  for (const part of ['model', 'coordinates', 'box']) {
+    const p = out[part] as TrajectorySource | undefined;
+    if (p && typeof p === 'object' && 'url' in p) out[part] = { ...p, url: urlText(p.url) };
+  }
+  return out as A;
+}
+
 /** One part of a trajectory: a URL or a file, exactly one. */
 function partProblem(name: string, part: TrajectorySource | undefined) {
-  const given = part ? (['url', 'file'] as const).filter((k) => part[k] !== undefined && part[k] !== '') : [];
+  const given = part ? [urlText(part.url), part.file].filter((x) => x !== undefined && x !== null && x !== '') : [];
   if (given.length === 1) return undefined;
   return sourceProblem(name, given.length ? `${name}: one source, not url and file` : `${name}: a URL or a file`);
 }
 
-/** A load command: its declaration here, its run from `load/runs.ts`. */
+/** A load command: its declaration here, its run from `load/runs.ts`, what it reads before the lane `load/ahead.ts`. */
 function load<A extends object, R>(
   h: LoadHost,
   def: Omit<StructCommand<A, R>, 'run' | 'category' | 'effect'>,
   run: (
     m: Awaited<ReturnType<typeof runs>>,
   ) => (h: LoadHost, args: A, signal: AbortSignal, o: object) => Promise<object>,
+  reads?: (
+    m: Awaited<ReturnType<typeof ahead>>,
+  ) => (h: LoadHost, args: A, run: AheadRun) => Promise<PreparedRun | undefined>,
 ): StructCommand<A, R> {
   return {
     ...DataLoad,
+    loads: (args) => loadSubject(withUrlText(args), h.ctx.config),
     ...def,
-    run: async (args, _c, signal, options) => (await run(await runs())(h, args, signal, options)) as never,
+    ...(reads
+      ? {
+          before: async (args, c, signal, options) => {
+            const placements = h.ctx.engine.canvas3d?.camera.placements;
+            const run = { signal, options, ...(c.assets ? { assets: c.assets } : {}) };
+            const prepared = await reads(await ahead())(h, withUrlText(args), run);
+            if (prepared) prepared.placements = placements;
+            return prepared;
+          },
+        }
+      : {}),
+    run: async (args, _c, signal, options) => (await run(await runs())(h, withUrlText(args), signal, options)) as never,
   };
 }
 
 export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegistry): StructCommand[] {
   const { config } = ctx;
   const h: LoadHost = { ctx, formats };
+  // a session's file shows another scene, as `session.open` does (plugin › Loading › A load under way)
+  const isSession = (name: string, format: string | undefined) =>
+    (format && format !== 'auto' ? formats.get(format) : formats.detectByName(name))?.category === 'session';
   // the commands' params read the config, the registry, the presets and the engine's bond providers (plugin › Loading ›
   // Params)
   const bonds = () => ctx.engine.bondProviders.getParam(undefined) as PD.Any;
@@ -153,7 +193,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       h,
       {
         id: 'data.load-entry',
-        title: 'Download structure',
+        title: 'Load structure',
         description: describe('data.load-entry'),
         icon: 'structure',
         alias: ['fetch', 'load', 'open', 'download'],
@@ -191,12 +231,14 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         }),
       },
       (m) => m.runEntry,
+      (m) => m.entryAhead,
     ),
     load<LoadUrlArgs, LoadResult>(
       h,
       {
         id: 'data.load-url',
-        title: 'Download file',
+        replacesScene: (args) => !!args.url && isSession(urlText(args.url)!.split(/[?#]/)[0], args.format),
+        title: 'Load file',
         description: describe('data.load-url'),
         icon: 'link',
         alias: ['url'],
@@ -205,7 +247,7 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         // v5's `DownloadFile` and `DownloadStructure`'s URL source: its URL, format, `isBinary` (`binary`, false the
         // default, `auto` an added option: detection) and `visuals`
         params: (c, v) => ({
-          url: PD.Url('', { label: 'URL' }),
+          url: PD.Url('', { label: 'URL', isRequired: true }),
           format: optional(urlFormatParam(formats, v.format)),
           binary: optional(
             choice(
@@ -225,9 +267,10 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
           ...readParams(),
         }),
         reshapes: ['preset', 'hierarchy', 'format'],
-        check: checks<LoadUrlArgs>((args) => (args.url ? undefined : sourceProblem('url', 'a URL to load'))),
+        check: checks<LoadUrlArgs>((args) => (urlText(args.url) ? undefined : sourceProblem('url', 'a URL to load'))),
       },
       (m) => m.runUrl,
+      (m) => m.urlAhead,
     ),
     load<LoadDataArgs, LoadResult>(
       h,
@@ -241,7 +284,8 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
             typeof v.data === 'string' || v.data === undefined
               ? PD.Text('', { label: 'Data', multiline: true, description: 'Text, or base64 for a binary format.' })
               : PD.Value<string | Uint8Array>(''),
-          format: formatParam(formats, v.format, 'mmcif'),
+          // optional, so that the run knows whether it was given
+          format: optional(formatParam(formats, v.format, DefaultDataFormat)),
           binary: optional(
             PD.Boolean(false, { label: 'Base64', description: 'The data is base64 text of a binary file.' }),
           ),
@@ -257,19 +301,23 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       h,
       {
         id: 'data.download',
-        title: 'Download data',
+        title: 'Load data',
         description: describe('data.download'),
         primary: ['url'],
         // v5's `Download` transformer at the tree's root: url, label, isBinary, asResponse, decompress
         params: () => downloadParams(),
-        check: checks<DownloadArgs>((args) => (args.url ? undefined : sourceProblem('url', 'a URL to download'))),
+        check: checks<DownloadArgs>((args) =>
+          urlText(args.url) ? undefined : sourceProblem('url', 'a URL to download'),
+        ),
       },
       (m) => m.runDownload,
+      (m) => m.downloadAhead,
     ),
     load<LoadFilesArgs, LoadFilesResult>(
       h,
       {
         id: 'data.load-files',
+        replacesScene: (args) => !!args.files?.some((f) => isSession(f.name, args.format)),
         title: 'Open files',
         description: describe('data.load-files'),
         icon: 'folder-open',
@@ -307,11 +355,14 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
         ),
       },
       (m) => m.runTrajectory,
+      (m) => m.trajectoryAhead,
     ),
     load<AddTrajectoryArgs, LoadResult>(
       h,
       {
         id: 'data.add-trajectory',
+        // (of what is there: an edit)
+        loads: () => undefined,
         title: 'Add trajectory',
         description: 'A trajectory from a model or topology and coordinates already loaded',
         // v5's `AddTrajectory`: the tree's models and topologies, its coordinates, by label (read when the form is made)
@@ -323,6 +374,8 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
       h,
       {
         id: 'data.run-action',
+        // (whatever it does, it does in the lane)
+        loads: () => undefined,
         title: 'Run a load action',
         params: () => ({ action: PD.Text(''), params: optional(PD.Value<object>({})) }),
       },
@@ -331,19 +384,19 @@ export function dataLoadCommands(ctx: StructFeatureContext, formats: FormatRegis
   ];
 }
 
-/** The registry's sources: the engine's readers, the composed features' formats, the lazy stubs'. */
+/** The registry's sources: the engine's readers, the composed parts' formats (an eager extension's too), the lazy stubs'. */
 function formatRegistry(ctx: StructFeatureContext) {
   return new FormatRegistry({
     engine: ctx.engine.dataFormats,
-    features: ctx.composed.filter((f) => f.formats?.length).map((f) => ({ owner: f.id, formats: f.formats! })),
+    features: ctx.parts.filter((f) => f.formats?.length).map((f) => ({ owner: f.id, formats: f.formats! })),
     lazy: ctx.lazy.filter((l) => l.stub.formats?.length).map((l) => ({ owner: l.id, formats: l.stub.formats! })),
   });
 }
 
-/** The load actions: the built-ins whose command is composed, then the features' in composition order. */
+/** The load actions: the built-ins whose command is composed, then the parts' in composition order. */
 function loadActionsOf(ctx: StructFeatureContext): LoadAction[] {
   const has = (id: string) => ctx.commands.commands.value.some((c) => c.id === id);
-  return [...BuiltInLoadActions, ...ctx.composed.flatMap((f) => f.loadActions ?? [])].filter((a) => has(a.command));
+  return [...BuiltInLoadActions, ...ctx.parts.flatMap((f) => f.loadActions ?? [])].filter((a) => has(a.command));
 }
 
 /** Each plugin's registry and actions, by its composed config (made by `models`, read by `commands` and `init`). */
@@ -362,10 +415,15 @@ export const DataLoads: StructFeature = {
   commands(ctx) {
     return dataLoadCommands(ctx, Parts.get(ctx.config)!.formats);
   },
-  async init(ctx) {
+  menu: {
+    rowsOf(text, ctx) {
+      const part = Parts.get(ctx.config);
+      return part ? loadRows(text, ctx, ctx.config.data.entries, part.formats) : [];
+    },
+  },
+  init(ctx) {
     const part = Parts.get(ctx.config)!;
-    // PDB and GRO from their own chunk, registered with the engine; the format list read again
-    const { LoadFormats } = await import('../../load/formats.js');
+    // PDB and GRO registered with the engine; the format list read again
     const unregister = LoadFormats.map((entry) => ctx.engine.register(entry));
     part.formats.refresh();
     // the commands are all registered now: the actions whose command is composed
@@ -391,7 +449,7 @@ function addTrajectoryParams(ctx: StructFeatureContext): PD.Params {
   const options = (...types: { is(o: unknown): boolean }[]) =>
     cells
       .filter((c) => c.obj && types.some((t) => t.is(c.obj)))
-      .map((c): [string, string] => [c.transform.ref, c.obj!.label]);
+      .map((c): [string, string] => [c.transform.ref, redactText(c.obj!.label)]);
   const models = options(SO.Molecule.Model, SO.Molecule.Topology);
   const coords = options(SO.Molecule.Coordinates);
   return {

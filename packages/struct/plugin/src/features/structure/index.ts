@@ -10,10 +10,12 @@
 
 import { SpacegroupCell } from '@molstar/core/math/geometry';
 import { Mat4 } from '@molstar/core/math/linear-algebra';
+import type { AssetManager } from '@molstar/core/util/assets';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { ModelSymmetry } from '@molstar/model/formats/structure/property/symmetry';
 import type { Model } from '@molstar/model/model/structure/model';
 import type { Trajectory } from '@molstar/model/model/structure/trajectory';
+import { structureNumbering } from '@molstar/engine/behavior/dynamic/custom-props/structure-info';
 import type { PluginContext } from '@molstar/engine/context';
 import {
   NoComputedBondsProvider,
@@ -22,8 +24,8 @@ import {
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
 import { ModelUnitcell3D } from '@molstar/engine/state/transforms/structure/unitcell';
 import type { Cmd } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
-import { setConformation } from '../../engine/decorators.js';
+import type { PreparedRun, StructCommand } from '../../commands/types.js';
+import { setPlacement } from '../../engine/decorators.js';
 import { EngineTransformers } from '../../models/scene-kinds.js';
 import {
   Changed,
@@ -41,6 +43,13 @@ import {
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import { HierarchyPresetEntries } from './hierarchy-presets.js';
+
+/** Properties made before the run had its turn, and how they were before that. */
+class PreparedProperties implements PreparedRun {
+  constructor(readonly were: readonly string[]) {}
+  dispose() {}
+}
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
@@ -164,7 +173,10 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     reshapesScene: true,
     // a slider's drag with a `gesture` is one step
     coalesce: 'structure.set-model',
-    params: () => ({ structure: PD.Text(''), model: PD.Numeric(0, { min: 0, step: 1 }) }),
+    params: () => ({
+      structure: PD.Text(''),
+      model: PD.Numeric(0, { min: 0, step: 1 }, { description: 'Counted from 0: the first is 0' }),
+    }),
     async run(args) {
       const node = structure(args.structure);
       const modelRef = ancestorBy(engine, args.structure, EngineTransformers.modelFromTrajectory);
@@ -174,8 +186,8 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       if (!Number.isInteger(args.model) || args.model < 0 || args.model >= count) {
         throw codedError(
           'struct.structure.no-model',
-          `'${node.label}' has no model ${args.model}`,
-          `Models 0 to ${count - 1}`,
+          `'${node.label}' has no model ${args.model + 1}`,
+          `It has ${count}, counted from 0: model: 0 to ${count - 1}`,
         );
       }
       const params = cellOf(engine, modelRef).transform.params as { modelIndex: number };
@@ -226,7 +238,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ structure: PD.Text(''), matrix: PD.Mat4(Mat4.identity()) }),
     async run(args) {
       const node = structure(args.structure);
-      if (!(await setTransform(engine, args.structure, args.matrix)))
+      if (!(await setPlacement(engine, args.structure, args.matrix)))
         return Unchanged(`'${node.label}' is already there`);
       return Changed(`Moved '${node.label}'`);
     },
@@ -241,7 +253,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ structure: PD.Text('') }),
     async run(args) {
       const node = structure(args.structure);
-      if (!(await setTransform(engine, args.structure, Mat4.identity()))) {
+      if (!(await setPlacement(engine, args.structure, 'loaded'))) {
         return Unchanged(`'${node.label}' is not moved`);
       }
       return Changed(`Reset '${node.label}'`);
@@ -263,11 +275,23 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
     },
   };
 
-  const computeProperties: StructCommand<{
+  interface ComputeArgs {
     structure: Ref;
     properties: readonly string[];
     params?: Readonly<Record<string, object>>;
-  }> = {
+  }
+  const ensureAll = (args: ComputeArgs, assets: AssetManager | undefined, signal: AbortSignal) =>
+    Promise.all(
+      args.properties.map((p) =>
+        ctx.models.properties.ensure(args.structure, p, {
+          signal,
+          ...(assets ? { assets } : {}),
+          ...(args.params?.[p] ? { props: args.params[p] } : {}),
+        }),
+      ),
+    );
+
+  const computeProperties: StructCommand<ComputeArgs> = {
     id: 'structure.compute-properties',
     needs: ['loaded-structure'],
     title: 'Compute properties',
@@ -278,19 +302,25 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       properties: PD.Value<readonly string[]>([]),
       params: optional(PD.Value<Readonly<Record<string, object>>>({})),
     }),
-    async run(args, run, signal) {
+    // one may be fetched: before the run waits for its turn (a property is in no document)
+    async before(args, run, signal) {
+      const node = ctx.models.scene.get(args.structure);
+      if (node?.kind !== 'structure') return undefined;
+      const { properties } = ctx.models;
+      const were = args.properties.map((p) => properties.status(args.structure, p).value.state);
+      const failed = (await ensureAll(args, run.assets, signal)).find((s) => s.state === 'failed');
+      if (failed?.state === 'failed') throw codedError(failed.issue.code, failed.issue.message);
+      return new PreparedProperties(were);
+    },
+    async run(args, run, signal, options) {
       const node = structure(args.structure);
       const properties = ctx.models.properties;
-      const before = args.properties.map((p) => properties.status(args.structure, p).value.state);
-      const after = await Promise.all(
-        args.properties.map((p) =>
-          properties.ensure(args.structure, p, {
-            signal,
-            ...(run.assets ? { assets: run.assets } : {}),
-            ...(args.params?.[p] ? { props: args.params[p] } : {}),
-          }),
-        ),
-      );
+      const { prepared } = options ?? {};
+      const before =
+        prepared instanceof PreparedProperties
+          ? prepared.were
+          : args.properties.map((p) => properties.status(args.structure, p).value.state);
+      const after = await ensureAll(args, run.assets, signal);
       const failed = after.find((s) => s.state === 'failed');
       if (failed?.state === 'failed') throw codedError(failed.issue.code, failed.issue.message);
       if (before.every((s) => s === 'ready') && !args.params) return Unchanged(`'${node.label}' has them already`);
@@ -316,7 +346,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
   > = {
     id: 'structure.apply-hierarchy',
     needs: ['loaded-structure'],
-    title: 'Apply hierarchy preset',
+    title: 'Build a structure as',
     category: 'Structure',
     effect: 'commit',
     reshapesScene: true,
@@ -326,7 +356,7 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
       // an alias (`default`, `all-models`) or an unknown id is the run's to resolve or refuse
       return {
         structure: PD.Text(''),
-        preset: known ? { ...select, label: 'Hierarchy preset' } : PD.Text(''),
+        preset: known ? { ...select, label: 'Build as' } : PD.Text(''),
         params: optional(PD.Value<object>({})),
       };
     },
@@ -348,41 +378,55 @@ export function structureCommands(ctx: StructFeatureContext): StructCommand[] {
         throw codedError('struct.structure.no-hierarchy', `'${node.label}' has no trajectory to rebuild`);
       const state = engine.state.data;
       const label = `'${node.label}': ${args.preset}`;
+      const made = ctx.models.scene.makeAgain(args.structure);
+      // (and their colors: Themes › Several structures)
+      const placed = structureNumbering(engine).makeAgain(
+        [...state.cells.values()].flatMap(({ obj, transform: { ref } }) =>
+          obj?.type.name === 'Structure' && trajectoryOf(ref) === trajectory ? [ref] : [],
+        ),
+      );
       // one step: the engine's preset (its models and structures, its own representations none), then the plugin's
       // representation preset over what it made, as a load's (plugin › Loading)
-      const r = await ctx.commands.group(
-        label,
-        async (scope) => {
-          // v5's `hierarchy.applyPreset`: the trajectory's models (and what hangs from them) removed, the preset applied
-          const remove = engine.build();
-          for (const child of state.tree.children.get(trajectory).toArray()) remove.delete(child);
-          await remove.commit();
-          const before = new Set(state.cells.keys());
-          const own = { ...(args.params as Record<string, unknown> | undefined) };
-          await hierarchy.applyPreset(trajectory, args.preset, {
-            ...own,
-            representationPreset: 'preset-structure-representation-empty',
-          });
-          // the root structures it made (a component's structure hangs from one)
-          const isStructure = (ref: Ref | undefined) => !!ref && state.cells.get(ref)?.obj?.type.name === 'Structure';
-          const structures = [...state.cells.keys()].filter(
-            (ref) => !before.has(ref) && isStructure(ref) && !isStructure(state.cells.get(ref)?.transform.parent),
-          );
-          if (structures.length && ctx.commands.commands.value.some((c) => c.id === 'structure.apply-preset')) {
-            ctx.models.scene.deriveNow(structures);
-            const preset = (own.representationPreset as string | undefined) || ctx.config.presets.defaultRepresentation;
-            const applied = await scope.run('structure.apply-preset', {
-              target: { structures, select: { all: true } },
-              preset,
-              mode: 'replace',
+      const r = await ctx.commands
+        .group(
+          label,
+          async (scope) => {
+            // v5's `hierarchy.applyPreset`: the trajectory's models (and what hangs from them) removed, the preset applied
+            const remove = engine.build();
+            for (const child of state.tree.children.get(trajectory).toArray()) remove.delete(child);
+            await remove.commit();
+            const before = new Set(state.cells.keys());
+            const own = { ...(args.params as Record<string, unknown> | undefined) };
+            await hierarchy.applyPreset(trajectory, args.preset, {
+              ...own,
+              representationPreset: 'preset-structure-representation-empty',
             });
-            if (!applied.ok) throw codedError(applied.detail?.code ?? 'struct.structure.no-hierarchy', applied.message);
-          }
-          return structures;
-        },
-        undefined,
-        { signal: options?.signal ?? signal },
-      );
+            // the root structures it made (a component's structure hangs from one)
+            const isStructure = (ref: Ref | undefined) => !!ref && state.cells.get(ref)?.obj?.type.name === 'Structure';
+            const structures = [...state.cells.keys()].filter(
+              (ref) => !before.has(ref) && isStructure(ref) && !isStructure(state.cells.get(ref)?.transform.parent),
+            );
+            ctx.models.scene.deriveNow(structures);
+            if (structures.length && ctx.commands.commands.value.some((c) => c.id === 'structure.apply-preset')) {
+              const preset =
+                (own.representationPreset as string | undefined) || ctx.config.presets.defaultRepresentation;
+              const applied = await scope.run('structure.apply-preset', {
+                target: { structures, select: { all: true } },
+                preset,
+                mode: 'replace',
+              });
+              if (!applied.ok)
+                throw codedError(applied.detail?.code ?? 'struct.structure.no-hierarchy', applied.message);
+            }
+            return structures;
+          },
+          undefined,
+          { signal: options?.signal ?? signal },
+        )
+        .finally(() => {
+          made();
+          placed();
+        });
       if (!r.ok)
         throw codedError(
           (r as { detail?: { code?: string } }).detail?.code ?? 'struct.structure.no-hierarchy',
@@ -591,9 +635,6 @@ function ancestorBy(engine: PluginContext, ref: Ref, transformer: string): Ref |
   return undefined;
 }
 
-/** A structure's conformation transform (`setConformation`: its decorator, inserted the first time it moves). */
-const setTransform = setConformation;
-
 /** What removing a structure removes: its plumbing up to the first ancestor that holds anything else. */
 function removalRoot(engine: PluginContext, structure: Ref): Ref {
   const state = engine.state.data;
@@ -612,10 +653,10 @@ export const Structure: StructFeature = {
   title: 'Structures',
   depends: ['scene'],
   engine: { registry: [StructureBonds] },
+  session: { transformers: [ModelUnitcell3D] },
   commands: structureCommands,
-  async init(ctx) {
-    // the engine's hierarchy presets (`structure.apply-hierarchy`), from a chunk of their own
-    const { HierarchyPresetEntries } = await import('./hierarchy-presets.js');
+  init(ctx) {
+    // the engine's hierarchy presets (`structure.apply-hierarchy`)
     const undo = HierarchyPresetEntries.map((entry) => ctx.engine.register(entry));
     return () => {
       for (const u of undo) u();

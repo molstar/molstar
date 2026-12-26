@@ -132,7 +132,7 @@ export function standInOtherRow(state: StandInState): SceneOtherRowPart {
 
 /** The stand-in's viewer part: one entry in every place. */
 export function standInPlaces(state: StandInState): PlaceContribution[] {
-  const row = (place: 'atom-menu' | 'summary-menu' | 'node-menu', label: string) =>
+  const row = (place: 'atom-menu' | 'canvas-menu' | 'sequence-menu' | 'summary-menu' | 'node-menu', label: string) =>
     ({
       place,
       id: `stand.${place}.ping`,
@@ -202,6 +202,8 @@ export function standInPlaces(state: StandInState): PlaceContribution[] {
     overlay(2),
     overlay(3),
     row('atom-menu', 'Stand-in on this atom'),
+    row('canvas-menu', 'Stand-in on the canvas'),
+    row('sequence-menu', 'Stand-in on the sequence'),
     row('summary-menu', 'Stand-in on the selection'),
     row('node-menu', 'Stand-in on this node'),
     section('home-import'),

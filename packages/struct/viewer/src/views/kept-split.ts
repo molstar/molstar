@@ -9,7 +9,7 @@
 // store under `splits.<panel>` (a preference of the page, never in a session), read back when the panel is made.
 
 import { derive, type ReadonlyState } from '@molstar/core/reactive';
-import type { StructViewContext } from '../spec.js';
+import type { StructPanelContext } from '../spec.js';
 
 type Splits = Readonly<Record<string, number>>;
 
@@ -21,7 +21,7 @@ const splitsOf = (layout: Readonly<Record<string, unknown>>): Splits =>
  * A kept height of before (px, past 1) is read as none.
  */
 export function keptSplit(
-  ctx: Pick<StructViewContext, 'plugin' | 'viewer'>,
+  ctx: Pick<StructPanelContext, 'plugin' | 'viewer'>,
   panel: string,
 ): { readonly size: ReadonlyState<number | undefined>; onResize(share: number): void } {
   const layout = ctx.plugin.models.settings.group('layout');

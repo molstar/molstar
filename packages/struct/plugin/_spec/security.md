@@ -8,16 +8,15 @@ Part of the specification indexed in [README.md](README.md).
 
 - Every read has an origin: `person` (a gesture), `host` (the host's code), `url` (URL parameters), `file` (a location
   inside an opened file), `link` (a command link). `script` reads as `person`. A read with no scope (an engine behavior
-  fetching on its own) is `file`, the strictest. Why: a file's locations are judged as the file's, never as the
-  opener's.
+  fetching on its own) is `file`, the strictest, but for what a cell was let read before (Policy, Reads again). Why: a
+  file's locations are judged as the file's, never as the opener's.
 - **A run's origin travels with the run, not the lane.** The link guard judges the run's own origin (`options.origin`,
-  its fourth argument). A nested run inherits it from the run it is part of: a group's bound `run` (ui), a group's own
-  origin at `groupHooks.begin` (else a person's), a run given another run's signal (the runner finds that run by the
-  manager's `callerSignal`), unless it names its own. Engine reads during a lane run take that lane run's scope
-  (`runner.scope()`: only lane runs write the engine). Every run's command gets `ctx.assets`, the policy-checking
-  manager bound to the run's own scope (`forScope`): a `view` or `read` run beside the lane is judged as itself, never
-  as the lane, and never as the strictest `file` when it has its own origin. A read with no run at all is `file`. Why: a
-  link's read must never borrow a person's lane, nor a person's run a link's.
+  its fourth argument). A run in a group, or given the signal of the run or the group it is part of, has no more than
+  that one (Commands › Runner, An inner run; given neither, nothing says what it is part of). Engine reads during a lane
+  run take that lane run's scope (`runner.scope()`: only lane runs write the engine). Every run's command gets
+  `ctx.assets`, the policy-checking manager bound to the run's own scope (`forScope`): a `view` or `read` run beside the
+  lane is judged as itself, never as the lane, and never as the strictest `file` when it has its own origin. A read with
+  no run at all is `file`. Why: a link's read must never borrow a person's lane, nor a person's run a link's.
 - **One sweep over every path** (`src/_test/origins.test.ts`): a load, a file's locations, an archive's entries, a
   behavior's state trigger, streaming, a link's commands and a lazy part's replayed call, each caused by a person (read)
   and by an origin that may not read the location (refused), a file's reads refused whoever opened it. A part that adds
@@ -32,11 +31,24 @@ Part of the specification indexed in [README.md](README.md).
 - **Over core's policy, never a copy**: schemes, relative locations under a base, `file:` under a root and credentials
   in a location are `@molstar/core/util/assets-policy`'s `checkLocation`; the plugin adds origins, hosts (`'any'` or a
   list), the private network, a file's unknown hosts, `data:` (bounded by `dataUrlMaxBytes`, measured before decoding)
-  and `blob:` (only the plugin's own).
+  and `blob:` (only the plugin's own, and any the host names: it is a page's own memory).
 - **Judged as read**: the location's scheme, whether it is relative, and the `data:` and `blob:` branches come from
   core's result (`checkLocation`'s `url` and `relative`), never from the raw string: the parser drops controls and tabs
   (`"\u0001https://…"`, `"ht\ttps://…"`, `"da\nta:…"` are what they read as). Why: a check on other text than the one
   read is no check.
+- **The page's own** (an app's or an embedding's plugin with no `base`): relative locations resolve against the page
+  (`<base>` where it is on the page's origin), read at each judgement. An absolute location on the page's own origin
+  (scheme, host and port) is judged as the relative one it equals, so over `http:` and on a private host too. What
+  `person` or `host` names may be anywhere on that origin; `url`, `file` and `link` under the page's folder only.
+  Nothing else gains (but for what the host names, Defaults): another host, port or scheme, `//host`, credentials in the
+  location, a redirect to the page's origin, and a scene file's own address are judged as before; what the ordinary
+  rules allow stays allowed. A `base` given is the only folder, for every origin. Why: a page's author names their own
+  server's files first, and the page could fetch them itself; a link or a file must not pick among the rest of that
+  server.
+- **`folders`**: more folders whose files are the page's own, each by an address in it, for every origin, never a hop's
+  target; a server's (`http:`, `https:`) only. The host's config alone names them, no document, address or session. Why:
+  a page that names a scene file (`/data/story.mvsj` from `/lesson/1`) means its neighbours too, and the file cannot
+  name them by itself.
 - **The private network** (localhost, a single-label name, `*.localhost`, `*.local`, `*.internal`, `*.home.arpa`,
   `*.lan`, a trailing dot dropped, loopback, link-local, RFC 1918, shared, benchmarking, multicast and reserved IPv4,
   unique-local IPv6, and IPv4 inside IPv6: mapped, NAT64, 6to4) is refused where the origin's policy says, unless the
@@ -44,23 +56,80 @@ Part of the specification indexed in [README.md](README.md).
   is the page's own and is not judged as a host.
 - **The manager**: `policyAssetManager(inner, policy, { scope, onRefused })` wraps the `assets` port's manager;
   `resolve` of a URL is judged before the inner manager is asked, and the inner manager is told the grant's credentials,
-  redirect rule and `maxBytes` (the stricter of the caller's and the grant's); a read past `timeoutMs` rejects (core's
-  `bounded`) or past `maxBytes` is `struct.security.bound-exceeded` saying the bound ("larger than the 50 MB this viewer
-  reads"); the engine reverts the node of a failed read and its reason with it, so `refusalOf(location)` keeps the
-  latest bound's refusal and the load that asked fails with it, not with "nothing was read". Files the person picked
-  pass. `check(location, origin)` answers without reading, so a view disables an action before a press
-  (`plugin.models.readPolicy`, the security feature's: an extension's row disables its fetch with the reason).
-- **A held asset** is judged by the origin of each read, and served with the net options it was first read with (the
-  inner manager refuses held bytes to a read with other credentials or redirect rule): a cell the person loaded re-runs
-  with no scope.
+  redirect rule and `maxBytes` (the stricter of the caller's and the grant's), and `referrerPolicy: 'no-referrer'` for
+  origin `file`: the server a document names is not told whose page reads it, whatever the host's policy; a read past
+  `timeoutMs` rejects (core's `bounded`) or past `maxBytes` is `struct.security.bound-exceeded` saying the bound
+  ("larger than the 50 MB this viewer reads"); the engine reverts the node of a failed read and its reason with it, so
+  `refusalOf(location)` keeps the latest bound's refusal and the load that asked fails with it, not with "nothing was
+  read". Files the person picked pass. `check(location, origin)` answers without reading, so a view disables an action
+  before a press (`plugin.models.readPolicy`, the security feature's: an extension's row disables its fetch with the
+  reason).
+- **One file with another** only when all is the same (`readKeyOf`): the address, the body, the headers, and how it was
+  read: its credentials, its redirect rule, and whose policy it was (the origin). A read of another kind is judged as
+  itself and makes its own (`ownOf`, `ResolveOptions.partition`), beside what is held; refused, it gets nothing. Bytes
+  given to the manager (`set`: a file, an archive's entry) are no read's, and served to whoever is let through. Why:
+  what the host read with cookies was given to a stranger's document that names the address.
+- **`withFailed(failed, work)`**: a read in `work` of a URL its caller just read in vain, a document's files before its
+  lane (plugin › Loading › MolViewSpec), fails for that reason and is not asked for again. It is judged first, as any.
+- **Reads again** (`security/grants.ts`): an undo, a redo and a rollback evaluate cells outside any run. A cell reads
+  there what a run let it read, as that run (`ReadGrants`: the transform's params object → the request, its address,
+  body and headers → the first scope), and anything else as `file`. The record is no pass: the policy in force judges it
+  again (the hosts, those the scope allowed then and still allows, redirects). A read in a run is the run's to judge,
+  whatever is recorded, but for a document's writing: a cell that is not as the document says reads by its own record,
+  else as `file` (`whileSaid`; `@molstar/mvs` › load.md §7, Trust). Params that keep the object without reading (a
+  renamed download) take its record (`evaluated`). Why the params object: it is the same as long as a cell comes back by
+  the history, and another when anyone edits it, a file says it or a session is parsed; a ref and a version a file could
+  write. Why by request: one cell reads several (a manifest and what it names, a theme's data by the addresses a file
+  named), and params changed in place must not name another. Which cell reads is the state's `evaluating`.
+  `StateObject.Null`, which many cells share, has no record. What the policy lets through is served from the files the
+  step holds (`again`, `KeptFiles`; plugin › History, Files of a step), by the same key, before any server is asked.
+- **Steps**: a step of the story holds what others may have said, and any run may show it (a person's, a script's, the
+  clock during somebody's run). What it evaluates reads what it was let read when the step was listed, else as `file`,
+  never as who shows it (`ReadGrants.keep`, by the transform's version, for as long as steps are listed). A file being
+  opened reads its first step as itself.
+- **The canvas's images** (`security/canvas-owner.ts`): **every read has an owner**, one no cell makes too. A canvas
+  reads the images its background names (an image, a skybox's six) at its next draw, and again long after (a canvas
+  attached later, a lost context, an image exported), so whose run happens to go on says nothing. It has its own view of
+  the manager (`PolicyAssetManager.forCanvas`, given to the canvas host), which asks who named the address
+  (`CanvasOwner`): never the running command, and `file` where nobody is known.
+  - An owner **per address**, not per background: the other five faces of a stranger's skybox stay the file's when a
+    person changes one. Kept by the background's own object, as the look, its history, a step and a document's record
+    hold it: what an undo gives back is that object, what a file says is another.
+  - **A command names what its patch says** (`canvas.set`), a control what its gesture changed (it sends the style
+    whole; compared with the style the gesture, or its group, began with, so what a cancel puts back nobody named). An
+    address shown already keeps its owner; named by a person or the host it becomes theirs and is read again at once, a
+    step of its own when nothing else changes.
+  - **A step, a frame of a transition** is owned from when it is listed (`backgroundsOf`), by the file being opened with
+    the hosts it was allowed, or by who had named the image. The engine tells each such write where it is made
+    (`state.snapshotCanvas`), whoever asked for it and when: a seek, a play, the engine's own animation, a video.
+  - A look a file opens is the file's, the same address too; the defaults' images are the host's.
+  - Why: judged by the run that is there, a person's undo, seek or next update would read what a stranger's file names,
+    and the app's own image would be refused outside a run. No other thing of a canvas or a representation reads by an
+    address (a font is the page's, a texture's bytes a cell's).
+- **A particle pack by address** is read by single requests through the manager (`openRequests`, core's assets spec
+  §10): its address judged once, as it is opened, then each request under the grant's credentials, redirects and time.
+  The size bound is a range's, not the pack's: a pack of many GB is read a part at a time. The run that opened it ends
+  its requests while it lasts; a tile read later is no run's.
+- **Nothing goes past the manager**: `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `Image` and `Audio` are a
+  lint error in the layers, the engine and Struct\* (`biome.json`; by `globalThis` or `window`, `sendBeacon`, and in the
+  extensions: `scripts/workspace/direct-reads.mjs`, which names the known ones), but for core's own reads under the
+  manager, the decoding of an image already resolved and an upload the person asks for. A test opens a session of every
+  kind that has an address in its params. Why: one `fetch` in the engine let a stranger's session ask any host.
+- **What ends a read**: the caller's signal, the plugin's stop, and for the engine's own reads the stop of the runs that
+  write it (`runs.signals`), whatever the manager does with its signal (core's `bounded`). It rejects as aborted (core's
+  `Task.Aborted`): no failure, so no log line and no Retry. A run's `ctx.assets` does not end with the run: runs share
+  reads made through it, so a run gives its own signal to a read that is its own, and to what reads with none (a custom
+  property's attach) a manager that has it (`stoppedBy`). Why: a task's abort is seen between a download's chunks only,
+  so Cancel waited for a slow server. Two callers of one download: the one stopped leaves, the other gets it (core's
+  §8).
 - **No body or headers** from `url`, `file` and `link` origins (or none): a file must not make its opener POST or send a
   header. Refused, `location-refused`.
 - **The engine's own `fetch`** (a density server's header, the EMDB and PDBe APIs, a state's snapshot) is answered by
   the policy-checking manager (`routeEngineFetch`, by the security feature's `init`, per plugin; its disposal puts the
   engine's own back only while the routed one is still there). Why: the engine never fetches unjudged.
 - **Bound reads** (`bindScope(prefix, scope)`): the engine's reads under a prefix judged as a scope bound to them (a
-  density stream's, by the origin that set it up), the latest binding winning, before the running command's scope; a
-  run's own view (`forScope`) is never bound.
+  density stream's, by the origin that set it up, while its cell is its own), the latest binding winning, before the
+  running command's scope; a run's own view (`forScope`) is never bound.
 - **The inner manager's errors** are rethrown with their locations redacted (`redactText`), the original as `cause`.
 - **Redirects**: a redirect is a new read. A manager that follows by itself cannot re-judge a hop, so the grant says
   `follow` only where no hop could reach what the policy refuses (any host, private network allowed); elsewhere `error`,
@@ -75,16 +144,16 @@ Part of the specification indexed in [README.md](README.md).
 Each is `config.security.<host>`, one policy per origin. The browser's two (the app's and an embedding's) allow by
 default; the options are for who wants less (below):
 
-|                                 | app                                                 | embedded                                      | Node                                                   | tests                                  |
-| ------------------------------- | --------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
-| schemes                         | `https:`, `blob:`, `data:`, relative under the page | the same                                      | `file:` under the root; `https:` when hosts are listed | `https:`, `fixture:`, `blob:`, `data:` |
-| hosts for `person`, `host`      | any                                                 | any                                           | listed                                                 | those a test names                     |
-| hosts for `url`, `file`, `link` | any                                                 | any; an embedding's list (`hosts`, or `page`) | listed                                                 | those a test names                     |
-| private network                 | refused for `url`, `file`, `link`                   | the same                                      | refused unless listed                                  | as the app                             |
-| credentials                     | `omit`                                              | `omit`                                        | `omit`                                                 | `omit`                                 |
-| redirects                       | `follow` (see Policy)                               | `follow`                                      | `error`                                                | `error`                                |
-| unknown hosts of a file         | `ask` (with a list)                                 | `refuse` (with a list)                        | `refuse`                                               | `refuse`                               |
-| one read                        | 1 GB, 600 s                                         | 512 MB, 300 s                                 | 1 GB, 600 s                                            | 1 GB, 600 s                            |
+|                                 | app                                                                     | embedded                                      | Node                                                   | tests                                  |
+| ------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------ | -------------------------------------- |
+| schemes                         | `https:`, `blob:`, `data:`, the page's own (Policy); `http:` for `host` | the same                                      | `file:` under the root; `https:` when hosts are listed | `https:`, `fixture:`, `blob:`, `data:` |
+| hosts for `person`, `host`      | any                                                                     | any                                           | listed                                                 | those a test names                     |
+| hosts for `url`, `file`, `link` | any                                                                     | any; an embedding's list (`hosts`, or `page`) | listed                                                 | those a test names                     |
+| private network                 | refused for `url`, `file`, `link`                                       | the same                                      | refused unless listed                                  | as the app                             |
+| credentials                     | `omit`                                                                  | `omit`                                        | `omit`                                                 | `omit`                                 |
+| redirects                       | `follow` (see Policy)                                                   | `follow`                                      | `error`                                                | `error`                                |
+| unknown hosts of a file         | `ask` (with a list)                                                     | `refuse` (with a list)                        | `refuse`                                               | `refuse`                               |
+| one read                        | 1 GB, 600 s                                                             | 512 MB, 300 s                                 | 1 GB, 600 s                                            | 1 GB, 600 s                            |
 
 The app says `app` (`apps/struct-viewer`'s spec); the config's default is `embedded` in a page and `node` outside one
 (no `document`), and an embedding given no list or page outside a page keeps none for `url`, `file` and `link`. Tests
@@ -94,8 +163,9 @@ every origin: reading public data without credentials is what a viewer is for, a
 more than the person could; the harm is reaching what only the opener can, so the private network stays refused for what
 a file, a URL parameter or a link names (a page's reads into the person's own network). A host is judged by its name
 only: a DNS name is never resolved, so a public name pointing into the private network is not caught (the browser's own
-private-network rules are the guard there). Why Node lists hosts: a server fetching what a file names is server-side
-request forgery.
+private-network rules are the guard there). Why `http:` for the host alone: its page could read it itself (a page over
+`https:` could not, and the browser says so); from anybody else an address in the clear is a mistake or a trick. Why
+Node lists hosts: a server fetching what a file names is server-side request forgery.
 
 ### Options
 
@@ -113,8 +183,11 @@ sees a refusal is told where to change it, without reading the code.
 - An opened file reads as origin `file`. Its hosts outside the list are asked once for the whole file, before anything
   changes (`fileScope`): the `HostsPromptModel` holds a pending request (each host and what it serves, "rcsb.org: 2
   structures") that a host answers, Allow once (those hosts for this open's scope) or Cancel (nothing opens,
-  `host-unconfirmed`); requests wait in order, the open's signal and disposal cancel. Headless and embedded refuse per
-  read instead.
+  `host-unconfirmed`); requests wait in order, the open's signal and disposal cancel. With nobody to ask the answer is
+  no at once, its message naming the hosts and the options that allow them: somebody is a follower of `pending` (a page
+  or a test that asks in its own way) or a prompt that says it is on the screen (`drawn`, following `shown`). The last
+  follower gone while one waits, a prompt on the screen is told of it again, else the answer is no. Why: a page without
+  the prompt, or with it in a hidden tab, waited for ever. Headless and embedded refuse per read instead.
 - No file loads code, and nothing reachable from a file sends or stores (links run only safe commands).
 
 ### Bounds
@@ -131,18 +204,95 @@ sees a refusal is told where to change it, without reading the code.
   bound passes. A JSON text is scanned (size, depth, strings) before it is parsed; a decoded tree is walked without
   recursion; an archive's central directory is read before any entry is inflated (core's `readArchiveListing`).
 
+- **A query's regular expression** never reaches JavaScript's own engine, which goes back over a text and cannot be
+  stopped, but where code wrote it. Core's `Pattern` (`@molstar/core/util/pattern`) runs all the states of a pattern at
+  once: letters times states, never more. It answers as `RegExp` does (held to it by a fuzz) and refuses by name what it
+  does not run: a look ahead or behind, a group's text again, `\p`, flags in a group, `v`, over 2,000 states. Why no
+  judging of patterns: three readers of what is safe each let one through, and refused ordinary ones.
+- **Whose it is** goes by the call, never by its text: `MS.re` marks the object it makes, `trustPatterns(expression)`
+  one the caller answers for (a MolViewSpec document read as the page's own), and these run in `RegExp`. No file, link
+  or text of any language can hold the mark, and a copy loses it: what is not known is bounded
+  (`struct-query-language`'s `language/regex`, where `core.type.regex` is compiled).
+- **A query's work is bounded** over all its atoms and patterns (`QueryContext.spend`, `@molstar/model`'s
+  `query-work.ts`): 10 million steps, 0.15 to 0.4 s, and 150 for each atom of the structure. A step is a letter of a
+  pattern times its states, or a call at an atom; the calls count too, for a thousand comparisons take as long as a long
+  pattern; so do the sets of atoms a query makes, the surroundings it looks up. Reading a pattern counts before it is
+  read, 100 steps a letter; texts put together one for 8 letters. A pattern has 4,000 letters at most (the longest of
+  the repository has 87) and looks through 100,000 letters of a text. A walk over the atoms whose calls are known to be
+  too many is not begun. Past any of it the query ends with an error.
+- **What says the same is asked once**, so the cost follows the distinct texts of a structure, not its atoms: a test
+  that follows from an atom's chain, residue or name once of each, a pattern once of each text in a load, a long list of
+  alternatives as one set (`script/runtime/query`: `columns.ts`, `simplify.ts`). Why: several hundred honest parts of a
+  ribosome are to have ten times' room under a bound that still ends the hostile ones.
+- **The queries of one load have one bound together** (`QueryWork`): 40 million steps and 10,000 an atom, about a minute
+  for a ribosome, where the page has its turns meanwhile; 3,000 an atom where it has none. It belongs to one plugin and
+  one change of its scene (`QueryWorkMeter`, `isUpdating`: a command, a load, a story's step, a Retry), found by the
+  structure asked (`queryWorkOf`), never by the page: no other plugin has a part in it, nor a query run beside the
+  change (a click, a command's target), and it ends with the plugin. A MolViewSpec's check has one of its own. Why: a
+  thousand parts, each within its own, held the page for minutes; one bound a page let a load that waits for a file
+  starve every viewer on it. The queries past it are failed cells with the reason, said once with how many; Retry or an
+  edit runs one alone, in a session too, where they stay (`session/document.ts`); a document's next update asks them
+  again. A light one (20,000 steps and one for four atoms) is run whatever the others took.
+- **The page's turns** (`QueryTurns`): after 50 ms of the queries of a change, the next place where one can stop
+  (between two cells; inside a query, between its atoms, sets and parts: `StructureQuery.ofParts`) lets the page answer,
+  tells the load's row how far it is (cells made of those to make) and hears a stop: the queries left end at once, and
+  the run is taken back as any that is stopped (`runs.signals`); a disposed plugin's end there too. A query that asks
+  another anew for each atom and gives no turn ends after 6 million steps more. The order of the cells and of their
+  events is that of one go, and an edit meanwhile waits: the state's update waits for the cell. A change with less than
+  50 ms of queries has no turn. A frame of an animation has none (`QueryWorkMeter.asFrame`): half a picture is not
+  shown; that is of its update alone, and one queued behind it has its turns. A task nobody hears (`isSynchronous`) has
+  none, and the lower bound. What is not a query's (a file read, a surface, the reading of one text) is not in it. Why:
+  what hurts is not a minute of work, it is a page that does not answer; so honest work is neither cut nor holds it, and
+  the bound is the last stop.
+- **The frames of an animation have one bound a second** (15 million steps, `frameShown`), which comes back with the
+  time between them: past it the step stands still and says so (`struct.snapshot.too-heavy`). Why: each frame within its
+  own would take all of the page's time. A recording waits for each and is not held.
+- **A selection's text is read in a time that grows with its length** (`struct-query-language`'s `language/bounds.ts`):
+  600,000 letters (a list of 20,000 residues, each with its chain) and 200 parts in one another at most, in every
+  language; a chain of `or` or `and` is one call or halves of it, never each in the one before; what a grammar tries
+  again at a place it remembers (`remembered`); a text over 2,000 letters that is not read is said by its place alone,
+  for what is explained looks back over all of it. A fuzz of each language, in a process of its own that is ended, holds
+  it (heavy).
+- What fails so loses that one part, said in words, never the whole: in a session its cell
+  (`struct.session.cell-failed`, saved again as it was), in a MolViewSpec a selector with a refused pattern selects
+  nothing and a primitive placed by it is left out (`struct.mvs.selector-field`), a link's command answers with it.
+
 ### Text
 
 - Text from data is plain text: C0 controls but tab and newline, DEL, C1 controls, the bidi embeddings, overrides and
   isolates are stripped; a label is cut at `labelMaxChars` code points with `…`, the full text kept for the hover; text
-  that reads as a sentence is quoted (`quoteText`). Nothing here builds markup: the views draw it as text nodes.
+  that reads as a sentence is quoted (`quoteText`). In a line of words (the selection's, `describe()`) a name is
+  `nameInWords`' and a text `oneLine`'s: no line break, nothing unseen (a joiner stays inside a word of a script that is
+  written with it), cut between whole characters. They are cleaned where a name becomes words, not at each message: a
+  scene node's `label`, the selection's words, the hover's lines, what fills a catalog message (`codeMessage`), the
+  parts' issues. A new message made of these cannot forget. Nothing here builds markup: the views draw it as text nodes.
 
 ### Redaction
 
 - A location in a message, an issue or the log is written without credentials, query and fragment
-  (`https://host/path?…`), a `data:` or `blob:` location as its scheme; the whole location stays in the issue's detail,
-  for the host, never in a toast or a session. `redactText` does it for every location inside a message. Why: a URL's
-  query carries tokens.
+  (`https://host/path?…`; where the path names no file, with what of the query does, `https://host/get?id=1cbs&…`: short
+  plain values of the parameters known to name a file or an entry, core's `queryInWords`), a `data:` or `blob:` location
+  as its scheme, a `file:` one as the file's name (its folders say whose it is); the whole location stays in the issue's
+  detail, for the host, never in a toast or a session. `redactText` does it for every location inside a message; an
+  address inside an address (a proxy's) alike. A label is `locationName`'s, the file's name (plugin › Loading, An
+  address in words). Why: a URL's query carries tokens. An error's `detail` is the host's too: the log has it by
+  `redactText`.
+- **Where a text leaves the plugin it is cleaned**, not where it is put together: a coded error's message as it is made
+  (`codedError`), any other a run throws and a run's answer (the runner), the Log's entries and the issues
+  (`StructLog`), a scene node's label and error (`StructSceneModel`), a load's and a step's label. A model that reads a
+  cell's label itself cleans it there. Why: a label may be an address (a session's, a renamed download's), and each
+  message that forgot was one more leak.
+- **A session never holds `user:password@`** (`withoutPasswords`, an address inside an address alike, however often
+  encoded, a step's `source` and a text's addresses too, `withoutPasswordsIn`, a parameter's without its `//` too:
+  `?u=user:password@host/x`), saved, kept for the next visit or restored; opened, such a file is asked for without them.
+  A save that left one out says so (`struct.session.password-left-out`); the classic `.molj`, `.molx` and upload go by
+  the same rule (`PluginStateSnapshotManager.toJson`) and say it in the log. The open scene keeps its own. **A query is
+  kept**: the file is not read without it. A save whose address has a parameter that looks like a key or a token
+  (`token`, `X-Amz-Signature`, `sig`; `keysOf`) says so, in its message and as an issue (`struct.session.access-key`),
+  by the parameter's name, never its value. One that may be a password with nothing to tell (`?q=a:b@c.d`) is kept and
+  said too (`mayHoldPassword`, `struct.session.password-kept`): an address changed by mistake is not read again. The
+  Log's Retry holds the arguments as given, in the page's memory alone. Why: a session is a file given on, and whoever
+  has it has the key.
 
 ## Persistence
 
@@ -223,10 +373,11 @@ first `mount`. Why: a composition without extensions carries only the stub check
   `features`) gets the built-in's context when it loads.
 - **What is applied at run time** (a lazy load, a mount): `engine`, `engineHook`, `models` (`models.ext[id]`),
   `commands` (its overrides applied), its menu part (`groups`, `menu`), `init`, `behaviors` (their overrides applied),
-  `formats`, `session`. `settings`, `labels`, `presets` and `loadActions` are read once at creation: an extension
-  bringing them later is told so once (`struct.extension.not-applied`, a warning) and they are left out. The rule (slice
-  2): a lazy extension declares its settings area and label sources in its stub, or the composition refuses those parts
-  on it. A read seam (`assets`, `readPolicy`) is a built-in's only: `struct.compose.policy-not-built-in`.
+  `formats`, `session`. `settings`, `labels`, `presets`, `loadActions` and the target keywords are read once at
+  creation, an eager extension's as a feature's (`StructFeatureContext.parts`): an extension bringing them later is told
+  so once (`struct.extension.not-applied`, a warning) and they are left out. The rule (slice 2): a lazy extension
+  declares its settings area and label sources in its stub, or the composition refuses those parts on it. A read seam
+  (`assets`, `readPolicy`) is a built-in's only: `struct.compose.policy-not-built-in`.
 - **All or nothing** (EC-220): an activation checks first, then runs in that order; a throw anywhere undoes what it did,
   in reverse (`init`'s disposal, then every behavior it owns, those `init` registered before a throw too, the menu part,
   the commands, the models, the hook and the registrar), and fails `struct.extension.failed`
@@ -241,6 +392,10 @@ first `mount`. Why: a composition without extensions carries only the stub check
   what comes in as data (a file, a URL, a session, a link: plugin › Security), never a composed part. Why: an extension
   is chosen by the host like any dependency; isolating it would cost every place a message boundary for no gain against
   code the host already runs. A host that loads extensions it does not trust is outside this model.
+- **An added word gives a text no right it did not have** (plugin › Targets › Added words): the commands an added
+  command runs, text or function, are runs of the group it stands in, so one that a link or a document runs reads and
+  asks as the link or the document does. An argument is put into a command's text bound to what it selects or as a
+  checked value, a text only inside quotes it cannot end: never read as a command.
 
 ### Engine hook
 
@@ -286,9 +441,10 @@ first `mount`. Why: a composition without extensions carries only the stub check
   undeclared, or one declared and missing): `struct.extension.stub-mismatch` naming them.
 - **A failure keeps the stub** (EC-220): the state `failed` with its error, an error issue in the log naming the
   extension, the call `failed` with `detail.code` the failure's; the next use retries (no background retry). A chunk
-  gone after a deploy (the bundlers' "dynamically imported module" errors) is `struct.extension.stale`: "A newer version
-  is available: reload". A plugin disposed meanwhile: `struct.plugin.disposed`; the part unmounted meanwhile:
-  `struct.extension.unmounted`; either way what the load did is undone. Disposal never waits for a chunk.
+  gone after a deploy (`loadModule`, core's `util/load-module.ts`: the server has none; a network that failed is
+  `struct.extension.failed`) is `struct.extension.stale`: "A newer version is available: reload". A plugin disposed
+  meanwhile: `struct.plugin.disposed`; the part unmounted meanwhile: `struct.extension.unmounted`; either way what the
+  load did is undone. Disposal never waits for a chunk.
 - **A loaded command's effect is its stub's** when the stub declares one, else `struct.extension.stub-mismatch`.
 - **Session kinds** a stub declares are names; a transformer's kind is the language's (`stand.marker` is `stand:marker`,
   the engine's `ms-plugin.x` is `x`; plugin › Session › Data), checked so against the stub: the kind a session's node

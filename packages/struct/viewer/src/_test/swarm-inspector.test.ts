@@ -107,7 +107,7 @@ describe("a list's inspector", () => {
     expect(list.picked.value).toMatchObject({ state: 'failed', source: { kind: 'url' } });
     expect(list.picked.value?.error?.message).toMatch(/not read from fixture:/);
     // its line says why, not "failed"
-    expect(targetLineText(list.picked.value!)).toBe('Not read from fixture:gone.cif');
+    expect(targetLineText(list.picked.value!)).toBe('Not read from gone.cif');
     expect(list.text.value).toBe('fixture:gone.cif');
     // a file: read, one step; back to the file's own
     const at = steps();

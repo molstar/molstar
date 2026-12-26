@@ -11,7 +11,7 @@ import type { ViewRenderer } from '@molstar/ui/dom';
 import { type LogFilter, LogKinds } from '@molstar/ui/log/log-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type { StructViewContext } from '../../spec.js';
-import { lazyView } from '@molstar/ui/shell/view-frame';
+import { lazyView } from '@molstar/ui/shell/view-host';
 
 /** What History keeps in the `layout` store (`history`): the Log's share of the panel (0–1) and the person's filter. */
 export interface KeptHistory {

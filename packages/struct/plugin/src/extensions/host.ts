@@ -10,13 +10,14 @@
 // by the plugin only when its composition has extensions, or at the first `mount`.
 
 import { State } from '@molstar/core/reactive';
+import { GoneModuleError, loadModule } from '@molstar/core/util/load-module';
 import type { PluginContext } from '@molstar/engine/context';
 import type { CommandDefinition } from '@molstar/ui/commands/types';
 import type { BehaviorRegistry } from '../behaviors/registry.js';
 import type { MenuHost } from '../commands/menu-host.js';
 import type { StructCommandManager } from '../commands/table.js';
 import type { StructCommand, StructCommandContext, StructModels } from '../commands/types.js';
-import { overriddenBehavior } from '../compose.js';
+import { howToCompose, overriddenBehavior } from '../compose.js';
 import type { StructPluginConfig } from '../config.js';
 import { formatsOf } from '../features/data-loads/index.js';
 import { codeMessage, type StructCatalogCode } from '../reporting/codes.js';
@@ -29,10 +30,12 @@ import {
   type StructExtension,
   type StructExtensionContext,
 } from '../spec.js';
+import { goneData } from '../load/made.js';
+import type { AddedWord } from '../selection/added-words.js';
 import type { LabelProvider } from '../models/hover-labels.js';
 import { engineRegistration, registerEngine } from './registrar.js';
 import { SessionContributions } from './session.js';
-import { commandProblem, loadFailed, type StubCommand, stubCommand, stubProblem } from './stub.js';
+import { commandProblem, formatKindsProblem, loadFailed, type StubCommand, stubCommand, stubProblem } from './stub.js';
 import type { ExtensionInfo, ExtensionLoadResult, StructExtensions } from './types.js';
 
 type Def = CommandDefinition<StructCommandContext>;
@@ -64,6 +67,8 @@ export interface ExtensionHostPorts {
   task<T>(label: string, work: () => Promise<T>): Promise<T>;
   /** The parts composed at creation, by id: a mount of one of these ids fails. */
   readonly composed: ReadonlySet<string>;
+  /** The target reader's words (plugin › Targets › Added words). */
+  addWords(owner: string, words: readonly AddedWord[]): Promise<() => void>;
   /** The loaded lazy parts' sequence tracks by id: what their stubs' tracks draw (plugin › Sequence › Tracks). */
   readonly tracks?: Map<string, SequenceTrackProvider>;
   /** The loaded lazy parts' label lines by id: what their stubs' labels read (plugin › Interaction › Labels). */
@@ -89,12 +94,8 @@ interface Entry {
   deactivate?: () => Promise<void>;
 }
 
-/** Errors a bundler gives for a chunk that is gone (a deploy since the page loaded). */
-const StaleChunk =
-  /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i;
-
 /** What an extension's part the host does not apply at run time names (said once, a warning). */
-const NotApplied = ['settings', 'labels', 'tools', 'presets', 'loadActions'] as const;
+const NotApplied = ['settings', 'labels', 'tools', 'presets', 'loadActions', 'targets'] as const;
 
 export class ExtensionHost implements StructExtensions {
   readonly #ports: ExtensionHostPorts;
@@ -180,10 +181,30 @@ export class ExtensionHost implements StructExtensions {
       for (const d of extension.depends ?? [])
         if (!this.#ports.composed.has(d) && this.#entries.get(d)?.state !== 'loaded') {
           const code = 'struct.compose.missing-dependency';
-          throw codedError(code, codeMessage(code, { id, dependency: d }), undefined, undefined, { id, needs: d });
+          throw codedError(code, codeMessage(code, { id, dependency: d, add: howToCompose(d) }), undefined, undefined, {
+            id,
+            needs: d,
+          });
         }
     if (isLazy(extension)) {
       this.#declare(extension, true);
+      const entry = this.#entries.get(id)!;
+      const { undeclare } = entry;
+      try {
+        const remove = extension.stub.words && (await this.#ports.addWords(id, extension.stub.words));
+        if (this.#entries.get(id) !== entry) {
+          remove?.();
+          throw disposedError();
+        }
+        if (remove)
+          entry.undeclare = async () => {
+            remove();
+            await undeclare?.();
+          };
+      } catch (e) {
+        if (this.#entries.get(id) === entry) await this.#remove(id);
+        throw e;
+      }
     } else {
       // the id is taken from here: a second mount of it is refused while this one activates
       this.#pending.add(id);
@@ -327,7 +348,7 @@ export class ExtensionHost implements StructExtensions {
     this.#publish();
     try {
       const undo = await this.#ports.task(`Loading ${stub.title}`, async () => {
-        const ext = await stub.load();
+        const ext = await loadModule(() => stub.load());
         const gone = () => this.#disposed || this.#entries.get(e.id) !== e;
         // disposed, or unmounted, while it loaded or activated: what it did goes at once
         const goneError = () => (this.#disposed ? disposedError() : unmountedError(e.id));
@@ -396,6 +417,7 @@ export class ExtensionHost implements StructExtensions {
     try {
       const ctx = p.context(ext);
       await this.#hook(ext, undo, true);
+      if (lazy) mismatch(formatKindsProblem(lazy.stub!, ext, p.engine.dataFormats.list));
       if (ext.models) {
         p.ext[id] = ext.models(ctx);
         undo.push(() => {
@@ -432,6 +454,8 @@ export class ExtensionHost implements StructExtensions {
         }
         undo.push(p.commands.register(defs));
       }
+      // over its stub's, which stay when it does not load
+      if (ext.words) undo.push(await p.addWords(id, ext.words));
       p.menu.add([ext]);
       undo.push(() => p.menu.remove(id));
       // a lazy part's tracks: its stub's tracks draw them from here (declared, checked by `stubProblem`)
@@ -465,8 +489,11 @@ export class ExtensionHost implements StructExtensions {
       if (formats && lazy) undo.push(formats.markLoaded(id));
       else if (formats && ext.formats?.length) undo.push(formats.add(id, ext.formats, false));
       undo.push(this.session.add(id, ext.session));
-      // a lazy part's labels are its stub's (applied above)
-      const skipped = NotApplied.filter((k) => ext[k] !== undefined && !(lazy && k === 'labels'));
+      // a lazy part's labels are its stub's (applied above), and its keywords, where the stub has them (at creation)
+      const stub = this.#entries.get(id)?.stub?.stub;
+      const skipped = NotApplied.filter(
+        (k) => ext[k] !== undefined && !(lazy && (k === 'labels' || (k === 'targets' && stub?.keywords))),
+      );
       if (skipped.length) {
         const code = 'struct.extension.not-applied';
         p.report({
@@ -520,7 +547,7 @@ function disposedResult(): ExtensionLoadResult {
 /** A load's failure as one coded error: a gone chunk says to reload, a coded one passes, else `<id> could not load`. */
 function failure(id: string, e: unknown): { code: string; message: string } & Error {
   const message = e instanceof Error ? e.message : String(e);
-  if (StaleChunk.test(message)) {
+  if (e instanceof GoneModuleError) {
     const code = 'struct.extension.stale';
     return codedError(code, codeMessage(code, { id }), message, e, { id });
   }
@@ -532,5 +559,5 @@ function failure(id: string, e: unknown): { code: string; message: string } & Er
   )
     return e;
   const code = 'struct.extension.failed';
-  return codedError(code, codeMessage(code, { id, message }), message, e, { id });
+  return codedError(code, codeMessage(code, { id, message }), message, e, { id, ...goneData(e) });
 }

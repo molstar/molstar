@@ -12,6 +12,7 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { codeMessage } from '../reporting/codes.js';
+import type { StructFeatureContext } from '../spec.js';
 import type { BehaviorParams, Bindings, GestureInput, ModifierKeys, StructBehavior } from '../behaviors/types.js';
 
 declare module '../behaviors/types.js' {
@@ -22,17 +23,17 @@ declare module '../behaviors/types.js' {
 }
 
 /**
- * The interaction matrix: Interact keeps a plain click for focus; in Select a click toggles (adds, or removes what is
+ * The interaction matrix: Interact keeps a plain click for focus (on what is focused it ends it); in Select a click toggles (adds, or removes what is
  * all selected: v5's selection mode); Shift+click extends and Cmd/Ctrl+click toggles on every surface in both modes; a
- * click on the sequence band toggles in both (its clicks are always a selection's); a click on nothing resets the
- * camera in Interact and clears the selection in Select (Cmd/Ctrl+click on nothing resets there), as v5's; a double
+ * click on the sequence band toggles in both (its clicks are always a selection's); a click on nothing ends the
+ * focus in Interact, else resets the camera, and clears the selection in Select (Cmd/Ctrl+click on nothing resets there), as v5's; a double
  * click focuses, on nothing it resets the camera in both modes. Gestures: `click`, `click-link` (a click on a visual that links; a plain `click` when nothing takes it),
  * `dblclick`, `click-empty` and `dblclick-empty` (on nothing), `drag`.
  */
 export const DefaultBindings: Bindings = {
-  'canvas.click@interact': 'focus.set',
+  'canvas.click@interact': 'focus.toggle',
   'canvas.click@select': 'selection.toggle',
-  'canvas.click-empty@interact': 'camera.reset',
+  'canvas.click-empty@interact': 'focus.leave',
   'canvas.click-empty@select': 'selection.clear',
   'canvas.click-empty+mod@select': 'camera.reset',
   'canvas.dblclick': 'focus.set',
@@ -40,11 +41,28 @@ export const DefaultBindings: Bindings = {
   '*.click+mod': 'selection.toggle',
   '*.click+shift': 'selection.extend',
   'sequence.click': 'selection.toggle',
+  'sequence.click-empty': 'focus.escape',
   'sequence.dblclick': 'focus.set',
   'scene.dblclick': 'focus.set',
   'pae.click': 'selection.set',
   'pae.drag': 'highlight.mark',
 };
+
+/** What a click on nothing does where the composition has no focus: the rest of the command's own order. */
+const Fallbacks: Readonly<Record<string, string>> = {
+  'focus.leave': 'camera.reset',
+  'focus.escape': 'selection.clear',
+};
+
+/** The command a binding to `command` runs: itself, else its fallback; none where the composition has neither. */
+export function boundCommand(command: string, has: (id: string) => boolean): string | undefined {
+  if (has(command)) return command;
+  const other = Fallbacks[command];
+  return other && has(other) ? other : undefined;
+}
+
+/** Commands a double click's second click runs not again: it would undo the first's (its own binding follows). */
+const OnceADouble = new Set(['focus.toggle']);
 
 /** Modifiers as a key writes them, in one order: `+alt`, `+mod` (Cmd or Ctrl), `+shift`. */
 export function modifierSuffix(m: ModifierKeys): string {
@@ -126,8 +144,9 @@ export const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.point
       const skipped: string[] = [];
       for (const [key, command] of Object.entries(bindings)) {
         const k = canonicalBinding(key) ?? key;
-        if (command === null || ctx.hasCommand(command)) {
-          next.set(k, command);
+        const runs = command === null ? null : boundCommand(command, (id) => ctx.hasCommand(id));
+        if (runs !== undefined) {
+          next.set(k, runs);
           continue;
         }
         // kept as nothing, so a less specific key never takes the gesture; a default one is the composition's
@@ -149,14 +168,35 @@ export const PointerBindings: StructBehavior<BehaviorParams<'core.behavior.point
       // a tool on takes the canvas's gestures (plugin › Tools › Tool mode): the table yields them
       if (g.surface === 'canvas' && (ctx.models as { tool?: { value: unknown } }).tool?.value) return undefined;
       const selection = (ctx.models as { selection?: { mode: { value: string } } }).selection;
-      const command = bindingFor(table, g, selection?.mode.value ?? 'interact');
+      let command = bindingFor(table, g, selection?.mode.value ?? 'interact');
+      // nothing focused to leave: the reset it is then, by its own name, so a double click resets once
+      const { focus } = ctx.models as { focus?: { current: { value: unknown } } };
+      if (command === 'focus.leave' && !focus?.current.value && ctx.hasCommand('camera.reset'))
+        command = 'camera.reset';
       // a double click on nothing runs not again what its first click ran (plugin › Events › Pointer)
       if (!command || command === g.ran) return undefined;
+      if (g.gesture === 'click' && g.count === 2 && OnceADouble.has(command)) return undefined;
       const args = argsOf(command, g);
       if (!args) return undefined;
-      void ctx.run(command, args);
+      // on nothing, or a double click's after its first: made in passing, so where it changes nothing it says nothing
+      // (plugin › Events › Bindings)
+      const passing = (g.target === undefined && g.part === undefined) || g.gesture === 'dblclick';
+      // the second click of a double click takes back what the first toggled: the double's own command is what is said
+      const undone = g.gesture === 'click' && g.count === 2;
+      void ctx.run(command, args, passing ? { passing: true } : undone ? { quiet: true } : undefined);
       return command;
     });
     return { update: (p) => read(p.table), unregister: () => {} };
   },
 };
+
+/** The command a plain click on the canvas runs in a mode now; none: unbound, or not composed. */
+export function clickRuns(ctx: Pick<StructFeatureContext, 'models' | 'commands'>, mode: string): string | undefined {
+  const b = ctx.models.behaviors.value.find((x) => x.id === PointerBindings.id);
+  if (b?.state !== 'on') return undefined;
+  const { table } = b.params as { table: Bindings };
+  const keys = new Map(Object.entries(table).map(([k, v]) => [canonicalBinding(k) ?? k, v]));
+  const modifiers = { alt: false, control: false, meta: false, shift: false };
+  const command = bindingFor(keys, { surface: 'canvas', gesture: 'click', modifiers, target: {} as never }, mode);
+  return command ? boundCommand(command, (id) => !!ctx.commands.get(id)) : undefined;
+}

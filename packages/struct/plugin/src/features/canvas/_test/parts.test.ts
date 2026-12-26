@@ -12,6 +12,7 @@ import { DefaultCanvasEffects } from '@molstar/graphics/canvas3d/effects/default
 import { DefaultPasses } from '@molstar/graphics/canvas3d/passes/default-passes';
 import type { StructPluginInternals } from '../../../plugin.js';
 import { FullStructPluginSpec } from '../../../spec-full.js';
+import { ScenePluginSpec } from '../../../mvs.js';
 import { MinimalStructPluginSpec } from '../../../spec-minimal.js';
 import { testStructPlugin } from '../../../testing.js';
 import { fakeImagePass, withImagePass } from '../../../testing-canvas.js';
@@ -115,6 +116,18 @@ describe('the two forms', () => {
     await attach(await composed([]));
     await q!.settle();
     expect(drawn()).toMatchObject({ effects: [], passes: [] });
+  });
+
+  it('a scene in a page has every part, its code in the start for smooth edges alone', async () => {
+    q = (await testStructPlugin({ ...ScenePluginSpec(), replace: true })) as StructPluginInternals;
+    const { canvas3dEffects } = q.host.engine;
+    expect([canvas3dEffects.has('antialiasing'), canvas3dEffects.has('outline')]).toEqual([true, false]);
+    await attach(q);
+    await q.settle();
+    expect([...drawn().effects, ...drawn().passes].sort()).toEqual(AllCanvasParts.map((p) => p.id).sort());
+    await q.commands.run('canvas.set', { look: { outline: { on: true } } });
+    await q.settle();
+    expect(canvas3dEffects.has('outline')).toBe(true);
   });
 
   it('the minimal composition smooths the edges, its code in the start, and has no other', async () => {

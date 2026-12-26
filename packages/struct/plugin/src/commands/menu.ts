@@ -11,7 +11,7 @@
 // later one is said once; a lazy part's declared ones until it loads) and the commands' own forms by id (the viewer's views, opaque here: found only while the
 // command is registered).
 
-import type { CommandMenuPrefix } from '@molstar/ui/commands/types';
+import type { CommandMenuItem, CommandMenuPrefix } from '@molstar/ui/commands/types';
 import type { StructPlugin, StructPluginInternals } from '../plugin.js';
 import { codeMessage } from '../reporting/codes.js';
 import type { StructMenuContext } from './menu-contribution.js';
@@ -33,6 +33,8 @@ export interface StructMenu<F = unknown> {
   readonly commands: StructCommandManager;
   /** The parts' prefixes (a lazy part's once it loaded), then the host's; one char once. */
   readonly prefixes: readonly CommandMenuPrefix[];
+  /** The parts' rows of a plain text, in composition order (`CommandMenu`'s `rowsOf`). */
+  rowsOf(text: string): readonly CommandMenuItem[];
   /** A command's own form, while the command is registered (a generated one is made first). */
   formOf(id: string): F | undefined;
   /** The ids that have a form and a registered command now. */
@@ -109,6 +111,8 @@ function holdMin(host: MenuHost, min: number): () => void {
   };
 }
 
+type MenuCode = 'struct.menu.prefix-taken' | 'struct.menu.prefix-failed' | 'struct.menu.rows-failed';
+
 /** The menu's model over a plugin: its prefixes and forms, the manager's groups shown from `groupMin` commands. */
 export function createStructMenu<F = unknown>(plugin: StructPlugin, options: StructMenuOptions<F> = {}): StructMenu<F> {
   const internals = plugin as StructPluginInternals;
@@ -118,15 +122,20 @@ export function createStructMenu<F = unknown>(plugin: StructPlugin, options: Str
   const release = holdMin(host, options.groupMin ?? DefaultGroupMin);
 
   const said = new Set<string>();
-  const say = (code: 'struct.menu.prefix-taken' | 'struct.menu.prefix-failed', owner: string, values: object) => {
+  const say = (code: MenuCode, owner: string, values: object) => {
     const key = `${code}|${owner}|${JSON.stringify(values)}`;
     if (said.has(key)) return;
     said.add(key);
-    const severity = code === 'struct.menu.prefix-failed' ? 'error' : 'warning';
+    const severity = code === 'struct.menu.prefix-taken' ? 'warning' : 'error';
     internals.log.report({ code, severity, message: codeMessage(code, { owner, ...values }), source: owner });
   };
+  const context = (): StructMenuContext => ({
+    ...commands.context.value,
+    commands,
+    config: plugin.config,
+  });
   const read = (): CommandMenuPrefix[] => {
-    const ctx: StructMenuContext = { ...commands.context.value, commands };
+    const ctx = context();
     const out: CommandMenuPrefix[] = [];
     const owners = new Map<string, string>();
     const add = (owner: string, list: readonly CommandMenuPrefix[]) => {
@@ -172,6 +181,19 @@ export function createStructMenu<F = unknown>(plugin: StructPlugin, options: Str
         prefixes = read();
       }
       return prefixes;
+    },
+    rowsOf(text) {
+      const ctx = context();
+      return (host.parts as readonly MenuPart[]).flatMap((part) => {
+        const failed = (e: unknown) =>
+          say('struct.menu.rows-failed', part.id, { message: e instanceof Error ? e.message : String(e) });
+        try {
+          return part.menu?.rowsOf?.(text, { ...ctx, failed }) ?? [];
+        } catch (e) {
+          failed(e);
+          return [];
+        }
+      });
     },
     formOf: (id) => (Object.hasOwn(forms, id) && commands.get(id) ? forms[id] : undefined),
     formIds: () => Object.keys(forms).filter((id) => commands.registered(id)),

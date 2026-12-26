@@ -16,7 +16,9 @@ import { Toolbar, type ToolbarGroup } from '@molstar/ui/components/toolbar/toolb
 import { type Child, Show } from '@molstar/ui/dom';
 import type { StageModel } from '@molstar/ui/stage/stage-model';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type {} from '@molstar/struct-plugin/default';
+import { framePiece } from './frame.js';
+import { hostsPromptOf, onScreen, type Prompt } from './hosts-request.js';
+import type { StructViewer } from './viewer.js';
 
 export interface HostsPromptChrome {
   /** The stage's bottom-row slot `hosts`. */
@@ -57,33 +59,44 @@ export function hostsPromptGroups(
   ];
 }
 
-/** The prompt on a stage; none without the security feature's prompt (a headless or embedded plugin refuses per read). */
-export function hostsPromptChrome(plugin: StructPlugin, stage: StageModel): HostsPromptChrome {
-  const prompt = (plugin.models as { hostsPrompt?: StructPlugin['models']['hostsPrompt'] }).hostsPrompt;
-  if (!prompt) return { row: {}, dispose() {} };
-  const sub = prompt.pending.subscribe((r) => stage.showInRow('hosts', r !== undefined));
+/** The request on show, its two answers; `asks`: whether it is asked here (default yes). */
+export function HostsPrompt(props: { prompt: Prompt; asks?: () => boolean }) {
+  const { prompt } = props;
   const answer = (id: number, a: 'allow' | 'cancel') => void prompt.answer(id, a);
+  return (
+    <Show when={derive(prompt.shown, (r) => (props.asks?.() === false ? undefined : r))}>
+      {(r) => (
+        <Toolbar
+          groups={hostsPromptGroups(r, answer)}
+          elevated
+          grouping="separators"
+          menuSide="above"
+          aria-label="Unknown hosts"
+        />
+      )}
+    </Show>
+  );
+}
+
+/** The prompt on a stage; none without the security feature's prompt (a headless or embedded plugin refuses per read). */
+export function hostsPromptChrome(plugin: StructPlugin, stage: StageModel, viewer?: StructViewer): HostsPromptChrome {
+  const prompt = hostsPromptOf(plugin);
+  if (!prompt) return { row: {}, dispose() {} };
+  const sub = prompt.shown.subscribe((r) => stage.showInRow('hosts', r !== undefined));
+  const gone = prompt.drawn(() => !viewer || onScreen(viewer.root));
+  const own = () => <HostsPrompt prompt={prompt} />;
   return {
     row: {
       hosts: () => (
-        <div data-hosts-prompt="">
-          <Show when={derive(prompt.pending, (r) => r)}>
-            {(r) => (
-              <Toolbar
-                groups={hostsPromptGroups(r, answer)}
-                elevated
-                grouping="separators"
-                menuSide="above"
-                aria-label="Unknown hosts"
-              />
-            )}
-          </Show>
-        </div>
+        <div data-hosts-prompt="">{viewer ? framePiece(viewer, 'core.frame.hosts-prompt', prompt, own) : own()}</div>
       ),
     },
     dispose() {
       sub.unsubscribe();
       stage.showInRow('hosts', false);
+      gone();
+      // nobody left to ask
+      prompt.left();
     },
   };
 }

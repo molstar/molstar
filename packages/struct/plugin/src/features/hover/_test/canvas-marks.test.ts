@@ -191,7 +191,7 @@ describe('the canvas marks', () => {
     click(p.engine, pick);
     await p.settle();
     const e = clicks.at(-1)!;
-    expect(e).toMatchObject({ command: 'focus.set' });
+    expect(e).toMatchObject({ command: 'focus.toggle' });
     expect(e.target?.structures).toEqual([p.structureRef]);
     const reader = p.plugin.targets as StructTargetReader;
     expect(same(reader.resolveLoci(e.target!).loci.get(p.structureRef), residueOf(pick))).toBe(true);

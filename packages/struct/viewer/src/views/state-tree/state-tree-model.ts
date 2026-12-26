@@ -11,18 +11,22 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { OwnAction } from '@molstar/ui/components/action/action';
 import { Pending } from '@molstar/ui/components/button/pending';
+import type { EditRunOptions } from '../run-options.js';
+import type { TxSpec } from '@molstar/ui/commands/transactions';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import { flattenTree, keepRows } from '@molstar/ui/components/virtual-list/virtual-list';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import type { ParamsEditors } from '@molstar/ui/forms/params/params-editors';
+import type { Reveal } from '../reveal-row.js';
 import type { StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { StateApplicable, StateNode, StateParams } from '@molstar/struct-plugin/default';
 
 /** What the model runs commands with: the person's runs (the viewer's `run`: the status line says what they did). */
 export interface StateTreeHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
   /** The viewer's editor registry (viewer › Places, Editor): the cell's form draws its params with it. */
   readonly editors?: ParamsEditors;
 }
@@ -75,6 +79,7 @@ export class CellDraft {
   #disposed = false;
   #reads = 0;
   readonly #offs: (() => void)[] = [];
+  #unfollow?: () => void;
 
   /** The params that differ from the cell's (top-level names). */
   readonly dirty: ReadonlyState<readonly string[]>;
@@ -82,7 +87,6 @@ export class CellDraft {
   constructor(
     private readonly host: StateTreeHost,
     readonly ref: string,
-    node: ReadonlyState<StateNode | undefined>,
   ) {
     // the form's values, told here as they move (a form is made once its definition is read)
     const values = new State<Record<string, unknown> | undefined>(undefined);
@@ -99,19 +103,22 @@ export class CellDraft {
       (a, b) => a.join() === b.join(),
     );
     void this.#load(true);
-    // the cell's node is a new object at each engine write that touched the tree: read again when its version moves
-    let last = node.value;
     this.#offs.push(
       // a load held while editing runs once the focus leaves
       this.editing.listen((e) => {
         if (!e) void this.#load(false);
       }),
-      node.listen((n) => {
-        if (!n || n === last) return;
-        last = n;
-        void this.#load(false);
-      }),
     );
+  }
+
+  /** Follows its cell (read again at each engine write), what changed meanwhile read first; `undefined`: no more. */
+  follow(node: ReadonlyState<StateNode | undefined> | undefined) {
+    this.#unfollow?.();
+    // the cell's node is a new object at each engine write that touched the tree
+    this.#unfollow = node?.listen((n) => {
+      if (n) void this.#load(false);
+    });
+    if (node && this.form.value) void this.#load(false);
   }
 
   #values(f: ParamsFormModel<PD.Params>) {
@@ -186,6 +193,7 @@ export class CellDraft {
 
   dispose() {
     this.#disposed = true;
+    this.#unfollow?.();
     for (const off of this.#offs) off();
   }
 }
@@ -234,8 +242,6 @@ export class ApplyDraft {
 export class StateTreePageModel {
   /** The filter: a plain text over label, transformer and ref. */
   readonly query = new State('');
-  /** The cells' eyes at work, by ref (ui's `Pending`, styles §8.5: a row's async state). */
-  readonly pending = new Pending<string>();
   /** The picked cell (its column shows it). */
   readonly picked = new State<string | undefined>(undefined);
   /** Every node, read again at each engine write. */
@@ -259,6 +265,11 @@ export class StateTreePageModel {
   /** What is being added, kept by parent and item until Apply or Cancel (a pick elsewhere leaves it, not drops it). */
   readonly #adds = new Map<string, ApplyDraft>();
   readonly #offs: (() => void)[] = [];
+
+  #active = true;
+  #unfollow?: () => void;
+  /** Told when nothing is held any more while it is hidden (an edited cell removed): it may be let go of. */
+  onFree?: () => void;
 
   constructor(readonly host: StateTreeHost) {
     const model = host.plugin.models.stateTree;
@@ -300,16 +311,36 @@ export class StateTreePageModel {
     // the picked cell's draft follows the pick; a picked cell that goes is unpicked, and the drafts of cells that go
     this.#offs.push(
       this.picked.listen((ref) => this.#makeDraft(ref)),
-      // a gone cell's work entry let go (one still running kept until it settles)
-      this.nodes.listen((nodes) => this.pending.keep(new Set(nodes.map((n) => n.ref)))),
-      this.nodes.listen(() => {
-        const p = this.picked.value;
-        if (p && !model.get(p)) this.picked.set(undefined);
-        for (const [ref, d] of this.#drafts) if (!model.get(ref)) this.#drop(ref, d);
-        for (const [key, a] of this.#adds) if (a.parent !== RootRef && !model.get(a.parent)) this.#dropAdd(key, a);
-        this.#markEdited();
-      }),
+      () => this.#unfollow?.(),
     );
+    this.#follow();
+  }
+
+  /** Whether it is on screen: hidden, no list is made and no cell read (viewer › State tree, What is kept). */
+  setActive(active: boolean) {
+    if (active === this.#active) return;
+    this.#active = active;
+    this.#follow();
+  }
+
+  #follow() {
+    this.#unfollow?.();
+    const active = this.#active;
+    const upkeep = () => this.#upkeep();
+    this.#unfollow = active ? this.nodes.listen(upkeep) : this.host.plugin.models.stateTree.revision.listen(upkeep);
+    if (active) upkeep();
+    for (const [ref, d] of this.#drafts) d.follow(active ? this.node(ref) : undefined);
+  }
+
+  /** What was of a cell that is gone goes with it: the pick, the drafts, what was being added. */
+  #upkeep() {
+    const model = this.host.plugin.models.stateTree;
+    const p = this.picked.value;
+    if (p && !model.has(p)) this.picked.set(undefined);
+    for (const [ref, d] of this.#drafts) if (!model.has(ref)) this.#drop(ref, d);
+    for (const [key, a] of this.#adds) if (a.parent !== RootRef && !model.has(a.parent)) this.#dropAdd(key, a);
+    this.#markEdited();
+    if (!this.#active && !this.held) this.onFree?.();
   }
 
   /**
@@ -321,7 +352,8 @@ export class StateTreePageModel {
     if (left && left.ref !== ref && !left.dirty.value.length) this.#drop(left.ref, left);
     let next = ref ? this.#drafts.get(ref) : undefined;
     if (ref && !next) {
-      next = new CellDraft(this.host, ref, this.node(ref));
+      next = new CellDraft(this.host, ref);
+      if (this.#active) next.follow(this.node(ref));
       this.#drafts.set(ref, next);
       // a reset (or an Update) of a draft not picked: it goes
       const off = next.dirty.listen((d) => {
@@ -343,6 +375,11 @@ export class StateTreePageModel {
     if (this.#draft.value === d) this.#draft.set(undefined);
   }
 
+  /** Edits not updated, or something being added: it is not to be let go of. */
+  get held(): boolean {
+    return this.#adds.size > 0 || this.#edited.value.size > 0;
+  }
+
   #markEdited() {
     const refs = new Set<string>();
     for (const [ref, d] of this.#drafts) if (d.dirty.value.length) refs.add(ref);
@@ -362,17 +399,27 @@ export class StateTreePageModel {
     return derive(this.nodes, () => model.get(ref));
   }
 
-  /** Opens the page at a cell: picked, its ancestors unfolded, the filter cleared when it hides it. */
-  async openAt(ref: string | undefined) {
+  /** The row to bring into view (a cell opened at, not one pressed). */
+  readonly reveal: Reveal = new State<{ readonly key: string } | undefined>(undefined);
+
+  /**
+   * Opens the page at a cell: picked, its ancestors unfolded, the filter cleared when it hides it, its row in view.
+   * False when it is gone, or another was picked while the folds opened (that one stays).
+   */
+  async openAt(ref: string | undefined): Promise<boolean> {
     const model = this.host.plugin.models.stateTree;
-    if (!ref || !model.get(ref)) return;
+    if (!ref || !model.get(ref)) return false;
+    const was = this.picked.value;
     const shown = matchesOf(this.nodes.value, this.query.value);
     if (shown && !shown.has(ref)) this.query.set('');
     for (let p = model.get(ref)?.parent; p; p = model.get(p)?.parent) {
       if (model.get(p)?.collapsed) await this.setOpen(p, true);
     }
+    if (this.picked.value !== was || !model.has(ref)) return false;
     this.adding.set(undefined);
     this.picked.set(ref);
+    this.reveal.set({ key: ref });
+    return true;
   }
 
   /** Picks a cell: the column shows it; what was being added is kept (its "…" choice again resumes it). */
@@ -387,14 +434,33 @@ export class StateTreePageModel {
     return this.host.run('state.set-collapsed', { ref, collapsed: !open });
   }
 
-  /** The eye's press: `state.set-visibility`, the cell busy until it settles (`pending`, styles §8.5). */
+  /** A cell's eye: `state.set-visibility`, on the key Scene's eye of the same cell edits (ui commands §4.8). */
+  #eyeSpec(ref: string): TxSpec<boolean> {
+    return {
+      key: `cell:${ref}/visible`,
+      read: derive(this.node(ref), (n) => !n?.hidden),
+      send: (visible, o) => this.host.run('state.set-visibility', { selector: ref, visible }, o),
+    };
+  }
+
+  eye(ref: string): OwnAction {
+    return this.host.plugin.commands.transactions.action({ label: 'Visibility' }, this.#eyeSpec(ref));
+  }
+
+  /** The eye's press (Space). */
   toggleVisible(ref: string) {
-    const n = this.host.plugin.models.stateTree.get(ref);
-    if (!n) return Promise.resolve();
-    return this.pending.run(ref, () => this.host.run('state.set-visibility', { selector: ref, visible: n.hidden }));
+    const visible = (this.eye(ref).on as ReadonlyState<boolean>).value;
+    return this.host.plugin.commands.transactions.edit(this.#eyeSpec(ref), !visible);
   }
 
   /** Retry a failed cell: `state.update { force }` (no step). */
+  readonly #pending = new Pending();
+
+  /** A failed cell's Retry (its inspector's, its menu's), at work until the cell ran again. */
+  retrying(ref: string): OwnAction {
+    return this.#pending.action(ref, { label: 'Retry', icon: 'refresh-cw', run: () => this.retry(ref) });
+  }
+
   retry(ref: string) {
     return this.host.run('state.update', { ref, params: {}, force: true });
   }
@@ -467,7 +533,7 @@ export class StateTreePageModel {
       });
     }
     if (node?.failed) {
-      items.push({ id: 'retry', label: 'Retry', icon: 'refresh-cw', separated: true, run: () => void this.retry(ref) });
+      items.push({ id: 'retry', separated: true, ...this.retrying(ref) });
     }
     if (node) {
       items.push({

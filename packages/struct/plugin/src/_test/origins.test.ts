@@ -14,6 +14,7 @@ import { Zip } from '@molstar/core/util/zip/zip';
 import type { StructOrigin, StructCommand, StructCommandContext } from '../commands/types.js';
 import { manualClock } from '../engine/ports.js';
 import { Mvs } from '../features/mvs/index.js';
+import { securityPartOf } from '../features/security/index.js';
 import { Snapshots } from '../features/snapshots/index.js';
 import { StateTree } from '../features/state-tree/index.js';
 import { Volume } from '../features/volume/index.js';
@@ -40,6 +41,8 @@ class SweepAssets extends DefaultAssetManager {
   /** The scope each read past the policy ran in (`runner.scope()`: what the policy judged a lane run's engine read by). */
   readonly scopes: { url: string; origin: string | undefined }[] = [];
   scope: () => string | undefined = () => undefined;
+  /** The scope each read made by a run's own assets carried (`forScope`). */
+  readonly carried: { url: string; origin: string }[] = [];
 
   override resolve<T extends DataType>(asset: Asset, type: T, options?: boolean | AssetManager.ResolveOptions) {
     if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
@@ -144,6 +147,18 @@ beforeAll(async () => {
     { assets: () => ({ manager: assets }), clock: manualClock() },
   )) as StructPluginInternals;
   assets.scope = () => p.runner.scope()?.origin;
+  const judge = securityPartOf(p.config)!.assets!;
+  const forScope = judge.forScope.bind(judge);
+  judge.forScope = (scope) => {
+    const scoped = forScope(scope);
+    const resolve = scoped.resolve.bind(scoped);
+    return Object.assign(Object.create(scoped) as AssetManager, {
+      resolve: ((asset: Asset, ...rest: [never]) => {
+        if (Asset.isUrl(asset)) assets.carried.push({ url: asset.url, origin: scope.origin });
+        return resolve(asset, ...rest);
+      }) as AssetManager['resolve'],
+    });
+  };
   const report = p.log.report.bind(p.log);
   p.log.report = (issue, context) => {
     if (issue.code === 'struct.security.location-refused') refused.push(issue.source ?? '');
@@ -224,9 +239,13 @@ describe('every read path and reaction is judged with the origin of the run that
     const arcp = assets.scopes.filter((r) => r.url.startsWith('arcp:'));
     expect(arcp.length).toBeGreaterThan(0);
     expect(new Set(arcp.map((r) => r.origin))).toEqual(new Set(['file']));
-    assets.scopes.length = 0;
+    assets.scopes.length = assets.carried.length = 0;
     await run('data.load-url', { url: 'fixture:1crn.cif' }, 'person');
-    expect(assets.scopes.filter((r) => r.url === 'fixture:1crn.cif').map((r) => r.origin)).toEqual(['person']);
+    // read before the lane as who asked, then taken by the lane's cell, the run's own
+    const of = (reads: readonly { url: string; origin: string | undefined }[]) =>
+      reads.filter((r) => r.url === 'fixture:1crn.cif').map((r) => r.origin);
+    expect(of(assets.carried)).toEqual(['person']);
+    expect(of(assets.scopes).at(-1)).toBe('person');
     expect(p.models.scene.resolveStructures().refs.length).toBeGreaterThan(0);
     const past = await zip(mvs(Private), {});
     expect(await judged(Private, () => run('data.load-mvs', { data: past }, 'person'))).toBe('refused');

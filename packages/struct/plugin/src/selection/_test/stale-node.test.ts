@@ -9,6 +9,7 @@ import { Focus } from '../../features/focus/index.js';
 import { Selection } from '../../features/selection/index.js';
 import { load1cbs, type SceneTestPlugin, sceneFeatures, sceneTestPlugin } from '../../models/_test/scene-fixture.js';
 import { QueryLanguages } from '../languages.js';
+import type { StructTargetReader } from '../reader.js';
 
 // A node's target kept past its node (plugin › Targets, snapshot): what the focus stores of `@<component>` is the
 // component's own target, so the component rebuilt (removed, made again with another ref) leaves no stale ref behind:
@@ -48,5 +49,14 @@ describe('a focus on a component that goes', () => {
     await p.run('focus.clear');
     await p.run('focus.again');
     expect(p.models.focus.state).toBeDefined();
+  });
+});
+
+describe('a target whose structure is gone', () => {
+  it('says so where its atoms are read', () => {
+    const target = { structures: ['gone'], select: { address: 'A:10' } };
+    expect(() => (p.plugin.targets as unknown as StructTargetReader).resolveLoci(target as never)).toThrow(
+      'The structure it is in is no longer there',
+    );
   });
 });

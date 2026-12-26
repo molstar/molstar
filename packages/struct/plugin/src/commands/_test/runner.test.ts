@@ -4,11 +4,18 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ReactiveConfig } from '@molstar/core/reactive';
+import { StateTransformer } from '@molstar/core/state';
+import { Task } from '@molstar/core/task';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { addGroups, groupLabels, testFeature } from '../../_test/fixture.js';
-import type { StructFeature } from '../../spec.js';
+import type { StructFeature, StructFeatureContext } from '../../spec.js';
 import type { StructPluginInternals } from '../../plugin.js';
 import { testStructPlugin } from '../../testing.js';
+import { innerScope } from '../runner.js';
+import type { RunScope, StructOrigin } from '../types.js';
 
 // One plugin for the file (plugin › Testing): each test starts from an empty tree and history.
 const feature = testFeature();
@@ -44,6 +51,166 @@ describe('the runner', () => {
     expect(plugin.models.history.steps.value[0]?.origin.kind).toBe('host');
     await plugin.commands.run('test.add', { label: 'p' });
     expect(plugin.models.history.steps.value[0]?.origin.kind).toBe('person');
+  });
+
+  describe('an inner run has no more than what it stands in (plugin › Commands › Runner, An inner run)', () => {
+    type Asked = { origin?: StructOrigin; scope?: RunScope; signal?: AbortSignal };
+    const seen: { origin?: string; scope?: RunScope; by?: string; within?: boolean }[] = [];
+    let asked: Asked = {};
+    /** Safe commands that make `test.inner`, an unsafe one, each in its way, with what `asked` says. */
+    const composes: StructFeature = {
+      id: 'composes',
+      title: 'Composes',
+      commands: (ctx: StructFeatureContext) => {
+        type G = {
+          run: Run;
+          group: (l: string, f: (g: G) => Promise<Answer>, o?: object) => Promise<Answer>;
+          signal: AbortSignal;
+        };
+        type Answer = { ok: boolean; message?: string };
+        type Run = (id: string, args: object, o?: object) => Promise<Answer>;
+        const { run, group } = ctx.commands as unknown as {
+          run: Run;
+          group: (l: string, f: (g: G) => Promise<Answer>, h: undefined, o: object) => Promise<Answer>;
+        };
+        const inner = 'test.inner';
+        const ways: Record<string, (signal: AbortSignal) => Promise<Answer>> = {
+          group: (signal) => group('In', (g) => g.run(inner, {}, asked), undefined, { signal }),
+          'group-asks': (signal) => group('In', (g) => g.run(inner, {}), undefined, { signal, ...asked }),
+          nested: (signal) => group('In', (g) => g.group('In', (n) => n.run(inner, {}), asked), undefined, { signal }),
+          'by-signal': (signal) => run(inner, {}, { ...asked, signal }),
+          'by-group-signal': (signal) =>
+            group('In', (g) => run(inner, {}, { ...asked, signal: g.signal }), undefined, { signal }),
+        };
+        const made = (
+          id: string,
+          effect: string,
+          work: (o: { signal: AbortSignal; origin?: string; scope?: RunScope }) => Promise<unknown>,
+          safe = true,
+        ) =>
+          ({
+            id,
+            title: id,
+            category: 'Test',
+            effect,
+            safe,
+            queues: true,
+            run: (_a: object, _c: unknown, _s: AbortSignal, o: never) => work(o),
+          }) as never;
+        return [
+          ...Object.entries(ways).flatMap(([way, go]) =>
+            ['commit', 'view'].map((effect) =>
+              made(`test.${way}-${effect}`, effect, async ({ signal }) => {
+                const r = await go(signal);
+                if (!r.ok) throw new Error(r.message);
+                return { changed: true };
+              }),
+            ),
+          ),
+          made(inner, 'read', async ({ origin, scope }) => (seen.push({ origin, scope }), { changed: false }), false),
+        ];
+      },
+    } as StructFeature;
+    const ways = ['group', 'group-asks', 'nested', 'by-signal', 'by-group-signal'];
+    let p: StructPluginInternals;
+    beforeAll(async () => {
+      p = (await testStructPlugin({ features: [testFeature(), composes] })) as StructPluginInternals;
+    });
+    afterAll(() => p.dispose());
+    const go = async (id: string, by: Asked, inner: Asked = {}) => {
+      seen.length = 0;
+      asked = inner;
+      const r = await (
+        p.commands.run as (id: string, a: object, o: object) => Promise<{ ok: boolean; message?: string }>
+      )(id, {}, by);
+      return { ok: r.ok, message: r.message, origin: seen[0]?.scope?.origin ?? seen[0]?.origin };
+    };
+
+    it.each(ways.flatMap((w) => [`test.${w}-commit`, `test.${w}-view`]))('%s', async (id) => {
+      // who ran it is who its inner run is by, whatever it asks for beyond that
+      for (const origin of ['host', 'person', 'url'] as const)
+        expect(await go(id, { origin })).toMatchObject({ ok: true, origin });
+      expect(await go(id, { origin: 'url' }, { origin: 'person' })).toMatchObject({ ok: true, origin: 'url' });
+      expect(await go(id, { origin: 'url' }, { scope: { origin: 'host' } })).toMatchObject({ ok: true, origin: 'url' });
+      // less is had by asking: an origin alone is its scope too
+      expect(await go(id, { origin: 'person' }, { origin: 'url' })).toMatchObject({ ok: true, origin: 'url' });
+      // a link's stays a link's: refused by the unsafe command's name, and so is one asked for as a link's
+      const refused = { ok: false, origin: undefined, message: expect.stringContaining('`test.inner`') };
+      expect(await go(id, { origin: 'link' })).toMatchObject(refused);
+      expect(await go(id, { origin: 'link' }, { origin: 'person' })).toMatchObject(refused);
+      expect(await go(id, { origin: 'link' }, { scope: { origin: 'file' } })).toMatchObject(refused);
+      expect(await go(id, { origin: 'person' }, { origin: 'link' })).toMatchObject(refused);
+    });
+
+    it('a group of the host’s own bounds its runs the same', async () => {
+      const inner = (group: object, run: object) =>
+        p.commands.group(
+          'G',
+          (g) => (g.run as (id: string, a: object, o: object) => Promise<{ ok: boolean }>)('test.inner', {}, run),
+          undefined,
+          group,
+        );
+      seen.length = 0;
+      expect(await inner({}, { origin: 'link' })).toMatchObject({ ok: false });
+      expect(await inner({ origin: 'link' }, { origin: 'person' })).toMatchObject({ ok: false });
+      expect(seen).toEqual([]);
+      expect(await inner({ origin: 'url' }, { origin: 'person' })).toMatchObject({ ok: true });
+      expect(seen[0].scope).toEqual({ origin: 'url' });
+    });
+
+    it('of the hosts a person allowed, only those it stands among', () => {
+      const file = { origin: 'file', allowedHosts: new Set(['a', 'b']) } as RunScope;
+      expect(innerScope({ origin: 'file', allowedHosts: new Set(['b', 'c']) } as RunScope, file)).toEqual({
+        origin: 'file',
+        allowedHosts: new Set(['b']),
+      });
+      expect(innerScope({ origin: 'file', allowedHosts: new Set(['c']) } as RunScope, { origin: 'url' })).toEqual({
+        origin: 'file',
+        allowedHosts: new Set(),
+      });
+      expect(innerScope({ origin: 'file' }, file)).toBe(file);
+      expect(innerScope({ origin: 'person' }, { origin: 'host', depth: 2 })).toEqual({ origin: 'person', depth: 2 });
+    });
+
+    it('who is told: a press by its mark, a page’s run by none, what a run makes as part of it', async () => {
+      const told: (string | boolean | undefined)[][] = [];
+      const sub = p.events.command.subscribe((e) => void told.push([e.id, e.by, e.within !== undefined]));
+      await go('test.group-commit', { origin: 'person' });
+      await go('test.group-commit', {});
+      await go('test.group-commit', { origin: 'url', pressed: true } as Asked);
+      sub.unsubscribe();
+      const by = (b?: string) => [
+        ['test.inner', b, true],
+        ['test.group-commit', b, false],
+      ];
+      expect(told).toEqual([...by('press'), ...by(), ...by('press')]);
+    });
+  });
+
+  it('a lane run asked for inside one with its own `signal` argument is refused with words, not queued behind it', async () => {
+    let inner: Promise<{ ok: boolean; message?: string }> | undefined;
+    const maker: StructFeature = {
+      id: 'maker',
+      title: 'Maker',
+      commands: (ctx: StructFeatureContext) => [
+        {
+          id: 'maker.go',
+          title: 'Go',
+          category: 'Test',
+          effect: 'commit',
+          run: async (_a: object, _c: unknown, signal: AbortSignal) => {
+            inner = ctx.commands.run('test.add', { label: 'x' }, { signal });
+            const r = await inner;
+            if (!r.ok) throw new Error(r.message);
+            return { changed: true };
+          },
+        } as never,
+      ],
+    };
+    const p = await testStructPlugin({ features: [testFeature(), maker] });
+    const r = await (p.commands.run as (id: string) => Promise<{ ok: boolean; message?: string }>)('maker.go');
+    expect(r).toMatchObject({ ok: false, message: expect.stringContaining('cannot run inside') });
+    await p.dispose();
   });
 
   it('a step says what it changed (its run’s target); history.go 0 goes before every step (History’s Start)', async () => {
@@ -255,6 +422,58 @@ describe('the runner', () => {
     }
   });
 
+  it.each([
+    ['the default', {}],
+    ['many', { limit: 4321 }],
+    ['bytes that are no number', { maxCheckpointBytes: Number.NaN }],
+  ])('a plugin made with a `config.history` settles: %s', async (_, history) => {
+    const errors: string[] = [];
+    const before = ReactiveConfig.onUnhandledError;
+    ReactiveConfig.onUnhandledError = (e) => errors.push(String(e));
+    try {
+      const p = await testStructPlugin({ features: [testFeature()], config: { history } });
+      expect((await p.commands.run('test.bump', { by: 1 })).ok).toBe(true);
+      expect((await p.commands.run('history.undo')).ok).toBe(true);
+      await p.dispose();
+    } finally {
+      ReactiveConfig.onUnhandledError = before;
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('EC-131: `config.history.limit` is what is kept, past a hundred too; 0 is no undo, and a failed run is still taken back', async () => {
+    const make = async (limit: number) => {
+      const own = testFeature();
+      const p = await testStructPlugin({ features: [own], config: { history: { limit } } });
+      return { p: p as StructPluginInternals, own };
+    };
+    const { p: many } = await make(120);
+    for (let i = 0; i < 122; i++) await many.commands.run('test.bump', { by: 1 });
+    const steps = many.models.history.steps.value;
+    expect([steps.length, steps.filter((s) => !s.unsafe).length]).toEqual([120, 120]);
+    await many.dispose();
+
+    const { p: none } = await make(0);
+    expect((await none.commands.run('test.add', { label: 'a' })).ok).toBe(true);
+    const before = none.host.engine.state.data.cells.size;
+    expect(none.models.history.steps.value).toEqual([]);
+    expect(await none.commands.run('history.undo')).toMatchObject({ ok: false, code: 'blocked' });
+    expect((await none.commands.run('test.fail', {})).ok).toBe(false);
+    expect(none.host.engine.state.data.cells.size).toBe(before);
+    expect(none.log.entries.value.filter((e) => e.code === 'struct.history.checkpoints-dropped')).toEqual([]);
+    await none.dispose();
+  });
+
+  it.each([Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY, '10' as never])(
+    'a `config.history.limit` of %s is refused by its name',
+    async (limit) => {
+      await expect(testStructPlugin({ config: { history: { limit } } })).rejects.toMatchObject({
+        code: 'struct.compose.invalid-config',
+        message: expect.stringContaining('config.history.limit'),
+      });
+    },
+  );
+
   it('EC-132: checkpoints past `config.history.maxCheckpointBytes` shrink the window, said once', async () => {
     const small = (await testStructPlugin({
       features: [testFeature()],
@@ -454,5 +673,95 @@ describe('a group’s finish work (plugin › Lifecycle)', () => {
     await p.dispose();
     expect(signal!.aborted).toBe(true);
     await group.catch(() => undefined);
+  });
+});
+
+describe('a cell that failed is its own run’s (plugin › Reporting › Errors)', () => {
+  const Number = StateTransformer.create<SO.Root, SO.Data.String, { value: number }>('runner-test', {
+    name: 'number',
+    from: [SO.Root],
+    to: [SO.Data.String],
+    display: { name: 'Number' },
+    params: () => ({ value: PD.Numeric(0) }),
+    apply: ({ params }) =>
+      Task.create('Number', async (ctx) => {
+        await ctx.update('Making');
+        if (params.value === 9) p.host.engine.managers.task.requestAbortAll('stop');
+        await ctx.update('Made');
+        if (params.value < 0) throw new Error(`no ${params.value}`);
+        return new SO.Data.String(`${params.value}`, { label: `Number ${params.value}` });
+      }),
+  });
+  const set = (ref: string, value: number) => {
+    const { data } = p.host.engine.state;
+    const b = data.build();
+    if (data.cells.has(ref)) b.to(ref).update(Number, () => ({ value }));
+    else b.toRoot<SO.Root>().apply(Number, { value }, { ref });
+    return p.host.engine.runTask(data.updateTree(b));
+  };
+  const valueOf = (ref: string) => p.host.engine.state.data.cells.get(ref)?.obj?.data;
+  const command = (id: string, effect: string, work: () => Promise<unknown>) => ({
+    id,
+    title: id,
+    category: 'Test',
+    effect,
+    ...(effect === 'view' ? { replacesData: true } : {}),
+    run: async () => (await work(), { changed: true }),
+  });
+  let broke!: () => void;
+  let isBroken: Promise<void>;
+  let go!: () => void;
+  let held: Promise<void>;
+  const cells = {
+    id: 'cells',
+    title: 'Cells',
+    commands: () => [
+      command('cells.break-and-wait', 'commit', async () => {
+        await set('a', -1);
+        broke();
+        await held;
+      }),
+      command('cells.step', 'view', () => set('b', 2)),
+      command('cells.mend', 'commit', async () => {
+        await set('a', -1);
+        await p.host.engine.dataTransaction(async () => void (await set('b', 2)));
+        await set('a', 7);
+      }),
+      command('cells.stopped', 'commit', () => set('a', 9)),
+    ],
+  } as unknown as StructFeature;
+  const run = (id: string) => (p.commands.run as (id: string) => Promise<{ ok: boolean; message?: string }>)(id);
+  let p: StructPluginInternals;
+  beforeEach(async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    p = (await testStructPlugin({ features: [testFeature(), cells] })) as StructPluginInternals;
+    await set('a', 1);
+    isBroken = new Promise((r) => {
+      broke = r;
+    });
+    held = new Promise((r) => {
+      go = r;
+    });
+  });
+  afterEach(() => p.dispose());
+
+  it('a step beside a run that broke one is not failed for it', async () => {
+    const lane = run('cells.break-and-wait');
+    await isBroken;
+    const step = await run('cells.step');
+    go();
+    expect(step).toMatchObject({ ok: true });
+    expect(await lane).toMatchObject({ ok: false, message: expect.stringContaining('no -1') });
+    expect(valueOf('a')).toBe('1');
+  });
+
+  it('a run that mended it after a transaction of the engine’s is kept', async () => {
+    expect(await run('cells.mend')).toMatchObject({ ok: true });
+    expect([valueOf('a'), valueOf('b')]).toEqual(['7', '2']);
+  });
+
+  it('a run whose engine task was stopped leaves it as it was', async () => {
+    expect(await run('cells.stopped')).toMatchObject({ ok: false });
+    expect([p.host.engine.state.data.cells.get('a')!.status, valueOf('a')]).toEqual(['ok', '1']);
   });
 });

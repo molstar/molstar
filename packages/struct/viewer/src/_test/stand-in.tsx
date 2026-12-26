@@ -163,7 +163,7 @@ export function standInPlaces(on: StandInSwitches): PlaceContribution[] {
     if (on.rows.value === 'throw') throw new Error('stand-in rows failed');
     return on.rows.value;
   };
-  const row = (place: 'atom-menu' | 'summary-menu' | 'node-menu') =>
+  const row = (place: 'atom-menu' | 'canvas-menu' | 'sequence-menu' | 'summary-menu' | 'node-menu') =>
     ({
       place,
       id: `stand.${place}.ping`,
@@ -235,6 +235,8 @@ export function standInPlaces(on: StandInSwitches): PlaceContribution[] {
     overlay(2),
     overlay(3),
     row('atom-menu'),
+    row('canvas-menu'),
+    row('sequence-menu'),
     row('summary-menu'),
     row('node-menu'),
     section('home-import'),

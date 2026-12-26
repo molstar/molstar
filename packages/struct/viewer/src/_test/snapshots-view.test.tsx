@@ -73,12 +73,14 @@ describe('the Snapshots tab (viewer › Snapshots)', { shuffle: false }, () => {
     expect(labels()).toEqual(['1. Snapshot 1']);
     expect(rows()[0].getAttribute('aria-selected')).toBe('true');
     expect(panel().querySelector('[data-snapshots-editor]')).not.toBeNull();
-    expect(button(panel(), 'Two or more snapshots to play')?.disabled).toBe(true);
+    // greyed with why, reached by the keyboard still
+    expect(button(panel(), 'Play the story')?.getAttribute('aria-disabled')).toBe('true');
+    expect(button(panel(), 'Play the story')?.disabled).toBe(false);
     await plugin.commands.run('snapshot.add', { title: 'Site', description: 'Back to [the start](#snapshot-1).' });
     await plugin.commands.run('snapshot.add', { title: 'Ligand' });
     await settle();
     expect(labels()).toEqual(['1. Snapshot 1', '2. Site', '3. Ligand']);
-    expect(button(panel(), 'Play the story')?.disabled).toBe(false);
+    expect(button(panel(), 'Play the story')?.getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('a click or Enter applies a row; the editor follows; the row keeps its node and the focus', async () => {

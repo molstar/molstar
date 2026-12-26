@@ -17,11 +17,11 @@ import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { For, Show } from '@molstar/ui/dom';
 import { ViewHeading, ViewStack } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
-import type { StructViewContext } from '../../spec.js';
+import type { StructPanelContext } from '../../spec.js';
 import type { StructureSource } from './scene-source.js';
 
 /** A structure's facts as plain rows. */
-export function StructureFacts(props: { ctx: StructViewContext; id: string }) {
+export function StructureFacts(props: { ctx: StructPanelContext; id: string }) {
   const facts = props.ctx.plugin.models.scene.facts(props.id);
   const n = (v: number) => v.toLocaleString('en-US');
   return (
@@ -62,12 +62,7 @@ export function SourceView(props: { source: StructureSource }) {
         {source.hierarchy ? <ParamsForm form={source.hierarchy} /> : null}
         {source.hierarchy ? (
           <div class="msui-block" style="display: flex; justify-content: end;">
-            <Button
-              variant="ghost"
-              size="sm"
-              title="Apply the hierarchy preset"
-              onClick={() => void source.applyHierarchy()}
-            >
+            <Button variant="ghost" size="sm" title="Build it again so" onClick={() => void source.applyHierarchy()}>
               Apply
             </Button>
           </div>

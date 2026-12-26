@@ -8,6 +8,7 @@
 
 import { OrderedSet, SortedArray } from '@molstar/core/data/int';
 import { lociLabel } from '@molstar/model/model/label';
+import { oneLine } from '../../security/text.js';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { UnitIndex } from '@molstar/model/model/structure/structure/element/element';
 import { StructureProperties } from '@molstar/model/model/structure/structure/properties';
@@ -106,7 +107,7 @@ function add(
     granularity === 'residue'
       ? StructureElement.Loci.extendToWholeResidues(base)
       : StructureElement.Loci.extendToWholeChains(base);
-  const category = StructureProperties.entity.pdbx_description(location).join(', ');
+  const category = oneLine(StructureProperties.entity.pdbx_description(location).join(', '));
   let list = byEntity.get(category);
   if (!list) byEntity.set(category, (list = []));
   for (const u of group.units) {
@@ -114,6 +115,6 @@ function add(
     let label = lociLabel(loci, { reverse: true, hidePrefix: true, htmlStyling: false, granularity });
     if (!label) label = lociLabel(loci, { hidePrefix: false, htmlStyling: false });
     if (group.units.length > 1) label += ` | ${u.conformation.operator.name}`;
-    list.push({ label, category, kind, loci });
+    list.push({ label: oneLine(label), category, kind, loci });
   }
 }

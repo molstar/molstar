@@ -159,7 +159,9 @@ function AddedRow(props: { model: MeasureSectionModel; measurement: string }) {
       <ViewRow
         icon={kind(m.value)?.[2] ?? 'ruler'}
         label={label}
-        description={derive(m, (x) => (x ? x.points.map((p) => p.name).join(' – ') : ''))}
+        description={derive(m, (x) =>
+          !x ? '' : x.madeOn ? `Not measured here: ${x.why}` : x.points.map((p) => p.name).join(' – '),
+        )}
         trailing={
           <>
             <Button

@@ -32,13 +32,15 @@ import { ParamsFormModel } from '@molstar/ui/forms/params-form';
 import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { RowMore } from '@molstar/ui/components/view/row-more';
 import { ViewEmpty, ViewStack, ViewToolbar } from '@molstar/ui/components/view/blocks';
+import { focusedIn } from '../../root.js';
 import { ViewRow } from '@molstar/ui/components/view/row';
-import type { SessionLevel, StructResult } from '@molstar/struct-plugin';
-import type { StructViewContext } from '../../spec.js';
+import type { SessionLevel } from '@molstar/struct-plugin';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 import { keptSplit } from '../kept-split.js';
 import { ViewSplit } from '@molstar/ui/components/view/view-split';
 import { browserPorts } from '../export/browser-ports.js';
-import { readFiles } from '../home/home-model.js';
+import { cannotRead, readFiles } from '../read-files.js';
+import { asPerson } from '../run-options.js';
 import { IncludeLevels, type ListView, type SnapshotRow, SnapshotsPanelModel } from './snapshots-model.js';
 
 /**
@@ -148,12 +150,13 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
       role="option"
       data-id={key}
       aria-selected={derive(model.picked, (c) => String(c === key))}
+      aria-busy={derive(model.applying(key), (b) => (b ? 'true' : undefined))}
       size={derive(model.listView, (v) => (v === 'expanded' ? 'lg' : 'md'))}
       // compact: no icon slot, the titles at the inset under Add (the author: "the left padding could now go then in
       // the compact version"); expanded: the picture's slot
       plain={derive(model.listView, (v) => v !== 'expanded')}
       // expanded: the picture, or its number's tile until there is one (every name on one column, viewer › Snapshots)
-      icon={(<RowIcon model={model} row={props.row} />) as never}
+      icon={<RowIcon model={model} row={props.row} />}
       label={derive(row, (r) => `${r.number}. ${title(r)}`)}
       description={derive(row, (r) => (r.line ? `#${r.key} · ${r.line}` : `#${r.key}`))}
       onClick={() => void model.pick(key)}
@@ -196,11 +199,8 @@ function Row(props: { model: SnapshotsPanelModel; row: SnapshotRow }) {
             size="xs"
             title="Retake snapshot: the current scene replaces it"
             aria-label={derive(row, (r) => `Retake ${title(r)}`)}
-            icon={<Icon name="camera" />}
-            onClick={(e: MouseEvent) => {
-              e.stopPropagation();
-              void model.retake(key);
-            }}
+            action={model.retaking(key)}
+            onClick={(e: MouseEvent) => e.stopPropagation()}
           />
           <RowMore label={derive(row, (r) => `More for ${title(r)}`)} open={menu} />
         </>
@@ -248,7 +248,7 @@ function IncludePopover(props: { model: SnapshotsPanelModel; anchor: HTMLElement
   const form = new ParamsFormModel(
     includeParams,
     { include: [...model.include.value] },
-    { onChange: (v) => void model.setInclude(v.include) },
+    { transactions: { begin: () => model.begin(model.includeEdit) } },
   );
   watch([model.include], () => form.load({ include: [...model.include.value] }));
   return (
@@ -272,32 +272,28 @@ function moreMenu(model: SnapshotsPanelModel, pick: () => void): MenuItem[] {
   ];
 }
 
-function Toolbar(props: { model: SnapshotsPanelModel }) {
+function Toolbar(props: { model: SnapshotsPanelModel; read: (files: File[]) => ReturnType<typeof readFiles> }) {
   const { model } = props;
   const anchor = new State<HTMLElement | undefined>(undefined);
-  const pick = async (e: Event) => {
+  const pick = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement;
-    const [read] = await readFiles([...(input.files ?? [])]);
+    const files = [...(input.files ?? [])];
     input.value = '';
-    if (read) void model.open(read);
+    if (files.length) void model.open(async () => (await props.read(files))?.[0]);
   };
   const attrs = { type: 'file', hidden: true, accept: model.accept, 'aria-label': 'Open a session', onChange: pick };
   // visual-language-ignore: the browser's file picker, hidden; More's "Open session…" is the control
   const file = (<input {...attrs} />) as HTMLInputElement;
-  const view = new State<ListView>(model.listView.value);
-  watch([model.listView], () => view.set(model.listView.value));
   return (
     <>
       <ViewToolbar label="Snapshots">
         <Button
           variant="ghost"
           size="sm"
-          icon={<Icon name="plus" />}
+          action={model.adding}
+          labelled
           title={derive(model.include, (l) => `Add the current scene as a snapshot (${l.join(', ')})`)}
-          onClick={() => void model.add()}
-        >
-          Add
-        </Button>
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -318,26 +314,26 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
                   {() => <Icon name="pause" />}
                 </Show>
               }
-              title={derive([model.playing, model.playable], (p, ok) =>
-                !ok ? 'Two or more snapshots to play' : p ? 'Pause the story' : 'Play the story',
-              )}
-              disabled={derive(model.playable, (ok) => !ok)}
+              title={derive(model.playing, (p) => (p ? 'Pause the story' : 'Play the story'))}
+              reason={derive(model.playable, (ok) => (ok ? undefined : 'Two or more snapshots to play'))}
               onClick={() => void model.togglePlay()}
             />
           )}
         </Show>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<Icon name="book-open" />}
-          title="Open the Story"
-          onClick={() => void model.openStory()}
-        />
+        {model.hasStory ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<Icon name="book-open" />}
+            title="Open the Story"
+            onClick={() => void model.openStory()}
+          />
+        ) : null}
         <Segmented<ListView>
           aria-label="List view"
           size="sm"
           iconOnly
-          value={view}
+          value={model.listView}
           onChange={(v) => void model.setListView(v)}
           options={[
             { value: 'compact', label: 'Compact: one line a snapshot', icon: 'list' },
@@ -348,10 +344,9 @@ function Toolbar(props: { model: SnapshotsPanelModel }) {
           variant="ghost"
           size="sm"
           icon={<Icon name="ellipsis" />}
-          title={derive(model.busy, (b) => b ?? 'Save or open a session')}
-          aria-label="Save or open a session"
+          title="Save or open a session"
           aria-haspopup="menu"
-          disabled={derive(model.busy, (b) => b !== undefined)}
+          busy={model.busy}
           // the toolbar's menu (ui's shared menu): under its button, flipped at the window's edge, its button's state
           // `aria-expanded`
           onClick={(e: MouseEvent) => {
@@ -469,22 +464,12 @@ function Editor(props: { model: SnapshotsPanelModel }) {
     description: v?.description ?? '',
   });
   const form = new ParamsFormModel(editorParams, values(), {
-    onChange(v, changed) {
-      if (changed === 'name') void model.rename(v.name);
-      else if (changed === 'showFor') void model.setShowFor(v.showFor);
-      else if (changed === 'camera' || changed === 'cameraEasing') void model.setCamera(v.camera, v.cameraEasing);
-      else if (changed === 'description') void model.setDescription(v.description);
-      else if (changed === 'key') {
-        const problem = model.keyProblem(v.key);
-        form.setError('key', problem);
-        if (!problem) void model.setKey(v.key);
-      }
-    },
+    transactions: { begin: (path) => model.begin(model.editorEdit(path)) },
   });
   let host: HTMLElement | undefined;
   // the form follows the step (another one, or this one changed elsewhere); a field being typed in keeps its text
   watch([model.editor], () => {
-    if (host?.contains(document.activeElement) && form.errors.value.key) return;
+    if (host?.contains(focusedIn(host)) && form.errors.value.key) return;
     form.setError('key', undefined);
     form.load(values());
   });
@@ -559,10 +544,7 @@ function TransitionForm(props: { model: SnapshotsPanelModel; count: number }) {
     ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`frame${i}`, t?.frames[i] ?? 1])),
   });
   const form = new ParamsFormModel(transitionParams(Array.from({ length: count }, () => 0)), values() as never, {
-    onChange(v: Record<string, unknown>, changed) {
-      if (changed === 'autoplay' || changed === 'loop') void model.editTransition({ [changed]: v[changed] as boolean });
-      else void model.editTransition({ seconds: Array.from({ length: count }, (_, i) => v[`frame${i}`] as number) });
-    },
+    transactions: { begin: (path) => model.begin(model.transitionEdit(path)) },
   });
   watch([model.transition], () => form.load(values() as never));
   return (
@@ -577,7 +559,7 @@ function transitionMenu(model: SnapshotsPanelModel): MenuItem[] {
       id: 'remove-frame',
       label: 'Remove the last frame',
       icon: 'minus',
-      run: () => void model.editTransition({ remove: model.transition.value!.frames.length - 1 }),
+      run: () => void model.removeFrame(),
     },
     { id: 'remove', label: 'Remove the transition', icon: 'trash-2', run: () => void model.removeTransition() },
   ];
@@ -606,9 +588,7 @@ function TransitionEditor(props: { model: SnapshotsPanelModel }) {
         {(n) => <TransitionForm model={model} count={n} />}
       </For>
       <ViewToolbar label="Transition">
-        <Button variant="ghost" size="sm" icon={<Icon name="plus" />} onClick={() => void model.addFrame()}>
-          Add a frame
-        </Button>
+        <Button variant="ghost" size="sm" action={model.addingFrame} labelled />
         <Show when={count}>
           {() => (
             <Button
@@ -633,17 +613,12 @@ function TransitionEditor(props: { model: SnapshotsPanelModel }) {
   );
 }
 
-/** What the panel runs as the person's. */
-interface PersonRun {
-  run(id: string, args: object, options: { origin: 'person' }): Promise<StructResult>;
-}
-
 /** The Snapshots tab (a `rail-tab` part's view, `fill`: the list its rows' height, the editor under it at its own). */
 export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
   const ports = browserPorts();
   const model = new SnapshotsPanelModel({
     plugin: ctx.plugin,
-    run: (id, args = {}) => (ctx.plugin.commands as unknown as PersonRun).run(id, args, { origin: 'person' }),
+    run: asPerson(ctx.plugin),
     ...(ctx.viewer.spec.restoreMs !== undefined ? { restoreMs: ctx.viewer.spec.restoreMs } : {}),
     save: (file) => ports.save(file as never),
   });
@@ -651,7 +626,7 @@ export const SnapshotsPanel = domView<StructViewContext>(({ ctx }) => {
   const split = keptSplit(ctx, 'snapshots');
   return (
     <div style="display: flex; flex-direction: column; height: 100%; min-height: 0;" data-snapshots-panel="">
-      <Toolbar model={model} />
+      <Toolbar model={model} read={(files) => readFiles(ctx.plugin, files, cannotRead(ctx.viewer))} />
       <RestoreRow model={model} />
       <Show
         when={derive(model.count, (n) => n > 0)}

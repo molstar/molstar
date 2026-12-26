@@ -78,6 +78,17 @@ gizmo's transform handles) are chunks loaded by the first run and the first mode
   degrees, read as 0–180°; no turn: about +Z, 0). What a matrix has beyond a rigid move (a scale or shear given as v5's
   matrix) is kept under a new pose. The center: a structure's boundary, a volume's grid, a list's particles; a shape's
   is known once drawn (its representation's bounds, its matrix taken back).
+- **Placement** (`engine/decorators.ts`, `placementOfNode`, `writePlacement`): where a structure, a component or a
+  volume is, is all its transform cells one after the other, whatever decorators stand between them, a turn about a
+  point or the centroid included. The cells a MolViewSpec document made (one per `transform`) are where it was
+  **loaded**; a move or a superposition writes one cell of its own after them and never theirs. So a reset or a removed
+  superposition puts the model where its document has it (without one, the file's coordinates), and the document said
+  again keeps the move: said elsewhere, the move goes on from there. A matrix given or read is from the file's
+  coordinates; a component's from the structure as placed (its transform acts after the structure's). A document's cell
+  counts as loaded whatever is in it: a move that an older build wrote into one stays, until the document says that
+  transform differently. A shape's document has its transforms in the shape itself: its matrix is from there, its
+  position in the scene. Why one reader: three that each looked at the first child or at matrices only took a placed
+  model for one not moved.
 - **What can be moved** (`move.list`: `ref`, `kind`, `label`, `pose`; read): the structures, each followed by its
   components ("Ligand of 1TQN": each moves apart from it), the shapes with a provider of their own, the volumes loaded
   on their own, the particle lists not read in tiles. Refused, said why (`struct.move.not-movable`): a kind whose
@@ -92,11 +103,11 @@ gizmo's transform handles) are chunks loaded by the first run and the first mode
   selected moves its component, not the protein (decided by the author, 2026-11-30).
 - `move.set { ref, position?, rotation?, matrix? }`: a pose (what is not given stays) or v5's matrix from as loaded (not
   beside a pose); `move.nudge { ref, by?, turn? }`: a move by `by` (the scene's axes) and a turn about the center as
-  placed now; `move.reset { ref }`: back to as loaded (the kind's reset; a volume's the identity). Each writes through
-  the kind's command in a group joined by the run's signal: one step; `set` and `nudge` coalesce (a drag of a number
-  with a `gesture`: one step); the same place again is `changed: false`. Numbers that are not a pose (not three finite
-  numbers, a zero axis, an angle not finite, a matrix not 16 numbers or beside a pose) are refused before anything runs
-  (`invalid`, its `field`, `struct.move.bad-pose`).
+  placed now; `move.reset { ref }`: back to as loaded (Placement; the kind's reset, a volume's that matrix). Each writes
+  through the kind's command in a group joined by the run's signal: one step; `set` and `nudge` coalesce (a drag of a
+  number with a `gesture`: one step); the same place again is `changed: false`. Numbers that are not a pose (not three
+  finite numbers, a zero axis, an angle not finite, a matrix not 16 numbers or beside a pose) are refused before
+  anything runs (`invalid`, its `field`, `struct.move.bad-pose`).
 - **The handles** (`handles.ts`, on the gizmo library as the clip handles are): Blender's move and rotate gizmo
   (`transformHandles`, no scale: the center moves in the screen's plane, an arrow slides along its axis, a square in its
   plane, a ring turns about its axis, the grey circle rolls, the area inside turns freely) at a fixed size on screen (90
@@ -107,8 +118,8 @@ gizmo's transform handles) are chunks loaded by the first run and the first mode
   carrying the preview it would show moved twice). What the drag is on changing in the state (an undo, another edit)
   cancels it. `plugin.models.move.active` is the node they are on (`MoveTarget`: its `kind` and the commands that write
   its matrix), `dragging` while a handle is dragged; `move.start { ref }` (what `move.pose` would refuse is refused) and
-  `move.end` set it (`view`; headless the tool is on and nothing is drawn, as the clip tool's); a node removed clears it
-  and ends the move tool.
+  `move.end` set it, the last asked winning while the start loads its code (Loading › Lazy shows; `view`; headless the
+  tool is on and nothing is drawn, as the clip tool's); a node removed clears it and ends the move tool.
 - **The move tool** (`move`, plugin › Tools › Tool mode): `tool.set { tool: 'move', args: { ref } }` starts
   (`move.start`) and shows the handles while it is on; its canvas clicks are its own and do nothing, so a click on a
   handle never focuses nor selects; Escape cancels a drag first (`move.cancel-drag`), then ends it; Done or another tool
@@ -217,23 +228,42 @@ Each method superposes structures onto the reference (the first loaded, or `refe
 chunk loaded at the first run; `superposition.list` and what reads the record, `record.ts`, are not in it: the panel
 reads the list after every step, offline too) and writes one conformation transform per structure in one step, tagged
 with what it was superposed onto, how and the RMSD (the tree is the record: undo, sessions). The positions are the
-structures as loaded, so the result is the reference's own transform composed with it, and the same inputs give the same
-transform: "already so", `changed: false`. What a structure contributes is its `targets` entry, else its selection, else
-its first polymer chain; why it cannot is `struct.superposition.unusable` (no polymer, not one chain, fewer than
+structures as in their files, so the result is the reference's own transform composed with it, and the same inputs give
+the same transform: "already so", `changed: false`. What a structure contributes is its `targets` entry, else its
+selection, else all of its polymer (a selection with no polymer, a ligand picked for something else, is passed over by
+chains and TM-align and `warnings` says so; a `targets` entry is refused). **Of several chains the pair that aligns best
+is taken** (`chains.ts`: each sequence once, by its chain with the most residues seen, the first of those alike;
+proteins with proteins, nucleic acids with nucleic acids), said in the result's `chains` and the message: by the first
+of each file, 1TUP's DNA was laid on 2OCJ's protein. A selection of several is refused, as it names them; a target that
+names one is that one. Why it cannot is `struct.superposition.unusable` (no polymer, not one chain, fewer than
 `config.superposition.minAtoms`, no mapping, unequal counts). `by-atoms` takes `atoms`, each structure's targets in the
 order given (the picks: v5's one-atom history entries, paired in that order, never merged), else `target` in every
 structure it selects in; the first of `atoms` leads unless `reference` names one. `by-database` leaves out the
-structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures still where a
-superposition put them; `.remove` puts one (or every) structure back and drops the record.
+structures with no SIFTS mapping and says so in `warnings`. `superposition.list` is the structures a superposition
+moved, known by their own transform and its tags, so none is lost when a document or a person moves it on. `fits` says
+whether each still lies on its reference as it was put: the record holds where both were, and what the reference moved
+since is carried on, so the two moved alike still fit; false, its RMSD is of then. `superposition.measure` (a read, `by`
+a method) is the same measuring with nothing written: each structure's matrix onto the reference, both as loaded, with
+the RMSD, the count and the TM-score. It reads its arguments alone, never the selection: a structure without a target
+gives all of its polymer. The five that move are it, then written. **Two RMSDs**: over all pairs, and `pruned` by
+ChimeraX's rule (`prune.ts`: in rounds the fewer of 10 % of all pairs or half of those over 2 Å dropped and the fit made
+again, until none is over 2 Å): the one a paper quotes. `fit` says which places the structure, `all` by default,
+`pruned` for ChimeraX's `matchmaker` and a page's `superpose`; `rmsd` is over all pairs as they lie then. Both are said
+wherever one is (`rmsdWords`: "RMSD 0.42 Å over 193 of 196, 0.97 Å over all") and kept in the record (a tag of its own;
+a session without it has the one number). A TM-score is by the reference's length, `tmScoreOwn` by the moved one's.
+Pairs that lie on one point or line are refused: any turn about it fits as well. A target's text that names no structure
+is of the one it is given for, whichever are current. `.remove` puts one (or every) structure back where it was loaded
+(Move › Placement), a later move of it too, and drops the record. One put back by `move.reset` is not listed. A run's
+message ends with its first warning and how many more there are: nobody sees what only a result holds.
 
 ### State tree
 
 `plugin.models.stateTree` is the engine's whole node tree as rows in tree order (`StateNode`: ref, parent, depth, kind,
 label, description, typeClass, transformer, tags, status, error, hidden, collapsed, ghost, children), read on demand and
-cached by the engine's write (`get(ref)` a map read); `failed` counts failed cells. Why one model and not
-`models.cells`: the selectors and the page read the same rows. A selector selects over it: a list by `,`; a space (any
-ancestor) or `>` (the parent, decorators looked through) chain simple selectors; a simple selector is a kind
-(`structure`, `representation`, …, `cell` for plumbing), `*`, `#ref`,
+cached by the engine's write (`get(ref)` a map read; `has(ref)` off the engine's cells, no list made); `failed` counts
+failed cells. Why one model and not `models.cells`: the selectors and the page read the same rows. A selector selects
+over it: a list by `,`; a space (any ancestor) or `>` (the parent, decorators looked through) chain simple selectors; a
+simple selector is a kind (`structure`, `representation`, …, `cell` for plumbing), `*`, `#ref`,
 `[label|transformer|ref|kind|tag = *= ^= $= value]` (`=` exact, the others ignoring case) and `:hidden`, `:visible`,
 `:failed`, `:decorator`. A malformed one is `struct.state.bad-selector` naming where.
 
@@ -304,11 +334,13 @@ hover model, no hover events. Why: every surface reads one state; a surface neve
 `scene.pick { point | ray, granularity?, view? }` (the scene feature's lazy command, its code `pick.ts`; a `read`, safe,
 unrecorded; the label the hover's registry's when composed, else empty): what is under a point (CSS px from the view's
 top-left) or along a ray, read through the attached canvas's pick pass (`asyncIdentify`, every backend), as exact atoms
-at the level (`config.interaction.granularity.hover` by default), its label as text and where it hit; `null` for empty
-space, a shape or a volume, for what a hidden representation still holds in the pick buffer, and for atoms its
-transparency layers make fully transparent (a hide; the last layer over them wins). Exactly one of `point` and `ray`
-(`invalid`); no view `blocked` (`struct.view.none`); another view `struct.view.not-found`. Why a command: a view's own
-pick (the measure tool's, a plot's) and a host's ask the same pass the pointer does, headless in a test.
+at the level (`config.interaction.granularity.hover` by default; a bond's are its two), or as the `part` of a volume, a
+shape or a particle list with its `kind` (what `selection.set { part }` takes), with its label as text and where it hit;
+`null` for empty space, for a part of no scene node, for what a hidden representation still holds in the pick buffer,
+and for atoms its transparency layers make fully transparent (a hide; the last layer over them wins). Exactly one of
+`point` and `ray` (`invalid`); no view `blocked` (`struct.view.none`); another view `struct.view.not-found`. Why a
+command: a view's own pick (the measure tool's, a plot's) and a host's ask the same pass the pointer does, headless in a
+test.
 
 ### Channels
 
@@ -370,10 +402,17 @@ One registry (`src/models/hover-labels.ts`): each composed part's `StructFeature
 provider below them (`engine.labels`, `text`: the engine puts names in its markup unescaped, so its own tags are dropped
 and the rest shown as written) until its providers are ported. The core's (`src/features/hover/labels.ts`):
 `core.element` (an atom: its name, alt id, element), `core.residue` (its name and number in `config.targets.numbering`,
-the other numbering beside it, named ("MET 23 label 1"), when they differ: EC-327; several in the selection's words, "A
-23–34 · 12 residues"), `core.chain` (the chain in the numbering, the entity's description), `core.structure` (entry,
-model, operator; muted).
+where the author's number and the place in the sequence differ, which it is and the other, each named ("MET 23 author ·
+1 sequence"), else one number: EC-327; the words `NumberingWords`, the lens's and the band's screen-reader words' too,
+never mmCIF's "label", which says nothing to who does not know the format; several in the selection's words, "A 23–34 ·
+12 residues"), `core.chain` (the chain in the numbering and its other id where they differ, "Chain A · C in the file",
+"Chain C · A by the author": a chain is in no sequence, so not the numbers' words; the entity's description),
+`core.structure` (entry, model, operator; muted).
 
+- **Two names on a row** (`residueNames`, `chainNames`, `inRow`, `selection/words.ts`, the one place both are put in
+  words): Measure's points, Scene's entities and a focus have the same words short, the other in brackets: "ARG 111 [108
+  sequence]", "HEM 508 | A [B in the file]". The sequence inspector's chains go by the id on their strip: "C [A by the
+  author]". The engine's `lociLabel` (the classic UI) keeps v5's.
 - **A line says its format**: `text` (default), `html` (inline markup: `b`, `strong`, `i`, `em`, `sub`, `sup`, `small`,
   `br` only, the data escaped with `escapeHtml`), `markdown`. The viewer shows every line as its text. A format left out
   of `config.interaction.labels.formats` is shown as its text (`lineText`: tags dropped, references decoded). `label` is
@@ -381,9 +420,10 @@ model, operator; muted).
 - **A group's lines merge** into one ("Validation: clash; outlier"), at the first's place, a warning when one is.
 - **Bounded**: lines are made for the hovered target only, when read; a provider past
   `config.interaction.labels.budgetMs` (2, timed on the clock port's `now`: a test's `manualClock({ now: 'frame' })`
-  times nothing) is skipped for that hover, three in a row and it is off for the session (`struct.label.slow`, once);
-  one that throws is left out (`struct.label.threw`, once). A provider marked `core` is read at once; a view reads the
-  others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts as it lays out. The core's take
-  under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
+  times nothing) three hovers in a row is off for the session (`struct.label.slow`, once), one marked `core` never. A
+  line that was made is shown, however late: its time is spent, and dropping it lost the residue's name from a page's
+  first click on a busy machine; one that throws is left out (`struct.label.threw`, once). A provider marked `core` is
+  read at once; a view reads the others after `config.interaction.labels.delayMs.extensions` (120 ms) of rest and cuts
+  as it lays out. The core's take under 0.1 ms for a residue (heavy lane, `features/hover/_test/hover.test.ts`).
 - **Shared with Seq\***: a residue's lines come from this registry (the structure link asks it), so the card and the 3D
   label never disagree.

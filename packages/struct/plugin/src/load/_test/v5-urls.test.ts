@@ -133,7 +133,7 @@ const StructureCases: StructureCase[] = [
     args: { provider: 'pdbj' },
   },
   ...(['bcif', 'cif'] as const).flatMap((encoding) =>
-    ['8zzc', '00000012', 'PDBDEV_00000012'].map((id) => ({
+    ['8zzc', 'pdb_00008zzc', '00000012', 'PDBDEV_00000012'].map((id) => ({
       v5: `pdb-ihm · ${encoding} · ${id}`,
       source: 'pdb-ihm',
       id,
@@ -143,6 +143,15 @@ const StructureCases: StructureCase[] = [
       args: { encoding },
     })),
   ),
+  {
+    v5: 'pdb · PDBj · extended id',
+    source: 'pdb',
+    id: 'pdb_00001tqn',
+    over: withId('pdb_00001tqn', (d) => {
+      d.provider.server = { name: 'pdbj', params: {} };
+    }),
+    args: { provider: 'pdbj' },
+  },
   { v5: 'swissmodel', source: 'swissmodel', id: 'q9y2i8', over: withId('q9y2i8'), args: {} },
   { v5: 'modelarchive', source: 'model-archive', id: 'MA-BAK-CEPC-0003', over: withId('MA-BAK-CEPC-0003'), args: {} },
   { v5: 'pubchem', source: 'pubchem', id: '2244', over: withId('2244'), args: {} },
@@ -232,7 +241,7 @@ describe('the tables cover every v5 source', () => {
     return (params.source as PD.Mapped<any>).select.options.map((o) => o[0] as string).filter((k) => k !== 'url');
   };
 
-  it('DownloadStructure: each source but the URL (the Download file well) has its rows, MOL read for PubChem', () => {
+  it('DownloadStructure: each source but the URL (the Load file well) has its rows, MOL read for PubChem', () => {
     const covered = new Set([...StructureCases.map((c) => c.v5.split(' · ')[0]), 'alphafolddb']);
     expect(v5Sources(DownloadStructure).sort()).toEqual([...covered].sort());
   });

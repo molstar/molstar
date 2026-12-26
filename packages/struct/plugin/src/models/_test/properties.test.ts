@@ -4,7 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PropertyStatus } from '../scene-types.js';
 import { cif1cbs } from '../../engine/_test/fixture.js';
 import { countingProperty } from './property-fixture.js';
@@ -46,6 +46,31 @@ describe('custom properties: attached on demand, a status per structure (F-SCENE
     expect(prop.computed()).toBe(1);
     expect(seen).toEqual(['absent', 'computing', 'ready']);
     off.unsubscribe();
+  });
+
+  it('a cancel ends what the property reads, at once', async () => {
+    let read: AbortSignal | undefined;
+    const prop = register(countingProperty('p-reads'));
+    vi.spyOn(prop.provider, 'attach').mockImplementation(async (ctx) => {
+      await ctx.assetManager.resolve({ url: 'https://slow.example/x' } as never, 'json').run();
+    });
+    // a server that never answers: only the signal ends the read
+    const assets = {
+      resolve: (_a: unknown, _t: string, o: { signal: AbortSignal }) => ({
+        run: () => {
+          read = o.signal;
+          return new Promise((_, stop) => o.signal.addEventListener('abort', () => stop(new Error('Aborted'))));
+        },
+      }),
+    };
+    const controller = new AbortController();
+    const done = p.models.properties.ensure(one.structure, 'p-reads', {
+      signal: controller.signal,
+      assets: assets as never,
+    });
+    await vi.waitFor(() => expect(read).toBeDefined());
+    controller.abort();
+    expect((await done).state).toBe('absent');
   });
 
   it('a removed consumer cancels the attach: the status is absent again (EC-263)', async () => {

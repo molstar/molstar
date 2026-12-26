@@ -20,6 +20,7 @@ import { AllLazyBackends, LazyWebGL, LazyWebGPU } from '../backends/lazy.js';
 import { WebGL } from '../backends/webgl.js';
 import { WebGPU } from '../backends/webgpu.js';
 import { Canvas } from '../index.js';
+import { requestViewCode } from '../request.js';
 import { standInCanvasHost } from './stand-in.js';
 
 // The canvas's graphics backends (plugin › Canvas › Backends): which a composition may draw with, in what order tried.
@@ -54,6 +55,42 @@ describe('the choice', () => {
     expect(backendChoices(AllBackends)).toEqual(['auto', 'webgpu', 'webgl2', 'webgl1']);
     expect(backendChoices([WebGL])).toEqual(['auto', 'webgl2', 'webgl1']);
     expect(backendChoices([WebGPU])).toEqual(['auto', 'webgpu']);
+  });
+});
+
+describe('the code asked for ahead', () => {
+  const backend = (from: CanvasBackend, available: boolean, request = vi.fn(async () => {})) => ({
+    ...from,
+    named: from.named.map((d) => ({ ...d, isAvailable: () => available })),
+    auto: undefined,
+    request,
+  });
+
+  it('is the backend’s tried first, for the choice and the browser; the others’ is not', () => {
+    const asked = (webgpu: boolean, choice?: Parameters<typeof requestViewCode>[1]) => {
+      const list = [backend(LazyWebGPU, webgpu), backend(LazyWebGL, true)];
+      requestViewCode(list, choice);
+      return list.filter((b) => b.request.mock.calls.length).map((b) => b.id);
+    };
+    expect(asked(true)).toEqual(['webgpu']);
+    expect(asked(false)).toEqual(['webgl']);
+    expect(asked(true, 'webgl')).toEqual(['webgl']);
+    expect(asked(true, 'webgl2')).toEqual(['webgl']);
+  });
+
+  it('a failure is not said here, and one in the start has nothing to ask', async () => {
+    const failed = backend(
+      LazyWebGL,
+      true,
+      vi.fn(async () => {
+        throw new Error('no network');
+      }),
+    );
+    requestViewCode([failed]);
+    requestViewCode(AllBackends);
+    // an unhandled rejection would fail the run
+    await new Promise((r) => setTimeout(r));
+    expect(failed.request).toHaveBeenCalledTimes(1);
   });
 });
 

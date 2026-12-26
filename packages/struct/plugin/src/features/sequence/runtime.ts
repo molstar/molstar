@@ -8,13 +8,12 @@
 // entry, never its default spec: no view, no story, no clock of its own), the structure adapter and its link, Seq*'s
 // history on the plugin's stack, and SeqViewSpec loading. Loaded at the first use of the feature.
 
+import { locationName } from '@molstar/core/util/location-name';
 import type { Node } from '@molstar/core/repr/tree';
-import { Asset, type AssetManager, DefaultAssetManager } from '@molstar/core/util/assets';
-import { SyncRuntimeContext } from '@molstar/core/task/execution/synchronous';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
-import { SecondaryStructureProvider as ComputedSecondaryStructure } from '@molstar/model/props/computed/secondary-structure';
+import { Asset, type AssetManager } from '@molstar/core/util/assets';
 import type { AssetReader } from '@molstar/core/util/assets-policy';
 import { parseJson } from '@molstar/core/repr/codecs/json';
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import { Unit } from '@molstar/model/model/structure/structure/unit';
 import {
   AddressingProvider,
@@ -37,8 +36,10 @@ import {
   type SeqViewer,
   SelectProvider,
   SeqCoreConfig,
+  shownNumberAt,
   type StructureFacts,
   structureFacts,
+  type TrackCell,
   viewerItem,
 } from '@molstar/seq-viewer/headless';
 import type { RunScope, StructRunOptions } from '../../commands/types.js';
@@ -47,27 +48,36 @@ import type { PendingWork } from '../../engine/settle.js';
 import { checkFileSize, fileBytes } from '../../load/pipeline.js';
 import { asStep } from '../../load/runs.js';
 import type { LoadResult } from '../../load/types.js';
+import type { HoverModel } from '../../models/hover.js';
 import { Changed } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
 import { policyReader } from '../../security/assets.js';
+import { pickingLevel, pickTarget } from '../../selection/pick.js';
 import type { StructFeatureContext } from '../../spec.js';
 import { formatsOf } from '../data-loads/index.js';
-import { readScopeOf, securityPartOf } from '../security/index.js';
+import { addressName, readScopeOf, securityPartOf } from '../security/index.js';
 import {
   buildLinkTable,
   DescribedComplex,
   describeStructure,
+  lociOfTarget,
   TextView,
   type LinkTable,
   rebindLinkTable,
-  type TrackLayers,
 } from './describe.js';
-import { bandTracks, defaultBand } from './band.js';
-import { structureSide } from './structure-side.js';
+import { defaultBand, type SequenceBand } from './band.js';
+import { NumberingWords } from '../../selection/words.js';
+import { bandCells, bandWhere, trackCells } from './cells.js';
+import { BandBindings, BandSelect } from './clicks.js';
+import { structureSide, untellFocus } from './structure-side.js';
+import { type Described, editsAfter, sameComplex, sameUnits, unitsOf, withEdits } from './description.js';
+import { identityOf } from '../../selection/identity.js';
+import { type BandEdits, type EditedStructure, editsFor } from './edits.js';
+import { TrackRuntime } from './track-runtime.js';
 import { complexesOf, HasScheme, isZip, originOf, sourceLocations } from './runtime-util.js';
-import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequenceState } from './index.js';
+import type { LoadSvsArgs, SequenceDocument, SequenceSaved, SequencePick, SequenceState } from './index.js';
 
 const decoder = new TextDecoder();
 
@@ -84,6 +94,8 @@ interface Linked {
   readonly ref: Ref;
   readonly complex: string;
   readonly table: LinkTable;
+  /** Whether the band shows a selection the plugin has in the structure. */
+  readonly selects: () => boolean;
   readonly dispose: () => void;
 }
 
@@ -95,6 +107,10 @@ export const RuntimeCounts = { matched: 0 };
 
 export class SequenceRuntime {
   readonly viewer: SeqViewer;
+  /** What the tracks say in the band's lens (plugin › Sequence, Lens). */
+  readonly cells: Readonly<Record<string, TrackCell>>;
+  /** Where the lens is, in the selection's words. */
+  readonly where: ReturnType<typeof bandWhere>;
   readonly #ctx: StructFeatureContext;
   readonly #state: SequenceState;
   readonly #bump: () => void;
@@ -111,13 +127,47 @@ export class SequenceRuntime {
   readonly #known = new Set<Ref>();
   /** Loads into the viewer in flight: a settle source. */
   #loading = 0;
+  /** The description shown, as it was made: what a person's edits are told from (none for a SeqViewSpec). */
+  #described: Described | undefined;
+  /** The root whose edits the store has (`keep`), and the edits. */
+  #kept: Node | undefined;
+  #stored: BandEdits | undefined;
+  /** The tracks with data: their layers, reads and failures, and how they follow the structure. */
+  readonly #tracks: TrackRuntime;
   readonly #offs: (() => void)[] = [];
   #disposed = false;
 
-  constructor(ctx: StructFeatureContext, state: SequenceState, bump: () => void) {
+  readonly #changeEdits: (s: EditedStructure, edits: BandEdits) => void;
+
+  constructor(
+    ctx: StructFeatureContext,
+    state: SequenceState,
+    bump: () => void,
+    changeEdits: (s: EditedStructure, edits: BandEdits) => void,
+  ) {
+    this.#changeEdits = changeEdits;
     this.#ctx = ctx;
     this.#state = state;
     this.#bump = bump;
+    this.#tracks = new TrackRuntime(ctx, {
+      state,
+      shown: () => this.#shown,
+      show: (ref) => this.show(ref),
+      wait: (work) => {
+        this.#loading++;
+        void work.finally(() => this.#loading--);
+      },
+    });
+    const table = () => this.#link?.table;
+    const numbering = () => ctx.config.targets.numbering;
+    const ruler = () => state.numbering.value;
+    // a SeqViewSpec's rulers count as it says (plugin › Sequence, Numbers)
+    const isOwn = () => state.source.value === 'svs';
+    const shown = (system: string, position: number) => shownNumberAt(this.viewer, system, position);
+    const builtIn = bandCells(table, numbering, ruler, () => (isOwn() ? shown : undefined));
+    const tracks = this.#tracks.providers.map((t) => (t.id === 'secondary' ? { ...t, cell: builtIn.secondary } : t));
+    this.cells = { ...builtIn, ...trackCells(table, tracks, (t) => this.#tracks.behind(t)) };
+    this.where = bandWhere(table, () => (isOwn() ? undefined : ruler()));
     const reader: AssetReader = {
       readBytes: (uri, signal) => this.#read(uri, signal),
       readText: async (uri, signal) => decoder.decode(await this.#read(uri, signal)),
@@ -136,27 +186,15 @@ export class SequenceRuntime {
       behaviors: [
         { provider: HoverProvider },
         { provider: NavigateProvider },
-        // a click on a residue is the plugin's to decide (`clicks: 'pick'`, told to the side's `pick`): one click model
-        // for the canvas and the band (plugin › Events › Bindings); drags and keys but Escape stay Seq*'s
-        { provider: SelectProvider, params: { clicks: 'pick' } },
+        { provider: SelectProvider, params: BandSelect },
         { provider: AddressingProvider },
         { provider: EditingProvider },
       ],
       ports: { assets: () => ({ reader }) },
       history: () => history,
-      // a double click on a residue is the plugin's too (its second click a pick, `sequence.dblclick`): Seq*'s own
-      // (a jump to it) unbound there, so one double click focuses once
-      bindings: {
-        overrides: [
-          (['cell', 'item', 'row', 'column', 'track'] as const).map((target) => ({
-            gesture: 'double-click' as const,
-            target,
-            action: null,
-          })),
-        ],
-      },
+      bindings: BandBindings,
       // no label column: the band is only the sequences (its tracks are named in the Sequence node's inspector); the
-      // chains named on the ruler's line, one compact row of names and numbers; the rail, its only zoom control, shown
+      // chains named on the ruler's line, one compact row of names and numbers; the rail, its range brush, shown
       // at the fit as at any zoom; a plain vertical wheel the page's (the band scrolls only past its height); a chain's
       // unobserved residues on the no-data grey (they read as residues, never as a gap)
       config: [
@@ -174,14 +212,16 @@ export class SequenceRuntime {
         // no hover and no drag paint on an unobserved residue: nothing was modeled there (plugin › Sequence, Link)
         [viewerItem('selection.unobserved'), 'inert'],
         // Escape is the plugin's (`focus.escape`: the focus first, then the selection; plugin › Focus › Escape): Seq*'s
-        // own clear took it first. A drag's Escape stays Seq*'s
-        [viewerItem('view.keys'), { 'selection.clear': [] }],
+        // own clear took it first. A drag's Escape stays Seq*'s, and a pinned lens's with the focus in it
+        [viewerItem('view.keys'), { 'selection.clear': [], 'lens.close': [] }],
       ],
     });
     // the link follows its structure: a frame rebinds the table, a new structure builds one, a structure gone unlinks
     for (const ref of this.#structures()) this.#known.add(ref);
     this.#offs.push(ctx.engineData.listen((change) => this.#follow(change)));
     this.#offs.push(state.style.listen(() => this.#showStyle()));
+    this.#offs.push(...[state.numbering, state.source].map((s) => s.listen(() => this.#showNumbering())));
+    this.#showNumbering();
   }
 
   // ---- the history (plugin › Sequence, History) ----
@@ -208,6 +248,39 @@ export class SequenceRuntime {
     }
   }
 
+  /** The sections drawn now that do not show all they can. */
+  #zoomed(): string[] {
+    const { view, frame } = this.viewer;
+    return (frame?.layout.sections ?? []).flatMap(({ section: { address } }) =>
+      view.isFitted(address) ? [] : [address],
+    );
+  }
+
+  get zoomed(): boolean {
+    return this.#zoomed().length > 0;
+  }
+
+  /** Every section whole (Seq*'s `view.fit`); false: they were. */
+  fit(): boolean {
+    const zoomed = this.#zoomed();
+    for (const section of zoomed) this.viewer.runCommand('view.fit', { section });
+    return zoomed.length > 0;
+  }
+
+  /** What stands at the position under a point of the band, at the picking level (plugin › Sequence, Link). */
+  targetAt(x: number, y: number): SequencePick | undefined {
+    const hit = this.viewer.hit(x, y);
+    const table = this.#link?.table;
+    if (!table || hit?.system === undefined || hit.position === undefined) return undefined;
+    const { system } = hit;
+    const position = Math.floor(hit.position);
+    const loci = lociOfTarget(table, { parts: [{ system, ranges: Int32Array.of(position, position + 1) }], rects: [] });
+    const level = pickingLevel(this.#ctx.models, this.#ctx.config.interaction.granularity.hover);
+    const target = loci && pickTarget(this.#ctx.engine, loci, level);
+    const { hover } = this.#ctx.models as unknown as { hover?: HoverModel };
+    return target && { target, label: hover?.labelOf(target, 'sequence') ?? '' };
+  }
+
   /** `sequence.edit`'s run: the waiting edit's work, its spec commits the step's; a refused patch fails the step. */
   applyEdit(id: number, label: string) {
     const e = this.#edits.get(id);
@@ -228,8 +301,31 @@ export class SequenceRuntime {
       throw codedError(code, codeMessage(code, { message: label }));
     }
     if (!e.options.changed(e.value)) return Promise.resolve({ changed: false, message: `${label}: no change` });
+    this.keep();
     this.#bump();
     return Promise.resolve({ ...Changed(label), label });
+  }
+
+  /** The shown description's edits as they are now, kept by its structure (plugin › Sequence › Tracks, Edits). */
+  keep() {
+    const d = this.#described;
+    const root = this.viewer.spec.root.value;
+    if (!d || root === this.#kept) return;
+    this.#kept = root;
+    this.#changeEdits({ ref: d.structure, of: d.of }, editsAfter(d, root));
+    this.#stored = this.#storedNow();
+  }
+
+  #storedNow(): BandEdits | undefined {
+    const d = this.#described;
+    return d && editsFor(this.#state.edits.value, { ref: d.structure, of: d.of });
+  }
+
+  /** The edits were set from outside the band (a session opened, a step undone): the structure shown takes them. */
+  async editsChanged() {
+    this.#kept = this.viewer.spec.root.value;
+    const ref = this.#state.structure.value;
+    if (this.#described && ref && this.#ctx.models.scene.structureData(ref)) await this.show(ref);
   }
 
   checkpoint(): SequenceSaved {
@@ -241,6 +337,8 @@ export class SequenceRuntime {
       ...(s.structure.value ? { structure: s.structure.value } : {}),
       ...(s.source.value ? { source: s.source.value } : {}),
       document: this.#doc,
+      tracks: this.#tracks.save(),
+      ...(this.#described ? { described: this.#described } : {}),
     };
   }
 
@@ -268,16 +366,37 @@ export class SequenceRuntime {
     if (saved !== 'none' && (saved.source === 'svs' || (saved.structure && saved.structure === still(shown)))) {
       ++this.#shown;
       this.#setDocument(saved.document);
+      this.#described = saved.described;
       await this.viewer.spec.restore(saved.commit);
+      this.#kept = this.viewer.spec.root.value;
+      this.#stored = this.#storedNow();
+      this.#band = saved.structure ? this.#state.bands.value.get(saved.structure) : undefined;
       this.#state.structure.set(saved.structure);
       this.#state.source.set(saved.source);
+      this.#tracks.restore(saved.tracks);
       this.#relink();
+      if (saved.structure) this.#tracks.follow(saved.structure);
       return;
     }
     // a description is the view's: the band keeps the structure it shows, else the one saved, else the first loaded
     const ref = still(shown) ?? (saved !== 'none' ? still(saved.structure) : undefined) ?? loaded[0];
-    if (ref && ref === shown) return this.#relink();
+    // the one shown: its band and its edits came back with their level, whatever the band showed at the step
+    if (ref && ref === shown) {
+      if (this.#state.bands.value.get(ref) === this.#band && this.#storedNow() === this.#stored) return this.#relink();
+      return this.editsChanged();
+    }
     await this.show(ref);
+  }
+
+  /** The structure shown and the view of it, zoom and scroll, as they are now: shows them again where it is there. */
+  keepView(): () => Promise<void> {
+    const ref = this.#state.structure.value;
+    const source = this.#state.source.value;
+    const view = this.viewer.view.snapshot();
+    return async () => {
+      if (source === 'structure' && ref !== undefined && this.#state.structure.value !== ref) await this.show(ref);
+      if (this.#state.source.value === source && this.#state.structure.value === ref) this.viewer.view.restore(view);
+    };
   }
 
   /** Nothing shown (a restore to before the viewer showed anything). */
@@ -285,6 +404,8 @@ export class SequenceRuntime {
     const shown = ++this.#shown;
     this.#unlink();
     this.#setDocument(NoDocument);
+    this.#tracks.clear();
+    this.#described = undefined;
     await this.#quietly(() => this.viewer.load(createSeqSpec().build()));
     if (shown !== this.#shown || this.#disposed) return;
     this.#state.structure.set(undefined);
@@ -309,75 +430,15 @@ export class SequenceRuntime {
     }
   }
 
+  trackFailed(structure: Ref, track: string): boolean {
+    return this.#tracks.failed(structure, track);
+  }
+
+  retryTrack(structure: Ref, track: string) {
+    this.#tracks.retry(structure, track);
+  }
+
   // ---- what the band shows ----
-
-  /**
-   * The extensions' tracks for a structure (plugin › Sequence › Tracks): a provider that throws, or a track nobody
-   * provides, is left out, said once a track (`struct.sequence.track-failed`, a warning; EC-123); the band kept.
-   */
-  #trackLayers(ref: Ref): TrackLayers {
-    const providers = new Map(bandTracks(this.#ctx).flatMap((t) => (t.provider ? [[t.id, t.provider] as const] : [])));
-    return {
-      layer: (track) => {
-        const p = providers.get(track);
-        // a lazy extension's track before its part is in (a session's band, a default track): the part loads, then the
-        // band is described again; not a failure
-        const owner = p?.owner;
-        if (owner && p?.loaded && !p.loaded()) {
-          this.#loadTrackOwner(owner, ref);
-          return undefined;
-        }
-        try {
-          if (!p) throw new Error('no part provides it');
-          const layer = { ...p.layer({ structure: ref, data: this.#ctx.models.scene.structureData(ref) }) };
-          // drawn: a later failure is said again
-          this.#trackFailed.delete(track);
-          return layer;
-        } catch (e) {
-          if (!this.#trackFailed.has(track)) {
-            this.#trackFailed.add(track);
-            const code = 'struct.sequence.track-failed';
-            this.#ctx.report({
-              code,
-              severity: 'warning',
-              message: codeMessage(code, { track, message: e instanceof Error ? e.message : String(e) }),
-              source: track,
-            });
-          }
-          return undefined;
-        }
-      },
-    };
-  }
-
-  readonly #trackFailed = new Set<string>();
-  /** The lazy parts loading for a track, by owner: one load each; the band shown again when it is in. */
-  readonly #trackOwners = new Map<string, Promise<void>>();
-
-  #loadTrackOwner(owner: string, ref: Ref) {
-    if (this.#trackOwners.has(owner)) return;
-    this.#loading++;
-    const done = this.#ctx.extensions
-      .load(owner)
-      .then((r) => {
-        if (!r.ok) {
-          const code = 'struct.sequence.track-failed';
-          this.#ctx.report({
-            code,
-            severity: 'warning',
-            message: codeMessage(code, { track: owner, message: r.message }),
-            source: owner,
-          });
-          return;
-        }
-        if (!this.#disposed && this.#state.structure.value === ref) return this.show(ref);
-      })
-      .finally(() => {
-        this.#loading--;
-        this.#trackOwners.delete(owner);
-      });
-    this.#trackOwners.set(owner, done);
-  }
 
   /**
    * Counts the roots the band was given (a show, a clear): what one sets after its sources opened is set only while it
@@ -386,6 +447,9 @@ export class SequenceRuntime {
    */
   #shown = 0;
 
+  /** The band the structure shown is described with (none: its default). */
+  #band: SequenceBand | undefined;
+
   /** `sequence.show`: a structure described to Seq* and linked, or nothing. */
   async show(ref: Ref | undefined) {
     if (!ref) return this.clear();
@@ -393,51 +457,40 @@ export class SequenceRuntime {
     if (!structure) return;
     const name = this.#ctx.models.scene.get(ref)?.label ?? ref;
     const shown = ++this.#shown;
-    this.#unlink();
     this.#setDocument(NoDocument);
-    await this.#quietly(() =>
-      this.viewer.load(
-        describeStructure(
-          structure,
-          name,
-          this.#state.bands.value.get(ref) ?? defaultBand(this.#ctx, structure),
-          this.#trackLayers(ref),
-        ),
-        this.#viewOptions(),
-      ),
-    );
+    this.keep();
+    this.#band = this.#state.bands.value.get(ref);
+    const band = this.#band ?? defaultBand(this.#ctx, structure);
+    const next = describeStructure(structure, name, band, this.#tracks.layers(ref));
+    const of = identityOf(structure);
+    const units = unitsOf(structure, next);
+    const { root, ...edits } = withEdits(next, units, editsFor(this.#state.edits.value, { ref, of }));
+    const again = this.#described?.structure === ref && this.#described.of === of;
+    let linked = false;
+    if (again) {
+      // the structure shown, described again: its document changed in place, the view kept; its link too while the
+      // chains are the same
+      const l = this.#link;
+      linked = l?.ref === ref && sameComplex(this.viewer.spec.root.value, root) && rebindLinkTable(l.table, structure);
+    }
+    if (!linked) this.#unlink();
+    this.#described = { structure: ref, of, root: next, units, edited: root, ...edits };
+    this.#stored = this.#storedNow();
+    // another structure's band, or another set of its chains: a focus's zoom was the last one's, so it goes back before
+    // its axis goes; a focus that stays is gone to again as the band is linked (plugin › Sequence, Link)
+    if (!again && this.viewer.view.focusCleared(this.viewer.config.focus.cleared)) untellFocus(this.#ctx);
+    await this.#quietly(() => {
+      const set = again ? this.viewer.update(root) : this.viewer.load(root, this.#viewOptions());
+      this.#kept = this.viewer.spec.root.value;
+      return set;
+    });
     if (shown !== this.#shown || this.#disposed) return;
     this.#state.source.set('structure');
     this.#state.structure.set(ref);
     this.#state.unlinked.set([]);
-    this.#relink();
-    this.#secondaryLater(ref, structure);
-  }
-
-  /**
-   * The secondary structure the 3D view draws, when the structure has none computed yet (plugin › Sequence, Band): Mol*'s
-   * computed assignment attached (the cartoon's own computation, made once; the file's where it has one, else DSSP),
-   * then the band described again with it, if it still shows that structure. A settle waits for it.
-   */
-  #secondaryLater(ref: Ref, structure: Structure): void {
-    const band = this.#state.bands.value.get(ref) ?? defaultBand(this.#ctx, structure);
-    const root = structure.root;
-    if (!band.tracks.includes('secondary') || ComputedSecondaryStructure.get(root).value) return;
-    this.#loading++;
-    void ComputedSecondaryStructure.attach(
-      { runtime: SyncRuntimeContext, assetManager: new DefaultAssetManager() },
-      root,
-    )
-      .then(
-        () => {
-          const now = this.#ctx.models.scene.structureData(ref);
-          if (this.#disposed || this.#state.structure.value !== ref || now?.root !== root) return;
-          if (ComputedSecondaryStructure.get(root).value) return this.show(ref);
-        },
-        // an assignment that cannot be computed: the model's own stays
-        () => undefined,
-      )
-      .finally(() => this.#loading--);
+    if (!linked || this.#link?.ref !== ref) this.#relink();
+    // another model came while the viewer took this one
+    this.#tracks.follow(ref);
   }
 
   /**
@@ -455,14 +508,20 @@ export class SequenceRuntime {
     if (this.#state.source.value === 'structure') this.viewer.view.show(this.#viewOptions().view);
   }
 
+  /** The rulers' numbers as the view says (plugin › Sequence, Numbers); a SeqViewSpec's rulers count as it says. */
+  #showNumbering(): void {
+    const author = this.#state.numbering.value === 'auth' && this.#state.source.value !== 'svs';
+    this.viewer.setRulerNumbering(author ? NumberingWords.auth : undefined);
+  }
+
   // ---- SeqViewSpec (plugin › Sequence, Loading) ----
 
   async loadSvs(args: LoadSvsArgs, run: { signal: AbortSignal; options: StructRunOptions; assets?: AssetManager }) {
     const ctx = this.#ctx;
     const formats = formatsOf(ctx.config)!;
-    const label = args.url?.split(/[?#]/)[0].split('/').pop() || args.file?.name || 'SeqViewSpec';
+    const label = (args.url ? addressName(ctx.config, args.url) : args.file?.name) || 'SeqViewSpec';
     const step = await asStep({ ctx, formats }, label, run.signal, run.options, async (scope): Promise<LoadResult> => {
-      const bytes = await this.#bytesOf(args, run.assets);
+      const bytes = await this.#bytesOf(args, run.assets, run.signal);
       let root: Node;
       let archive: Archive | undefined;
       let issues: LoadResult['issues'] = [];
@@ -499,18 +558,17 @@ export class SequenceRuntime {
       const security = securityPartOf(ctx.config);
       const locations = archive ? [] : [...sourceLocations(root)].filter((l) => HasScheme.test(l));
       if (security && locations.length) {
-        const asked = await security.fileScope(
+        reads = await security.fileScope(
           locations.map((location) => ({ location, what: 'SeqViewSpec' })),
           { file: label, signal: run.signal },
         );
-        if ('cancelled' in asked)
-          throw codedError('struct.security.host-unconfirmed', 'Nothing opened: its hosts were not allowed');
-        reads = asked;
       }
       // set before the root, whose sources open with it; a failure after restores the checkpoint's (the level's)
       this.#setDocument(archive ? { archive, scope: reads } : { scope: reads });
       // a show in flight sets nothing after this root (`#shown`)
       ++this.#shown;
+      this.#tracks.clear();
+      this.#described = undefined;
       this.#unlink();
       // in the load's run: the root a commit of this step, never a change outside the history
       await this.#quietly(() => this.viewer.load(root));
@@ -531,14 +589,16 @@ export class SequenceRuntime {
     return { ...step, changed: true };
   }
 
-  async #bytesOf(args: LoadSvsArgs, assets: AssetManager | undefined): Promise<Uint8Array> {
+  async #bytesOf(args: LoadSvsArgs, assets: AssetManager | undefined, signal: AbortSignal): Promise<Uint8Array> {
     const max = this.#ctx.config.security.bounds.dataFileBytes;
     if (args.url) {
       const engine = this.#ctx.engine;
-      const w = await engine.runTask((assets ?? engine.managers.asset).resolve(Asset.Url(args.url), 'binary'));
+      const w = await engine.runTask(
+        (assets ?? engine.managers.asset).resolve(Asset.Url(args.url), 'binary', { signal }),
+      );
       const bytes = w.data;
       w.dispose();
-      checkFileSize(args.url, bytes.length, max);
+      checkFileSize(locationName(args.url), bytes.length, max);
       return bytes;
     }
     if (args.file) return (await fileBytes(args.file, max)).bytes;
@@ -623,7 +683,7 @@ export class SequenceRuntime {
     for (const ref of this.#structures()) {
       const s = this.#ctx.models.scene.structureData(ref);
       if (!s || !s.models.length) continue;
-      if (name && s.models[0].entryId.toLowerCase() !== name.toLowerCase()) continue;
+      if (name && shortPdbId(s.models[0].entryId).toLowerCase() !== shortPdbId(name).toLowerCase()) continue;
       const has = new Set<string>();
       for (const u of s.units)
         if (Unit.isAtomic(u)) has.add(u.model.atomicHierarchy.chains.label_asym_id.value(u.chainIndex[u.elements[0]]));
@@ -643,11 +703,12 @@ export class SequenceRuntime {
     const whole = { maxRuns: 0, maxLength: 0, over: 'units' as const };
     // the plugin's gate after the copies (`lociOfTarget`): Seq*'s counts the band's positions only; gated, Seq*'s whole
     const after = gated ? undefined : limits;
-    const dispose = linkStructure(this.viewer, structureSide(this.#ctx, ref, table, after), {
+    const side = structureSide(this.#ctx, ref, table, after, complex === DescribedComplex);
+    const dispose = linkStructure(this.viewer, side, {
       complexes: [{ complex }],
       limits: gated ? { hover: whole, select: whole } : { hover: limits.hover, select: limits.select },
     });
-    this.#link = { ref, complex, table, dispose };
+    this.#link = { ref, complex, table, selects: side.selects, dispose };
   }
 
   #unlink() {
@@ -666,28 +727,41 @@ export class SequenceRuntime {
     if (this.#disposed) return;
     const scene = this.#ctx.models.scene;
     let sceneChanged = false;
-    for (const ref of change.removed) if (this.#known.delete(ref)) sceneChanged = true;
+    const gone = (ref: Ref) => {
+      if (!this.#known.delete(ref)) return;
+      sceneChanged = true;
+      this.#tracks.forget(ref);
+    };
+    for (const ref of change.removed) gone(ref);
     for (const ref of change.changed)
       if (!this.#known.has(ref) && scene.structureData(ref)) {
         this.#known.add(ref);
         sceneChanged = true;
       }
-    for (const ref of this.#known)
-      if (!scene.structureData(ref)) {
-        this.#known.delete(ref);
-        sceneChanged = true;
-      }
+    for (const ref of this.#known) if (!scene.structureData(ref)) gone(ref);
     const source = this.#state.source.value;
     const l = this.#link;
     if (l) {
       const now = scene.structureData(l.ref);
-      if (now === l.table.structure) return;
-      if (now && rebindLinkTable(l.table, now)) return;
+      if (now === l.table.structure) return this.#tracks.follow(l.ref);
+      // the same elements under other operators (another assembly of as many copies) are other copies
+      const same = !!now && sameUnits(l.table.structure, now);
+      if (now && (same || source !== 'structure') && rebindLinkTable(l.table, now)) return this.#tracks.follow(l.ref);
       if (!now && source === 'structure') {
         void this.clear();
         return;
       }
+      // other chains or copies (another assembly), another entry under the ref: the description is of the ones before
+      if (now && source === 'structure' && (!same || this.#described?.of !== identityOf(now))) {
+        void this.show(l.ref);
+        return;
+      }
+      const selected = l.selects();
+      this.#unlink();
+      // its atoms are gone: what the plugin had selected there is selected no more
+      if (!now && selected) this.viewer.selection.clear();
       this.#relink();
+      this.#tracks.follow(l.ref);
       return;
     }
     if (source === 'svs' && sceneChanged && this.#state.unlinked.value.length) this.#relink();
@@ -697,14 +771,16 @@ export class SequenceRuntime {
 
   /** What settle waits for: loads into the viewer in flight. */
   collect(out: PendingWork[]) {
-    if (this.#loading > 0) out.push({ kind: 'derived', label: 'sequence: loading' });
+    if (this.#loading > 0 || this.#tracks.resting) out.push({ kind: 'derived', label: 'sequence: loading' });
   }
 
   dispose() {
     this.#disposed = true;
+    this.#tracks.dispose();
+    // first: a link that ends with its viewer tells nothing
+    this.viewer.retire();
     this.#unlink();
     for (const off of this.#offs.splice(0)) off();
-    this.viewer.retire();
   }
 }
 

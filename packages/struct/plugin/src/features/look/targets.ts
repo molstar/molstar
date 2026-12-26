@@ -13,12 +13,12 @@ import type { StructSceneModel } from '../../models/scene.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { compileTarget, componentTarget, targetStructures } from '../component/index.js';
+import { compileTarget, drawnTarget, readerCompile, targetStructures } from '../component/index.js';
 import { componentKey, readTarget, type Target, type TargetInput } from '../component/target.js';
 
-/** A target read: text through the component's reader (keywords, `@node`, MolScript). */
-export function targetOf(input: TargetInput): Target {
-  return readTarget(input);
+/** A target read: text through the target reader (keywords, `@node`, addresses, any composed language). */
+export function targetOf(ctx: StructFeatureContext, input: TargetInput): Target {
+  return readTarget(input, (t) => ctx.targets.readInput(t));
 }
 
 /** The structures a target applies to: a node's own structure, else the target's (or the current ones). */
@@ -45,7 +45,7 @@ export function representationsUnder(scene: StructSceneModel, structure: Ref): R
 /** The representations a target names, by structure (plugin › Themes: what `color-by` colors). */
 export function representationsOf(ctx: StructFeatureContext, input: TargetInput): Map<Ref, Ref[]> {
   const scene = ctx.models.scene;
-  const target = targetOf(input);
+  const target = targetOf(ctx, input);
   const out = new Map<Ref, Ref[]>();
   if ('node' in target.select) {
     const node = scene.get(target.select.node)!;
@@ -63,16 +63,17 @@ export function representationsOf(ctx: StructFeatureContext, input: TargetInput)
     return out;
   }
   const all = 'all' in target.select;
-  const key = all ? undefined : componentKey(compileTarget(ctx.engine, target.select));
   for (const structure of structuresOf(scene, target)) {
     if (all) {
       out.set(structure, representationsUnder(scene, structure));
       continue;
     }
     const reprs: Ref[] = [];
+    const compile = readerCompile(ctx, structure);
+    const key = componentKey(compileTarget(ctx.engine, target.select, compile));
     for (const c of scene.children(structure, 'components').value) {
-      const t = componentTarget(ctx.engine, c.id);
-      if (!t || componentKey(compileTarget(ctx.engine, t.select)) !== key) continue;
+      const t = drawnTarget(ctx, c.id);
+      if (!t || componentKey(compileTarget(ctx.engine, t.select, compile)) !== key) continue;
       for (const r of scene.children(c.id).value) if (r.kind === 'representation') reprs.push(r.id);
     }
     out.set(structure, reprs);

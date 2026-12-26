@@ -5,7 +5,7 @@
  */
 
 // The engine's hierarchy presets, 5.x's in its order (plugin › Scene › Switches): what `structure.apply-hierarchy`
-// applies to a loaded structure (v5's Source panel's Preset). A chunk of its own, registered by the feature's `init`.
+// applies to a loaded structure (v5's Source panel's Preset). Registered by the feature's `init`.
 
 import { AllModelsHierarchyPresetEntry } from '@molstar/engine/state/builder/structure/hierarchy-presets/all-models';
 import { CrystalContactsHierarchyPresetEntry } from '@molstar/engine/state/builder/structure/hierarchy-presets/crystal-contacts';

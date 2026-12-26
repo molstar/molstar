@@ -4,11 +4,11 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { ccp4Map } from '@molstar/struct-plugin/testing';
 import { type SceneRow, SceneTreeModel } from '../views/scene/scene-tree.js';
-import { defaultPlugin, load1cbs } from './fixture.js';
+import { defaultPlugin, load1cbs, submenu } from './fixture.js';
 
 // Scene's volume rows (viewer › Volume › Rows), headless over a real plugin: a map and its representations as nodes
 // (type, level in the shared unit, color mark, eye, "…"), a volume's "…" adds a representation; a structure's Density
@@ -17,6 +17,8 @@ import { defaultPlugin, load1cbs } from './fixture.js';
 let plugin: StructPlugin;
 beforeAll(async () => {
   plugin = await defaultPlugin();
+  // the rows alone, no viewer: its views are there as far as they know (`leadsTo`)
+  vi.spyOn(plugin.commands, 'offers').mockReturnValue(true);
 });
 afterAll(async () => {
   await plugin?.dispose();
@@ -89,7 +91,7 @@ describe('volume rows', () => {
     expect(m.visible(repr)!.value).toBe(false);
     // its "…": Remove
     expect(m.hasMenu(repr)).toBe(true);
-    expect(m.menu(repr).map((i) => i.id)).toEqual(['remove']);
+    expect(m.menu(repr).map((i) => i.id)).toEqual(['core.node.remove']);
   });
 
   it("a volume's eye is a cascade over its representations, as a component's", async () => {
@@ -118,10 +120,12 @@ describe('volume rows', () => {
     await loadMap();
     await tick();
     const volume = find(m, 'blob.ccp4');
-    const add = m.menu(volume).find((i) => i.id === 'add-representation')!;
-    expect(add.items!.map((i) => i.label)).toEqual(['Isosurface', 'Direct volume', 'Slice', 'Dots']);
+    const add = m.menu(volume).find((i) => i.id === 'core.node.add-representation')!;
+    expect(submenu(add).map((i) => i.label)).toEqual(['Isosurface', 'Direct volume', 'Slice', 'Dots']);
     const steps = plugin.models.history.steps.value.length;
-    add.items!.find((i) => i.label === 'Slice')!.run();
+    submenu(add)
+      .find((i) => i.label === 'Slice')!
+      .run();
     await tick();
     expect(ran.at(-1)).toMatchObject({ id: 'volume.add-representation', args: { type: 'slice' } });
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
@@ -144,7 +148,7 @@ describe('volume rows', () => {
     expect(m.visible(density)!.value).toBe(false);
     expect(m.menu(density).map((i) => i.label)).toEqual(['Stream density']);
     // the structure menu offers it too
-    expect(m.menu(structure).map((i) => i.id)).toContain('stream-density');
+    expect(m.menu(structure).map((i) => i.id)).toContain('core.density.stream');
     // the eye: the fixtures serve no density server, so the stream fails: the row says why and the eye retries
     m.toggleVisible(density);
     await tick();
@@ -171,12 +175,13 @@ describe('a volume loaded alone is cut (F-CLIP-6, viewer › Scene › Tree)', (
     await tick();
     const volume = find(m, 'blob.ccp4');
     const ids = m.menu(volume).map((i) => i.id);
-    expect(ids).toContain('clip');
-    expect(ids).toContain('slab');
+    expect(ids).toContain('core.node.clip');
+    expect(ids).toContain('core.node.slab');
     const reprs = (await plugin.api.clipping.representations({})).value!.map((r) => r.ref);
     expect(reprs.length).toBeGreaterThan(0);
     for (const place of [undefined, 'slab'] as const) {
-      await m.clipThis(volume.id!, place);
+      m.action(volume, place ? 'core.node.slab' : 'core.node.clip')!.run!();
+      await tick();
       await tick();
       const cut = (await plugin.api.clipping.list()).value!.at(-1)!;
       expect(cut).toMatchObject({ shape: place ? 'cube' : 'plane', representations: reprs });

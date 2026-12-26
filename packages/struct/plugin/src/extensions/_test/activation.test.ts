@@ -80,8 +80,10 @@ describe('an activation is all or nothing', () => {
   it('parts applied only at creation are said once and left out (`struct.extension.not-applied`)', async () => {
     const log = standLog();
     plugin = await testStructPlugin();
-    const remove = await plugin.extensions.mount({ ...standIn(log), labels: [] });
-    expect(plugin.issues.value.at(-1)).toMatchObject({ code: 'struct.extension.not-applied', source: 'stand' });
+    const remove = await plugin.extensions.mount({ ...standIn(log), labels: [], targets: { keywords: [] } });
+    const said = plugin.issues.value.at(-1);
+    expect(said).toMatchObject({ code: 'struct.extension.not-applied', source: 'stand' });
+    expect(said!.message).toMatch(/labels, targets/);
     await remove();
   });
 });

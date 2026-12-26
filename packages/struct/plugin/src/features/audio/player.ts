@@ -5,55 +5,32 @@
  */
 
 // The one player of descriptions (plugin › Models › Audio), loaded at the first `audio.*` run: a link's `src`
-// resolved like an image (the engine's URI resolvers: an `.mvsx` entry as a data URI), else read through the policy as
-// origin `file` within `config.markdown.maxAudioBytes`; the bytes handed to the media port. The engine's audio element
+// found like a picture (a file of the story's `.mvsx`; `load/described.ts`), else read through the policy as origin
+// `file` within `config.markdown.maxAudioBytes`; the bytes handed to the media port. The engine's audio element
 // is not used.
 
-import { Asset } from '@molstar/core/util/assets';
 import type { CommandResult } from '@molstar/ui/commands/types';
 import type { StructMediaPlayer, StructMediaPort, StructMediaSource } from '../../engine/ports.js';
+import { addressOf, readDescribed } from '../../load/described.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
-import { checkBound } from '../../security/bounds.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { securityPartOf } from '../security/index.js';
 import type { AudioModel } from './model.js';
 
 const changed = (message: string): CommandResult => ({ changed: true, message });
 const unchanged = (message: string): CommandResult => ({ changed: false, message });
 
-/** A data URI's bytes and type, its size bounded before it is decoded. */
-function fromDataUri(name: string, uri: string, maxBytes: number): StructMediaSource {
-  const comma = uri.indexOf(',');
-  const head = uri.slice(5, comma < 0 ? 5 : comma);
-  const body = comma < 0 ? '' : uri.slice(comma + 1);
-  const base64 = /;base64$/i.test(head);
-  const refused = checkBound(name, base64 ? Math.floor((body.length * 3) / 4) : body.length, maxBytes);
-  if (refused) throw refused;
-  const type = head.replace(/;base64$/i, '').split(';')[0] || undefined;
-  let bytes: Uint8Array;
-  try {
-    if (base64) {
-      const text = atob(body);
-      bytes = new Uint8Array(text.length);
-      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
-    } else bytes = new TextEncoder().encode(decodeURIComponent(body));
-  } catch (e) {
-    // a malformed escape or base64: the source cannot be played, said with its code
-    const code = 'struct.audio.failed';
-    const message = `the data URI of ${name} is malformed`;
-    throw codedError(code, codeMessage(code, { message }), message, e);
-  }
-  return { name, bytes, ...(type ? { type } : {}) };
-}
-
 export class AudioPlayer {
   #player: StructMediaPlayer | undefined;
+  /** What `model.src` names: the same link in another story is another file. */
+  #address: string | undefined;
   #unlisten: (() => void) | undefined;
   /** Each open or stop moves it on: a read that finishes after is dropped. */
   #epoch = 0;
   /** Whether a source being read plays once open (a pause while loading clears it). */
   #autoplay = true;
+  /** Whether a source is being read (one opened paused says `paused` meanwhile, not `loading`). */
+  #reading = false;
 
   constructor(
     private readonly ctx: StructFeatureContext,
@@ -61,17 +38,37 @@ export class AudioPlayer {
     private readonly port: StructMediaPort,
   ) {}
 
+  #isOpen(src: string) {
+    return src === this.model.src.value && addressOf(this.ctx, src) === this.#address;
+  }
+
   async play(src: string, signal: AbortSignal): Promise<CommandResult> {
+    if (!this.#isOpen(src) || this.model.state.value === 'failed') return this.#openThen(src, signal, true);
+    return (await this.#resume()) ?? this.#openThen(src, signal, true);
+  }
+
+  /** Plays what is open, or once it is read; undefined where nothing is. */
+  async #resume(): Promise<CommandResult | undefined> {
     const m = this.model;
-    if (src === m.src.value && m.state.value !== 'failed') {
-      if (m.state.value === 'playing') return unchanged('Already playing');
-      if (m.state.value === 'loading') {
-        this.#autoplay = true;
-        return unchanged('Already loading');
-      }
-      if (this.#player) return this.#start(this.#player);
+    if (m.state.value === 'playing') return unchanged('Already playing');
+    if (m.state.value === 'loading' || this.#reading) {
+      this.#autoplay = true;
+      m.set({ state: 'loading' });
+      return unchanged('Already loading');
     }
-    const player = await this.#open(src, signal);
+    return this.#player && this.#start(this.#player);
+  }
+
+  /** Reads `src` and stands ready at its start, paused; a play asked meanwhile plays it. */
+  async open(src: string, signal: AbortSignal): Promise<CommandResult> {
+    const m = this.model;
+    if (this.#isOpen(src) && m.state.value !== 'failed') return unchanged('Already open');
+    return this.#openThen(src, signal, false);
+  }
+
+  async #openThen(src: string, signal: AbortSignal, plays: boolean): Promise<CommandResult> {
+    const m = this.model;
+    const player = await this.#open(src, signal, plays);
     if (!player) return unchanged('Another source was asked for');
     if (!this.#autoplay) {
       m.set({ state: 'paused' });
@@ -82,7 +79,7 @@ export class AudioPlayer {
 
   async toggle(src: string | undefined, signal: AbortSignal): Promise<CommandResult> {
     const m = this.model;
-    if (src !== undefined && src !== m.src.value) return this.play(src, signal);
+    if (src !== undefined && !this.#isOpen(src)) return this.play(src, signal);
     const state = m.state.value;
     if (state === 'playing' || state === 'loading') return this.pause();
     const current = m.src.value;
@@ -90,7 +87,7 @@ export class AudioPlayer {
       const code = 'struct.audio.no-source';
       throw codedError(code, codeMessage(code));
     }
-    return this.play(current, signal);
+    return (state === 'failed' ? undefined : await this.#resume()) ?? this.#openThen(current, signal, true);
   }
 
   pause(): CommandResult {
@@ -109,6 +106,7 @@ export class AudioPlayer {
     const m = this.model;
     if (m.state.value === 'loading') {
       this.#epoch++;
+      this.#reading = false;
       m.set({ state: 'idle', time: 0 });
       return changed('Stopped');
     }
@@ -119,10 +117,27 @@ export class AudioPlayer {
     return changed('Stopped');
   }
 
+  /** Moves to `time` (s), within the length once it is known; what plays goes on from there. */
+  seek(time: number): CommandResult {
+    const m = this.model;
+    const player = this.#player;
+    if (!player || m.src.value === undefined) {
+      const code = 'struct.audio.no-source';
+      throw codedError(code, codeMessage(code));
+    }
+    if (!player.seek) return unchanged('This player cannot seek');
+    const length = m.duration.value;
+    const to = Math.max(0, length > 0 ? Math.min(time, length) : time);
+    player.seek(to);
+    m.set({ time: to, ...(m.state.value === 'idle' ? { state: 'paused' as const } : {}) });
+    return changed('Moved');
+  }
+
   close(): CommandResult {
     const m = this.model;
     const had = m.src.value !== undefined || !!this.#player;
     this.#epoch++;
+    this.#reading = false;
     this.#drop();
     m.set({ src: undefined, state: 'idle', time: 0, duration: 0 });
     return had ? changed('Closed') : unchanged('No audio is open');
@@ -141,15 +156,18 @@ export class AudioPlayer {
   }
 
   /** Reads `src` and opens it; undefined when another open or a stop came first. */
-  async #open(src: string, signal: AbortSignal): Promise<StructMediaPlayer | undefined> {
+  async #open(src: string, signal: AbortSignal, plays: boolean): Promise<StructMediaPlayer | undefined> {
     const epoch = ++this.#epoch;
     this.#drop();
-    this.#autoplay = true;
+    this.#autoplay = plays;
+    this.#reading = true;
+    this.#address = addressOf(this.ctx, src);
     const m = this.model;
-    m.set({ src, state: 'loading', time: 0, duration: 0 });
+    m.set({ src, state: plays ? 'loading' : 'paused', time: 0, duration: 0 });
     try {
       const source = await this.#read(src, signal);
       if (epoch !== this.#epoch) return undefined;
+      this.#reading = false;
       const player = this.port.open(source);
       this.#player = player;
       this.#unlisten = player.onState((s) => {
@@ -164,6 +182,7 @@ export class AudioPlayer {
       return player;
     } catch (e) {
       if (epoch === this.#epoch) {
+        this.#reading = false;
         this.#drop();
         m.set({ state: 'failed' });
       }
@@ -184,6 +203,11 @@ export class AudioPlayer {
       await player.play();
     } catch (e) {
       if (superseded()) return unchanged('Stopped while starting');
+      // a browser plays no sound before the person's first press: open, and waiting for it
+      if (e instanceof Error && e.name === 'NotAllowedError') {
+        this.model.set({ state: 'paused' });
+        return unchanged('Ready: this browser plays sound after a press');
+      }
       this.model.set({ state: 'failed' });
       const code = 'struct.audio.failed';
       const message = e instanceof Error ? e.message : String(e);
@@ -204,25 +228,13 @@ export class AudioPlayer {
     return changed('Playing');
   }
 
-  /**
-   * The source's bytes: an archive's entry (the engine's resolvers), else a read judged as origin `file`. A resolver's
-   * output is trusted, not judged: resolvers are the composition's (the MolViewSpec archive's), never a file's.
-   */
-  async #read(src: string, signal: AbortSignal): Promise<StructMediaSource> {
-    const { engine, config } = this.ctx;
-    const max = config.markdown.maxAudioBytes;
-    const resolved = await engine.managers.markdownExtensions.tryResolveUri(src);
-    if (typeof resolved === 'string' && /^data:/i.test(resolved)) return fromDataUri(src, resolved, max);
-    const location = typeof resolved === 'string' ? resolved : src;
-    // the security feature is composed (`needs`): its policy-checking manager, judged as a file's read
-    const assets = securityPartOf(config)!.assets!.forScope({ origin: 'file' });
-    const read = assets.resolve(Asset.Url(location), 'binary', { store: false, maxBytes: max, signal });
-    const w = await engine.runTask(read);
-    const bytes = w.data;
-    w.dispose();
-    // a host's manager that does not bound the read: checked whole
-    const refused = checkBound(src, bytes.length, max);
-    if (refused) throw refused;
-    return { name: src, bytes };
+  #read(src: string, signal: AbortSignal): Promise<StructMediaSource> {
+    // a malformed escape or base64: the source cannot be played, said with its code
+    const malformed = (e: unknown) => {
+      const code = 'struct.audio.failed';
+      const message = `the data URI of ${src} is malformed`;
+      return codedError(code, codeMessage(code, { message }), message, e);
+    };
+    return readDescribed(this.ctx, src, { maxBytes: this.ctx.config.markdown.maxAudioBytes, signal, malformed });
   }
 }

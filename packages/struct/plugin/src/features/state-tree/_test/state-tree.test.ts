@@ -90,6 +90,16 @@ describe('the state tree model (F-TREE-1)', () => {
     expect(typeof structure.description).toBe('string');
     expect(tree().get('nope')).toBeUndefined();
   });
+
+  it('has says whether a cell is there, without making the list', async () => {
+    const nodes = vi.spyOn(tree(), 'nodes', 'get');
+    expect([tree().has(one.cartoon), tree().has(one.data), tree().has('nope')]).toEqual([true, true, false]);
+    await p.engine.build().delete(one.cartoon).commit();
+    await p.settle();
+    expect(tree().has(one.cartoon)).toBe(false);
+    expect(nodes).not.toHaveBeenCalled();
+    nodes.mockRestore();
+  });
 });
 
 describe('node selectors (F-TREE-2)', () => {

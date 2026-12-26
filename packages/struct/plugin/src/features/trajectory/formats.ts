@@ -6,7 +6,7 @@
 
 // The readers a trajectory needs beside mmCIF, PDB and GRO (the loads' own; plugin › Loading › Trajectories):
 // topologies, coordinates, periodic boxes; and the rest of v5's structure files (CIF core, PDBQT, PQR, XYZ, LAMMPS
-// data, MOL, SDF, MOL2: PubChem's entries are MOL). Registered with the engine by the feature's `init`, from this chunk: a composition without the
+// data, MOL, SDF, MOL2: PubChem's entries are MOL). Registered with the engine by the feature's `init`: a composition without the
 // feature, the minimal one, carries none of them.
 
 import type { PluginRegistryEntry } from '@molstar/engine/spec';

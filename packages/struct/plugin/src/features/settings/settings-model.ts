@@ -77,9 +77,9 @@ interface Area {
   /** The params' own defaults: what the person's values are kept as a difference from. */
   readonly defaults: Values;
   /** The host's values for this run (`config.settings.overrides`): over the kept ones, never kept. */
-  readonly host: Values | undefined;
+  host: Values | undefined;
   /** The person's values: the defaults with what is kept and what was set this run over them. */
-  person: Values;
+  readonly person: State<Values>;
   /** What the person set this run: over the host's values. */
   set: Values;
   readonly state: State<Values>;
@@ -102,13 +102,20 @@ export class SettingsModel {
     for (const def of areas) {
       if (this.areas.has(def.id)) throw new Error(`Two settings areas are named "${def.id}"`);
       const defaults = def.params ? (PD.getDefaultValues(def.params) as Values) : {};
-      this.areas.set(def.id, { def, defaults, host: undefined, person: defaults, set: {}, state: new State(defaults) });
+      this.areas.set(def.id, {
+        def,
+        defaults,
+        host: undefined,
+        person: new State(defaults),
+        set: {},
+        state: new State(defaults),
+      });
       // the host's values for this run (`config.settings.overrides`): checked as a patch, never kept
       const host = hostValues[def.id];
       if (host === undefined) continue;
       const problem = this.check(def.id, host);
       if (problem) throw problem;
-      const a: Area = { def, defaults, host, person: defaults, set: {}, state: new State(defaults) };
+      const a: Area = { def, defaults, host, person: new State(defaults), set: {}, state: new State(defaults) };
       a.state.set(this.shown(a));
       this.areas.set(def.id, a);
     }
@@ -141,6 +148,11 @@ export class SettingsModel {
     return (this.areas.get(area)?.state ?? this.empty).asReadonly;
   }
 
+  /** The person's own values of an area, what is kept: without the host's over them. */
+  person(area: string): ReadonlyState<Values> {
+    return (this.areas.get(area)?.person ?? this.empty).asReadonly;
+  }
+
   /** One area's values, or every area's by id. */
   get(area?: string): Values {
     if (area === undefined) return Object.fromEntries([...this.areas].map(([id, a]) => [id, a.state.value]));
@@ -171,14 +183,32 @@ export class SettingsModel {
     const problem = this.check(area, values);
     if (problem) throw problem;
     const a = this.areas.get(area)!;
-    const set = this.merge(a, a.set, values);
+    const person = this.merge(a, a.person.value, values);
     const next = this.merge(a, a.state.value, values);
-    if (same(next, a.state.value)) return { changed: false };
-    a.person = this.merge(a, a.person, values);
-    a.set = set;
-    a.state.set(next);
+    const changed = !same(next, a.state.value);
+    // one the host shows already, picked: nothing changes on the page, and it is the person's from now on
+    if (!changed && same(person, a.person.value)) return { changed };
+    a.set = this.merge(a, a.set, values);
+    a.person.set(person);
+    if (changed) a.state.set(next);
     this.keep(a.def.store ?? 'settings');
-    return { changed: true };
+    return { changed };
+  }
+
+  /**
+   * A host's values from now on, as `config.settings.overrides` gives them at creation: over what the person set until
+   * now, never kept; what the person sets later is over them again; one `undefined` is the host's no more. Throws on
+   * what the area does not take.
+   */
+  setHost(area: string, values: Values): void {
+    const problem = this.check(area, values);
+    if (problem) throw problem;
+    const a = this.areas.get(area)!;
+    const without = (of: Values) =>
+      Object.fromEntries(Object.entries(of).filter(([k]) => values[k] !== undefined || !(k in values)));
+    a.host = without(this.merge(a, a.host ?? {}, without(values)));
+    a.set = Object.fromEntries(Object.entries(a.set).filter(([k]) => !(k in values)));
+    a.state.set(this.shown(a));
   }
 
   /** Reads what is kept and applies it (at creation); a kept value that no longer fits is dropped with one line. */
@@ -190,7 +220,7 @@ export class SettingsModel {
   reset(store: PreferenceStore): void {
     for (const a of this.areas.values())
       if ((a.def.store ?? 'settings') === store) {
-        a.person = a.defaults;
+        a.person.set(a.defaults);
         a.set = {};
         a.state.set(this.shown(a));
       }
@@ -206,8 +236,8 @@ export class SettingsModel {
 
   /** What shows: the person's values, the host's over them, what the person set this run over both. */
   private shown(a: Area): Values {
-    if (!a.host) return a.person;
-    return this.merge(a, this.merge(a, a.person, a.host), a.set);
+    if (!a.host) return a.person.value;
+    return this.merge(a, this.merge(a, a.person.value, a.host), a.set);
   }
 
   private async reload(store: PreferenceStore) {
@@ -222,7 +252,7 @@ export class SettingsModel {
           severity: 'info',
           message: `The kept ${a.def.id} settings no longer fit (${problem.message}); the defaults are used`,
         });
-      a.person = v === undefined || problem ? a.defaults : this.merge(a, a.defaults, v);
+      a.person.set(v === undefined || problem ? a.defaults : this.merge(a, a.defaults, v));
       a.state.set(this.shown(a));
     }
   }
@@ -232,7 +262,7 @@ export class SettingsModel {
     for (const [id, a] of this.areas) {
       if ((a.def.store ?? 'settings') !== store) continue;
       // the person's values only: the host's never reach the store
-      const d = diff(a.person, a.defaults);
+      const d = diff(a.person.value, a.defaults);
       if (Object.keys(d).length) kept[id] = d;
     }
     this.stores.writePreference(store, kept);

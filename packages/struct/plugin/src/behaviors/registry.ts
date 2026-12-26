@@ -15,12 +15,12 @@ import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Ambient } from '../commands/runner.js';
 import type { StructCommandManager } from '../commands/table.js';
-import type { RunScope, StructModels, StructResult } from '../commands/types.js';
+import type { RunScope, StructModels, StructResult, StructRunOptions } from '../commands/types.js';
 import { codeMessage } from '../reporting/codes.js';
 import { codedError, isCodedError, type StructCode } from '../reporting/errors.js';
 import type { StructIssue } from '../reporting/log.js';
 import { type BehaviorLayer, type KeptLayers, mergeParams, paramsProblem, plain } from './layers.js';
-import { HostSource, narrowest, PersonSource, type Source, sourceOf } from './source.js';
+import { HostSource, narrowest, PersonScope, PersonSource, type Source, sourceOf } from './source.js';
 import type {
   BehaviorHandle,
   BehaviorInfo,
@@ -55,6 +55,11 @@ interface Live {
   current: Source | undefined;
   /** The narrowest trigger it was given: what a run started later (after an await, a debounce) takes. */
   seen: Source;
+  /**
+   * Whether all it was given since it is on were a person's gestures or keys: only then is a run started later a press
+   * (whose late run it is, nothing says; plugin › Commands › Runner, Who is told).
+   */
+  pressed: boolean | undefined;
 }
 
 interface Entry {
@@ -495,12 +500,15 @@ export class BehaviorRegistry {
       offs: [],
       current: undefined,
       seen: source,
+      pressed: undefined,
     };
     e.live = live;
     e.state = 'on';
     e.issue = undefined;
     const handle = this.#call(e, source, () => e.behavior.register(this.#context(e, live), this.#params(e)));
     if (e.live === live) live.handle = handle;
+    // its start is no trigger
+    live.pressed = undefined;
   }
 
   /** Ends what it opened, then its runs (aborted through its signal), then its own `unregister`. */
@@ -528,6 +536,7 @@ export class BehaviorRegistry {
     const outer = live.current;
     live.current = source;
     live.seen = narrowest(live.seen, source);
+    live.pressed = (live.pressed ?? true) && source.scope === PersonScope;
     try {
       return fn();
     } catch (err) {
@@ -617,6 +626,9 @@ export class BehaviorRegistry {
         signal: AbortSignal.any(options?.signal ? [live.ctl.signal, options.signal] : [live.ctl.signal]),
         origin: scope.origin,
         scope: { ...scope, depth: depth + 1 },
+        // on a person's gesture or key it is the press; on what a run did, the plugin's own (Commands › Runner, Who is told)
+        // (after an await, only where it was never given anything else: else it may be another's)
+        pressed: live.current ? live.current.scope === PersonScope : !!live.pressed,
       };
     };
     const done = (command: string) => (outcome: StructResult) => {
@@ -659,8 +671,9 @@ export class BehaviorRegistry {
           ? this.#o.commands().run(command, args, runOptions(options)).then(done(command))
           : Promise.resolve(Aborted)) as StructBehaviorContext['run'],
       group: ((label, fn, hooks, options) => {
-        const { signal, origin, scope } = runOptions(options);
-        return this.#o.commands().group(label, fn, hooks, { ...options, signal, origin, scope });
+        const { signal, origin, scope, pressed } = runOptions(options);
+        const o: StructRunOptions = { ...options, signal, origin, scope, pressed };
+        return this.#o.commands().group(label, fn, hooks, o);
       }) as StructBehaviorContext['group'],
       report: (issue) => this.#o.report({ source: id, ...issue }),
       hasCommand: (command) =>
@@ -689,7 +702,10 @@ export class BehaviorRegistry {
       triggers: b.triggers,
       enabled: this.#enabled(e),
       params: this.#params(e),
-      defaults: e.defaults,
+      defaults: {
+        enabled: e.host.enabled ?? e.defaults.enabled,
+        params: mergeParams(e.defaults.params, e.host.params),
+      },
       state: e.state,
       ...(e.issue ? { issue: e.issue } : {}),
       ...(e.last ? { last: e.last } : {}),

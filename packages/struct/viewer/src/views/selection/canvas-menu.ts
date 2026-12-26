@@ -13,6 +13,8 @@
 // press's.
 
 import { isClickMove } from '@molstar/core/util/input/click-slop';
+import { longPress } from '@molstar/ui/dom';
+import { isMenuKey } from '@molstar/ui/keys/keys';
 
 export interface MenuPoint {
   readonly x: number;
@@ -80,5 +82,37 @@ export function rightClick(el: HTMLElement, slopPx: number, open: (at: MenuPoint
     el.removeEventListener('pointermove', move);
     el.removeEventListener('pointerup', up);
     el.removeEventListener('contextmenu', menu);
+  };
+}
+
+export interface MenuGestures {
+  /** How far a right press may travel and still be a click (CSS px). */
+  readonly slopPx: number;
+  /** At a client point: a right click, or a press held on touch (`held`). `false`: the held press is not taken. */
+  open(at: MenuPoint, held: boolean): void | false;
+  /** The menu key or Shift+F10 (macOS sends no `contextmenu` for it) while `focus` has the focus. */
+  key(): void;
+  /** What takes the focus for `el` (default itself), read at each key. */
+  focus?(): Element | undefined;
+}
+
+/** The ways to the menu of what `el` draws: a right click, a press held on touch, the menu key; returns their removal. */
+export function menuGestures(el: HTMLElement, g: MenuGestures): () => void {
+  const offRight = rightClick(el, g.slopPx, (at) => void g.open(at, false));
+  // iOS sends no `contextmenu`: `@molstar/ui`'s one gesture
+  const offPress = longPress(el, { onPress: (at) => g.open(at, true) });
+  const keydown = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || !isMenuKey(e) || e.composedPath()[0] !== (g.focus?.() ?? el)) return;
+    e.preventDefault();
+    g.key();
+  };
+  // what has the focus around `el` is not there yet as `el` is made: heard at the document; else at `el`, before what it
+  // stands in has a menu of its own
+  const at: EventTarget = g.focus ? el.ownerDocument : el;
+  at.addEventListener('keydown', keydown as (e: Event) => void);
+  return () => {
+    offRight();
+    offPress();
+    at.removeEventListener('keydown', keydown as (e: Event) => void);
   };
 }

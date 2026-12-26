@@ -231,6 +231,25 @@ describe('Scene', () => {
     expect(row('Protein')).toBeDefined();
   });
 
+  it('the mark of an own look stays in sight and opens its reset; the row is not picked', async () => {
+    await open();
+    const repr = nodeOf('representation');
+    const mark = () => button(rowOfNode(repr.id), 'Has its own look');
+    expect(mark()).toBeUndefined();
+    const args = { ref: repr.id, path: 'type.params.ignoreLight', value: true };
+    await S.plugin.commands.run('representation.update', args as never);
+    await settle();
+    expect(mark()!.hasAttribute('data-row-state')).toBe(true);
+    await click(mark());
+    const items = [...S.m!.el.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.length).toBe(1);
+    await click(items[0]);
+    await settle();
+    expect(S.ran.at(-1)).toMatchObject({ id: 'representation.follow-look', args: { ref: repr.id } });
+    expect(mark()).toBeUndefined();
+    expect(rowOfNode(repr.id).getAttribute('aria-selected')).not.toBe('true');
+  });
+
   it('Rename opens over the row as it is now, though it was made again under its menu', async () => {
     await open();
     const comp = nodeOf('component');
@@ -266,7 +285,30 @@ describe('Scene', () => {
     key(document.activeElement as HTMLElement, 'Escape');
   });
 
-  it('the "…" of a representation: Show legend, unchecked until asked for; on, the corner shown too; off and on again', async () => {
+  it('a row’s menu, by a right-click or its "…", closes as the row goes', async () => {
+    await open();
+    for (const by of ['right', 'more']) {
+      await S.plugin.commands.run('component.add', { target: 'A:12', label: 'Mine' });
+      await settle();
+      const id = [...S.plugin.models.scene.children(nodeOf('structure').id, 'components').value].find(
+        (c) => c.label === 'Mine',
+      )!.id;
+      if (by === 'more') await click(button(rowOfNode(id), 'More for Mine')!);
+      else {
+        rowOfNode(id).dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: 5, clientY: 5 }),
+        );
+        await settle();
+      }
+      const menus = () => S.m!.el.querySelectorAll('[role="menu"]').length;
+      expect(menus()).toBe(1);
+      await S.plugin.commands.run('component.remove', { ref: id });
+      await settle();
+      expect(menus()).toBe(0);
+    }
+  });
+
+  it('the "…" of a representation: Show legend, unchecked until asked for; on by itself; off and on again', async () => {
     await open();
     await S.plugin.commands.run('view.legends', { show: false });
     await S.plugin.commands.run('representation.color-by', { target: 'all', theme: 'element-symbol' });
@@ -279,12 +321,13 @@ describe('Scene', () => {
     };
     const item = await legend();
     expect(item.textContent).toContain('Show legend');
-    // legends are off by default (the corner): the row is unchecked, a press shows this one and the corner
+    // legends are off by default (the corner): the row is unchecked, a press shows this one alone
     expect(item.getAttribute('aria-checked')).toBe('false');
     await click(item);
     await settle();
-    expect(S.ran.slice(-2).map((r) => r.id)).toEqual(['representation.set-legend', 'view.legends']);
-    expect(S.plugin.models.settings.group('layout').value).toMatchObject({ legends: true });
+    expect(S.ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: true } });
+    // this one alone: the person's choice for all of them stays
+    expect(S.plugin.models.settings.group('layout').value).toMatchObject({ legends: false });
     expect(S.plugin.models.lookMenu.hiddenLegends.value.has(repr.id)).toBe(false);
     expect((await legend()).getAttribute('aria-checked')).toBe('true');
     await click(S.m!.el.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!);
@@ -607,7 +650,7 @@ describe('Scene', () => {
     }
   });
 
-  it('F-FOCUS: focused from Entities (a double-click), the Focus group its row with Keep this view and Unfocus, its options in the inspector', async () => {
+  it('F-FOCUS: focused from Entities (a double-click), the Focus group its row with Keep this view and Clear focus, its options in the inspector', async () => {
     await open();
     const focusKey = (k: string) =>
       scene().querySelector(`[data-scene-key="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
@@ -617,32 +660,30 @@ describe('Scene', () => {
     await settle();
     await click(row('RETINOIC ACID').querySelector<HTMLElement>('[data-tree-toggle]')!);
     await settle();
-    const rea = row('REA 200 | B [auth A]');
+    const rea = row('REA 200 | A [B in the file]');
     rea.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
     flush();
     await settle();
     expect(S.ran.filter((x) => x.id === 'focus.set').at(-1)).toBeDefined();
     const focused = focusKey('focus:current');
     expect(focused).toBeDefined();
-    expect(rowText(focused)).toMatch(/^REA 200 \| B \[auth A\]/);
+    expect(rowText(focused)).toMatch(/^REA 200 \| A \[B in the file\]/);
     expect(button(focused, 'Keep this view')).toBeDefined();
-    expect(button(focused, 'Unfocus')).toBeDefined();
+    expect(button(focused, 'Clear focus')).toBeDefined();
     // picked: its options in the inspector, the radius among them; a click frames nothing (it picks only)
     const frames = () => S.ran.filter((x) => x.id === 'camera.frame').length;
     const framed = frames();
     await click(focused);
     expect(frames()).toBe(framed);
-    expect(inspector().textContent).toContain('Surroundings');
-    // Frame again: the inspector's footer (not its header's buttons)
-    const header = inspector().querySelector<HTMLElement>('[data-msui-pinned-header]')!;
-    expect(button(header, 'Frame again')).toBeUndefined();
-    const footerAction = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
+    expect(inspector().textContent).toContain('Show surroundings');
+    // Frame again: the first of the header's common actions
+    const frameAgain = [...inspector().querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === 'Frame again',
     )!;
-    await click(footerAction);
+    await click(frameAgain);
     expect(frames()).toBe(framed + 1);
     const label = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
-      (e) => e.textContent === 'Surroundings',
+      (e) => e.textContent === 'Radius',
     )!;
     const input = inspector().querySelector<HTMLInputElement>(`input[type="text"][aria-labelledby~="${label.id}"]`)!;
     input.value = '9';
@@ -650,34 +691,43 @@ describe('Scene', () => {
     flush();
     await settle();
     expect(S.plugin.models.focus.current.value?.options.surroundings).toBe(9);
-    // Enter in the number field keeps the camera where it is: Frame again is the footer's press only
+    // Enter in the number field keeps the camera where it is: Frame again is its button's press only
     const framedBefore = frames();
     input.focus();
     key(input, 'Enter');
     await microtasks();
     await settle();
     expect(frames()).toBe(framedBefore);
-    // the surroundings' drawing: on with its params; off said, Turn on through the generic behavior command
-    const surroundings = () => inspector().querySelector<HTMLElement>('section[aria-label="Surroundings"]')!;
-    // the switch is the section's first row, on or off
-    const first = () => surroundings().querySelector<HTMLElement>('[role="listitem"], .msui-row')!;
-    expect(first().textContent).toContain('drawn');
-    expect(button(first(), 'Turn off')).toBeDefined();
-    await settle();
-    expect(surroundings().textContent).toContain('Ignore light');
-    await click(button(first(), 'Turn off'));
-    expect(first().textContent).toContain('off: not drawn');
-    expect(surroundings().textContent).not.toContain('Ignore light');
-    await click(button(first(), 'Turn on'));
-    expect(S.ran.filter((x) => x.id === 'behavior.set-enabled').map((x) => (x.args as { on: boolean }).on)).toEqual([
-      false,
-      true,
-    ]);
-    expect(button(first(), 'Turn off')).toBeDefined();
+    // each thing said once: the radius, the drawing's switch among the options, its params in one closed fold
+    const names = () =>
+      [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].map((e) => e.textContent).filter(Boolean);
+    expect(names().filter((n) => n === 'Surroundings')).toEqual([]);
+    expect(names().slice(0, 4)).toEqual(['Radius', 'Show interactions', 'Frame', 'Show surroundings']);
+    expect(inspector().textContent).not.toContain('Ignore light');
+    const fold = () => button(inspector(), 'How they are drawn');
+    await click(fold());
+    expect(inspector().textContent).toContain('Ignore light');
+    const turn = () => {
+      const l = [...inspector().querySelectorAll<HTMLElement>('[id^=msui-field]')].find(
+        (e) => e.textContent === 'Show surroundings',
+      )!;
+      return inspector().querySelector<HTMLElement>(`[role="switch"][aria-labelledby~="${l.id}"]`)!;
+    };
+    await click(turn());
+    expect(turn().getAttribute('aria-checked')).toBe('false');
+    expect(fold()).toBeUndefined();
+    await click(turn());
+    // the focus's own: the viewer switches the background's at its start
+    const switched = S.ran
+      .filter((x) => x.id === 'behavior.set-enabled')
+      .map((x) => x.args as { id: string; on: boolean })
+      .filter((a) => a.id === 'focus.behavior.surroundings');
+    expect(switched.map((a) => a.on)).toEqual([false, true]);
+    expect(fold()).toBeDefined();
     // the person's layer forgotten: the next test starts from the composition's
     await S.plugin.commands.run('behavior.reset', { id: 'focus.behavior.surroundings' });
     await settle();
-    await click(button(focusKey('focus:current'), 'Unfocus'));
+    await click(button(focusKey('focus:current'), 'Clear focus'));
     expect(S.plugin.models.focus.current.value).toBeUndefined();
     expect(focusKey('focus:current')).toBeFalsy();
     expect(inspector().textContent).toContain('Pick a row to see it here.');
@@ -685,7 +735,7 @@ describe('Scene', () => {
 });
 
 describe("Scene's Focus group: a click picks only", () => {
-  it('a recent row: a click picks it (its facts in the inspector, nothing run); Focus again its footer; Enter picks', async () => {
+  it('a recent row: a click picks it (its facts in the inspector, nothing run); Focus again in its header; Enter picks', async () => {
     await open();
     const focusRow = (k: string) =>
       scene().querySelector(`[data-scene-key^="${k}"]`)?.closest<HTMLElement>('[role="treeitem"]') as HTMLElement;
@@ -693,7 +743,7 @@ describe("Scene's Focus group: a click picks only", () => {
     await settle();
     await click(row('RETINOIC ACID').querySelector<HTMLElement>('[data-tree-toggle]')!);
     await settle();
-    for (const label of ['REA 200 | B [auth A]', 'RETINOIC ACID']) {
+    for (const label of ['REA 200 | A [B in the file]', 'RETINOIC ACID']) {
       row(label).dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
       flush();
       await settle();
@@ -720,9 +770,9 @@ describe("Scene's Focus group: a click picks only", () => {
     expect(again()).toBe(1);
     // focused again: the focused row picked in its place, its options shown
     expect(focusRow('focus:current').getAttribute('aria-selected')).toBe('true');
-    expect(inspector().textContent).toContain('Surroundings');
+    expect(inspector().textContent).toContain('Show surroundings');
     // the focus on the focused row's inspector's first action (dom §7), never the page
-    const first = inspector().querySelector<HTMLElement>('[data-msui-pinned-header] button')!;
+    const first = inspector().querySelector<HTMLElement>('[data-scene-actions] button')!;
     expect(document.activeElement).toBe(first);
     // Enter on a recent row picks it, as on every row
     const other = focusRow('focus:recent:');
@@ -745,10 +795,10 @@ describe("Scene's Entities and the inspector apart", () => {
     await settle();
     const glyph = (text: string) => row(text).querySelector<SVGSVGElement>('svg[data-snfg]')!;
     // SNFG's GlcNAc a blue cube, Man a green sphere (the engine's colors: the S.plugin's tests hold them to its map)
-    const nag = glyph('NAG 701 | D [auth A]');
+    const nag = glyph('NAG 701 | A [D in the file]');
     expect(nag.dataset.snfg).toBe('cube');
     expect(nag.querySelector('polygon')!.getAttribute('fill')).toBe('#0090bc');
-    const man = glyph('MAN 704 | D [auth A]');
+    const man = glyph('MAN 704 | A [D in the file]');
     expect(man.dataset.snfg).toBe('sphere');
     expect(man.querySelector('circle')!.getAttribute('fill')).toBe('#00a651');
     expect(man.closest('[data-tip]')!.getAttribute('data-tip')).toMatch(/\(MAN\)$/);
@@ -765,7 +815,7 @@ describe("Scene's Entities and the inspector apart", () => {
     await settle();
     await click(row('PROTOPORPHYRIN').querySelector<HTMLElement>('[data-tree-toggle]')!);
     await settle();
-    const hem = row('HEM 508 | B [auth A]');
+    const hem = row('HEM 508 | A [B in the file]');
     hem.click();
     hem.click();
     hem.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
@@ -774,7 +824,7 @@ describe("Scene's Entities and the inspector apart", () => {
     expect(S.plugin.models.focus.current.value).toBeDefined();
     expect(row('Entities').getAttribute('aria-expanded')).toBe('true');
     expect(row('PROTOPORPHYRIN').getAttribute('aria-expanded')).toBe('true');
-    expect(row('HEM 508 | B [auth A]')).toBeDefined();
+    expect(row('HEM 508 | A [B in the file]')).toBeDefined();
   });
 
   it('Scene shown again (another tab, then Scene): its rows open and shown in full as the person left them', async () => {

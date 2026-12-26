@@ -9,9 +9,12 @@
 // each with its form, its one Apply (its command on the selection) and why it is greyed. Every action is a command run
 // as the person's; the view only draws this.
 
+import { leadsTo } from '../leads.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { OwnAction } from '@molstar/ui/components/action/action';
+import { Pending } from '@molstar/ui/components/button/pending';
+import { LoadOnce } from '@molstar/ui/load-once';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
 import type { LayerItem, LayerListModel } from '../../parts/layer-row/layer-list-model.js';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -32,6 +35,7 @@ import { MeasureSectionModel } from './measure-model.js';
 import { LayerColors, ShowTypes } from './selection-words.js';
 import type { MoveSectionModel } from './move-model.js';
 import type { SuperposeOptions, SuperposeSectionModel } from './superpose-model.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export type { SuperposeMethod } from './superpose-model.js';
 
@@ -62,7 +66,7 @@ export interface SelectionPanelOptions {
 export interface SelectionHost {
   readonly plugin: StructPlugin;
   /** A command as the person's (`viewer.run`): its result goes to the status line; a gesture's runs are one step. */
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
 }
 
 /** The summary block: what is selected in Mol* words, a line per structure. */
@@ -104,6 +108,13 @@ const layerOnParams = (types: readonly (readonly [string, string])[]) => ({
 });
 const Empty = 'Select something first';
 
+/** With nothing selected and no viewer around: what a click does there now, and the text (viewer › Selection › In a page). */
+function aloneText(canvas: boolean, picks: boolean, focuses: boolean): string {
+  if (!canvas) return 'Type what to select.';
+  if (picks) return 'Click the structure to pick, or type what to select.';
+  return `${focuses ? 'Clicks focus now. ' : ''}Choose Select to pick on the structure, or type what to select.`;
+}
+
 export class SelectionPanelModel {
   readonly #host: SelectionHost;
   readonly #off: (() => void)[] = [];
@@ -111,7 +122,7 @@ export class SelectionPanelModel {
   /** The empty hint by mode, and whether it offers "Select on the canvas" (Interact). */
   readonly hint: ReadonlyState<{ readonly text: string; readonly selectOnCanvas: boolean } | undefined>;
   /** The open sections (one at a time with `oneOpen`, the default). */
-  readonly open = new State<readonly SelectionSectionId[]>(['color']);
+  readonly open: State<readonly SelectionSectionId[]>;
   readonly #oneOpen: boolean;
   readonly #label: (ref: Ref) => string;
   /** Why each section's Apply is greyed now, or nothing. */
@@ -158,29 +169,43 @@ export class SelectionPanelModel {
   readonly measure: MeasureSectionModel;
 
   // Clipping; Superpose
-  /** The Clipping section (its own model: viewer › Selection › Clipping). */
-  readonly clipping: ClippingSectionModel;
+  /** The Clipping section (its own model: viewer › Selection › Clipping); none without the plugin's `Clipping`. */
+  readonly clipping: ClippingSectionModel | undefined;
   /** The Move section, made the first time it is asked for (its own model and chunk: viewer › Selection › Panel, Move). */
-  #move: Promise<MoveSectionModel> | undefined;
+  readonly #move = new LoadOnce(() => this.#makeMove());
   /** The Move section made, else none. */
   #moveMade: MoveSectionModel | undefined;
   /** The Superpose section, made the first time it is asked for (its own model and chunk: viewer › Selection › Panel, Superpose). */
-  #superpose: Promise<SuperposeSectionModel> | undefined;
+  readonly #superpose = new LoadOnce(() => this.#makeSuperpose());
   #superposeMade: SuperposeSectionModel | undefined;
   readonly #superposeReference: SuperposeOptions['reference'];
   /** The section's results while it is made (the header's count). */
   readonly superposed = new State<readonly { readonly structure: Ref; readonly rmsd: number }[]>([]);
   readonly #superposeReason = new State<string | undefined>('Loading');
 
+  /** What a press started, by section (`color`) or by its own name (`color:clear`): its control shows it. */
+  readonly pending = new Pending();
   /** "Save as…" open with its name. */
   readonly saving = new State<string | undefined>(undefined);
 
-  constructor(host: SelectionHost, options: SelectionPanelOptions = {}) {
+  /**
+   * `open`: the sections open, the host's, so a panel mounted again finds them; `alone`: in a page, where the mode and
+   * the text are in the panel (viewer › Selection › In a page).
+   */
+  constructor(
+    host: SelectionHost,
+    options: SelectionPanelOptions = {},
+    { open, alone }: { readonly open?: State<readonly SelectionSectionId[]>; readonly alone?: boolean } = {},
+  ) {
     this.#host = host;
-    this.clipping = new ClippingSectionModel({
-      plugin: host.plugin,
-      run: (id, args, options) => host.run(id, args, options),
-    });
+    this.open = open ?? new State<readonly SelectionSectionId[]>(['color']);
+    this.clipping =
+      'clipping' in host.plugin.models
+        ? new ClippingSectionModel({
+            plugin: host.plugin,
+            run: (id, args, options) => host.run(id, args, options),
+          })
+        : undefined;
     const { plugin } = host;
     const selection = plugin.models.selection;
     const scene = plugin.models.scene;
@@ -229,18 +254,23 @@ export class SelectionPanelModel {
       () => following.unsubscribe(),
       () => leaving.unsubscribe(),
     );
-    this.hint = derive([selection.summary, selection.mode], (s, mode) =>
+    this.hint = derive([selection.summary, selection.mode, plugin.canvas], (s, mode, canvas) =>
       !s.empty
         ? undefined
-        : mode === 'interact'
+        : alone
           ? {
-              text: 'Clicks on the canvas focus now. Switch to Select to pick atoms and residues, or pick residues in the sequence.',
-              selectOnCanvas: true,
-            }
-          : {
-              text: 'Click to add, click again to remove, Shift+click a range; or type a target (⌘K).',
+              text: aloneText(canvas.status !== 'none', mode === 'select', 'focus' in plugin.models),
               selectOnCanvas: false,
-            },
+            }
+          : mode === 'interact'
+            ? {
+                text: 'Clicks on the canvas focus now. Switch to Select to pick atoms and residues, or pick residues in the sequence.',
+                selectOnCanvas: true,
+              }
+            : {
+                text: 'Click to add, click again to remove, Shift+click a range; or type a target (⌘K).',
+                selectOnCanvas: false,
+              },
     );
     const empty = derive(selection.summary, (s) => s.empty);
     // the sections that read atoms: greyed with why when the selection holds only other kinds
@@ -251,7 +281,7 @@ export class SelectionPanelModel {
     this.needsSelection = derive(empty, (e) => (e ? Empty : undefined));
     this.#superposeReference = options.superposeReference;
     const has = (id: string) => plugin.commands.get(id) !== undefined;
-    const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not part of this viewer`);
+    const missing = (id: string, what: string) => (has(id) ? undefined : `${what} is not available here`);
     const ifNoAtoms = (id: string, what: string) => derive(noAtoms, (r) => missing(id, what) ?? r);
     const uses = (verb: string, left: string) =>
       derive(selection.summary, (s) =>
@@ -282,12 +312,11 @@ export class SelectionPanelModel {
       // no Apply: a kind's row adds it (its own reason, `MeasureSectionModel.kinds`)
       measure: derive(empty, () => missing('measurement.add', 'Measuring')),
       // + Add cuts what the selection is drawn as, or with nothing selected everything drawn
-      clipping: derive(
-        [empty, this.clipping.types, this.clipping.chosen],
-        (e, types, chosen) =>
-          missing('clipping.add', 'Clipping') ??
-          (!e && types.length > 0 && chosen.length === 0 ? 'Pick a type to cut' : undefined),
-      ),
+      clipping: this.clipping
+        ? derive([empty, this.clipping.types, this.clipping.chosen], (e, types, chosen) =>
+            !e && types.length > 0 && chosen.length === 0 ? 'Pick a type to cut' : undefined,
+          )
+        : derive(empty, () => missing('clipping.add', 'Clipping')),
       // no Apply: its numbers and handles are its actions
       move: derive(empty, () => missing('move.set', 'Moving')),
       // its own model's: why it cannot superpose now
@@ -317,49 +346,53 @@ export class SelectionPanelModel {
   #disposed = false;
 
   async #reread(): Promise<void> {
-    await Promise.all([this.clipping.refresh(), this.measure.refresh(), this.#moveMade?.refresh()]);
+    await Promise.all([this.clipping?.refresh(), this.measure.refresh(), this.#moveMade?.refresh()]);
   }
 
   /** The Move section's model, loaded and made once (the start bundle carries none of it). */
   moveSection(): Promise<MoveSectionModel> {
-    this.#move ??= import('./move-model.js').then(async ({ MoveSectionModel }) => {
-      const { plugin } = this.#host;
-      const m = new MoveSectionModel({
-        plugin,
-        run: (id, args, o) => this.#host.run(id, args, o),
-        structures: this.structures,
-      });
-      this.#moveMade = m;
-      if (this.#disposed) await m.dispose();
-      else await m.refresh();
-      return m;
+    return this.#move.load();
+  }
+
+  async #makeMove(): Promise<MoveSectionModel> {
+    const { MoveSectionModel } = await import('./move-model.js');
+    const { plugin } = this.#host;
+    const m = new MoveSectionModel({
+      plugin,
+      run: (id, args, o) => this.#host.run(id, args, o),
+      structures: this.structures,
     });
-    return this.#move;
+    this.#moveMade = m;
+    if (this.#disposed) await m.dispose();
+    else await m.refresh();
+    return m;
   }
 
   /** The Superpose section's model, loaded and made once (the start bundle carries none of it). */
   superposeSection(): Promise<SuperposeSectionModel> {
-    this.#superpose ??= import('./superpose-model.js').then(async ({ SuperposeSectionModel }) => {
-      const { plugin } = this.#host;
-      const m = new SuperposeSectionModel(
-        { plugin, run: (id, args, o) => this.#host.run(id, args, o), label: this.#label },
-        { reference: this.#superposeReference },
-      );
-      this.#superposeMade = m;
-      if (this.#disposed) {
-        await m.dispose();
-        return m;
-      }
-      this.#off.push(
-        m.reason.listen((r) => this.#superposeReason.set(r)),
-        m.superposed.listen((l) => this.superposed.set(l)),
-      );
-      this.#superposeReason.set(m.reason.value);
-      await m.refresh();
-      this.superposed.set(m.superposed.value);
+    return this.#superpose.load();
+  }
+
+  async #makeSuperpose(): Promise<SuperposeSectionModel> {
+    const { SuperposeSectionModel } = await import('./superpose-model.js');
+    const { plugin } = this.#host;
+    const m = new SuperposeSectionModel(
+      { plugin, run: (id, args, o) => this.#host.run(id, args, o), label: this.#label },
+      { reference: this.#superposeReference },
+    );
+    this.#superposeMade = m;
+    if (this.#disposed) {
+      await m.dispose();
       return m;
-    });
-    return this.#superpose;
+    }
+    this.#off.push(
+      m.reason.listen((r) => this.#superposeReason.set(r)),
+      m.superposed.listen((l) => this.superposed.set(l)),
+    );
+    this.#superposeReason.set(m.reason.value);
+    await m.refresh();
+    this.superposed.set(m.superposed.value);
+    return m;
   }
 
   async superpose(): Promise<StructResult> {
@@ -412,6 +445,10 @@ export class SelectionPanelModel {
 
   // --- The summary ------------------------------------------------------------------------------------------------
 
+  /** Whether the plugin frames a selection (`Focus`). */
+  get canFocus() {
+    return this.#host.plugin.commands.get('focus.set') !== undefined;
+  }
   focus = () => this.#run('focus.set', { target: 'selection' });
   clear = () => this.#run('selection.clear');
   selectOnCanvas = () => this.#run('selection.set-mode', { mode: 'select' });
@@ -583,7 +620,7 @@ export class SelectionPanelModel {
   clearLayers(): Promise<StructResult> {
     const sel = this.structures.value;
     const refs = sel.length ? sel : this.#host.plugin.models.scene.current.value;
-    return this.#group('Clear the style layers', (run) =>
+    return this.#group('Clear the parts’ styles', (run) =>
       refs.map((structure) => run('representation.clear-layers', { structure })),
     );
   }
@@ -652,8 +689,10 @@ export class SelectionPanelModel {
   }
 
   keepView = () => this.#run('focus.keep');
-  /** Where the focus's options live: Scene's Focus group (viewer › Scene › Focus). */
-  focusOptions = () => this.#run('view.open', { view: 'scene' });
+  /** Whether the page has Scene. */
+  get hasScene() {
+    return leadsTo(this.#host.plugin, 'core.tab.scene');
+  }
   /** Scene, where a representation is removed from its row (Show as's hint). */
   openScene = () => this.#run('view.open', { view: 'scene' });
   unfocus = () => this.#run('focus.clear');
@@ -663,10 +702,11 @@ export class SelectionPanelModel {
     this.#disposed = true;
     for (const off of this.#off.splice(0)) off();
     await this.#refresh.idle();
-    await this.clipping.dispose();
+    await this.clipping?.dispose();
     await this.measure.dispose();
-    await (this.#superposeMade ?? (await this.#superpose))?.dispose();
-    await (this.#moveMade ?? (await this.#move))?.dispose();
+    // one still loading is disposed as it comes
+    await this.#superposeMade?.dispose();
+    await this.#moveMade?.dispose();
   }
 }
 

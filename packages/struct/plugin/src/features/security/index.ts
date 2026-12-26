@@ -9,6 +9,7 @@
 // run, and the unknown-hosts prompt's model (`plugin.models.hostsPrompt`). An open of a file asks once for its hosts
 // before anything changes (`fileScope`), then reads in the scope it returns.
 
+import type { StateObjectCell } from '@molstar/core/state';
 import type { AssetManager } from '@molstar/core/util/assets';
 import type { CommandRefusal } from '@molstar/ui/commands/types';
 import type { RunScope, StructCommand, StructRunOptions } from '../../commands/types.js';
@@ -20,9 +21,14 @@ import { type PolicyAssetManager, policyAssetManager } from '../../security/asse
 import { routeEngineFetch } from '../../security/engine-fetch.js';
 import { readOriginOf, type SecurityRefusal } from '../../security/codes.js';
 import { type SecurityConfig, securityInForce } from '../../security/config.js';
+import { AddressNames } from '../../security/address-names.js';
+import { ReadGrants } from '../../security/grants.js';
+import { KeptFiles } from '../../security/kept-files.js';
+import { backgroundOf, CanvasOwner } from '../../security/canvas-owner.js';
 import { HostsPromptModel, unconfirmedHosts } from '../../security/hosts-prompt.js';
 import { checkRunOrigin, type LinkCommands } from '../../security/links.js';
-import { type AssetPolicy, type ReadScope, readPolicy } from '../../security/policy.js';
+import { type AssetPolicy, type ReadScope, readPolicy, unaskedWhy } from '../../security/policy.js';
+import { locationName } from '@molstar/core/util/location-name';
 import { redactLocation } from '../../security/text.js';
 import type { StructFeature } from '../../spec.js';
 
@@ -55,6 +61,13 @@ export function refusalIssue(r: SecurityRefusal): StructIssue {
   };
 }
 
+/** What a read made now is for and ends with, once the engine and the runner are there (`init`). */
+export interface SecurityReads {
+  signals(bound: boolean): readonly AbortSignal[];
+  /** The cell evaluated now. */
+  reader(): StateObjectCell | undefined;
+}
+
 export interface SecurityPart {
   readonly hostsPrompt: HostsPromptModel;
   /** The `blob:` locations the plugin made (a dropped file): the only ones read. */
@@ -63,16 +76,28 @@ export interface SecurityPart {
   readonly archives: Set<string>;
   /** The policy-checking manager once the engine's manager was wrapped. */
   readonly assets: PolicyAssetManager | undefined;
+  /** What the addresses are called (plugin › Loading, An address in words). */
+  readonly names: AddressNames;
+  /** What cells were let read, for a restore outside any run. */
+  readonly grants: ReadGrants;
+  /** The files a checkpoint keeps, and what a restore reads them from (plugin › History, Files of a step). */
+  readonly files: KeptFiles;
+  /** Whose the images of the canvas are. */
+  readonly canvas: CanvasOwner;
+  /** Whether all that made `cell` may be read as `scope` too. */
+  mayRead(cell: StateObjectCell, scope: RunScope): boolean;
+  /** Who reads and what ends it: set once by the feature's `init`. */
+  reads: SecurityReads | undefined;
   /** Wraps the manager every read goes through. */
   wrap(manager: AssetManager): PolicyAssetManager;
   /**
    * The scope an open of a file reads in: its unknown hosts asked once (`unknownHosts: 'ask'`), before anything
-   * changes; cancelled, nothing opens (`host-unconfirmed`).
+   * changes; answered no, or with nobody to ask, it throws (`host-unconfirmed`) and nothing opens.
    */
   fileScope(
     locations: readonly { location: string; what: string }[],
     options?: { file?: string; signal?: AbortSignal },
-  ): Promise<RunScope | { cancelled: true }>;
+  ): Promise<RunScope>;
   dispose(): void;
 }
 
@@ -87,9 +112,21 @@ export function createSecurity(options: {
   const { defaults, context } = securityInForce(options.config);
   const policy = readPolicy(defaults, context, blobs, archives);
   const hostsPrompt = new HostsPromptModel();
+  const grants = new ReadGrants();
+  const scope = () => readScopeOf(options.scope?.());
+  const canvas = new CanvasOwner(scope);
   let assets: PolicyAssetManager | undefined;
-  return {
+  const names = new AddressNames();
+  const files = new KeptFiles(() => assets, grants, names);
+  const part: SecurityPart = {
     hostsPrompt,
+    names,
+    grants,
+    files,
+    canvas,
+    mayRead: ({ transform }, s) =>
+      !transform.params || grants.readBy(transform.params).every((url) => policy.judge(url, readScopeOf(s)!).allowed),
+    reads: undefined,
     blobs,
     archives,
     get assets() {
@@ -97,7 +134,11 @@ export function createSecurity(options: {
     },
     wrap(manager) {
       assets = policyAssetManager(manager, policy, {
-        scope: () => readScopeOf(options.scope?.()),
+        scope,
+        canvas,
+        signals: (bound) => part.reads?.signals(bound) ?? [],
+        grants: { of: grants, reader: () => part.reads?.reader() },
+        again: (asset, key) => files.again(asset, key),
         ...(options.report ? { onRefused: (r: SecurityRefusal) => options.report!(refusalIssue(r)) } : {}),
       });
       return assets;
@@ -108,12 +149,16 @@ export function createSecurity(options: {
         ...(o.file !== undefined ? { file: redactLocation(o.file) } : {}),
         ...(o.signal ? { signal: o.signal } : {}),
       });
-      return 'cancelled' in answer ? answer : { origin: 'file', allowedHosts: answer.allowed };
+      if ('allowed' in answer) return { origin: 'file', allowedHosts: answer.allowed };
+      const names = hosts.map((h) => h.host);
+      const message = answer.unasked ? unaskedWhy(names, context) : 'Nothing opened: its hosts were not allowed';
+      throw codedError('struct.security.host-unconfirmed', message);
     },
     dispose() {
       hostsPrompt.dispose();
     },
   };
+  return part;
 }
 
 /**
@@ -137,6 +182,10 @@ const Parts = new WeakMap<StructPluginConfig, SecurityPart>();
 export function securityPartOf(config: StructPluginConfig): SecurityPart | undefined {
   return Parts.get(config);
 }
+
+/** What an address is called in this plugin: `locationName`, numbered where another has the same. */
+export const addressName = (config: StructPluginConfig, address: string): string =>
+  securityPartOf(config)?.names.of(address) ?? locationName(address);
 
 export const Security: StructFeature = {
   id: 'security',
@@ -163,12 +212,25 @@ export const Security: StructFeature = {
     // each run reads through the policy as its own scope: a view run beside a lane is judged as itself
     const assets = part.assets!;
     const offAssets = ctx.runs.scopeAssets((scope) => assets.forScope(readScopeOf(scope)!));
+    const offFiles = ctx.runs.keepFiles(part.files);
+    // the engine's reads: whose cell, and what ends them (plugin › Security › Reads again)
+    const { data } = ctx.engine.state;
+    part.reads = { signals: (bound) => ctx.runs.signals(bound), reader: () => data.evaluating };
+    const evaluated = data.events.cell.stateUpdated.subscribe((e) => part.grants.evaluated(e.cell));
+    // a step's canvas, a transition's frame, whoever has it written and when (plugin › Security › The canvas's images)
+    const written = ctx.engine.state.snapshotCanvas.subscribe((canvas) => {
+      const background = backgroundOf(canvas);
+      if (background) part.canvas.show(background);
+    });
     // the engine's own `fetch` through the same manager: judged as any read (plugin › Security › Policy)
     const unroute = routeEngineFetch(ctx.engine);
     return () => {
+      evaluated.unsubscribe();
+      written.unsubscribe();
       unroute();
       offGuard();
       offAssets();
+      offFiles();
       part.dispose();
       Parts.delete(ctx.config);
     };

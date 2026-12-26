@@ -7,6 +7,7 @@
 // What the state tree page's tests share (viewer › State tree): cells that fail on demand, and a fake tree of any size
 // (a failed cell stays only from outside a command, and a long tree is the page's, not the engine's, to show).
 
+import { Transactions } from '@molstar/ui/commands/transactions';
 import { State as Reactive } from '@molstar/core/reactive';
 import { StateObject, StateTransformer } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
@@ -57,8 +58,30 @@ export const Broken = StateTransformer.create<Leaf, Leaf, { n: number }>('struct
 });
 
 type Engine = {
-  build(): { toRoot(): { apply(t: unknown, p: object): { ref: string } }; commit(): Promise<void> };
+  build(): {
+    toRoot(): { apply(t: unknown, p: object): { ref: string } };
+    delete(ref: string): unknown;
+    commit(): Promise<void>;
+  };
 };
+
+/** `n` cells at the root, made by the engine in one build; returned with what removes them. */
+export async function manyCells(plugin: StructPlugin, n: number) {
+  const { engine } = (plugin as unknown as { host: { engine: Engine } }).host;
+  const add = engine.build();
+  const refs = Array.from({ length: n }, (_, i) => add.toRoot().apply(Holder, { n: i }).ref);
+  await add.commit();
+  await plugin.settle();
+  return {
+    refs,
+    async remove() {
+      const b = engine.build();
+      for (const ref of refs) b.delete(ref);
+      await b.commit();
+      await plugin.settle();
+    },
+  };
+}
 
 /**
  * A failed cell, as a run that completed leaves one: built by the engine outside a command (a command's failed apply
@@ -121,9 +144,12 @@ export function fakeHost(n: number) {
           return out;
         },
         get: (r: string) => byRef.get(r),
+        has: (r: string) => byRef.has(r),
       },
     },
     commands: {
+      offers: () => true,
+      transactions: new Transactions({ endGesture: () => {} }),
       run: async (id: string) => ({
         ok: true,
         value:

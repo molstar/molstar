@@ -16,33 +16,38 @@ import { ColorLists } from '@molstar/core/util/color/lists';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { PresetsButton } from '@molstar/ui/forms/params/presets';
 import { Button } from '@molstar/ui/components/button/button';
-import { ColorPicker } from '@molstar/ui/components/color/color-picker';
+import { ViewContent } from '@molstar/ui/components/content/view-content';
+import type { ContentState } from '@molstar/ui/components/content/content-state';
 import { type LevelUnit, LevelUnits } from '../../parts/iso-level/units.js';
 import { IsoLevelControl } from '../../parts/iso-level/iso-level.js';
-import type { FieldGesture } from '@molstar/ui/components/field/field-binding';
-import { FormGroup, FormGroupSection } from '@molstar/ui/components/field/row';
+import { FormGroup } from '@molstar/ui/components/field/row';
 import { ParamsForm } from '@molstar/ui/forms/params/params-form';
-import { Popover } from '@molstar/ui/components/popover/popover';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
 import { Skeleton } from '@molstar/ui/components/skeleton/skeleton';
-import { ColorTile } from '@molstar/ui/components/swatches/swatches';
+import { ColorButton } from '@molstar/ui/components/swatches/color-button';
 import { TextInput } from '@molstar/ui/components/text-input/text-input';
 import { TransferFunction, type TransferPalette } from '@molstar/ui/components/transfer-function/transfer-function';
 import { For, onCleanup, Show, watch } from '@molstar/ui/dom';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
-import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
 import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
 import { ViewRow } from '@molstar/ui/components/view/row';
 import type { IconOrNode } from '@molstar/ui/components/icon/icon';
 import type { Ref, StructResult } from '@molstar/struct-plugin';
-import { Eye } from '../scene/scene-eye.js';
 import type { NodeInspector } from '../scene/scene-inspector.js';
-import { type Axis, DensityModel, type DensityGroup, VolumeReprModel, volumeFacts } from './volume-inspector.js';
+import {
+  type Axis,
+  DensityModel,
+  type DensityGroup,
+  densityWords,
+  VolumeReprModel,
+  volumeFacts,
+} from './volume-inspector.js';
+import { serviceWords } from './volume-words.js';
 import type { DensityRows } from './density-rows.js';
 import type { VolumeRows } from './volume-rows.js';
-import { hexOf } from './volume-words.js';
+import type { EditRunOptions } from '../run-options.js';
 
-type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
+type Run = (id: string, args?: object, options?: EditRunOptions) => Promise<StructResult>;
 
 const AxisOptions = [
   { value: 'x' as Axis, label: 'X' },
@@ -56,37 +61,6 @@ const Palettes: readonly TransferPalette[] = Object.values(ColorLists).map((l) =
   colors: l.list.map((e) => (Array.isArray(e) ? e[0] : e) as number),
   sequential: l.type !== 'qualitative',
 }));
-
-/** A color tile that opens the color picker in place (a popover under it). */
-function PickedColor(props: {
-  colors: ReadonlyState<readonly string[]>;
-  value: ReadonlyState<number>;
-  onChange(c: number): void;
-  /** The color's edit: a drag across the picker one step (field §3). */
-  gesture: FieldGesture;
-  label: string;
-}) {
-  const open = new State<HTMLElement | undefined>(undefined);
-  return (
-    <>
-      <ColorTile
-        colors={props.colors}
-        label={props.label}
-        expanded={derive(open, (a) => !!a)}
-        onClick={(e) => open.set(open.value ? undefined : (e.currentTarget as HTMLElement))}
-      />
-      <Show when={open}>
-        {(anchor) => (
-          <Popover anchor={anchor} onClose={() => open.set(undefined)} title={props.label} align="start">
-            <div class="msui-block">
-              <ColorPicker value={props.value} onChange={props.onChange} gesture={props.gesture} />
-            </div>
-          </Popover>
-        )}
-      </Show>
-    </>
-  );
-}
 
 /** A slice's plane: Axis (X | Y | Z) and Position (a slider and a field, of the grid's planes along it). */
 function SlicePlane(props: { m: VolumeReprModel }) {
@@ -207,7 +181,7 @@ function Level(props: { m: VolumeReprModel }) {
           <div data-volume-level="">
             <LevelRow
               icon={
-                <PickedColor
+                <ColorButton
                   colors={m.tile}
                   label="Color"
                   value={m.i.uniform}
@@ -278,40 +252,69 @@ export function VolumeFacts(props: { id: Ref; rows: VolumeRows }) {
   );
 }
 
-/** A streamed channel: where it streams from; its settings are its Density's. */
-export function ChannelFacts(props: { structure: Ref | undefined; rows: DensityRows; openDensity(): void }) {
-  const state = derive(props.rows.streamState, (s) => (props.structure ? s.get(props.structure) : undefined));
+/**
+ * A streamed channel's inspector (viewer › Volume › Density): its level on its values' histogram (the group's other
+ * level quiet), its color, opacity and wireframe (its eye is the header's), where it streams from, and a line to what
+ * its Density sets.
+ */
+export function ChannelView(props: { structure: Ref; id: Ref; rows: DensityRows; openDensity(): void }) {
+  const m = new DensityModel(props.rows, props.structure);
+  const name = derive(m.state, (s) => s?.channels.find((c) => c.ref === props.id)?.name);
   return (
-    <ViewStack gap="blocks">
-      <div class="msui-block" data-volume-facts="">
-        <span class="msui-label">
-          {derive(state, (s) => (s ? `Streamed from ${s.server ?? 'the server'} · ${s.entry ?? ''}` : ''))}
-        </span>
-      </div>
-      <div class="msui-block">
-        <Button size="sm" onClick={() => props.openDensity()}>
-          Edit streaming in Density
-        </Button>
-      </div>
+    <ViewStack gap="sections">
+      <For each={derive(name, (n) => (n ? [n] : []))} by={(n) => n}>
+        {(n) => (
+          <>
+            <For each={derive(m.groupKeys, () => m.groupFor(n) ?? [])} by={(k) => k}>
+              {(k) => <DensityLevels m={m} group={m.groupOf(k)!} only={n} />}
+            </For>
+            <ChannelForm m={m} name={n} />
+          </>
+        )}
+      </For>
+      <ViewStack gap="blocks">
+        <div class="msui-block" data-volume-facts="">
+          <span class="msui-label" data-tip={derive(m.state, (s) => s?.server)}>
+            {derive(m.state, (s) => (s ? `Streamed from ${serviceWords(s.server)} · ${s.entry ?? ''}` : ''))}
+          </span>
+        </div>
+        <div class="msui-block">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon="cloud"
+            title="The region, the detail and every level"
+            data-density-open=""
+            onClick={() => props.openDensity()}
+          >
+            {derive(m.state, (s) => `Density: ${densityWords(s)} ›`)}
+          </Button>
+        </div>
+      </ViewStack>
     </ViewStack>
   );
 }
 
 /**
  * A group's levels over its values' axis (the region's histogram in the well): the channels' markers, a drag one run at
- * its release; then a row per channel with its level's field (a map's level row's).
+ * its release; then a row per channel with its level's field (a map's level row's). `only`: one channel's own, the
+ * others' markers quiet and held.
  */
-function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
-  const { m, group } = props;
+function DensityLevels(props: { m: DensityModel; group: DensityGroup; only?: string }) {
+  const { m, group, only } = props;
   return (
     <ViewStack gap="blocks">
       <IsoLevelControl
         title={group.label}
         stats={group.stats}
         histogram={m.histogramOf(group)}
-        levels={m.levelsOf(group)}
+        levels={m.levelsOf(group, only)}
         unit={m.unit}
-        onChange={(id, value) => m.moveLevel(id, value)}
+        // the unit is every level's: one switch, on the first histogram
+        unitSwitch={only !== undefined || derive(m.groupKeys, (keys) => m.groupOf(keys[0])?.label === group.label)}
+        onChange={(id, value) => {
+          if (only === undefined || id === only) m.moveLevel(id, value);
+        }}
         gesture={{
           begin: () => {},
           commit: () => void m.commitLevels(group),
@@ -319,21 +322,13 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
         }}
       />
       <div data-volume-level="">
-        {group.channels.map((c) => {
-          const color = m.colorOf(c.name);
-          const edit = m.colorEdit(c.name);
-          return (
+        {group.channels
+          .filter((c) => only === undefined || c.name === only)
+          .map((c) => (
             <LevelRow
-              icon={
-                <PickedColor
-                  colors={derive(color, (x) => (x === undefined ? [] : [hexOf(x)]))}
-                  label={`Color of ${c.label}`}
-                  value={derive(color, (x) => x ?? 0)}
-                  onChange={edit.set}
-                  gesture={edit.gesture}
-                />
-              }
-              label={c.label}
+              icon={<ColorButton label={`Color of ${c.label}`} {...m.colorField(c.name)} />}
+              // one channel's alone: its name is the histogram's title already
+              label={only === undefined && group.channels.length > 1 ? c.label : 'Level'}
               field={`${c.label} level`}
               text={m.levelText(c.name)}
               other={m.otherUnit(c.name)}
@@ -341,8 +336,7 @@ function DensityLevels(props: { m: DensityModel; group: DensityGroup }) {
               setText={(raw) => m.setLevelText(c.name, raw)}
               channel={c.name}
             />
-          );
-        })}
+          ))}
       </div>
     </ViewStack>
   );
@@ -356,99 +350,46 @@ function ChannelForm(props: { m: DensityModel; name: string }) {
   const { m, name } = props;
   const form = m.channelForm(name);
   watch([m.channel(name)], () => m.loadChannel(name));
-  const label = m.channel(name).value?.label ?? name;
   return (
-    <FormGroupSection label={label} data={{ 'density-channel': name }}>
+    <div data-density-channel={name} style="display: grid;">
       <ParamsForm form={form} units={{ level: 'σ' }} />
-    </FormGroupSection>
+    </div>
   );
 }
 
 /**
- * The structure's Density (viewer › Volume › Density): its eye in the pinned header; off, said with Turn on; failed,
- * why with Retry; waiting, said in the histogram's place (EC-116); on, the form and the channels.
+ * The structure's Density under its header (viewer › Volume › Density): off or none, said (why it failed, turning it on
+ * and Retry are the header's); on, the region and the levels.
  */
-export function DensityView(props: { structure: Ref; rows: DensityRows }) {
+export function DensityBody(props: { structure: Ref; rows: DensityRows }) {
   const m = new DensityModel(props.rows, props.structure);
-  const on = derive(m.state, (s) => !!s?.on);
-  const header = (
-    <div>
-      <ViewRow
-        icon="cloud"
-        label="Density"
-        description="Density streaming"
-        trailing={
-          // Scene's eye, as the Density row's: one name, pressed while streaming (ui's styles §10, an eye)
-          <Eye visible={on} name="Density" onClick={() => void m.toggle()} />
-        }
-      />
-    </div>
-  );
-  const body = derive([m.state, m.failure], (s, failure) =>
-    failure !== undefined ? 'failed' : !s ? 'reading' : !s.on ? (s.offered ? 'off' : 'none') : 'on',
-  );
+  const failed = derive(props.rows.why(props.structure), (why) => why !== undefined);
+  const content = derive([m.state, m.starting], (s, starting): ContentState<true> => {
+    if (starting) return { state: 'loading', what: 'Fetching the density…' };
+    if (!s) return { state: 'loading' };
+    if (s.on) return { state: 'ready', value: true };
+    return s.offered
+      ? { state: 'off', offer: 'Streaming is off. The map around what is focused, streamed from the volume server.' }
+      : { state: 'unavailable', why: 'This structure has no density to stream.' };
+  });
   return (
-    <PinnedHeader header={header}>
-      <For each={derive(body, (b) => [b])} by={(b) => b}>
-        {(b) => {
-          if (b === 'reading') return <span />;
-          if (b === 'failed')
-            return (
-              <ViewEmpty
-                action={
-                  <Button size="sm" onClick={() => void m.retry()}>
-                    Retry
-                  </Button>
-                }
-              >
-                {derive(m.failure, (f) => `Streaming failed: ${f ?? ''}`)}
-              </ViewEmpty>
-            );
-          if (b === 'none') return <ViewEmpty>This structure has no density to stream.</ViewEmpty>;
-          if (b === 'off')
-            return (
-              <ViewEmpty
-                action={
-                  <Button size="sm" onClick={() => void m.toggle()}>
-                    Stream density
-                  </Button>
-                }
-              >
-                Streaming is off.
-              </ViewEmpty>
-            );
-          return <DensityOn m={m} />;
-        }}
-      </For>
-    </PinnedHeader>
+    <Show when={derive(failed, (f) => !f)}>
+      {() => <ViewContent state={content}>{() => <DensityOn m={m} rows={props.rows} />}</ViewContent>}
+    </Show>
   );
 }
 
-function DensityOn(props: { m: DensityModel }) {
+function DensityOn(props: { m: DensityModel; rows: DensityRows }) {
   const { m } = props;
   const form = m.formFor(m.state.value!);
   watch([m.state], () => {
     const s = m.state.value;
     if (s?.on) form.load({ view: s.view ?? 'auto', radius: s.radius ?? 5, detail: s.detail ?? 0 } as never);
   });
+  const boxifying = props.rows.boxifying(m.structure);
   const waiting = derive(m.state, (s) => s?.state === 'waiting');
   return (
     <ViewStack gap="sections">
-      <FormGroup>
-        <ParamsForm form={form} units={{ radius: 'Å' }} />
-        <Show when={m.canBoxify}>
-          {() => (
-            <Button
-              size="sm"
-              data-density-boxify=""
-              title="Keep the region streamed now, whatever the focus does next"
-              onClick={() => void m.boxify()}
-            >
-              Make the box permanent
-            </Button>
-          )}
-        </Show>
-      </FormGroup>
       <Show
         when={waiting}
         fallback={() => (
@@ -469,10 +410,20 @@ function DensityOn(props: { m: DensityModel }) {
           </div>
         )}
       </Show>
+      {/* what is changed most first (the levels), then the region streamed */}
       <FormGroup>
-        <For each={m.channelNames} by={(n) => n}>
-          {(n) => <ChannelForm m={m} name={n} />}
-        </For>
+        <ParamsForm form={form} units={{ radius: 'Å' }} />
+        <Show when={m.canBoxify}>
+          {() => (
+            <Button
+              size="sm"
+              data-density-boxify=""
+              title="Keep the region streamed now, whatever the focus does next"
+              action={boxifying}
+              labelled
+            />
+          )}
+        </Show>
       </FormGroup>
     </ViewStack>
   );

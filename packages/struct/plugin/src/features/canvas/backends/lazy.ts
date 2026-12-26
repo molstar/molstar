@@ -33,6 +33,7 @@ export const LazyWebGPU: CanvasBackend = {
   id: 'webgpu',
   named: [lazy('webgpu', hasWebGPU, async () => (await webgpu()).named[0])],
   auto: [lazy('webgpu', hasWebGPU, async () => (await webgpu()).auto![0])],
+  request: webgpu,
 };
 export const LazyWebGL: CanvasBackend = {
   id: 'webgl',
@@ -40,6 +41,7 @@ export const LazyWebGL: CanvasBackend = {
     lazy('webgl2', has('WebGL2RenderingContext'), async () => (await webgl()).named[0]),
     lazy('webgl', has('WebGLRenderingContext'), async () => (await webgl()).named[1]),
   ],
+  request: webgl,
 };
 
 /**

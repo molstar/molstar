@@ -5,8 +5,10 @@
  */
 
 // `representation.hide` and `representation.show` (plugin › Scene › Commands, Hide and show): a transparency layer over
-// the target, one step each; show takes back the hide at the target's place, else clears the part a wider hide covers.
+// the target, one step each; show takes the hides back, a wider one from the target alone.
 
+import { StructureElement } from '@molstar/model/model/structure/structure/element';
+import { StructureProperties } from '@molstar/model/model/structure/structure/properties';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   clearScene,
@@ -37,6 +39,28 @@ afterEach(async () => {
 const layers = (s = one.structure) =>
   p.models.looks.layers(s).value.map(({ kind, value, target }) => ({ kind, value, target }));
 const tree = () => JSON.stringify(p.engine.state.data.tree.toJSON?.() ?? [...p.engine.state.data.cells.keys()]);
+/** The transparency drawn at last on a residue of the cartoon; undefined: none said. */
+const seen = (residue: number) => {
+  const structure = p.models.scene.structureData(one.structure)!;
+  let value: number | undefined;
+  for (const c of p.engine.state.data.tree.children.get(one.cartoon)?.values() ?? []) {
+    const { params, transformer } = p.engine.state.data.cells.get(c)!.transform;
+    if (!transformer.definition.name.startsWith('transparency')) continue;
+    for (const l of (params as { layers: { value: number; bundle: StructureElement.Bundle }[] }).layers) {
+      const loc = StructureElement.Location.create(structure);
+      let is = false;
+      StructureElement.Loci.forEachLocation(
+        StructureElement.Bundle.toLoci(l.bundle, structure),
+        (x) => {
+          is ||= StructureProperties.residue.auth_seq_id(x) === residue;
+        },
+        loc,
+      );
+      if (is) value = l.value;
+    }
+  }
+  return value;
+};
 const steps = () => p.models.history.steps.value.length;
 
 describe('representation.hide and representation.show', () => {
@@ -71,10 +95,33 @@ describe('representation.hide and representation.show', () => {
     expect((await p.run('representation.show', { target: 'ligand' })).changed).toBe(false);
   });
 
-  it('show inside a wider hide clears that part with a clear layer', async () => {
+  it('show inside a wider hide takes that part out of the hide', async () => {
     await p.run('representation.hide', { target: 'A:1-50' });
     await p.run('representation.show', { target: 'A:10-20' });
-    expect(layers().map((l) => l.value)).toEqual([1, 'clear']);
+    expect(layers().map((l) => l.value)).toEqual([1]);
+    expect(seen(12)).toBeUndefined();
+    expect(seen(9)).toBe(1);
+  });
+
+  it("showing gives back what was there before the hide: a person's transparency, part by part", async () => {
+    const add = (target: string, value: number) =>
+      p.run('representation.add-layer', { target, kind: 'transparency', value });
+    await add('A:45-60', 0.5);
+    await p.run('representation.hide', { target: 'polymer' });
+    expect([seen(50), seen(20)]).toEqual([1, 1]);
+    await p.run('representation.show', { target: 'A:45-60' });
+    expect([seen(50), seen(20)]).toEqual([0.5, 1]);
+    // of a second part, and one that reaches out of what was shown already
+    await p.run('representation.show', { target: 'A:18-22' });
+    await p.run('representation.show', { target: 'A:40-46' });
+    expect([seen(50), seen(45), seen(42), seen(20), seen(30)]).toEqual([0.5, 0.5, undefined, undefined, 1]);
+    // hidden again as a whole, then a part, then the rest: as it was
+    await p.run('representation.hide', { target: 'polymer' });
+    expect([seen(50), seen(20), seen(30)]).toEqual([1, 1, 1]);
+    await p.run('representation.hide', { target: 'A:50' });
+    await p.run('representation.show', { target: 'polymer' });
+    expect(layers().map((l) => l.value)).toEqual([0.5]);
+    expect((await p.run('representation.show', { target: 'polymer' })).changed).toBe(false);
   });
 
   it('an empty target is refused and changes nothing', async () => {

@@ -22,6 +22,7 @@ import type { Ref } from '../../models/scene-types.js';
 import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
+import { lookLevelOf } from '../look/look-defaults.js';
 import type { LookEffect } from '../canvas/look.js';
 import { patchLook } from '../canvas/look.js';
 import type { CanvasModel } from '../canvas/model.js';
@@ -118,10 +119,10 @@ export class ClippingModel {
               Array.isArray(v) && v.length ? undefined : 'That is all the cut is on: remove the cut instead',
           }
         : {}),
-      send: (value, { gesture }) =>
+      send: (value, { gesture, signal }) =>
         field === 'drawing'
-          ? ports.commands().run('clipping.show-cut', { ref, on: true, options: value }, { gesture })
-          : ports.commands().run('clipping.update', { ref, params: { [field]: value } }, { gesture }),
+          ? ports.commands().run('clipping.show-cut', { ref, on: true, options: value }, { gesture, signal })
+          : ports.commands().run('clipping.update', { ref, params: { [field]: value } }, { gesture, signal }),
     });
   }
 
@@ -232,6 +233,9 @@ export function settingsCommand(
     params: () => ClipSettingsParams,
     async run(args) {
       const now = settingsOf(ctx, model);
+      // (the person's, also where a session set them so already)
+      const { variant, solidSurface } = args;
+      lookLevelOf(engine)?.sets(solidSurface === undefined ? {} : { solidSurface }, variant ? { variant } : {});
       const changed: ClipSettingsPatch = {};
       for (const [k, v] of Object.entries(args)) {
         if (v !== undefined && now[k as keyof ClipSettings] !== v) (changed as Record<string, unknown>)[k] = v;

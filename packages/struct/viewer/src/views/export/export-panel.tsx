@@ -9,7 +9,7 @@
 
 // The Export view (viewer › Export): the Export tab, its sections as expandable wells: Image & animation (the
 // strip, the preview with the dashed crop box and Auto-crop, the options' one form, the footer's output line, Copy and
-// Download), Camera (v5's facts, copy as MolViewSpec), Session & state, Upload to the state
+// Export image), Camera (v5's facts, copy as MolViewSpec), Session & state, Upload to the state
 // server, Geometry, Models; extensions' `export` sections after. Each action a command; what it did in the status line.
 // A chunk of its own (`export-view.ts`): the app's start carries none of it.
 
@@ -17,6 +17,7 @@ import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { OwnAction } from '@molstar/ui/components/action/action';
 import { ActionFooter } from '@molstar/ui/components/action-footer/action-footer';
 import { Button } from '@molstar/ui/components/button/button';
+import { Pending } from '@molstar/ui/components/button/pending';
 import { Crop } from '@molstar/ui/components/crop/crop';
 import { Expandable, ExpandableList } from '@molstar/ui/components/expandable/expandable';
 import { FormGroup } from '@molstar/ui/components/field/row';
@@ -24,15 +25,17 @@ import { ParamsForm } from '@molstar/ui/forms/params/params-form';
 import { segmentedFits } from '@molstar/ui/components/segmented/fits';
 import type { IconName } from '@molstar/ui/components/icon/icon';
 import { Segmented } from '@molstar/ui/components/segmented/segmented';
-import { type Child, domView, effect, For, onActive, onCleanup, Show } from '@molstar/ui/dom';
+import { type Child, domView, effect, For, onActive, onAsked, onCleanup, Show } from '@molstar/ui/dom';
 import { SectionList } from '@molstar/ui/shell/section-list';
 import { ViewEmpty, ViewStack } from '@molstar/ui/components/view/blocks';
-import { ViewHost } from '@molstar/ui/shell/view-frame';
+import type { ShellViewContext } from '@molstar/ui/shell/shell-model';
+import { ViewHost } from '@molstar/ui/shell/view-host';
 import { cropStyle } from '@molstar/ui/picture/crop-box';
 import type { PictureFormatId } from '@molstar/ui/picture/format';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { defineStyles } from '@molstar/ui/styles/registry';
-import type { ExportOutputContext, StructViewContext } from '../../spec.js';
+import type { ExportOutputContext } from '../../spec.js';
+import type { PanelContext } from '../../panels/panel.js';
 import { ViewerRoot } from '../../root.js';
 import { FactList, FactRow } from '@molstar/ui/components/field/fact-row';
 import { ChoiceRow } from '@molstar/ui/components/field/choice-row';
@@ -130,7 +133,7 @@ export function imageFormats(doc: Document | undefined = globalThis.document): P
 }
 
 /** A section's open state kept for the session (the shell's per view). */
-function opened(ctx: StructViewContext, id: string, first: boolean) {
+function opened(ctx: PanelContext, id: string, first: boolean) {
   const open = new State(ctx.shell.sectionOpen(ctx.ref, id) ?? first);
   return { open, onToggle: (o: boolean) => ctx.shell.setSectionOpen(ctx.ref, id, o) };
 }
@@ -153,6 +156,8 @@ export function Preview(props: { model: ExportImageModel; image: ReadonlyState<s
     return `aspect-ratio: ${img.width} / ${img.height}; width: min(100%, calc(${PreviewMostHeight} * ${ratio}))`;
   });
   const off = derive(model.autoCrop, (on) => !on);
+  // it waits for the preview to settle
+  const crop = new Pending().action('crop', { label: 'Crop', run: () => model.cropToContent() });
   return (
     <div class="msui-block" style="display: grid; gap: var(--msui-space-1);">
       <div data-export-well="">
@@ -177,13 +182,7 @@ export function Preview(props: { model: ExportImageModel; image: ReadonlyState<s
           {derive(model.autoCrop, (on) => `Auto-crop ${on ? 'On' : 'Off'}`)}
         </Button>
         <span data-export-spacer="" />
-        <Show when={off}>
-          {() => (
-            <Button size="xs" onClick={() => void model.cropToContent()}>
-              Crop
-            </Button>
-          )}
-        </Show>
+        <Show when={off}>{() => <Button size="xs" action={crop} labelled />}</Show>
         <Show when={model.cropped}>
           {() => (
             <Button size="xs" onClick={() => model.resetCrop()}>
@@ -201,13 +200,15 @@ export function Preview(props: { model: ExportImageModel; image: ReadonlyState<s
  * Outputs) for every output, then the image's own options and footer, or with `export-output` parts (an animation)
  * the Image | … switch over them and each output's view below the frame.
  */
-function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
+function ImageSection(props: { ctx: PanelContext; model: ExportImageModel; act: Act }) {
   const { ctx, model } = props;
   const outputs = ctx.shell.sections('export-output');
   // the picked output's part, none for the image (nor for a part no longer there)
   const picked = derive([model.mode, outputs], (m, o) => o.find((s) => s.id === m));
   effect(outputs, (o) => model.offerOutputs(o.map((s) => s.id)));
-  const outputCtx: ExportOutputContext = { ...ctx, exportFrame: model.frameForm };
+  const outputCtx: PanelContext & ExportOutputContext = Object.assign(Object.create(ctx) as PanelContext, {
+    exportFrame: model.frameForm,
+  });
   return (
     <ViewStack>
       <Show when={derive(outputs, (o) => (o.length ? o : undefined))}>
@@ -218,7 +219,9 @@ function ImageSection(props: { ctx: StructViewContext; model: ExportImageModel; 
       <SharedFrame model={model} />
       <Show when={derive(picked, (p) => !p)}>{() => <ImageBody {...props} />}</Show>
       {/* the output's view draws the frame's rows on its form's columns (`ExportOutputContext.exportFrame`) */}
-      <Show when={picked}>{(part) => <ViewHost renderer={part.render} ctx={outputCtx} />}</Show>
+      <Show when={picked}>
+        {(part) => <ViewHost renderer={part.render} ctx={outputCtx as unknown as ShellViewContext} />}
+      </Show>
     </ViewStack>
   );
 }
@@ -286,18 +289,25 @@ function SharedFrame(props: { model: ExportImageModel }) {
   return <Preview model={model} image={image} />;
 }
 
-/** The image's own options (Format, Transparent, Name, the path tracer's) and its footer (Download, Copy). */
-function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say: (t: string) => void }) {
+/** The image's own options (Format, Transparent, Name, the path tracer's) and its footer (Export image, Copy). */
+function ImageBody(props: { ctx: PanelContext; model: ExportImageModel; act: Act }) {
   const { model } = props;
   effect(model.request, () => void model.check());
-  const run = (f: () => Promise<string>) => () => void saying(props.say, f);
+  const image = props.act('image', { label: 'Export image', reason: model.reason }, () => model.download());
+  // the clipboard takes an item made while the press lasts (Safari): no wait for its paint
+  const copy = props.act(
+    'copy',
+    { label: 'Copy' },
+    () => model.copy(),
+    () => undefined,
+  );
   return (
     <ViewStack>
       <Show when={model.copyFallback}>
         {(png) => (
           <div data-export-copy-fallback="">
             <p class="msui-muted" data-export-note="">
-              No clipboard for images here: copy the image by hand (right-click, Copy image), or Download.
+              No clipboard for images here: copy the image by hand (right-click, Copy image), or export it.
             </p>
             <img src={pngDataUrl(png)} alt="The image to copy" />
             <Button size="sm" onClick={() => model.copyFallback.set(undefined)}>
@@ -310,19 +320,21 @@ function ImageBody(props: { ctx: StructViewContext; model: ExportImageModel; say
         <ParamsForm form={model.frameForm} />
         <ParamsForm form={model.imageForm} />
       </FormGroup>
-      <ActionFooter
-        action={{ label: 'Download', reason: model.reason, run: run(() => model.download()) }}
-        info={model.output}
-        secondary={{ label: 'Copy', run: run(() => model.copy()) }}
-      />
+      <ActionFooter action={image} info={model.output} secondary={copy} />
     </ViewStack>
   );
 }
 
-function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; say: (t: string) => void }) {
+function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; act: Act }) {
   const { plugin, files } = props;
   const camera = (plugin.models as unknown as { camera?: { view(id: string): ReadonlyState<never> } }).camera;
   const facts = camera ? derive(camera.view('main'), (c) => cameraFacts(c)) : undefined;
+  const copy = props.act(
+    'camera',
+    { label: 'Copy MVS camera' },
+    async () => (facts ? files.copyCamera(facts.value.mvs) : ''),
+    () => undefined,
+  );
   return (
     <ViewStack>
       {facts ? (
@@ -333,13 +345,22 @@ function CameraSection(props: { plugin: StructPlugin; files: ExportFilesModel; s
         </FactList>
       ) : null}
       <div data-export-camera-actions="">
-        <Button size="sm" onClick={() => facts && void files.copyCamera(facts.value.mvs).then(props.say)}>
-          Copy MVS camera
-        </Button>
+        <Button size="sm" action={copy} labelled />
       </div>
     </ViewStack>
   );
 }
+
+/**
+ * An action of the panel's (ui action §5): at work from its press until what it makes is saved or copied, no second one
+ * meanwhile (a file twice); what it did, or why it failed, said in the status line.
+ */
+type Act = (
+  key: string,
+  look: Pick<OwnAction, 'label' | 'reason'>,
+  run: () => Promise<string>,
+  painted?: () => Promise<void> | undefined,
+) => OwnAction;
 
 /** A section's action through a command, greyed with the command's reason. */
 function Action(props: {
@@ -347,14 +368,14 @@ function Action(props: {
   command: string;
   label: string;
   run: () => Promise<string>;
-  say: (t: string) => void;
+  act: Act;
   secondary?: OwnAction;
   info?: string;
 }) {
   const reason = props.files.reasonOf(props.command);
   return (
     <ActionFooter
-      action={{ label: props.label, reason, run: () => void saying(props.say, props.run) }}
+      action={props.act(props.command, { label: props.label, reason }, props.run)}
       {...(props.secondary ? { secondary: props.secondary } : {})}
       {...(props.info ? { info: props.info } : {})}
     />
@@ -362,7 +383,7 @@ function Action(props: {
 }
 
 function Section(props: {
-  ctx: StructViewContext;
+  ctx: PanelContext;
   id: string;
   title: string | ReadonlyState<string>;
   first?: boolean;
@@ -381,17 +402,26 @@ function Section(props: {
     </Expandable>
   ) as HTMLElement;
   el.setAttribute('data-section', props.id);
+  // shown at it (`view.open`'s `section`), as an added section
+  onAsked(props.ctx.focus, (f) => {
+    if (f !== props.id) return;
+    o.open.set(true);
+    queueMicrotask(() => el.scrollIntoView?.({ block: 'nearest' }));
+  });
   return el;
 }
 
-export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
+export const ExportPanel = domView<PanelContext>(({ ctx }) => {
   const { plugin, viewer } = ctx;
   const ports = browserPorts();
   const say = (t: string) => viewer.status.post(t);
+  const pending = new Pending();
+  const act: Act = (key, look, run, painted) => pending.action(key, { ...look, run: () => saying(say, run) }, painted);
   const maxWaitMs = viewer.spec.export?.frame?.maxWaitMs;
   const image = new ExportImageModel(plugin, ports, {
     formats: imageFormats(),
     ...(maxWaitMs !== undefined ? { maxWaitMs } : {}),
+    ...(viewer.spec.export?.image ? { start: viewer.spec.export.image } : {}),
   });
   onCleanup(() => image.dispose());
   // `view.export { output }` (its subject): that output picked (the command menu's "Export a video…")
@@ -403,19 +433,23 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
   onCleanup(ctx.subject.listen(pick));
   const files = new ExportFilesModel(plugin, ports);
   const has = (id: string) => plugin.commands.get(id) !== undefined;
-  return (
-    <ExpandableList>
+  const sections = {
+    image: () => (
       <Section
         ctx={ctx}
         id="image"
         title={derive(ctx.shell.sections('export-output'), (o) => outputsTitle(o.map((s) => s.title)))}
         first
       >
-        {() => <ImageSection ctx={ctx} model={image} say={say} />}
+        {() => <ImageSection ctx={ctx} model={image} act={act} />}
       </Section>
+    ),
+    camera: () => (
       <Section ctx={ctx} id="camera" title="Camera">
-        {() => <CameraSection plugin={plugin} files={files} say={say} />}
+        {() => <CameraSection plugin={plugin} files={files} act={act} />}
       </Section>
+    ),
+    session: () => (
       <Section
         ctx={ctx}
         id="session"
@@ -426,8 +460,8 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
             command="session.save"
             label="Save session"
             run={() => files.saveSession('archive')}
-            say={say}
-            secondary={{ label: 'Save state', run: () => void saying(say, () => files.saveSession('tree')) }}
+            act={act}
+            secondary={act('session.save:tree', { label: 'Save state' }, () => files.saveSession('tree'))}
           />
         )}
       >
@@ -442,7 +476,9 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
           </>
         )}
       </Section>
-      {has('export.geometry') ? (
+    ),
+    geometry: () =>
+      has('export.geometry') ? (
         <Section
           ctx={ctx}
           id="geometry"
@@ -453,7 +489,7 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
               command="export.geometry"
               label="Export"
               run={() => files.exportGeometry()}
-              say={say}
+              act={act}
             />
           )}
         >
@@ -475,18 +511,34 @@ export const ExportPanel = domView<StructViewContext>(({ ctx }) => {
             </ViewEmpty>
           )}
         </Section>
-      )}
+      ),
+    models: () => (
       <Section
         ctx={ctx}
         id="models"
         title="Models"
         footer={() => (
-          <Action files={files} command="export.models" label="Export" run={() => files.exportModels()} say={say} />
+          <Action files={files} command="export.models" label="Export" run={() => files.exportModels()} act={act} />
         )}
       >
         {() => <ParamsForm form={files.models} />}
       </Section>
-      <SectionList shell={ctx.shell} slot="export-section" ctx={ctx} collapsed />
+    ),
+  } satisfies Record<string, () => Child>;
+  // added sections of a negative order come before the view's own (viewer › Export)
+  const added = (before: boolean) => ({
+    sections: (slot: string) =>
+      derive(ctx.shell.sections(slot), (all) => all.filter((s) => (s.order ?? 0) < 0 === before)),
+    sectionOpen: (view: string, section: string) => ctx.shell.sectionOpen(view, section),
+    setSectionOpen: (view: string, section: string, on: boolean) => ctx.shell.setSectionOpen(view, section, on),
+  });
+  // those a host leaves, in its order (viewer › Composition, Pieces)
+  const ids = viewer.places.pieces.sections('export', Object.keys(sections) as (keyof typeof sections)[]);
+  return (
+    <ExpandableList>
+      <SectionList shell={added(true)} slot="export-section" ctx={ctx} collapsed />
+      {ids.map((id) => sections[id]())}
+      <SectionList shell={added(false)} slot="export-section" ctx={ctx} collapsed />
     </ExpandableList>
   );
 });

@@ -12,10 +12,10 @@ import { flush } from '@molstar/ui/dom';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { followChangedViews } from '../changed-marks.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
-import { failedCell } from './state-tree-fixture.js';
+import { broken, failedCell } from './state-tree-fixture.js';
 
 // The views changed out of sight (viewer › Layout, Changed marks): the Log under History on a warning or an error,
-// Snapshots on a snapshot added from elsewhere, the State tree on a failed cell; never a view that shows.
+// Snapshots on a snapshot added from elsewhere, Scene (and the state tree's button in it) on a failed cell; never a view that shows.
 
 let plugin: StructPlugin;
 let m: Awaited<ReturnType<typeof mountViewer>> | undefined;
@@ -90,14 +90,28 @@ describe('changed views', () => {
     expect(changed()).toEqual([]);
   });
 
-  it('a cell that fails marks the State tree; one that failed before the viewer did not', async () => {
+  it('a cell that fails marks Scene and its state tree’s button; one that failed before the viewer did not', async () => {
     await failedCell(plugin);
     await open();
     expect(changed()).toEqual([]);
     await failedCell(plugin);
     await microtasks();
     // its failure is an error in the log too
-    expect(changed()).toEqual(['core.tab.history', 'core.tab.state-tree']);
+    expect(changed()).toEqual(['core.tab.history', 'core.tab.scene']);
+    // Scene shown: its own mark goes, the button's stays until the state tree shows
+    await show('core.tab.scene');
+    const toggle = () => m!.el.querySelector('[data-state-tree-toggle]')!;
+    expect(changed()).toEqual(['core.tab.history']);
+    expect(toggle().getAttribute('data-changed')).toBe('');
+    expect(toggle().getAttribute('aria-label')).toMatch(/^State tree.+/);
+    await m!.viewer.run('view.state-tree');
+    await microtasks();
+    flush();
+    expect(toggle().hasAttribute('data-changed')).toBe(false);
+    expect(toggle().getAttribute('aria-label')).toBe('State tree');
+    await failedCell(plugin);
+    await microtasks();
+    expect(m!.viewer.stateTree.changed.value).toBe(false);
   });
 
   it('a step the history restores is not from elsewhere; one added the moment it is done is', () => {
@@ -129,21 +143,42 @@ describe('changed views', () => {
       },
     } as unknown as StructPlugin;
     const marked: string[] = [];
-    const stop = followChangedViews(fake, { markChanged: (ref) => void marked.push(ref) }, () => true);
+    const stop = followChangedViews(fake, { markChanged: (ref) => void marked.push(ref) }, () => true, {
+      there: true,
+      failing: () => {},
+    });
     // the first write failed `a`; the batch tells only the second, whose changed list lacks it
     failed = ['a'];
     revision.set({ revision: 3, changed: ['b'], removed: [] });
-    expect(marked).toEqual(['core.tab.state-tree']);
+    expect(marked).toEqual(['core.tab.scene']);
     stop();
   });
 
-  it('the State tree derives no node list while its tab is unopened, and a failure is still told', async () => {
+  it('the state tree’s button is marked while a cell that failed since is failed still', async () => {
+    await open();
+    await show('core.tab.scene');
+    const { changed: marked } = m!.viewer.stateTree;
+    const one = await failedCell(plugin);
+    const two = await failedCell(plugin);
+    await microtasks();
+    expect(marked.value).toBe(true);
+    await plugin.commands.run('state.remove', { ref: one } as never);
+    await microtasks();
+    expect(marked.value).toBe(true);
+    broken.fail = false;
+    await plugin.commands.run('state.update', { ref: two, params: {}, force: true } as never);
+    await microtasks();
+    broken.fail = true;
+    expect(marked.value).toBe(false);
+  });
+
+  it('the State tree derives no node list while it is not shown, and a failure is still told', async () => {
     await open();
     const nodes = vi.spyOn(plugin.models.stateTree, 'nodes', 'get');
     await load1cbs(plugin);
     await failedCell(plugin);
     await microtasks();
-    expect(changed()).toContain('core.tab.state-tree');
+    expect(changed()).toContain('core.tab.scene');
     expect(nodes).not.toHaveBeenCalled();
   });
 

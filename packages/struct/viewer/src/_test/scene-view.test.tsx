@@ -7,11 +7,10 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-import { describe, expect, it, vi } from 'vitest';
-import { DoubleClickMs } from '../views/scene/scene-pick.js';
+import { describe, expect, it } from 'vitest';
 import { flush, flushFrame } from '@molstar/ui/dom';
 import { pointer } from '@molstar/ui/testing/gestures';
-import { key } from './fixture.js';
+import { key, microtasks } from './fixture.js';
 import { sceneView } from './scene-view-fixture.js';
 import { hemeCif } from '@molstar/struct-plugin/testing';
 
@@ -66,48 +65,76 @@ describe('Scene', () => {
     }
   });
 
-  it('a second click on the picked row unpicks it (the inspector back to "Pick a row"); a double-click keeps it picked', async () => {
+  it('a part’s own color over a representation is said under Color, with Clear', async () => {
+    await open();
+    const { plugin } = S;
+    const node = nodeOf('representation');
+    await click(rowOfNode(node.id));
+    await settle();
+    const note = () => inspector().querySelector('[role="status"]');
+    expect(note()).toBeNull();
+    await plugin.commands.run('representation.color', { target: `@${node.parent}`, color: 'red' });
+    await settle();
+    expect(note()!.textContent).toContain('A part’s color lies over it');
+    await click(note()!.querySelector('button')!);
+    await settle();
+    expect(note()).toBeNull();
+    expect(plugin.models.looks.colorsOver(`@${node.parent}`)).toBe(0);
+  });
+
+  it('a click only picks: a second one and a double-click keep the row and its inspector; a click beside the rows unpicks', async () => {
     await open();
     const node = nodeOf('component');
-    const r = rowOfNode(node.id);
-    await click(r);
-    expect(r.getAttribute('aria-selected')).toBe('true');
-    expect(inspector().textContent).not.toContain('Pick a row to see it here.');
+    const picked = () => rowOfNode(node.id).getAttribute('aria-selected') === 'true';
     await click(rowOfNode(node.id));
-    expect(rowOfNode(node.id).getAttribute('aria-selected')).not.toBe('true');
-    expect(inspector().textContent).toContain('Pick a row to see it here.');
-    // a double-click: its first click picks, its second (detail 2) is the activation's
-    const again = rowOfNode(node.id);
-    again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
-    await settle();
-    expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
-    // a double-click on the picked row keeps it picked and its inspector (never torn down and made again)
+    expect(picked()).toBe(true);
     const shown = inspector().firstElementChild;
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-      again.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
-      vi.advanceTimersByTime(DoubleClickMs + 1);
-      flush();
-      expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
-      expect(inspector().firstElementChild).toBe(shown);
-      // a pointer's single click on it: unpicked once no second click follows
-      rowOfNode(node.id).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-      flush();
-      expect(rowOfNode(node.id).getAttribute('aria-selected')).toBe('true');
-      vi.advanceTimersByTime(DoubleClickMs + 1);
-      flush();
-      expect(rowOfNode(node.id).getAttribute('aria-selected')).not.toBe('true');
-    } finally {
-      vi.useRealTimers();
-    }
+    await click(rowOfNode(node.id));
+    expect(picked()).toBe(true);
+    for (const detail of [1, 2]) rowOfNode(node.id).dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+    await settle();
+    expect(picked()).toBe(true);
+    // never torn down and made again
+    expect(inspector().firstElementChild).toBe(shown);
+    await click(scene().querySelector<HTMLElement>('[role="tree"]')!);
+    expect(picked()).toBe(false);
+    expect(inspector().textContent).toContain('Pick a row to see it here.');
   });
 
   it('F-SCENE-1: nothing loaded says so, with Open Home', async () => {
     await open(false);
     expect(scene().textContent).toContain('Nothing loaded. Open Home or drop a file here.');
     expect(button(scene(), 'Open Home')).toBeDefined();
+  });
+
+  it('F-SCENE-1: while the first load is on its way it is named, never "Nothing loaded"', async () => {
+    await open(false);
+    const { plugin } = S;
+    // held as the view draws it: the load waits for the lane
+    let free = () => {};
+    const until = new Promise<void>((r) => (free = r));
+    const held = plugin.commands.group('Held', () => until);
+    const load = plugin.commands.run('data.load-entry', { ids: '1tqn' });
+    try {
+      // the tree's one pass for a burst of changes is a microtask: before anything is painted
+      await microtasks();
+      const [row] = rows();
+      expect(rowText(row)).toContain('1TQN');
+      expect(rowText(row)).toContain('loading');
+      expect(button(row, 'Cancel loading 1TQN')).toBeDefined();
+      expect(scene().textContent).not.toContain('Nothing loaded');
+      const canvas = S.m!.el.querySelector('[aria-roledescription="3D view"]')!;
+      expect(canvas.getAttribute('aria-label')).toBe('Loading 1TQN…');
+    } finally {
+      free();
+    }
+    await Promise.allSettled([held, load]);
+    await settle();
+    // it failed (nothing is served here): its row stays, with why
+    expect(scene().textContent).not.toContain('Nothing loaded');
+    expect(button(rows()[0], 'Retry loading 1TQN')).toBeDefined();
+    await click(button(rows()[0], 'Dismiss 1TQN')!);
+    expect(scene().textContent).toContain('Nothing loaded');
   });
 
   it('F-SCENE-1: the tree: the structure with its facts, Entities, Sequence, Components and their representations; the inspector under it, a divider between', async () => {
@@ -243,7 +270,7 @@ describe('Scene', () => {
     const toggle = field.querySelector<HTMLButtonElement>('[data-struct-legend-toggle] button')!;
     expect(toggle.textContent).toBe('Show on canvas');
     await click(toggle);
-    expect(S.ran.slice(-2).map((r) => r.id)).toEqual(['representation.set-legend', 'view.legends']);
+    expect(S.ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: true } });
     expect(toggle.textContent).toBe('Hide on canvas');
     await click(toggle);
     expect(S.ran.at(-1)).toMatchObject({ id: 'representation.set-legend', args: { ref: repr.id, show: false } });

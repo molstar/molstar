@@ -5,17 +5,16 @@
  */
 
 // The code catalog (plugin › Codes): every specific code the plugin raises, by area, with the result class it comes
-// with (`issue` for a log entry that is no run's result), its message and when. The rows are in `./catalog/` and load
-// lazily: a code is a string at its raise site, so only a message needs the rows. `createStructPlugin` awaits
-// `loadCodeCatalog` before it resolves, so every message a plugin makes has its text. Code that runs with no plugin (a
-// bare `StructLog`, a helper in a test) asking before the rows are loaded gets the code with its values
-// (`struct.x.y {"id":"a"}`) and starts the load. A test reads the sources: every code they raise is in the catalog,
-// and every row is raised by a test (plugin › Reporting › Codes). Each area's lane adds its rows to a part of
-// `./catalog/` at its merge.
+// with (`issue` for a log entry that is no run's result), its message and when. The rows are in `./catalog/`, imported
+// here: creation needs them before its first message, so a chunk of their own would only be awaited (plugin › Lifecycle,
+// Nothing queued). A test reads the sources: every code they raise is in the catalog, and every row is raised by a test
+// (plugin › Reporting › Codes). Each area's lane adds its rows to a part of `./catalog/` at its merge.
 
 import type { RunErrorCode } from '@molstar/ui/commands/types';
+import { oneLine } from '../security/text.js';
 import type { StructCode } from './errors.js';
 import type * as Areas from './catalog/index.js';
+import { Rows } from './catalog/index.js';
 
 export interface CodeEntry {
   /** The result class a run ends with, or `issue` (a log entry), or `error` (creation and `settle` reject). */
@@ -25,61 +24,17 @@ export interface CodeEntry {
   readonly when: string;
 }
 
-/** Every code: the areas' tables. Empty until `loadCodeCatalog` resolves. */
-export const StructCodeCatalog: Record<StructCode, CodeEntry> = {};
+/** Every code: the areas' tables. */
+export const StructCodeCatalog: Record<StructCode, CodeEntry> = Rows;
 
-let loaded = false;
-let loading: Promise<void> | undefined;
-
-/**
- * Loads the catalog's rows, once: a failure sticks (one attempt, the same error for every caller), so a failing chunk
- * is one clear error from `createStructPlugin`, never a retry per message.
- */
-export function loadCodeCatalog(): Promise<void> {
-  loading ??= import('./catalog/index.js').then(
-    (m) => {
-      Object.assign(StructCodeCatalog, m.Rows);
-      loaded = true;
-    },
-    (e) => {
-      throw new Error(
-        `The message texts (the plugin's catalog chunk) did not load: ${e instanceof Error ? e.message : e}`,
-        {
-          cause: e,
-        },
-      );
-    },
-  );
-  return loading;
-}
-
-export function codeTextsLoaded(): boolean {
-  return loaded;
-}
-
+/** What fills a message is anybody's (a file's name, a server's answer): one line, no longer. */
+const LongValue = 2000;
 const Filled = /\{(\w+)\}/g;
-const fill = (template: string, values: Readonly<Record<string, unknown>>) =>
-  template.replace(Filled, (m, k: string) => (k in values ? String(values[k]) : m));
 
-/**
- * A catalog message with its names filled (`{id}`). Before the rows are loaded: the code with its values, and the
- * load started.
- */
+/** A catalog message with its names filled (`{id}`). */
 export function codeMessage(code: StructCode, values: Readonly<Record<string, unknown>> = {}): string {
-  if (!loaded) {
-    loadCodeCatalog().catch(() => undefined);
-    return pendingText(code, values);
-  }
-  return fill(StructCodeCatalog[code]?.message ?? code, values);
-}
-
-function pendingText(code: string, values: Readonly<Record<string, unknown>>): string {
-  if (!Object.keys(values).length) return code;
-  try {
-    return `${code} ${JSON.stringify(values)}`;
-  } catch {
-    return code;
-  }
+  const message = StructCodeCatalog[code]?.message ?? code;
+  return message.replace(Filled, (m, k: string) => (k in values ? oneLine(String(values[k]), LongValue) : m));
 }
 
 /** A code of the catalog: what an outcome that names one is typed by. */

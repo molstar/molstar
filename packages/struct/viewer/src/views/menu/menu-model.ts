@@ -8,6 +8,7 @@
 // alone), the plugin's menu model (the formats, the groups shown from `groupMin`, the prefixes, the commands' own
 // forms), where a command lives (Open in, ⌥↵). The view draws `@molstar/ui`'s `CommandMenu` over the stage from it.
 
+import { leadsTo } from '../leads.js';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { CommandManager } from '@molstar/ui/commands/manager';
 import type { CommandArgs, CommandDefinition } from '@molstar/ui/commands/types';
@@ -121,6 +122,11 @@ export class CommandMenuModel {
     return this.#menu.prefixes;
   }
 
+  /** The parts' rows of a plain text (the plugin's menu model). */
+  rowsOf(text: string) {
+    return this.#menu.rowsOf(text);
+  }
+
   /** The commands' own forms that are registered now, by id. */
   forms(): Readonly<Record<string, CommandFormView>> {
     const out: Record<string, CommandFormView> = {};
@@ -131,7 +137,9 @@ export class CommandMenuModel {
   /** Where a command lives (Open in, ⌥↵), when the spec names a place for it. */
   placeOf(command: CommandDefinition<any>): { title: string; open(): void } | undefined {
     const place = Object.hasOwn(this.#places, command.id) ? this.#places[command.id] : undefined;
-    return place && { title: place.title, open: () => this.openView(place.view, place.section) };
+    return place && leadsTo(this.plugin, place.view, place.section)
+      ? { title: place.title, open: () => this.openView(place.view, place.section) }
+      : undefined;
   }
 
   /**

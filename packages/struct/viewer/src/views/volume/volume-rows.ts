@@ -14,14 +14,17 @@ import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu'
 import { type LevelUnit, levelText } from '../../parts/iso-level/units.js';
 import type { Ref, SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { VolumeInfo, VolumeLevelInfo } from '@molstar/struct-plugin/default';
+import type { TxField } from '@molstar/ui/commands/transactions';
+import { uniformField } from '../edit-through.js';
 import { hexOf, VolumeTypeIcons, VolumeTypeWords } from './volume-words.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export interface VolumeRowsHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
 }
 
-/** What a volume's "…" adds (`volume.add-representation`'s types). */
+/** What a volume's Add representation offers (`volume.add-representation`'s types). */
 const Adds: readonly [string, string][] = [
   ['isosurface', 'Isosurface'],
   ['direct-volume', 'Direct volume'],
@@ -81,27 +84,17 @@ export class VolumeRows {
     return derive(this.level(ref), (l) => (l?.color !== undefined ? hexOf(l.color) : undefined));
   }
 
-  /** A volume's "…": Add representation › (its types), then the tree's own (Move…, Clip this…, Remove). */
-  volumeMenu(ref: Ref): MenuItem[] {
-    if (this.host.plugin.commands.get('volume.add-representation') === undefined) return [];
-    return [
-      {
-        id: 'add-representation',
-        label: 'Add representation',
-        icon: 'plus',
-        run: () => {},
-        items: Adds.map(([type, label]) => ({
-          id: `type:${type}`,
-          label,
-          run: () => void this.host.run('volume.add-representation', { volume: ref, type }),
-        })),
-      },
-    ];
+  /** A uniform color as a control sets it where it stands (one value with the inspector's: the cell's own key). */
+  colorField(ref: Ref): TxField<number> {
+    return uniformField(this.host, ref, 'volume.set-representation');
   }
 
-  reprMenu(ref: Ref): MenuItem[] {
-    return [
-      { id: 'remove', label: 'Remove', icon: 'trash-2', run: () => void this.host.run('volume.remove', { ref }) },
-    ];
+  /** What Add representation › offers a volume. */
+  adds(ref: Ref): MenuItem[] {
+    return Adds.map(([type, label]) => ({
+      id: `type:${type}`,
+      label,
+      run: () => void this.host.run('volume.add-representation', { volume: ref, type }),
+    }));
   }
 }

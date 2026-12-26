@@ -22,6 +22,7 @@ describe('@molstar/seq-viewer/headless', () => {
       'NavigateProvider',
       'SelectProvider',
       'SeqCoreConfig',
+      'SeqPatchOptions',
       'SeqRuntime',
       'SeqViewer',
       'archiveReader',
@@ -33,7 +34,10 @@ describe('@molstar/seq-viewer/headless', () => {
       'linkStructure',
       'location',
       'locationsEqual',
+      'plainCell',
       'readArchive',
+      'residueClassOf',
+      'shownNumberAt',
       'structureFacts',
       'viewerItem',
     ]);

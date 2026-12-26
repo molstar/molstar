@@ -4,8 +4,9 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// `scene.pick` (plugin › Interaction, Pick): what is under a point of a view, or along a ray, as a target at a level
-// and its label: a view's own pick (the measure tool's, a plot's, a host's), headless through the attached canvas
+// `scene.pick` (plugin › Interaction, Pick): what is under a point of a view, or along a ray: atoms at a level or a
+// part of a volume, a shape or a particle list, and its label: a view's own pick (the measure tool's, a plot's, a
+// host's), headless through the attached canvas
 // (its pick pass, every backend: `asyncIdentify`). A read: nothing changes. The scene feature's lazy chunk (its stub
 // in `index.ts`); the label is the hover's registry's when composed.
 
@@ -18,8 +19,9 @@ import type { StructCommand } from '../../commands/types.js';
 import type { HoverModel } from '../../models/hover.js';
 import { Unchanged } from '../../models/scene-edit.js';
 import { codedError } from '../../reporting/errors.js';
-import { pickingLevel, pickTarget } from '../../selection/pick.js';
-import type { Granularity, Target } from '../../selection/types.js';
+import { nodeOfPick, partOfPick } from '../../selection/node-parts.js';
+import { pickAtoms, pickingLevel, pickTarget } from '../../selection/pick.js';
+import type { Granularity, NodeKind, NodePart, Target } from '../../selection/types.js';
 import type { StructFeatureContext } from '../../spec.js';
 
 type V3 = readonly [number, number, number];
@@ -33,9 +35,23 @@ export interface ScenePickArgs {
   readonly granularity?: Granularity;
 }
 
-/** What is there: exact atoms at the level, its label as text, where the pick hit. */
-export interface ScenePick {
+/** What is there: its label as text, where the pick hit, and the atoms or the node part it is. */
+export type ScenePick = PickedAtoms | PickedPart;
+
+/** Atoms (a bond's are its two): exact, at the level. */
+export interface PickedAtoms {
   readonly target: Target;
+  readonly part?: undefined;
+  readonly label: string;
+  readonly position: V3;
+}
+
+/** A part of a volume, a shape or a particle list: what a selection command takes as `part`, its node in the scene. */
+export interface PickedPart {
+  readonly part: NodePart;
+  readonly kind: NodeKind;
+  readonly target?: undefined;
+  /** The node's label. */
   readonly label: string;
   readonly position: V3;
 }
@@ -57,19 +73,27 @@ export function pickRuns(ctx: StructFeatureContext): CommandRuns {
     const { loci, repr } = canvas.getLoci(hit.id);
     // a pick buffer older than a hide: what is not drawn is not there
     if (repr && !repr.state.visible) return nothing;
-    if (!StructureElement.Loci.is(loci) || StructureElement.Loci.isEmpty(loci)) return nothing;
+    const p = hit.position;
+    const position: V3 = [p[0], p[1], p[2]];
+    const atoms = pickAtoms(loci);
+    if (!atoms) {
+      const at = nodeOfPick(engine, loci, (ref, kind) => ctx.models.scene.get(ref)?.kind === kind);
+      if (!at) return nothing;
+      const label = ctx.models.scene.get(at.node)!.label;
+      const data = { part: partOfPick(at.node, loci), kind: at.kind, label, position };
+      return { changed: false, message: label, data };
+    }
     // hidden by a transparency (`representation.hide`): the last layer over it says
-    if (repr && transparencyAt(repr.state.transparency, loci) >= 1) return nothing;
+    if (repr && transparencyAt(repr.state.transparency, atoms) >= 1) return nothing;
     const target = pickTarget(
       engine,
-      loci,
+      atoms,
       args.granularity ?? pickingLevel(ctx.models, config.interaction.granularity.hover),
     );
     if (!target) return nothing;
     const hover = (ctx.models as unknown as { hover?: HoverModel }).hover;
     const label = hover?.labelOf(target, 'canvas') ?? '';
-    const p = hit.position;
-    return { changed: false, message: label || 'Picked', data: { target, label, position: [p[0], p[1], p[2]] } };
+    return { changed: false, message: label || 'Picked', data: { target, label, position } };
   };
   return { 'scene.pick': pick as unknown as CommandRuns['scene.pick'] };
 }

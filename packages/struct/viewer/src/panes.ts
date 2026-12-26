@@ -16,7 +16,7 @@ import type { ViewRenderer } from '@molstar/ui/dom';
 import type { ActOptions, ShellModel, ShellViewContext, ShellViewDef } from '@molstar/ui/shell/shell-model';
 import { codedError } from '@molstar/struct-plugin';
 import { findView } from '@molstar/ui/shell/layout';
-import { lazyView } from '@molstar/ui/shell/view-frame';
+import { lazyView } from '@molstar/ui/shell/view-host';
 import type { StagePanePart, StructViewContext } from './spec.js';
 
 export interface StagePanesOptions {

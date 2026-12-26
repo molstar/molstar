@@ -11,21 +11,40 @@
 // checkpoint level). In the default spec only: the minimal one carries none of it. Nothing here runs at module load,
 // so a bundle that never composes the feature drops it.
 
-import { type ReadonlyState, State } from '@molstar/core/reactive';
+import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
-import type { Archive, SeqViewer, SpecCommit } from '@molstar/seq-viewer/headless';
+import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { Archive, SeqViewer, SpecCommit, TrackCell } from '@molstar/seq-viewer/headless';
 import type { RunScope } from '../../commands/types.js';
 import type { BehaviorParams, StructBehavior } from '../../behaviors/types.js';
+import { LatestShow } from '../../commands/latest-show.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import type { PendingWork } from '../../engine/settle.js';
 import { lazyChunk } from '../../load/made.js';
+import { formatsOf } from '../data-loads/index.js';
+import { loadSubject } from '../../load/subject.js';
 import type { LoadFile, LoadResult, StructFormat } from '../../load/types.js';
-import { optional, Unchanged } from '../../models/scene-edit.js';
+import { optional, sameValue, Unchanged } from '../../models/scene-edit.js';
+import { EngineObjectTypes } from '../../models/scene-kinds.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codeMessage } from '../../reporting/codes.js';
 import { codedError } from '../../reporting/errors.js';
+import type { StructIssue } from '../../reporting/log.js';
+import type { Target } from '../../selection/types.js';
 import type { StructFeature, StructFeatureContext } from '../../spec.js';
+import {
+  type BandEdits,
+  changeEdits,
+  type EditedStructure,
+  editsFor,
+  editsLeft,
+  type EditsKept,
+  keyOf,
+  NoneKept,
+} from './edits.js';
+import { identityOf } from '../../selection/identity.js';
+import type { Numbering } from '../../selection/words.js';
 import type { SequenceRuntime } from './runtime.js';
 import {
   type BandKind,
@@ -33,12 +52,18 @@ import {
   bandTracks,
   defaultBand,
   polymerChainList,
+  polymerChainsOf,
+  tracksFor,
   SequenceGroup,
   type SequenceBand,
   type SequenceChain,
   type SequenceChains,
+  DefaultLens,
+  type SequenceLens,
   type SequenceStyle,
 } from './band.js';
+import type { Described } from './description.js';
+import type { TracksSaved } from './track-state.js';
 
 export {
   type BandKind,
@@ -49,11 +74,14 @@ export {
   bandKinds,
   DefaultBand,
   DefaultKinds,
+  DefaultLens,
   type SequenceBand,
   type SequenceChain,
   type SequenceChains,
+  type SequenceLens,
   type SequenceStyle,
 } from './band.js';
+export type { Numbering };
 
 /** `data.load-svs`: exactly one source (EC-244). */
 export type LoadSvsArgs =
@@ -61,10 +89,23 @@ export type LoadSvsArgs =
   | { readonly data: string | Uint8Array; readonly url?: never; readonly file?: never }
   | { readonly file: LoadFile; readonly url?: never; readonly data?: never };
 
+/** What a point of the band stands for: its atoms at the picking level, and its label as text. */
+export interface SequencePick {
+  readonly target: Target;
+  readonly label: string;
+}
+
 /** `plugin.models.sequence` (plugin › Sequence). */
 export interface StructSequenceModel {
   /** The structure the band shows (F-SEQ-2) or a SeqViewSpec is linked to, or none. */
   readonly structure: ReadonlyState<Ref | undefined>;
+  /** The structure `sequence.show` was asked for last while that is under way, else `structure`: what a switch reads. */
+  readonly asked: ReadonlyState<Ref | undefined>;
+  /**
+   * The structure a load is building whose band will show once it lands (plugin › Sequence, The band's structure): what
+   * a view keeps the band's room by, so nothing moves as it comes. None once it is shown, or is not to be.
+   */
+  readonly coming: ReadonlyState<Ref | undefined>;
   /** What the viewer shows: a structure described, a SeqViewSpec loaded, or nothing. */
   readonly source: ReadonlyState<'structure' | 'svs' | undefined>;
   /** Past `config.sequence.syncLimits.residues`: the link lights whole chains (the band's "whole chains" line). */
@@ -77,7 +118,7 @@ export interface StructSequenceModel {
   readonly current: SeqViewer | undefined;
   /** How the band shows each structure (chains, tracks, colors): the document's, by structure. */
   readonly bands: ReadonlyState<ReadonlyMap<Ref, SequenceBand>>;
-  /** A structure's band, its defaults when none was set. */
+  /** A structure's band, its defaults when none was set; the structure to come has one too. */
   band(structure: Ref): SequenceBand;
   /** A structure's polymer chains, what `sequence.set-chains` takes (a checklist's rows); none for no structure. */
   chains(structure: Ref): readonly SequenceChain[];
@@ -89,8 +130,43 @@ export interface StructSequenceModel {
   readonly style: ReadonlyState<SequenceStyle>;
   /** Whether the band's legend shows (`sequence.set-legend`): the view's, never saved. */
   readonly legend: ReadonlyState<boolean>;
+  /** The band's lens (`sequence.set-lens`): the view's, never saved. */
+  readonly lens: ReadonlyState<SequenceLens>;
+  /**
+   * The numbers the band's ruler and its lens count by (`sequence.set-numbering`): the file's (`label`) or the author's
+   * (`auth`); the view's, never saved. A typed range reads `config.targets.numbering`, whatever this is.
+   */
+  readonly numbering: ReadonlyState<Numbering>;
+  /** What the tracks say in the lens, by track: none before the viewer is made. */
+  readonly cells: Readonly<Record<string, TrackCell>> | undefined;
+  /** Where the band's lens is ("B 142–172"), in the selection's words; undefined until the viewer exists. */
+  readonly where: SequenceRuntime['where'] | undefined;
   /** The tracks the band can show, in order: the built-ins, then the composed parts' (plugin › Sequence › Tracks). */
-  readonly tracks: readonly { readonly id: string; readonly label: string }[];
+  readonly tracks: readonly BandTrackName[];
+  /**
+   * The tracks a structure can show, in the same order: those that apply to it now (a protein has no NtC classes) and
+   * those its band has. What a menu or a list of its tracks reads.
+   */
+  tracksOf(structure: Ref): ReadonlyState<readonly BandTrackName[]>;
+  /** The band's tracks that could not be read or drawn now, each with why and its Retry (plugin › Sequence › Tracks). */
+  readonly leftOut: ReadonlyState<readonly TrackLeftOut[]>;
+  /** A part of the sequence is shown, not all of it; read as asked. */
+  readonly zoomed: boolean;
+  /** What is under a point of the band's canvas (CSS px from its top-left); none off its positions. */
+  targetAt(x: number, y: number): SequencePick | undefined;
+}
+
+/** A track of the band left out of it: the issue the Log has, its `action` what tries it again. */
+export interface TrackLeftOut {
+  readonly structure: Ref;
+  readonly track: string;
+  readonly issue: StructIssue;
+}
+
+/** A track the band can show: its id (`sequence.add-track`'s name) and its label. */
+export interface BandTrackName {
+  readonly id: string;
+  readonly label: string;
 }
 
 declare module '../../commands/types.js' {
@@ -114,7 +190,13 @@ declare module '../../commands/table.js' {
     'sequence.set-everything': Cmd<{ structure?: Ref; on: boolean }>;
     /** `sequence.behavior.follow` on or off: the band follows the focus and a load. */
     'sequence.follow': Cmd<{ on: boolean }>;
+    /** The band's sequences shown whole, from one end to the other. */
+    'sequence.fit': Cmd<Record<never, never>>;
     'sequence.set-legend': Cmd<{ visible: boolean }>;
+    /** The band's lens: what is named changes, the rest stays. */
+    'sequence.set-lens': Cmd<Partial<SequenceLens>>;
+    /** The numbers the band's ruler and lens count by: the file's or the author's. */
+    'sequence.set-numbering': Cmd<{ numbering: Numbering }>;
     'sequence.set-style': Cmd<{ style: SequenceStyle }>;
     /** A built-in track (`ruler`, `letters`) added at the band's end. */
     'sequence.add-track': Cmd<{ structure?: Ref; track: string }>;
@@ -139,9 +221,14 @@ export interface SequenceState {
   readonly source: State<'structure' | 'svs' | undefined>;
   readonly wholeChains: State<boolean>;
   readonly unlinked: State<readonly string[]>;
+  readonly leftOut: State<readonly TrackLeftOut[]>;
   readonly bands: State<ReadonlyMap<Ref, SequenceBand>>;
+  /** What a person changed in Seq*, each structure's own (plugin › Sequence › Tracks, Edits). */
+  readonly edits: State<EditsKept>;
   /** The view's style: a structure is described in its layout (`text` or `tracks`). */
   readonly style: State<SequenceStyle>;
+  /** The numbers the ruler counts by, the view's. */
+  readonly numbering: State<Numbering>;
 }
 
 const ascii = (head: Uint8Array, n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
@@ -186,22 +273,32 @@ export const FollowBehavior: StructBehavior<BehaviorParams<'sequence.behavior.fo
   ],
   register(ctx, params) {
     let p = params;
-    const seq = () => ctx.models.sequence;
+    const seq = () => ctx.models.sequence as SequenceModel;
+    seq().followsLoads = p.load;
     ctx.event('loaded', (e) => {
       const first = e.structures[0];
-      if (!p.load || !first || seq().source.value === 'svs' || seq().structure.value === first) return;
-      void ctx.run('sequence.show', { structure: first });
+      if (!p.load || !first || seq().source.value === 'svs' || seq().asked.value === first) return seq().came();
+      void ctx.run('sequence.show', { structure: first }).finally(() => seq().came());
     });
     ctx.state(
       'focus',
       (m) => m.focus.structure,
       (ref) => {
-        if (!p.focus || !ref || ref === seq().structure.value || ctx.models.history.restoring) return;
+        if (!p.focus || !ref || ref === seq().asked.value || ctx.models.history.restoring) return;
         if (seq().source.value === 'svs') return;
         void ctx.run('sequence.show', { structure: ref });
       },
     );
-    return { update: (next) => (p = next), unregister: () => {} };
+    return {
+      update: (next) => {
+        p = next;
+        seq().followsLoads = p.load;
+      },
+      unregister: () => {
+        seq().followsLoads = false;
+        seq().came();
+      },
+    };
   },
 };
 
@@ -216,6 +313,17 @@ export interface SequenceDocument {
   readonly scope: RunScope;
 }
 
+/** What the `sequence-bands` level holds: the bands and the edits. */
+interface BandsSaved {
+  readonly bands: Readonly<Record<Ref, SequenceBand>>;
+  readonly edits: EditsKept;
+  /** From a session: the structure shown takes them (in a step, the `sequences` level brings it back). */
+  readonly opened?: true;
+}
+
+/** A structure's band in a session: its settings, its edits, what they were made on and what its entry starts from. */
+type SavedBand = SequenceBand & { edits?: { of: string; list: BandEdits; start?: true | BandEdits } };
+
 /** What the `sequences` level holds: the spec's commit, what it shows and its reads, or none before the viewer exists. */
 export type SequenceSaved =
   | typeof NoCheckpoint
@@ -224,7 +332,18 @@ export type SequenceSaved =
       readonly structure?: Ref;
       readonly source?: 'structure' | 'svs';
       readonly document: SequenceDocument;
+      /** What the extensions' tracks in it were drawn from. */
+      readonly tracks: TracksSaved;
+      /** The description as it was made: what the edits in the commit are told from. */
+      readonly described?: Described;
     };
+
+const sameLeftOut = (a: readonly TrackLeftOut[], b: readonly TrackLeftOut[]) =>
+  a.length === b.length &&
+  a.every((x, i) => {
+    const y = b[i];
+    return x.track === y.track && x.structure === y.structure && x.issue.message === y.issue.message;
+  });
 
 /** The model with what the feature's commands and `init` reach: its runtime, made at the first use from its chunk. */
 class SequenceModel implements StructSequenceModel {
@@ -233,15 +352,37 @@ class SequenceModel implements StructSequenceModel {
     source: new State<'structure' | 'svs' | undefined>(undefined),
     wholeChains: new State(false),
     unlinked: new State<readonly string[]>([]),
+    // (described again with the same ones left out: no change)
+    leftOut: new State<readonly TrackLeftOut[]>([], sameLeftOut),
     bands: new State<ReadonlyMap<Ref, SequenceBand>>(new Map()),
+    edits: new State<EditsKept>(NoneKept),
+    numbering: new State<Numbering>('label'),
     style: new State<SequenceStyle>('tracks'),
   };
   readonly structure = this.state.structure.asReadonly;
+  readonly #shows = new LatestShow<Ref | undefined>(this.state.structure);
+  readonly asked = this.#shows.asked;
+  readonly #coming = new State<Ref | undefined>(undefined);
+  readonly coming = this.#coming.asReadonly;
+  #comingData: Structure | undefined;
+  /** A load's structure will be shown (`FollowBehavior`). */
+  followsLoads = false;
   readonly bands = this.state.bands.asReadonly;
   readonly style = this.state.style;
   /** The band's legend row: off by default (the author: legends off by default). */
   readonly legend = new State(false);
-  get tracks(): readonly { readonly id: string; readonly label: string }[] {
+  readonly lens = new State<SequenceLens>(DefaultLens);
+  get numbering() {
+    return this.state.numbering;
+  }
+  get cells() {
+    return this.runtime?.cells;
+  }
+
+  get where() {
+    return this.runtime?.where;
+  }
+  get tracks(): readonly BandTrackName[] {
     return bandTracks(this.#ctx).map(({ id, label }) => ({ id, label }));
   }
   /** The `sequence-bands` level's revision: raised by every band change. */
@@ -249,6 +390,7 @@ class SequenceModel implements StructSequenceModel {
   readonly source = this.state.source.asReadonly;
   readonly wholeChains = this.state.wholeChains.asReadonly;
   readonly unlinked = this.state.unlinked.asReadonly;
+  readonly leftOut = this.state.leftOut.asReadonly;
   /** The `sequences` level's revision: raised by a commit that changed the spec (an edit, a load). */
   revision = 0;
   /** The chunk and the viewer being made: a settle source. */
@@ -270,12 +412,37 @@ class SequenceModel implements StructSequenceModel {
 
   constructor(ctx: StructFeatureContext) {
     this.#ctx = ctx;
+    this.state.numbering.set(ctx.config.sequence.numbering);
     // the lists follow the engine's data and the structure shown (the list is cached by the structure's data: the same
     // array while it is unchanged, so an unchanged list writes nothing)
     this.#offs.push(
       ctx.engineData.listen(() => this.#refreshChains()),
-      this.state.structure.listen(() => this.#refreshChains()),
+      this.state.structure.listen(() => {
+        this.#refreshChains();
+        this.came();
+      }),
     );
+    // as it is made, before its pictures: the engine's data is told once the whole load is in
+    const made = ctx.engine.state.data.events.object.created.subscribe(({ ref, obj }) => this.#comes(ref, obj));
+    this.#offs.push(() => made.unsubscribe());
+  }
+
+  /** A structure with a sequence a load is building: its band's code is asked for now. */
+  #comes(ref: Ref, obj: { readonly type: { readonly name: string }; readonly data?: unknown }) {
+    if (!this.followsLoads || this.#coming.value !== undefined || obj.type.name !== EngineObjectTypes.structure) return;
+    if (this.asked.value !== undefined || this.source.value || this.style.value === 'none') return;
+    if (!this.#ctx.models.loads.state.value.some((l) => l.state === 'building')) return;
+    if (!polymerChainsOf(obj.data as Structure).length) return;
+    this.#comingData = obj.data as Structure;
+    this.#coming.set(ref);
+    // (one that does not load is asked for again, and told, as the band is shown)
+    if (!this.runtime) this.#chunk().catch(() => {});
+  }
+
+  /** What was coming is here, or will not be. */
+  came() {
+    this.#coming.set(undefined);
+    this.#comingData = undefined;
   }
 
   #refreshChains() {
@@ -284,8 +451,17 @@ class SequenceModel implements StructSequenceModel {
       if (this.#ctx.models.scene.structureData(ref)) entry.seen = true;
       else if (entry.seen) this.#chainStates.delete(ref);
     }
+    if (this.#coming.value !== undefined && !this.#ctx.models.scene.structureData(this.#coming.value)) this.came();
     const shown = this.state.structure.value;
     this.#shownChains.set(shown === undefined ? [] : polymerChainList(this.#ctx, shown));
+  }
+
+  tracksOf(structure: Ref): ReadonlyState<readonly BandTrackName[]> {
+    return derive(
+      [this.#ctx.engineData, this.bands],
+      () => tracksFor(this.#ctx, structure, this.band(structure)),
+      sameValue,
+    );
   }
 
   chainsOf(structure: Ref): ReadonlyState<readonly SequenceChain[]> {
@@ -307,10 +483,19 @@ class SequenceModel implements StructSequenceModel {
     return this.runtime?.viewer;
   }
 
+  get zoomed(): boolean {
+    return this.runtime?.zoomed ?? false;
+  }
+
+  targetAt(x: number, y: number): SequencePick | undefined {
+    return this.runtime?.targetAt(x, y);
+  }
+
   band(structure: Ref): SequenceBand {
-    return (
-      this.state.bands.value.get(structure) ?? defaultBand(this.#ctx, this.#ctx.models.scene.structureData(structure))
-    );
+    const data =
+      this.#ctx.models.scene.structureData(structure) ??
+      (structure === this.#coming.value ? this.#comingData : undefined);
+    return this.state.bands.value.get(structure) ?? defaultBand(this.#ctx, data);
   }
 
   chains(structure: Ref): readonly SequenceChain[] {
@@ -322,10 +507,44 @@ class SequenceModel implements StructSequenceModel {
     this.bandsRevision++;
   }
 
+  /** The structures in the scene, with their identities. */
+  loaded(): EditedStructure[] {
+    const out: EditedStructure[] = [];
+    const { scene } = this.#ctx.models;
+    for (const ref of this.#ctx.engine.state.data.cells.keys()) {
+      // (a component's cell is a structure too)
+      const data = scene.get(ref)?.kind === 'structure' ? scene.structureData(ref) : undefined;
+      if (data) out.push({ ref, of: identityOf(data) });
+    }
+    return out;
+  }
+
+  /** A structure's edits changed: what a command on its band does, never a show (plugin › Sequence › Tracks, Edits). */
+  readonly changeEdits = (s: EditedStructure, edits: BandEdits) => {
+    const { cells } = this.#ctx.engine.state.data;
+    this.state.edits.set(changeEdits(this.state.edits.value, s, edits, this.loaded(), (ref) => cells.has(ref)));
+  };
+
+  setBand(ref: Ref, next: SequenceBand) {
+    // an edit in the band not kept yet
+    this.runtime?.keep();
+    const data = this.#ctx.models.scene.structureData(ref);
+    if (data) {
+      const s = { ref, of: identityOf(data) };
+      this.changeEdits(s, editsLeft(editsFor(this.state.edits.value, s), this.band(ref), next));
+    }
+    this.setBands(new Map(this.bands.value).set(ref, next));
+  }
+
   /** The structure the band shows, described again with its band (none shown: nothing to do). */
-  async redescribe(structure: Ref) {
+  async redescribe(structure: Ref, retry?: string) {
+    if (retry !== undefined) this.runtime?.retryTrack(structure, retry);
     if (this.runtime && this.state.source.value === 'structure' && this.state.structure.value === structure)
       await this.runtime.show(structure);
+  }
+
+  trackFailed(structure: Ref, track: string): boolean {
+    return this.runtime?.trackFailed(structure, track) ?? false;
   }
 
   viewer(): Promise<SeqViewer> {
@@ -341,7 +560,7 @@ class SequenceModel implements StructSequenceModel {
         .then((m) => {
           // disposed while its chunk loaded: no runtime
           if (this.#disposed) throw new Error('The plugin is disposed');
-          this.runtime = new m.SequenceRuntime(this.#ctx, this.state, () => this.revision++);
+          this.runtime = new m.SequenceRuntime(this.#ctx, this.state, () => this.revision++, this.changeEdits);
           return this.runtime;
         })
         .finally(() => this.pending.set(this.pending.value - 1));
@@ -351,6 +570,23 @@ class SequenceModel implements StructSequenceModel {
       });
     }
     return this.#making;
+  }
+
+  /**
+   * Shows a structure, or nothing; false where it did nothing: it is so already, or another was asked since. Compared
+   * with what was asked last, never with what is drawn: the viewer's chunk may still be on its way.
+   */
+  show(ref: Ref | undefined): Promise<boolean> {
+    return this.#shows.show(
+      ref,
+      async (last) => {
+        // nothing drawn yet and nothing wanted: the show that waits for the viewer finds it is not the last
+        if (!ref && !this.runtime) return;
+        const r = await this.make();
+        if (last()) await r.show(ref);
+      },
+      () => ref === this.structure.value && this.source.value === (ref ? 'structure' : undefined),
+    );
   }
 
   /** Synchronous unless a runtime is being made (a plugin that never used the feature disposes in the same tick). */
@@ -392,6 +628,14 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
         field: given[1] ?? 'url',
       };
     }) as unknown as NonNullable<StructCommand['check']>,
+    loads: (args) => loadSubject(args, ctx.config),
+    async before(args, runCtx, signal, options) {
+      const formats = formatsOf(ctx.config);
+      if (!args.url || !formats) return undefined;
+      const { urlsAhead } = await import('../../load/ahead.js');
+      const run = { signal, options, ...(runCtx.assets ? { assets: runCtx.assets } : {}) };
+      return urlsAhead({ ctx, formats }, [{ url: args.url }], run);
+    },
     async run(args, runCtx, signal, options) {
       const r = await modelOf(ctx).make();
       return r.loadSvs(args, { signal, options, ...(runCtx.assets ? { assets: runCtx.assets } : {}) });
@@ -410,9 +654,8 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
       // a structure gone is refused first: never "shown already" for what is no longer there
       if (ref !== undefined && !ctx.models.scene.structureData(ref))
         throw codedError('struct.scene.not-found', `No structure '${ref}'`);
-      if (ref === m.structure.value && m.source.value === (ref ? 'structure' : undefined))
-        return Unchanged('Shown already');
-      await (await m.make()).show(ref);
+      if (!(await m.show(ref)))
+        return Unchanged(m.asked.value === ref ? 'Shown already' : 'Another was asked for since');
       return {
         changed: true,
         message: ref ? `Sequence of ${ctx.models.scene.get(ref)?.label ?? ref}` : 'No sequence',
@@ -438,7 +681,19 @@ function sequenceCommands(ctx: StructFeatureContext): StructCommand[] {
       return r.applyEdit(args.edit, args.label);
     },
   };
-  return [loadSvs, show, edit, ...bandCommands(ctx, () => modelOf(ctx))];
+  const fit: StructCommand = {
+    id: 'sequence.fit',
+    title: 'Show the whole sequence',
+    category: 'Sequence',
+    effect: 'view',
+    safe: true,
+    when: () => (modelOf(ctx).zoomed ? true : 'The whole sequence is shown'),
+    async run() {
+      if (!modelOf(ctx).runtime?.fit()) return Unchanged('The whole sequence is shown');
+      return { changed: true, message: 'Showing the whole sequence' };
+    },
+  };
+  return [loadSvs, show, edit, fit, ...bandCommands(ctx, () => modelOf(ctx))];
 }
 
 /** The `sequence` feature (plugin › Sequence): in the default spec, never the minimal one. */
@@ -458,9 +713,18 @@ export const Sequence: StructFeature = {
       ctx.checkpoint.add({
         id: 'sequence-bands',
         revision: () => model.bandsRevision,
-        // a plain record: the level's value is compared and saved as JSON
-        checkpoint: () => Object.fromEntries(model.bands.value),
-        restore: (saved) => model.setBands(new Map(Object.entries(saved as Record<Ref, SequenceBand>))),
+        // plain records: the level's value is compared and saved as JSON
+        checkpoint: (): BandsSaved => {
+          model.runtime?.keep();
+          return { bands: Object.fromEntries(model.bands.value), edits: model.state.edits.value };
+        },
+        restore: (saved) => {
+          const { bands, edits, opened } = saved as BandsSaved;
+          model.setBands(new Map(Object.entries(bands)));
+          model.state.edits.set(edits);
+          // no `sequences` level comes after it: the structure shown is described again here
+          if (opened) return model.runtime?.editsChanged();
+        },
         // and a level of a saved session, by structure: the bands of the structures loaded (plugin › Session, Levels)
         session: {
           kind: 'sequence-bands',
@@ -468,11 +732,40 @@ export const Sequence: StructFeature = {
           param: 'band',
           include: 'sequences',
           refs: true,
-          items: (bands) =>
-            Object.entries(bands as Record<Ref, SequenceBand>)
-              .filter(([id]) => ctx.models.scene.structureData(id))
-              .map(([id, value]) => ({ id, value })),
-          value: (items) => Object.fromEntries(items.map((i) => [i.id, i.value])),
+          // each with its edits beside its settings, and what they were made on (plugin › Sequence › Tracks, Edits)
+          items: (saved) => {
+            const { bands, edits } = saved as BandsSaved;
+            const all = model.loaded().map((s) => ({ ...s, list: editsFor(edits, s) }));
+            const edited = new Set(all.filter((s) => s.list.length || edits.starts[s.of]).map((s) => s.of));
+            const started = new Set<string>();
+            return all.flatMap(({ ref: id, of, list }) => {
+              // a copy with none beside one with some says so
+              if (!edited.has(of)) return bands[id] ? [{ id, value: bands[id] }] : [];
+              const value: SavedBand = { ...(bands[id] ?? model.band(id)), edits: { of, list } };
+              // the entry's start with one of its structures: that one's list, or a list no structure here has
+              const start = edits.starts[of];
+              if (start && !started.has(of)) {
+                started.add(of);
+                value.edits!.start = start === list || start;
+              }
+              return [{ id, value }];
+            });
+          },
+          value: (items): BandsSaved => {
+            const bands: Record<Ref, SequenceBand> = {};
+            const own: Record<string, BandEdits> = {};
+            const starts: Record<string, BandEdits> = {};
+            for (const { id, value } of items) {
+              const { edits, ...band } = value as SavedBand;
+              bands[id] = band;
+              if (!edits) continue;
+              own[keyOf({ ref: id, of: edits.of })] = edits.list;
+              if (edits.start) starts[edits.of] = edits.start === true ? edits.list : edits.start;
+            }
+            return { bands, edits: { own, starts }, opened: true };
+          },
+          // a session with the bands' include and none of them says so: what an open replaces
+          absent: (): BandsSaved => ({ bands: {}, edits: NoneKept, opened: true }),
         },
       }),
       // Seq*'s spec beside the engine's tree in every checkpoint (plugin › Sequence, History)
@@ -485,6 +778,7 @@ export const Sequence: StructFeature = {
           if (saved === NoCheckpoint && !model.runtime) return;
           await (await model.make()).restore(saved as SequenceSaved);
         },
+        ofScene: () => model.runtime?.keepView() ?? (() => {}),
       }),
       ctx.settle.add({
         collect(out: PendingWork[]) {

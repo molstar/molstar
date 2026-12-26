@@ -11,13 +11,14 @@
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { PluginContext } from '@molstar/engine/context';
+import { InteractivityManager } from '@molstar/engine/state/manager/interactivity';
 import { StructureComponentManager } from '@molstar/engine/state/manager/structure/component';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import { paramFields } from '@molstar/ui/forms/param-fields';
 import type { CheckpointLevel } from '../../commands/checkpoint.js';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
-import { Changed, cellOf, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
+import { Changed, cellOf, optional, sameValue, Unchanged, updateCellParams } from '../../models/scene-edit.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 
@@ -59,6 +60,8 @@ declare module '../../commands/table.js' {
     'look.set': Cmd<{ values: Partial<LookValues>; reset?: readonly LookKey[] }>;
     'look.reset': Cmd<Record<never, never>>;
     'look.get': Cmd<Record<never, never>, LookValues>;
+    /** A representation's own values of the look's keys (`models.looks.overrides`) go: it follows the look again. */
+    'representation.follow-look': Cmd<{ ref: Ref }>;
   }
 }
 
@@ -76,29 +79,83 @@ function toOptions(values: Partial<LookValues>): Partial<Options> {
 
 const manager = (engine: PluginContext) => engine.managers.structure.component;
 
-/** The look as a checkpoint level: the engine's options are not in its tree, so an undo restores them here. */
+interface SavedOptions {
+  readonly options: Options;
+  readonly own: Options;
+  /** The level picks are made at: a session's to say, as the options are. */
+  readonly interactivity: Readonly<InteractivityManager.Props>;
+}
+
+const Levels = new WeakMap<PluginContext, LookLevel>();
+/** The look's level, where the composition has the look. */
+export const lookLevelOf = (engine: PluginContext): LookLevel | undefined => Levels.get(engine);
+
+/**
+ * The look as a checkpoint level: the engine's options are not in its tree, so an undo restores them here. `own`: the
+ * options as the person (or the host) set them, without what a session or a step of one put there.
+ */
 export class LookLevel implements CheckpointLevel {
   readonly id = 'look';
   #revision = 0;
-  readonly #unsubscribe: () => void;
+  #last: Options;
+  #own: Options;
+  readonly #dispose: () => void;
 
   constructor(private readonly engine: PluginContext) {
-    const sub = manager(engine).events.optionsUpdated.subscribe(() => this.#revision++);
-    this.#unsubscribe = () => sub.unsubscribe();
+    this.#last = this.#own = manager(engine).state.options;
+    Levels.set(engine, this);
+    const sub = manager(engine).events.optionsUpdated.subscribe((by) => {
+      this.#revision++;
+      const { options } = manager(engine).state;
+      if (by !== 'snapshot') {
+        const set = Object.entries(options).filter(
+          ([k, v]) => k !== 'clipObjects' && !sameValue(v, this.#last[k as keyof Options]),
+        );
+        const { variant, objects } = options.clipObjects;
+        const last = this.#last.clipObjects;
+        this.sets(Object.fromEntries(set), {
+          ...(variant !== last.variant ? { variant } : {}),
+          ...(!sameValue(objects, last.objects) ? { objects } : {}),
+        });
+      }
+      this.#last = options;
+    });
+    const props = engine.managers.interactivity.events.propsUpdated.subscribe(() => this.#revision++);
+    this.#dispose = () => {
+      sub.unsubscribe();
+      props.unsubscribe();
+    };
+  }
+
+  /** What the person set, also where a session has it already: it is theirs once that is cleared. */
+  sets(values: Partial<Options>, clip: Partial<Options['clipObjects']> = {}) {
+    const own = { ...this.#own, ...values };
+    this.#own = { ...own, clipObjects: { ...own.clipObjects, ...clip } };
   }
 
   revision() {
     return this.#revision;
   }
-  checkpoint() {
-    return manager(this.engine).state.options;
+  checkpoint(): SavedOptions {
+    const { interactivity } = this.engine.managers;
+    return { options: manager(this.engine).state.options, own: this.#own, interactivity: interactivity.props };
   }
   restore(saved: unknown) {
-    if (sameValue(saved, manager(this.engine).state.options)) return;
-    manager(this.engine)._setSnapshotState(saved as Options);
+    const { options, own, interactivity } = saved as SavedOptions;
+    this.#own = own;
+    this.engine.managers.interactivity.setProps(interactivity);
+    if (!sameValue(options, manager(this.engine).state.options)) manager(this.engine)._setSnapshotState(options);
+  }
+  /** `session.clear`: what a session put there goes with it, the person's own stays. */
+  reset() {
+    this.restore({
+      options: this.#own,
+      own: this.#own,
+      interactivity: PD.getDefaultValues(InteractivityManager.Params),
+    });
   }
   dispose() {
-    this.#unsubscribe();
+    this.#dispose();
   }
 }
 
@@ -119,7 +176,9 @@ export function lookOverrides(engine: PluginContext, representation: Ref): reado
 export const LookOptionNames: Readonly<Record<LookKey, string>> = Names;
 
 export function lookCommands(engine: PluginContext, initial: Options): StructCommand[] {
-  const apply = async (next: Options, what: string, reset?: readonly LookKey[], owned = false) => {
+  const apply = async (values: Partial<Options>, what: string, reset?: readonly LookKey[], owned = false) => {
+    lookLevelOf(engine)?.sets(values);
+    const next = { ...manager(engine).state.options, ...values };
     if (!owned && sameValue(next, manager(engine).state.options)) return Unchanged(`The look already has ${what}`);
     await manager(engine).setOptions(next, reset ? { reset: reset.map((k) => Names[k]) as never } : undefined);
     return Changed(`Set the look's ${what}`);
@@ -144,8 +203,7 @@ export function lookCommands(engine: PluginContext, initial: Options): StructCom
       const keys = Object.keys(args.values);
       // a reset is asked for when a representation has its own value of a key (the caller knows: a quick style)
       const owned = !!args.reset?.length;
-      const next = { ...manager(engine).state.options, ...toOptions(args.values) };
-      return apply(next, keys.join(', ') || 'nothing new', args.reset, owned);
+      return apply(toOptions(args.values), keys.join(', ') || 'nothing new', args.reset, owned);
     },
   };
 
@@ -170,5 +228,29 @@ export function lookCommands(engine: PluginContext, initial: Options): StructCom
     },
   };
 
-  return [set, reset, get];
+  const follow: StructCommand<{ ref: Ref }> = {
+    id: 'representation.follow-look',
+    needs: ['loaded-structure'],
+    title: 'Follow the scene’s look',
+    category: 'Representation',
+    effect: 'commit',
+    params: () => ({ ref: PD.Text('') }),
+    async run(args) {
+      const own = lookOverrides(engine, args.ref);
+      if (!own.length) return Unchanged('It follows the scene’s look already');
+      const params = cellOf(engine, args.ref).transform.params as { type: { name: string; params: object } };
+      const type = { name: params.type.name, params: { ...params.type.params } };
+      for (const k of own)
+        StructureComponentManager.applyReprOption(
+          type.name,
+          type.params as never,
+          Names[k] as never,
+          manager(engine).state.options,
+        );
+      await updateCellParams(engine, args.ref, { ...params, type });
+      return Changed('Reset to the scene’s look');
+    },
+  };
+
+  return [set, reset, get, follow];
 }

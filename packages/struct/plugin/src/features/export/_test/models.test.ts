@@ -179,8 +179,11 @@ describe('session.upload (v5’s remote states)', () => {
     try {
       await p.plugin.commands.run('session.upload', {}, { scope: { origin: 'host' } });
       expect(spy.mock.calls.at(-1)?.[0]).toEqual({ origin: 'host' });
-      await p.plugin.commands.run('session.upload', {}, { scope: { origin: 'url' } });
-      expect(spy.mock.calls.at(-1)?.[0]).toEqual({ origin: 'url' });
+      // an address sends nothing
+      expect(await p.plugin.commands.run('session.upload', {}, { scope: { origin: 'url' } })).toMatchObject({
+        ok: false,
+        detail: { code: 'struct.security.link-refused' },
+      });
     } finally {
       spy.mockRestore();
     }

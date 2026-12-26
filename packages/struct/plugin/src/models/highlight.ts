@@ -5,18 +5,18 @@
  */
 
 // `plugin.models.highlight` (plugin › Interaction › Channels): lit targets by channel (`hover` from the hover model,
-// `link`, `preview`, `search`, `measurement`, a host's own) and marks by owner, two tones. In 3D one highlight, the
+// `menu`, `link`, `preview`, `search`, `measurement`, a host's own; atoms, or a part of a volume, a shape or a list) and marks by owner, two tones. In 3D one highlight, the
 // channel of the highest priority drawing it, and the marks under it in their two tones (marker bits of their own),
 // written once a microtask (the hover feature's writer); the marks light the sequence band too (its link's channels)
 // and the PAE plot draws its own box. A channel is written only when its target changes; one whose structure left the
 // scene is cleared.
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { Target } from '../selection/types.js';
+import type { NodePart, Target } from '../selection/types.js';
 import type { HoverModel } from './hover.js';
 
-/** 'hover', 'link', 'preview', 'search', 'measurement', or a host's own. */
-export type HighlightChannel = 'hover' | 'link' | 'preview' | 'search' | 'measurement' | (string & {});
+/** 'hover', 'menu', 'link', 'preview', 'search', 'measurement', or a host's own. */
+export type HighlightChannel = 'hover' | 'menu' | 'link' | 'preview' | 'search' | 'measurement' | (string & {});
 
 export interface HighlightMark {
   readonly target: Target;
@@ -31,6 +31,8 @@ export interface HighlightMark {
 export interface StructHighlightModel {
   /** The channels' targets; `hover` is the hover model's current target, made when read. */
   readonly channels: ReadonlyState<ReadonlyMap<HighlightChannel, Target>>;
+  /** The channels lighting a part of a volume, a shape or a list, not atoms; `channels` tells their changes. */
+  readonly parts: ReadonlyMap<HighlightChannel, NodePart>;
   /** The marks per owner. */
   readonly marks: ReadonlyState<ReadonlyMap<string, readonly HighlightMark[]>>;
 }
@@ -93,6 +95,8 @@ export class HighlightModel implements StructHighlightModel {
   readonly #marks = new State<ReadonlyMap<string, readonly HighlightMark[]>>(new Map());
   readonly channels: ReadonlyState<ReadonlyMap<HighlightChannel, Target>>;
   readonly marks: ReadonlyState<ReadonlyMap<string, readonly HighlightMark[]>>;
+  readonly #parts = new Map<HighlightChannel, NodePart>();
+  readonly parts: ReadonlyMap<HighlightChannel, NodePart> = this.#parts;
   /** Raised by every change of a commanded channel or a mark. */
   version = 0;
   /** The hover feature's 3D writer (internal: the allocation case flushes it a move). */
@@ -116,9 +120,21 @@ export class HighlightModel implements StructHighlightModel {
     return this.#map.own;
   }
 
+  /** A channel on a part of a node that is no structure, in place of its atoms. */
+  setPart(channel: HighlightChannel, part: NodePart): boolean {
+    const now = this.#parts.get(channel);
+    if (now && JSON.stringify(now) === JSON.stringify(part)) return false;
+    this.#map.own.delete(channel);
+    this.#parts.set(channel, part);
+    this.version++;
+    this.#channels.set(this.#map);
+    return true;
+  }
+
   set(channel: HighlightChannel, target: Target): boolean {
     const now = this.#map.own.get(channel);
     if (now && same(now, target)) return false;
+    this.#parts.delete(channel);
     this.#map.own.set(channel, target);
     this.version++;
     this.#channels.set(this.#map);
@@ -127,26 +143,45 @@ export class HighlightModel implements StructHighlightModel {
 
   /** One channel, or every commanded channel. */
   clear(channel?: HighlightChannel): boolean {
-    if (channel === undefined ? this.#map.own.size === 0 : !this.#map.own.delete(channel)) return false;
-    if (channel === undefined) this.#map.own.clear();
+    const { own } = this.#map;
+    if (channel === undefined) {
+      if (own.size + this.#parts.size === 0) return false;
+      own.clear();
+      this.#parts.clear();
+    } else {
+      const atoms = own.delete(channel);
+      if (!this.#parts.delete(channel) && !atoms) return false;
+    }
     this.version++;
     this.#channels.set(this.#map);
     return true;
   }
 
-  /** The structures changed: channels and marks naming a structure no longer there are cleared. */
-  sync(has: (ref: string) => boolean): void {
+  /**
+   * The structures changed: channels and marks naming one no longer there, or exact atoms of which none is, are cleared;
+   * the others' exact atoms are on theirs now (`move`).
+   */
+  sync(has: (ref: string) => boolean, move: (target: Target) => Target | undefined): void {
     let changed = false;
-    for (const [channel, t] of [...this.#map.own])
-      if (dangling(t, has)) changed = this.#map.own.delete(channel) || changed;
+    for (const [channel, t] of [...this.#map.own]) {
+      const now = dangling(t, has) ? undefined : move(t);
+      if (now === t) continue;
+      if (now) this.#map.own.set(channel, now);
+      else this.#map.own.delete(channel);
+      changed = true;
+    }
+    for (const [channel, p] of [...this.#parts]) if (!has(p.node)) changed = this.#parts.delete(channel) || changed;
     if (changed) {
       this.version++;
       this.#channels.set(this.#map);
     }
     let marks: Map<string, readonly HighlightMark[]> | undefined;
     for (const [owner, list] of this.#marks.value) {
-      const kept = list.filter((m) => !dangling(m.target, has));
-      if (kept.length === list.length) continue;
+      const kept = list.flatMap((m) => {
+        const target = dangling(m.target, has) ? undefined : move(m.target);
+        return target === m.target ? [m] : target ? [{ ...m, target }] : [];
+      });
+      if (kept.length === list.length && kept.every((m, i) => m === list[i])) continue;
       marks ??= new Map(this.#marks.value);
       if (kept.length) marks.set(owner, kept);
       else marks.delete(owner);

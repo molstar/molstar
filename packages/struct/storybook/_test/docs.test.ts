@@ -246,9 +246,6 @@ describe('the live examples', { tags: ['medium'] }, () => {
   /** Each example: it opens, 1CBS is its one root, nothing was logged as an error, then its own check. */
   const checks: Record<keyof typeof LiveExamples, (opened: LiveOpened, host: HTMLElement) => Promise<void>> = {
     viewer: async () => {},
-    embedded: async (o) => {
-      expect(o.viewer.spec.layout?.mode).toBe('embedded');
-    },
     // two steps kept after the load, the third undone
     commandsAndUndo: async (o) => {
       const history = o.viewer.plugin.models.history;

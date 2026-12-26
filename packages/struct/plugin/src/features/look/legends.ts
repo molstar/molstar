@@ -40,10 +40,14 @@ function shown(scene: StructSceneModel, ref: Ref): boolean {
 
 /**
  * The legends of the themes in use now, in the order first met (structures, then their representations); a
- * representation in `hidden` (its legend hidden by `representation.set-legend`) adds nothing. A legend with no entries
- * is none.
+ * representation in `hidden` (its legend hidden by `representation.set-legend`) adds nothing, nor one not in `only`
+ * (the ones shown by themselves). A legend with no entries is none.
  */
-export function legendsNow(ctx: StructFeatureContext, hidden: ReadonlySet<Ref> = new Set()): ThemeLegend[] {
+export function legendsNow(
+  ctx: StructFeatureContext,
+  hidden: ReadonlySet<Ref> = new Set(),
+  only?: ReadonlySet<Ref>,
+): ThemeLegend[] {
   const scene = ctx.models.scene;
   const cells = ctx.engine.state.data.cells;
   const out = new Map<string, { theme: string; params: object; structures: Ref[]; representations: Ref[] }>();
@@ -51,7 +55,8 @@ export function legendsNow(ctx: StructFeatureContext, hidden: ReadonlySet<Ref> =
     if (root.kind !== 'structure') continue;
     for (const c of scene.children(root.id, 'components').value) {
       for (const r of scene.children(c.id).value) {
-        if (r.kind !== 'representation' || hidden.has(r.id) || !shown(scene, r.id)) continue;
+        if (r.kind !== 'representation' || hidden.has(r.id) || (only && !only.has(r.id)) || !shown(scene, r.id))
+          continue;
         const theme = (cells.get(r.id)?.transform.params as { colorTheme?: { name: string; params: object } })
           ?.colorTheme;
         if (!theme || Quiet.has(theme.name)) continue;
@@ -92,4 +97,12 @@ export function themeLegends(
   hidden: ReadonlyState<ReadonlySet<Ref>>,
 ): ReadonlyState<readonly ThemeLegend[]> {
   return derive([ctx.engineData, hidden], (_, h) => legendsNow(ctx, h));
+}
+
+/** The legends of the representations in `own` alone: the ones shown by themselves while the others are off. */
+export function ownLegends(
+  ctx: StructFeatureContext,
+  own: ReadonlyState<ReadonlySet<Ref>>,
+): ReadonlyState<readonly ThemeLegend[]> {
+  return derive([ctx.engineData, own], (_, o) => (o.size ? legendsNow(ctx, undefined, o) : []));
 }

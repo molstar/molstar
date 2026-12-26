@@ -82,6 +82,11 @@ describe('operations', () => {
     await p.run('selection.set-granularity', { level: 'residue' });
     await p.run('selection.set-mode', { mode: 'interact' });
     expect((await p.run('selection.set-mode', { mode: 'interact' })).changed).toBe(false);
+    // no mode given (its key, S on the canvas): the other one
+    for (const mode of ['select', 'interact']) {
+      await p.run('selection.set-mode', {});
+      expect(p.models.selection.mode.value).toBe(mode);
+    }
   });
 
   it('toggle removes what is all selected and adds what is not (Cmd/Ctrl+click)', async () => {
@@ -297,8 +302,12 @@ describe('named selections (plugin › Selection › Named)', () => {
     // read by name in a target field, and inside PyMOL text
     expect(p.plugin.targets.resolve('Retinoic').count.atoms).toBe(22);
     expect(p.plugin.targets.resolve('Retinoic or resi 1').count.residues).toBe(2);
+    // any case is one name, kept as it was written last
+    await p.run('selection.save-named', { name: 'retinoic', target: 'water' });
+    expect(p.plugin.models.selection.named.value.filter((n) => /^retinoic$/i.test(n.name))).toHaveLength(1);
     await p.run('selection.save-named', { name: 'Retinoic', target: 'water' });
     expect(sel().named.value.filter((n) => n.name === 'Retinoic')).toHaveLength(1);
+    await p.run('history.undo');
     await p.run('history.undo');
     expect(p.plugin.targets.resolve('Retinoic').count.atoms).toBe(22);
     await p.run('selection.remove-named', { name: 'Retinoic' });

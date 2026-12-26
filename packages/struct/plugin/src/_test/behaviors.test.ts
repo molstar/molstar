@@ -216,6 +216,38 @@ describe('delivery', () => {
     ]);
   });
 
+  it('a run or a group says what made it: a gesture the press, after an await while given nothing else; a page’s run a behavior', async () => {
+    const later: Promise<unknown>[] = [];
+    const answer = (ctx: Parameters<Parameters<typeof behavior>[2]>[0]) => {
+      void ctx.run('probe.note', { tag: 'run' });
+      later.push(
+        ctx.group('G', (g) => g.run('probe.note', { tag: 'group' })),
+        Promise.resolve().then(() => ctx.run('probe.note', { tag: 'later' })),
+      );
+    };
+    const b = behavior('probe.behavior.said', [{ state: 'probe' as never }, { gesture: '*' }], (ctx) => {
+      ctx.state('probe' as never, probeState, (v) => v && answer(ctx));
+      ctx.gesture('*', () => (answer(ctx), 'probe.note'));
+    });
+    const p = (await make({ features: [probeFeature([b])] })) as StructPluginInternals;
+    const by: string[] = [];
+    p.events.command.subscribe((e) => {
+      if (e.id === 'probe.note') by.push(`${(e.args as { tag: string }).tag}: ${e.by}`);
+    });
+    const said = async () => {
+      await Promise.all(later.splice(0));
+      return by.splice(0).sort();
+    };
+    const modifiers = { shift: false, alt: false, control: false, meta: false };
+    p.registry.gesture({ surface: 'canvas', gesture: 'click', modifiers, button: 0 });
+    expect(await said()).toEqual(['group: press', 'later: press', 'run: press']);
+    await p.commands.run('probe.set', { value: 1 });
+    expect(await said()).toEqual(['group: behavior', 'later: behavior', 'run: behavior']);
+    // whose late run it is, nothing says once it was given both: a click's is no press either
+    p.registry.gesture({ surface: 'canvas', gesture: 'click', modifiers, button: 0 });
+    expect(await said()).toEqual(['group: press', 'later: behavior', 'run: press']);
+  });
+
   it('a group holds its own runs’ changes only: a beside link run’s go out at once, as the link, and stay on rollback', async () => {
     let ran: Promise<unknown> | undefined;
     const follow = behavior('probe.behavior.follow', [{ state: 'probe' as never }], (ctx) =>
@@ -770,7 +802,7 @@ describe('params from the engine (plugin › Behaviors › Composed)', () => {
     const lines = (id: string) => p.behaviors.explain(id as never);
     expect(lines('core.behavior.pointer-bindings')).toContainEqual({
       trigger: 'canvas.click@interact',
-      label: 'focus.set',
+      label: 'focus.toggle',
     });
     await p.behaviors.update(
       'core.behavior.pointer-bindings' as never,

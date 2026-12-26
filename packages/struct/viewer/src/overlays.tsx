@@ -16,7 +16,9 @@ import { type CornerPart, CornerStack } from '@molstar/ui/components/corner-stac
 import { type Child, getScope, onCleanup } from '@molstar/ui/dom';
 import type { PanePort } from '@molstar/ui/shell/shell-model';
 import { mountPlace, placeState } from './places.js';
-import type { CanvasOverlayPart, OverlayCorner, StructViewContext } from './spec.js';
+import { around } from './around.js';
+import type { BuiltInViewContext, CanvasOverlayPart, OverlayCorner } from './spec.js';
+import { isCompact } from './compact.js';
 import type { StructViewer } from './viewer.js';
 
 /** A corner's overlays; nothing where none is contributed. */
@@ -28,7 +30,7 @@ export function CornerOverlays(props: {
   pane: PanePort;
 }): Child {
   const { viewer, corner } = props;
-  const context = (p: CanvasOverlayPart): StructViewContext => ({
+  const context = (p: CanvasOverlayPart): BuiltInViewContext => ({
     shell: viewer.shell,
     ref: p.id,
     subject: new State<unknown>(undefined),
@@ -38,13 +40,15 @@ export function CornerOverlays(props: {
     pane: props.pane,
     plugin: viewer.plugin,
     viewer,
+    compact: isCompact(viewer.shell),
+    around: around(viewer.shell, p.id),
   });
   const parts = props.parts
     .filter((p) => p.corner === corner)
     .map(
       (p): CornerPart => ({
         id: p.id,
-        when: placeState(viewer.plugin, p.id, p.when && (() => p.when!(viewer))),
+        when: placeState(viewer.plugin, p, viewer),
         view: () => {
           const el = document.createElement('div');
           onCleanup(mountPlace(viewer.plugin, p.id, p.view, el, context(p), getScope()!));

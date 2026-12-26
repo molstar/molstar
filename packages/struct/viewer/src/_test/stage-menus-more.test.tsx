@@ -16,8 +16,8 @@ import type { ScenePick, StructPlugin, Target } from '@molstar/struct-plugin';
 import { ccp4Map } from '@molstar/struct-plugin/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DefaultStructViewerSpec, type StructViewerSpec } from '../index.js';
-import { SelectionBarModel } from '../views/selection/selection-bar.js';
-import { stageMenus } from '../views/selection/selection-bar-view.js';
+import { holdsSelection } from '../views/selection/in-selection.js';
+import { stageMenus } from '../views/selection/stage-menus.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer, labelsOf } from './fixture.js';
 
 let plugin: StructPlugin;
@@ -108,7 +108,7 @@ function overResidue() {
     const a = args as { granularity?: string };
     const value: ScenePick = {
       target: a.granularity === 'element' ? atom : residue,
-      label: a.granularity === 'element' ? 'CA | GLU 12 | A' : 'GLU 12 | A',
+      label: a.granularity === 'element' ? 'CA | SER 12 · Chain A' : 'SER 12 · Chain A',
       position: [0, 0, 0],
     };
     return Promise.resolve({ ok: true, value });
@@ -129,22 +129,21 @@ describe('the thing’s own rows, a narrow away', () => {
     const [menu] = menus();
     expect(titleOf(menu)).toBe('A 10–14 · 5 residues');
     const narrow = menu.querySelector<HTMLElement>('[data-step="narrow"]')!;
-    expect(narrow.getAttribute('aria-label')).toMatch(/^Narrow to GLU 12 \(/);
+    expect(narrow.getAttribute('aria-label')).toMatch(/^Narrow to SER 12 \(/);
     expect(narrow.getAttribute('aria-disabled')).toBeNull();
     narrow.click();
     await settle();
     expect(menus()).toHaveLength(1);
     const own = menus()[0];
-    expect(titleOf(own)).toBe('GLU 12 | A');
+    expect(titleOf(own)).toBe('SER 12 · Chain A');
     expect(own.style.transform).toBe('translate(30px, 20px)');
     const labels = labelsOf(own);
     expect(labels).toContain('Measure from here');
-    expect(labels).toContain('Copy address');
-    // the tenth row, the extension's, under More…
-    expect(labels.at(-1)).toBe('More…');
+    // the ninth row, the extension's; past it More…
+    expect(labels.slice(-2)).toEqual(['Ping', 'More…']);
     rowEls(own).at(-1)!.click();
     await settle();
-    expect(menus().some((x) => labelsOf(x).includes('Ping'))).toBe(true);
+    expect(menus().some((x) => labelsOf(x).includes('Copy address'))).toBe(true);
     closeMenus();
     await settle();
     // and back: the widen button re-opens the selection's menu
@@ -167,7 +166,7 @@ describe('the thing’s own rows, a narrow away', () => {
       menus()[0].dispatchEvent(new KeyboardEvent('keydown', { key, altKey: true, bubbles: true, cancelable: true }));
     alt('ArrowDown');
     await settle();
-    expect(titleOf(menus()[0])).toBe('GLU 12 | A');
+    expect(titleOf(menus()[0])).toBe('SER 12 · Chain A');
     alt('ArrowUp');
     await settle();
     expect(titleOf(menus()[0])).toBe('A 10–14 · 5 residues');
@@ -215,37 +214,33 @@ describe('the bar’s summary menu, uncut', () => {
 });
 
 describe('in the selection: the atom under the pointer', () => {
-  const model = () => new SelectionBarModel({ plugin, run: async () => ({ ok: true }) as never });
+  const menus = () => stageMenus({ plugin, run: async () => ({ ok: true }) as never });
+  const holds = (atom: Target) => holdsSelection(plugin, atom);
   const thing = (ref: string) => ({
     kind: 'atom' as const,
     target: exact(ref, 'A:12'),
-    label: 'GLU 12 | A',
+    label: 'SER 12 · Chain A',
     atom: exact(ref, 'A:12.CA'),
   });
 
   it('a selection in another structure: the atom menu; in the same structure: the selection’s', async () => {
     await plugin.api.selection.set({ target: { structures: [refs[1]], select: { address: 'A:12' } } });
     await settle();
-    const bar = model();
-    const menus = stageMenus(bar);
-    expect(bar.holds(exact(refs[0], 'A:12.CA'))).toBe(false);
-    expect(menus.resolve(thing(refs[0]))?.kind).toBe('atom');
-    expect(bar.holds(exact(refs[1], 'A:12.CA'))).toBe(true);
-    expect(menus.resolve(thing(refs[1]))?.kind).toBe('selection');
-    bar.dispose();
+    expect(holds(exact(refs[0], 'A:12.CA'))).toBe(false);
+    expect(menus().resolve(thing(refs[0]))?.kind).toBe('atom');
+    expect(holds(exact(refs[1], 'A:12.CA'))).toBe(true);
+    expect(menus().resolve(thing(refs[1]))?.kind).toBe('selection');
   });
 
   it('a selection of volume cells only: the atom menu, nothing said', async () => {
     await plugin.api.selection.set({ part: { node: map, cells: [[0, 2] as const] } });
     await settle();
     expect(plugin.models.selection.summary.value.empty).toBe(false);
-    const bar = model();
     const before = plugin.models.log.entries.value.length;
-    expect(bar.holds(exact(refs[0], 'A:12.CA'))).toBe(false);
-    expect(stageMenus(bar).resolve(thing(refs[0]))?.kind).toBe('atom');
+    expect(holds(exact(refs[0], 'A:12.CA'))).toBe(false);
+    expect(menus().resolve(thing(refs[0]))?.kind).toBe('atom');
     plugin.models.log.flush();
     expect(plugin.models.log.entries.value.length).toBe(before);
-    bar.dispose();
   });
 });
 
@@ -257,23 +252,22 @@ describe('failures said, not hidden', () => {
 
   it('a check that fails is false and a warning in the log; a pick of no structure is a plain false', async () => {
     await selectRange();
-    const bar = new SelectionBarModel({ plugin, run: async () => ({ ok: true }) as never });
+    const holds = (a: Target) => holdsSelection(plugin, a);
     const before = warnings('struct.viewer.selection-check-failed').length;
     const atom = exact(refs[0], 'A:12.CA');
     const spy = vi.spyOn(plugin.targets, 'resolve').mockImplementation(() => {
       throw new Error('boom');
     });
-    expect(bar.holds(atom)).toBe(false);
+    expect(holds(atom)).toBe(false);
     const said = warnings('struct.viewer.selection-check-failed');
     expect(said).toHaveLength(before + 1);
     expect(said.at(-1)).toMatchObject({ kind: 'warning', text: expect.stringContaining('boom') });
     spy.mockImplementation(() => {
       throw Object.assign(new Error('No structure to apply it to'), { code: 'struct.target.no-structure' });
     });
-    expect(bar.holds(atom)).toBe(false);
+    expect(holds(atom)).toBe(false);
     spy.mockRestore();
     expect(warnings('struct.viewer.selection-check-failed')).toHaveLength(before + 1);
-    bar.dispose();
   });
 
   it('the selection cleared while its menu is open: Focus runs nothing and says the selection is empty', async () => {

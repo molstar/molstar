@@ -5,6 +5,9 @@
  */
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { ModifiersKeys } from '@molstar/core/util/input/input-observer';
+import { Vec2 } from '@molstar/core/math/linear-algebra';
+import { EmptyLoci } from '@molstar/model/model/loci';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructCommand } from '../../commands/types.js';
 import type { ClickEvent } from '../types.js';
@@ -60,7 +63,7 @@ describe('pointer bindings', () => {
   it('a click in Interact focuses, in Select toggles', async () => {
     click(p.engine, atomLoci(p.structure, 30));
     await p.settle();
-    expect(clicks.at(-1)).toMatchObject({ surface: 'canvas', count: 1, command: 'focus.set' });
+    expect(clicks.at(-1)).toMatchObject({ surface: 'canvas', count: 1, command: 'focus.toggle' });
     expect(clicks.at(-1)!.target?.structures).toEqual([p.structureRef]);
     expect(focused()).toBeDefined();
     expect(selectedAtoms()).toBe(0);
@@ -85,7 +88,7 @@ describe('pointer bindings', () => {
     expect(p.models.selection.summary.value.count.atoms).toBe(kept);
     click(p.engine, atomLoci(p.structure, 400));
     await p.settle();
-    expect(clicks.at(-1)).toMatchObject({ command: 'focus.set' });
+    expect(clicks.at(-1)).toMatchObject({ command: 'focus.toggle' });
     expect(focused()).toBeDefined();
     expect(p.models.selection.summary.value.count.atoms).toBe(kept);
   });
@@ -209,6 +212,38 @@ describe('pointer bindings', () => {
     expect(focused()).toBeDefined();
     // v5's: the two clicks toggle in and out, so a double click focuses and leaves the selection as it was
     expect(selectedAtoms()).toBe(0);
+  });
+
+  it('a second click at the place of the first is its double, whatever is there by then; a moment later it is not', async () => {
+    const at = (l: ReturnType<typeof atomLoci> | undefined, x: number, time: number, touch?: true) =>
+      p.engine.behaviors.interaction.click.next({
+        current: { loci: l ?? EmptyLoci },
+        buttons: 1,
+        button: 1,
+        modifiers: ModifiersKeys.None,
+        page: Vec2.create(x, 50),
+        time,
+        ...(touch ? { touch } : {}),
+      } as never);
+    await p.run('selection.set-mode', { mode: 'interact' });
+    let time = performance.now();
+    const run = async (gap: number, dx: number, touch?: true) => {
+      p.plugin.input.forget();
+      await p.run('focus.clear');
+      time += 10_000;
+      at(atomLoci(p.structure, 640), 50, time, touch);
+      await p.settle();
+      // the first click moved the camera: nothing is there now
+      at(undefined, 50 + dx, time + gap, touch);
+      await p.settle();
+      return !!focused();
+    };
+    expect(await run(120, 0)).toBe(true);
+    expect(await run(450, 3)).toBe(true);
+    expect(await run(200, 20, true)).toBe(true);
+    // a deliberate end: elsewhere at once, or in the same place after the double click's time
+    expect(await run(120, 20)).toBe(false);
+    expect(await run(520, 0)).toBe(false);
   });
 
   it('EC-390: a default binding whose command is not composed is skipped silently; a host’s is said once', async () => {

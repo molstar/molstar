@@ -10,7 +10,12 @@
 // both. A name it does not know, and a value it cannot read, are said (`unknown`, `problems`), never dropped silently.
 
 import { MapProviders, type StructHostLoad, type StructHostOptions } from './host.js';
-import { type ThemeName, ThemeNames } from '@molstar/ui/styles/theme';
+import { isBackground } from './page-background.js';
+import { OptionShapes } from './host-shapes.js';
+import { meant, oneOf, problemOf, type Shape } from './shape.js';
+
+/** `; did you mean 'panel-width'?` for a parameter there is none of, or nothing. */
+export const meantParam = (name: string) => meant(name, HostParamNames);
 
 /** What the parameters say: the options, the loads in F-URL-1's order, and what was not read. */
 export interface HostParams {
@@ -22,7 +27,7 @@ export interface HostParams {
   readonly problems: readonly string[];
 }
 
-/** Every name read, v5's and the app's own (`embedded`, `theme`, `assembly`, `all-models`, `stats`). */
+/** Every name read, v5's and the app's own (`embedded`, `view`, `panel-width`, `theme`, `background`, `assembly`, `all-models`, `stats`). */
 export const HostParamNames = [
   'snapshot-id',
   'snapshot-url',
@@ -46,6 +51,8 @@ export const HostParamNames = [
   'all-models',
   'hide-controls',
   'collapse-left-panel',
+  'view',
+  'panel-width',
   'show-toggle-fullscreen',
   'pdb-provider',
   'emdb-provider',
@@ -65,6 +72,8 @@ export const HostParamNames = [
   'stats',
   'embedded',
   'theme',
+  'background',
+  'background-dark',
 ] as const;
 
 /** v5's names this viewer reads and does nothing with, and why (said once, as a problem, when given). */
@@ -107,12 +116,12 @@ export type ParamSource =
        * `?x=` (v5's: only a value turns one on).
        */
       readonly empty?: 'on' | 'off';
+      /** The element they are of: what a color of the page's own (`var(--…)`) is read on. */
+      readonly element?: Element;
     };
 
-const on = (v: string, empty: boolean) => {
-  const t = v.trim().toLowerCase();
-  return t === '' ? empty : ['1', 'true', 'on', 'yes'].includes(t);
-};
+const On = ['1', 'true', 'on', 'yes'];
+const Off = ['0', 'false', 'off', 'no'];
 
 /** Reads `source` (v5's names; the first of a name given twice wins: `URLSearchParams.get`). */
 export function readHostParams(source: ParamSource): HostParams {
@@ -123,23 +132,26 @@ export function readHostParams(source: ParamSource): HostParams {
     return v === null ? undefined : v.trim();
   };
   const flag = (name: string) => {
-    const v = get(name);
-    return v === undefined ? undefined : on(v, emptyOn);
-  };
-  const choice = <T extends string>(name: string, allowed: readonly T[]): T | undefined => {
     const v = get(name)?.toLowerCase();
-    if (!v) return undefined;
-    if ((allowed as readonly string[]).includes(v)) return v as T;
-    problems.push(`${name}: '${v}' is not one of ${allowed.join(', ')}`);
+    if (!v) return v === undefined ? undefined : emptyOn;
+    if (!On.includes(v) && !Off.includes(v))
+      problems.push(`${name}: '${v}' is neither on (1, true) nor off (0, false)`);
+    return On.includes(v);
+  };
+  /** `v` when it is of the shape (its option's: one name takes the same words and numbers everywhere), else said. */
+  const of = <T>(name: string, shape: Shape<T>, v: unknown, given = v): T | undefined => {
+    const p = problemOf(shape, v);
+    if (!p) return v as T;
+    problems.push(`${name}: ${v === given ? p.why : p.why.replace(`'${v}'`, `'${given}'`)}`);
     return undefined;
   };
-  const number = (name: string, min: number, max: number) => {
+  const choice = <T extends string>(name: string, shape: Shape<T>): T | undefined => {
+    const v = get(name)?.toLowerCase();
+    return v ? of(name, shape, v) : undefined;
+  };
+  const number = (name: string, shape: Shape<number>) => {
     const v = get(name);
-    if (!v) return undefined;
-    const n = Number(v);
-    if (Number.isFinite(n) && n >= min && n <= max) return n;
-    problems.push(`${name}: '${v}' is not a number from ${min} to ${max}`);
-    return undefined;
+    return v ? of(name, shape, Number(v), v) : undefined;
   };
   const ids = (name: string) =>
     (get(name) ?? '')
@@ -152,33 +164,46 @@ export function readHostParams(source: ParamSource): HostParams {
   if (flag('embedded')) options.embedded = true;
   if (flag('hide-controls')) options.panel = 'hidden';
   else if (flag('collapse-left-panel')) options.panel = 'collapsed';
-  const theme = choice<ThemeName>('theme', ThemeNames);
+  const tab = get('view');
+  if (tab) options.view = tab;
+  const panelWidth = number('panel-width', OptionShapes.panelWidth);
+  if (panelWidth !== undefined) options.panelWidth = panelWidth;
+  const theme = choice('theme', OptionShapes.theme);
   if (theme) options.theme = theme;
-  const pdbProvider = choice('pdb-provider', ['pdbe', 'rcsb', 'pdbj']);
+  const color = (name: string) => {
+    const v = get(name);
+    if (!v || isBackground(v, 'element' in source ? source.element : undefined)) return v || undefined;
+    problems.push(`${name}: '${v}' is not an opaque color`);
+    return undefined;
+  };
+  const [light, dark] = [color('background'), color('background-dark')];
+  if (dark) options.background = { light: light ?? '#ffffff', dark };
+  else if (light) options.background = light;
+  const pdbProvider = choice('pdb-provider', OptionShapes.pdbProvider);
   if (pdbProvider) options.pdbProvider = pdbProvider;
-  const emdbProvider = choice('emdb-provider', ['pdbe', 'rcsb']);
+  const emdbProvider = choice('emdb-provider', OptionShapes.emdbProvider);
   if (emdbProvider) options.emdbProvider = emdbProvider;
-  const mapProvider = choice('map-provider', Object.keys(MapProviders));
+  const mapProvider = choice('map-provider', oneOf(Object.keys(MapProviders)));
   if (mapProvider) options.volumeStreamingServer = MapProviders[mapProvider];
-  const pixelScale = number('pixel-scale', 0.1, 2);
+  const pixelScale = number('pixel-scale', OptionShapes.pixelScale);
   if (pixelScale !== undefined) options.pixelScale = pixelScale;
-  const pickScale = number('pick-scale', 0.1, 1);
+  const pickScale = number('pick-scale', OptionShapes.pickScale);
   if (pickScale !== undefined) options.pickScale = pickScale;
   // whole pixels, as the engine's param steps
-  const pickPadding = number('pick-padding', 0, 10);
+  const pickPadding = number('pick-padding', OptionShapes.pickPadding);
   if (pickPadding !== undefined) options.pickPadding = Math.round(pickPadding);
-  const transparency = choice('transparency', ['blended', 'wboit', 'dpoit'] as const);
+  const transparency = choice('transparency', OptionShapes.transparency);
   if (transparency) options.transparency = transparency;
   // `graphics-backend` is the v6 viewers' (Struct*'s, Mol*'s v6 Viewer); 5.x's `prefer-webgl1` is its `webgl1`
-  const backend = choice('graphics-backend', ['auto', 'webgpu', 'webgl', 'webgl2', 'webgl1'] as const);
+  const backend = choice('graphics-backend', OptionShapes.graphicsBackend);
   if (backend) options.graphicsBackend = backend;
   else if (flag('prefer-webgl1')) options.graphicsBackend = 'webgl1';
   if (flag('allow-major-performance-caveat') !== undefined)
     options.allowMajorPerformanceCaveat = flag('allow-major-performance-caveat')!;
-  const power = choice('power-preference', ['default', 'high-performance', 'low-power'] as const);
+  const power = choice('power-preference', OptionShapes.powerPreference);
   if (power) options.powerPreference = power;
   if (flag('illumination')) options.illumination = true;
-  const resolution = choice('resolution-mode', ['auto', 'scaled', 'native'] as const);
+  const resolution = choice('resolution-mode', OptionShapes.resolutionMode);
   if (resolution) options.resolutionMode = resolution;
   if (flag('debug-mode')) options.debug = true;
   if (flag('timing-mode')) options.timing = true;
@@ -191,7 +216,7 @@ export function readHostParams(source: ParamSource): HostParams {
   const snapshotUrl = get('snapshot-url');
   if (snapshotUrl) loads.push({ kind: 'snapshot', url: snapshotUrl });
   // v5's `snapshot-url-type` (molj, molx, …) is read from the bytes here: accepted, not needed
-  choice('snapshot-url-type', ['molj', 'molx', 'zip', 'json', 'molsj', 'molsx']);
+  choice('snapshot-url-type', oneOf(['molj', 'molx', 'zip', 'json', 'molsj', 'molsx']));
   const structureUrl = get('structure-url');
   if (structureUrl)
     loads.push({
@@ -203,7 +228,7 @@ export function readHostParams(source: ParamSource): HostParams {
     });
   const mvsUrl = get('mvs-url');
   const mvsData = get('mvs-data');
-  const mvsFormat = choice('mvs-format', ['mvsj', 'mvsx'] as const);
+  const mvsFormat = choice('mvs-format', oneOf(['mvsj', 'mvsx'] as const));
   if (mvsUrl && mvsData) problems.push('mvs-url and mvs-data: give one; neither is loaded');
   else if (mvsUrl) loads.push({ kind: 'mvs', url: mvsUrl, ...(mvsFormat ? { format: mvsFormat } : {}) });
   else if (mvsData) loads.push({ kind: 'mvs-data', data: mvsData, ...(mvsFormat ? { format: mvsFormat } : {}) });
@@ -242,5 +267,5 @@ export function readHostParams(source: ParamSource): HostParams {
   for (const [name, why] of Object.entries(HostParamsNotApplied))
     if (get(name) !== undefined) problems.push(`${name}: not applied (${why})`);
   const unknown = [...new Set([...source.keys()].filter((k) => !Known.has(k)))];
-  return { options, loads: modified as StructHostLoad[], unknown, problems };
+  return { options, loads: modified as StructHostLoad[], unknown, problems: [...new Set(problems)] };
 }

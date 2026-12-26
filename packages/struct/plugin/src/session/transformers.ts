@@ -5,12 +5,12 @@
  */
 
 // The transformers the built-in features build cells through (plugin › Session › Data): the session language's kinds
-// for them. Listed, never read from the engine's process-wide registry (which holds whatever any module registered).
+// for them. The formats' are not here: each registered format's provider lists its own. Never read from the engine's
+// process-wide registry (which holds whatever any module registered); `_test/kinds.test.ts` compares the two.
 // The engine imports these modules already: listing them adds nothing to a bundle.
 
 import type { StateTransformer } from '@molstar/core/state';
 import * as Cif from '@molstar/engine/state/formats/cif';
-import * as Mmcif from '@molstar/engine/state/formats/trajectory/mmcif';
 import * as Fetch from '@molstar/engine/state/transforms/data/fetch';
 import * as Json from '@molstar/engine/state/transforms/data/json';
 import * as Group from '@molstar/engine/state/transforms/misc/group';
@@ -48,7 +48,6 @@ export function builtInTransformers(): readonly StateTransformer[] {
     Json,
     Group,
     Cif,
-    Mmcif,
     Hierarchy,
     StructureRepresentation,
     Selection,

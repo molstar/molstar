@@ -103,6 +103,13 @@ describe('the app', () => {
       timing: true,
     });
     expect(readUrlOptions('?collapse-left-panel=1').options.panel).toBe('collapsed');
+    // the canvas's color, one for both themes or each its own
+    expect(readUrlOptions('?background=%23102030').options.background).toBe('#102030');
+    expect(readUrlOptions('?background-dark=%23102030').options.background).toEqual({
+      light: '#ffffff',
+      dark: '#102030',
+    });
+    expect(readUrlOptions('?background=nonsense').problems).toHaveLength(1);
     // v5's flags: only a value turns one on (`?illumination=` is off); 5.x's `prefer-webgl1` is the WebGL1 backend
     expect(readUrlOptions('?illumination=&hide-controls=').options).toEqual({});
     expect(readUrlOptions('?prefer-webgl1=1').options).toEqual({ graphicsBackend: 'webgl1' });
@@ -181,7 +188,7 @@ describe('the app', () => {
     expect(appViewerSpec(readUrlOptions('')).backgroundFollowsTheme).toBe(true);
     expect(appPorts()).toMatchObject({ persistKey: 'struct-viewer', storage: expect.anything() });
     // an embedded viewer keeps nothing, so several sit on one page
-    expect(Object.keys(appPorts({ embedded: true })).sort()).toEqual(['clock', 'media']);
+    expect(Object.keys(appPorts({ embedded: true })).sort()).toEqual(['clock', 'media', 'painted']);
     expect(appViewerSpec(readUrlOptions('')).layout?.mode).toBe('auto');
     expect(appViewerSpec(readUrlOptions('?embedded=1')).layout?.mode).toBe('embedded');
   });
@@ -249,8 +256,10 @@ describe('the app', () => {
     });
     try {
       expect(plugin.commands.get('export.geometry')).toBeDefined();
+      // the page is the app's: Home's first field has the focus at start
+      expect(document.activeElement?.matches('[data-well] input')).toBe(true);
       expect((await plugin.commands.run('view.export', {})).ok).toBe(true);
-      const { loadExportPanel } = await import('@molstar/struct-viewer/views/export/export-view');
+      const { loadExportPanel } = await import('@molstar/struct-viewer/testing');
       await loadExportPanel();
       await new Promise((r) => setTimeout(r, 0));
       const { flush } = await import('@molstar/ui/dom');
@@ -322,7 +331,7 @@ describe('the app', () => {
     const viewer = await createStructViewer(plugin, el, { ...spec, extensions: [{ id: 'probe', places: [row] }] });
     try {
       const { flush } = await import('@molstar/ui/dom');
-      const { loadSceneOther } = await import('@molstar/struct-viewer/views/scene/scene-other');
+      const { loadSceneOther } = await import('@molstar/struct-viewer/testing');
       await loadSceneOther();
       const cif = readFileSync(resolve(import.meta.dirname, '../../../../data/examples/1cbs_updated.cif'), 'utf8');
       expect(await plugin.api.data.loadData({ data: cif, format: 'mmcif' }, { origin: 'host' })).toMatchObject({
@@ -470,7 +479,7 @@ describe("the app's assembly symmetry (lazy)", () => {
     });
     try {
       const { flush } = await import('@molstar/ui/dom');
-      const { loadSceneOther } = await import('@molstar/struct-viewer/views/scene/scene-other');
+      const { loadSceneOther } = await import('@molstar/struct-viewer/testing');
       await loadSceneOther();
       const state = () => plugin.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state;
       // lazy: nothing of it loaded at the start
@@ -494,13 +503,13 @@ describe("the app's assembly symmetry (lazy)", () => {
         return () => rowOf(`${structure}/place:assembly-symmetry.row.symmetry`);
       };
       const row = await open('1grm_updated.cif');
-      expect(row()!.textContent).toContain('Loads when opened');
+      expect(row()!.textContent).toContain('Fetched when shown');
+      // a pick loads nothing; one press of the eye loads the code, fetches and shows
       row()!.click();
       await settle();
-      expect(await plugin.extensions.load('assembly-symmetry')).toEqual({ ok: true });
-      await settle();
-      expect(row()!.textContent).toContain('Show fetches from RCSB PDB');
+      expect(plugin.extensions.list.value.find((e) => e.id === 'assembly-symmetry')?.state).toBe('stub');
       row()!.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click();
+      await plugin.commands.transactions.idle();
       await settle();
       expect(row()!.textContent).toContain('C2 axes');
       expect(assets.reads).toEqual(['https://data.rcsb.org/graphql']);
@@ -637,7 +646,7 @@ describe("the app's Model Archive (lazy)", () => {
       // the box's tones are the 3D marks' (plugin › Interaction › Channels): the look's two tones, which the canvas
       // writes as the renderer's `markPrimaryColor` and `markSecondaryColor`
       viewer.shell.setArea(1200, 800);
-      const { loadPaneChrome } = await import('@molstar/struct-viewer/panes');
+      const { loadPaneChrome } = await import('@molstar/struct-viewer/testing');
       await loadPaneChrome();
       // the pane's chunk is a dynamic import: waited on until it rendered, a busy machine's budget (a wait is a generous budget:
       // CI is slower than a laptop; 50 macrotasks were too few under load)
@@ -824,7 +833,7 @@ describe('the app: the data extensions (PDBe, RCSB, wwPDB, Zenodo, G3D, backgrou
         expect(plugin.commands.get(id as never), id).toBeDefined();
       expect(plugin.models.canvas.backgroundStyles.value.map((s) => s.label)).toContain('Purple Nebula Skybox');
       expect(viewer.shell.sections('home-import').value.map((s) => [s.id, s.title])).toEqual([
-        ['zenodo.home', 'Zenodo Import'],
+        ['zenodo.home', 'Load from Zenodo'],
         ['sb-ncbr.home.tunnels', 'Tunnels'],
       ]);
     } finally {

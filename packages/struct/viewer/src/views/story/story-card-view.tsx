@@ -15,28 +15,19 @@ import { derive } from '@molstar/core/reactive';
 import { headingRepeatsTitle } from '@molstar/ui/components/playback/stepper-model';
 import type { Child, ViewRenderer } from '@molstar/ui/dom';
 import type { ShellModel } from '@molstar/ui/shell/shell-model';
+import { lazyView } from '@molstar/ui/shell/view-host';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import type {} from '@molstar/struct-plugin/default';
-import type { StructViewContext } from '../../spec.js';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
 
 export const StoryCardId = 'core.card.story';
 
 /** Loads the card's chunk (once; a test or a host may load it ahead). */
 export const loadStoryCard = () => import('./story-card.js');
 
-export const StoryCardView: ViewRenderer<StructViewContext> = {
-  mount(host, ctx, scope) {
-    let gone = false;
-    let unmount: (() => void) | undefined;
-    void loadStoryCard().then((m) => {
-      if (!gone) unmount = m.StoryCard.mount(host, ctx, scope);
-    });
-    return () => {
-      gone = true;
-      unmount?.();
-    };
-  },
-};
+export const StoryCardView: ViewRenderer<StructViewContext> = lazyView(() => loadStoryCard().then((m) => m.StoryCard), {
+  what: 'The Story panel',
+});
 
 /**
  * The card's header: the current step's title; "Story" with no step, or when the description's first heading repeats
@@ -44,8 +35,8 @@ export const StoryCardView: ViewRenderer<StructViewContext> = {
  */
 export function storyHeading(plugin: StructPlugin): Child {
   const snaps = plugin.models.snapshots;
-  const text = derive([snaps.steps, snaps.current], (steps, key) => {
-    const s = steps.find((x) => x.key === key);
+  const text = derive([snaps.steps, snaps.asked, snaps.current], (steps, asked, current) => {
+    const s = steps.find((x) => x.key === (asked ?? current));
     const title = s ? s.title || s.key : '';
     return !title || headingRepeatsTitle(s?.description, title) ? 'Story' : title;
   });

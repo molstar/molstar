@@ -88,7 +88,8 @@ describe('words a query language owns are never chains', () => {
       expect(parseAddress(text)).toBeUndefined();
       try {
         const t = targets.read(text, language ? { language } : undefined);
-        expect('address' in t.select).toBe(false);
+        // a residue's name the structure has is that, never a chain
+        if ('address' in t.select) expect(['HOH', 'REA', 'CA']).toContain(text);
       } catch (e) {
         expect((e as { code?: string }).code).toBe('struct.target.invalid-query');
       }

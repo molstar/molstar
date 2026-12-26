@@ -9,10 +9,13 @@
 // first show. Nothing of Seq* is in the viewer's start bundle.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { ViewRenderer } from '@molstar/ui/dom';
+import { type ViewRenderer, ViewScope } from '@molstar/ui/dom';
+import { lazyView } from '@molstar/ui/shell/view-host';
 import type { StructPlugin } from '@molstar/struct-plugin';
-import type { StructSequenceModel } from '@molstar/struct-plugin/default';
-import type { StructViewContext } from '../../spec.js';
+import type { SequenceBand, StructSequenceModel, TrackLeftOut } from '@molstar/struct-plugin/default';
+import { escapeClears } from '../../own-keys.js';
+import type { BuiltInViewContext as StructViewContext } from '../../spec.js';
+import { viewerMenuHost } from '../selection/viewer-menus.js';
 
 /** Loads the band's chunk (once; a test or a host may load it ahead). */
 export const loadSequenceBand = () => import('./band-view.js');
@@ -41,6 +44,42 @@ export function bandContentHeight(plugin: StructPlugin): State<number | undefine
   return s;
 }
 
+/** The height of a band of the default tracks, px: Seq*'s inset, the ruler with the chains' names, two rows. */
+export const DefaultBandPx = 98;
+/** What a track after them adds, px: its row (`EmptyRowPx.coming` in the plugin) and the gap. */
+const MoreTrackPx = 36;
+const DefaultTracks = ['ruler', 'letters', 'secondary'];
+
+/** The height a band will have, told by its tracks; undefined: only its picture says (other tracks, chains apart). */
+function heightToCome({ tracks, apart }: SequenceBand): number | undefined {
+  if (apart || !DefaultTracks.every((t) => tracks.includes(t))) return undefined;
+  return DefaultBandPx + (tracks.length - DefaultTracks.length) * MoreTrackPx;
+}
+
+/**
+ * The height the band's room has (viewer › Sequence, Its room from the build on): its content's once drawn, before that
+ * what the tracks of the structure to come say, so it moves the canvas once.
+ */
+export function sequenceBandHeight(plugin: StructPlugin): ReadonlyState<number | undefined> {
+  const drawn = bandContentHeight(plugin);
+  const seq = sequenceOf(plugin);
+  if (!seq) return drawn;
+  return derive([drawn, seq.coming, seq.structure, seq.bands, seq.style], (px, coming, shown, _b, style) => {
+    if (px !== undefined || style !== 'tracks') return px;
+    const structure = coming ?? shown;
+    return structure === undefined ? undefined : heightToCome(seq.band(structure));
+  });
+}
+
+const Reading = new WeakMap<StructPlugin, State<boolean>>();
+
+/** Whether the band's lens shows the residue pointed at in the band now, written by the mounted band. */
+export function bandLensShows(plugin: StructPlugin): State<boolean> {
+  let s = Reading.get(plugin);
+  if (!s) Reading.set(plugin, (s = new State(false)));
+  return s;
+}
+
 /**
  * Whether the band shows (viewer › Sequence, Defaults): the style shows something, and a SeqViewSpec is loaded or the
  * structure followed has polymers (EC-44: none, no band) and a chain shown (EC-124: chains none, no band).
@@ -61,20 +100,39 @@ export function sequenceBandShown(plugin: StructPlugin): ReadonlyState<boolean> 
   );
 }
 
-/** The band as a part (`core.top.sequence`): its chunk loaded at the first mount. */
-export const SequenceBandView: ViewRenderer<StructViewContext> = {
-  mount(host, ctx) {
-    let gone = false;
-    let unmount: (() => void) | undefined;
-    void loadSequenceBand().then((m) => {
-      if (!gone) unmount = m.mountBand(ctx.plugin, host, ctx.viewer.stage);
-    });
-    return () => {
-      gone = true;
-      unmount?.();
-    };
-  },
-};
+/**
+ * Whether the band has its room (viewer › Sequence, Defaults): while it shows, and from the moment a load builds the
+ * structure it will show, before the first picture, so the picture does not move as the band comes.
+ */
+export function sequenceBandRoom(plugin: StructPlugin): ReadonlyState<boolean> {
+  const seq = sequenceOf(plugin);
+  if (!seq) return Never;
+  return derive(
+    [sequenceBandShown(plugin), seq.coming, seq.style],
+    (shown, coming, style) => shown || (coming !== undefined && style !== 'none'),
+  );
+}
+
+/** The band's tracks left out of it now: those of the structure and the tracks it shows. */
+export function shownLeftOut(plugin: StructPlugin): ReadonlyState<readonly TrackLeftOut[]> {
+  const seq = sequenceOf(plugin)!;
+  return derive([seq.leftOut, seq.structure, seq.bands], (left, structure) =>
+    left.filter((l) => l.structure === structure && seq.band(l.structure).tracks.includes(l.track)),
+  );
+}
+
+/** The band's view, its code loaded at the first mount: one that does not load says so, with a Retry. */
+const LazyBand: ViewRenderer<{ readonly plugin: StructPlugin; readonly viewer?: StructViewContext['viewer'] }> =
+  lazyView(
+    () =>
+      loadSequenceBand().then((m) => ({
+        mount: (host, { plugin, viewer }) => m.mountBand(plugin, host, viewer?.stage, viewer && viewerMenuHost(viewer)),
+      })),
+    { what: 'The sequence' },
+  );
+
+/** The band as a part (`core.top.sequence`). */
+export const SequenceBandView: ViewRenderer<StructViewContext> = LazyBand;
 
 /**
  * The band alone on any element (viewer › Sequence): the followed structure's sequences,
@@ -82,23 +140,17 @@ export const SequenceBandView: ViewRenderer<StructViewContext> = {
  * (`focus.escape`), as in the viewer, whose root it has none of.
  */
 export function mountSequenceBand(plugin: StructPlugin, element: HTMLElement): { dispose(): void } {
-  let gone = false;
-  let unmount: (() => void) | undefined;
-  void loadSequenceBand().then((m) => {
-    if (!gone) unmount = m.mountBand(plugin, element);
-  });
+  const scope = new ViewScope();
+  const unmount = LazyBand.mount(element, { plugin }, scope);
   const escape = (e: KeyboardEvent) => {
-    // with nothing to clear the key is the page's (a dialog around it)
-    const { focus, selection } = plugin.models;
-    if (e.key !== 'Escape' || (!focus?.current.value && (selection?.summary.value.empty ?? true))) return;
-    if (plugin.commands.handleKey(e)) e.preventDefault();
+    if (escapeClears(plugin, e) && plugin.commands.handleKey(e)) e.preventDefault();
   };
   element.addEventListener('keydown', escape);
   return {
     dispose() {
-      gone = true;
       element.removeEventListener('keydown', escape);
-      unmount?.();
+      unmount();
+      scope.dispose();
     },
   };
 }

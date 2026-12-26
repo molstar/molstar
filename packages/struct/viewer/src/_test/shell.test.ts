@@ -138,7 +138,7 @@ describe('the shell', () => {
     expect(m.el.querySelector('[data-msui-stage]')).toBeTruthy();
     // F-SHELL-4: the rail: Home at the head, the work, the foot; they stay with nothing loaded; the theme under them
     const labels = railLabels(m.el);
-    expect(labels.slice(0, 6)).toEqual(['Home', 'Scene', 'Selection', 'State tree', 'Snapshots', 'Animation']);
+    expect(labels.slice(0, 5)).toEqual(['Home', 'Scene', 'Selection', 'Snapshots', 'Export']);
     const foot = ['History', 'Settings', 'Help'].map((l) => labels.indexOf(l));
     expect(foot.every((i, k) => i > labels.indexOf('Snapshots') && (k === 0 || i > foot[k - 1]))).toBe(true);
     expect(labels.indexOf('Theme')).toBeGreaterThan(labels.indexOf('Help'));
@@ -153,11 +153,11 @@ describe('the shell', () => {
     expect(findView(m.viewer.shell.layout.value, 'core.tab.scene')?.window).toBeUndefined();
     // empty: no toolbar
     expect(main.querySelector('[role="toolbar"]')).toBeNull();
-    // Home says nothing about the session while nothing is loaded, and what is loaded once something is
+    // Home's line says that nothing is loaded, and what is loaded once something is
     await run('view.open', { view: 'home' });
     flush();
     const home = () => m.el.querySelector('[data-msui-view="core.tab.home"]')!;
-    expect(home().querySelector('[data-home-session]')).toBeNull();
+    expect(home().querySelector('[data-home-session]')?.textContent).toContain('Nothing loaded');
     expect(home().querySelectorAll('[data-well]').length).toBeGreaterThan(0);
     await load1cbs(plugin);
     flush();

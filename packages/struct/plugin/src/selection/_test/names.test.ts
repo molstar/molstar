@@ -57,16 +57,18 @@ const atom = (i: number) =>
   StructureElement.Loci(structure, [{ unit: structure.units[0], indices: OrderedSet.ofSingleton(i as never) }]);
 const strip = (html: string) => html.replace(/<[^>]+>/g, '');
 
-describe('printPartName (v5’s form)', () => {
-  it('a residue: label first, the author’s in brackets; its chain the same', () => {
-    expect(printPartName(Structure.toStructureElementLoci(structure))).toBe('ARG 108 [auth 111] · B [auth A]');
+describe('printPartName', () => {
+  it('a residue in the person’s numbering, the other in brackets, in the hover label’s words; its chain the same', () => {
+    const all = Structure.toStructureElementLoci(structure);
+    expect(printPartName(all, 'auth')).toBe('ARG 111 [108 sequence] · A [B in the file]');
+    expect(printPartName(all, 'label')).toBe('ARG 108 [111 author] · B [A by the author]');
   });
 
   it('an atom by its label atom id', () => {
-    expect(printPartName(atom(1))).toBe('CA · ARG 108 [auth 111] · B [auth A]');
+    expect(printPartName(atom(1), 'auth')).toBe('CA · ARG 111 [108 sequence] · A [B in the file]');
   });
 
-  it('as the engine’s lociLabel words it (residue and chain)', () => {
+  it('the same residue and chain as the engine’s lociLabel, whose words stay v5’s', () => {
     const v5 = strip(lociLabel(atom(1), { granularity: 'residue' }));
     expect(v5).toContain('ARG 108 [auth 111]');
     expect(v5).toContain('B [auth A]');

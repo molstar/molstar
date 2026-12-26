@@ -13,7 +13,8 @@ import { derive, type ReadonlyState } from '@molstar/core/reactive';
 import type { StateObjectCell } from '@molstar/core/state';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
-import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { Model } from '@molstar/model/model/structure/model/model';
+import { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginContext } from '@molstar/engine/context';
 import { ClippingStructureRepresentation3DFromBundle } from '@molstar/engine/state/transforms/structure/effects/clipping';
 import { EmissiveStructureRepresentation3DFromBundle } from '@molstar/engine/state/transforms/structure/effects/emissive';
@@ -42,7 +43,7 @@ import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
-import { compileTarget, componentTarget } from '../component/index.js';
+import { compileTarget, drawnTarget, readerCompile } from '../component/index.js';
 import {
   type ComponentType,
   componentKey,
@@ -78,7 +79,16 @@ declare module '../../commands/table.js' {
     'representation.update-layer': Cmd<{ ref: Ref; value?: unknown; target?: TargetInput }>;
     'representation.move-layer': Cmd<{ ref: Ref; to: number }>;
     'representation.remove-layer': Cmd<{ ref: Ref }>;
-    'representation.clear-layers': Cmd<{ target?: TargetInput; structure?: Ref }>;
+    /**
+     * With a `target` alone, the layers of its place. With a `kind` too, that kind goes from the target's atoms: a
+     * layer that lies in them is removed, one that reaches past them is cut by a `clear` layer.
+     */
+    'representation.clear-layers': Cmd<{
+      target?: TargetInput;
+      structure?: Ref;
+      kind?: StyleLayerKind;
+      types?: readonly string[];
+    }>;
   }
 }
 
@@ -183,9 +193,128 @@ export function representationCells(engine: PluginContext, structure: Ref): { re
 }
 
 /** A layer's place: its normalized target, scope and kind (the same place again replaces, plugin › Themes › Layers). */
-function placeOf(engine: PluginContext, layer: Pick<StoredLayer, 'kind' | 'target' | 'scope' | 'types'>): string {
+function placeOf(engine: PluginContext, layer: LayerPlace): string {
   const key = componentKey(compileTarget(engine, layer.target.select));
   return `${layer.kind}|${layer.scope ?? ''}|${layer.types?.join(',') ?? ''}|${key}`;
+}
+
+type LayerPlace = Pick<StoredLayer, 'kind' | 'target' | 'scope' | 'types'>;
+
+/** Whether two layers of a kind are of the same representations: neither's component nor types rule the other's out. */
+const drawnTogether = (a: LayerPlace, b: LayerPlace) =>
+  a.kind === b.kind &&
+  (!a.scope || !b.scope || a.scope === b.scope) &&
+  (!a.types || !b.types || a.types.some((t) => b.types!.includes(t)));
+
+/** A layer's atoms on its structure; none where its target no longer compiles. */
+function atomsOf(engine: PluginContext, layer: LayerPlace, data: Structure): StructureElement.Loci {
+  try {
+    return lociOf(compileTarget(engine, layer.target.select), data);
+  } catch {
+    return StructureElement.Loci.none(data);
+  }
+}
+
+/** The ones of `layers` that lie over some of a layer's atoms, in representations that both are of. */
+export function layersOver(
+  engine: PluginContext,
+  data: Structure | undefined,
+  layer: LayerPlace,
+  layers: readonly StoredLayer[],
+): StoredLayer[] {
+  const near = layers.filter((l) => drawnTogether(layer, l));
+  if (!data || !near.length) return [];
+  const atoms = atomsOf(engine, layer, data);
+  if (StructureElement.Loci.isEmpty(atoms)) return [];
+  return near.filter((l) => StructureElement.Loci.areIntersecting(atoms, atomsOf(engine, l, data)));
+}
+
+/** Whether a later layer changes what the one at `index` shows. */
+export const isCovered = (
+  engine: PluginContext,
+  data: Structure | undefined,
+  layers: readonly StoredLayer[],
+  index: number,
+) =>
+  layersOver(engine, data, layers[index], layers.slice(index + 1)).some(
+    (l) => !sameValue(l.value, layers[index].value),
+  );
+
+/** What an atom has whatever the model, the frame or the assembly: a target told by these alone is the same atoms. */
+const Lasting =
+  /^(core\.|structure-query\.(type\.|slot\.|generator\.(atom-groups|all)$|combinator\.merge$|modifier\.(union|intersect-by|except-by|whole-residues)$|atom-property\.(core\.(element-symbol|atomic-number|vdw|mass|source-index|operator-name|instance-id|operator-key|model-index|model-label|model-entry-id)$|macromolecular\.(auth|label|residue|chain|entity|id$|is-|pdbx|chem|modified|object-primitive))))/;
+/** What ties a target to one copy or one model. */
+const OfOne = /\.(operator-name|instance-id|operator-key|model-index|model-label|model-entry-id)$/;
+
+/** What each layer place held on a structure (told by `Lasting` alone: nothing attached later changes it). */
+const atomsHeld = new WeakMap<Structure, Map<string, StructureElement.Loci>>();
+/** A model's whole structure, for what an assembly leaves out of it. */
+const wholeOf = new WeakMap<Model, Structure>();
+
+/**
+ * Whether nothing of `layer` shows under `over`, a later layer, nor will at another frame, model or assembly: of the
+ * same representations or fewer, its atoms all in the other's (plugin › Themes › Layers). A hide and a person's
+ * transparency never stand for each other: showing gives back what the hide lay over.
+ */
+function isWhollyUnder(engine: PluginContext, data: Structure, layer: StoredLayer, over: StoredLayer): boolean {
+  if (layer.kind !== over.kind || layer.role !== over.role) return false;
+  if ((over.scope && over.scope !== layer.scope) || !typesWithin(layer, over)) return false;
+  // (compiled by a part that may be absent)
+  if (over.kind === 'wiggle' && typeof over.value === 'object') return false;
+  const read = (l: StoredLayer) => {
+    try {
+      const type = compileTarget(engine, l.target.select);
+      if (type.name === 'bundle') return undefined;
+      const names = [...JSON.stringify(toExpression(type)).matchAll(/"name":"([a-z][\w-]*(?:\.[\w-]+)+)"/g)];
+      if (!names.every(([, n]) => Lasting.test(n))) return undefined;
+      return { type, key: componentKey(type), ofOne: names.some(([, n]) => OfOne.test(n)) };
+    } catch {
+      return undefined;
+    }
+  };
+  const [a, b] = [read(layer), read(over)];
+  if (!a || !b || (b.ofOne && !a.ofOne)) return false;
+  const on = (s: Structure, { key, type }: typeof a) => {
+    let held = atomsHeld.get(s);
+    if (!held) atomsHeld.set(s, (held = new Map()));
+    let atoms = held.get(key);
+    if (!atoms) held.set(key, (atoms = lociOf(type, s)));
+    return atoms;
+  };
+  const { isEmpty, isSubset } = StructureElement.Loci;
+  if (isEmpty(on(data, a))) return false;
+  const wholes = data.models.map((m) => {
+    let s = wholeOf.get(m);
+    if (!s) wholeOf.set(m, (s = Structure.ofModel(m)));
+    return s;
+  });
+  // (one copy's atoms are none of the plain model's)
+  return [data, ...wholes].every((s) => (s !== data && isEmpty(on(s, a))) || isSubset(on(s, b), on(s, a)));
+}
+
+const typesWithin = (a: LayerPlace, b: LayerPlace) => !b.types || !!a.types?.every((t) => b.types!.includes(t));
+
+/** The later layers that together lie over every atom of the one at `index`; none where some of it shows. */
+function hiddenUnder(
+  engine: PluginContext,
+  data: Structure | undefined,
+  layers: readonly StoredLayer[],
+  index: number,
+): StoredLayer[] {
+  const layer = layers[index];
+  if (!data) return [];
+  let left = atomsOf(engine, layer, data);
+  if (StructureElement.Loci.isEmpty(left)) return [];
+  const out: StoredLayer[] = [];
+  for (const l of layers.slice(index + 1)) {
+    if (l.kind !== layer.kind || (l.scope && l.scope !== layer.scope) || !typesWithin(layer, l)) continue;
+    const atoms = atomsOf(engine, l, data);
+    if (!StructureElement.Loci.areIntersecting(left, atoms)) continue;
+    out.push(l);
+    left = StructureElement.Loci.subtract(left, atoms);
+    if (StructureElement.Loci.isEmpty(left)) return out;
+  }
+  return [];
 }
 
 /**
@@ -366,8 +495,9 @@ export class StructLayersModel {
       key: layerKey(ref),
       read: derive(this.scene.node(at.structure), () => this.stored(at.structure).find((l) => l.id === at.id)?.value),
       equals: (a, b) => a === b || JSON.stringify(a) === JSON.stringify(b),
-      label: 'Change a layer',
-      send: (value, { gesture }) => commands().run('representation.update-layer', { ref, value }, { gesture }),
+      label: 'Change a part’s style',
+      send: (value, { gesture, signal }) =>
+        commands().run('representation.update-layer', { ref, value }, { gesture, signal }),
     });
   }
 }
@@ -439,6 +569,20 @@ export interface SelectionParts {
 }
 
 /**
+ * What a layer holds: a target only the target reader compiles (an address, another language's text, an extension's
+ * keyword) as its expression, since layers are compiled again without it at every update; any other as it is.
+ */
+function heldSelect(ctx: StructFeatureContext, select: Target['select']): Target['select'] {
+  let read = false;
+  const compile = readerCompile(ctx);
+  const type = compileTarget(ctx.engine, select, (a) => {
+    read = true;
+    return compile(a);
+  });
+  return read ? { expression: toExpression(type) } : select;
+}
+
+/**
  * A layer's target and scope from a target input: a component node is its own target, scoped to it. The live
  * selection (plugin › Themes › Layers): each structure holds its own part, never another's (`per`): its address as an
  * expression when it reads back, else its atoms as an expression of that structure (the engine's loci → expression).
@@ -447,29 +591,62 @@ function layerTarget(
   ctx: StructFeatureContext,
   input: TargetInput,
   scope?: Ref,
-): { structures: readonly Ref[]; target: Target; scope?: Ref; per?: ReadonlyMap<Ref, Target> } {
+): {
+  structures: readonly Ref[];
+  target: Target;
+  scope?: Ref;
+  types?: readonly string[];
+  per?: ReadonlyMap<Ref, Target>;
+  /** The live selection's: said by its words. Else `per` is a target of other atoms in each structure. */
+  isSelection?: boolean;
+} {
   const scene = ctx.models.scene;
   const read = ctx.targets.readInput(input);
   const selected = (ctx.models as { selection?: SelectionParts }).selection?.layerTarget(read, (t) =>
     toExpression(compileTarget(ctx.engine, t.select, (x) => ctx.targets.compile(x))),
   );
-  // exact atoms (a pick's bundle, the atom menu's): each structure's own element-level query (the reader's `asQuery`)
+  // exact atoms (a pick's bundle, the atom menu's), a text that is other atoms in each structure: each structure's own element-level query (the reader's `asQuery`)
   const held = selected?.target ?? read;
-  const live = !selected?.per && holdsAtoms(held.select) ? ctx.targets.asQuery(held) : selected;
+  const live =
+    !selected?.per && (holdsAtoms(held.select) || ctx.targets.isPerStructure(held.select))
+      ? ctx.targets.asQuery(held)
+      : selected;
   if (live?.per)
-    return { structures: live.structures!, target: live.target, per: live.per, ...(scope ? { scope } : {}) };
+    return {
+      structures: live.structures!,
+      target: live.target,
+      per: live.per,
+      isSelection: !!selected?.per,
+      ...(scope ? { scope } : {}),
+    };
   const target = live?.target ?? read;
   if ('node' in target.select) {
     const node = scene.get(target.select.node);
     const structures = structuresOf(scene, target);
     if (node?.kind === 'component') {
-      const own = componentTarget(ctx.engine, node.id)!;
-      return { structures, target: { select: own.select }, scope: node.id };
+      const own = drawnTarget(ctx, node.id)!;
+      return { structures, target: { select: heldSelect(ctx, own.select) }, scope: node.id };
+    }
+    if (node?.kind === 'representation') {
+      // a representation alone: its component's atoms, in its type there
+      const parent = node.parent && scene.get(node.parent)?.kind === 'component' ? node.parent : undefined;
+      const own = parent && drawnTarget(ctx, parent);
+      const params = ctx.engine.state.data.cells.get(node.id)?.transform.params as { type?: { name: string } };
+      return {
+        structures,
+        target: { select: own ? heldSelect(ctx, own.select) : { all: true } },
+        ...(parent ? { scope: parent } : {}),
+        ...(params?.type ? { types: [params.type.name] } : {}),
+      };
     }
     return { structures, target: { select: { all: true } }, ...(scope ? { scope } : {}) };
   }
   // the structures resolved now are the layer's: each structure keeps its own
-  return { structures: structuresOf(scene, target), target: { select: target.select }, ...(scope ? { scope } : {}) };
+  return {
+    structures: structuresOf(scene, target),
+    target: { select: heldSelect(ctx, target.select) },
+    ...(scope ? { scope } : {}),
+  };
 }
 
 /** A layer's `where` prints at most this many ranges; past them its atom count. */
@@ -482,6 +659,15 @@ const targetIn = (t: { target: Target; per?: ReadonlyMap<Ref, Target> }, structu
 export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
   const { engine } = ctx;
   const scene = () => ctx.models.scene;
+  /** A target's part in the one structure a layer is of. */
+  const ownPart = (input: TargetInput, structure: Ref): Target => {
+    const read = ctx.targets.readInput(input);
+    const t = layerTarget(ctx, read);
+    const elsewhere = Array.isArray(read.structures) && !read.structures.includes(structure);
+    if (elsewhere || (t.per && !t.per.has(structure)))
+      throw codedError('struct.target.not-found', `It selects nothing in '${scene().get(structure)?.label}'`);
+    return targetIn(t, structure);
+  };
   const stored = (s: Ref) => layersFromTags(engine.state.data.cells.get(s)?.transform.tags);
 
   /** Writes a structure's layers (its tag) and compiles them, in one edit. */
@@ -501,17 +687,29 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       ctx.report({
         code,
         severity: 'warning',
-        message: `${layers.length} style layers on '${scene().get(structure)?.label}': many layers slow updates`,
+        message: `${layers.length} parts of '${scene().get(structure)?.label}' have a style of their own: so many slow its updates`,
       });
     }
   };
+
+  const freeId = (layers: readonly StoredLayer[]) =>
+    `l${layers.reduce((m, l) => Math.max(m, Number(l.id.slice(1)) || 0), 0) + 1}`;
 
   const layerOf = (ref: Ref) => {
     const at = parseLayerRef(ref);
     const layers = at ? stored(at.structure) : [];
     const index = at ? layers.findIndex((l) => l.id === at.id) : -1;
-    if (!at || index < 0) throw codedError('struct.layer.not-found', `No style layer '${ref}'`);
+    if (!at || index < 0) throw codedError('struct.layer.not-found', `No part’s style '${ref}'`);
     return { structure: at.structure, layers, index };
+  };
+
+  /** Without the layers that lie wholly under the one just written; one a slider has open stays. */
+  const withoutUnder = (structure: Ref, layers: readonly StoredLayer[], ref: Ref): readonly StoredLayer[] => {
+    const data = scene().structureData(structure);
+    const at = layers.findIndex((l) => layerRef(structure, l.id) === ref);
+    if (!data || at < 1) return layers;
+    const isOpen = (l: StoredLayer) => !!ctx.commands.transactions?.state(layerKey(layerRef(structure, l.id))).value;
+    return layers.filter((l, i) => i >= at || isOpen(l) || !isWhollyUnder(engine, data, l, layers[at]));
   };
 
   const add = async (args: {
@@ -526,10 +724,12 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
       throw codedError('struct.scene.not-found', `No component '${args.scope}'`);
     }
     const value = normalizeValue(args.kind, args.value);
+    // what the target reads attached first (`helix`, `ss H`): the layer's atoms are found as it is written
+    await ctx.targets.prepare(args.target);
     const t = layerTarget(ctx, args.target, args.scope);
     const { structures, scope } = t;
     // sorted and once each, so the same types are the same place; none (or an empty list) is every type
-    const types = args.types?.length ? [...new Set(args.types)].sort() : undefined;
+    const types = args.types?.length ? [...new Set(args.types)].sort() : t.types;
     const refs: Ref[] = [];
     let changed = false;
     for (const structure of structures) {
@@ -547,23 +747,29 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
         ctx.config.themes.layers.samePlace === 'replace' ? layers.findIndex((l) => placeOf(engine, l) === place) : -1;
       if (same >= 0) {
         refs.push(layerRef(structure, layers[same].id));
-        if (sameValue(layers[same].value, value) && layers[same].role === layer.role) continue;
         // the value and whose it is (a person's transparency over a hide's place is the person's)
         const { role: _role, ...kept } = layers[same];
-        layers[same] = { ...kept, value, ...(layer.role ? { role: layer.role } : {}) };
+        const next = { ...kept, value, ...(layer.role ? { role: layer.role } : {}) };
+        const unchanged = sameValue(layers[same].value, value) && layers[same].role === layer.role;
+        layers[same] = next;
+        // the last one said wins: under a later layer it would show nothing of itself
+        if (isCovered(engine, scene().structureData(structure), layers, same)) {
+          layers.splice(same, 1);
+          layers.push(next);
+        } else if (unchanged) continue;
       } else {
-        const id = `l${layers.reduce((m, l) => Math.max(m, Number(l.id.slice(1)) || 0), 0) + 1}`;
+        const id = freeId(layers);
         layers.push({ id, ...layer });
         refs.push(layerRef(structure, id));
       }
-      await write(structure, layers);
+      await write(structure, withoutUnder(structure, layers, refs.at(-1)!));
       changed = true;
     }
     const data = { ref: refs[0] };
-    if (!changed) return { ...Unchanged('The layer is already so'), data };
+    if (!changed) return { ...Unchanged('It is already so'), data };
     // what was styled in words: the live selection's (its summary's words, where then how many: plugin › Selection,
-    // Words), else the structures
-    const sel = t.per
+    // Words), else what the target came to
+    const sel = t.isSelection
       ? (
           ctx.models as {
             selection?: {
@@ -578,17 +784,33 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
     // beside other kinds, the atoms' count only (a layer styles atoms): picked by atom said in atoms, else in residues
     const atoms = c && (c.atoms === 1 || sel?.granularity.value === 'element');
-    const what = c
+    const picked = c
       ? !summary?.others
         ? summary!.label
         : atoms
           ? plural(c.atoms, 'atom')
           : plural(c.residues, 'residue')
-      : plural(refs.length, 'structure');
+      : undefined;
     // the step says what was done to what (plugin › History, Step labels)
     // the step's words, loaded with the first step that needs them (off the app's start)
     const { colorWords, nodeWords, StepWords, targetWords } = await import('../../commands/step-words.js');
     const target = targetWords(args.target, nodeWords(scene()));
+    // a layer that shows nowhere is no success: said, the layer kept (EC-313)
+    const came =
+      picked === undefined
+        ? (await import('./layer-words.js')).layerWords(
+            engine,
+            target,
+            args.kind,
+            structures.map((ref) => ({
+              label: scene().get(ref)?.label ?? 'a structure',
+              structure: scene().structureData(ref),
+              select: targetIn(t, ref).select,
+            })),
+          )
+        : { what: picked };
+    const nothing = isClear(value) ? undefined : came.nothing;
+    if (nothing) ctx.report(nothing);
     // a cleared value reads as clearing, never as adding (`isClear`)
     const label = isClear(value)
       ? StepWords.clear(args.kind, target)
@@ -597,7 +819,8 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
         : StepWords.layer(args.kind, target);
     return {
       ...Changed(
-        `${isClear(value) ? `Cleared ${args.kind} on` : args.kind === 'color' ? 'Colored' : `Added ${args.kind} to`} ${what}`,
+        nothing?.message ??
+          `${isClear(value) ? `Cleared ${args.kind} on` : args.kind === 'color' ? 'Colored' : `Added ${args.kind} to`} ${came.what}`,
       ),
       data,
       label,
@@ -608,6 +831,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
   const color: StructCommand<{ target: TargetInput; color: string | number; types?: readonly string[] }, { ref: Ref }> =
     {
       id: 'representation.color',
+      nothing: 'nothing was colored',
       group: 'styles',
       needs: ['loaded-structure'],
       title: 'Color',
@@ -626,9 +850,10 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     { ref: Ref }
   > = {
     id: 'representation.add-layer',
+    nothing: 'nothing was styled',
     group: 'styles',
     needs: ['loaded-structure'],
-    title: 'Add style layer',
+    title: 'Style a part',
     category: 'Representation',
     effect: 'commit',
     params: () => ({
@@ -645,7 +870,7 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
   const updateLayer: StructCommand<{ ref: Ref; value?: unknown; target?: TargetInput }> = {
     id: 'representation.update-layer',
     needs: ['loaded-structure'],
-    title: 'Update style layer',
+    title: 'Change a part’s style',
     category: 'Representation',
     effect: 'commit',
     coalesce: 'representation.update-layer',
@@ -657,42 +882,49 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
     async run(args) {
       const { structure, layers, index } = layerOf(args.ref);
       const layer = layers[index];
+      if (args.target !== undefined) await ctx.targets.prepare(args.target);
       const next: StoredLayer = {
         ...layer,
         ...(args.value !== undefined ? { value: normalizeValue(layer.kind, args.value) } : {}),
-        ...(args.target !== undefined ? { target: targetIn(layerTarget(ctx, args.target), structure) } : {}),
+        ...(args.target !== undefined ? { target: ownPart(args.target, structure) } : {}),
       };
-      if (sameValue(next, layer)) return Unchanged('The layer is already so');
+      if (sameValue(next, layer)) return Unchanged('It is already so');
       const list = [...layers];
       list[index] = next;
       await write(structure, list);
-      return Changed(`Updated the ${layer.kind} layer`);
+      const said = `Changed a part’s ${layer.kind}`;
+      const over = hiddenUnder(engine, scene().structureData(structure), list, index);
+      if (!over.length) return Changed(said);
+      const ids = new Set(over.map((l) => l.id));
+      const where = ctx.models.looks.committedLayers(structure).value.flatMap((l) => (ids.has(l.id) ? [l.where] : []));
+      const names = where.length > 2 ? `${where.length} later ones` : where.join(' and ');
+      return Changed(`${said}, but none of it shows: ${names} ${where.length > 1 ? 'lie' : 'lies'} over it`);
     },
   };
 
   const moveLayer: StructCommand<{ ref: Ref; to: number }> = {
     id: 'representation.move-layer',
     needs: ['loaded-structure'],
-    title: 'Move style layer',
+    title: 'Reorder the parts’ styles',
     category: 'Representation',
     effect: 'commit',
     params: () => ({ ref: PD.Text(''), to: PD.Numeric(0, { min: 0, step: 1 }) }),
     async run(args) {
       const { structure, layers, index } = layerOf(args.ref);
       const to = Math.max(0, Math.min(layers.length - 1, Math.floor(args.to)));
-      if (to === index) return Unchanged('The layer is already there');
+      if (to === index) return Unchanged('It is already there');
       const list = [...layers];
       const [layer] = list.splice(index, 1);
       list.splice(to, 0, layer);
       await write(structure, list);
-      return Changed(`Moved the ${layer.kind} layer to ${to + 1}`);
+      return Changed(`Moved a part’s ${layer.kind} to ${to + 1}`);
     },
   };
 
   const removeLayer: StructCommand<{ ref: Ref }> = {
     id: 'representation.remove-layer',
     needs: ['loaded-structure'],
-    title: 'Remove style layer',
+    title: 'Remove a part’s style',
     category: 'Representation',
     effect: 'commit',
     params: () => ({ ref: PD.Text('') }),
@@ -702,44 +934,87 @@ export function layerCommands(ctx: StructFeatureContext): StructCommand[] {
         structure,
         layers.filter((_, i) => i !== index),
       );
-      return Changed(`Removed the ${layers[index].kind} layer`);
+      return Changed(`Removed a part’s ${layers[index].kind}`);
     },
   };
 
-  const clearLayers: StructCommand<{ target?: TargetInput; structure?: Ref }> = {
+  /** The layers of one kind without what lies on a target's atoms (`representation.clear-layers` with a `kind`). */
+  const without = (structure: Ref, layers: readonly StoredLayer[], place: LayerPlace): readonly StoredLayer[] => {
+    const data = scene().structureData(structure);
+    const over = new Set(layersOver(engine, data, place, layers));
+    if (!data || !over.size) return layers;
+    const atoms = atomsOf(engine, place, data);
+    const inside = (l: StoredLayer) =>
+      (!place.scope || l.scope === place.scope) &&
+      (!place.types || !!l.types?.every((t) => place.types!.includes(t))) &&
+      StructureElement.Loci.isSubset(atoms, atomsOf(engine, l, data));
+    const kept = layers.filter((l) => !over.has(l) || !inside(l));
+    return kept.some((l) => over.has(l) && !isClear(l.value))
+      ? [...kept, { id: freeId(layers), ...place, value: 'clear' }]
+      : kept;
+  };
+
+  const clearLayers: StructCommand<{
+    target?: TargetInput;
+    structure?: Ref;
+    kind?: StyleLayerKind;
+    types?: readonly string[];
+  }> = {
     id: 'representation.clear-layers',
     needs: ['loaded-structure'],
-    title: 'Clear style layers',
+    title: 'Clear the parts’ styles',
     category: 'Representation',
     effect: 'commit',
-    params: () => ({ target: optional(PD.Value<TargetInput>('')), structure: optional(PD.Text('')) }),
+    params: () => ({
+      target: optional(PD.Value<TargetInput>('')),
+      structure: optional(PD.Text('')),
+      kind: optional(PD.Select<StyleLayerKind>('color', PD.arrayToOptions([...StyleLayerKinds]))),
+      types: optional(PD.Value<readonly string[]>([])),
+    }),
     async run(args) {
       let structures: readonly Ref[];
-      let keyOf: ((structure: Ref) => string) | undefined;
+      let keptOf = (_: Ref, layers: readonly StoredLayer[]): readonly StoredLayer[] =>
+        args.kind ? layers.filter((l) => l.kind !== args.kind) : [];
       if (args.structure !== undefined) {
         if (scene().get(args.structure)?.kind !== 'structure')
           throw codedError('struct.scene.not-found', `No structure '${args.structure}'`);
         structures = [args.structure];
       } else if (args.target !== undefined) {
+        await ctx.targets.prepare(args.target);
         const t = layerTarget(ctx, args.target);
         structures = t.structures;
-        keyOf = (s) => componentKey(compileTarget(engine, targetIn(t, s).select));
+        const { kind } = args;
+        const types = args.types?.length ? [...new Set(args.types)].sort() : t.types;
+        const keyOf = (target: Target) => componentKey(compileTarget(engine, target.select));
+        keptOf = (s, layers) => {
+          const target = targetIn(t, s);
+          if (kind)
+            return without(s, layers, {
+              kind,
+              target,
+              ...(t.scope ? { scope: t.scope } : {}),
+              ...(types ? { types } : {}),
+            });
+          const key = keyOf(target);
+          return layers.filter((l) => keyOf(l.target) !== key);
+        };
       } else {
         structures = scene()
           .roots.value.filter((n) => n.kind === 'structure')
           .map((n) => n.id);
       }
-      let removed = 0;
+      let cleared = 0;
       for (const s of structures) {
         const layers = stored(s);
-        const key = keyOf?.(s);
-        const kept = key ? layers.filter((l) => componentKey(compileTarget(engine, l.target.select)) !== key) : [];
-        if (kept.length === layers.length) continue;
-        removed += layers.length - kept.length;
+        const kept = keptOf(s, layers);
+        const left = kept.filter((l) => layers.includes(l)).length;
+        if (left === layers.length && kept.length === left) continue;
+        // one cut is cleared there
+        cleared += layers.length - left + (kept.length - left);
         await write(s, kept);
       }
-      if (removed === 0) return Unchanged('No style layers to clear');
-      return Changed(`Cleared ${removed} style layer${removed === 1 ? '' : 's'}`);
+      if (cleared === 0) return Unchanged('No part has a style of its own');
+      return Changed(`Cleared ${cleared} style${cleared === 1 ? '' : 's'} of parts`);
     },
   };
 

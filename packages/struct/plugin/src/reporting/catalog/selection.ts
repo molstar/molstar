@@ -18,6 +18,32 @@ export const SelectionCodes = {
     message: '{language} query at {offset}: {error}',
     when: 'query text that does not compile, explained with its position and never run (EC-5)',
   },
+  'struct.target.invalid-place': {
+    class: 'invalid',
+    message: 'Not a place: {problem}',
+    when: "a place as data (a command's target, `plugin.targets.place`) with a name there is none of, of two kinds of names, or of a structure not there",
+  },
+  'struct.target.undefined': {
+    class: 'invalid',
+    message:
+      "No target: '{field}' is undefined (a click on nothing gives none); leave it out for the command's default",
+    when: 'a run given a target that is `undefined`: refused, never taken for the default (the selection, everything)',
+  },
+  'struct.target.no-language': {
+    class: 'invalid',
+    message: "This plugin reads no {language}: '{text}'. Write an address, 'A:45-60'.",
+    when: 'text of the configured language (`config.targets.defaultLanguage`) where no composed feature brings it',
+  },
+  'struct.target.nothing': {
+    class: 'issue',
+    message: "'{target}' is nothing in {structures}{chains}. The {layer} is kept, and shows once something matches.",
+    when: 'a style layer whose target matches nothing now, a warning: the layer stays (EC-313)',
+  },
+  'struct.target.part-nothing': {
+    class: 'issue',
+    message: '{title}; {parts}',
+    when: "a part of a target's address list that selects nothing where others do, in a run no person made; a person's answer says it",
+  },
   'struct.target.unknown-language': {
     class: 'invalid',
     message: 'No query language "{language}" is composed',

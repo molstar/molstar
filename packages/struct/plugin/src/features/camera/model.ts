@@ -11,6 +11,7 @@
 import { type ReadonlyState, State } from '@molstar/core/reactive';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { Camera } from '@molstar/graphics/canvas3d/camera';
+import type { PluginState } from '@molstar/engine/state';
 
 /** The camera as a host reads and writes it; `fov` in degrees. */
 export interface CameraState {
@@ -27,10 +28,17 @@ export interface CameraState {
 interface ViewCamera {
   readonly state: State<CameraState>;
   readonly history: State<readonly CameraState[]>;
+  readonly perPixel: State<number | undefined>;
   /** The snapshots `camera.back` returns to (the engine's, so a step back is exact). */
   readonly snapshots: Camera.Snapshot[];
   /** Written with no view attached: applied when one attaches. */
-  pending?: Partial<Camera.Snapshot>;
+  pending?: PendingCamera;
+}
+
+/** What waits for a view: a camera, or parts of the scene to frame once the view's size is known (a MolViewSpec's). */
+export interface PendingCamera {
+  readonly camera?: Partial<Camera.Snapshot>;
+  readonly focus?: PluginState.SnapshotFocusInfo;
 }
 
 /** What the model mirrors: the engine camera's state (read in place) and its clipping planes. */
@@ -52,7 +60,12 @@ export class CameraModel {
     let v = this.views.get(id);
     if (!v) {
       const initial = toCameraState(Camera.createDefaultSnapshot(), 1, 10000);
-      v = { state: new State(initial), history: new State<readonly CameraState[]>([]), snapshots: [] };
+      v = {
+        state: new State(initial),
+        history: new State<readonly CameraState[]>([]),
+        perPixel: new State<number | undefined>(undefined),
+        snapshots: [],
+      };
       this.views.set(id, v);
     }
     return v;
@@ -66,6 +79,22 @@ export class CameraModel {
   /** The finished moves `camera.back` steps through, oldest first. */
   history(id?: string): ReadonlyState<readonly CameraState[]> {
     return this.of(id).history.asReadonly;
+  }
+
+  /**
+   * How long a CSS pixel is at the camera's target (Å), as the view draws it: exact orthographic, at the focus in
+   * perspective; `undefined` with no view or a lost context. What a scale over the canvas says.
+   */
+  perPixel(id?: string): ReadonlyState<number | undefined> {
+    return this.of(id).perPixel.asReadonly;
+  }
+
+  /** Told with each camera and size the view draws; a turn's rounding (a part in 10⁶) is no change. */
+  setPerPixel(id: string | undefined, value: number | undefined) {
+    const { perPixel } = this.of(id);
+    const now = perPixel.value;
+    if (now !== undefined && value !== undefined && Math.abs(value - now) <= 1e-6 * now) return;
+    perPixel.set(value);
   }
 
   /**
@@ -96,17 +125,47 @@ export class CameraModel {
     return s;
   }
 
+  /** The moves since `view` was left (it with them) taken off the history: gone back to by other than a step. */
+  forgetSince(id: string | undefined, view: Camera.Snapshot) {
+    const v = this.of(id);
+    const at = v.snapshots.lastIndexOf(view);
+    if (at < 0) return;
+    v.snapshots.length = at;
+    v.history.set(v.history.value.slice(0, at));
+  }
+
   /** A camera written with no view: the model shows it, an attach applies it. */
   setPending(id: string | undefined, snapshot: Partial<Camera.Snapshot>) {
     const v = this.of(id);
-    v.pending = { ...v.pending, ...snapshot };
-    const merged = { ...Camera.createDefaultSnapshot(), ...v.pending };
+    const camera = { ...v.pending?.camera, ...snapshot };
+    v.pending = { camera };
+    const merged = { ...Camera.createDefaultSnapshot(), ...camera };
     const now = v.state.value;
     v.state.set(toCameraState(merged, now.near, now.far));
   }
 
-  /** The pending camera, taken. */
-  takePending(id?: string): Partial<Camera.Snapshot> | undefined {
+  /**
+   * What to frame when a view attaches, over a camera written before: the model's camera is what it was until then (a
+   * camera written after takes its place).
+   */
+  setPendingFocus(id: string | undefined, focus: PluginState.SnapshotFocusInfo) {
+    const v = this.of(id);
+    v.pending = { ...v.pending, focus };
+  }
+
+  /** What waits for the view now, to wait again later (a scene that comes back brings its view back). */
+  keepPending(id?: string): () => void {
+    const v = this.of(id);
+    const { pending } = v;
+    const now = v.state.value;
+    return () => {
+      v.pending = pending;
+      v.state.set(now);
+    };
+  }
+
+  /** What waits for the view, taken. */
+  takePending(id?: string): PendingCamera | undefined {
     const v = this.of(id);
     const p = v.pending;
     v.pending = undefined;

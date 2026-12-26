@@ -126,8 +126,8 @@ function extras(command: string, names: Readonly<Record<string, string>>, notCar
 }
 
 describe("Home's wells are v5's actions, field by field", () => {
-  it("Download structure: DownloadStructure's sources, ids, servers, variants, encodings and options", () => {
-    // v5's ids of two sources (the plugin's from before v5's fidelity); its URL source is the Download file well's;
+  it("Load structure: DownloadStructure's sources, ids, servers, variants, encodings and options", () => {
+    // v5's ids of two sources (the plugin's from before v5's fidelity); its URL source is the Load file well's;
     // the bonds are v5's (the engine's providers)
     const r = compare(
       'data.load-entry',
@@ -141,14 +141,14 @@ describe("Home's wells are v5's actions, field by field", () => {
     expect(r.differ.filter((d) => !/\/options\/representation: "auto" ≠ /.test(d))).toEqual([]);
   });
 
-  it("Download density: DownloadDensity's sources, ids, servers, map type and detail", () => {
-    // v5's ids and default (PDBe's maps); a URL is the Download file well's
+  it("Load density: DownloadDensity's sources, ids, servers, map type and detail", () => {
+    // v5's ids and default (PDBe's maps); a URL is the Load file well's
     const r = compare('data.load-volume', {}, /^source:url/);
     expect(r.missing).toEqual([]);
     expect(r.differ).toEqual([]);
   });
 
-  it("Download file: DownloadFile's url, format (its first the default, Zip and Gzip), isBinary and visuals", () => {
+  it("Load file: DownloadFile's url, format (its first the default, Zip and Gzip), isBinary and visuals", () => {
     const r = compare('data.load-url', {}, /^$/);
     expect(r.missing).toEqual([]);
     expect(r.differ).toEqual([]);
@@ -173,7 +173,7 @@ describe("Home's wells are v5's actions, field by field", () => {
     for (const asResponse of [true, false, undefined])
       expect(ours.isBinary.hideIf?.({ asResponse }), String(asResponse)).toBe(theirs.isBinary.hideIf?.({ asResponse }));
     const titles = plugin.models.loadActions.value.map((a) => [a.command, a.title]);
-    expect(titles.filter(([, t]) => t === 'Download data')).toEqual([['data.download', 'Download data']]);
+    expect(titles.filter(([, t]) => t === 'Load data')).toEqual([['data.download', 'Load data']]);
     expect(titles).toContainEqual(['data.load-data', 'Paste data']);
     // v5's names kept; the descriptions say how the two downloads differ (one opens what it reads, one keeps the bytes)
     const about = (c: string) => plugin.models.loadActions.value.find((a) => a.command === c)!.description;

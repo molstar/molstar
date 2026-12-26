@@ -30,6 +30,24 @@ afterEach(() => clearScene(p.engine));
 const scene = () => p.models.scene;
 
 describe('the scene model: derived from the engine tree', () => {
+  it('gives one state for what of a node it is asked, while the node is there', async () => {
+    const m = scene();
+    const asked = () => [
+      m.node(one.structure),
+      m.children(one.structure),
+      m.children(one.structure, 'components'),
+      m.group(one.structure, 'components'),
+      m.facts(one.structure),
+    ];
+    const before = asked();
+    expect(new Set(before).size).toBe(5);
+    asked().forEach((state, i) => expect(state).toBe(before[i]));
+    // none is kept for what is no node
+    expect(m.children('nowhere')).not.toBe(m.children('nowhere'));
+    expect(m.children('nowhere').value).toEqual([]);
+    expect((m as unknown as { given: Map<string, unknown> }).given.has('nowhere')).toBe(false);
+  });
+
   it('derives a structure root, its component in Components and the representation under it', () => {
     const roots = scene().roots.value;
     expect(roots.map((n) => [n.kind, n.label, n.id])).toEqual([['structure', '1CBS', one.structure]]);

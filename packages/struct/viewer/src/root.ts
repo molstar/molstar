@@ -9,3 +9,7 @@
 
 /** The root's attribute: the viewer's styles reach no element outside it. */
 export const ViewerRoot = 'data-struct-viewer';
+
+/** What has the focus in the document or the shadow root `root` is in. */
+export const focusedIn = (root: Node): Element | null =>
+  (root.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement ?? null;

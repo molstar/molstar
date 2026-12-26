@@ -6,21 +6,16 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The Animation panel (viewer › Animation): a rail tab; Play (the animation, its params, Play and Stop) and Wiggle
-// (mode, amplitude, Apply and Clear), every action a command.
+// Animation's model (viewer › Animation): the animation, its params, Play and Stop, every action a command.
 
-import { flush } from '@molstar/ui/dom';
-import { viewOpen } from '@molstar/ui/shell/layout';
+import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StructViewer } from '../viewer.js';
 import { AnimationModel } from '../views/animation/animation-model.js';
-import { loadAnimationPanel } from '../views/animation/animation-tab.js';
-import { loadStateTreePage } from '../views/state-tree/state-tree-view.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
 let plugin: StructPlugin;
-let el: HTMLElement;
 let viewer: StructViewer;
 let close: () => Promise<void>;
 let ran: { id: string; args: Record<string, unknown> }[] = [];
@@ -28,7 +23,7 @@ let stop: () => void;
 beforeAll(async () => {
   plugin = await defaultPlugin();
   await load1cbs(plugin);
-  ({ el, close, viewer } = await mountViewer(plugin));
+  ({ close, viewer } = await mountViewer(plugin));
   const sub = plugin.events.command.subscribe((e) => ran.push({ id: e.id, args: e.args as Record<string, unknown> }));
   stop = () => sub.unsubscribe();
 });
@@ -40,22 +35,7 @@ afterAll(async () => {
 
 const animate = () => (plugin.models.settings.device.value.animate as { name?: string } | undefined)?.name ?? 'off';
 
-describe('the Animation panel (viewer › Animation)', () => {
-  it('a rail tab: Play (the animation, its params) and Wiggle, each with its actions', async () => {
-    await loadAnimationPanel();
-    expect((await plugin.commands.run('view.open', { view: 'animation' })).ok).toBe(true);
-    await microtasks();
-    await loadAnimationPanel();
-    flush();
-    expect(el.querySelector('nav button[aria-label="Animation"]')).not.toBeNull();
-    expect(viewOpen(viewer.shell.layout.value, 'core.tab.animation')).toBe(true);
-    const view = el.querySelector<HTMLElement>('[data-msui-view="core.tab.animation"]')!;
-    expect(view.querySelector('[data-animation-part="play"]')!.textContent).toContain('Animation');
-    expect(view.querySelector('[data-animation-part="wiggle"]')!.textContent).toContain('Mode');
-    const names = [...view.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    for (const n of ['Play', 'Stop', 'Apply', 'Clear']) expect(names).toContain(n);
-  });
-
+describe('Animation (viewer › Animation)', () => {
   it('every animation this plugin plays is a choice: the camera spin and rock (their v5 params), the frames, the snapshots, the state animations', () => {
     const m = new AnimationModel(plugin);
     expect(m.choices.map((c) => c.id)).toEqual([
@@ -179,7 +159,6 @@ describe('the Animation panel (viewer › Animation)', () => {
       m.picked.set(id);
       const start = m.play();
       const stopped = m.stop();
-      expect(m.busy.value).toBe(true);
       await Promise.all([start, stopped]);
       expect(m.allPlaying.value, id).toEqual([]);
     }
@@ -191,7 +170,6 @@ describe('the Animation panel (viewer › Animation)', () => {
     await Promise.all([m.play(), m.stop()]);
     expect(m.allPlaying.value).toEqual([]);
     expect(ran.map((r) => r.id)).not.toContain('animation.play');
-    expect(m.busy.value).toBe(false);
     // the next Play plays
     await m.play();
     expect(m.allPlaying.value).toEqual(['structure-spin']);
@@ -199,14 +177,17 @@ describe('the Animation panel (viewer › Animation)', () => {
   });
 
   it('Stop between the frames’ options and their play: they do not play', async () => {
-    // the frames as a plugin with a trajectory runs them: each command answered when the test says
+    // the viewer started (its layout's first write done): what runs from here is the panel's
+    await viewer.settle();
+    // the frames as a plugin with a trajectory runs them: each of theirs answered when the test says, the rest run
     const calls: { id: string; done: () => void }[] = [];
+    const real = plugin.commands.run.bind(plugin.commands) as (...args: unknown[]) => Promise<unknown>;
     const run = vi
       .spyOn(plugin.commands, 'run')
-      .mockImplementation(
-        ((id: string) =>
-          new Promise((r) => calls.push({ id, done: () => r({ ok: true, result: {} } as never) }))) as never,
-      );
+      .mockImplementation(((id: string, ...rest: unknown[]) =>
+        id.startsWith('trajectory.')
+          ? new Promise((r) => calls.push({ id, done: () => r({ ok: true, result: {} } as never) }))
+          : real(id, ...rest)) as never);
     try {
       const m = new AnimationModel(plugin);
       m.picked.set('frames');
@@ -224,22 +205,32 @@ describe('the Animation panel (viewer › Animation)', () => {
     }
   });
 
-  it('Wiggle: Apply runs representation.wiggle with the mode (and the amplitude for Uncertainty); Clear clears', async () => {
+  it('Unwind lists the structures there are now, what was set in it kept', async () => {
     const m = new AnimationModel(plugin);
-    ran = [];
-    m.wiggle.set('mode', 'uncertainty' as never);
-    m.wiggle.set('amplitude', 0.5 as never);
-    await m.applyWiggle();
-    await m.clearWiggle();
-    const wiggles = ran.filter((r) => r.id === 'representation.wiggle').map((r) => r.args);
-    expect(wiggles).toEqual([{ mode: 'uncertainty', scale: 0.5 }, { mode: 'clear' }]);
+    m.picked.set('unwind');
+    const options = () =>
+      (m.shown.value.form.params as unknown as { structure: { options: [string, string][] } }).structure.options;
+    const [ref] = plugin.models.scene.current.value;
+    expect(options().map(([v]) => v)).toEqual(['', ref]);
+    m.shown.value.form.set('durationMs', 1200 as never);
+    m.shown.value.form.set('structure', ref as never);
+    await load1cbs(plugin);
+    expect(options()).toHaveLength(3);
+    expect(m.shown.value.form.values.value).toMatchObject({ durationMs: 1200, structure: ref });
+    await plugin.commands.run('scene.remove', { node: plugin.models.scene.current.value.at(-1)! } as never);
   });
 
-  it('view.state-tree still opens the state tree, now a docked panel', async () => {
-    await loadStateTreePage();
-    expect((await plugin.commands.run('view.state-tree', {})).ok).toBe(true);
-    await plugin.settle();
-    await microtasks();
-    expect(viewOpen(viewer.shell.layout.value, 'core.tab.state-tree')).toBe(true);
+  it('Wiggle is a style: the command menu’s Styles has it, v5’s modes and amplitude, one undo step', async () => {
+    const wiggle = plugin.commands.get('representation.wiggle' as never) as unknown as {
+      group: string;
+      params(c?: unknown, v?: unknown): Record<string, PD.Any>;
+    };
+    expect(wiggle.group).toBe('styles');
+    const { mode, scale } = wiggle.params() as unknown as { mode: PD.Select<string>; scale: PD.Numeric };
+    expect(mode.options.map(([v]) => v)).toEqual(['dynamics', 'uncertainty', 'clear']);
+    expect(mode.defaultValue).toBe('dynamics');
+    expect(scale.label).toBe('Amplitude');
+    expect(scale.hideIf?.({ mode: 'dynamics' })).toBe(true);
+    expect([scale.defaultValue, scale.min, scale.max, scale.step]).toEqual([1, 0, 1, 0.01]);
   });
 });

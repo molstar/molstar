@@ -15,6 +15,7 @@ import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { Cmd } from '../../commands/table.js';
 import type { StructCommand } from '../../commands/types.js';
 import { Changed, optional, Unchanged } from '../../models/scene-edit.js';
+import { structuresThatCame } from '../../models/scene-current.js';
 import type { Ref } from '../../models/scene-types.js';
 import { codedError } from '../../reporting/errors.js';
 import type { StructFeatureContext } from '../../spec.js';
@@ -85,7 +86,7 @@ export const QuickStyles: readonly QuickStyle[] = [
   {
     id: 'default',
     title: 'Default',
-    description: 'Lit, no outline: the engine’s occlusion, shadow and outline (v5’s Default).',
+    description: 'Lit, no outlines: as a scene is at first.',
     ignoreLight: false,
     canvas: () => {
       const e = engineLook();
@@ -96,7 +97,7 @@ export const QuickStyles: readonly QuickStyle[] = [
   {
     id: 'illustrative',
     title: 'Illustrative',
-    description: 'Flat colors with outlines and occlusion, light ignored (v5’s Illustrative).',
+    description: 'Flat colors, no light, with outlines and occlusion.',
     ignoreLight: true,
     canvas: (now) => ({
       outline: on(now.outline, Outline),
@@ -144,7 +145,7 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
     id: 'structure.apply-style',
     group: 'styles',
     title: 'Apply style',
-    category: 'Look',
+    category: 'Quick styles',
     effect: 'commit',
     params: () => ({
       style: PD.Select<QuickStyleId>(
@@ -157,7 +158,7 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
       if (!style) throw new Error(`No style '${args.style}'`);
       const now = look();
       const patch = style.canvas(now);
-      const values = lookNow(await ctx.commands.run('look.get', {}));
+      const values = lookNow(await ctx.commands.run('look.get', {}, { signal: options.signal ?? signal }));
       const effects = now as unknown as Record<string, { on: boolean }>;
       const sameCanvas = Object.entries(patch).every(([k, v]) => effects[k].on === (v as { on: boolean }).on);
       LastStyle.set(ctx.config, style.id);
@@ -193,16 +194,34 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'commit',
     params: () => ({
       target: optional(PD.Value<TargetInput>('')),
-      mode: PD.Select<WiggleMode>('dynamics', [
-        ['dynamics', 'Dynamics'],
-        ['uncertainty', 'Uncertainty'],
-        ['clear', 'Clear'],
-      ]),
-      scale: optional(PD.Numeric(1, { min: 0, max: 1, step: 0.01 })),
+      mode: PD.Select<WiggleMode>(
+        'dynamics',
+        [
+          ['dynamics', 'Dynamics'],
+          ['uncertainty', 'Uncertainty'],
+          ['clear', 'Clear'],
+        ],
+        { label: 'Mode', description: 'Dynamics: every atom moves; Uncertainty: each atom by its B-factor' },
+      ),
+      scale: optional(
+        PD.Numeric(
+          1,
+          { min: 0, max: 1, step: 0.01 },
+          {
+            label: 'Amplitude',
+            description: 'How far an uncertain atom moves',
+            hideIf: (p) => p.mode !== 'uncertainty',
+          },
+        ),
+      ),
     }),
     async run(args, _c, signal, options) {
       const structures: readonly Ref[] = structuresFor(ctx, args.target);
-      const animation = lookNow(await ctx.commands.run('look.get', {})).animation;
+      const animation = lookNow(await ctx.commands.run('look.get', {}, { signal: options.signal ?? signal })).animation;
+      // a part, or some of the structures: by its own layer, the look's amplitude being every representation's
+      const roots = structuresThatCame(ctx.models.scene);
+      const whole = structures.every((x) => args.target === undefined || isNode(args.target, x));
+      const part = !whole || !roots.every((x) => structures.includes(x));
       const next =
         args.mode === 'dynamics'
           ? { ...animation, wiggleSpeed: 7, wiggleAmplitude: 1, wiggleFrequency: 0.2 }
@@ -221,19 +240,39 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
         label,
         async (scope) => {
           const check = failed;
+          const wiggles = (x: Ref) => ctx.models.looks.layers(x).value.filter((l) => l.kind === 'wiggle');
+          const remove = async (x: Ref) => {
+            for (const l of wiggles(x)) check(await scope.run('representation.remove-layer', { ref: l.ref }));
+          };
+          if (part) {
+            // everything wiggling by the look goes on by a layer each, so a part can differ
+            const all = animation.wiggleAmplitude;
+            if (all > 0) {
+              check(await scope.run('look.set', { values: { animation: { ...animation, wiggleAmplitude: 0 } } }));
+              const value = Math.min(1, all);
+              for (const x of roots)
+                check(await scope.run('representation.add-layer', { target: `@${x}`, kind: 'wiggle', value }));
+            }
+            if (whole) for (const x of structures) await remove(x);
+            const value =
+              args.mode === 'dynamics' ? 1 : args.mode === 'clear' ? 'clear' : { uncertainty: args.scale ?? 1 };
+            if (whole && args.mode === 'clear') return;
+            if (args.mode === 'uncertainty' && structures.every((x) => flat.includes(x))) return;
+            // (none named: the structures it is of, each its own)
+            for (const target of args.target === undefined ? structures.map((x) => `@${x}`) : [args.target])
+              check(await scope.run('representation.add-layer', { target, kind: 'wiggle', value }));
+            // clears that clear nothing are no layers
+            for (const x of structures) if (wiggles(x).every((l) => l.value === 'clear')) await remove(x);
+            return;
+          }
           check(await scope.run('look.set', { values: { animation: next } }));
-          for (const s of structures)
-            for (const l of ctx.models.looks.layers(s).value)
-              if (l.kind === 'wiggle') check(await scope.run('representation.remove-layer', { ref: l.ref }));
+          for (const s of structures) await remove(s);
           if (args.mode !== 'uncertainty') return;
           const value = { uncertainty: args.scale ?? 1 };
           // each structure its own part: its own layer, never another structure's
-          for (const s of structures) {
-            if (flat.includes(s)) continue;
-            const target = args.target === undefined || isNode(args.target, s) ? `@${s}` : args.target;
-            check(await scope.run('representation.add-layer', { target, kind: 'wiggle', value }));
-            if (target === args.target) break;
-          }
+          for (const s of structures)
+            if (!flat.includes(s))
+              check(await scope.run('representation.add-layer', { target: `@${s}`, kind: 'wiggle', value }));
         },
         undefined,
         { signal: options.signal ?? signal },
@@ -278,11 +317,11 @@ export function styleCommands(ctx: StructFeatureContext): StructCommand[] {
     effect: 'view',
     params: () => ({ on: optional(PD.Boolean(true)) }),
     on: spun,
-    async run(args) {
+    async run(args, _c, signal) {
       const on = args.on ?? !spinning();
       if (spinning() === on) return Unchanged(on ? 'Spinning already' : 'Not spinning');
       const animate = on ? { name: 'spin', params: { speed: 0.1, axis: [0, -1, 0] } } : { name: 'off', params: {} };
-      failed(await ctx.commands.run('settings.set', { area: 'device', values: { animate } }));
+      failed(await ctx.commands.run('settings.set', { area: 'device', values: { animate } }, { signal }));
       return { changed: true, message: on ? 'Spinning' : 'Spin stopped' };
     },
   };

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { flush } from '@molstar/ui/dom';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructViewerSpec } from '../index.js';
-import { legendsShown } from '../views/looks/stage-looks.js';
+import { legendsShown } from '../views/looks/legends-shown.js';
 import { showRepresentationLegend } from '../views/looks/theme-help.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer } from './fixture.js';
 
@@ -43,7 +43,6 @@ describe('legends off by default', () => {
       : undefined;
     expect(repr).toBeDefined();
     await showRepresentationLegend(
-      plugin,
       (id, args) => plugin.commands.run(id, args ?? {}, { origin: 'person' }),
       repr!,
       true,

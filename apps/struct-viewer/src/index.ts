@@ -16,13 +16,15 @@ import './embedded.html';
 import { composeApp } from './compose.js';
 
 async function start() {
+  // when the app's code is in and evaluated: what `packages/struct/_measure/load.mjs` reads (as `struct-viewer:plugin`)
+  performance.mark('struct-viewer:start');
   const app = document.getElementById('app');
   if (!app) return;
   let composed: Awaited<ReturnType<typeof composeApp>>;
   try {
     composed = await composeApp(app, location.search);
   } finally {
-    // the page's splash goes once the viewer is up, and when it could not be made (what it says is not hidden)
+    // the page's splash goes once the viewer is up (its canvas follows), and when it could not be made (what it says is not hidden)
     document.dispatchEvent(new Event('struct-viewer:ready'));
   }
   const { plugin, viewer, loaded } = composed;

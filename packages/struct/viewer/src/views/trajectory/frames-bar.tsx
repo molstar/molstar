@@ -13,7 +13,9 @@
 // their chip then.
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { type Child, For, Show } from '@molstar/ui/dom';
+import { LazyPart } from '@molstar/ui/components/content/lazy-part';
+import { type Child, For } from '@molstar/ui/dom';
+import { LoadOnce } from '@molstar/ui/load-once';
 import { findView } from '@molstar/ui/shell/layout';
 import type { Ref } from '@molstar/struct-plugin';
 import type { StructViewer } from '../../viewer.js';
@@ -28,15 +30,18 @@ export interface FramesPlayer {
 
 /** Loads the chip's and the bar's chunk (once; at the first play). */
 export const loadFramesViews = () => import('./frames-views.js');
-/** The chunk once loaded (shared by every viewer: the chip, the bar, the frame row's content). */
-export const FramesViews = new State<Awaited<ReturnType<typeof loadFramesViews>> | undefined>(undefined);
+/** The chunk, one for every viewer: the chip, the bar, the frame row's content (`LazyPart`). */
+export const FramesCode = new LoadOnce(loadFramesViews);
 
-/** Loads the views' chunk unless loaded or loading; resolves once it is (a test or a host may wait for it). */
-let loading: Promise<unknown> | undefined;
-export function needFramesViews(): Promise<unknown> {
-  loading ??= loadFramesViews().then((m) => FramesViews.set(m));
-  return loading;
-}
+/** The views' chunk asked for (a test or a host may wait for it). */
+export const needFramesViews = (): Promise<unknown> => FramesCode.load();
+
+/** A part of the frames' views, nothing in its place until their code is in. */
+export const FramesPart = (props: { children: (views: Awaited<ReturnType<typeof loadFramesViews>>) => Child }) => (
+  <LazyPart code={FramesCode} what="The frames’ controls" placeholder={() => null}>
+    {(m) => props.children(m)}
+  </LazyPart>
+);
 
 export interface FramesChrome {
   /** The stage's bottom-row slot `trajectory` (the chip). */
@@ -48,10 +53,13 @@ export interface FramesChrome {
 
 const None: FramesChrome = { row: {}, lead: () => null, dispose() {} };
 
-/** Whether Scene is the open panel (its frame rows on screen; another tab or a folded panel: not, EC-112). */
+/**
+ * Whether Scene's rows are on screen, its frame rows among them; another tab, a folded panel or the state tree in their
+ * place: not (EC-112).
+ */
 export function sceneOnScreen(viewer: StructViewer): ReadonlyState<boolean> {
-  return derive([viewer.shell.layout, viewer.shell.card], (layout, card) => {
-    if (card) return false;
+  return derive([viewer.shell.layout, viewer.shell.card, viewer.stateTree.on], (layout, card, stateTree) => {
+    if (card || stateTree) return false;
     const place = findView(layout, SceneTab);
     return !!place && place.group.active === SceneTab && !place.group.fold;
   });
@@ -84,26 +92,21 @@ export function framesChrome(viewer: StructViewer, storyShows: ReadonlyState<boo
     viewer.stage.showInRow('trajectory', shown),
   );
   const bar = derive([playing, onScreen, storyShows], (p, on, story) => (p && !on && !story ? [p] : []));
-  // the views' chunk at the first play
-  const load = playing.subscribe((p) => {
-    if (p) void needFramesViews();
-  });
   return {
     row: {
       trajectory: () => (
         <For each={derive(playing, (p) => (p ? [p] : []))} by={(p) => `${p.kind}:${p.ref}`}>
-          {(p) => <Show when={FramesViews}>{(m) => <m.FramesChip viewer={viewer} player={p} />}</Show>}
+          {(p) => <FramesPart>{(m) => <m.FramesChip viewer={viewer} player={p} />}</FramesPart>}
         </For>
       ),
     },
     lead: () => (
       <For each={bar} by={(p) => `${p.kind}:${p.ref}`}>
-        {(p) => <Show when={FramesViews}>{(m) => <m.FramesBar viewer={viewer} player={p} />}</Show>}
+        {(p) => <FramesPart>{(m) => <m.FramesBar viewer={viewer} player={p} />}</FramesPart>}
       </For>
     ),
     dispose() {
       sub.unsubscribe();
-      load.unsubscribe();
       viewer.stage.showInRow('trajectory', false);
     },
   };

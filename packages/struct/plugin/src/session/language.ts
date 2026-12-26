@@ -42,7 +42,7 @@ export interface SessionLanguage {
   readonly language: Language;
   /** Kind → transformer, for the kinds of the `data` level. */
   readonly transformers: ReadonlyMap<string, StateTransformer>;
-  /** Kinds whose params could not be listed (a definition that needs its input): unknown params not reported. */
+  /** Kinds whose params are read from their input (a definition's function that takes it): unknown params not reported. */
   readonly openKinds: ReadonlySet<string>;
 }
 
@@ -81,6 +81,9 @@ export function buildSessionLanguage(
         if (IdPattern.test(key)) fields[key] = any(pd[name].label ?? name);
       }
       params = fields;
+      // read from its input: with none here, the names may not be all (a shape's own params). (Fixed params come as a
+      // function without an argument: `StateTransformer.builderFactory`.)
+      if (typeof def === 'function' && def.length > 0) openKinds.add(kind);
     } catch {
       openKinds.add(kind);
     }
@@ -125,6 +128,12 @@ export function buildSessionLanguage(
       behavior: level("A behavior's settings", ['behaviors'], { params: any('Its params') }, 'required'),
       sequences: level('The sequence view', ['session'], { spec: any('A SeqViewSpec') }),
       selections: level('Named selections', ['session'], { items: any('Named selections as queries') }),
+      'named-selection': level(
+        'Atoms saved under a name',
+        ['selections'],
+        { selection: any('Its name, its structures and its atoms in each') },
+        'required',
+      ),
       'camera-views': level('Named views: cameras kept under a name (the document: a save is a step)', ['session']),
       'saved-view': level('A named view', ['camera-views'], { camera: any('The camera') }, 'required'),
       'sequence-bands': level('How the sequence band shows each structure: chains, tracks, colors', ['session']),
@@ -138,7 +147,11 @@ export function buildSessionLanguage(
       camera: level(
         'A camera',
         ['view', 'step'],
-        { snapshot: any('The camera'), transition: any('How it moves') },
+        {
+          snapshot: any('The camera'),
+          transition: any('How it moves'),
+          fits: { type: 'boolean', doc: "The canvas's own view of the whole scene, not one somebody chose" },
+        },
         'required',
       ),
       snapshots: level('The story', ['session'], {
@@ -154,9 +167,11 @@ export function buildSessionLanguage(
           'description-format': { type: 'string', enum: ['markdown', 'plaintext'], doc: 'How the description reads' },
           'duration-ms': { type: 'number', doc: 'How long it shows when playing' },
           include: { type: 'list', of: { type: 'string' }, doc: 'The levels it includes' } as never,
+          numbers: any("Its structures' numbers when it was saved, by their ids"),
           form: { type: 'string', enum: ['patch', 'full'], doc: 'A patch over the base or a full state' },
           patch: any("A patch over the session's data level"),
           image: str('An asset id'),
+          source: str('Where its document is from: what its relative addresses are against'),
           transition: any('Frames'),
           engine: any('The rest of the step as the engine keeps it'),
         },
@@ -169,6 +184,7 @@ export function buildSessionLanguage(
         {
           source: { type: 'string', enum: ['url', 'file'], doc: 'Read again on open, or held', required: true },
           url: str('A URL asset'),
+          address: str("A file's address in the archive it is of (`arcp:`)"),
           name: str('A file name'),
           size: { type: 'integer', doc: 'Bytes' },
           hash: str('Its bytes, hashed'),

@@ -78,21 +78,21 @@ function homeStory(options: HomeOptions, notes: readonly string[]): StoryObj {
 }
 
 const common = [
-  "check: one well per load action of the plugin's `models.loadActions` (Download structure open, then Open files, Download density, Download file, Load trajectory, Download), each titled by its action with its description muted; every form is a ParamsForm, its other params the form's own groups (Provider, Options), its one action in the well's footer.",
+  "check: one well per load action of the plugin's `models.loadActions` (Load structure open, then Open files, Load density, Download file, Load trajectory, Download), each titled by its action with its description muted; every form is a ParamsForm, its other params the form's own groups (Provider, Options), its one action in the well's footer.",
   'check: MolViewSpec and SeqViewSpec are formats of the file wells (the Open files picker lists them), not wells.',
   "gap: the Mol* wordmark over the wells (the mock had it) waits for a heading on `rail-tab` parts; the formats of the drop overlay (`dropFormats`) and Open files' tooltip are not set by the viewer yet.",
 ];
 
-/** Nothing loaded: the entry field has the focus, no session line. */
+/** Nothing loaded: the entry field has the focus, the session line says so. */
 export const Empty = homeStory({}, [
-  'check: nothing loaded: no session line (the wells are the empty state); the Ids field has the focus. Typing an id and pressing Enter runs the download (here refused: the stories read fixtures only, and the status line says so with its hint and Retry).',
+  'check: the line says "Nothing loaded" and what to do first, in the place of the loaded line, so the form under it never moves; the Ids field has the focus. Typing an id and pressing Enter runs the download (here refused: the stories read fixtures only, and the status line says so with its hint and Retry).',
   'check: an empty Ids and Download: "Enter an entry id" stays at the field, nothing runs, nothing is posted.',
   ...common,
 ]);
 
 /** Something loaded: the session line with Clear. */
 export const Loaded = homeStory({ loaded: 'fixture' }, [
-  'check: the session line "1CBS · N atoms" with Clear beside it; Clear asks nothing and the status line says "Cleared" with Undo; Clear is gone while nothing is loaded.',
+  'check: the session line "1CBS · N atoms" with Clear beside it; Clear asks nothing and the status line says "Cleared" with Undo; Clear is gone while nothing is loaded; the line keeps its place.',
   ...common,
 ]);
 

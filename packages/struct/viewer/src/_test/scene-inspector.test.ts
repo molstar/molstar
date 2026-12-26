@@ -663,16 +663,27 @@ describe('the scene inspector', () => {
     expect(idle).toBe(true);
     await read();
     expect(i.editing).toBe(false);
-    expect(plugin.models.history.steps.value.length).toBe(steps + 2);
+    // one key, the theme's: the second press takes over the first on its way, one step for both (ui commands §4.8)
+    expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     expect((i.inspection.params as any).colorTheme.params.value).toBe(0x00ff00);
   });
 
-  it('the eye through `models.scene.edit`: every reader of the node flips in the flush it is pressed, one step', async () => {
+  it('the eye (`models.scene.eyeSpec`): every reader of the node flips in the flush it is pressed, one step', async () => {
     const m = make();
     const id = await inspectCartoon();
     const i = m.current.value!;
     const steps = plugin.models.history.steps.value.length;
-    i.toggleVisible();
+    const press = (visible: boolean) =>
+      void plugin.commands.transactions.edit(
+        plugin.models.scene.eyeSpec(id, () => ({
+          run: (command, args, o) => {
+            ran.push({ id: command, args: args as never });
+            return (plugin.commands as never as { run(...a: unknown[]): Promise<never> }).run(command, args, o);
+          },
+        })),
+        visible,
+      );
+    press(false);
     // before any run ended: the scene's node (the tree's row, the inspector's header) and the inspector's own
     expect(plugin.models.scene.get(id)?.visible).toBe(false);
     expect(i.node.value.visible).toBe(false);
@@ -680,13 +691,13 @@ describe('the scene inspector', () => {
     await read();
     expect(ran.at(-1)).toMatchObject({ id: 'scene.set-visibility', args: { node: id, visible: false } });
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
-    i.toggleVisible();
+    press(true);
     expect(plugin.models.scene.get(id)?.visible).toBe(true);
     await plugin.commands.transactions.idle();
     await read();
   });
 
-  it('an entity row: its header and eye (`contents.set-visibility`), no form', async () => {
+  it('an entity row: its header, no form (its eye is its row’s)', async () => {
     await load1cbs(plugin);
     const structure = plugin.models.scene.roots.value[0].id;
     const entities = plugin.models.scene.children(structure, 'entities');
@@ -698,9 +709,6 @@ describe('the scene inspector', () => {
     const i = m.current.value!;
     expect(i.kind).toBe('Entity');
     expect(i.form).toBeUndefined();
-    i.toggleVisible();
-    await read();
-    expect(ran.at(-1)).toMatchObject({ id: 'contents.set-visibility', args: { structure, visible: false } });
   });
 
   it('EC-251: an edit on a page of the full form (past two levels) runs by its full path', async () => {

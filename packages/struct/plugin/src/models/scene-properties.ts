@@ -13,6 +13,7 @@ import { Task } from '@molstar/core/task';
 import type { PluginContext } from '@molstar/engine/context';
 import type { StructSceneModel } from './scene.js';
 import type { PropertiesModel, PropertyStatus, Ref, SceneIssue } from './scene-types.js';
+import { stoppedBy } from '../security/stopped-by.js';
 import type { PendingWork, SettleSource } from '../engine/settle.js';
 
 const Absent: PropertyStatus = { state: 'absent' };
@@ -24,6 +25,8 @@ interface Attach {
   readonly version: number;
   readonly promise: Promise<PropertyStatus>;
   readonly taskId: number;
+  /** Ends what it reads, which its task's abort does not (`stoppedBy`). */
+  readonly reads: AbortController;
   cancelled: boolean;
 }
 
@@ -97,11 +100,13 @@ export class StructPropertiesModel implements PropertiesModel {
     this.statuses.set(k, Computing);
     // a fetching provider reads through the run's own assets (judged by its scope); none: the engine's, judged by the
     // lane run's scope, else as `file` (plugin › Security › Origins)
-    const ctx = { assetManager: options?.assets ?? this.engine.managers.asset, errorContext: this.engine.errorContext };
+    const reads = new AbortController();
+    const assetManager = stoppedBy(options?.assets ?? this.engine.managers.asset, reads.signal);
+    const ctx = { assetManager, errorContext: this.engine.errorContext };
     const task = Task.create(`Computing ${provider.label}`, (runtime) =>
       provider.attach({ ...ctx, runtime }, data, props as never, true),
     );
-    const attach: Attach = { version: node.version, taskId: task.id, cancelled: false, promise: undefined! };
+    const attach: Attach = { version: node.version, taskId: task.id, reads, cancelled: false, promise: undefined! };
     (attach as { promise: Promise<PropertyStatus> }).promise = this.engine.runTask(task).then(
       () => this.settle(k, attach, Ready),
       (e) =>
@@ -128,6 +133,7 @@ export class StructPropertiesModel implements PropertiesModel {
     this.versions.delete(k);
     this.statuses.set(k, Absent);
     this.engine.managers.task.requestAbort(attach.taskId, 'Cancelled');
+    attach.reads.abort();
     this.changed();
   }
 

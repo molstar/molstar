@@ -120,7 +120,7 @@ describe('by chains (v5: a chain per structure)', () => {
     const r = await sup.superpose();
     expect(r.ok, r.message).toBe(true);
     expect(runs.at(-1)?.id).toBe('superposition.by-chains');
-    expect(sup.superposed.value.map((s) => s.structure)).toEqual([a]);
+    expect(sup.superposed.value).toMatchObject([{ structure: a, reference: b, fits: true }]);
   });
 
   it('TM-align takes the same picks and no alignment option; the selection is a pick too; Leave out takes one out', async () => {

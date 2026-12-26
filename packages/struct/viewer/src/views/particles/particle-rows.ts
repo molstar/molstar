@@ -10,6 +10,9 @@
 
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { IconRef } from '@molstar/ui/components/icon/icon';
+import type { TxField } from '@molstar/ui/commands/transactions';
+import { uniformField } from '../edit-through.js';
 import type { Ref } from '@molstar/struct-plugin';
 import type { ParticleListInfo } from '@molstar/struct-plugin/default';
 import { hexOf } from '../volume/volume-words.js';
@@ -93,39 +96,19 @@ export class ParticleRows {
     );
   }
 
-  menu(ref: Ref, kind: string): MenuItem[] {
-    const has = (id: string) => this.host.plugin.commands.get(id) !== undefined;
-    const run = (id: string, args: object) => () => void this.host.run(id, args);
-    if (kind === 'particles-representation') {
-      return has('particles.remove')
-        ? [{ id: 'remove', label: 'Remove', icon: 'trash-2', run: run('particles.remove', { ref }) }]
-        : [];
-    }
-    if (kind !== 'particles') return [];
-    const list = this.list(ref, kind).value;
-    return [
-      ...(has('particles.add-representation')
-        ? [
-            {
-              id: 'add-representation',
-              label: 'Add representation',
-              icon: 'plus' as const,
-              run: () => {},
-              items: particleTypes(list).map(
-                (t): MenuItem => ({
-                  id: `type:${t.value}`,
-                  label: t.label,
-                  icon: t.icon as MenuItem['icon'],
-                  ...(t.disabled ? { reason: t.disabled } : {}),
-                  run: run('particles.add-representation', { list: ref, type: t.value }),
-                }),
-              ),
-            },
-          ]
-        : []),
-      ...(has('particles.focus')
-        ? [{ id: 'focus', label: 'Focus', icon: 'focus' as const, run: run('particles.focus', { ref }) }]
-        : []),
-    ];
+  /** A uniform color as a control sets it where it stands (one value with the inspector's: the cell's own key). */
+  colorField(ref: Ref): TxField<number> {
+    return uniformField(this.host, ref, 'particles.set-representation');
+  }
+
+  /** What Add representation › offers a list; one it cannot take greyed with why. */
+  adds(ref: Ref): MenuItem[] {
+    return particleTypes(this.list(ref, 'particles').value).map((t) => ({
+      id: `type:${t.value}`,
+      label: t.label,
+      icon: t.icon as IconRef,
+      ...(t.disabled ? { reason: t.disabled } : {}),
+      run: () => void this.host.run('particles.add-representation', { list: ref, type: t.value }),
+    }));
   }
 }

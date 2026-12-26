@@ -13,7 +13,8 @@ import { flush } from '@molstar/ui/dom';
 import { railGroup } from '@molstar/ui/shell/layout';
 import type { StructPlugin } from '@molstar/struct-plugin';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { type StructViewer, type ToolbarPart, toolbarGroups, withXr, XrPort } from '../index.js';
+import { type StructViewer, type ToolbarPart, withXr, XrPort } from '../index.js';
+import { toolbarGroups } from '../testing.js';
 import { loadGroupInspectors } from '../views/sequence/sequence-band.js';
 import { defaultPlugin, load1cbs, microtasks, mountViewer, nowOf } from './fixture.js';
 

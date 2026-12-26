@@ -18,8 +18,8 @@ Help and the theme. Under 720 px of its own width the viewer goes compact: the p
 
 ## Home
 
-Where a session starts. v5's load actions are its wells, each with v5's fields where they were: Download structure (PDB,
-PDB-IHM, AlphaFold DB, Model Archive and more, with their servers and encodings), Download density, Download file, Load
+Where a session starts. v5's load actions are its wells, each with v5's fields where they were: Load structure (PDB,
+PDB-IHM, AlphaFold DB, Model Archive and more, with their servers and encodings), Load density, Load file, Load
 trajectory, Download, Paste data, and Open files (choose or drop files). Under them, an extension's import section
 (Zenodo's); above them, once something is loaded, the session line with Clear.
 
@@ -85,11 +85,11 @@ Spec: `packages/struct/viewer/_spec/scene.md › Sequence`, `packages/struct/vie
 ## Looks
 
 Presets (whole looks for a structure: Polymer and ligand, Atomic detail, …, and your own saved ones), quick styles,
-color themes as painted tiles, a palette, style layers (transparency, emissive, a color over a part), the legends of the
-themes in use, and the canvas's own look (lighting, outline, background) in Canvas settings.
+color themes as painted tiles, a palette, parts' styles (transparency, emissive, a color over a part), the legends of
+the themes in use, and the canvas's own look (lighting, outline, background) in Canvas settings.
 
 [Preset](?path=/story/struct-viewer-looks--preset) · [Styles](?path=/story/struct-viewer-looks--styles) ·
-[Style layers](?path=/story/struct-viewer-looks--style-layers) · [Color by](?path=/story/struct-viewer-looks--color-by)
+[Parts' styles](?path=/story/struct-viewer-looks--style-layers) · [Color by](?path=/story/struct-viewer-looks--color-by)
 · [Palette](?path=/story/struct-viewer-looks--palette) · [Legends](?path=/story/struct-viewer-looks--legends) ·
 [Canvas settings](?path=/story/struct-viewer-looks--canvas-settings)
 
@@ -114,9 +114,10 @@ Spec: `packages/struct/viewer/_spec/selection.md › Snapshots`, `packages/struc
 
 ## Animation
 
-The Animation tab plays what this plugin can play: the camera spinning or rocking, a trajectory's frames, the snapshots,
-and v5's state animations (unwind an assembly, spin a structure, explode its units, interpolate snapshots); and it
-applies a wiggle to the representations. Video export (an extension) records an animation or a story.
+Animation, a button of Scene's toolbar, plays what this plugin can play: the camera spinning or rocking, a trajectory's
+frames, the snapshots, and v5's state animations (unwind an assembly, spin a structure, explode its units, interpolate
+snapshots). While something plays the button says so. A wiggle is a style: Scene › Styles › Wiggle. Video export (an
+extension) records an animation or a story.
 
 [Video export › Spin](?path=/story/struct-viewer-extensions-video-export--spin) ·
 [Story](?path=/story/struct-viewer-extensions-video-export--story)
@@ -141,11 +142,11 @@ Spec: `packages/struct/viewer/_spec/selection.md › Export`,
 The places to see and drive everything directly:
 
 - **The command menu** (Cmd/Ctrl+K): every command, as a sentence with its params inline, its key, and why it cannot run
-  now. Prefixes switch it to another language: the command language's PyMOL and VMD commands, a query.
+  now. Prefixes switch it to another language: the command language's PyMOL, VMD and ChimeraX commands, a query.
   [Browsing](?path=/story/struct-viewer-command-menu--browsing) ·
   [A sentence](?path=/story/struct-viewer-command-menu--sentence) ·
   [Two structures](?path=/story/struct-viewer-command-menu--two-structures)
-- **The console** (the command language extension): PyMOL and VMD commands and scripts, each line a run.
+- **The console** (the command language extension): PyMOL, VMD and ChimeraX commands and scripts, each line a run.
   [After runs](?path=/story/struct-viewer-extensions-console--after-runs)
 - **The state tree**: the engine's cells for experts, each cell's whole form.
   [The page](?path=/story/struct-viewer-statetree--the-page) ·
@@ -185,7 +186,7 @@ something, a viewer part (a Scene row, a pane, a section). Most are lazy: a stub
 | Assembly symmetry     | RCSB PDB's symmetry of an assembly, its axes and a coloring                           | [Shown](?path=/story/struct-viewer-extensions-assembly-symmetry--shown), [Failed](?path=/story/struct-viewer-extensions-assembly-symmetry--failed)                                                                                    |
 | ANVIL                 | the membrane around a protein: its planes, fit and embedded residues                  | [Row](?path=/story/struct-viewer-extensions-anvil--row), [Shown](?path=/story/struct-viewer-extensions-anvil--shown)                                                                                                                  |
 | Backgrounds           | v5's background styles (a gradient, an image, a skybox), Settings › Canvas            | [Presets](?path=/story/struct-viewer-extensions-backgrounds--presets), [Skybox](?path=/story/struct-viewer-extensions-backgrounds--skybox)                                                                                            |
-| Command language      | PyMOL and VMD commands: the console and the menu's prefixes                           | [Empty](?path=/story/struct-viewer-extensions-console--empty), [A script given](?path=/story/struct-viewer-extensions-console--chip)                                                                                                  |
+| Command language      | PyMOL, VMD and ChimeraX commands: the console and the menu's prefixes                 | [Empty](?path=/story/struct-viewer-extensions-console--empty), [A script given](?path=/story/struct-viewer-extensions-console--chip)                                                                                                  |
 | Debug helpers         | a Settings section: what the engine's debug helpers draw                              | [Open](?path=/story/struct-viewer-extensions-debug-helpers--open), [Spheres on](?path=/story/struct-viewer-extensions-debug-helpers--spheres-on)                                                                                      |
 | DNATCO                | the NtC views of nucleic acids: confal pyramids, the NtC tube                         | [Pyramids](?path=/story/struct-viewer-extensions-dnatco--pyramids), [Tube](?path=/story/struct-viewer-extensions-dnatco--tube), [No steps](?path=/story/struct-viewer-extensions-dnatco--no-steps)                                    |
 | G3D                   | genome 3D models (`.g3d`): a component per haplotype                                  | [Opened](?path=/story/struct-viewer-extensions-g3d--opened)                                                                                                                                                                           |

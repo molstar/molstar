@@ -162,11 +162,11 @@ describe("Scene's other rows", () => {
     await waitUntil(
       async () => {
         await settle();
-        expect(inspector().querySelector('[data-unit-cell-form]')).toBeTruthy();
+        expect(inspector().querySelector('[data-node-form]')).toBeTruthy();
       },
       { timeout: 60_000, interval: 5 },
     );
-    const form = inspector().querySelector('[data-unit-cell-form]') as HTMLElement;
+    const form = inspector().querySelector('[data-node-form]') as HTMLElement;
     for (const label of ['Opacity', 'Quality', 'Ref', 'Attachment', 'Advanced'])
       expect(form.textContent).toContain(label);
     // an edit elsewhere (an undo, a script) is read into the form
@@ -174,9 +174,9 @@ describe("Scene's other rows", () => {
     await plugin.commands.run('structure.update-unit-cell', { ref: cellId, path: 'attachment', value: 'center' });
 
     await settle();
-    expect((inspector().querySelector('[data-unit-cell-form]') as HTMLElement).textContent).toContain('Center');
+    expect((inspector().querySelector('[data-node-form]') as HTMLElement).textContent).toContain('Center');
     // Opacity dragged: one transaction (the cell's param, live), one step at the release, its slider never reloaded
-    const range = () => inspector().querySelector<HTMLInputElement>('[data-unit-cell-form] input[type=range]')!;
+    const range = () => inspector().querySelector<HTMLInputElement>('[data-node-form] input[type=range]')!;
     const slider = range();
     const steps = plugin.models.history.steps.value.length;
     slider.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -196,7 +196,7 @@ describe("Scene's other rows", () => {
     expect(plugin.models.history.steps.value.length).toBe(steps + 1);
     await click(button(placeRow('core.other.unit-cell'), 'Visibility of Unit cell')!);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape' && n.visible)).toBe(false);
-    // hidden, the cell is kept (its properties with it): the row's ⋯ › Remove takes it away, and the ⋯ with it
+    // hidden, the cell is kept (its properties with it): the row's ⋯ › Remove takes it away
     const more = () => button(placeRow('core.other.unit-cell'), 'More for Unit cell');
     const hasMore = () => !!more() && !more()!.hidden;
     expect(hasMore()).toBe(true);
@@ -221,7 +221,10 @@ describe("Scene's other rows", () => {
     )!;
     await click(remove);
     expect(plugin.models.scene.roots.value.some((n) => n.kind === 'shape')).toBe(false);
-    expect(hasMore()).toBe(false);
+    // nothing made: what its menu has is the eye in words
+    await click(more()!);
+    expect(items()).toEqual(['Show']);
+    key(document.activeElement as HTMLElement, 'Escape');
   });
 
   it('EC-222, EC-40: not shown while `when` is false, shown again when its outside state turns', async () => {
@@ -235,7 +238,7 @@ describe("Scene's other rows", () => {
     expect(placeRow('stand.row.other')).toBeTruthy();
   });
 
-  it("the eye and Open run their commands; busy while one runs (the eye's spinner, the row aria-busy, a spinner in Open's place), then not", async () => {
+  it("the eye and Open run their commands; busy while Open's runs (the row aria-busy, a spinner in Open's place), then not", async () => {
     await open();
     let release!: () => void;
     log.gate = new Promise<void>((r) => (release = r));
@@ -246,19 +249,15 @@ describe("Scene's other rows", () => {
     await microtasks();
     try {
       expect(pings()).toEqual(['open']);
-      // one row pattern (ui's `Pending`, styles §8.5): the eye shows the spinner, disabled; the row says it
+      // the row says it; the eye is another thing's, free
       expect(row.getAttribute('aria-busy')).toBe('true');
-      expect(eye().getAttribute('aria-busy')).toBe('true');
-      expect(eye().getAttribute('aria-disabled')).toBe('true');
-      expect(eye().querySelector('.msui-button-spin')).toBeTruthy();
+      expect(eye().hasAttribute('aria-disabled')).toBe(false);
       expect(button(row, 'Open the stand-in plot')).toBeUndefined();
     } finally {
       release();
     }
     await settle();
     expect(row.hasAttribute('aria-busy')).toBe(false);
-    expect(eye().hasAttribute('aria-disabled')).toBe(false);
-    expect(eye().querySelector('.msui-button-spin')).toBeNull();
     expect(button(row, 'Open the stand-in plot')).toBeTruthy();
     log.gate = undefined;
     on.eye.set(true);
@@ -322,7 +321,7 @@ describe("Scene's other rows", () => {
       expect(pings()).toEqual(['edit']);
       edit().click();
       // the row unpicked: the body unmounts, its pending edit goes
-      placeRow('stand.row.other').click();
+      key(placeRow('stand.row.other'), 'Escape');
       flush();
       expect(inspector().querySelector('[data-struct-other-body]')).toBeNull();
       vi.advanceTimersByTime(100);
@@ -347,10 +346,11 @@ describe("Scene's other rows", () => {
     await settle();
     expect(pings()).toEqual([]);
     expect(scene().querySelector(`[data-scene-key="${s}/place:stand.row.other"]`)).toBeNull();
-    expect(inspector().textContent).toContain('Pick a row to see it here.');
+    // nothing loaded is left: no row to pick, nothing said of one
+    expect(inspector().textContent).toBe('');
   });
 
-  it("a lazy extension's stub row before its chunk loads; picked, it loads, its row and body over the stub", async () => {
+  it('a stub with no eye and no Open: picked, it loads, its row and body over the stub', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const marker = lazyMarker({ viewer: gate });
@@ -358,16 +358,17 @@ describe("Scene's other rows", () => {
     await open(lazyPlugin, { extensions: [{ ...lazy.viewer, load: marker.viewer.load }] });
     const stub = placeRow('marker.row.main', lazyPlugin);
     expect(stub.textContent).toContain('Marker');
-    expect(stub.textContent).toContain('Loads when opened');
+    // no word of loading before anything is asked
+    expect(stub.textContent).not.toMatch(/load/i);
     await click(stub);
-    expect(inspector().textContent).toContain('Its details show here once it has loaded.');
+    expect(inspector().textContent).toContain('Loading…');
     // the pick was its first use: its plugin part loads (awaited here), its viewer part waits on the gate
     expect(lazyPlugin.extensions.list.value.find((e) => e.id === 'marker')?.state).not.toBe('stub');
     expect(await lazyPlugin.extensions.load('marker')).toEqual({ ok: true });
     await settle();
     // the plugin part in, the viewer part not yet: the stub stays, picked, "Loading…"
     expect(placeRow('marker.row.main', lazyPlugin).textContent).toContain('Loading…');
-    expect(inspector().textContent).toContain('Its details show here once it has loaded.');
+    expect(inspector().textContent).toContain('Loading…');
     release();
     await settle();
     const row = placeRow('marker.row.main', lazyPlugin);
@@ -398,7 +399,7 @@ describe("Scene's other rows", () => {
     const b = inspector().querySelector<HTMLButtonElement>('[data-stand] button')!;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
-      placeRow('stand.row.stray').click();
+      key(placeRow('stand.row.stray'), 'Escape');
       flush();
       expect(inspector().querySelector('[data-struct-other-body]')).toBeNull();
       b.click();

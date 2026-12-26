@@ -19,12 +19,12 @@ export function bindBand(shell: ShellModel, part: StageTopPart, viewer: StructVi
   const subs = [part.shown(viewer).subscribe((on) => (on ? shell.show(id) : void shell.close(id)))];
   // its content's height, the one the shell fits it to (ui shell §2.1, Bands: the view's input): told as it changes, as
   // the band comes back (its view forgets it as it goes) and over any other measure told meanwhile (the band's own
-  // observer): the part's, when it gives one, wins
+  // observer): the part's wins, and until it knows, its `heightPx` (the "Loading…" line is no height of a band's)
   const wanted = part.contentHeight?.(viewer);
   if (wanted) {
     const tell = () => {
       const box = shell.bands.boxOf(id);
-      if (wanted.value !== undefined && box && box.content !== wanted.value) shell.bands.setContent(id, wanted.value);
+      if (box && box.content !== wanted.value) shell.bands.setContent(id, wanted.value);
     };
     subs.push(wanted.subscribe(tell), shell.bands.geometry.subscribe(tell));
   }

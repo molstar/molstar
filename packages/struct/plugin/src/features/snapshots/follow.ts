@@ -9,11 +9,12 @@
 // (`struct.snapshot.link-failed`).
 
 import type { GestureLink } from '../../behaviors/types.js';
-import type { SnapshotsModel } from './model.js';
+import { GivenUp, type SnapshotsModel } from './model.js';
 
 export async function followLink(model: SnapshotsModel, link: GestureLink) {
   if (link.snapshotKey) {
     const ran = await model.apply(link.snapshotKey);
+    if (!ran) return { changed: false, data: { ran: [] }, message: GivenUp };
     return { data: { ran }, message: `Showing "${link.snapshotKey}"` };
   }
   const ran = await model.runLinks(link.commands, 'struct.snapshot.link-failed', 'a visual');

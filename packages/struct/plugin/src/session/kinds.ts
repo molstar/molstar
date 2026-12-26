@@ -24,6 +24,7 @@ export const LevelKinds = [
   'sequence-bands',
   'band',
   'selections',
+  'named-selection',
   'camera-views',
   'saved-view',
   'view',

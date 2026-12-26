@@ -9,17 +9,24 @@
 // row answered by them (undefined: not theirs, or not loaded yet; the rows are drawn again when a chunk arrives).
 
 import { type ReadonlyState, State } from '@molstar/core/reactive';
-import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
+import type { TxField, TxSpec } from '@molstar/ui/commands/transactions';
+import { LoadOnce } from '@molstar/ui/load-once';
 import type { LevelUnit } from '../../parts/iso-level/units.js';
 import type { SceneNode, StructPlugin, StructResult } from '@molstar/struct-plugin';
 import type { DensityRows } from '../volume/density-rows.js';
 import type { VolumeRows } from '../volume/volume-rows.js';
+import type { SceneCode } from './scene-code.js';
 import type { SceneRow } from './scene-tree.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export interface SceneVolumesHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
 }
+
+/** Loaded once for Scene and for the canvas's menu. */
+export const VolumeRowsCode = new LoadOnce(() => import('../volume/volume-rows.js'));
+const DensityRowsCode = new LoadOnce(() => import('../volume/density-rows.js'));
 
 export class SceneVolumes {
   /** σ or map units: the rows', the histograms' and the fields' one switch. */
@@ -35,6 +42,7 @@ export class SceneVolumes {
 
   constructor(
     private readonly host: SceneVolumesHost,
+    private readonly code: SceneCode,
     /** A chunk arrived: every row drawn anew. */
     private readonly arrived: () => void,
   ) {}
@@ -44,19 +52,25 @@ export class SceneVolumes {
     if (!('volumes' in this.host.plugin.models)) return;
     if (!this.#rowsAsked && roots.some((n) => n.kind === 'volume')) {
       this.#rowsAsked = true;
-      this.#load(import('../volume/volume-rows.js').then((m) => (this.rows = new m.VolumeRows(this.host, this.unit))));
+      this.#load(VolumeRowsCode, 'The volumes’ rows', (m) => {
+        this.rows = new m.VolumeRows(this.host, this.unit);
+      });
     }
     const streams = this.host.plugin.commands.get('volume.get-streaming') !== undefined;
     if (!this.#densityAsked && streams && roots.some((n) => n.kind === 'structure')) {
       this.#densityAsked = true;
-      this.#load(
-        import('../volume/density-rows.js').then((m) => (this.density = new m.DensityRows(this.host, this.unit))),
-      );
+      this.#load(DensityRowsCode, 'The density’s rows', (m) => {
+        this.density = new m.DensityRows(this.host, this.unit);
+      });
     }
   }
 
-  #load(chunk: Promise<unknown>) {
-    const done = chunk.then(() => void (this.#disposed || this.arrived()));
+  #load<T>(code: LoadOnce<T>, what: string, make: (code: T) => void) {
+    const done = this.code.need(code, what, (m) => {
+      if (this.#disposed) return;
+      make(m);
+      this.arrived();
+    });
     this.loaded = Promise.all([this.loaded, done]).then(() => {});
   }
 
@@ -82,24 +96,22 @@ export class SceneVolumes {
     return undefined;
   }
 
+  colorField(row: SceneRow): TxField<number> | undefined {
+    if (row.kind === 'volume-representation') return this.rows?.colorField(row.id!);
+    if (row.kind === 'density-channel') return this.density?.colorField(this.#structureOf(row), row.id!);
+    return undefined;
+  }
+
   icon(row: SceneRow): ReadonlyState<string> | undefined {
     if (row.type === 'density') return new State('cloud');
     return row.kind === 'volume-representation' ? this.rows?.icon(row.id!) : undefined;
   }
 
-  /** A Density's eye or a channel's (the stream's): its run, to settle; false for another row. */
-  toggle(row: SceneRow, shown: boolean): Promise<unknown> | undefined | false {
-    if (row.type === 'density') return this.density?.toggle(row.structure!);
-    if (row.kind === 'density-channel') return this.density?.toggleChannel(this.#structureOf(row), row.id!, shown);
+  /** A Density's eye or a channel's (the stream's) as the key it edits; false for another row. */
+  eyeSpec(row: SceneRow): TxSpec<boolean> | undefined | false {
+    if (row.type === 'density') return this.density?.eyeSpec(row.structure!);
+    if (row.kind === 'density-channel') return this.density?.channelEyeSpec(this.#structureOf(row), row.id!);
     return false;
-  }
-
-  /** A Density's, a volume's (Add representation ›, before the tree's own) or a representation's "…". */
-  menu(row: SceneRow): MenuItem[] {
-    if (row.type === 'density') return this.density?.menu(row.structure!) ?? [];
-    if (row.kind === 'volume') return this.rows?.volumeMenu(row.id!) ?? [];
-    if (row.kind === 'volume-representation') return this.rows?.reprMenu(row.id!) ?? [];
-    return [];
   }
 
   dispose() {

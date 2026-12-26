@@ -10,45 +10,48 @@
 // a channel's own section in its inspector, and a Density's inspector, the last three from the volume inspectors'
 // chunk, loaded at the first open.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import { ColorTile } from '@molstar/ui/components/swatches/swatches';
+import { derive } from '@molstar/core/reactive';
+import { PinnedHeader } from '@molstar/ui/components/view/pinned-header';
+import { LazyPart } from '@molstar/ui/components/content/lazy-part';
+import { ColorButton } from '@molstar/ui/components/swatches/color-button';
 import { type Child, For, Show } from '@molstar/ui/dom';
+import { LoadOnce } from '@molstar/ui/load-once';
 import type { StructResult } from '@molstar/struct-plugin';
 import type { NodeInspector } from './scene-inspector.js';
+import { RowHeader } from './scene-header.js';
+import type { SceneRow } from './scene-row.js';
 import type { SceneTreeModel } from './scene-tree.js';
 import { densityKey, densityOf } from '../volume/volume-words.js';
+import type { EditRunOptions } from '../run-options.js';
 
 export { VolumeTypeIcons } from '../volume/volume-words.js';
 
-type Run = (id: string, args?: object, options?: { gesture?: string }) => Promise<StructResult>;
+type Run = (id: string, args?: object, options?: EditRunOptions) => Promise<StructResult>;
 
-/** The volume inspectors' chunk (viewer › Volume › Inspector). */
-const loadVolumeViews = () => import('../volume/volume-view.js');
-type VolumeViews = Awaited<ReturnType<typeof loadVolumeViews>>;
+/** The volume inspectors' chunk (viewer › Volume › Inspector): once in, every later draw has it at once. */
+const VolumeCode = new LoadOnce(() => import('../volume/volume-view.js'));
+type VolumeViews = Awaited<ReturnType<(typeof VolumeCode)['load']>>;
 
-/** The chunk once loaded: read synchronously by every later draw (viewer › Scene › Inspector: no empty frame). */
-let volumeViews: VolumeViews | undefined;
+const LazyVolume = (props: { draw(v: VolumeViews): Child }) => (
+  <LazyPart code={VolumeCode} what="The volume’s settings">
+    {(v) => props.draw(v)}
+  </LazyPart>
+);
 
 /**
- * What the chunk draws, once it is loaded (made in the region's scope: an element after an await has none); at once
- * when it is.
+ * A row's color, set where it stands (a volume or particle representation's uniform color, a channel's): ui's
+ * `ColorButton`, a pick one step; the row is not picked. None for a color by a theme.
  */
-function LazyVolume(props: { draw(v: VolumeViews): Child }) {
-  const loaded = new State<VolumeViews | undefined>(volumeViews);
-  if (!volumeViews)
-    void loadVolumeViews().then((v) => {
-      volumeViews = v;
-      loaded.set(v);
-    });
-  return <Show when={loaded}>{(v) => props.draw(v)}</Show>;
-}
-
-/** A row's color mark (a volume representation's, a channel's), on the trailing column. */
-export function RowColor(props: { color?: ReadonlyState<string | undefined>; label: ReadonlyState<string> }) {
-  if (!props.color) return null;
+export function RowColor(props: { tree: SceneTreeModel; row: SceneRow }) {
+  const { tree, row } = props;
+  const color = tree.color(row);
+  if (!color) return null;
   return (
-    <Show when={props.color}>
-      {(c) => <ColorTile colors={[c]} label={derive(props.label, (l) => `Color of ${l}`)} />}
+    <Show when={derive(color, (c) => c !== undefined)}>
+      {() => {
+        const field = tree.colorField(row);
+        return field ? <ColorButton label={derive(tree.label(row), (l) => `Color of ${l}`)} {...field} /> : null;
+      }}
     </Show>
   );
 }
@@ -69,8 +72,11 @@ export function VolumeSection(props: { i: NodeInspector; tree: SceneTreeModel; r
   if (n.kind === 'density-channel' && volumes.density) {
     const density = volumes.density;
     const structure = tree.host.plugin.models.scene.structureOf(n.id);
-    const open = () => structure && tree.pickNode(densityKey(structure));
-    return <LazyVolume draw={(v) => <v.ChannelFacts structure={structure} rows={density} openDensity={open} />} />;
+    if (!structure) return null;
+    const open = () => tree.pickNode(densityKey(structure));
+    return (
+      <LazyVolume draw={(v) => <v.ChannelView structure={structure} id={n.id} rows={density} openDensity={open} />} />
+    );
   }
   return null;
 }
@@ -84,8 +90,14 @@ export function DensityOr(props: { tree: SceneTreeModel; fallback(): Child }) {
       {() => (
         <For each={derive(picked, (p) => (p ? [p] : []))} by={(p) => p}>
           {(p) => {
-            const density = tree.volumes.density!;
-            return <LazyVolume draw={(v) => <v.DensityView structure={densityOf(p)!} rows={density} />} />;
+            const structure = densityOf(p)!;
+            const row: SceneRow = tree.rowOf(p) ?? { type: 'density', key: p, level: 1, expandable: false, structure };
+            const rows = tree.volumes.density!;
+            return (
+              <PinnedHeader header={<RowHeader tree={tree} row={row} said={rows.why(structure)} />}>
+                <LazyVolume draw={(v) => <v.DensityBody structure={structure} rows={rows} />} />
+              </PinnedHeader>
+            );
           }}
         </For>
       )}

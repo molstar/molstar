@@ -5,7 +5,7 @@
  */
 
 // The `audio` feature (plugin › Models › Audio): `plugin.models.audio` and `audio.play`, `toggle`, `pause`, `stop`,
-// `close` (transient, `safe`: the descriptions' audio links run them). One player per plugin, on the host's media port
+// `seek`, `close`, `open` (transient, `safe`: the descriptions' audio links run them). One player per plugin, on the host's media port
 // (plugin › Ports); with none (headless) every `audio.*` is blocked as `struct.audio.unsupported` (EC-366). The player
 // is a lazy chunk, loaded at the first run. Its behavior: `audio.behavior.stop-on-step` (off).
 
@@ -25,9 +25,12 @@ export { AudioModel, type AudioModelPatch, type AudioPlayState } from './model.j
 declare module '../../commands/table.js' {
   interface StructCommandTable {
     'audio.play': Cmd<{ src: string }>;
+    /** Read and ready at its start, paused: a story's first step's (nobody has pressed anything yet). */
+    'audio.open': Cmd<{ src: string }>;
     'audio.toggle': Cmd<{ src?: string }>;
     'audio.pause': Cmd<NoArgs>;
     'audio.stop': Cmd<NoArgs>;
+    'audio.seek': Cmd<{ time: number }>;
     'audio.close': Cmd<NoArgs>;
   }
 }
@@ -76,6 +79,13 @@ export function audioCommands(ctx: StructFeatureContext): StructCommand[] {
     params: () => ({ src: PD.Text('') }),
     run: async (args, _ctx, signal) => (await player()).play(args.src, signal),
   };
+  const open: StructCommand<{ src: string }> = {
+    ...base,
+    id: 'audio.open',
+    title: 'Open audio',
+    params: () => ({ src: PD.Text('') }),
+    run: async (args, _ctx, signal) => (await player()).open(args.src, signal),
+  };
   const playing = derive(part.model.state, (s) => s === 'playing');
   const toggle: StructCommand<{ src?: string }> = {
     ...base,
@@ -103,7 +113,14 @@ export function audioCommands(ctx: StructFeatureContext): StructCommand[] {
     title: 'Close audio',
     run: async () => (await player()).close(),
   };
-  return [play, toggle, pause, stop, close];
+  const seek: StructCommand<{ time: number }> = {
+    ...base,
+    id: 'audio.seek',
+    title: 'Move in the audio',
+    params: () => ({ time: PD.Numeric(0, { min: 0 }) }),
+    run: async (args) => (await player()).seek(args.time),
+  };
+  return [play, open, toggle, pause, stop, seek, close];
 }
 
 export const AudioFeature: StructFeature = {

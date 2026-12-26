@@ -5,7 +5,8 @@
  */
 
 // Framing with no view (plugin › Canvas › Camera, Headless): `camera.frame` writes the pending camera as the engine's
-// focus would, from the bounding spheres of what it frames, on a frame of `config.camera.headlessSize`.
+// focus would, from the bounding spheres of what it frames, on a frame of `config.camera.headlessSize`. An extension
+// that makes its camera as a value (the command language's texts) does it by these.
 
 import { Sphere3D } from '@molstar/core/math/geometry';
 import { BoundaryHelper } from '@molstar/core/math/geometry/boundary-helper';
@@ -16,6 +17,11 @@ import { Grid } from '@molstar/model/model/volume/grid';
 import type { PluginContext } from '@molstar/engine/context';
 import { DefaultCameraFocusOptions } from '@molstar/engine/state/manager/camera';
 import { PluginStateObject } from '@molstar/engine/state/objects';
+
+export { changeCameraRotation, structureLayingTransform } from '@molstar/engine/state/manager/focus-camera/orient-axes';
+export type { CameraState } from './model.js';
+/** The engine as these read it. */
+export type FramedEngine = PluginContext;
 
 /**
  * The spheres `camera.frame` frames: those of `loci`, else every structure's (not its components', inside it), else,

@@ -44,7 +44,7 @@ describe("the stories' playback bar", () => {
       expect(bar.getAttribute('data-variant')).toBe('inline');
       expect(bar.textContent).toContain('1 / 2');
       expect(el.querySelector('[data-real="next"]')).toBeNull();
-      bar.querySelector<HTMLButtonElement>('button[aria-label="Next"]')!.click();
+      bar.querySelector<HTMLButtonElement>('button[aria-label^="Next"]')!.click();
       await real.plugin.settle();
       expect(real.surface.runs.value.at(-1)?.id).toBe('snapshot.next');
     } finally {

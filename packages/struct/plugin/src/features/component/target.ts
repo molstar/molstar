@@ -9,6 +9,7 @@
 // structure changes (an assembly, a model). The target itself is kept on the cell (`struct:target:` tag) for its
 // text and its combinations; params alone give it back too.
 
+import { deepEqual } from '@molstar/core/util/object';
 import { all } from '@molstar/engine/state/queries/structure/basic';
 import { nonStandardPolymer } from '@molstar/engine/state/queries/structure/residue';
 import {
@@ -70,10 +71,10 @@ const Queries: Readonly<Record<string, { readonly expression: unknown } | undefi
 
 /**
  * A target's text forms a component reads without the target reader: a keyword, `all`, `@<node>`, a MolScript query
- * (`(sel.atom…)`). Other text (addresses, other languages) is the target reader's (`read`).
+ * (`(sel.atom…)`). Other text (addresses, other languages) and a place as data are the target reader's (`read`).
  */
-export function readTarget(input: TargetInput, read?: (text: string) => Target): Target {
-  if (typeof input !== 'string') return input;
+export function readTarget(input: TargetInput, read?: (input: TargetInput) => Target): Target {
+  if (typeof input !== 'string') return read ? read(input) : (input as Target);
   const text = input.trim();
   if (text === 'all') return { select: { all: true } };
   if (text.startsWith('@')) return { select: { node: text.slice(1) } };
@@ -142,9 +143,20 @@ export function toExpression(type: ComponentType): ScriptExpression {
   }
 }
 
+const ExceptBy = 'structure-query.modifier.except-by';
+
+/** Whether a component's type leaves out `what`, as a `subtract` combination compiles it. */
+export function isSubtracted(type: ComponentType, what: ScriptExpression): boolean {
+  if (type.name !== 'expression') return false;
+  type Except = { head?: { name?: string }; args?: { 0: Except; by: ScriptExpression } } | undefined;
+  for (let e = type.params as Except; e?.head?.name === ExceptBy; e = e.args![0])
+    if (deepEqual(e.args!.by, what)) return true;
+  return false;
+}
+
 function combine(op: 'union' | 'intersect' | 'subtract', parts: readonly ScriptExpression[]): ScriptExpression {
   if (op === 'union') return apply('structure-query.combinator.merge', [...parts]);
-  const by = op === 'intersect' ? 'structure-query.modifier.intersect-by' : 'structure-query.modifier.except-by';
+  const by = op === 'intersect' ? 'structure-query.modifier.intersect-by' : ExceptBy;
   let e = parts[0];
   for (let i = 1; i < parts.length; i++) e = apply(by, { 0: e, by: parts[i] });
   return e;
@@ -185,11 +197,48 @@ export function componentTargetOf(engine: PluginContext, ref: Ref): Target | und
   return targetFromTags(cell.transform.tags) ?? targetOfType((cell.transform.params as { type: ComponentType }).type);
 }
 
-/** The tag that keeps a target on its cell. */
-export function targetTag(target: Target): string | undefined {
+/**
+ * What a component draws, as a target: what it was made from (its tag) while that is still what it holds, else what it
+ * holds. A text may come to say other atoms, or none: a word of it given other rows, taken away, or not there where its
+ * session is opened. `compile` reads a text now.
+ */
+export function drawnTargetOf(
+  engine: PluginContext,
+  ref: Ref,
+  compile: (address: Address) => ScriptExpression,
+): Target | undefined {
+  const target = componentTargetOf(engine, ref);
+  const cell = engine.state.data.cells.get(ref);
+  if (!target || !cell || !readsWords(target.select)) return target;
+  const was = madeOf(cell.transform.tags);
+  if (!was) return target;
+  try {
+    const node = (r: Ref) => componentTargetOf(engine, r) ?? 'structure';
+    const now = toExpression(compileAddress(target.select, node, compile));
+    if (JSON.stringify(now) === JSON.stringify(was)) return target;
+  } catch {
+    // it does not read here: a word nothing has
+  }
+  return { ...target, select: { expression: was } };
+}
+
+/** Whether an address has a text whose words may change: a query's, a keyword the engine has not. */
+export function readsWords(a: Address): boolean {
+  if ('query' in a) return true;
+  if ('keyword' in a) return !StaticKeywords.has(KeywordAliases[a.keyword] ?? a.keyword);
+  if ('combine' in a) return a.of.some(readsWords);
+  return 'around' in a && readsWords(a.around);
+}
+
+/**
+ * The tag that keeps a target on its cell; `type`, what it was compiled to, is kept beside a text whose words may
+ * change (`was`): what the component is of, whatever is hidden of it.
+ */
+export function targetTag(target: Target, type: ComponentType): string | undefined {
   if ('bundle' in target.select) return undefined;
   try {
-    return `${TargetTag}${JSON.stringify({ select: target.select })}`;
+    const was = readsWords(target.select) ? { was: toExpression(type) } : {};
+    return `${TargetTag}${JSON.stringify({ select: target.select, ...was })}`;
   } catch {
     return undefined;
   }
@@ -197,10 +246,18 @@ export function targetTag(target: Target): string | undefined {
 
 /** A target kept on a cell's tags, if any. */
 export function targetFromTags(tags: readonly string[] | undefined): Target | undefined {
+  const made = madeFrom(tags);
+  return made && { select: made.select };
+}
+
+/** What a tagged text was compiled to when its component was made from it (`targetTag`). */
+const madeOf = (tags: readonly string[] | undefined) => madeFrom(tags)?.was;
+
+function madeFrom(tags: readonly string[] | undefined): (Target & { was?: ScriptExpression }) | undefined {
   const tag = tags?.find((t) => t.startsWith(TargetTag));
   if (!tag) return undefined;
   try {
-    return JSON.parse(tag.slice(TargetTag.length)) as Target;
+    return JSON.parse(tag.slice(TargetTag.length));
   } catch {
     return undefined;
   }

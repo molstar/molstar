@@ -12,9 +12,9 @@ import type { StateObjectCell } from '@molstar/core/state';
 import { Clip } from '@molstar/core/util/clip';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import { RepresentationClip } from '@molstar/engine/state/helpers/representation-clip';
-import type { ClipVolumesProps } from '@molstar/engine/state/transforms/shape/clip-volumes';
+import { type ClipVolumesProps, ClipVolumesShape3D } from '@molstar/engine/state/transforms/shape/clip-volumes';
 import type { Cmd } from '../../commands/table.js';
-import type { StructCommand } from '../../commands/types.js';
+import { PluginsOwn, type StructCommand } from '../../commands/types.js';
 import { checkArgs } from '@molstar/ui/commands/validate';
 import { paramFields } from '@molstar/ui/forms/param-fields';
 import { Changed, optional, sameValue, Unchanged } from '../../models/scene-edit.js';
@@ -71,6 +71,7 @@ import {
   shapeAxis,
   twistOf,
 } from './cuts.js';
+import { redactText } from '../../security/text.js';
 
 export type { ClippingConfig } from './config.js';
 export type { ClippableInfo, CutDrawing, CutInfo, CutParams } from './params.js';
@@ -340,11 +341,11 @@ export function clippingCommands(
   };
 
   const nameOf = (c: StateObjectCell): string => {
-    const own = c.obj?.label ?? typeOf(c);
+    const own = redactText(c.obj?.label ?? typeOf(c));
     // a measurement is its own representation: named once, with its value ("Distance 15.97 Å"), never "Distance of
     // Distance" (its parent the atoms' selection, named as it)
     if (kindOf(c.transform.transformer.id)) {
-      const value = readMeasurement(ctx.engine, c.transform.ref, own).value;
+      const value = readMeasurement(ctx.engine, c.transform.ref, own, ctx.config.targets.numbering).value;
       return value ? `${own} ${value}` : own;
     }
     const parent = state(ctx).cells.get(c.transform.parent)?.obj?.label;
@@ -368,7 +369,7 @@ export function clippingCommands(
         ref: c.transform.ref,
         type: typeOf(c),
         label: nameOf(c),
-        typeLabel: c.obj?.label ?? typeOf(c),
+        typeLabel: redactText(c.obj?.label ?? typeOf(c)),
       }));
       return { data, message: `${data.length} representation${data.length === 1 ? '' : 's'} can be cut` };
     },
@@ -425,6 +426,7 @@ export const Clipping: StructFeature = {
   title: 'Clipping',
   depends: ['selection', 'tools'],
   tools: [ClipTool, ClipDrawTool],
+  session: { transformers: [ClipVolumesShape3D as never] },
   models(ctx) {
     const model = new ClippingModel({
       data: ctx.engineData,
@@ -442,7 +444,7 @@ export const Clipping: StructFeature = {
       findCuts(engine.state.data, engine.managers.structure.component.state.options.clipObjects.objects);
     // a release is taken when the update changed the cut (an Unchanged one is not: the controller puts it back)
     model.commit = async (ref, params) => {
-      const r = await ctx.commands.run('clipping.update', { ref, params });
+      const r = await ctx.commands.run('clipping.update', { ref, params }, { pressed: true });
       return r.ok && r.result.changed !== false;
     };
     const handles = new ClipHandles(
@@ -463,7 +465,7 @@ export const Clipping: StructFeature = {
         // a cut gone (an undo) takes its handles and the clip tool with it; a redo leaves the tool off
         if (model.active.value && !cuts().some((c) => c.ref === model.active.value)) {
           model.active.set(undefined);
-          if (ctx.models.tool?.value?.id === 'clip') void ctx.commands.run('tool.clear', {});
+          if (ctx.models.tool?.value?.id === 'clip') void ctx.commands.run('tool.clear', {}, PluginsOwn);
         } else handles.changed(model.active.value);
       }),
     ];

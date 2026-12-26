@@ -43,6 +43,7 @@ describe('the particle targets’ list (viewer › Particles › Inspector)', ()
       reset: () => void resets.push(picked.value!),
       setSource: () => undefined,
       openFile: () => undefined,
+      targetLine: (t: ParticleTargetInfo) => new State(t.source.label),
     } as unknown as ParticleListInspector;
     const host = document.createElement('div');
     document.body.append(host);

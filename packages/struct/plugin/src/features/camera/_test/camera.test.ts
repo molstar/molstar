@@ -458,3 +458,39 @@ describe('camera.set checks its camera (a file, a link, a session are untrusted)
     expect((await run({ position: [0, 50, 0], projection: 'orthographic' })).ok).toBe(true);
   });
 });
+
+describe('`camera.perPixel`', () => {
+  it('how long a pixel is as drawn: told by a frame that changed it, none without a view or its context', async () => {
+    const perPixel = p.plugin.models.camera.perPixel();
+    expect(perPixel.value).toBeUndefined();
+    const standIn = standInCanvasHost();
+    await p.plugin.attachCanvas(standIn.host);
+    const { camera, didDraw } = standIn.canvas3d as unknown as { camera: Camera; didDraw: { next(v: number): void } };
+    let frame = 0;
+    const drawn = () => (didDraw.next(++frame), perPixel.value!);
+    camera.setState({ position: Vec3.create(0, 0, 100), target: Vec3.create(0, 0, 0) }, 0);
+    const at = drawn();
+    // the height the camera sees at its target over the frame's (the stand-in's, 128 px)
+    expect(at).toBeCloseTo((2 * Math.tan(camera.state.fov / 2) * 100) / 128, 9);
+    const seen: unknown[] = [];
+    const sub = perPixel.subscribe((v) => seen.push(v));
+    // turned about its target: nothing told, whatever the rounding
+    for (let i = 1; i < 20; i++) {
+      camera.setState({ position: Vec3.create(100 * Math.sin(i / 3), 0, 100 * Math.cos(i / 3)) }, 0);
+      drawn();
+    }
+    expect(seen).toEqual([at]);
+    camera.setState({ position: Vec3.create(0, 0, 50) }, 0);
+    expect(drawn()).toBeCloseTo(at / 2, 9);
+    // a move by a command, the model told before its frame
+    await p.run('camera.set', { camera: { position: [0, 0, 25] }, durationMs: 0 });
+    expect(drawn()).toBeCloseTo(at / 4, 9);
+    camera.setState({ position: Vec3.create(0, 0, 50) }, 0);
+    (standIn.context as unknown as { contextLost: { next(v: number): void } }).contextLost.next(0);
+    expect(perPixel.value).toBeUndefined();
+    expect(drawn()).toBeCloseTo(at / 2, 9);
+    await p.plugin.detachCanvas();
+    expect(perPixel.value).toBeUndefined();
+    sub.unsubscribe();
+  });
+});

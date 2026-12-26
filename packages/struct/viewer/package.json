@@ -2,7 +2,18 @@
   "name": "@molstar/struct-viewer",
   "version": "6.0.0-dev.1",
   "type": "module",
-  "description": "Struct*: the default UI over the headless structure plugin",
+  "description": "A complete molecular structure viewer to put in an app: scene, selection, measurements, density, sessions; leave parts out, add your own.",
+  "keywords": [
+    "molstar",
+    "molecule",
+    "protein",
+    "molecule-viewer",
+    "3d",
+    "pdb",
+    "mmcif",
+    "structural-biology",
+    "webgpu"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,15 +29,80 @@
       "types": "./lib/index.d.ts",
       "import": "./lib/index.js"
     },
-    "./*": {
-      "molstar-src": "./src/*.ts",
-      "types": "./lib/*.d.ts",
-      "import": "./lib/*.js"
+    "./host": {
+      "molstar-src": "./src/host.ts",
+      "types": "./lib/host.d.ts",
+      "import": "./lib/host.js"
+    },
+    "./element": {
+      "molstar-src": "./src/element.ts",
+      "types": "./lib/element.d.ts",
+      "import": "./lib/element.js"
+    },
+    "./canvas": {
+      "molstar-src": "./src/canvas.ts",
+      "types": "./lib/canvas.d.ts",
+      "import": "./lib/canvas.js"
+    },
+    "./mount": {
+      "molstar-src": "./src/mount.ts",
+      "types": "./lib/mount.d.ts",
+      "import": "./lib/mount.js"
+    },
+    "./mount-sequence": {
+      "molstar-src": "./src/mount-sequence.ts",
+      "types": "./lib/mount-sequence.d.ts",
+      "import": "./lib/mount-sequence.js"
+    },
+    "./ui": {
+      "molstar-src": "./src/ui.tsx",
+      "types": "./lib/ui.d.ts",
+      "import": "./lib/ui.js"
+    },
+    "./host-params": {
+      "molstar-src": "./src/host-params.ts",
+      "types": "./lib/host-params.d.ts",
+      "import": "./lib/host-params.js"
+    },
+    "./places": {
+      "molstar-src": "./src/chunk-view.ts",
+      "types": "./lib/chunk-view.d.ts",
+      "import": "./lib/chunk-view.js"
+    },
+    "./story": {
+      "molstar-src": "./src/story.ts",
+      "types": "./lib/story.d.ts",
+      "import": "./lib/story.js"
+    },
+    "./markdown": {
+      "molstar-src": "./src/markdown.ts",
+      "types": "./lib/markdown.d.ts",
+      "import": "./lib/markdown.js"
+    },
+    "./browser-ports": {
+      "molstar-src": "./src/views/export/browser-ports.ts",
+      "types": "./lib/views/export/browser-ports.d.ts",
+      "import": "./lib/views/export/browser-ports.js"
+    },
+    "./testing": {
+      "molstar-src": "./src/testing.ts",
+      "types": "./lib/testing.d.ts",
+      "import": "./lib/testing.js"
     },
     "./parts/iso-level/iso-level": {
       "molstar-src": "./src/parts/iso-level/iso-level.tsx",
       "types": "./lib/parts/iso-level/iso-level.d.ts",
       "import": "./lib/parts/iso-level/iso-level.js"
+    },
+    "./parts/iso-level/units": {
+      "molstar-src": "./src/parts/iso-level/units.ts",
+      "types": "./lib/parts/iso-level/units.d.ts",
+      "import": "./lib/parts/iso-level/units.js"
+    },
+    "./parts/layer-row/layer-list-model": {
+      "molstar-src": "./src/parts/layer-row/layer-list-model.ts",
+      "types": "./lib/parts/layer-row/layer-list-model.d.ts",
+      "import": "./lib/parts/layer-row/layer-list-model.js"
     },
     "./parts/layer-row/layer-row": {
       "molstar-src": "./src/parts/layer-row/layer-row.tsx",
@@ -52,68 +128,7 @@
       "molstar-src": "./src/parts/splash/splash.tsx",
       "types": "./lib/parts/splash/splash.d.ts",
       "import": "./lib/parts/splash/splash.js"
-    },
-    "./hosts-prompt": null,
-    "./overlays": null,
-    "./pane-view": null,
-    "./parts/logo/glass-mark": null,
-    "./playback": null,
-    "./stage": null,
-    "./viewer": null,
-    "./views": null,
-    "./views/animation/animation-view": null,
-    "./views/export/export-panel": null,
-    "./views/field-row": null,
-    "./views/help/help-view": null,
-    "./views/history/history-view": null,
-    "./views/home/home-view": null,
-    "./views/looks/canvas-card": null,
-    "./views/looks/effect-order-view": null,
-    "./views/looks/forms": null,
-    "./views/looks/stage-looks": null,
-    "./views/looks/theme-help": null,
-    "./views/menu/command-menu": null,
-    "./views/menu/forms": null,
-    "./views/menu/menu-view": null,
-    "./views/particles/particle-frames": null,
-    "./views/particles/particle-section": null,
-    "./views/particles/particle-view": null,
-    "./views/scene/scene-density-view": null,
-    "./views/scene/scene-eye": null,
-    "./views/scene/scene-focus-view": null,
-    "./views/scene/scene-inspector-view": null,
-    "./views/scene/scene-other-rows": null,
-    "./views/scene/scene-places": null,
-    "./views/scene/scene-shared": null,
-    "./views/scene/scene-source-view": null,
-    "./views/scene/scene-unit-cell-view": null,
-    "./views/scene/scene-view": null,
-    "./views/selection/clip-draw": null,
-    "./views/selection/clipping-view": null,
-    "./views/selection/measure-view": null,
-    "./views/selection/move-view": null,
-    "./views/selection/selection-bar-view": null,
-    "./views/selection/selection-queries": null,
-    "./views/selection/selection-view": null,
-    "./views/selection/superpose-view": null,
-    "./views/sequence/group-inspector": null,
-    "./views/sequence/sequence-inspector": null,
-    "./views/settings/settings-view": null,
-    "./views/snapshots/snapshots-view": null,
-    "./views/state-tree/state-tree-page": null,
-    "./views/status-badge": null,
-    "./views/story/story-card": null,
-    "./views/story/story-card-view": null,
-    "./views/trajectory/frame-row": null,
-    "./views/trajectory/frames-bar": null,
-    "./views/trajectory/frames-inspector": null,
-    "./views/trajectory/frames-views": null,
-    "./views/volume/volume-view": null,
-    "./parts/iso-level/_test/*": null,
-    "./parts/layer-row/_test/*": null,
-    "./parts/logo/_test/*": null,
-    "./parts/splash/_test/*": null,
-    "./_test/*": null
+    }
   },
   "files": [
     "lib",
@@ -131,6 +146,7 @@
   "dependencies": {
     "@molstar/core": "workspace:^",
     "@molstar/graphics": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
     "@molstar/seq-viewer": "workspace:^",
     "@molstar/struct-plugin": "workspace:^",
     "@molstar/ui": "workspace:^",

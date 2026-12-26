@@ -91,6 +91,11 @@ const run =
       origin: 'person',
     });
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v));
+/** A recorded value without the State tree's and Animation's tabs, which are Scene's now (no recorded one shows them). */
+const withoutRetiredTabs = <T>(v: T): T =>
+  JSON.parse(JSON.stringify(v), (_, x) =>
+    Array.isArray(x) ? x.filter((i) => i !== 'core.tab.state-tree' && i !== 'core.tab.animation') : x,
+  );
 const kept = (plugin: StructPlugin) => {
   const { shell, panes, bands } = plugin.models.settings.group('layout').value as Record<string, unknown>;
   return plain({ shell, panes, bands });
@@ -110,7 +115,7 @@ export function asNow(value: unknown): unknown {
     ...panes,
     'core.top.sequence': { edge: 'top', at: 0, ...(bands && { size: bands['core.top.sequence'] }) },
   };
-  return { shell: { ...rest, places } };
+  return withoutRetiredTabs({ shell: { ...rest, places } });
 }
 
 /** An opened layout without where its views were left: what shows. */
@@ -118,7 +123,7 @@ export function shown(opened: Readonly<Record<string, unknown>>): unknown {
   return Object.fromEntries(
     Object.entries(opened).map(([at, l]) => {
       const { places: _, ...rest } = l as { places?: unknown };
-      return [at, rest];
+      return [at, withoutRetiredTabs(rest)];
     }),
   );
 }
@@ -127,6 +132,9 @@ export function shown(opened: Readonly<Record<string, unknown>>): unknown {
 export async function keep(plugin: StructPlugin, name: string): Promise<unknown> {
   await run(plugin)('storage.clear', { confirm: true });
   const m = await mount(plugin);
+  // as the viewer opened over a structure when these were recorded: Home, folded
+  m.viewer.shell.show('core.tab.home');
+  m.viewer.shell.rest('right');
   await Arrangements[name](m.viewer.shell, run(plugin));
   await m.close();
   await plugin.settle();

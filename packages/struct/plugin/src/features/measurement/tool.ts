@@ -141,6 +141,7 @@ export function measureToolCommands(ctx: StructFeatureContext, model: MeasureToo
     queues: true,
     record: false,
     params: () => ({ kind: kindParam(), from: optional(PD.Value<TargetInput>('')) }),
+    fields: { from: { format: 'target' } },
     async run(args, _c, signal, options) {
       const was = model.state.value;
       const tool: MeasureTool = { kind: args.kind, needs: MeasureNeeds[args.kind], picks: [] };

@@ -12,9 +12,11 @@
 // action is a `clipping.*` command; the cuts, settings and representations are read from the plugin after each step
 // (their `list`, `settings` and `representations` reads).
 
+import { leadsTo } from '../leads.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import type { OwnAction } from '@molstar/ui/components/action/action';
 import { latestWins, type Transaction } from '@molstar/ui/commands/transactions';
 import { through } from '../edit-through.js';
 import { ParamsFormModel } from '@molstar/ui/forms/params-form';
@@ -28,10 +30,12 @@ import type {
   CutInfo,
   CutShape,
 } from '@molstar/struct-plugin/default';
+import type { EditRunOptions } from '../run-options.js';
+import { toolOf } from './tool-of.js';
 
 export interface ClippingHost {
   readonly plugin: StructPlugin;
-  run(id: string, args?: object, options?: { gesture?: string }): Promise<StructResult>;
+  run(id: string, args?: object, options?: EditRunOptions): Promise<StructResult>;
 }
 
 export const CutShapeLabels: Readonly<Record<CutShape, string>> = {
@@ -397,7 +401,7 @@ export class ClippingSectionModel {
   constructor(host: ClippingHost) {
     this.#host = host;
     const plugin = host.plugin;
-    const tool = plugin.models.tool;
+    const tool = toolOf(plugin);
     this.cuts = plugin.models.clipping.cuts;
     this.refs = derive(this.cuts, (cs) => cs.map((c) => c.ref), sameJson);
     this.active = derive(tool, (t) => (t?.id === 'clip' ? (t.args.ref as Ref | undefined) : undefined));
@@ -439,7 +443,7 @@ export class ClippingSectionModel {
       const selected = !selection.value.empty;
       const types = this.types.value;
       const none = selected && types.length > 0 && this.chosen.value.length === 0 ? 'needs a type to cut' : undefined;
-      const missing = !canAdd ? 'is not part of this viewer' : none;
+      const missing = !canAdd ? 'is not available here' : none;
       const kept = selected && this.keepNew.value ? ', the selection kept whole' : '';
       const name = CutShapeLabels[shape].toLowerCase();
       return CutKinds.map(([kind, label, icon]): CutKindRow => {
@@ -579,8 +583,8 @@ export class ClippingSectionModel {
       key: `clipping-settings:${field}`,
       read: derive(this.settings, (s) => s?.[field]),
       label: 'Clipping settings',
-      send: async (value, { gesture }) => {
-        const r = await this.#host.run('clipping.settings', { [field]: value }, { gesture });
+      send: async (value, { gesture, signal }) => {
+        const r = await this.#host.run('clipping.settings', { [field]: value }, { gesture, signal });
         // the settings as the run left them: what the form loads from
         if (r.ok && r.value) this.settings.set(r.value as ClipSettings);
         return r;
@@ -602,7 +606,7 @@ export class ClippingSectionModel {
 
   /** The section opened, so the handles shown are its (viewer's `view.show-section`; a host without it shows none). */
   async #reveal() {
-    if (!this.#host.plugin.commands.get('view.show-section')) return;
+    if (!leadsTo(this.#host.plugin, 'core.tab.selection', 'clipping')) return;
     await this.#run('view.show-section', { view: 'core.tab.selection', section: 'clipping' });
   }
 
@@ -635,9 +639,9 @@ export class ClippingSectionModel {
       return;
     }
     const ref = this.#kept;
-    if (ref === undefined || this.#host.plugin.models.tool.value) return;
+    if (ref === undefined || toolOf(this.#host.plugin).value) return;
     const cuts = await this.#read<readonly CutInfo[]>('clipping.list');
-    if (this.#disposed || !this.shown.value || this.#host.plugin.models.tool.value) return;
+    if (this.#disposed || !this.shown.value || toolOf(this.#host.plugin).value) return;
     if (!cuts?.some((c) => c.ref === ref)) {
       this.#kept = undefined;
       return;
@@ -653,8 +657,8 @@ export class ClippingSectionModel {
     await this.#refresh.idle();
   }
 
-  #run(id: string, args: object = {}) {
-    return this.#host.run(id, args);
+  #run(id: string, args: object = {}, options?: EditRunOptions) {
+    return this.#host.run(id, args, options);
   }
 
   async #read<T>(id: string, args: object = {}): Promise<T | undefined> {
@@ -751,14 +755,36 @@ export class ClippingSectionModel {
     await this.#run('clipping.remove', { ref });
     await this.refresh();
   };
-  draw = async (cut: CutInfo) => {
-    await this.#run('clipping.show-cut', { ref: cut.ref, on: !cut.drawn });
-    await this.refresh();
-  };
-  flip = async (cut: CutInfo) => {
-    await this.#run('clipping.update', { ref: cut.ref, params: { invert: !cut.invert } });
-    await this.refresh();
-  };
+  /** A cut's switch (ui commands §4.8): shown at once, back when refused; the list read again before it settles. */
+  #switch(
+    ref: Ref,
+    key: 'drawn' | 'invert',
+    label: string,
+    send: (on: boolean, o: EditRunOptions) => Promise<StructResult>,
+  ): OwnAction {
+    const { commands, models } = this.#host.plugin;
+    return commands.transactions.action(
+      { label },
+      {
+        // the cuts' own keys: every reader of the cuts has it at once (plugin `ClippingModel.cuts`)
+        key: `cut:${ref}/${key}`,
+        read: derive(models.clipping.read.value, (cuts) => !!cuts.find((c) => c.ref === ref)?.[key]),
+        send: async (on, o) => {
+          const r = await send(on, o);
+          await this.refresh();
+          return r;
+        },
+      },
+    );
+  }
+  drawn(ref: Ref): OwnAction {
+    return this.#switch(ref, 'drawn', 'Drawn in the scene', (on, o) => this.#run('clipping.show-cut', { ref, on }, o));
+  }
+  flipped(ref: Ref): OwnAction {
+    return this.#switch(ref, 'invert', 'What it cuts away', (invert, o) =>
+      this.#run('clipping.update', { ref, params: { invert } }, o),
+    );
+  }
   /** Kept whole: the selection kept whole against the cut, or every atom it keeps cut again. */
   keep = async (ref: Ref) => {
     await this.#run('clipping.keep-whole', { ref, on: true, target: 'selection' });

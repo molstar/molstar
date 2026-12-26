@@ -10,8 +10,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { LoadResult, StructPlugin } from '@molstar/struct-plugin';
 import { DefaultStructPluginSpec } from '@molstar/struct-plugin/default';
-import { entryLocation } from '@molstar/struct-plugin/load/entries';
-import { ccp4Map, densityServerCif, recordingAssets, testStructPlugin } from '@molstar/struct-plugin/testing';
+import {
+  ccp4Map,
+  densityServerCif,
+  recordingAssets,
+  testStructPlugin,
+  entryLocation,
+} from '@molstar/struct-plugin/testing';
 import { HomeModel, type HomeWell } from '../views/home/home-model.js';
 
 // v5's load actions run end to end from Home (viewer › Home › Fidelity), never the network: each well as a person
@@ -108,7 +113,7 @@ const isoOf = (ref: string) =>
 const entries = () => plugin.config.data.entries;
 const volumes = () => plugin.config.data.volume.sources;
 
-describe('Download structure: each source and server from Home, a structure with its preset', () => {
+describe('Load structure: each source and server from Home, a structure with its preset', () => {
   const cases: [string, string, Record<string, unknown>, object][] = [
     ['pdb', 'PDBe, Updated (bcif)', {}, {}],
     [
@@ -148,7 +153,7 @@ describe('Download structure: each source and server from Home, a structure with
   });
 });
 
-describe('Download density: each source from Home, a volume with its isosurface at 1.5 σ', () => {
+describe('Load density: each source from Home, a volume with its isosurface at 1.5 σ', () => {
   const cases: [string, Record<string, unknown>, object, number][] = [
     ['pdb-xray', {}, {}, 1],
     ['pdb-xray', { 'source:pdb-xray/type': 'fofc' }, { type: 'fofc' }, 1],
@@ -178,7 +183,7 @@ describe('Download density: each source from Home, a volume with its isosurface 
 });
 
 describe('the other wells', () => {
-  it('Download file: the URL typed, its format read, a structure', async () => {
+  it('Load file: the URL typed, its format read, a structure', async () => {
     const w = well('data.load-url');
     w.form!.setAt('url', 'https://files.example.org/1cbs.bcif');
     w.form!.setAt('format', 'mmcif');

@@ -6,8 +6,8 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
-// The state tree panel as the viewer builds it (viewer › State tree), over the real plugin: the panel on 1CBS opened at
-// Scene's pick, a cell's form, an update, a failed cell with Retry, a long tree, narrow. They replaced the
+// The state tree as the viewer builds it (viewer › State tree), over the real plugin: Scene's toggle, the tree on 1CBS
+// opened at Scene's pick, a cell's form, an update, a failed cell with Retry, a long tree, narrow. They replaced the
 // `Mocks/State tree` design mock. The plugin reads fixtures only (the stories' read policy). A failed cell stays only
 // from outside a command (a command's failed apply or update is put back), so that story fails one through the engine,
 // as a run that completed would; the long tree's cells are added the same way (thousands of commits would be slow).
@@ -65,6 +65,8 @@ const engineOf = (r: RealPlugin) => (r.plugin as unknown as { host: { engine: En
 interface StateTreeOptions {
   readonly width?: string;
   readonly height?: string;
+  /** Scene's rows, the toggle off, as the viewer starts. */
+  readonly off?: boolean;
   /** The panel opened at the representation (else at the structure). */
   readonly pick?: 'representation' | 'structure';
   /** The cartoon made half transparent by a `state.update`, before the panel opens. */
@@ -102,7 +104,8 @@ async function act(r: RealPlugin, viewer: StructViewer, options: StateTreeOption
     await b.commit();
   }
   await r.plugin.settle();
-  await viewer.run('view.state-tree', node ? { node } : {});
+  if (options.off) await viewer.run('view.open', { view: 'scene' });
+  else await viewer.run('view.state-tree', node ? { node } : {});
 }
 
 function stateTreeStory(options: StateTreeOptions, notes: readonly string[]): StoryObj {
@@ -143,11 +146,22 @@ const common = [
   'check: every control is a command (the ran strip): a fold state.set-collapsed (no step), the eye state.set-visibility, Update state.update, Retry state.update { force }, an action state.run-action, Add state.apply, Remove state.remove; the menus read state.applicable, the forms state.read-params.',
 ];
 
+/** Scene as it starts: the toggle off; pressed, the tree in the rows' place, the pick carried both ways. */
+export const TheToggle: StoryObj = {
+  name: 'The toggle in Scene',
+  ...stateTreeStory({ off: true }, [
+    'check: Scene’s rows; the toolbar’s last button (list-tree) not pressed.',
+    'gesture: pick the cartoon, press the toggle: its cell picked, Back first in the toolbar. Pick the component and press the toggle again: Scene has the component’s row. Once more, pick the parse step, press Back: the row you came from.',
+    'gesture: Tab to the toggle, Space: on; Space: off. The focus never leaves it.',
+    ...common,
+  ]),
+};
+
 /** The panel on 1CBS: opened at the structure, as `view.state-tree` opens it at Scene's pick. */
 export const ThePage: StoryObj = {
   name: 'The panel',
   ...stateTreeStory({}, [
-    'check: a docked side panel with its rail icon (list-tree, after Selection), resizable as Scene, split as Scene: the toolbar (Filter; no +, no root row: the root is filled from Home) and the tree above, the picked structure’s cell below, a divider between (it keeps its height).',
+    'check: Scene’s panel, its toggle (list-tree, the toolbar’s last button) pressed, the tree in the rows’ place, split as they are: the filter in the toolbar (no +, no root row: the root is filled from Home), the tree above, the picked structure’s cell below, a divider between (it keeps its height).',
     'check: rows a step (12 px) a level, the kind’s icon or the chevron, the label and the object’s description muted, no transformer id; the parse step dimmed (a ghost); each row’s eye and "…".',
     'gesture: type "cartoon" in the filter: the representation and the cells above it, open; clear it: the folds as they were (each the cell’s cell:collapsed, saved with the session).',
     'gesture: fold the structure by its chevron (state.set-collapsed, no undo step); open it again.',
@@ -187,11 +201,11 @@ export const FailedCell: StoryObj = {
   ]),
 };
 
-/** A long tree: 2,000 cells beside 1CBS, the rows virtual. */
+/** A long tree: 5,000 cells beside 1CBS, the rows virtual. */
 export const LongTree: StoryObj = {
   name: 'A long tree',
-  ...stateTreeStory({ long: 2000 }, [
-    'check: 2,000 cells more (200 folders of ten): the tree scrolls at once, only a screenful of rows in the DOM (EC-205); the filter "Folder 1999" finds one and its folder.',
+  ...stateTreeStory({ long: 5000 }, [
+    'check: 5,000 cells more (500 folders of ten); back to Scene and here again at once: the tree scrolls at once, only a screenful of rows in the DOM (EC-205); the filter "Folder 4999" finds one and its folder.',
     ...common,
   ]),
 };

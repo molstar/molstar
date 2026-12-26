@@ -23,6 +23,7 @@ import {
   type ImageRequest,
   type ImageResult,
   isRefusal,
+  noEncoder,
   type PlanEnv,
   frameSize,
   resolvePlan,
@@ -37,7 +38,8 @@ export type { FrameRenderer, FrameRequest } from './render.js';
 
 declare module '../../commands/table.js' {
   interface StructCommandTable {
-    'export.image': Cmd<ImageRequest, ImageResult>;
+    /** A run is stopped by its own `signal`. */
+    'export.image': Cmd<Omit<ImageRequest, 'signal'>, ImageResult>;
   }
   interface StructDryRunTable {
     'export.image': ExportPlan;
@@ -174,7 +176,7 @@ function planEnv(ctx: StructFeatureContext): PlanEnv {
   const cam = (ctx.models as { camera?: StructModels['camera'] }).camera?.view(DefaultView).value;
   return {
     config: ctx.config,
-    look: ctx.models.canvas.committedLook(DefaultView).value,
+    look: ctx.models.canvas.drawnLook(DefaultView).value,
     ...(cam
       ? {
           camera: {
@@ -241,6 +243,9 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
       await ctx.models.canvas.ready({ image: true });
       const plan = resolvePlan(args, planEnv(ctx));
       if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
+      const missing = noEncoder(args.format);
+      if (missing)
+        throw codedError('struct.export.format-unsupported', missing, undefined, undefined, { field: 'format' });
       return plan;
     },
     async run(args, _ctx, signal, options) {
@@ -257,6 +262,8 @@ export function exportCommands(ctx: StructFeatureContext): StructCommand[] {
         if (isRefusal(plan)) throw codedError(plan.code as `struct.${string}`, plan.message);
         const label = `Image ${plan.width} × ${plan.height}`;
         const { renderImage } = await import('./render.js');
+        // cancelled while it waited for its settings or its code: nothing is drawn, nothing saved
+        signal.throwIfAborted();
         const r = await renderImage(
           args,
           plan,
@@ -309,6 +316,7 @@ export const ExportFeature: StructFeature = {
     const model = new ExportModel(
       () => planEnv(ctx),
       async (request) => {
+        await ctx.canvasMade();
         await ctx.models.canvas.ready({ image: !request.draft });
         const canvas3d = ctx.engine.canvas3d;
         if (!canvas3d) throw codedError('struct.view.none', 'No view is attached');
@@ -346,7 +354,7 @@ export const ExportFeature: StructFeature = {
         const now = model.queue.value;
         if (waiting.join() !== now.waiting.join()) model.setQueue({ ...now, waiting });
       }),
-      ctx.models.canvas.committedLook(DefaultView).subscribe(() => model.refresh()),
+      ctx.models.canvas.drawnLook(DefaultView).subscribe(() => model.refresh()),
       // an effect or pass joined (a lazy canvas part loaded): what the tiles overlap by
       ctx.models.canvas.drawn.subscribe(() => model.refresh()),
       ctx.views.subscribe((views) => {

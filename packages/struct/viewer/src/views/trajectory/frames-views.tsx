@@ -10,7 +10,8 @@
 // structure's frames' or a particle list's (viewer › Particles › Frames); their chunk, loaded when a frame row first
 // shows or frames first play (`frames-bar.tsx` decides where the chip and bar show).
 
-import { derive } from '@molstar/core/reactive';
+import { leadsTo } from '../leads.js';
+import { derive, State } from '@molstar/core/reactive';
 import { Button } from '@molstar/ui/components/button/button';
 import { type MenuItem, openMenu } from '@molstar/ui/components/context-menu/context-menu';
 import { Icon } from '@molstar/ui/components/icon/icon';
@@ -33,13 +34,18 @@ import {
   framesTimeline,
   ModeOptions,
   PeriodicOptions,
+  periodicSpec,
+  playbackSpec,
+  type RunCommand,
   SceneTab,
   trajectoryOf,
 } from './frames.js';
 
-/** The mode and periodic box menu (the row's actions): each item its command. */
+/** The mode and periodic box menu (the row's actions): each item an edit of the inspector's own key. */
 function optionsMenu(viewer: StructViewer, structure: Ref): MenuItem[] {
   const t = trajectoryOf(viewer.plugin)!;
+  const { transactions } = viewer.plugin.commands;
+  const run: RunCommand = (id, args, options) => viewer.run(id, args, options);
   const mode = t.trajectory.value.mode;
   const periodic = t.frames.of(structure).value.periodic;
   return [
@@ -48,7 +54,7 @@ function optionsMenu(viewer: StructViewer, structure: Ref): MenuItem[] {
       label,
       choice: true,
       on: mode === value,
-      run: () => void viewer.run('trajectory.set-options', { mode: value }),
+      run: () => void transactions.edit(playbackSpec(viewer.plugin, run, 'mode'), value),
     })),
     ...(periodic === undefined
       ? []
@@ -64,8 +70,7 @@ function optionsMenu(viewer: StructViewer, structure: Ref): MenuItem[] {
               label,
               choice: true,
               on: periodic === value,
-              run: () =>
-                void viewer.run('trajectory.set-periodic', { structure, on: value !== 'off', periodic: value }),
+              run: () => void transactions.edit(periodicSpec(viewer.plugin, run, structure), value),
             })),
           },
         ]),
@@ -81,13 +86,22 @@ async function particleMenu(viewer: StructViewer, list: Ref): Promise<MenuItem[]
     label,
     choice: true,
     on: mode === value,
-    run: () => void viewer.run('particles.set-options', { ref: list, mode: value }),
+    run: () =>
+      // the inspector's playback row's key
+      void viewer.plugin.commands.transactions.edit<string | undefined>(
+        {
+          key: `particles:${list}/playback/mode`,
+          read: new State(mode),
+          send: (v, o) => viewer.run('particles.set-options', { ref: list, mode: v }, o),
+        },
+        value,
+      ),
   }));
 }
 
 /** What the chip and the bar show of a player: its frames' words, its timeline, its stop, its name, its menu. */
 function playerViews(viewer: StructViewer, player: FramesPlayer) {
-  const run = (id: string, args?: object) => viewer.run(id, args);
+  const run: RunCommand = (id, args, options) => viewer.run(id, args, options);
   const label = viewer.plugin.models.scene.get(player.ref)?.label ?? player.ref;
   if (player.kind === 'particles') {
     return {
@@ -120,14 +134,19 @@ export function FramesChip(props: { viewer: StructViewer; player: FramesPlayer }
       id: 'frames',
       label: 'Frames',
       items: [
-        {
-          id: 'frames',
-          icon: 'trajectory',
-          label: text,
-          caption: text,
-          run: () => void props.viewer.run('view.open', { view: SceneTab }),
-        },
-        { id: 'stop', icon: 'pause', label: 'Pause', run: views.stop },
+        // a press on the frame leads to its row in Scene; without Scene Pause says it
+        ...(leadsTo(props.viewer.plugin, SceneTab)
+          ? [
+              {
+                id: 'frames',
+                icon: 'trajectory' as const,
+                label: text,
+                caption: text,
+                run: () => void props.viewer.run('view.open', { view: SceneTab }),
+              },
+              { id: 'stop', icon: 'pause' as const, label: 'Pause', run: views.stop },
+            ]
+          : [{ id: 'stop', icon: 'pause' as const, label: 'Pause', caption: text, run: views.stop }]),
       ],
     },
   ];

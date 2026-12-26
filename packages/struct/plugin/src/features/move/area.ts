@@ -156,6 +156,7 @@ export function moveAreaCommands(ctx: StructFeatureContext): StructCommand[] {
     category: 'Move',
     effect: 'commit',
     coalesce: 'move.nudge',
+    addsUp: true,
     params: () => ({ ...refParam(), by: vecParam(), turn: turnParam() }),
     check: (args) => poseProblem(args as Record<string, unknown>),
     run: async (args, _c, signal, options) => (await runs()).nudge(args, signal, options),

@@ -7,6 +7,7 @@
 // The volumes' configuration (plugin › Volumes): `config.data.volume.*` (what a load does) and `config.volume.*` (the
 // histogram, streaming). Every number a load or a stream uses is here.
 
+import { shortPdbId } from '@molstar/core/util/pdb-id';
 import type { EntrySourceConfig } from '../../load/config.js';
 
 /** An iso level: absolute, or relative to the map's sigma. */
@@ -62,6 +63,7 @@ export function VolumeConfigDefaults(): VolumeConfig {
           'pdb-xray': {
             label: 'PDB X-ray maps',
             id: { label: 'Id', example: '1tqn' },
+            idOf: shortPdbId,
             servers: {
               pdbe: {
                 label: 'PDBe',
@@ -112,6 +114,7 @@ export function VolumeConfigDefaults(): VolumeConfig {
           'pdb-xray-ds': {
             label: 'PDB X-ray Density Server',
             id: { label: 'Id', example: '1tqn' },
+            idOf: shortPdbId,
             servers: {
               pdbe: {
                 label: 'PDBe',

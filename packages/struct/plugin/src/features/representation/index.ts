@@ -8,6 +8,7 @@
 // themes and style layers are the looks' (`representation.color*`, `representation.*-layer`).
 
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { nearest } from '@molstar/core/util/nearest';
 import { deepEqual } from '@molstar/core/util/object';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
 import type { PluginRegistryEntry } from '@molstar/engine/spec';
@@ -26,7 +27,7 @@ import {
   sameValue,
   setCellVisible,
   Unchanged,
-  updateCellParamsChecked,
+  updateCellParams,
 } from '../../models/scene-edit.js';
 import type { Cmd } from '../../commands/table.js';
 import type { CommandPreset } from '@molstar/ui/commands/types';
@@ -91,6 +92,13 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     return PD.Group(registry.get(type).getParams(engine.representation.structure.themes, data));
   };
 
+  /** A type by a page's part's and MolViewSpec's name for it too: `ball_and_stick`, `sticks`, `surface`. */
+  const typeNamed = (type: string): string => {
+    if (engine.representation.structure.registry.has(type) || type in LazyRepresentations) return type;
+    if (type === 'sticks') return 'ball-and-stick';
+    return type === 'surface' ? 'molecular-surface' : type.replaceAll('_', '-');
+  };
+
   /** "Show as <type>" for every type registered or loaded on first use, each the same object at every reading. */
   const ways = new Map<string, CommandPreset>();
   const typeWays = () => {
@@ -115,6 +123,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     replace?: boolean;
   }> = {
     id: 'representation.set',
+    nothing: 'nothing was shown',
     needs: ['loaded-structure'],
     title: 'Show as',
     category: 'Representation',
@@ -126,16 +135,28 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
     params: (_c, values) => ({
       target: PD.Value<TargetInput>(''),
       type: PD.Text('cartoon'),
-      params: optional(typeParams(typeof values?.type === 'string' ? values.type : 'cartoon') ?? PD.Value<object>({})),
+      params: optional(
+        typeParams(typeof values?.type === 'string' ? typeNamed(values.type) : 'cartoon') ?? PD.Value<object>({}),
+      ),
       label: optional(PD.Text('')),
       replace: optional(PD.Boolean(false)),
     }),
     reshapes: ['type'],
-    async run(args) {
+    async run(given) {
+      const args = { ...given, type: typeNamed(given.type) };
       // a type that loads on first use (the surfaces) is registered before it is asked for
       await ensureLookNames(ctx.config, { representations: [args.type] });
-      if (!engine.representation.structure.registry.has(args.type)) {
-        throw codedError('struct.representation.unknown-type', `No representation type '${args.type}'`);
+      const { registry } = engine.representation.structure;
+      if (!registry.has(args.type)) {
+        const names = [...new Set([...registry.types.map(([name]) => name), ...Object.keys(LazyRepresentations)])];
+        const near = nearest(args.type, names);
+        throw codedError(
+          'struct.representation.unknown-type',
+          `No representation type '${given.type}'. ${near ? `Did you mean '${near}'?` : `There is ${names.join(', ')}`}`,
+          undefined,
+          undefined,
+          { field: 'type', allowed: names },
+        );
       }
       const { refs, added: components } = await ensureComponents(
         ctx,
@@ -164,7 +185,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
           const params = cellOf(engine, existing.id).transform.params as ReprParams;
           if (!args.params || sameValue(params.type.params, { ...params.type.params, ...args.params })) continue;
           const next = { ...params, type: { ...params.type, params: { ...params.type.params, ...args.params } } };
-          if (await updateCellParamsChecked(engine, existing.id, next)) updated++;
+          if (await updateCellParams(engine, existing.id, next)) updated++;
           continue;
         }
         const make = engine
@@ -244,7 +265,7 @@ export function representationCommands(ctx: StructFeatureContext): StructCommand
       const next =
         top === 'type' ? followSizeTheme(s, definition, cell.transform.params as Params, set as Params) : set;
       const said = updateSentence(scene().get(node.parent ?? '')?.label ?? node.label, definition, path, next);
-      if (!(await updateCellParamsChecked(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
+      if (!(await updateCellParams(engine, args.ref, next))) return Unchanged(`${said.unchanged}`);
       return Changed(said.changed);
     },
   };

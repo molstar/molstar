@@ -96,7 +96,7 @@ describe('a particle list in Scene', () => {
     await until(() => inspector().textContent?.includes('Not read from'));
     const failed = inspector().querySelector<HTMLElement>('[data-target="0"]')!;
     // its line says why (its source not read), not "failed"
-    expect(failed.textContent).toContain('Not read from fixture:gone.cif');
+    expect(failed.textContent).toContain('Not read from gone.cif');
     expect(failed.textContent).not.toContain('failed');
     expect(failed.dataset.tip).toMatch(/not read from fixture:/);
     const mark = rows()

@@ -215,8 +215,8 @@ function MeasureToday() {
     <ViewStack>
       <ViewHeading>Points</ViewHeading>
       <div>
-        <ViewRow icon={<span>1</span>} label="SER 290 [auth 311] · A" description="1TQN" />
-        <ViewRow icon={<span>2</span>} label="PHE 281 [auth 302] · A" description="1TQN" />
+        <ViewRow icon={<span>1</span>} label="SER 311 [290 sequence] · A" description="1TQN" />
+        <ViewRow icon={<span>2</span>} label="PHE 302 [281 sequence] · A" description="1TQN" />
       </div>
       <ViewHeading>Measure</ViewHeading>
       <div>
@@ -231,7 +231,7 @@ function MeasureToday() {
   );
 }
 
-const twoPoints = ['SER 290 [auth 311] · A', 'PHE 281 [auth 302] · A'];
+const twoPoints = ['SER 311 [290 sequence] · A', 'PHE 302 [281 sequence] · A'];
 const added: [string, string][] = [['Distance 15.97 Å', 'SER 290 · A – PHE 281 · A']];
 
 const selection = (width: number, body: () => Child, height = 380) => (

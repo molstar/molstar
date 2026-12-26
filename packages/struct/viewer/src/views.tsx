@@ -10,126 +10,51 @@
 // panel its `views/` folder's (Home, Scene, Selection, State tree, Snapshots, Animation, Export, History, Settings with
 // the canvas's settings, Help); the toolbar's buttons are the shell's and the stage's own, each a command.
 
-import { derive, type ReadonlyState, State } from '@molstar/core/reactive';
-import type { IconName } from '@molstar/ui/components/icon/icon';
+import { derive } from '@molstar/core/reactive';
 import { GlassWordmark } from './parts/logo/glass-wordmark.js';
+import { ThemeLabels, ThemeNames } from '@molstar/ui/styles/theme';
 import type { MenuItem } from '@molstar/ui/components/context-menu/context-menu';
-import type { Granularity, NodeKind, NodeLevel } from '@molstar/struct-plugin';
-import type { PlaceContribution } from './spec.js';
+import type { ViewRenderer } from '@molstar/ui/dom';
+import type { PlaceContribution, RailTabPart, StructViewHost } from './spec.js';
+import { ExportPanel } from './panels/export.js';
+import { isComposed, type PanelRecord } from './panels/panel.js';
+import { ScenePanel } from './panels/scene.js';
+import { SelectionPanel } from './panels/selection.js';
 import { StatusBadge } from './views/status-badge.js';
 import { HistoryTabView } from './views/history/history-tab.js';
 import { HomeView } from './views/home/home-view.js';
-import { AnimationView } from './views/animation/animation-tab.js';
-import { ExportView } from './views/export/export-view.js';
 import { HelpView } from './views/help/help-tab.js';
 import { SettingsView } from './views/settings/settings-tab.js';
-import { SceneView } from './views/scene/scene-view.js';
-import { SelectionTabView } from './views/selection/selection-tab.js';
+import { levelIcon, levelMenu } from './views/selection/level-menu.js';
 import { SelectionQueriesButton } from './views/selection/selection-queries.js';
-import { bandContentHeight, SequenceBandView, sequenceBandShown } from './views/sequence/sequence-band.js';
+import {
+  DefaultBandPx,
+  sequenceBandHeight,
+  SequenceBandView,
+  sequenceBandRoom,
+} from './views/sequence/sequence-band.js';
 import { SnapshotsView } from './views/snapshots/snapshots-tab.js';
-import { StateTreeView } from './views/state-tree/state-tree-view.js';
 import { StoryCardId, StoryCardView, storyHeading } from './views/story/story-card-view.js';
-import type { StructViewer } from './viewer.js';
+import { StopButton, stoppable, stopPlaying, titlesOf } from './views/animation/playing.js';
 import { type ControlsDisplay, type PanelState } from './commands.js';
 import { commandKey } from './keys.js';
+import { setTheme } from './theme.js';
 import { UnitCellRow } from './views/scene/scene-unit-cell.js';
+import { SceneView } from './views/scene/scene-view.js';
 
-/** The picking levels the select button's menu offers (viewer › Stage), each with its icon. */
-const Levels: readonly (readonly [Granularity, string, IconName])[] = [
-  ['element', 'Atom', 'pick-atom'],
-  ['residue', 'Residue', 'pick-residue'],
-  ['chain', 'Chain', 'pick-chain'],
-  ['entity', 'Entity', 'pick-entity'],
-  ['model', 'Model', 'pick-model'],
-  ['operator', 'Operator', 'copy'],
-  ['structure', 'Structure', 'box'],
-  // the level in every instance (v5's), under the heading "All instances", each with its own badge
-  ['element-instances', 'Atom', 'pick-atom-instances'],
-  ['residue-instances', 'Residue', 'pick-residue-instances'],
-  ['chain-instances', 'Chain', 'pick-chain-instances'],
-];
+/** A panel's record as the rail's tab, shown with the features it needs (viewer › Hosts › Panels alone, A record). */
+const tabOf = (panel: PanelRecord): RailTabPart => ({
+  place: 'rail-tab',
+  id: panel.id,
+  label: panel.label,
+  icon: panel.icon,
+  ...(panel.fill ? { fill: true } : {}),
+  ...(panel.needs.length ? { when: (v: StructViewHost) => isComposed(panel, v.plugin) } : {}),
+  // in the viewer it gets the viewer whole (`BuiltInViewContext`)
+  view: panel.view as ViewRenderer<any>,
+});
 
-const isInstances = (g: Granularity) => g.endsWith('-instances');
-
-const has = (v: StructViewer, id: string) => v.plugin.commands.get(id) !== undefined;
-
-/** The other kinds' levels (viewer › Stage, the level menu): each kind's own group, shown while one is in the scene. */
-const KindLevelRows: readonly (readonly [NodeKind, string, readonly (readonly [NodeLevel, string, IconName])[]])[] = [
-  [
-    'volume',
-    'Volume',
-    [
-      ['cell', 'Cell', 'square'],
-      ['segment', 'Segment', 'layout-grid'],
-      ['whole-volume', 'Whole volume', 'cloud'],
-    ],
-  ],
-  [
-    'shape',
-    'Shape',
-    [
-      ['group', 'Group', 'circle'],
-      ['instance', 'Instance', 'layers'],
-      ['whole-shape', 'Whole shape', 'shapes'],
-    ],
-  ],
-  [
-    'particles',
-    'Particles',
-    [
-      ['particle', 'Particle', 'circle'],
-      ['whole-list', 'Whole list', 'sparkles'],
-    ],
-  ],
-];
-
-/**
- * The picking levels (viewer › Stage): the structure's, then a group per other kind in the scene (a volume's, a
- * shape's, a list's), one level kept per kind (`selection.set-granularity { kind, level }`).
- */
-function levelMenu(v: StructViewer): ReadonlyState<readonly MenuItem[]> {
-  const { scene } = v.plugin.models;
-  const structure: MenuItem[] = Levels.map(([level, label, icon]) => ({
-    id: level,
-    label,
-    icon,
-    ...(isInstances(level)
-      ? { group: 'instances', ...(level === 'element-instances' ? { heading: 'All instances' } : {}) }
-      : {}),
-    choice: true,
-    command: 'selection.set-granularity',
-    values: { level },
-  }));
-  const kindRows = new Map(
-    KindLevelRows.map(([kind, heading, rows]) => [
-      kind,
-      rows.map(
-        ([level, label, icon], i): MenuItem => ({
-          id: `${kind}:${level}`,
-          label,
-          icon,
-          group: kind,
-          ...(i === 0 ? { heading } : {}),
-          choice: true,
-          command: 'selection.set-granularity',
-          values: { kind, level },
-        }),
-      ),
-    ]),
-  );
-  return derive(scene.roots, (roots) => {
-    const present = new Set(roots.map((r) => r.kind));
-    const others = KindLevelRows.flatMap(([kind]) => (present.has(kind) ? kindRows.get(kind)! : []));
-    // with other kinds in the scene the structure's levels are a group of their own, headed
-    if (!others.length) return structure;
-    return [
-      { ...structure[0], group: 'structure', heading: 'Structure' },
-      ...structure.slice(1).map((r) => (r.group ? r : { ...r, group: 'structure' })),
-      ...others,
-    ];
-  });
-}
+const has = (v: StructViewHost, id: string) => v.plugin.commands.get(id) !== undefined;
 
 /** v5's region states of the controls (`regionState`), as the panel's (`view.set-layout { panel }`). */
 const PanelStates: readonly (readonly [PanelState, string])[] = [
@@ -146,7 +71,7 @@ const Displays: readonly (readonly [ControlsDisplay, string])[] = [
 ];
 
 /** The Controls submenu (viewer › Layout, Layout modes): the panel's state, then how the controls show (not embedded). */
-function controlsMenu(v: StructViewer): MenuItem[] {
+function controlsMenu(v: StructViewHost): MenuItem[] {
   const rows: MenuItem[] = PanelStates.map(([state, label], i) => ({
     id: `panel:${state}`,
     label,
@@ -156,7 +81,7 @@ function controlsMenu(v: StructViewer): MenuItem[] {
     command: 'view.set-layout',
     values: { panel: state },
   }));
-  if (v.shell.modeOption.value === 'embedded') return rows;
+  if (v.controls.mode.value === 'embedded') return rows;
   return rows.concat(
     Displays.map(([mode, label], i) => ({
       id: `display:${mode}`,
@@ -180,35 +105,18 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Home',
       icon: 'molstar',
       dock: 'head',
-      heading: (v) => (
+      heading: (v: StructViewHost) => (
         <>
           <GlassWordmark />
-          <StatusBadge text={v.spec.badge} />
+          <StatusBadge text={v.badge} />
         </>
       ),
       view: HomeView,
     },
-    {
-      place: 'rail-tab',
-      id: 'core.tab.scene',
-      label: 'Scene',
-      // a thing in 3D: what is loaded and shown (Snapshots took the stack, the author: "maybe use the icon we have for
-      // scene for snapshots and pick new one for scene?")
-      icon: 'box',
-      fill: true,
-      view: SceneView,
-    },
-    {
-      place: 'rail-tab',
-      id: 'core.tab.selection',
-      label: 'Selection',
-      icon: 'mouse-pointer-click',
-      // with the selection feature (the minimal plugin has none)
-      when: (v) => new State('selection' in v.plugin.models).asReadonly,
-      // the header's Queries: the command menu at Select (v5's selection queries, viewer › Selection)
-      actions: SelectionQueriesButton,
-      view: SelectionTabView,
-    },
+    // in the viewer's start: a page's is a chunk
+    tabOf({ ...ScenePanel, view: SceneView }),
+    // the header's Queries: the command menu at Select (v5's selection queries, viewer › Selection)
+    { ...tabOf(SelectionPanel), actions: SelectionQueriesButton },
     {
       place: 'rail-tab',
       id: 'core.tab.snapshots',
@@ -219,33 +127,8 @@ export function DefaultParts(): PlaceContribution[] {
       fill: true,
       view: SnapshotsView,
     },
-    // the state tree (viewer › State tree): a docked panel split as Scene; with the state commands
-    {
-      place: 'rail-tab',
-      id: 'core.tab.state-tree',
-      label: 'State tree',
-      icon: 'list-tree',
-      fill: true,
-      when: (v) => new State(has(v, 'state.get')).asReadonly,
-      view: StateTreeView,
-    },
-    // Animation (viewer › Animation): Play and Wiggle
-    {
-      place: 'rail-tab',
-      id: 'core.tab.animation',
-      label: 'Animation',
-      icon: 'clapperboard',
-      when: (v) => new State(has(v, 'representation.wiggle') || has(v, 'trajectory.play')).asReadonly,
-      view: AnimationView,
-    },
     // Export (viewer › Export): the image, the camera, the session and the state, the models; the panels' width
-    {
-      place: 'rail-tab',
-      id: 'core.tab.export',
-      label: 'Export',
-      icon: 'download',
-      view: ExportView,
-    },
+    tabOf(ExportPanel),
     {
       place: 'rail-tab',
       id: 'core.tab.history',
@@ -280,14 +163,26 @@ export function DefaultParts(): PlaceContribution[] {
       id: StoryCardId,
       label: 'Story',
       icon: 'book-open',
-      persistent: true,
       fill: true,
       heading: (v) => storyHeading(v.plugin),
       view: StoryCardView,
     },
-    // the toolbar's pill, minimal (viewer › Stage › The toolbar): Clear focus while something is focused ·
+    // the toolbar's pill, minimal (viewer › Stage › The toolbar): Stop while something plays · Clear focus while something is focused ·
     // Interact | Select (the level beside it) · Reset camera, Expand · View options: Spin, Measure, Canvas settings,
     // Export, and the rest
+    {
+      place: 'canvas-toolbar',
+      // what plays, stopped from anywhere; first, so the pill grows away from its corner and no button moves
+      id: StopButton,
+      label: 'Stop',
+      icon: 'stop',
+      group: 'playing',
+      labelOf: (v) => derive(stoppable(v.plugin), (all) => (all.length ? `Stop: ${titlesOf(all)}` : 'Stop')),
+      visible: (v) => derive(stoppable(v.plugin), (all) => all.length > 0),
+      run: (v) => {
+        for (const id of stoppable(v.plugin).value) void stopPlaying(v.plugin, id);
+      },
+    },
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.clear-focus',
@@ -301,7 +196,7 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.interact',
-      label: 'Interact',
+      label: 'Interact mode',
       icon: 'rotate-3d',
       group: 'mode',
       command: 'selection.set-mode',
@@ -320,14 +215,13 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.mode',
-      label: 'Select',
+      label: 'Select mode',
       icon: 'mouse-pointer-click',
       group: 'mode',
       command: 'selection.set-mode',
       values: { mode: 'select' },
-      menu: levelMenu,
-      badge: (v) =>
-        derive(v.plugin.models.selection.granularity, (g) => Levels.find(([l]) => l === g)?.[2] ?? undefined),
+      menu: (v) => levelMenu(v.plugin),
+      badge: (v) => levelIcon(v.plugin),
     },
     {
       place: 'canvas-toolbar',
@@ -392,12 +286,12 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.camera',
-      label: 'Reset the camera',
+      label: 'Reset camera',
       icon: 'refresh-cw',
       group: 'camera',
       command: 'camera.reset',
       menu: (v) => [
-        { id: 'reset', label: 'Reset', icon: 'refresh-cw', command: 'camera.reset' },
+        { id: 'reset', label: 'Reset camera', icon: 'refresh-cw', command: 'camera.reset' },
         ...(has(v, 'camera.orient') ? [{ id: 'orient', icon: 'rotate-3d' as const, command: 'camera.orient' }] : []),
         // v5's Reset Axes beside Orient Axes (its viewport's camera controls)
         ...(has(v, 'camera.reset-axes')
@@ -428,7 +322,7 @@ export function DefaultParts(): PlaceContribution[] {
     {
       place: 'canvas-toolbar',
       id: 'core.toolbar.export',
-      label: 'Export image',
+      label: 'Export image…',
       icon: 'download',
       group: 'look',
       where: 'more',
@@ -443,10 +337,10 @@ export function DefaultParts(): PlaceContribution[] {
       label: 'Sequence',
       icon: 'sequence',
       view: SequenceBandView,
-      shown: (v) => sequenceBandShown(v.plugin),
+      shown: (v) => sequenceBandRoom(v.plugin),
       // its tracks' height (the ruler, residues, secondary structure, the legend row while on), until one is dragged
-      contentHeight: (v) => bandContentHeight(v.plugin),
-      heightPx: 96,
+      contentHeight: (v) => sequenceBandHeight(v.plugin),
+      heightPx: DefaultBandPx,
       // its fold in line with the tracks' end: Seq*'s frame insets them 8 px from the band's edges (viewer › Sequence)
       endInset: 8,
     },
@@ -482,7 +376,7 @@ export function DefaultParts(): PlaceContribution[] {
       needs: 'view.show-tabs',
       // the row says what it does now (decided): Show controls while they are hidden, Hide controls while shown; so not
       // the command, a toggle whose row has a check
-      labelOf: (v) => derive(v.shell.railShown, (s) => (s ? 'Hide controls' : 'Show controls')),
+      labelOf: (v) => derive(v.controls.shown, (s) => (s ? 'Hide controls' : 'Show controls')),
       run: (v) => void v.run('view.show-tabs'),
     },
     {
@@ -503,6 +397,21 @@ export function DefaultParts(): PlaceContribution[] {
       icon: 'command',
       corner: true,
       command: 'view.open-commands',
+    },
+    // the rail's foot: the theme, a choice kept once changed (viewer › Themes)
+    {
+      place: 'rail-item',
+      id: 'core.rail.theme',
+      label: 'Theme',
+      icon: 'sun-moon',
+      menu: (v) =>
+        ThemeNames.map((t) => ({
+          id: t,
+          label: ThemeLabels[t],
+          choice: true,
+          on: v.theme.value === t,
+          run: () => void setTheme(v.plugin, t),
+        })),
     },
     // Scene › Extras: a crystal's unit cell, off at first (viewer › Scene › Extras)
     UnitCellRow,

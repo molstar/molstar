@@ -192,7 +192,7 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(q.models.sequence.tracks.map((t) => t.label)).toEqual(['Ruler', 'Residues', 'Secondary structure']);
     // 1TUP's three protein chains (after its two DNA strands, which have none) have the file's helices and strands
     const ranges = nodes(q, 'ranges');
-    expect(ranges.map((n) => n.id)).toEqual(['ss-u2', 'ss-u3', 'ss-u4']);
+    expect(ranges.map((n) => n.id)).toEqual(['secondary-u2', 'secondary-u3', 'secondary-u4']);
     // the builder's columns: positions as typed arrays, the classes a dictionary
     const rows = ranges[0].params?.rows as {
       start: ArrayLike<number>;
@@ -265,35 +265,23 @@ describe('the band: chains, tracks, colors (the document)', () => {
     expect(q.log.issues.value.filter((i) => i.code === 'struct.sequence.track-failed')).toEqual([]);
   });
 
-  it("a track's values: a Seq* values node an entity on its sequence, the layer drawn over it", async () => {
-    const values: LazyStructExtension = {
-      id: 'lazy-values',
-      title: 'Lazy values',
-      stub: { sequenceTracks: [{ id: 'lazy_values.signal', label: 'Signal', auto: () => true }] },
-      load: async () => ({
-        id: 'lazy-values',
-        title: 'Lazy values',
-        sequenceTracks: [
-          {
-            id: 'lazy_values.signal',
-            label: 'Signal',
-            layer: () => ({ type: 'values', color: 'token:value', values: new Map([[0, [1, Number.NaN, 3]]]) }),
-          },
-        ],
-      }),
+  it('a track on its way has its row at once, as tall as what comes; a built-in one with nothing to draw keeps its own', async () => {
+    const lazy = lazyTracks(true, true);
+    const row = (id: string) => nodes(p!, 'track').find((n) => n.id === id)?.params;
+    let meanwhile: unknown;
+    const load = async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      meanwhile = row('lazy_tracks.units');
+      return lazy.load();
     };
-    const { q } = await make([], [values]);
-    await q.settle();
-    const layer = nodes(q, 'layer').find((n) => n.id === 'lazy_values.signal');
-    // Seq* normalizes its spec: the layer's data ref is its address atom
-    expect(layer?.params).toMatchObject({
-      type: 'values',
-      color: 'token:value',
-      data: address('/data/lazy_values.signal-e0'),
-    });
-    expect(layer?.params).not.toHaveProperty('values');
-    const data = nodes(q, 'values').find((n) => n.id === 'lazy_values.signal-e0');
-    expect([...(data?.params?.values as Float32Array)]).toEqual([1, Number.NaN, 3]);
+    const { q } = await make([], [{ ...lazy, load }]);
+    expect(meanwhile).toEqual({ label: 'Units', height: 32 });
+    expect(row('lazy_tracks.units')).toEqual({ label: 'Units' });
+    const dna = readFileSync(new URL('1bna_confal_pyramids.cif', Examples), 'utf8');
+    const r = await q.commands.run('data.load-data', { data: dna, format: 'mmcif' } as never);
+    expect(r).toMatchObject({ ok: true });
+    await ok(q.commands.run('sequence.show', { structure: (r as { value: LoadResult }).value.structures[0] }));
+    expect(row('secondary')).toMatchObject({ height: 20 });
   });
 
   it('a loaded part with a track its stub does not declare fails its load; the band is unchanged', async () => {
@@ -443,7 +431,9 @@ describe('the band conformance', () => {
   it('every band command conforms: params, results, effect, undo (the level a plain record)', async () => {
     const { q, ref } = await make();
     const own = (id: string) =>
-      /^sequence\.(set-chains|add-track|remove-track|set-tracks|set-colors|set-style|set-legend|follow)$/.test(id);
+      /^sequence\.(set-chains|add-track|remove-track|set-tracks|set-colors|set-style|set-legend|set-lens|follow)$/.test(
+        id,
+      );
     const cases: Record<string, object> = {
       'sequence.set-chains': { structure: ref, chains: ['A', 'B'] },
       'sequence.add-track': { structure: ref, track: 'ruler' },
@@ -452,6 +442,7 @@ describe('the band conformance', () => {
       'sequence.set-colors': { structure: ref, theme: 'hydrophobicity' },
       'sequence.set-style': { style: 'text' },
       'sequence.set-legend': { visible: false },
+      'sequence.set-lens': { positions: 61 },
       'sequence.follow': { on: false },
     };
     const skip = Object.fromEntries(

@@ -26,15 +26,25 @@ import { MinimalStructPluginSpec } from './spec-minimal.js';
 
 export { manualClock, type ManualClock };
 export { entitiesCif, hemeCif } from './testing-cifs.js';
+export { entryLocation } from './load/entries.js';
+// the list of what an app's extensions bring, for the app's test of it (plugin › Reporting › Codes)
+export { type BroughtBy, ExtensionRows } from './reporting/brought-by.js';
+export { Sel } from './selection/sel.js';
 
 /** The repository's fixtures (`data/examples`). */
 const FixtureDir = new URL('../../../../data/examples/', import.meta.url);
+
+/** No ranges in tests (a pack is read whole, by `resolve`): the default manager's requests would reach the network. */
+const noRequests = () => async () => {
+  throw new Error('No range requests in tests');
+};
 
 /**
  * An asset manager over fixtures only: a URL whose last segment names one of `names` (or `fixture:<name>`; a name in a
  * folder by its last segment) reads that file; any other URL fails at once, never fetched.
  */
 class FixtureAssetManager extends DefaultAssetManager {
+  override readonly openRequests = noRequests;
   readonly #files = new Map<string, Asset.File>();
   constructor(readonly names: readonly string[]) {
     super();
@@ -70,22 +80,28 @@ class FixtureAssetManager extends DefaultAssetManager {
 }
 
 /**
- * A recording fetch port: each URL read is recorded in order (`reads`), and answered with what `serve` gives for it,
+ * A recording fetch port: each download is recorded in order (`reads`; not a read of what is held), and answered with what `serve` gives for it,
  * as a network read (named by the URL's last segment, its size checked against the read's `maxBytes`); a URL `serve`
  * answers nothing for fails at once, never fetched. A test's server: the URL a load asks for, and a fixture of its kind.
  */
 export function recordingAssets(
   serve: (url: string) => Uint8Array | string | undefined,
+  /** Each read waits for it before it answers: a slow server. */
+  answers?: () => Promise<void>,
 ): AssetManagerProvider & { readonly reads: readonly string[] } {
   const reads: string[] = [];
+  // held bytes are read again from memory, as the engine's manager keeps them (by address)
+  const held = new Map<string, number>();
   class RecordingAssetManager extends DefaultAssetManager {
+    override readonly openRequests = noRequests;
     override resolve<T extends DataType>(
       asset: Asset,
       type: T,
       options?: boolean | AssetManager.ResolveOptions,
     ): Task<Asset.Wrapper<T>> {
       if (!Asset.isUrl(asset)) return super.resolve(asset, type, options);
-      reads.push(asset.url);
+      const key = asset.url;
+      if (!held.get(key)) reads.push(asset.url);
       const body = serve(asset.url);
       if (body === undefined) {
         return Task.create(`Read ${asset.url}`, async () => {
@@ -93,14 +109,27 @@ export function recordingAssets(
         });
       }
       const name = asset.url.split(/[?#]/)[0].split('/').pop() || 'served';
-      return super.resolve(Asset.File(new File([body as BlobPart], name)), type, options);
+      held.set(key, (held.get(key) ?? 0) + 1);
+      return Task.create(`Read ${asset.url}`, async (ctx) => {
+        await answers?.();
+        const w = await super.resolve(Asset.File(new File([body as BlobPart], name)), type, options).runInContext(ctx);
+        let isHeld = true;
+        return {
+          ...w,
+          dispose: () => {
+            if (isHeld) held.set(key, held.get(key)! - 1);
+            isHeld = false;
+            w.dispose();
+          },
+        };
+      });
     }
   }
   return Object.assign(() => ({ manager: new RecordingAssetManager() }), { reads });
 }
 
 export { ccp4Map, densityServerCif, densityServerHeader } from './testing-maps.js';
-export { framesSimularium, picksStar } from './testing-picks.js';
+export { cellPackCif, framesSimularium, picksStar } from './testing-picks.js';
 
 /** An asset manager over fixtures only (`data/examples/<name>`). */
 export function fixtureAssets(...names: string[]): AssetManagerProvider {
@@ -169,4 +198,23 @@ export async function v5LoadActionParams(plugin: StructPlugin): Promise<Record<s
     'data.load-trajectory': of(structure.LoadTrajectory),
     'data.download': of(fetch.Download),
   };
+}
+
+/**
+ * What a sequence track says at a position of the band's `unit`-th chain (0-based on its sequence, `label_seq_id - 1`):
+ * its `cell` as the lens, a pin and the hover card ask it (plugin › Sequence › Tracks). `item`: a `ranges` track's range
+ * there.
+ */
+export function trackSays(plugin: StructPlugin, track: string, position: number, { unit = 0, item = false } = {}) {
+  const cell = plugin.models.sequence.cells?.[track];
+  if (!cell) throw new Error(`The band has no words for the track '${track}'`);
+  const range = { key: 0, label: '', start: position, end: position + 1 };
+  return cell({
+    track,
+    type: 'test',
+    system: `/data/structure/u${unit}`,
+    position,
+    number: String(position + 1),
+    ...(item ? { item: range } : {}),
+  });
 }

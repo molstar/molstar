@@ -12,16 +12,19 @@
 import { batch, derive, type ReadonlyState, State } from '@molstar/core/reactive';
 import { StructureElement } from '@molstar/model/model/structure/structure/element';
 import type { Structure } from '@molstar/model/model/structure/structure/structure';
+import type { ViewHold } from '../commands/checkpoint.js';
 import { codedError } from '../reporting/errors.js';
-import { type Parts, Sel, sameUnits, spanBetween } from './sel.js';
+import { isOfResidues, moveLoci, ofResidues } from './places.js';
+import { type Parts, Sel, spanBetween } from './sel.js';
 import { printAddress } from './address.js';
 import { noAtomsReason } from './kind-words.js';
+import { findNamed, namedNow } from './named.js';
 import { printPartName } from './names.js';
 import { ByNumbering, countLabel, Entry, nodeWords, Part, partsWords, summaryLabel, type Wording } from './summary.js';
 import { defaultLevels, KindLevels, loadKinds, partOfPick } from './node-parts.js';
 
 export { defaultLevels, KindLevels, loadKinds };
-import { applyGranularity, bundleTarget } from './pick.js';
+import { applyGranularity, bundleTarget, isResidueLevel } from './pick.js';
 import type { SelectionConfig } from './config.js';
 import { addCounts, holdsAtoms, type LociResolution, type StructTargetReader } from './reader.js';
 import type { Loci } from '@molstar/model/model/loci';
@@ -104,6 +107,20 @@ type Nodes = ReadonlyMap<Ref, NodeSelected>;
 
 type Sels = ReadonlyMap<Ref, Sel>;
 
+/** What is selected, held by reference: the states are immutable. */
+interface Held {
+  readonly sels: Sels;
+  readonly nodes: Nodes;
+}
+
+/** A step whose own runs selected. */
+export interface SelectingStep {
+  /** Later steps have higher ones. */
+  readonly order: number;
+  readonly was: Held;
+  readonly left: Held;
+}
+
 export interface SelectionModelOptions {
   readonly config: SelectionConfig;
   readonly targets: StructTargetReader;
@@ -115,6 +132,10 @@ export interface SelectionModelOptions {
   readonly nodeData?: (ref: Ref, kind: NodeKind) => unknown;
   /** A structure's name in the words where several are selected (its scene label); its ref without one. */
   readonly name?: (ref: Ref) => string;
+  /** The steps that keep what was selected before them (the history's checkpoints). */
+  readonly maxSteps: number;
+  /** What a structure that is gone was made again as (a name follows it); without it none is. */
+  readonly madeAgain?: ReadonlyState<(ref: Ref) => readonly Ref[]>;
   /** The scene node a pick of a volume, a shape or a list is in, and its kind. */
   readonly nodeOfPick?: (loci: Loci) => { node: Ref; kind: NodeKind } | undefined;
 }
@@ -204,7 +225,12 @@ export class StructSelectionModel {
     this.mode = this.#mode.asReadonly;
     this.lastPicked = derive(this.#last, (l) => l?.target);
     this.previous = this.#previous.asReadonly;
-    this.named = this.#named.asReadonly;
+    this.named = options.madeAgain
+      ? derive([this.#named, options.madeAgain], (list, now) => {
+          const next = list.map((n) => namedNow(n, now));
+          return next.some((n, i) => n !== list[i]) ? next : list;
+        })
+      : this.#named.asReadonly;
     this.structures = derive(this.#sels, (sels) => [...sels.keys()], sameRefs);
   }
 
@@ -212,6 +238,16 @@ export class StructSelectionModel {
   partOf(loci: Loci): NodePart | undefined {
     const at = this.#options.nodeOfPick?.(loci);
     return at ? partOfPick(at.node, loci) : undefined;
+  }
+
+  /** Whether a node's part is all selected, at its kind's level (its Select's). */
+  holdsPart(part: NodePart): boolean {
+    const now = this.#nodes.value.get(part.node);
+    const k = now && this.#kinds?.[now.kind];
+    if (!k) return false;
+    const data = this.#options.nodeData?.(part.node, now.kind);
+    const loci = data === undefined ? undefined : k.fromInput(part, data, this.#levels.value[now.kind]);
+    return !!loci && !k.isEmpty(loci) && k.contains(now.loci, loci);
   }
 
   /** A structure's selected atoms, if any. */
@@ -274,8 +310,9 @@ export class StructSelectionModel {
     const a = read.select;
     if (!('selection' in a || ('live' in a && a.live === 'selection'))) {
       const target = this.#options.targets.snapshot(read);
-      // exact atoms: the layer writes them per structure (the reader's `asQuery`)
-      if (target === read || holdsAtoms(target.select)) return { target };
+      // exact atoms, or others in each structure: the layer writes them per structure (the reader's `asQuery`)
+      if (target === read || holdsAtoms(target.select) || this.#options.targets.isPerStructure(target.select))
+        return { target };
       return { target: { ...target, select: { expression: expressionOf(target) } } };
     }
     const only = read.structures === 'current' ? undefined : read.structures;
@@ -294,9 +331,12 @@ export class StructSelectionModel {
     return { structures, target: per.get(structures[0])!, per };
   }
 
-  /** A part in words ("CA · ARG 108 [auth 111] · A", "REA 200 · B [auth A]": v5's form, `names.ts`; larger, its address): a measurement's point, a pick. */
+  /**
+   * A part in words ("CA · ARG 111 [108 sequence] · A", "REA 200 · A [B in the file]": `names.ts`; larger, its address):
+   * a measurement's point, a pick.
+   */
   nameOf(loci: StructureElement.Loci): string {
-    return printPartName(loci);
+    return printPartName(loci, this.#options.config.targets.numbering);
   }
 
   /** Atoms as a short address (at most `maxRanges` ranges), else undefined: a layer's `where`. */
@@ -304,7 +344,11 @@ export class StructSelectionModel {
     return printAddress(loci, maxRanges);
   }
 
-  #write = (parts: Parts): Target => {
+  /** `atoms`: how exact atoms are written; a bundle, which goes with what the structure becomes. */
+  #write = (
+    parts: Parts,
+    atoms = (ref: Ref, loci: StructureElement.Loci) => bundleTarget(ref, loci).select,
+  ): Target => {
     const refs = [...parts.keys()];
     if (refs.length === 0) return { structures: [], select: { combine: 'union', of: [] } };
     const max = this.#options.maxRanges();
@@ -316,9 +360,23 @@ export class StructSelectionModel {
     if (printed[0] !== undefined && printed.every((t) => t === printed[0])) {
       return { structures: refs, select: { address: printed[0] } };
     }
-    const of = refs.map((ref) => bundleTarget(ref, parts.get(ref)!).select);
-    return { structures: refs, select: of.length === 1 ? of[0] : { combine: 'union', of } };
+    const each = refs.map((ref, i) => {
+      const text = printed[i];
+      return text !== undefined ? { address: text } : atoms(ref, parts.get(ref)!);
+    });
+    // each its own: two copies of one file have the same atoms, and are not the same
+    const select = refs.length === 1 ? each[0] : { per: Object.fromEntries(refs.map((ref, i) => [ref, each[i]])) };
+    return { structures: refs, select };
   };
+
+  /** A resolved target as it is saved by name: its atoms in each structure, whatever words it was given in. */
+  fixed(r: LociResolution): Target | undefined {
+    const parts = new Map([...r.loci].filter(([, l]) => !StructureElement.Loci.isEmpty(l)));
+    if (!parts.size) return undefined;
+    return this.#write(parts, (_, loci) => ({
+      expression: StructureElement.Loci.toExpression(loci) as ScriptExpression,
+    }));
+  }
 
   /** The printed address selects exactly these atoms (a chain id in two units, a number shared, read otherwise). */
   #readsBack(ref: Ref, text: string, loci: StructureElement.Loci): boolean {
@@ -368,6 +426,7 @@ export class StructSelectionModel {
     for (const [ref, raw] of r.loci) {
       if (StructureElement.Loci.isEmpty(raw)) continue;
       const loci = applyGranularity(raw, g);
+      ofResidues(loci, isResidueLevel(g));
       const current = before.get(ref);
       let next: Sel | undefined;
       switch (op) {
@@ -409,6 +468,11 @@ export class StructSelectionModel {
           break;
         }
       }
+      if (next && next !== current)
+        next.residues =
+          op === 'set' || !current
+            ? isOfResidues(loci)
+            : current.residues && (op === 'remove' || op === 'intersect' || isOfResidues(loci));
       picked = { ref, loci };
       if (!next || next.isEmpty) sels.delete(ref);
       else sels.set(ref, next);
@@ -591,18 +655,81 @@ export class StructSelectionModel {
     this.#named.set(list);
   }
 
-  namedTarget(name: string): Target | undefined {
-    return this.#named.value.find((n) => n.name === name)?.target;
+  namedTarget(name: string, exact = false): Target | undefined {
+    const list = this.named.value;
+    return (exact ? list.find((n) => n.name === name) : findNamed(list, name))?.target;
   }
 
-  /** The states `hold` watches: what `sync` wrote since is the structures' doing, anything else a person's. */
-  #held: { sels: Sels; nodes: Nodes } | undefined;
+  /** The states each `hold` watches: what `sync` or the step's own runs wrote since is the step's, else a person's. */
+  readonly #held = new Set<{ sels: Sels; nodes: Nodes }>();
 
   /**
-   * What a structure's new version may take, held by reference (the states are immutable): the returned function gives it
-   * back once the structures are as they were, unless somebody selected something meanwhile.
+   * The steps whose own runs selected (a script's `select`), oldest first: what was selected before each, and what it
+   * left. Undo of one gives back what was before it, Redo what it left, unless somebody selected something since. A
+   * checkpoint level of its own (`setSteps`); the selection stays no step's otherwise.
+   *
+   * Steps may go and others come at once (a page's update goes back to its start, then is a step itself): the newest
+   * of them says whether it is an undo or a redo. Within a step not over yet what this gives back is that step's.
    */
-  hold(): () => void {
+  steps: readonly SelectingStep[] = [];
+  #order = 0;
+
+  setSteps(to: readonly SelectingStep[]) {
+    const from = this.steps;
+    this.steps = to;
+    this.sync();
+    const undone = from.filter((s) => !to.includes(s));
+    const redone = to.filter((s) => !from.includes(s));
+    const newest = (steps: readonly SelectingStep[]) => steps[steps.length - 1]?.order ?? -1;
+    const [left, back] =
+      newest(undone) > newest(redone)
+        ? [undone[undone.length - 1].left, undone[0].was]
+        : redone.length
+          ? [redone[0].was, redone[redone.length - 1].left]
+          : [];
+    if (!left || !back || !this.#isNow(left)) return;
+    this.#asOwn(() => {
+      this.#sels.set(back.sels);
+      this.#nodes.set(back.nodes);
+      this.sync();
+    });
+  }
+
+  /** What `write` leaves is still the steps' that hold what there is. */
+  #asOwn(write: () => void) {
+    const own = [...this.#held].filter((h) => this.#sels.value === h.sels && this.#nodes.value === h.nodes);
+    batch(write);
+    for (const h of own) {
+      h.sels = this.#sels.value;
+      h.nodes = this.#nodes.value;
+    }
+  }
+
+  /** Whether what is selected is `held`, on the structures there are now. */
+  #isNow({ sels, nodes }: Held): boolean {
+    const now = this.#sels.value;
+    let left = now.size;
+    for (const [ref, sel] of sels) {
+      const structure = this.#options.structure(ref);
+      if (!structure) continue;
+      const loci = sel.loci.structure === structure ? sel.loci : moveLoci(sel.loci, structure);
+      const own = now.get(ref)?.loci;
+      if (!loci !== !own || (loci && own && !StructureElement.Loci.areEqual(loci, own))) return false;
+      if (own) left--;
+    }
+    if (left) return false;
+    const there = this.#nodes.value;
+    return (
+      [...there.keys()].every((ref) => nodes.has(ref)) &&
+      [...nodes].every(([ref, n]) => there.get(ref)?.words === n.words || !there.has(ref))
+    );
+  }
+
+  /**
+   * The selection held by reference (the states are immutable), for a step that may not be kept: given back once the
+   * structures are as they were, unless somebody selected something meanwhile (`ViewHold`).
+   */
+  hold(): ViewHold {
     const was = {
       sels: this.#sels.value,
       nodes: this.#nodes.value,
@@ -611,10 +738,17 @@ export class StructSelectionModel {
       lastNode: this.#lastNode,
       previous: this.#previous.value,
     };
-    const held = (this.#held = { sels: was.sels, nodes: was.nodes });
-    return () => {
-      if (this.#held === held) this.#held = undefined;
-      if (this.#sels.value !== held.sels || this.#nodes.value !== held.nodes) return;
+    const held = { sels: was.sels, nodes: was.nodes };
+    this.#held.add(held);
+    const isOwn = () => this.#sels.value === held.sels && this.#nodes.value === held.nodes;
+    let selects = false;
+    const keep = () => {
+      selects ||= held.sels !== this.#sels.value || held.nodes !== this.#nodes.value;
+      held.sels = this.#sels.value;
+      held.nodes = this.#nodes.value;
+    };
+    const back = () => {
+      if (!this.#held.delete(held) || !isOwn()) return;
       batch(() => {
         this.#sels.set(was.sels);
         this.#nodes.set(was.nodes);
@@ -624,38 +758,33 @@ export class StructSelectionModel {
         // Shift+click's anchor: `sync` drops it with any change, and nothing changed
         const last = was.last;
         const structure = last && this.#options.structure(last.ref);
-        if (last && structure && sameUnits(last.loci, structure))
-          this.#last.set({ ...last, loci: StructureElement.Loci.remap(last.loci, structure) });
+        const loci = last && structure && moveLoci(last.loci, structure);
+        if (loci) this.#last.set({ ...last, loci });
         this.#lastNode = was.lastNode;
       });
     };
+    const drop = (isStep: boolean) => {
+      const own = this.#held.delete(held) && isStep && selects && isOwn();
+      if (own && this.#options.maxSteps > 0)
+        this.steps = [
+          ...this.steps,
+          { order: this.#order++, was: { sels: was.sels, nodes: was.nodes }, left: { ...held } },
+        ].slice(-this.#options.maxSteps);
+    };
+    return Object.assign(back, { isOwn, keep, drop });
   }
 
   /**
-   * Follows the structures' versions (one model write): a structure gone leaves the selection, its additions and its
-   * history entries (EC-273); a new version keeps its atoms by unit where every unit is there again (the same model
-   * and invariant id: a property, a representation), else re-resolves from the address the atoms printed as before
-   * (an assembly or symmetry switch: units are new).
+   * Follows the structures' versions (one model write): a structure gone, or another entry under its ref, leaves the
+   * selection, its additions and its history entries (EC-273); a new version keeps its atoms by unit where every unit is
+   * there again as it was (a property, a representation, a frame), else by name (`places.ts`: an assembly, model or
+   * symmetry switch, the file again), never through a printed address: two residues can print as one.
    */
   sync(): boolean {
     const remap = (ref: Ref, loci: StructureElement.Loci): StructureElement.Loci | undefined | 'same' => {
       const s = this.#options.structure(ref);
       if (s === loci.structure) return 'same';
-      if (!s) return undefined;
-      let next: StructureElement.Loci | undefined;
-      if (sameUnits(loci, s)) next = StructureElement.Loci.remap(loci, s);
-      else {
-        const text = printAddress(loci, this.#options.maxRanges());
-        if (text === undefined) return undefined;
-        try {
-          next = this.#options.targets
-            .resolveLoci({ structures: [ref], select: { address: text, numbering: 'auth' } })
-            .loci.get(ref);
-        } catch {
-          next = undefined;
-        }
-      }
-      return next && !StructureElement.Loci.isEmpty(next) ? next : undefined;
+      return s && moveLoci(loci, s);
     };
     const fix = (parts: Parts): Map<Ref, StructureElement.Loci> | undefined => {
       let out: Map<Ref, StructureElement.Loci> | undefined;
@@ -689,8 +818,11 @@ export class StructSelectionModel {
       const next = remap(ref, sel.loci);
       if (next === 'same') continue;
       sels ??= new Map(this.#sels.value);
-      if (next) sels.set(ref, Sel.of(next));
-      else sels.delete(ref);
+      if (next) {
+        const at = Sel.of(next);
+        at.residues = sel.residues;
+        sels.set(ref, at);
+      } else sels.delete(ref);
     }
     let additionsChanged = false;
     const additions = this.#additions.value.flatMap((a) => {
@@ -714,9 +846,7 @@ export class StructSelectionModel {
     const last = this.#last.value;
     const lastGone = !!last && (!!sels || this.#options.structure(last.ref) !== last.loci.structure);
     if (!sels && !nodes && !additionsChanged && !previousChanged && !lastGone) return false;
-    const held = this.#held;
-    const ours = held && this.#sels.value === held.sels && this.#nodes.value === held.nodes ? held : undefined;
-    batch(() => {
+    this.#asOwn(() => {
       if (sels) this.#sels.set(sels);
       if (nodes) {
         this.#nodes.set(nodes);
@@ -725,10 +855,6 @@ export class StructSelectionModel {
       if (additionsChanged) this.#additions.set(additions);
       if (previousChanged) this.#previous.set(previous);
       if (lastGone) this.#last.set(undefined);
-      if (ours) {
-        ours.sels = this.#sels.value;
-        ours.nodes = this.#nodes.value;
-      }
     });
     return true;
   }
