@@ -1,6 +1,6 @@
 ---
 title: Video export
-description: 'Export an animation as a video: what each setting does and costs, which settings are fastest at the quality you see in the viewer, and how to call the export from code.'
+description: 'Export an animation as a video: what each setting does and costs, which are fastest, and how to call it from code.'
 ---
 
 The video export (`@molstar/video-export-extension`, `packages/extensions/video-export`) renders an animation frame by

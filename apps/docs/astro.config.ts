@@ -63,6 +63,7 @@ export default defineConfig({
               label: 'Start here',
               items: [
                 { slug: 'v6/start/installation', label: 'Installation' },
+                { slug: 'v6/start/in-a-page', label: 'A structure in a page' },
                 { slug: 'v6/start/first-plugin', label: 'A first viewer' },
                 { slug: 'v6/start/migrating-from-v5', label: 'Migrating from v5' },
               ],
@@ -71,6 +72,8 @@ export default defineConfig({
               label: 'Viewers',
               items: [
                 { slug: 'v6/viewers/struct', label: 'Struct*' },
+                { slug: 'v6/viewers/embedding-struct', label: 'Embedding Struct*' },
+                { slug: 'v6/viewers/story-in-a-page', label: 'A story in a web page' },
                 { slug: 'v6/viewers/seq', label: 'Seq*' },
                 { label: 'UI Storybook', link: 'https://molstar.org/ui-storybook/', attrs: { target: '_blank' } },
               ],
@@ -80,6 +83,10 @@ export default defineConfig({
               items: [
                 { slug: 'v6/library/plugin-composition', label: 'Plugin composition' },
                 { slug: 'v6/library/molviewspec', label: 'MolViewSpec' },
+                { slug: 'v6/library/pymol-selections', label: 'PyMOL selections' },
+                { slug: 'v6/library/vmd-selections', label: 'VMD selections' },
+                { slug: 'v6/library/chimerax-selections', label: 'ChimeraX selections' },
+                { slug: 'v6/library/adding-words', label: 'Adding words' },
                 { slug: 'v6/library/query-language', label: 'Structure query languages' },
                 { slug: 'v6/library/headless', label: 'Headless rendering' },
               ],

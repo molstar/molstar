@@ -13,6 +13,20 @@
     "build-storybook": "storybook build",
     "typecheck": "tsc -p tsconfig.json"
   },
+  "dependencies": {
+    "@molstar/core": "workspace:^",
+    "@molstar/engine": "workspace:^",
+    "@molstar/graphics": "workspace:^",
+    "@molstar/io": "workspace:^",
+    "@molstar/model": "workspace:^",
+    "@molstar/model-archive-extension": "workspace:^",
+    "@molstar/mvs-builder": "workspace:^",
+    "@molstar/parts-extension": "workspace:^",
+    "@molstar/struct-plugin": "workspace:^",
+    "@molstar/struct-query-language": "workspace:^",
+    "@molstar/struct-viewer": "workspace:^",
+    "@molstar/ui": "workspace:^"
+  },
   "devDependencies": {
     "@storybook/addon-a11y": "catalog:",
     "@storybook/addon-docs": "catalog:",

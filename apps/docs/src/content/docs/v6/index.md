@@ -10,8 +10,8 @@ built on a headless plugin) and Seq\* (a sequence viewer).
 
 <!-- prettier-ignore-start -->
 :::caution[Work in progress]
-v6 is in development. 6.0.0-dev.1 is a pre-release, published to npm under the `dev` tag: APIs can still change between
-pre-releases. For production, use 5.x and the [v5 documentation](/docs/v5/).
+v6 is in development. Nothing of it is on npm yet ([how to check](/docs/v6/start/installation/#which-version-to-write)); pre-releases
+will come under the `dev` tag, and APIs can change between them. For production, use 5.x and the [v5 documentation](/docs/v5/).
 :::
 <!-- prettier-ignore-end -->
 

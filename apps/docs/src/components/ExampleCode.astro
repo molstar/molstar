@@ -1,0 +1,23 @@
+---
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A file of an example project (`examples/`), imported as text (`?raw`) and shown without its header comments: the page
+// quotes the source that is built and tested, never a copy of it.
+
+import { Code } from '@astrojs/starlight/components';
+import { exampleText } from '../page-text';
+
+interface Props {
+  /** The file's text. */
+  source: string;
+  /** Its name, shown over it; its extension is the language. */
+  name: string;
+}
+const { source, name } = Astro.props;
+---
+
+<Code code={exampleText(source)} lang={name.split('.').pop()} title={name} />

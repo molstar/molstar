@@ -1,6 +1,6 @@
 ---
 title: Plugin composition
-description: 'How a v6 plugin gets its formats, representations, themes and presets: empty registries, PluginSpec.registry, DefaultRegistry, plugin.register and slim plugins.'
+description: 'How a v6 plugin gets its formats, representations, themes and presets, and how to make one with fewer.'
 ---
 
 In v6 a plugin holds what its spec lists, and nothing else. A new `PluginContext` starts with empty registries: no
@@ -163,10 +163,15 @@ export const MyFormatProvider = DataFormatProvider({
   label: 'My Format',
   description: 'My format',
   stringExtensions: ['myf'],
+  // what `parse` and `visuals` apply of your own
+  transformers: [ParseMyFormat, ShapeFromMyFormat],
   // parse, visuals, ...
 });
 
 const spec = { ...DefaultPluginUISpec(), registry: [...DefaultRegistry, { formats: [MyFormatProvider] }] };
 ```
+
+`transformers` puts the format's cells into Struct\*'s sessions: without it, a saved one opens as a placeholder, and the
+save says so. `lazyDataFormat(declaration, load)` lists a format from the start and loads its reader at the first use.
 
 The Viewer's `customFormats` option keeps its v5 shape (`[name, provider][]`) and is turned into such an entry.

@@ -1,0 +1,52 @@
+/** @jsxImportSource @molstar/ui/dom */
+
+/**
+ * Copyright (c) 2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ *
+ * @author David Sehnal <david.sehnal@gmail.com>
+ */
+
+// A request and the code that answers it, as a slide shows both. The code is cut from the
+// lesson's own source, so what is shown is what runs.
+
+import type { Child } from '@molstar/ui/dom';
+import lessonCode from './lesson.ts?raw';
+import appCode from './pocket-app.ts?raw';
+
+const Names =
+  /(\/\/[^\n]*)|('[^']*'|"[^"]*"|`[^`]*`)|\b(mount|structure|show|color|label|focus|background|on|distance|angle|words|update|mountSequence)\b(?=[(,\]])|\b(import|from|const|async|await|return|type)\b/g;
+
+export function Code(props: { children: string }) {
+  const out: Child[] = [];
+  let last = 0;
+  const text = props.children;
+  for (const m of text.matchAll(Names)) {
+    out.push(text.slice(last, m.index));
+    out.push(<span class={m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : 'k'}>{m[0]}</span>);
+    last = m.index + m[0].length;
+  }
+  out.push(text.slice(last));
+  return (
+    <pre class="gt-code" tabIndex={0}>
+      <code>{out}</code>
+    </pre>
+  );
+}
+
+/** A region of the app's own source, as it is, its indent taken off. */
+function regionOf(name: string): string {
+  const m = new RegExp(`// #region ${name}\\n([\\s\\S]*?)\\n[ \\t]*// #endregion`).exec(`${lessonCode}\n${appCode}`);
+  if (!m) throw new Error(`No region '${name}' in the lesson's source`);
+  const lines = m[1].split('\n');
+  const indent = Math.min(...lines.filter((l) => l.trim()).map((l) => l.search(/\S/)));
+  return lines.map((l) => l.slice(indent)).join('\n');
+}
+
+export const Source = (props: { of: string }) => <Code>{regionOf(props.of)}</Code>;
+
+export const Prompt = (props: { who?: string; children: string }) => (
+  <blockquote class="gt-prompt">
+    <span class="gt-who">{props.who ?? 'You ask'}</span>
+    <p>{props.children}</p>
+  </blockquote>
+);

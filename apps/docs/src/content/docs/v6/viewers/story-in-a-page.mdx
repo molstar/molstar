@@ -1,0 +1,36 @@
+---
+title: A story in a web page
+description: 'A MolViewSpec story in an article, a course page or a site of your own: the scene in 3D, its text and its steps, by an iframe or one tag.'
+---
+
+import ReadmeCode from '../../../../components/ReadmeCode.astro';
+
+A [MolViewSpec](/docs/v6/library/molviewspec/) story is a scene in steps with a text to each. To read one:
+`https://molstar.org/stories-viewer/v2/?story-url=` and its address, encoded.
+
+**First [which version to write](/docs/v6/start/installation/#which-version-to-write)**: the addresses of the second
+snippet answer once Mol\* 6 is on npm.
+
+## A page you do not program
+
+WordPress, Moodle and Canvas take scripts and unknown tags out of a page. An `iframe` stays:
+
+<ReadmeCode of="@molstar/mvs-stories" language="html" has="<iframe" />
+
+## A page of your own
+
+One tag, with its closing tag. It takes the page's font and is dark on a dark page:
+
+<ReadmeCode of="@molstar/mvs-stories" language="html" has="Open the story</a>" />
+
+A page may lead it, and hear where the reader is:
+
+<ReadmeCode of="@molstar/mvs-stories" language="html" has="Show me the pocket" />
+
+Every attribute, event and error, React and Vue, what a strict page has to allow:
+[its readme](https://github.com/molstar/molstar/tree/master/packages/struct/mvs/stories#readme).
+
+## Something else
+
+- One scene with no text: [A structure in a web page](/docs/v6/start/in-a-page/).
+- The whole viewer: [Embedding Struct\*](/docs/v6/viewers/embedding-struct/).

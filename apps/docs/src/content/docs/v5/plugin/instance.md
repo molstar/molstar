@@ -41,9 +41,18 @@ There are 4 basic ways of instantiating the Mol* plugin.
 
 - Download `molstar` NPM package and use the files from `build/viewer` diractory
 - Use `jsdelivr` CDN
-    - `<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/molstar@latest/build/viewer/molstar.js" />`
-    - `<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/molstar@latest/build/viewer/molstar.css" />`
-    - `@latest` can be replaced by a specific Mol* version, e.g., `@5.4.2`
+
+```html
+<!-- Mol* 5. The versions there are: npm view molstar versions, or https://www.npmjs.com/package/molstar?activeTab=versions -->
+<link rel="stylesheet" type="text/css" href="https://cdn.jsdelivr.net/npm/molstar@5/build/viewer/molstar.css" />
+<script type="text/javascript" src="https://cdn.jsdelivr.net/npm/molstar@5/build/viewer/molstar.js"></script>
+```
+
+- Which version to write
+    - This page is about Mol\* 5: `@5` is its newest release, and never moves a page to the next major version
+    - For a page that must not change, write an exact version in both lines, e.g. `@5.14.0`. Take the number from
+      `npm view molstar@5 version` (the last line is the newest), not from this example
+    - `@latest` changes major version when Mol\* does. For Mol\* 6, see [its docs](/docs/v6/start/installation/)
 - Clone & build the GitHub repository
     - This option allows for quite straightforward extension customization, e.g., not including movie export, which
       reduces the bundle size by ~0.5MB

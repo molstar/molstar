@@ -16,8 +16,8 @@ const config: StorybookConfig = {
   // Static files: the brand logo (manager.ts).
   staticDirs: ['../public'],
   stories: [
-    // This folder's own pages (the top-level Introduction).
-    '../src/**/*.mdx',
+    // This folder's own pages (the top-level Introduction) and guides.
+    '../src/**/*.@(mdx|stories.tsx)',
     ...StoryPackages.map((pkg) => ({
       directory: `../../${pkg.dir}/src`,
       files: '**/*.@(mdx|stories.ts|stories.tsx)',

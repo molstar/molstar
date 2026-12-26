@@ -24,6 +24,20 @@
     "remark-math": "catalog:"
   },
   "devDependencies": {
+    "@molstar/struct-canvas-example": "workspace:^",
+    "@molstar/struct-in-page-example": "workspace:^",
+    "@molstar/struct-less-tabs-example": "workspace:^",
+    "@molstar/struct-own-look-example": "workspace:^",
+    "@molstar/struct-own-words-example": "workspace:^",
+    "@molstar/struct-density-example": "workspace:^",
+    "@molstar/struct-mutants-example": "workspace:^",
+    "@molstar/struct-notebook-example": "workspace:^",
+    "@molstar/struct-panel-example": "workspace:^",
+    "@molstar/struct-parts-example": "workspace:^",
+    "@molstar/struct-react-panel-example": "workspace:^",
+    "@molstar/parts-in-page-example": "workspace:^",
+    "@molstar/script-in-page-example": "workspace:^",
+    "@molstar/view-in-page-example": "workspace:^",
     "@types/node": "catalog:",
     "typescript": "catalog:"
   }
