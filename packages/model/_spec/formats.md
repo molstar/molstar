@@ -46,6 +46,12 @@ registry from `ModelFormat.kind` to an `obtain(model)`.
 written with operator ids). The frames of `trajectoryFromModelAndCoordinates` share the model's value: no format
 provider gives a value a reader set.
 
+**Elements** are the file's where it states them (LAMMPS data's mass comments and dumps' `element` column, PRMTOP's
+`ATOMIC_NUMBER`), else guessed: from atom names (PSF, PRMTOP, TOP, GRO, CIF core), or in LAMMPS data from masses that
+are an element's atomic weight as files write it (`common/element-mass.ts`: CH2 is not N), in units of amu and not all 1
+(a bead model's). Else the atom has its type's number and no element: a wrong element gives wrong radii, bonds and
+colors without a message.
+
 ## 3. Volumes and particles
 
 - Volumes: CCP4/MRC, DSN6, DX, cube, density server, segmentation, structure factors and MTZ (through

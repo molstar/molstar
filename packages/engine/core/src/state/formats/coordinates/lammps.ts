@@ -9,6 +9,8 @@
 
 import { PluginStateTransform, PluginStateObject as SO } from '@molstar/engine/state/objects';
 import { Task } from '@molstar/core/task';
+import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
+import { UnitStyles } from '@molstar/io/reader/lammps/schema';
 import { parseLammpsTrajectory } from '@molstar/io/reader/lammps/traj/parser';
 import { coordinatesFromLammpsTrajectory } from '@molstar/model/formats/structure/lammps-trajectory';
 import { DataFormatProvider } from '@molstar/engine/state/formats/provider';
@@ -22,12 +24,17 @@ const CoordinatesFromLammpstraj = PluginStateTransform.BuiltIn({
   display: { name: 'Parse LAMMPSTRAJ', description: 'Parse LAMMPSTRAJ data.' },
   from: [SO.Data.String, SO.Data.Binary, SO.Data.Response],
   to: SO.Molecule.Coordinates,
+  params: {
+    unitsStyle: PD.Select('real', PD.arrayToOptions(UnitStyles), {
+      description: 'The units of the run, where the dump does not state them',
+    }),
+  },
 })({
-  apply({ a }) {
+  apply({ a, params }) {
     return Task.create('Parse LAMMPSTRAJ', async (ctx) => {
       const parsed = await parseLammpsTrajectory(SO.Data.readBytes(a)).runInContext(ctx);
       if (parsed.isError) throw new Error(parsed.message);
-      const coordinates = await coordinatesFromLammpsTrajectory(parsed.result).runInContext(ctx);
+      const coordinates = await coordinatesFromLammpsTrajectory(parsed.result, params.unitsStyle).runInContext(ctx);
       return new SO.Molecule.Coordinates(coordinates, { label: a.label, description: 'Coordinates' });
     });
   },

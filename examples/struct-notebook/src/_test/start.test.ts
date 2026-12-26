@@ -37,7 +37,8 @@ const open = async () => {
   document.body.innerHTML = /<body[^>]*>([\s\S]*)<script/.exec(html)![1];
   const [figure] = await start(`${location.origin}/1cbs_full.bcif`);
   made = [figure];
-  await vi.waitFor(() => expect(row('Water')).toBeDefined());
+  // the first rows take over a second on a slow machine (CI), more than `waitFor` waits by default
+  await vi.waitFor(() => expect(row('Water')).toBeDefined(), 10_000);
   return figure;
 };
 const row = (name: string) =>

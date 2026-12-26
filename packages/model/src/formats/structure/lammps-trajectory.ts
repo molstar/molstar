@@ -17,12 +17,15 @@ import {
 import { Model } from '@molstar/model/model/structure/model';
 import { type RuntimeContext, Task } from '@molstar/core/task';
 import { Column, Table } from '@molstar/core/data/db';
+import { SortedArray } from '@molstar/core/data/int';
+import { arrayEqual } from '@molstar/core/util/array';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
-import type { Trajectory } from '@molstar/model/model/structure';
+import { ArrayTrajectory, type Trajectory } from '@molstar/model/model/structure/trajectory';
 import { BasicSchema, createBasic } from './basic/schema.js';
 import { ComponentBuilder } from './common/component.js';
 import { EntityBuilder } from './common/entity.js';
 import { createModels } from './basic/parser.js';
+import { AtomicNumbers } from '@molstar/model/model/structure/model/properties/atomic';
 import { MoleculeType } from '@molstar/model/model/structure/model/types';
 import type { ModelFormat } from '../format.js';
 import { ModelSymmetry } from './property/symmetry.js';
@@ -35,43 +38,70 @@ import { lammpsPeriodicBox } from './common/lammps-box.js';
  * are distributed and migrate between domains rather than their id. That order also
  * generally does not match a separately-loaded topology (e.g. a sorted `.data`
  * file). Each atom row carries its `id`, so we scatter every frame into canonical
- * id order (row for `id` lands at 0-based array slot `id - 1`) to keep all frames
- * consistent with each other and with the topology. Without this, coordinates land
- * on the wrong atoms.
- * (Dumps written with `dump_modify sort id` are already ordered and hit the
- * identity fast-path below.)
+ * id order (the row with the k-th smallest id lands at slot k; `id - 1` in a dump of
+ * all atoms, whose ids are 1..count) to keep all frames consistent with each other and
+ * with the topology. Without this, coordinates land on the wrong atoms.
+ * (Dumps written with `dump_modify sort id` are already ordered and need no
+ * permutation.)
  *
  * Returns the source-row -> canonical-index permutation, or `undefined` when no
- * reordering is needed (rows already in id order) or the ids are not a contiguous
- * 1..count set - in both cases callers keep file order. Allocates the permutation
- * only once a row is found out of order, in a single pass (`atomId.value` parses a
- * token, so it is read exactly once per row).
+ * reordering is needed (rows already in id order) or the ids do not tell the atoms
+ * apart (a duplicate, no `id` column) - in both cases callers keep file order.
+ * `atomId.value` parses a token, so it is read exactly once per row.
  */
 export function getCanonicalOrder(frame: Pick<LammpsFrame, 'count' | 'atomId'>): Int32Array | undefined {
-  const { count, atomId } = frame;
-  let order: Int32Array | undefined;
-  let seen: Uint8Array | undefined;
+  return getFrameAtoms(frame).order;
+}
+
+/** Which atoms a frame has, and where its rows go (`getCanonicalOrder`). */
+interface FrameAtoms {
+  readonly count: number;
+  readonly order?: Int32Array;
+  /** The ids, ascending; none when they do not tell the atoms apart */
+  readonly ids?: ArrayLike<number>;
+}
+
+function getFrameAtoms({ count, atomId }: Pick<LammpsFrame, 'count' | 'atomId'>): FrameAtoms {
+  // doubles: LAMMPS built with `-DLAMMPS_BIGBIG` has 64-bit ids
+  const ids = new Float64Array(count);
+  let isOrdered = true;
+  let min = Infinity;
+  let max = -Infinity;
   for (let j = 0; j < count; j++) {
-    const dst = atomId.value(j) - 1;
-    if (dst < 0 || dst >= count) return undefined;
-    if (!order) {
-      // in order so far (id === row + 1): nothing to permute yet
-      if (dst === j) continue;
-      // out of order, but dst falls in the already-filled prefix [0, j): duplicate id, reject
-      if (dst < j) return undefined;
-      // first out-of-order row: allocate and backfill the identity prefix [0, j)
-      order = new Int32Array(count);
-      seen = new Uint8Array(count);
-      for (let k = 0; k < j; k++) {
-        order[k] = k;
-        seen[k] = 1;
-      }
-    }
-    if (seen![dst]) return undefined; // seen is set with order
-    seen![dst] = 1;
-    order[j] = dst;
+    const id = atomId.value(j);
+    if (j > 0 && id <= ids[j - 1]) isOrdered = false;
+    if (id < min) min = id;
+    if (id > max) max = id;
+    ids[j] = id;
   }
-  return order;
+  if (isOrdered) return { count, ids };
+
+  const order = new Int32Array(count);
+  if (max - min + 1 === count) {
+    // consecutive ids (all atoms, or a range of them): the slot is the distance from the first
+    const seen = new Uint8Array(count);
+    for (let j = 0; j < count; j++) {
+      const dst = ids[j] - min;
+      if (seen[dst]) return { count };
+      seen[dst] = 1;
+      order[j] = dst;
+    }
+    return { count, order, ids: ids.sort() };
+  }
+
+  // ids with gaps (a group of atoms): the slot is the rank
+  const sorted = ids.slice().sort();
+  for (let j = 1; j < count; j++) {
+    if (sorted[j] === sorted[j - 1]) return { count };
+  }
+  const ranks = SortedArray.ofSortedArray(sorted);
+  for (let j = 0; j < count; j++) order[j] = SortedArray.indexOf(ranks, ids[j]);
+  return { count, order, ids: sorted };
+}
+
+/** The frames have the same atoms; by their number alone where the ids do not tell. */
+function haveSameAtoms(a: FrameAtoms, b: FrameAtoms) {
+  return a.count === b.count && (!a.ids || !b.ids || arrayEqual(a.ids, b.ids));
 }
 
 /**
@@ -79,9 +109,13 @@ export function getCanonicalOrder(frame: Pick<LammpsFrame, 'count' | 'atomId'>):
  * with image flags (`ix iy iz`) on wrapped coordinates also the unwrapped ones, `x + ix a + iy b + iz c`: the atoms as
  * they moved, exact (model.md §4 "Periodic frames").
  */
-export function lammpsFrameCoordinates(frame: LammpsFrame, box: LammpsBox | undefined, scale: number) {
+export function lammpsFrameCoordinates(
+  frame: LammpsFrame,
+  box: LammpsBox | undefined,
+  scale: number,
+  { order }: { readonly order?: Int32Array } = getFrameAtoms(frame),
+) {
   const count = frame.count;
-  const order = getCanonicalOrder(frame);
   const x = new Float32Array(count);
   const y = new Float32Array(count);
   const z = new Float32Array(count);
@@ -123,53 +157,115 @@ export function lammpsFrameCoordinates(frame: LammpsFrame, box: LammpsBox | unde
   return { x, y, z, unwrapped: { x: ux, y: uy, z: uz } };
 }
 
+/** The units the dump states, else those asked for: a dump seldom states them. */
+function getUnits(file: LammpsTrajectoryFile, unitsStyle: UnitStyle) {
+  return lammpsUnitStyles[file.units ?? unitsStyle];
+}
+
+type Units = ReturnType<typeof getUnits>;
+
+/** A column of the frame in atom id order, times `scale`. */
+function getOrdered(column: Column<number>, { count, order }: FrameAtoms, scale: number) {
+  const ret = new Float32Array(count);
+  for (let j = 0; j < count; j++) ret[order ? order[j] : j] = column.value(j) * scale;
+  return ret;
+}
+
+function getFrame(file: LammpsTrajectoryFile, index: number, atoms: FrameAtoms, units: Units): Frame {
+  const { scale, velocityScale, forceScale } = units;
+  const { velocities: v, forces: f } = file.frames[index];
+  const box = file.bounds[index];
+  const { x, y, z, unwrapped } = lammpsFrameCoordinates(file.frames[index], box, scale, atoms);
+  // the frame's simulation box (model.md §4 "Periodic frames"): with its corner, which LAMMPS need not put at 0
+  const periodic = box ? lammpsPeriodicBox(box, scale) : undefined;
+  return {
+    elementCount: atoms.count,
+    x,
+    y,
+    z,
+    ...(periodic ? { cell: periodic.cell, box: periodic.box } : {}),
+    ...(periodic && unwrapped ? { unwrapped: { ...unwrapped, xyzOrdering: { isIdentity: true } } } : {}),
+    ...(v
+      ? {
+          velocities: {
+            vx: getOrdered(v.vx, atoms, velocityScale),
+            vy: getOrdered(v.vy, atoms, velocityScale),
+            vz: getOrdered(v.vz, atoms, velocityScale),
+          },
+        }
+      : {}),
+    ...(f
+      ? {
+          forces: {
+            fx: getOrdered(f.fx, atoms, forceScale),
+            fy: getOrdered(f.fy, atoms, forceScale),
+            fz: getOrdered(f.fz, atoms, forceScale),
+          },
+        }
+      : {}),
+    xyzOrdering: { isIdentity: true },
+    time: Time(file.times[index], 'step'),
+    step: file.times[index],
+  };
+}
+
+function getCoordinates(file: LammpsTrajectoryFile, frames: Frame[]) {
+  return Coordinates.create(frames, Time(file.deltaTime, 'step'), Time(file.timeOffset, 'step'));
+}
+
+/**
+ * The dump's frames as coordinates of a topology: an error when they do not all have the same atoms. `unitsStyle` holds
+ * where the dump does not state its units.
+ */
 export function coordinatesFromLammpsTrajectory(
   file: LammpsTrajectoryFile,
   unitsStyle: UnitStyle = 'real',
 ): Task<Coordinates> {
   return Task.create('Parse Lammps Trajectory', async (ctx) => {
     await ctx.update('Converting to coordinates');
-    const scale = lammpsUnitStyles[unitsStyle].scale;
-    const deltaTime = Time(file.deltaTime, 'step');
-    const offsetTime = Time(file.timeOffset, deltaTime.unit);
+    const units = getUnits(file, unitsStyle);
     const frames: Frame[] = [];
+    let first: FrameAtoms | undefined;
     for (let i = 0, il = file.frames.length; i < il; ++i) {
-      const box = file.bounds[i];
-      const { x, y, z, unwrapped } = lammpsFrameCoordinates(file.frames[i], box, scale);
-      // the frame's simulation box (model.md §4 "Periodic frames"): with its corner, which LAMMPS need not put at 0
-      const periodic = box ? lammpsPeriodicBox(box, scale) : undefined;
-      frames.push({
-        elementCount: file.frames[i].count,
-        x,
-        y,
-        z,
-        ...(periodic ? { cell: periodic.cell, box: periodic.box } : {}),
-        ...(periodic && unwrapped ? { unwrapped: { ...unwrapped, xyzOrdering: { isIdentity: true } } } : {}),
-        xyzOrdering: { isIdentity: true },
-        time: Time(offsetTime.value + deltaTime.value * i, deltaTime.unit),
-      });
+      const atoms = getFrameAtoms(file.frames[i]);
+      first ??= atoms;
+      if (!haveSameAtoms(first, atoms)) {
+        throw new Error(
+          `Frame ${i + 1} (step ${file.times[i]}) of the LAMMPS dump has other atoms than its first frame: they cannot all be the coordinates of one topology. Opened on its own, the dump shows each frame's atoms.`,
+        );
+      }
+      frames.push(getFrame(file, i, atoms, units));
     }
-
-    return Coordinates.create(frames, deltaTime, offsetTime);
+    return getCoordinates(file, frames);
   });
 }
 
-async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsStyle: UnitStyle = 'real') {
-  const atoms = mol.frames[0];
+/** The model of a frame's atoms, on its coordinates: what the frames with the same atoms share. */
+async function getFrameModel(
+  mol: LammpsTrajectoryFile,
+  index: number,
+  { order }: FrameAtoms,
+  // the frame's own coordinates (scaled ones through the tilt): bonds and ranges are found on them
+  topology: Frame,
+  format: LammpsTrajectoryFormat,
+  scale: number,
+  ctx: RuntimeContext,
+) {
+  const atoms = mol.frames[index];
   const count = atoms.count;
-  const box = mol.bounds[0];
-  const scale = lammpsUnitStyles[unitsStyle].scale;
-  // the topology's coordinates as the frames' (scaled ones through the tilt): bonds and ranges are found on them
-  const topology = lammpsFrameCoordinates(atoms, box, scale);
+  const box = mol.bounds[index];
   const type_symbols = new Array<string>(count);
+  const atom_types = new Array<string>(count);
   const asym_ids = new Array<string>(count);
   const id = new Int32Array(count);
-  // Build the topology in canonical id order so it stays aligned with the
-  // per-frame coordinates produced by coordinatesFromLammpsTrajectory.
-  const order = getCanonicalOrder(atoms);
+  // in canonical id order, as the frames' coordinates
   for (let j = 0; j < count; j++) {
     const dst = order ? order[j] : j;
-    type_symbols[dst] = atoms.atomType.value(j).toString();
+    const atomType = atoms.atomType.value(j).toString();
+    // the element the dump states (`element`, any text in LAMMPS), else the type's number: none is guessed
+    const element = atoms.element?.value(j).toUpperCase();
+    type_symbols[dst] = element && AtomicNumbers[element] !== undefined ? element : atomType;
+    atom_types[dst] = atomType;
     asym_ids[dst] = atoms.moleculeId.value(j).toString();
     id[dst] = atoms.atomId.value(j);
   }
@@ -179,12 +275,13 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
   const seq_id = Column.ofConst(1, count, Column.Schema.int);
 
   const type_symbol = Column.ofStringArray(type_symbols);
+  const atom_type = Column.ofStringArray(atom_types);
 
   const atom_site = Table.ofPartialColumns(
     BasicSchema.atom_site,
     {
       auth_asym_id: asym_id,
-      auth_atom_id: type_symbol,
+      auth_atom_id: atom_type,
       auth_comp_id: MOL,
       auth_seq_id: seq_id,
       Cartn_x: Column.ofFloatArray(topology.x),
@@ -193,7 +290,7 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
       id: Column.ofIntArray(id),
 
       label_asym_id: asym_id,
-      label_atom_id: type_symbol,
+      label_atom_id: atom_type,
       label_comp_id: MOL,
       label_seq_id: seq_id,
       label_entity_id: Column.ofConst('1', count, Column.Schema.str),
@@ -219,12 +316,12 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
     chem_comp: componentBuilder.getChemCompTable(),
     atom_site,
   });
-  const _models = await createModels(basic, LammpsTrajectoryFormat.create(mol), ctx);
+  const _models = await createModels(basic, format, ctx);
   const first = _models.representative;
 
-  if (mol.bounds.length > 0) {
-    const periodic = lammpsPeriodicBox(mol.bounds[0], scale);
-    const [lx, ly, lz] = mol.bounds[0].length;
+  if (box) {
+    const periodic = lammpsPeriodicBox(box, scale);
+    const [lx, ly, lz] = box.length;
     const cell = periodic?.cell;
     ModelSymmetry.Provider.set(
       first,
@@ -237,8 +334,46 @@ async function getModels(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsSt
     );
   }
 
-  const coordinates = await coordinatesFromLammpsTrajectory(mol, unitsStyle).runInContext(ctx);
-  return Model.trajectoryFromModelAndCoordinates(first, coordinates);
+  return first;
+}
+
+/**
+ * A dump of a group whose members change (waters near a protein, atoms added or lost) has other atoms from frame to
+ * frame: consecutive frames with the same atoms share a topology, any other frame starts one of its own.
+ */
+async function getTrajectory(mol: LammpsTrajectoryFile, ctx: RuntimeContext, unitsStyle: UnitStyle) {
+  const units = getUnits(mol, unitsStyle);
+  const format = LammpsTrajectoryFormat.create(mol);
+  const size = mol.frames.length;
+  const models: Model[] = [];
+
+  let atoms = getFrameAtoms(mol.frames[0]);
+  for (let start = 0; start < size; ) {
+    const shared = atoms;
+    // a group can be empty at a step, but there is no model without atoms
+    if (shared.count === 0) {
+      throw new Error(`Frame ${start + 1} (step ${mol.times[start]}) of the LAMMPS dump has no atoms.`);
+    }
+    const frames: Frame[] = [];
+    for (let i = start; i < size; i++) {
+      if (i > start) atoms = getFrameAtoms(mol.frames[i]);
+      if (!haveSameAtoms(shared, atoms)) break;
+      frames.push(getFrame(mol, i, atoms, units));
+    }
+    const model = await getFrameModel(mol, start, shared, frames[0], format, units.scale, ctx);
+    const trajectory = Model.trajectoryFromModelAndCoordinates(model, getCoordinates(mol, frames));
+    if (frames.length === size) return trajectory;
+
+    for (let k = 0; k < frames.length; k++) {
+      const index = start + k;
+      const frame: Model = { ...(trajectory.getFrameAtIndex(k) as Model), modelNum: index };
+      Model.TrajectoryInfo.set(frame, { index, size });
+      models.push(frame);
+    }
+    start += frames.length;
+    if (ctx.shouldUpdate) await ctx.update({ message: 'Creating models...', current: start, max: size });
+  }
+  return new ArrayTrajectory(models);
 }
 
 export { LammpsTrajectoryFormat };
@@ -257,5 +392,5 @@ namespace LammpsTrajectoryFormat {
 
 export function trajectoryFromLammpsTrajectory(mol: LammpsTrajectoryFile, unitsStyle?: UnitStyle): Task<Trajectory> {
   if (unitsStyle === void 0) unitsStyle = 'real';
-  return Task.create('Parse Lammps Traj Data', (ctx) => getModels(mol, ctx, unitsStyle));
+  return Task.create('Parse Lammps Traj Data', (ctx) => getTrajectory(mol, ctx, unitsStyle));
 }

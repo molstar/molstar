@@ -4,6 +4,7 @@
  * @author David Sehnal <david.sehnal@gmail.com>
  */
 
+import { Column } from '@molstar/core/data/db';
 import { PeriodicBox } from '@molstar/core/math/geometry/periodic-box';
 import { Mat3, Vec3 } from '@molstar/core/math/linear-algebra';
 import { UUID } from '@molstar/core/util/uuid';
@@ -276,6 +277,7 @@ namespace ModelPeriodicity {
       readonly index: number;
       readonly shifts: Int32Array;
       readonly centers: Float64Array;
+      readonly atomId: Column<number>;
       readonly box?: PeriodicBox;
     };
   }
@@ -296,16 +298,22 @@ namespace ModelPeriodicity {
     // the file's unwrapped coordinates (LAMMPS image flags) have no jumps: each molecule moved once, as frame 0 shows it
     const unwrapped = Model.UnwrappedConformation.get(frame);
     const fromStart = unwrapped && (await unwrappedShifts(trajectory, ctx));
-    if (unwrapped && fromStart && fromStart.length === 3 * getPlan(frame).moleculeCount) {
+    // (a frame of another topology has other molecules than frame 0, as many or not)
+    const plan = getPlan(frame);
+    if (
+      unwrapped &&
+      fromStart &&
+      fromStart.shifts.length === 3 * plan.moleculeCount &&
+      Column.areEqual(fromStart.atomId, frame.atomicConformation.atomId)
+    ) {
       const whole = apply(frame, Whole);
-      const made = Model.withAtomicConformation(whole, shifted(getPlan(frame), unwrapped, fromStart));
+      const made = Model.withAtomicConformation(whole, shifted(plan, unwrapped, fromStart.shifts));
       remember(frame, 'nojump', made);
       return made;
     }
 
     const shifts = await noJumpShifts(trajectory, index, ctx);
     const whole = apply(frame, Whole);
-    const plan = getPlan(frame);
     const x = Float32Array.from(whole.atomicConformation.x);
     const y = Float32Array.from(whole.atomicConformation.y);
     const z = Float32Array.from(whole.atomicConformation.z);
@@ -364,9 +372,13 @@ namespace ModelPeriodicity {
   }
 
   // a trajectory's shifts from its unwrapped coordinates to frame 0 made whole (molecules as frame 0 shows them)
-  const unwrappedStarts = new WeakMap<Trajectory, Float64Array | null>();
+  const unwrappedStarts = new WeakMap<Trajectory, UnwrappedStart | null>();
+  interface UnwrappedStart {
+    readonly atomId: Column<number>;
+    readonly shifts: Float64Array;
+  }
 
-  async function unwrappedShifts(trajectory: Trajectory, ctx?: RuntimeContext): Promise<Float64Array | undefined> {
+  async function unwrappedShifts(trajectory: Trajectory, ctx?: RuntimeContext): Promise<UnwrappedStart | undefined> {
     if (!unwrappedStarts.has(trajectory)) {
       const first = await frameAt(trajectory, 0, ctx);
       const unwrapped = Model.UnwrappedConformation.get(first);
@@ -383,7 +395,7 @@ namespace ModelPeriodicity {
           shifts[m + 1] = whole.y[i] - unwrapped.y[i];
           shifts[m + 2] = whole.z[i] - unwrapped.z[i];
         }
-        unwrappedStarts.set(trajectory, shifts);
+        unwrappedStarts.set(trajectory, { atomId: first.atomicConformation.atomId, shifts });
       }
     }
     return unwrappedStarts.get(trajectory) ?? undefined;
@@ -394,12 +406,13 @@ namespace ModelPeriodicity {
     return ctx ? Task.resolveInContext(f, ctx) : Task.is(f) ? f.run() : f;
   }
 
-  /** The centers of the frame's whole molecules, and its box. */
+  /** The centers of the frame's whole molecules, its atoms' ids, and its box. */
   async function wholeCenters(trajectory: Trajectory, index: number, ctx?: RuntimeContext) {
     const frame = await frameAt(trajectory, index, ctx);
     const box = boxOf(frame);
     const whole = apply(frame, Whole);
-    return { centers: moleculeCenters(getPlan(frame), whole.atomicConformation), box };
+    const { atomId } = frame.atomicConformation;
+    return { centers: moleculeCenters(getPlan(frame), whole.atomicConformation), atomId, box };
   }
 
   /** Frame `index`'s shifts: walked from the nearest frame known, the last one or a checkpoint. */
@@ -418,6 +431,7 @@ namespace ModelPeriodicity {
     let start = 0;
     let shifts: Int32Array | undefined;
     let centers: Float64Array | undefined;
+    let atomId: Column<number>;
     let box: PeriodicBox | undefined;
     for (const c of checkpoints.keys()) if (Math.abs(c - index) < Math.abs(start - index)) start = c;
     const last = state.last;
@@ -425,10 +439,12 @@ namespace ModelPeriodicity {
       start = last.index;
       shifts = Int32Array.from(last.shifts);
       centers = last.centers;
+      atomId = last.atomId;
       box = last.box;
     } else {
       const atStart = await wholeCenters(trajectory, start, ctx);
       centers = atStart.centers;
+      atomId = atStart.atomId;
       box = atStart.box;
       shifts = start === 0 ? new Int32Array(centers.length) : Int32Array.from(checkpoints.get(start)!);
       if (start === 0) checkpoints.set(0, Int32Array.from(shifts));
@@ -437,8 +453,8 @@ namespace ModelPeriodicity {
     const step = index > start ? 1 : -1;
     for (let k = start + step; step > 0 ? k <= index : k >= index; k += step) {
       const next = await wholeCenters(trajectory, k, ctx);
-      // a frame of another topology (molecule count) or without a box: no continuity to keep
-      if (!next.box || next.centers.length !== centers.length) {
+      // a frame of another topology (other atoms or molecules) or without a box: no continuity to keep
+      if (!next.box || next.centers.length !== centers.length || !Column.areEqual(next.atomId, atomId)) {
         shifts = new Int32Array(next.centers.length);
       } else {
         // the jump between the frames in box vectors of the later one: rounded, it is a lattice move to undo
@@ -459,10 +475,11 @@ namespace ModelPeriodicity {
         }
       }
       centers = next.centers;
+      atomId = next.atomId;
       box = next.box;
       if (k % NoJumpEvery === 0 && !checkpoints.has(k)) checkpoints.set(k, Int32Array.from(shifts));
     }
-    state.last = { index, shifts, centers, box };
+    state.last = { index, shifts, centers, atomId, box };
     return shifts;
   }
 

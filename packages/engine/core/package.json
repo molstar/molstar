@@ -31,6 +31,7 @@
     "./behavior/dynamic/custom-props/_test/*": null,
     "./behavior/dynamic/selection/_test/*": null,
     "./behavior/dynamic/volume-streaming/_test/*": null,
+    "./properties/_test/*": null,
     "./registry/_test/*": null,
     "./state/_test/*": null,
     "./state/actions/_test/*": null,

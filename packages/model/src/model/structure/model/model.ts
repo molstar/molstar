@@ -22,7 +22,7 @@ import type { ModelFormat } from '@molstar/model/formats/format';
 import { calcModelCenter, getAsymIdCount } from './util.js';
 import { Vec3 } from '@molstar/core/math/linear-algebra';
 import { PeriodicBox as PeriodicBoxData } from '@molstar/core/math/geometry/periodic-box';
-import { Coordinates, type Frame } from '../coordinates.js';
+import { Coordinates, type Frame, type Time } from '../coordinates.js';
 import type { Topology } from '../topology.js';
 import { Task } from '@molstar/core/task';
 import { IndexPairBonds } from '@molstar/model/formats/structure/property/bonds/index-pair';
@@ -108,6 +108,13 @@ export interface Model
 {
 }
 
+/**
+ * The longest a listed bond of a coarse-grained topology is shown at, in Å: beads are bonded further apart than the
+ * elements' limits allow, up to 9 Å in Martini's elastic networks. A limit still, for the bonds of a molecule a frame has
+ * in two parts at opposite faces of its box.
+ */
+const CoarseGrainedListedBondMaxDistance = 10;
+
 export namespace Model {
   function _trajectoryFromModelAndCoordinates(model: Model, coordinates: Coordinates) {
     const trajectory: Model[] = [];
@@ -154,11 +161,27 @@ export namespace Model {
       if (indexPairBonds) IndexPairBonds.Provider.set(m, indexPairBonds);
 
       TrajectoryInfo.set(m, { index: i, size: frames.length });
+      FrameTime.set(m, { ...f.time, ...(f.step !== undefined ? { step: f.step } : {}) });
+      if (f.velocities) Velocities.set(m, orderedWhenAsked(f.velocities, srcIndexArray));
+      if (f.forces) Forces.set(m, orderedWhenAsked(f.forces, srcIndexArray));
       CoarseGrained.set(m, coarseGrained);
 
       trajectory.push(m);
     }
     return { trajectory, srcIndexArray };
+  }
+
+  /** A frame's vectors in the model's order of atoms, made when first asked: a copy only where the file's differs. */
+  function orderedWhenAsked<T extends { readonly [component: string]: ArrayLike<number> }>(
+    vectors: T,
+    index: ArrayLike<number> | undefined,
+  ): () => T {
+    if (!index) return () => vectors;
+    let made: T | undefined;
+    return () =>
+      (made ??= Object.fromEntries(
+        Object.entries(vectors).map(([k, v]) => [k, Coordinates.getOrderedCoords(v, index)]),
+      ) as unknown as T);
   }
 
   function getSourceIndexArray(model: Model): ArrayLike<number> | undefined {
@@ -184,9 +207,12 @@ export namespace Model {
       const model = models.representative;
       const { trajectory } = _trajectoryFromModelAndCoordinates(model, coordinates);
 
-      const bondData = { pairs: topology.bonds, count: model.atomicHierarchy.atoms._rowCount };
-      const indexPairBonds = IndexPairBonds.fromData(bondData);
       const coarseGrained = isCoarseGrained(model);
+      const bondData = { pairs: topology.bonds, count: model.atomicHierarchy.atoms._rowCount };
+      const indexPairBonds = IndexPairBonds.fromData(
+        bondData,
+        coarseGrained ? { maxDistance: CoarseGrainedListedBondMaxDistance } : undefined,
+      );
 
       let index = 0;
       for (const m of trajectory) {
@@ -262,6 +288,45 @@ export namespace Model {
     },
     set(model: Model, trajectoryInfo: TrajectoryInfo) {
       return (model._dynamicPropertyData[TrajectoryInfoProp] = trajectoryInfo);
+    },
+  };
+
+  const FrameTimeProp = '__FrameTime__';
+  export type FrameTime = Time & {
+    /** The simulation step, when the file says */
+    readonly step?: number;
+  };
+  /** When a frame from coordinates was saved, as its file says (`Frame.time`); undefined for other models. */
+  export const FrameTime = {
+    get(model: Model): FrameTime | undefined {
+      return model._dynamicPropertyData[FrameTimeProp];
+    },
+    set(model: Model, time: FrameTime) {
+      return (model._dynamicPropertyData[FrameTimeProp] = time);
+    },
+  };
+
+  const VelocitiesProp = '__Velocities__';
+  export type Velocities = NonNullable<Frame['velocities']>;
+  /** The atoms' velocities in Å/ps, when the file has them: a frame's from coordinates (`Frame.velocities`), GRO's. */
+  export const Velocities = {
+    get(model: Model): Velocities | undefined {
+      return (model._dynamicPropertyData[VelocitiesProp] as (() => Velocities) | undefined)?.();
+    },
+    set(model: Model, get: () => Velocities) {
+      model._dynamicPropertyData[VelocitiesProp] = get;
+    },
+  };
+
+  const ForcesProp = '__Forces__';
+  export type Forces = NonNullable<Frame['forces']>;
+  /** The forces on the atoms in a frame from coordinates, in kcal/mol/Å, when its file has them (`Frame.forces`). */
+  export const Forces = {
+    get(model: Model): Forces | undefined {
+      return (model._dynamicPropertyData[ForcesProp] as (() => Forces) | undefined)?.();
+    },
+    set(model: Model, get: () => Forces) {
+      model._dynamicPropertyData[ForcesProp] = get;
     },
   };
 

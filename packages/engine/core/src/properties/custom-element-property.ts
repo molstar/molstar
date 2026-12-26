@@ -13,6 +13,7 @@ import type { ColorTheme, LocationColor } from '@molstar/graphics/theme/color';
 import type { Color } from '@molstar/core/util/color';
 import type { Loci } from '@molstar/model/model/loci';
 import { OrderedSet } from '@molstar/core/data/int';
+import { hash2 } from '@molstar/core/data/util/hash-functions';
 import { CustomModelProperty } from '@molstar/model/props/common/custom-model-property';
 import type { CustomProperty } from '@molstar/model/props/common/custom-property';
 import type { LociLabelProvider } from '@molstar/engine/state/manager/loci-label';
@@ -79,7 +80,8 @@ namespace CustomElementProperty {
       let color: LocationColor;
 
       const property = ctx.structure && modelProperty.get(ctx.structure.models[0]);
-      const contextHash = property?.version;
+      // the id tells apart the values of a trajectory's frames, each at its first version
+      const contextHash = property ? hash2(property.id, property.version) : -1;
 
       if (property?.value && ctx.structure) {
         const data = property.value;

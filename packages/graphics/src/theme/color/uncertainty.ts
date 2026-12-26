@@ -1,16 +1,19 @@
 /**
- * Copyright (c) 2019-2025 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2019-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
  * @author Lukáš Polák <admin@lukaspolak.cz>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Color, ColorScale } from '@molstar/core/util/color';
-import { StructureElement, Unit, Bond, type ElementIndex } from '@molstar/model/model/structure';
+import { StructureElement, Unit, Bond, type ElementIndex, type Structure } from '@molstar/model/model/structure';
 import type { Location } from '@molstar/model/model/location';
 import type { ColorTheme } from '../color.js';
 import { ParamDefinition as PD } from '@molstar/core/util/param-definition';
 import type { ThemeDataContext } from '../theme.js';
+import { contextId } from '../context-id.js';
+import { hashFnv32a } from '@molstar/core/data/util/hash-functions';
 import { ColorThemeCategory } from './categories.js';
 
 const DefaultUncertaintyColor = Color(0xffff99);
@@ -33,6 +36,19 @@ export function getUncertainty(unit: Unit, element: ElementIndex): number {
   } else {
     return 0;
   }
+}
+
+/**
+ * By the values themselves: they differ between the models of a file (NMR), and are one column for the frames of a
+ * coordinate trajectory, which need no new colors
+ */
+function getContextHash(structure: Structure): number {
+  const ids: number[] = [];
+  for (const { atomicConformation, coarseHierarchy, coarseConformation } of structure.models) {
+    ids.push(contextId(atomicConformation.B_iso_or_equiv));
+    if (coarseHierarchy.isDefined) ids.push(contextId(coarseConformation.spheres.rmsf));
+  }
+  return hashFnv32a(ids);
 }
 
 export function UncertaintyColorTheme(
@@ -72,6 +88,7 @@ export function UncertaintyColorTheme(
     preferSmoothing: true,
     color,
     props,
+    contextHash: ctx.structure ? getContextHash(ctx.structure) : -1,
     description: Description,
     legend: scale ? scale.legend : undefined,
   };

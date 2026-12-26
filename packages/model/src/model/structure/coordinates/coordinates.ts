@@ -13,8 +13,12 @@ import { Column } from '@molstar/core/data/db';
 
 export interface Frame {
   readonly elementCount: number;
+  /** When it was saved, as the file says: frames need not be evenly apart (pauses, joined runs) */
   readonly time: Time;
-  /** The simulation step it was saved at, when the file says (DCD: `ISTART` and `NSAVC`): to match box files by */
+  /**
+   * The simulation step it was saved at, when the file says (DCD: `ISTART` and `NSAVC`; LAMMPS dumps): to match box
+   * files by
+   */
   readonly step?: number;
 
   // positions
@@ -39,14 +43,14 @@ export interface Frame {
     readonly xyzOrdering: Frame['xyzOrdering'];
   };
 
-  // optional velocities
+  /** In Å/ps, when the file has them (as in the file for a run in reduced units, or LAMMPS's si, cgs or micro); the file's order of atoms */
   readonly velocities?: {
     readonly vx: ArrayLike<number>;
     readonly vy: ArrayLike<number>;
     readonly vz: ArrayLike<number>;
   };
 
-  // optional forces
+  /** In kcal/mol/Å, when the file has them (as in the file for a run in reduced units, or LAMMPS's si, cgs or micro); the file's order of atoms */
   readonly forces?: {
     readonly fx: ArrayLike<number>;
     readonly fy: ArrayLike<number>;
@@ -92,6 +96,7 @@ interface Coordinates {
   readonly hasVelocities: boolean;
   readonly hasForces: boolean;
 
+  /** Between the first two frames; the others may be further apart (`Frame.time`) */
   readonly deltaTime: Time;
   readonly timeOffset: Time;
 }
@@ -196,7 +201,8 @@ namespace Coordinates {
     return ret;
   }
 
-  function getOrderedCoords(xs: ArrayLike<number>, index: ArrayLike<number>) {
+  /** A copy of values per atom of the file in the order `index` gives (`atomSourceIndex`). */
+  export function getOrderedCoords(xs: ArrayLike<number>, index: ArrayLike<number>) {
     const ret = new Float32Array(xs.length);
 
     for (let i = 0, _i = xs.length; i < _i; i++) {

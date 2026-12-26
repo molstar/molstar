@@ -402,8 +402,12 @@ describe('structure info behavior', () => {
       await root.commit();
     };
     for (const name of ['a', 'b', 'c', 'd', 'e']) await made(name);
-    await new Promise((r) => setTimeout(r, 0));
-    gc();
+    // In rounds: a collection that ends a marking already under way (a large heap, as in a worker many files share)
+    // keeps what was alive when it was marked; the next one takes it.
+    for (let i = 0; i < 5; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+      gc();
+    }
     // (the engine's own caches keep the last one)
     expect(gone.filter((g) => g.deref()).length).toBeLessThanOrEqual(1);
     plugin.dispose();

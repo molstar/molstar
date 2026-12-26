@@ -15,7 +15,7 @@ import {
 import { ReaderResult as Result } from '../../result.js';
 import { TextByteTokenColumnProvider as TokenColumn } from '../../common/text/column/text-byte-token.js';
 import { Column } from '@molstar/core/data/db';
-import type { LammpsFrame, LammpsTrajectoryFile } from '../schema.js';
+import { type LammpsFrame, type LammpsTrajectoryFile, UnitStyles } from '../schema.js';
 import type { StringLike } from '@molstar/core/util/string-like';
 import type { ReadonlyUint8Array } from '@molstar/core/util/type-helpers';
 
@@ -47,6 +47,8 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
   const atomId = TokenBuilder.create(tokenizer.data, count * 2);
   const moleculeType = TokenBuilder.create(tokenizer.data, count * 2);
   const atomType = TokenBuilder.create(tokenizer.data, count * 2);
+  const hasElement = 'element' in columnIndexMap;
+  const element = TokenBuilder.create(tokenizer.data, hasElement ? count * 2 : 0);
   const x = TokenBuilder.create(tokenizer.data, count * 2);
   const y = TokenBuilder.create(tokenizer.data, count * 2);
   const z = TokenBuilder.create(tokenizer.data, count * 2);
@@ -54,6 +56,14 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
   const ix = TokenBuilder.create(tokenizer.data, hasImages ? count * 2 : 0);
   const iy = TokenBuilder.create(tokenizer.data, hasImages ? count * 2 : 0);
   const iz = TokenBuilder.create(tokenizer.data, hasImages ? count * 2 : 0);
+
+  /** The tokens of three columns, when all are dumped */
+  const vector = (...names: [string, string, string]) =>
+    names.every((name) => name in columnIndexMap)
+      ? names.map(() => TokenBuilder.create(tokenizer.data, count * 2))
+      : undefined;
+  const v = vector('vx', 'vy', 'vz');
+  const f = vector('fx', 'fy', 'fz');
 
   const n = parts.length;
   // the tokens each column goes to, by index: a lookup per token, not a switch over the column map; the first match
@@ -65,6 +75,7 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
   assign(columnIndexMap['id'], atomId);
   assign(columnIndexMap['mol'], moleculeType);
   assign(columnIndexMap['type'], atomType);
+  if (hasElement) assign(columnIndexMap['element'], element);
   assign(xCol, x);
   assign(yCol, y);
   assign(zCol, z);
@@ -73,6 +84,8 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
     assign(columnIndexMap['iy'], iy);
     assign(columnIndexMap['iz'], iz);
   }
+  v?.forEach((tokens, i) => assign(columnIndexMap[`v${'xyz'[i]}`], tokens));
+  f?.forEach((tokens, i) => assign(columnIndexMap[`f${'xyz'[i]}`], tokens));
 
   const { data, length } = tokenizer;
   let linesAlreadyRead = 0;
@@ -126,12 +139,14 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
     (ctx) => ctx.update({ message: 'Parsing...', current: tokenizer.position, max: length }),
   );
 
+  const float = (tokens: TextByteTokens) => TokenColumn(tokens)(Column.Schema.float);
   return {
     count,
     atomMode: atomMode,
     atomId: TokenColumn(atomId)(Column.Schema.int),
     moleculeId: TokenColumn(moleculeType)(Column.Schema.int),
     atomType: TokenColumn(atomType)(Column.Schema.int),
+    ...(hasElement ? { element: TokenColumn(element)(Column.Schema.str) } : {}),
     x: TokenColumn(x)(Column.Schema.float),
     y: TokenColumn(y)(Column.Schema.float),
     z: TokenColumn(z)(Column.Schema.float),
@@ -144,6 +159,8 @@ async function handleAtoms(state: State, count: number, parts: string[]): Promis
           },
         }
       : {}),
+    ...(v ? { velocities: { vx: float(v[0]), vy: float(v[1]), vz: float(v[2]) } } : {}),
+    ...(f ? { forces: { fx: float(f[0]), fy: float(f[1]), fz: float(f[2]) } } : {}),
   };
 }
 
@@ -187,6 +204,9 @@ async function parseInternal(data: ReadonlyUint8Array, ctx: RuntimeContext): Pro
     if (line.includes('ITEM: TIMESTEP')) {
       timestep = parseInt(readLine(state.tokenizer).trim());
       f.times.push(timestep);
+    } else if (line.includes('ITEM: UNITS')) {
+      const units = readLine(state.tokenizer).trim();
+      f.units = UnitStyles.find((style) => style === units);
     } else if (line.includes('ITEM: NUMBER OF ATOMS')) {
       numAtoms = parseInt(readLine(state.tokenizer).trim());
     } else if (line.includes('ITEM: ATOMS')) {

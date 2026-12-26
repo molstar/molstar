@@ -1,12 +1,13 @@
 /**
- * Copyright (c) 2022 mol* contributors, licensed under MIT, See LICENSE file for more info.
+ * Copyright (c) 2022-2026 mol* contributors, licensed under MIT, See LICENSE file for more info.
  *
  * @author Alexander Rose <alexander.rose@weirdbyte.de>
+ * @author David Sehnal <david.sehnal@gmail.com>
  */
 
 import { Column, Table } from '@molstar/core/data/db';
 import type { PrmtopFile } from '@molstar/io/reader/prmtop/parser';
-import { getMoleculeType, MoleculeType } from '@molstar/model/model/structure/model/types';
+import { getElementFromAtomicNumber, getMoleculeType, MoleculeType } from '@molstar/model/model/structure/model/types';
 import { Topology } from '@molstar/model/model/structure/topology/topology';
 import { Task } from '@molstar/core/task';
 import type { ModelFormat } from '../format.js';
@@ -17,7 +18,7 @@ import { getChainId } from './common/util.js';
 import { guessElementSymbolString } from './util.js';
 
 function getBasic(prmtop: PrmtopFile) {
-  const { pointers, residuePointer, residueLabel, atomName } = prmtop;
+  const { pointers, residuePointer, residueLabel, atomName, atomicNumber } = prmtop;
   const atomCount = pointers.NATOM;
   const residueCount = pointers.NRES;
 
@@ -91,7 +92,11 @@ function getBasic(prmtop: PrmtopFile) {
 
   const type_symbol = new Array<string>(atomCount);
   for (let i = 0; i < atomCount; ++i) {
-    type_symbol[i] = guessElementSymbolString(atomName.value(i), residueName.value(i));
+    const n = atomicNumber ? atomicNumber.value(i) : -1;
+    // 0 is no element, as stated; -1 is one not known (ParmEd, too, then looks elsewhere)
+    if (n === 0) type_symbol[i] = '';
+    else if (n > 0 && n <= 118) type_symbol[i] = getElementFromAtomicNumber(n);
+    else type_symbol[i] = guessElementSymbolString(atomName.value(i), residueName.value(i));
   }
 
   const atom_site = Table.ofPartialColumns(

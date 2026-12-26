@@ -63,6 +63,8 @@ export interface PrmtopFile {
   readonly title: ReadonlyArray<string>;
   readonly pointers: Readonly<Record<PointerName, number>>;
   readonly atomName: Column<string>;
+  /** Older files have none; -1 for an atom whose element is not known */
+  readonly atomicNumber?: Column<number>;
   readonly charge: Column<number>;
   readonly mass: Column<number>;
   readonly residueLabel: Column<string>;
@@ -172,6 +174,9 @@ async function parseInternal(data: ReadonlyUint8Array, ctx: RuntimeContext): Pro
       } else if (flag === 'ATOM_NAME') {
         const tokens = handleTokens(state, result.pointers['NATOM'], 20, 4);
         result.atomName = TokenColumn(tokens)(Column.Schema.str);
+      } else if (flag === 'ATOMIC_NUMBER') {
+        const tokens = handleTokens(state, result.pointers['NATOM'], 10, 8);
+        result.atomicNumber = TokenColumn(tokens)(Column.Schema.int);
       } else if (flag === 'CHARGE') {
         const tokens = handleTokens(state, result.pointers['NATOM'], 5, 16);
         result.charge = TokenColumn(tokens)(Column.Schema.float);
