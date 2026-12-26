@@ -71,6 +71,19 @@ describe('scale line', () => {
     expect(createLinesRenderObjects({ ...props, labelOutline: 0 })).toHaveLength(1);
   });
 
+  it('has its corners, and the halo goes around the ends', () => {
+    const props = { ...PD.getDefaultValues(ScaleLineParams), lineWidth: 2 };
+    const [halo, line] = createLinesRenderObjects(props);
+    // each line's start and end, across the screen: a texel each
+    const ys = (o: typeof line) => {
+      const data = (o.values as any).tLine.ref.value.array as Float32Array;
+      return [...Array(6).keys()].map((i) => data[i * 4 + 1]);
+    };
+    // (the line itself lies at 0; the ticks start half its width below)
+    expect(ys(line)).toEqual([0, 0, -1, 6, -1, 6]);
+    expect(ys(halo)).toEqual([0, 0, -2.5, 7.5, -2.5, 7.5]);
+  });
+
   // a 200 CSS pixel high view (400 device pixels at a ratio of 2), 100 Å from its target at 90°: 200 Å high
   it('measures a CSS pixel at the camera target', () => {
     const camera = new Camera(

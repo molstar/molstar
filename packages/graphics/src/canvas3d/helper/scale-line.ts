@@ -142,18 +142,23 @@ export class ScaleLine {
 export function createLinesRenderObjects(props: ScaleLineProps): GraphicsRenderObject[] {
   const line = createLinesRenderObject(props.color, props.lineWidth, 0);
   return props.labelOutline > 0
-    ? [createLinesRenderObject(props.labelOutlineColor, props.lineWidth + 2 * Halo, -1), line]
+    ? [createLinesRenderObject(props.labelOutlineColor, props.lineWidth + 2 * Halo, -1, Halo), line]
     : [line];
 }
 
-/** The line, unit long from its origin along x (placed and stretched by its transform), a tick up at each end */
-function createLinesRenderObject(color: Color, width: number, z: number) {
+/**
+ * The line, unit long from its origin along x (placed and stretched by its transform), a tick up at each end. Lines end
+ * square at their points, so a tick starts half a width below: else the corner is left out. `over`: how much higher the
+ * ticks go
+ */
+function createLinesRenderObject(color: Color, width: number, z: number, over = 0) {
+  const [bottom, top] = [-width / 2, TickHeight + over];
   const builder = LinesBuilder.create(4, 4);
   builder.add(0, 0, z, 1, 0, z, 0);
-  builder.add(0, 0, z, 0, TickHeight, z, 0);
-  builder.add(1, 0, z, 1, TickHeight, z, 0);
+  builder.add(0, bottom, z, 0, top, z, 0);
+  builder.add(1, bottom, z, 1, top, z, 0);
   const lines = builder.getLines();
-  lines.setBoundingSphere(Sphere3D.create(Vec3.create(0.5, TickHeight / 2, z), TickHeight));
+  lines.setBoundingSphere(Sphere3D.create(Vec3.create(0.5, TickHeight / 2, z), TickHeight + width));
   const shape = ShapeUtils.create(
     'scale-line',
     {},
