@@ -51,7 +51,7 @@ catalog:
   '@types/webxr': '^0.5.24'
   'benchmark': '2.1.4'
   'concurrently': '10.0.5'
-  'cross-spawn': '7.0.6'
+  'cross-spawn': '7.1.2'
   'css-loader': '7.1.4'
   'esbuild': '0.28.1'
   'esbuild-sass-plugin': '3.7.0'
@@ -83,9 +83,9 @@ catalog:
   '@storybook/web-components-vite': '10.6.5'
   '@storybook/addon-docs': '10.6.5'
   '@storybook/addon-a11y': '10.6.5'
-  'vite': '8.3.5'
+  'vite': '8.3.8'
   # The documentation site (apps/docs): Astro with the Starlight docs theme, and KaTeX for the equations.
-  'astro': '7.4.5'
+  'astro': '7.4.7'
   '@astrojs/markdown-remark': '7.3.5'
   # Astro's prerender bundle imports it from the package's own node_modules; without a direct dependency the hoisted cookie 0.x (express) wins and breaks the build.
   'cookie': '2.0.1'
@@ -106,6 +106,10 @@ overrides:
   # The latest math plugins still require KaTeX 0.16; use the docs site's patched 0.19 release.
   'rehype-katex>katex': '0.19.0'
   'micromark-extension-math>katex': '0.19.0'
+  # SVGO 4 (through Astro) still asks for css-select 6 and css-what 7, whose fixed releases are the next majors;
+  # remove when it updates.
+  'svgo>css-select': '^7.0.0'
+  'svgo>css-what': '^8.1.0'
   # Mediabunny's pinned WebCodecs declarations conflict with the TypeScript 7 DOM library.
   '@types/dom-webcodecs': '0.1.19'
   '@istanbuljs/load-nyc-config>js-yaml': '^4.3.2'
