@@ -422,12 +422,14 @@ describe('the rows’ commands and gestures', () => {
     const l = lay(v);
     const x = l.box.x + 5;
     const y = l.rowY(1) + 3;
-    const input = v.input as unknown as { _hitAt: (x: number, y: number) => unknown; _hit: Record<string, unknown> };
-    const own = input._hitAt.bind(input);
-    vi.spyOn(input, '_hitAt').mockImplementation((px: number, py: number) => {
+    const { _probe: probe } = v.input as unknown as {
+      _probe: { hitAt: (x: number, y: number) => unknown; hit: Record<string, unknown> };
+    };
+    const own = probe.hitAt.bind(probe);
+    vi.spyOn(probe, 'hitAt').mockImplementation((px: number, py: number) => {
       own(px, py);
-      Object.assign(input._hit, { layer: '/views/v/s/other/l', target: 'row', ySystem: undefined });
-      return input._hit;
+      Object.assign(probe.hit, { layer: '/views/v/s/other/l', target: 'row', ySystem: undefined });
+      return probe.hit;
     });
     const before = v.view.get('/views/v/s')!.start;
     expect(v.input.wheel(x, y, { deltaX: 0, deltaY: 30, deltaMode: 0 })).toBe(true);
